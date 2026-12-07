@@ -273,8 +273,9 @@ async function endForChat(ctx: ReplyContext, circleNote: string | null): Promise
   if (disconnected) await recordInLedger({ type: 'alert', channel: 'telegram', metric: 'stopped' });
   console.info(JSON.stringify({ at: 'telegram.webhook', event: 'stop', ended, disconnected: Boolean(disconnected), circle: circleNote !== null }));
   // A STOP that could not be read or saved never claims it worked, nor that there was nothing to end.
+  // The unlinked record alone does not show the chat is disconnected, so it is not claimed here.
   if (incomplete) {
-    return [circleNote, ended ? 'Your evening briefing subscription has ended.' : null, disconnected || unlinked ? 'This chat is no longer connected to your Lyra account.' : null, 'Your STOP did not go through completely, so something may still be on. Send STOP again in a minute.']
+    return [circleNote, ended ? 'Your evening briefing subscription has ended.' : null, disconnected ? 'This chat is no longer connected to your Lyra account.' : null, 'Your STOP did not go through completely, so something may still be on. Send STOP again in a minute.']
       .filter(Boolean)
       .join(' ');
   }

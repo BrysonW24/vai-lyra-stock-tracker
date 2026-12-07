@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.198.6] - 2026-12-07
+
+A STOP that failed no longer says you were disconnected.
+
+### Changed
+
+- When STOP cannot be saved, the reply now says only that it did not go through completely and to send STOP again, without also saying the chat is no longer connected.
+
 ## [0.198.4] - 2026-12-07
 
 The linked record can be downloaded, and ends when a subscription does.
@@ -3497,7 +3505,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.4...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.6...HEAD
+[0.198.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.4...v0.198.6
 [0.198.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.1...v0.198.4
 [0.190.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.15...v0.190.1
 [0.168.15]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.14...v0.168.15

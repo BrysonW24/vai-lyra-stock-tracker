@@ -174,6 +174,18 @@ describe('telegram webhook feedback', () => {
     hoisted.hadLink = false;
   });
 
+  it('STOP that left the connection in place does not also say it is gone, though the link came off', async () => {
+    hoisted.hadLink = true;
+    hoisted.answer = (call) => {
+      const { table, op } = call as Call;
+      if ((table === 'telegram_chat_proofs' && op === 'delete') || (table === 'notification_channels' && op === 'update')) return { data: null, error: { message: 'timeout' } };
+      return table === 'telegram_chat_proofs' || table === 'notification_channels' ? { data: { user_id: 'u1' } } : { data: null };
+    };
+    await post({ message: { message_id: 93, text: 'STOP', chat: { id: 999 }, from: { id: 999 } } });
+    expect(hoisted.sent.at(-1)?.[1]).toBe('Your STOP did not go through completely, so something may still be on. Send STOP again in a minute.');
+    hoisted.hadLink = false;
+  });
+
   it('still refuses an update without the secret', async () => {
     const res = await POST(
       new NextRequest('https://lyra.example/api/webhooks/telegram', { method: 'POST', body: JSON.stringify({ update_id: 1, callback_query: { id: 'x', from: { id: 1 }, data: `fb:${ID}:u` } }) }),

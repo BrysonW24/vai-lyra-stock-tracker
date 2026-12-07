@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.198.6  2026-12-07  A STOP that failed no longer says you were disconnected
 0.198.4  2026-12-07  The linked record can be downloaded, and ends when a subscription does
 0.190.1  2026-12-07  Telegram connects with the Connect Telegram button only
 0.168.15  2026-12-07  Your download and account deletion use confirmed details only
@@ -770,7 +771,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(334 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(335 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

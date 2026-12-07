@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.198.6',
+    date: '2026-12-07',
+    title: 'A STOP that failed no longer says you were disconnected',
+    highlights: [
+      'When STOP cannot be saved, the reply now says only that it did not go through completely and to send STOP again, without also saying the chat is no longer connected.',
+    ],
+  },
+  {
     version: '0.198.4',
     date: '2026-12-07',
     title: 'The linked record can be downloaded, and ends when a subscription does',
