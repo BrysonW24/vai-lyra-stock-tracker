@@ -3,6 +3,7 @@
  * NO AI, NO randomness, NO network - only position sizing, risk/reward, scenario outcomes, and compounding.
  */
 
+import { finiteSum } from '@/lib/portfolio-totals';
 import type { PortfolioHolding } from '@/types/scanner';
 
 // =============================================================================
@@ -200,7 +201,7 @@ export function calculateExposureImpact(
   let totalExposureAfterTrade = newPositionWeight;
 
   if (portfolio && portfolio.length > 0) {
-    const totalPortfolioValue = portfolio.reduce((sum, h) => sum + h.marketValue, 0);
+    const totalPortfolioValue = finiteSum(portfolio.map((h) => h.marketValue));
     totalExposureAfterTrade = ((totalPortfolioValue + inputs.tradeAmount) / newTotalCapital) * 100;
 
     // Optional: Track sector exposure if we had sector data

@@ -80,6 +80,11 @@ export default async function TradingPage() {
   return (
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
+        <p role="note" className="rounded-panel border border-accent-border/60 bg-accent-tint px-3 py-2 text-xs text-accent">
+          <span className="font-semibold">Demo - not your account.</span> The order, portfolio value, drawdown and
+          market figures on this page are fixed examples that show the risk engine refusing a trade.
+        </p>
+
         <TradingReadiness
           demoIntent={{
             symbol: intent.symbol,

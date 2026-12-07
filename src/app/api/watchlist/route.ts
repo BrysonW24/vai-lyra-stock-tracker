@@ -56,8 +56,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, error: 'Missing required field: symbol' }, { status: 400 });
     }
 
-    const symbol = String(body.symbol).toUpperCase().trim();
-    if (!symbol) {
+    const typed = String(body.symbol).toUpperCase().trim();
+    if (!typed) {
       return NextResponse.json({ ok: false, error: 'symbol cannot be empty' }, { status: 400 });
     }
 
@@ -95,10 +95,11 @@ export async function POST(request: NextRequest) {
     }
 
     // Ensure ticker exists in the system universe (auto-registers if valid, returns error if not)
-    const tickerResult = await ensureTickerExists(symbol);
+    const tickerResult = await ensureTickerExists(typed);
     if (!tickerResult.ok) {
       return NextResponse.json({ ok: false, error: tickerResult.error || 'Failed to register stock ticker.' }, { status: 400 });
     }
+    const symbol = tickerResult.symbol;
 
     // Freeze "the state a name was in when you added it" for the trading twin (migration 034).
     // Best-effort: a miss leaves the columns null, which the twin model tolerates.

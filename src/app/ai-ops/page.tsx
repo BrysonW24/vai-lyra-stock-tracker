@@ -1,4 +1,5 @@
 import { getSessionUser } from '@/lib/supabase/server';
+import { isFounder } from '@/lib/auth/founder';
 import { inMemoryAiRunStore } from '@/lib/ai/audit';
 import { aggregateAiRuns } from '@/lib/ai/metrics';
 import { providerBreakerStatus } from '@/lib/ai/gateway';
@@ -10,7 +11,7 @@ export const dynamic = 'force-dynamic';
  * AI Ops - the operator dashboard over the AI layer. Server-rendered from this process's audit trail,
  * so it needs no client fetch. It surfaces the health the resilience + guardrails layers produce:
  * throughput, latency percentiles, refusal / guardrail-block / error rates, the circuit-breaker state,
- * and the ML model card. No secrets and no prompts (the audit stores hashes only). Auth-gated.
+ * and the ML model card. No secrets and no prompts (the audit stores hashes only). Founders only.
  */
 function pct(v: number): string {
   return `${Math.round(v * 100)}%`;
@@ -40,11 +41,15 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
 
 export default async function AiOpsPage() {
   const user = await getSessionUser().catch(() => null);
-  if (!user) {
+  if (!user || !isFounder(user.email)) {
     return (
       <main className="mx-auto max-w-md p-8 text-center">
         <h1 className="text-lg font-semibold text-ink">AI Ops</h1>
-        <p className="mt-2 text-sm text-ink-3">Sign in to view AI operational metrics.</p>
+        <p className="mt-2 text-sm text-ink-3">
+          {user
+            ? 'This page is restricted to the operator of this deployment.'
+            : 'Sign in with the operator account to view AI operational metrics.'}
+        </p>
       </main>
     );
   }
@@ -58,13 +63,16 @@ export default async function AiOpsPage() {
       <header className="flex items-baseline justify-between">
         <h1 className="text-lg font-semibold text-ink">AI Ops</h1>
         <span className="font-mono text-[10px] text-ink-3">
-          {report.runs} runs this process{report.since ? ` · since ${report.since.slice(0, 16).replace('T', ' ')}` : ''}
+          {report.runs === 0
+            ? 'no run data'
+            : `${report.runs} runs this process${report.since ? ` · since ${report.since.slice(0, 16).replace('T', ' ')}` : ''}`}
         </span>
       </header>
 
       {report.runs === 0 ? (
         <p className="terminal-panel-soft rounded-panel p-4 text-sm text-ink-3">
-          No AI runs recorded in this process yet. Run a brief, chat, or agent and refresh. Cross-instance history lives in the
+          No run data is available. This page only sees runs handled by the server instance that drew it, which on a
+          hosted deployment is usually none - it is not a count of AI activity. Durable history is in the
           <code className="mx-1 text-blue-info">ai_runs</code> table.
         </p>
       ) : (
