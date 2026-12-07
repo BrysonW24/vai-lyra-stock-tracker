@@ -94,14 +94,16 @@ loop is how the engine finds out whether it was right.
 nightly 22:05 UTC (nightly-maintenance.yml)      workers/stock_scanner/outcome_job.py
   |
   v
-load signals (90d window) + stored candles
+load every setup in the 90d window + stored candles, page by page (the API stops at 1,000 rows
+  |   and says nothing). Older history: outcome-backfill.yml, run by hand, sends no messages.
   |
   v
 label forward returns: 1d / 5d / 20d / 60d  -->  signal_outcomes (upsert; resolved rows
   |                                              never change again - the distilled learning)
   v
 coaching follow-ups (5-day "how did that         send_followups() -> loop 4
-setup actually go" messages, 14d max age)
+setup actually go" messages, 14d max age,
+                                                 3 a night, one per symbol)
   |
   v
 component_efficacy FULL rebuild:                 efficacy_job.py
@@ -118,10 +120,13 @@ thresholds/weights in code
 the deterministic engine scans differently  -->  [back to loop 1]
 ```
 
+Any prune of `stock_signals` runs after labelling, never before: an unlabelled setup that is
+deleted is missing from the track record for good.
+
 What closes it: retuning is evidence-gated ("no sample, no claim") and lands as a reviewed code
 change - the engine itself stays static between ratified retunes. The rebuild is full-history
-by design; its read caps log a saturation ERROR rather than silently under-counting
-([`HARNESS.md`](./HARNESS.md): a green that cannot go red is not a signal). The public
+by design. Known gap: the API returns 1,000 rows whatever the rebuild asks for, so its
+saturation ERROR cannot fire. The public
 `/track-record` page reads `signal_outcomes` raw - the loop's honesty is a product surface.
 
 ## 3. The digest + review loops - cadence stack
@@ -813,6 +818,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | --- | --- | --- |
 | `hourly-stock-scanner.yml` | 1 |  |
 | `nightly-maintenance.yml` | 2, 3, 5, 7, 10, 13 |  |
+| `outcome-backfill.yml` | 2 | hand-started; labels setups older than the nightly window, sends nothing |
 | `ai-briefing.yml` | 3c |  |
 | `circle-reads.yml` | 3g |  |
 | `content-review.yml` | 3d |  |
