@@ -1,9 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import Link from 'next/link';
 import { TickerLogo } from '@/components/TickerLogo';
-import { formatSignedPercent, relativeTime } from '@/lib/format';
+import { formatSignedPercent } from '@/lib/format';
 import { qualityScore } from '@/lib/fundamentals';
 import type { FundamentalsRow } from '@/lib/sec/read';
 import { pageTitleClass, panelClass, panelSoftClass } from '@/lib/ui';
@@ -27,7 +26,9 @@ export function usd(value: number | null): string {
 
 const percent = (value: number | null) => (value === null ? '-' : `${value.toFixed(1)}%`);
 const growth = (value: number | null) => (value === null ? '-' : formatSignedPercent(value, 1));
-const date = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "25 Jan 2026". Written out here: server and browser abbreviate months differently, which breaks hydration. */
+const date = (day: string) => `${Number(day.slice(8, 10))} ${MONTHS[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)}`;
 
 function quality({ figures }: Ok): number | null {
   const { revenue, revenueGrowth, grossMargin, freeCashFlow } = figures;
@@ -82,7 +83,7 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
         <h1 className={pageTitleClass}>Fundamentals</h1>
         <p className="text-xs leading-relaxed text-ink-muted">
           Latest annual figures from SEC EDGAR, in US dollars, as each company filed them
-          {oldestRead ? `. Read from SEC ${relativeTime(oldestRead)} at the oldest` : ''}. Every row names its fiscal year and filing date.
+          {oldestRead ? `. Read from SEC ${date(oldestRead.slice(0, 10))} (UTC) or later` : ''}. Every row names its fiscal year and filing date.
         </p>
         <p className="text-[11px] leading-relaxed text-ink-3">
           Quality is Lyra&apos;s 0-100 blend: revenue growth 40% (counted up to 50%), gross margin 30%, free cash flow margin 30%. Filings carry no share price,
@@ -111,10 +112,10 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
                 {sorted.map((row) => (
                   <tr key={row.symbol}>
                     <th scope="row" className="px-3 py-2 font-normal">
-                      <Link href={`/ticker/${row.symbol}`} className="flex items-center gap-1.5 font-semibold text-ink">
+                      <span className="flex items-center gap-1.5 font-semibold text-ink">
                         <TickerLogo symbol={row.symbol} companyName={row.name} size={16} />
                         {row.symbol}
-                      </Link>
+                      </span>
                       <span className="block text-[10px] text-ink-3">{filedLine(row)}</span>
                     </th>
                     {COLUMNS.map((column) => (
@@ -131,11 +132,11 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
           <ul className="space-y-2 md:hidden">
             {sorted.map((row) => (
               <li key={row.symbol} className={`${panelClass} p-3`}>
-                <Link href={`/ticker/${row.symbol}`} className="flex items-center gap-2 text-sm font-semibold text-ink">
+                <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
                   <TickerLogo symbol={row.symbol} companyName={row.name} size={20} />
                   {row.symbol}
                   <span className="truncate text-xs font-normal text-ink-3">{row.name}</span>
-                </Link>
+                </h2>
                 <p className="mt-1 text-xs text-ink-3">{filedLine(row)}</p>
                 <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
                   {COLUMNS.map((column) => (
