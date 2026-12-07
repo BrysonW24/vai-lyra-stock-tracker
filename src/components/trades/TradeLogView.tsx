@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { formatCurrency } from '@/lib/format';
 import { TradeJournal } from '@/components/trades/TradeJournal';
+import { SOLO_TRADE_SENT } from '@/lib/solo-trade-words';
 import {
   loadLocalTradeLogs,
   undoLocalTradeLog,
@@ -108,7 +109,7 @@ export function TradeLogView() {
 
       {demo && (
         <div className="rounded-cell border border-accent-border/60 bg-accent-tint/60 px-2.5 py-1.5 text-[11px] text-accent">
-          Solo mode - trades you log stay on this device. No account, nothing leaves this browser.
+          Solo mode - your trade log is saved on this device; there is no account. {SOLO_TRADE_SENT}
         </div>
       )}
 

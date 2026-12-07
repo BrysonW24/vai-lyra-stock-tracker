@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.175.1',
+    date: '2026-12-07',
+    title: 'The Solo trade log says what it sends',
+    highlights: [
+      'The trade log is saved on your device; pricing a trade sends the ticker, and a trade you log in the chat is read by code on our server',
+      'Confirming a chat trade without an account no longer sends it a second time',
+    ],
+  },
+  {
     version: '0.175.0',
     date: '2026-12-07',
     title: 'Setup and tour name real coverage',
