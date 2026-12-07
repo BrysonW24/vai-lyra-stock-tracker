@@ -436,7 +436,7 @@ export function ModelVerdict({ evidence = loadModelEvidence() }: { evidence?: Ev
               </div>
               <p className="font-mono text-[11px] leading-relaxed text-ink-2">
                 Research only {'–'} a resemblance score for a research queue. Never advice, never a price target.
-                Surfacing stays shadow-live / Beta, monitor + founder gated.
+                The engine is not switched on; surfacing stays monitor + founder gated.
               </p>
             </div>
           </div>

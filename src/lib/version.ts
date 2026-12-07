@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.0',
+    date: '2026-12-07',
+    title: 'The prediction engine says it is not switched on',
+    highlights: [
+      'The Models and Emerging Winners screens and the welcome page now say the six-part prediction engine is built but has not yet scored a real company, and which parts are trained, rules or stand-ins.',
+    ],
+  },
+  {
     version: '0.153.1',
     date: '2026-12-07',
     title: 'Robotics, quantum, AI, cybersecurity and chips, worldwide',
