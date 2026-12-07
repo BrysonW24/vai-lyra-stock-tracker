@@ -1,7 +1,7 @@
 # Lyra Design Tokens
 
 ```
-version: 1.1.0
+version: 1.1.1
 date: 2026-08-05
 mirrors: src/styles/lyra-tokens.css · tailwind.config.ts (both carry this version)
 check:   node lyra-ux/check-tokens.mjs
@@ -40,8 +40,8 @@ translucent gradients in `globals.css`) carry their own light overrides there.
 | `--lyra-ink` | `ink` | `#eef3f8` | `#12222a` | Primary text |
 | `--lyra-ink-title` | `ink-title` | `#dbe5ee` | `#0f1d24` | Headings |
 | `--lyra-ink-2` | `ink-2` | `#a8b5c2` | `#46575f` | Secondary text |
-| `--lyra-ink-3` | `ink-3` | `#8190a0` | `#5c6b73` | Muted labels |
-| `--lyra-ink-dim` | `ink-dim` | `#5e6b78` | `#8a97a0` | Dim/disabled text |
+| `--lyra-ink-3` | `ink-3` | `#93a1b0` | `#4f5e66` | Muted labels |
+| `--lyra-ink-dim` | `ink-dim` | `#7d8b99` | `#5f6e76` | Dim/disabled text (AA, 4.5:1 or better) |
 | `--lyra-accent` | `accent` | `#f3a33a` | `#b45309` | Amber accent (active, highlight) |
 | `--lyra-accent-border` | `accent-border` | `#9a6a1f` | `#cf9640` | Amber borders |
 | `--lyra-accent-tint` | `accent-tint` | `#2a1f0f` | `#fef3e2` | Amber tint fill |
@@ -87,6 +87,8 @@ chip vocabulary, ONE gradient CTA - expressed through THESE tokens.
 
 ## Changelog
 
+- **1.1.1 (2026-12-07)** - contrast. `ink-dim` measured 2.7-3.7:1 on dark surfaces and `ink-3` sat
+  close behind it. Both lifted so dim text reads at 4.5:1 or better in either theme.
 - **1.1.0 (2026-08-05)** - app-wide theming. Every palette token gains a `--lyra-x-rgb` channel
   triplet; Tailwind colours now reference `rgb(var(--lyra-x-rgb) / <alpha-value>)` so utilities
   re-theme while opacity modifiers keep working. Added the light palette (pearl grounds, deep-ink,

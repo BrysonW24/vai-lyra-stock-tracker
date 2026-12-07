@@ -71,7 +71,7 @@ export function StrategyLab({ signals }: StrategyLabProps) {
       </section>
 
       {/* Main content: left selector, right rules + matches */}
-      <div className="grid gap-3 lg:grid-cols-[300px_1fr]">
+      <div className="grid gap-3 lg:grid-cols-[300px_minmax(0,1fr)]">
         {/* Strategy selector */}
         <aside className="space-y-2">
           {getStrategyList().map((strat) => (

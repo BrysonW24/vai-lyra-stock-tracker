@@ -47,6 +47,20 @@ Honest states: no sample data passed off as yours, saves that say when they fail
 - Quiet hours now follow your device timezone, saved with setup and whenever you save alert settings. They previously always ran on Sydney time.
 - AI Ops is limited to the operator accounts and says plainly when it has no run data. The Trading page is labelled as a demo.
 
+## [0.146.0] - 2026-12-07
+
+Easier to read on every screen, and the calculators now show the right answer.
+
+### Changed
+
+- Fixed: every calculator showed the answer for your previous setting, and nothing until you moved a slider. The answer now matches what is on screen.
+- No text is smaller than 12px on a phone (11px on a computer), and dim grey text is brighter, in both the dark and light themes.
+- Buttons and links take a finger-sized tap without the screens getting any airier, and the demo banner is now one row.
+- Filings, insider flow, government awards, investor positions and themes say at the top that they are written examples or research, not a live feed.
+- No more sideways scroll on Watchlist, Simulation and Strategy Lab, and company names wrap on a phone instead of being cut off.
+- Fixed: three Fusion Energy companies showed "NaN" for a score, two dead links on Your Activity, and a broken line on the welcome page.
+- The trade log no longer says both "sign in" and "no trades yet", and example filings and insider trades are not labelled as if they came from the SEC.
+
 ## [0.144.0] - 2026-11-19
 
 Lyra on Telegram for a few invited friends: ask anything privately, a world read twice a day, feedback straight to the owners.
@@ -2055,7 +2069,10 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.2...HEAD
 [0.149.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.1...v0.149.2
-[0.148.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.144.0...v0.148.0
+[0.149.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.0...v0.149.1
+[0.149.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.148.0...v0.149.0
+[0.148.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.146.0...v0.148.0
+[0.146.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.144.0...v0.146.0
 [0.144.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.143.0...v0.144.0
 [0.143.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.142.0...v0.143.0
 [0.142.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.141.0...v0.142.0

@@ -1,5 +1,6 @@
 'use client';
 
+import { SampleNote } from '@/components/SampleNote';
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -52,7 +53,7 @@ function MiniBar({ label, value, color }: { label: string; value: number; color:
   return (
     <div className="rounded border border-line bg-panel p-1.5">
       <div className="flex items-center justify-between gap-1">
-        <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{label}</p>
+        <p className="sm:truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{label}</p>
         <p className="font-mono text-[10px] font-semibold" style={{ color }}>
           {value}
         </p>
@@ -110,6 +111,9 @@ export function ThemeDossier({ theme, nodes, companies, events, investors }: The
 
   return (
     <div className="space-y-3">
+      <SampleNote label="Written research, not a live feed">
+        This dossier was written up to June 2026. Only the momentum part of a company score comes from the scanner.
+      </SampleNote>
       {/* a) Header */}
       <section className="terminal-panel rounded-panel p-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -132,7 +136,7 @@ export function ThemeDossier({ theme, nodes, companies, events, investors }: The
       <section className="grid grid-cols-3 gap-1.5 md:grid-cols-6">
         {scoreTiles.map((tile) => (
           <div className="terminal-panel rounded-panel p-2" key={tile.label}>
-            <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{tile.label}</p>
+            <p className="sm:truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{tile.label}</p>
             <p className={`mt-0.5 truncate font-mono text-sm font-semibold md:text-base ${tile.tone}`}>{tile.value}</p>
           </div>
         ))}
@@ -183,14 +187,14 @@ export function ThemeDossier({ theme, nodes, companies, events, investors }: The
                     </span>
                     <div className="min-w-0">
                       <div className="flex min-w-0 items-center gap-1.5">
-                        <p className="truncate text-[12px] font-semibold text-ink">{node.name}</p>
+                        <p className="sm:truncate text-[12px] font-semibold text-ink">{node.name}</p>
                         {node.bottleneck >= 70 && (
                           <span className="shrink-0 rounded border border-accent-border bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-accent">
                             Bottleneck
                           </span>
                         )}
                       </div>
-                      {!open && <p className="truncate text-[10px] text-ink-3">{node.description}</p>}
+                      {!open && <p className="sm:truncate text-[10px] text-ink-3">{node.description}</p>}
                     </div>
                   </div>
                   <ChevronDown size={14} className={`shrink-0 text-ink-3 transition-transform ${open ? 'rotate-180' : ''}`} />
@@ -248,7 +252,7 @@ export function ThemeDossier({ theme, nodes, companies, events, investors }: The
                   <div className="flex min-w-0 items-center gap-1.5">
                     <TickerLogo symbol={company.symbol} companyName={company.name} size={13} />
                     <span className="shrink-0 font-mono text-[11px] font-semibold text-ink">{company.symbol}</span>
-                    <span className="min-w-0 truncate text-[10px] text-ink-3">{company.name}</span>
+                    <span className="min-w-0 sm:truncate text-[10px] text-ink-3">{company.name}</span>
                     <span className="hidden shrink-0 rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] text-ink-2 sm:inline">
                       {SIZE_LABEL[company.sizeBucket]}
                     </span>
@@ -290,7 +294,7 @@ export function ThemeDossier({ theme, nodes, companies, events, investors }: The
                         ] as const
                       ).map(([label, value, tone]) => (
                         <div key={label} className="rounded border border-line bg-panel p-1.5">
-                          <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{label}</p>
+                          <p className="sm:truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{label}</p>
                           <p className={`mt-0.5 font-mono text-[11px] font-semibold ${tone}`}>{value}</p>
                         </div>
                       ))}
@@ -323,7 +327,7 @@ export function ThemeDossier({ theme, nodes, companies, events, investors }: The
                   <span className="rounded border border-blue-info/40 bg-blue-tint px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-blue-info">
                     {event.type}
                   </span>
-                  <span className="min-w-0 truncate font-mono text-[10px] text-ink-title">
+                  <span className="min-w-0 sm:truncate font-mono text-[10px] text-ink-title">
                     {event.actor}
                     {event.beneficiary ? ` -> ${event.beneficiary}` : ''}
                   </span>
@@ -349,7 +353,7 @@ export function ThemeDossier({ theme, nodes, companies, events, investors }: The
                   <div key={investor.id} className="rounded-cell border border-line bg-panel-deep p-2">
                     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                       <p className="text-[11px] font-semibold text-ink">{investor.firm}</p>
-                      <p className="min-w-0 truncate text-[10px] text-ink-3">{investor.name}</p>
+                      <p className="min-w-0 sm:truncate text-[10px] text-ink-3">{investor.name}</p>
                       <p className="ml-auto shrink-0 font-mono text-[9px] uppercase tracking-[0.08em] text-ink-3">
                         {investor.filingType} · {investor.filingDate}
                       </p>

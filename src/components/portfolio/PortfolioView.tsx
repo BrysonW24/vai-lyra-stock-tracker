@@ -161,7 +161,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                 middleware overlay outputs (2026-08-14 audit). */}
             <p className="mt-1 font-mono text-xs text-ink-3">
               {data.mode === 'supabase'
-                ? 'Values, risk states, and action states are middleware overlay outputs.'
+                ? 'Values, risk and next step are worked out by the Lyra engine, not on this screen.'
                 : 'Values, risk states, and action states are computed on this device from the latest market snapshot, using the same engine rules.'}
             </p>
           </div>
@@ -174,7 +174,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
 
           {holdings.length === 0 ? (
             <p className="px-3 py-6 text-center font-mono text-xs text-ink-3">
-              No holdings yet. Add one on the right to populate your book.
+              No holdings yet. Use Add holding to start your book.
             </p>
           ) : (
             <>
