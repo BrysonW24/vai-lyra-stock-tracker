@@ -34,6 +34,12 @@ class FakeRepo:
         self.prefs = prefs or {}
         self.saved_alerts: list[dict] = []
 
+    def load_watchlist_items(self, user_id=None):
+        return []
+
+    def load_active_tickers(self):
+        return []
+
     def load_active_user_ids(self):
         return ["u1"]
 

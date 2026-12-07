@@ -42,6 +42,37 @@ def signal_alert_decision(signal: SignalResult, previous_signal: dict[str, Any] 
     return AlertDecision(False, signal.symbol, "none", "telegram", "No meaningful alert state change.", 6, signal.raw_payload, user_id=None)
 
 
+def reader_level_decisions(overlays: list[WatchlistOverlay], previous_close: dict[str, float | None]) -> list[AlertDecision]:
+    """A level the reader set on a watched name, crossed between the last two hourly closes. The words report
+    their own rule and what the price did: never what to do about it."""
+    decisions: list[AlertDecision] = []
+    for overlay in overlays:
+        level = overlay.explanation.get("target_price")
+        now, before = overlay.current_price, previous_close.get(overlay.symbol)
+        if not level or now is None or before is None:
+            continue
+        side = "below" if before >= level > now else "above" if before <= level < now else None
+        if not side:
+            continue
+        decisions.append(
+            AlertDecision(
+                should_send=True,
+                symbol=overlay.symbol,
+                alert_type=f"reader_level_{side}",
+                channel="multi_channel",
+                reason=f"{overlay.symbol} closed the hour at ${now:,.2f}, {side} the ${level:,.2f} level you set.",
+                cooldown_hours=12,
+                payload={
+                    "target_price": level,
+                    "current_price": now,
+                    "dedupe_key": f"reader_level:{overlay.symbol}:{side}:{level:.2f}:{overlay.candle_time:%Y-%m-%d}",
+                },
+                user_id=overlay.user_id,
+            )
+        )
+    return decisions
+
+
 def portfolio_alert_decisions(overlays: list[PortfolioOverlay]) -> list[AlertDecision]:
     decisions: list[AlertDecision] = []
     for overlay in overlays:

@@ -114,10 +114,10 @@ export default function SupportPage() {
 
         <Section title="More">
           <p className="flex gap-4">
-            <Link href="/privacy" className="text-blue-info underline underline-offset-2 transition hover:text-blue-focus">
+            <Link href="/privacy" className="max-sm:inline-flex max-sm:min-h-[44px] max-sm:items-center text-blue-info underline underline-offset-2 transition hover:text-blue-focus">
               Privacy Policy
             </Link>
-            <Link href="/terms" className="text-blue-info underline underline-offset-2 transition hover:text-blue-focus">
+            <Link href="/terms" className="max-sm:inline-flex max-sm:min-h-[44px] max-sm:items-center text-blue-info underline underline-offset-2 transition hover:text-blue-focus">
               Terms of Service
             </Link>
           </p>

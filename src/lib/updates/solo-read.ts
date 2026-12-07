@@ -1,0 +1,98 @@
+/**
+ * Solo's own market read (board row 154).
+ *
+ * The written read is published to the site with accounts; Solo has no writer and must not show
+ * that one. What Solo can know is public daily prices, so it works out the figures itself: the same
+ * session facts and the same engine, put into words by code. No model, no commentary.
+ *
+ * Worked out once per session and kept in this copy's own cache (`lyra:demo:` - see storePrefix).
+ */
+import { cacheGet, cacheSet } from '@/lib/cache';
+import { computeSessionFacts, currentSession, type SessionFacts, type SessionRow } from '@/lib/updates/facts';
+import type { FigureBlock, PublishedRead } from '@/lib/updates/store';
+
+const TTL = 4 * 86_400;
+/** After a failed attempt, how long before the price source is asked about every name again. */
+const RETRY_AFTER = 300;
+const NAMES_SHOWN = 12;
+
+const change = (row: SessionRow) => (row.stock_candles[0]!.close / row.stock_candles[1]!.close - 1) * 100;
+const signed = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)}%`;
+const names = (rows: SessionRow[]) => {
+  const shown = rows.slice(0, NAMES_SHOWN).map((row) => row.symbol);
+  return rows.length > shown.length ? `${shown.join(', ')} and ${rows.length - shown.length} more` : shown.join(', ');
+};
+const counted = (label: string, rows: SessionRow[]) => (rows.length ? `${label}: ${rows.length} (${names(rows)}).` : `${label}: none.`);
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
+}
+
+export function soloFigures(facts: SessionFacts): FigureBlock[] {
+  const moves = facts.rows.map((row) => ({ row, move: change(row) })).sort((a, b) => b.move - a.move);
+  const up = moves.filter((item) => item.move > 0);
+  const down = moves.filter((item) => item.move < 0).reverse();
+  const line = (item: { row: SessionRow; move: number }) => `${item.row.symbol} ${signed(item.move)}`;
+  const status = (row: SessionRow, bar: 0 | 1) => row.stock_signals[bar]!.signal_status;
+  const strong = facts.rows.filter((row) => status(row, 0) === 'strong_setup');
+  return [
+    {
+      title: 'The session',
+      lines: [
+        `${facts.rows.length} of ${facts.listed} listed names read.`,
+        `${up.length} closed higher, ${down.length} lower, ${moves.length - up.length - down.length} unchanged.`,
+        `Middle move ${signed(median(moves.map((item) => item.move)))}.`,
+      ],
+    },
+    {
+      title: 'Setups at the close',
+      lines: [
+        counted('Strong setups', strong),
+        counted('New this session', strong.filter((row) => status(row, 1) !== 'strong_setup')),
+        counted('No longer strong', facts.rows.filter((row) => status(row, 1) === 'strong_setup' && status(row, 0) !== 'strong_setup')),
+        counted('Watch setups', facts.rows.filter((row) => status(row, 0) === 'watchlist_setup')),
+      ],
+    },
+    { title: 'Biggest rises', lines: up.length ? up.slice(0, 5).map(line) : ['No name closed higher.'] },
+    { title: 'Biggest falls', lines: down.length ? down.slice(0, 5).map(line) : ['No name closed lower.'] },
+  ];
+}
+
+export function composeSoloRead(facts: SessionFacts): PublishedRead {
+  return {
+    kind: 'market_read',
+    session: facts.session,
+    factsHash: facts.hash,
+    publishedAt: facts.computedAt,
+    figures: soloFigures(facts),
+    prose: null,
+    proseNote: null,
+    writer: null,
+  };
+}
+
+let working: Promise<PublishedRead | null> | null = null;
+
+async function work(): Promise<PublishedRead | null> {
+  const session = await currentSession();
+  if (!session) return null;
+  const key = `solo-read:v1:${session}`;
+  const kept = await cacheGet<PublishedRead | { failed: true }>(key);
+  if (kept) return 'failed' in kept ? null : kept;
+  const result = await computeSessionFacts();
+  const read = result.ok ? composeSoloRead(result.facts) : null;
+  await cacheSet(key, read ?? { failed: true }, read ? TTL : RETRY_AFTER);
+  return read;
+}
+
+/** The read of the newest completed US session, or null when its prices cannot be read. */
+export function loadSoloRead(): Promise<PublishedRead | null> {
+  working ??= work()
+    .catch(() => null)
+    .finally(() => {
+      working = null;
+    });
+  return working;
+}

@@ -412,7 +412,7 @@
         <tr>
           <td class="gname">Deploy smoke</td>
           <td><code>npm run check:deploy</code></td>
-          <td>the LIVE SITE serves the version just pushed and its surfaces respond (health + content + middleware liveness). CI proves the build; this proves the deployment - six live-only bugs once shipped behind green CI</td>
+          <td>the LIVE SITE serves the version just pushed and its surfaces respond (health + content + middleware liveness); a deploy still pending is waited for, and fails once main has been 45 minutes ahead. CI proves the build; this proves the deployment - six live-only bugs once shipped behind green CI</td>
           <td class="gruns">deploy-smoke workflow on every push to main</td>
         </tr>
         <tr>

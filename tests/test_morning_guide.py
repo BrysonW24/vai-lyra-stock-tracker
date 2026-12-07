@@ -64,7 +64,7 @@ def test_priorities_rank_what_needs_attention_and_use_words_not_scores():
     lines = mg.priorities(_inputs())
     assert lines[0].startswith("NVDA is expected to report earnings on Mon 12 Oct, in 5 days."), lines
     assert "NVDA closed at $104.00, 2.5% above the $101.50 stop you set." in lines
-    assert "META closed at $690.00, at or under the $700.00 buy level on your watchlist." in lines
+    assert "META closed at $690.00, at or under the $700.00 buy level you set." in lines
     amd = next(line for line in lines if line.startswith("AMD"))
     assert amd == "AMD fell 3.0% on the session, and its strong setup failed during the session."
     nvda_move = next(line for line in lines if line.startswith("NVDA rose"))
@@ -227,7 +227,7 @@ def test_a_watchlist_buy_level_is_reached_from_above_whatever_the_reference():
     above = mg.priorities(_inputs(holdings=[], earnings={}, watchlist=[mg.WatchItem("META", target=700.0, reference=None)], quotes={"META": mg.Quote("META", 712.5, 1.0, date(2026, 10, 6), True)}))
     assert above == ["Nothing in your book needs attention this morning."], "above the buy level is not reached"
     under = mg.priorities(_inputs(holdings=[], earnings={}, watchlist=[mg.WatchItem("META", target=700.0, reference=None)], quotes={"META": mg.Quote("META", 690.0, -1.0, date(2026, 10, 6), True)}))
-    assert under == ["META closed at $690.00, at or under the $700.00 buy level on your watchlist."]
+    assert under == ["META closed at $690.00, at or under the $700.00 buy level you set."]
 
 
 def test_the_session_move_comes_from_the_closing_quote_when_there_is_one():

@@ -1,0 +1,119 @@
+/**
+ * /why, /level, /goal, /week and /when for a chat paired to an account. Each answer is read straight
+ * from the reader's own rows: no model, no advice. The client is the service role, so every query
+ * here is scoped to the paired user id.
+ */
+import type { SupabaseLike } from '@/lib/subscribe-store';
+import { DEFAULT_NOTIFICATION_PREFERENCES } from './types';
+
+export type AccountQuestion = 'why' | 'level' | 'goal' | 'week' | 'when';
+
+export interface AccountContext {
+  client: SupabaseLike;
+  userId: string;
+  base: string;
+  now: Date;
+}
+
+const money = (value: number) => `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const number = (value: unknown): number | null => {
+  const parsed = Number(value);
+  return value !== null && value !== undefined && Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+};
+
+async function preferences(ctx: AccountContext): Promise<Record<string, unknown>> {
+  const { data } = await ctx.client.from('user_alert_preferences').select('*').eq('user_id', ctx.userId).maybeSingle();
+  return (data as Record<string, unknown> | null) ?? {};
+}
+
+async function why(ctx: AccountContext): Promise<string> {
+  const mode = String((await preferences(ctx)).alert_mode ?? '');
+  const pings = ['live', 'custom'].includes(mode)
+    ? 'You chose alerts about single stocks as they happen.'
+    : mode === 'quiet'
+      ? 'You chose quiet alerts: portfolio risk, strong setups and your own levels.'
+      : mode === 'muted'
+        ? 'Your alerts are muted.'
+        : 'You have not chosen an alert mode, so single stocks reach you only when they cross a level you set.';
+  return `This chat is connected to your Lyra account. ${pings} Scheduled summaries follow your settings: ${ctx.base}/settings`;
+}
+
+const SYMBOL_RE = /^[A-Z][A-Z0-9.-]{0,9}$/;
+
+/** A level is only checked on names the scanner scores. Said wherever a level is promised. */
+const ONLY_SCANNED = 'A level is only checked on names Lyra scans.';
+
+/** Which of these Lyra scans, or null when that could not be read - then nothing is promised either way. */
+async function scanned(ctx: AccountContext, symbols: string[]): Promise<Set<string> | null> {
+  const { data, error } = await ctx.client.from('stock_tickers').select('symbol').in('symbol', symbols).eq('is_active', true).eq('scan_enabled', true);
+  return error || !Array.isArray(data) ? null : new Set((data as { symbol: string }[]).map((row) => row.symbol));
+}
+
+async function level(ctx: AccountContext, args: string): Promise<string> {
+  const [rawSymbol = '', rawPrice = ''] = args.trim().split(/\s+/);
+  const symbol = rawSymbol.replace(/^\$/, '').toUpperCase();
+  const list = () => ctx.client.from('watchlist_items').select('symbol, target_price').eq('user_id', ctx.userId).eq('is_active', true);
+
+  if (!symbol) {
+    const { data } = await list();
+    const set = ((data as { symbol: string; target_price: unknown }[] | null) ?? []).filter((row) => number(row.target_price));
+    if (!set.length) return 'You have no levels set. Set one on a watched name with /level NVDA 120.';
+    const checked = await scanned(ctx, set.map((row) => row.symbol));
+    const lines = set.map((row) => `${row.symbol} ${money(number(row.target_price)!)}${checked && !checked.has(row.symbol) ? ' - saved, not yet checked' : ''}`);
+    return ['Your levels:', ...lines, ONLY_SCANNED, 'Change one with /level NVDA 120, or remove it with /level NVDA off.'].join('\n');
+  }
+  const off = rawPrice.toLowerCase() === 'off';
+  const price = number(rawPrice.replace(/^\$/, '').replace(/,/g, ''));
+  if (!SYMBOL_RE.test(symbol) || (!off && !price)) return 'Send it as /level NVDA 120, or /level NVDA off.';
+
+  const { data, error } = await ctx.client
+    .from('watchlist_items')
+    .update({ target_price: off ? null : price })
+    .eq('user_id', ctx.userId)
+    .eq('symbol', symbol)
+    .eq('is_active', true)
+    .select('symbol');
+  if (error) return 'That level could not be saved - try again in a minute.';
+  if (!(data as unknown[] | null)?.length) return `${symbol} is not on your watchlist. Add it first: ${ctx.base}/watchlist`;
+  if (off) return `Your ${symbol} level is removed.`;
+  const saved = `Saved: your ${symbol} level is ${money(price!)}.`;
+  const checked = await scanned(ctx, [symbol]);
+  if (checked?.has(symbol)) return `${saved} Lyra scans ${symbol}, and tells you when an hourly close crosses it.`;
+  return checked ? `${saved} It is not checked yet: Lyra does not scan ${symbol}. ${ONLY_SCANNED}` : `${saved} ${ONLY_SCANNED}`;
+}
+
+async function goal(ctx: AccountContext): Promise<string> {
+  const { data } = await ctx.client.from('operator_profiles').select('goal_target_amount').eq('user_id', ctx.userId).maybeSingle();
+  const target = number((data as { goal_target_amount?: unknown } | null)?.goal_target_amount);
+  return target ? `The goal you set is ${money(target)}. Change it in Lyra: ${ctx.base}/settings` : `You have not set a money goal. You can add one in Lyra: ${ctx.base}/settings`;
+}
+
+async function week(ctx: AccountContext): Promise<string> {
+  const since = new Date(ctx.now.getTime() - 7 * 86_400_000).toISOString();
+  const { data } = await ctx.client.from('notification_events').select('body, dedupe_key, created_at').eq('user_id', ctx.userId).order('created_at', { ascending: false }).limit(200);
+  const crossed = ((data as { body: string; dedupe_key: string | null; created_at: string }[] | null) ?? []).filter((row) => row.created_at >= since && row.dedupe_key?.startsWith('reader_level:'));
+  if (!crossed.length) return `In the last 7 days no crossing of a level you set was recorded. ${ONLY_SCANNED}`;
+  return ['Levels you set that were crossed in the last 7 days:', ...crossed.slice(0, 8).map((row) => row.body), ...(crossed.length > 8 ? [`And ${crossed.length - 8} more in the app.`] : [])].join('\n');
+}
+
+async function when(ctx: AccountContext): Promise<string> {
+  const prefs = await preferences(ctx);
+  const { quietStart, quietEnd } = DEFAULT_NOTIFICATION_PREFERENCES;
+  const quiet = prefs.quiet_hours_enabled === false ? 'Quiet hours are off.' : `Quiet hours: ${String(prefs.quiet_start ?? quietStart).slice(0, 5)} to ${String(prefs.quiet_end ?? quietEnd).slice(0, 5)}.`;
+  return `A level you set is checked hourly while the US market is scanned, and only on names Lyra scans. Scheduled summaries follow the US close, at most two in a day. ${quiet}`;
+}
+
+export async function accountAnswer(question: AccountQuestion, args: string, ctx: AccountContext): Promise<string> {
+  switch (question) {
+    case 'why':
+      return why(ctx);
+    case 'level':
+      return level(ctx, args);
+    case 'goal':
+      return goal(ctx);
+    case 'week':
+      return week(ctx);
+    case 'when':
+      return when(ctx);
+  }
+}
