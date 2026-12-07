@@ -21,7 +21,8 @@ export interface QuietHours {
 export interface ScheduleForm extends QuietHours {
   morning: string | null;
   evening: string | null;
-  /** Sunday = 0. */
+  /** Sunday = 0. The morning's days and the evening's are chosen apart. */
+  morningDays: number[];
   days: number[];
 }
 
@@ -133,6 +134,7 @@ export async function loadScheduleSettings(accounts: boolean, fetcher: Fetch = f
     form: {
       morning: schedule.morning,
       evening: schedule.evening,
+      morningDays: schedule.morningDays,
       days: schedule.days,
       quietHoursEnabled: quiet.quietHoursEnabled,
       quietStart: quiet.quietStart,
@@ -159,7 +161,7 @@ export async function saveScheduleSettings(form: ScheduleForm, accounts: boolean
     quietStart: form.quietStart,
     quietEnd: form.quietEnd,
   };
-  const schedule = normaliseSchedule({ morning: form.morning, evening: form.evening, days: form.days, timezone });
+  const schedule = normaliseSchedule({ morning: form.morning, evening: form.evening, morningDays: form.morningDays, days: form.days, timezone });
 
   saveDeviceProfile({ schedule });
   saveNotificationPreferences({ ...quiet, timezone });

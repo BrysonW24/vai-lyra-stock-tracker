@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { countSend, typeForNotification } from '@/lib/messaging/ledger';
+import { logSend } from '@/lib/messaging/log';
 import { sendWebPush, type StoredPushSubscription } from '@/lib/push/server';
 import { buildIdempotencyKey, routeNotification, PERIODIC_REPORT_TYPES, SAFETY_CRITICAL_TYPES } from './router';
 import { renderNotificationText, renderNotificationPushBody } from './templates';
@@ -209,6 +210,7 @@ async function insertDelivery(
     idempotency_key: params.idempotencyKey ?? null,
     delivered_at: params.status === 'sent' ? new Date().toISOString() : null,
   });
+  await logSend(supabase, params);
 }
 
 async function loadPushSubscriptions(supabase: SupabaseLike, userId: string): Promise<PushSubscriptionRow[]> {
