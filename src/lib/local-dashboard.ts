@@ -24,6 +24,9 @@ export function buildSoloMarketDashboard(
   source: DashboardData,
   signals: SignalRow[],
 ): DashboardData {
+  // Solo has no scan run: the time it can vouch for is the newest price it actually read.
+  const read = signals.filter((s) => !s.sample);
+  const readAt = read.map((s) => s.lastUpdated).sort().at(-1) ?? '';
   return {
     ...source,
     // Solo is a distinct mode from demo: Supabase is absent but the user's own holdings/watchlist
@@ -39,9 +42,11 @@ export function buildSoloMarketDashboard(
     signalChanges: [],
     latestRun: {
       ...source.latestRun,
+      startedAt: readAt,
+      finishedAt: readAt,
       // Solo scores daily bars for these names only; say that, not the sample run's 1H of ~100.
       timeframe: '1d',
-      tickersScanned: signals.length,
+      tickersScanned: read.length,
       portfolioOverlaysCreated: 0,
       watchlistOverlaysCreated: 0,
       alertsSent: 0,

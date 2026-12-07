@@ -140,3 +140,46 @@ describe('getDashboardData without Supabase', () => {
     expect(data.signals.length).toBeGreaterThan(0);
   });
 });
+
+/** A retired symbol outlives its company: ANSS now returns a fund's price. Nothing may show it. */
+describe('a ticker Lyra has retired', () => {
+  const signalRow = (symbol: string) => ({
+    symbol,
+    timeframe: '1h',
+    candle_time: '2026-12-04T20:00:00Z',
+    signal_score: 70,
+    signal_type: 'momentum_recovery_v1',
+    signal_status: 'watchlist_setup',
+    raw_payload: { close: 10.05 },
+  });
+  const tickerRow = (symbol: string, is_active: boolean) => ({
+    symbol,
+    company_name: symbol === 'ANSS' ? 'Ansys' : 'Nvidia',
+    is_active,
+    scan_timeframe: '1h',
+    stock_signals: [signalRow(symbol)],
+  });
+
+  beforeEach(() => {
+    tables.stock_tickers = { data: [tickerRow('ANSS', false), tickerRow('NVDA', true)], error: null };
+    tables.portfolio_positions = { data: [{ ...position, symbol: 'ANSS' }], error: null };
+    tables.watchlist_items = { data: [{ id: 'w1', symbol: 'ANSS', is_active: true }], error: null };
+    tables.watchlist_signal_overlay = { data: [{ symbol: 'ANSS', current_price: 10.05, candle_time: '2026-12-04T20:00:00Z' }], error: null };
+    lookupMarketQuote.mockResolvedValue({ valid: true, price: 10.05, currency: 'USD' });
+  });
+
+  it('is in no list of signals or tickers, and is named as retired', async () => {
+    const data = await getDashboardData();
+    expect(data.signals.map((s) => s.symbol)).toEqual(['NVDA']);
+    expect(data.tickers.map((t) => t.symbol)).toEqual(['NVDA']);
+    expect(data.retiredSymbols).toEqual(['ANSS']);
+  });
+
+  it('gets no price on a holding or a watch row', async () => {
+    const data = await getDashboardData();
+    expect(data.portfolio[0].currentPrice).toBeNaN();
+    expect(data.portfolio[0].suggestedAction).toBe('No longer covered');
+    expect(data.watchlist[0].currentPrice).toBeNaN();
+    expect(lookupMarketQuote).not.toHaveBeenCalled();
+  });
+});

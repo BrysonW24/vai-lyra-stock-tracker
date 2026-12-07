@@ -33,6 +33,27 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.149.13',
+    date: '2026-12-07',
+    title: 'Plan sizes in your currency, no advice to rebalance, no prices for retired tickers',
+    highlights: [
+      'The AI trade plan now converts a share price into your own currency before sizing, at a dated exchange rate. With no recent rate it sizes nothing.',
+      'AI answers that tell you to rebalance, reduce or resize a holding are now blocked, like advice to buy or sell.',
+      'Lyra no longer prices tickers that have been retired, in signal explanations or the Telegram circle.',
+    ],
+  },
+  {
+    version: '0.149.9',
+    date: '2026-12-07',
+    title: 'Retired companies show no price, and Solo says when prices were read',
+    highlights: [
+      'A company Lyra no longer covers is out of every list, and its page says so instead of showing a price.',
+      'Without an account, Lyra now says when prices were read and that they are daily, rather than describing an hourly scan.',
+      'Fixed: a namesake company\'s government contracts no longer show against Powell Industries.',
+      'Fixed: the rule of 72 calculator says money never doubles at a zero or negative rate, instead of showing an impossible time.',
+    ],
+  },
+  {
     version: '0.149.8',
     date: '2026-12-07',
     title: 'The track record measures every setup, not just the oldest thousand',

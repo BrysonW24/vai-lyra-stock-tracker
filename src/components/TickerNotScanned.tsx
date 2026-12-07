@@ -13,10 +13,13 @@ export function TickerNotScanned({
   symbol,
   scannedCount,
   examples,
+  retired = false,
 }: {
   symbol: string;
   scannedCount: number;
   examples: { symbol: string; companyName: string }[];
+  /** Lyra used to cover this symbol and switched it off - say that, with no name or price. */
+  retired?: boolean;
 }) {
   const clean = symbol.trim().toUpperCase();
   return (
@@ -26,13 +29,22 @@ export function TickerNotScanned({
           <SearchX size={22} className="text-accent" />
         </div>
         <h1 className="font-mono text-lg font-semibold text-ink">
-          {clean} is not in the current scan
+          {retired ? `Lyra no longer covers ${clean}` : `${clean} is not in the current scan`}
         </h1>
         <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ink-2">
-          Lyra scans a focused universe of {scannedCount} name{scannedCount === 1 ? '' : 's'} for
-          oversold-recovery setups. {clean} is not one of them in the latest run, so there is no
-          score, RSI, or history to show yet - and Lyra will not fabricate one for a name it did
-          not measure.
+          {retired ? (
+            <>
+              The company this symbol stood for is no longer tracked under it, so no price, score or
+              history is shown. A holding or watch you have under {clean} is kept.
+            </>
+          ) : (
+            <>
+              Lyra scans a focused universe of {scannedCount} name{scannedCount === 1 ? '' : 's'} for
+              oversold-recovery setups. {clean} is not one of them in the latest run, so there is no
+              score, RSI, or history to show yet - and Lyra will not fabricate one for a name it did
+              not measure.
+            </>
+          )}
         </p>
 
         {examples.length > 0 && (
