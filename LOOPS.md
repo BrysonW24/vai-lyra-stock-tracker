@@ -15,7 +15,7 @@ Companions: [`ARCHITECTURE.md`](./ARCHITECTURE.md) (structure - what exists),
 |---|---|---|---|---|---|
 | 1 | Hourly scan | GHA cron `:17`/`:47`, around the clock (the market-hours guard exists but is OFF in production - the app's freshness badge is not market-aware yet; see the workflow header) | candles, signals, scores, indicators, alerts | dashboard, loop 2, loop 4 | CI worker tests, `check:schema-drift` |
 | 2 | Outcome learning | nightly 22:05 UTC | `signal_outcomes`, `component_efficacy` | track record, `/signal-quality` retune | efficacy saturation ERROR |
-| 3 | Digest + reviews | nightly / period-end | notification events | you, on your phone | worker tests |
+| 3 | Digest + reviews | nightly / period-end | notification events (with `ENABLE_GOAL_STANDING` on, the weekly report and monthly review also state the reader's standing against their goal, recorded on `ai_runs` as `goal_standing`) | you, on your phone | worker tests |
 | 3b | Daily read (AI) | `daily-read.yml` at 09:05 + 10:05 UTC Tue-Sat; sends once per completed US session, at or after 8pm Sydney | `stock_scanner_runs` rows with `job_name = daily_read` (session sent, bars, model, effort, tokens, cost, guard removals) | the operator's Telegram; the next firing (dedupe + budget pacing) | `test_daily_read.py`, `test_ai_read_guard.py`, `check:app-columns` (summary manifest), the workflow's failure pager |
 | 3c | AI briefing (web research) | `ai-briefing.yml` at 09:20 + 10:20 UTC Tue-Sat; once per reader-local day, at or after 8pm Sydney | `stock_scanner_runs` rows with `job_name = ai_briefing` (the checked items with their sources, how many were removed and why, model, searches, pages opened, tokens, cost, who was reached); `briefing_subscribers` (the no-account audience from `/subscribe`: channel, topics, holdings, status, last date served) | the operator's Telegram; every account through the notification router (`ai_briefing` events); every active subscriber - their own reorder of the same items - on Telegram through the app's bot or by email (Resend); the `/briefing` page; the next firing (dedupe, resend of an undelivered briefing, budget pacing, the repeat check; a subscriber already served today is skipped) | `test_ai_briefing.py`, `test_briefing_subscribers.py`, `check:app-columns` (both manifests), the workflow's failure pager |
 | 3d | Content record + review + reader feedback | every send writes its record; `content-review.yml` at 11:40 UTC Tue-Sat reviews; a reader's tap or reply lands at once | `ai_runs` rows for every message the workers send (`agent_name` daily_read / ai_briefing / morning_guide: the text as sent, the input, `prompt_version`, mode, tokens, cost) and for every review (`agent_name` content_judge: six pillar scores, reasons, advice flag, rubric version, owned by the operator); `content_feedback` (migration 060: one row per reader per message - 👍/👎, the reason pillar, a reply as a note) | the operator, reading the record, the reviews and the feedback side by side; the next night's review (anything unreviewed inside the lookback); a prompt change shows up as a new `prompt_version` next to the scores | `test_generation_record.py`, `test_content_judge.py`, the record tests in `test_daily_read.py` and `test_ai_briefing.py`, `src/lib/feedback/__tests__`, the webhook's `feedback.test.ts`, `check:app-columns` (both manifests), the workflow's failure pager |
@@ -24,7 +24,7 @@ Companions: [`ARCHITECTURE.md`](./ARCHITECTURE.md) (structure - what exists),
 | 3h | Free evening briefing (open model, no database) | `free-briefing.yml` at 09:20 + 10:20 UTC Tue-Sat; once per Sydney day, whichever firing gets there first | Redis (`lyra:updates:`): `briefing:<date>` (the items that passed, each with its source link), `briefing-dates`, `latest-briefing`, `rehearsal:briefing:<date>` | `/briefing` and `/updates` (ordered by the reader's book); the next night's run (the last 7 days of sources and headlines, so nothing repeats); the next firing (`published` stops a second briefing) | `test_free_evening_briefing.py`, `test_page_text.py`, `test_personalise_vector.py` + `personalise.test.ts` (one shared vector), `src/lib/updates/__tests__`, the briefing and publish route tests, the workflow's failure pager |
 | 3g | The circle (Telegram, invite-only, no database) | a member's message lands on the webhook at once; `circle-reads.yml` at 21:45, 22:15, 22:45 + 23:15 UTC Mon-Fri (morning) and 08:15, 08:45, 09:15 + 09:45 UTC Mon-Fri (evening) - one send and one retry at about 8:45am and 7:15pm Sydney in each half of daylight saving; once per member per read | Redis (`lyra:circle:`): `member:<chat>` (name, topics, holdings, read settings), `members`, `owners`, `turns:<chat>` (the last 12 turns, 7 days), `feedback` (the last 500 notes), `rating:<read>:<chat>`, `last-read`, `once:<key>`; the shared world board (`lyra:world:v1:*`, 10-30 minutes) | the member's private chat (answers, reads with 👍/👎); the owner's chat (every feedback note and every join, as it happens); `/read` re-sends the last read; the next firing (the read id is claimed once) | `src/lib/circle/__tests__` (incl. the circle policy invariants), `src/lib/world/__tests__`, the webhook's `circle-route.test.ts`, the workflow's failure pager |
 | 4 | Notification delivery | every event + nightly sweep | `notification_deliveries`, `notification_engagements` | sweep, relevance tuning | `/notification-health` chain |
-| 4b | Messaging loop report | every send, rating, stop, pause and trade logged within a day; Friday evening's circle read call | Redis `lyra:msg:<day>` (counts by type and channel only, 120 days) | the circle's owners on Friday evening (`loop-report.ts` names the type doing worst); a person changes that message | `src/lib/messaging/__tests__` |
+| 4b | Messaging loop report | every send, rating, stop, pause and trade logged within a day; Friday evening's circle read call | Redis `lyra:msg:<day>` (counts by type and channel only, 120 days) | the circle's owners on Friday evening, only when `LOOP_REPORT_ENABLED=1` (`loop-report.ts` names the type doing worst); a person changes that message | `src/lib/messaging/__tests__` |
 | 5 | Scout (notice-create-learn) | nightly 22:05 UTC | `scout_items`, `scout_runs`, ideas, source scores, stoplist | Scout-tab proposals, next night's clustering | zero-writes guards, saturation flags |
 | 6 | Macro + calendar | hourly snap + seasonal crons | `market_context_snapshots`, calendar events | dashboard strips, loop 3 baselines | RBA no-number degradation |
 | 7 | Horizon-2 workers | nightly 22:05 UTC | events, IPOs, fundamentals, news, hype | calendar, radar, detail pages | worker-failures reporter |
@@ -607,6 +607,10 @@ nightly (in digest_job): market_calendar_events seeded + maintained   macro_cale
 four weekday crons:      world_sessions (each market's completed daily close)  world-sessions.yml
                            -> world board + circle reads take these first, live when the market
                               has moved on                                  src/lib/world/stored.ts
+                           size: 243 instruments x ~260 sessions = ~63,000 rows a year, about
+                           19 MB with the key; nothing prunes it yet
+                           then, if MARKET_EVENTS_ENABLED=1: index and chip moves -> market_events
+                              (no reader yet)                               workers/market_events
 
 Vercel cron 13:00 UTC:   /api/ingestion/gov-awards - daily federal-award pull (6h-cached,
                            live/mixed/sample provenance) -> ingestion proof surfaces
@@ -630,7 +634,11 @@ What closes it: calendar + radar + detail surfaces read these tables next mornin
 page via Telegram/Slack. `FINNHUB_API_KEY` unset = the three skip with a notice and the step
 passes (free key, so setting it is upside). With a key, a refused call is an error, never an
 empty result. No live run with a key has happened yet: check the first one by hand.
-Open half-loop: `fundamental_snapshots` / `valuation_metrics` have no live writer.
+Open half-loop: `fundamental_snapshots` / `valuation_metrics` have no live writer and no reader.
+/fundamentals does not use them: the web server reads each scanned name's latest annual figures from
+SEC EDGAR company facts (no key, no table), at most once a day per name, kept in the shared cache
+(`src/lib/sec/`). It is a read on demand, not a job: a view starts it and finishes it after
+answering.
 
 ## 8. The AI copilot loop - grounded, budgeted, remembered
 
@@ -864,7 +872,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `model-bakeoff.yml` | 3f, 8 | hand-started; its scorecards are read by a person |
 | `morning-guide.yml` | 3e |  |
 | `rba-decision-alert.yml` | 6 |  |
-| `world-sessions.yml` | 6 | records each world market's completed session |
+| `world-sessions.yml` | 6 | records each world market's completed session; then market moves, when switched on |
 | `vercel:/api/ingestion/gov-awards` | 6 |  |
 | `ci.yml` | 11 |  |
 | `deploy-smoke.yml` | 11 |  |
@@ -881,7 +889,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | --- | --- | --- |
 | `portfolio_positions` | 1, 3e | reader state the scanner and guide read |
 | `portfolio_signal_overlay` | 1 |  |
-| `preference_profiles` | none | written at setup and read back only by `/api/preferences` and the data export; no message is shaped from it yet |
+| `preference_profiles` | none | reader state: setup and the schedule screen write it, the app reads it; nothing sends on it yet |
 | `stock_alerts` | 1, 4 | cooldown dedupe reads it back |
 | `stock_candles` | 1 |  |
 | `stock_indicators` | 1 | written, never read |
@@ -914,7 +922,9 @@ means no code reads it back. A pull request opened before this check is covered 
 | `scout_stoplist` | 5 |  |
 | `market_calendar_events` | 6 |  |
 | `market_context_snapshots` | 6 |  |
+| `holding_plans` | none | a person's own notes on their holdings, shown back to them on the portfolio page; no job reads them |
 | `world_sessions` | 6 | the world board and circle reads take these first |
+| `market_events` | 6 | open half-loop: written when switched on, no message job reads it yet |
 | `company_events` | 7 |  |
 | `event_risks` | 7 | written, never read |
 | `fundamental_snapshots` | 7 |  |
@@ -975,6 +985,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `user_settings` | none | reader state: the app writes and reads it |
 | `user_strategies` | none | in the schema; no code reads or writes it |
 | `user_trade_logs` | none | reader state: the app writes and reads it |
+| `trade_reasons` | none | the person's own note on a trade: written and read back by the Trade Log |
 <!-- loops-tables:end -->
 
 ---
