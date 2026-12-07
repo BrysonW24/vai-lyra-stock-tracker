@@ -1,7 +1,7 @@
 import type { Config } from 'tailwindcss';
 
 /*
- * Tailwind mirror of the LYRA DESIGN TOKENS - v1.1.0 (2026-08-05).
+ * Tailwind mirror of the LYRA DESIGN TOKENS - v1.1.1 (2026-12-07).
  * Source of truth: lyra-ux/TOKENS.md + src/styles/lyra-tokens.css (same version).
  * v1.1.0 THEMING: colours reference the token RGB-channel vars via
  * `rgb(var(--lyra-x-rgb) / <alpha-value>)` - this keeps opacity modifiers (bg-panel/60)
@@ -58,6 +58,10 @@ const config: Config = {
           focus: 'rgb(var(--lyra-blue-focus-rgb) / <alpha-value>)',
           tint: 'rgb(var(--lyra-blue-tint-rgb) / <alpha-value>)',
         },
+      },
+      // The root is 15px, so Tailwind's stock `xs` painted at 11.25px - under the 12px floor.
+      fontSize: {
+        xs: ['0.8rem', { lineHeight: '1.15rem' }],
       },
       borderRadius: {
         panel: '0.75rem',

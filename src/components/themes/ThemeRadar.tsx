@@ -103,7 +103,7 @@ export function ThemeRadar({ themes, topBySlug, latestEventBySlug }: ThemeRadarP
                   <span className="text-sm leading-none" aria-hidden>
                     {t.emoji}
                   </span>
-                  <h2 className="truncate text-[13px] font-semibold text-ink">{t.name}</h2>
+                  <h2 className="sm:truncate text-[13px] font-semibold text-ink">{t.name}</h2>
                 </div>
                 <span
                   className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] ${MATURITY_TONE[t.maturity]}`}
@@ -117,7 +117,7 @@ export function ThemeRadar({ themes, topBySlug, latestEventBySlug }: ThemeRadarP
               <div className="mt-2 grid grid-cols-3 gap-1">
                 {themeStats(t).map((stat) => (
                   <div key={stat.label} className="rounded border border-line bg-panel px-1.5 py-1">
-                    <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{stat.label}</p>
+                    <p className="sm:truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{stat.label}</p>
                     <p className={`mt-0.5 font-mono text-[11px] font-semibold leading-none ${statTone(stat)}`}>
                       {stat.value}
                     </p>
@@ -132,7 +132,7 @@ export function ThemeRadar({ themes, topBySlug, latestEventBySlug }: ThemeRadarP
                     {t.bottlenecks.slice(0, 3).map((b) => (
                       <span
                         key={b}
-                        className="max-w-full truncate rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] text-ink-2"
+                        className="max-w-full sm:truncate rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] text-ink-2"
                       >
                         {b}
                       </span>
@@ -160,7 +160,7 @@ export function ThemeRadar({ themes, topBySlug, latestEventBySlug }: ThemeRadarP
               )}
 
               {latest && (
-                <p className="mt-2 truncate text-[10px] text-ink-3">
+                <p className="mt-2 sm:truncate text-[10px] text-ink-3">
                   <span className="font-mono text-[9px]">{latest.date}</span> {latest.summary}
                 </p>
               )}

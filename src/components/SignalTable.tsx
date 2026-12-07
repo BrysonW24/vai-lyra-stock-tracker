@@ -210,7 +210,7 @@ export function SignalTable({
               terms={COLUMN_HELP}
             />
           </div>
-          <p className="mt-1 font-mono text-xs text-ink-2">{rows.length}/{signals.length} rows | middleware-owned signal fields</p>
+          <p className="mt-1 font-mono text-xs text-ink-2">Showing {rows.length} of {signals.length} names</p>
         </div>
         {!compact && (
           <div className="flex flex-wrap items-center gap-2">

@@ -1,3 +1,4 @@
+import { SampleNote } from '@/components/SampleNote';
 import { FileText, Quote } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
 import { SourceFavicon } from '@/components/SourceFavicon';
@@ -20,7 +21,7 @@ function FilingsSection() {
         </span>
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8190a0]">What changed · filings</p>
-          <p className="mt-0.5 text-[11px] leading-snug text-[#a8b5c2]">8-K / 10-Q / S-1 in plain English, with the exact passages - sourced to EDGAR.</p>
+          <p className="mt-0.5 text-[11px] leading-snug text-[#a8b5c2]">8-K / 10-Q / S-1 in plain English, with the passages{FILINGS_SAMPLE ? ' (sample)' : ' - sourced to EDGAR'}.</p>
         </div>
       </div>
       <div className="divide-y divide-[#141c25]">
@@ -42,7 +43,7 @@ function FilingsSection() {
               ))}
             </div>
             <a href={f.sourceUrl} target="_blank" rel="noreferrer" className="mt-1.5 inline-flex items-center gap-1 font-mono text-[9px] text-[#5e6b78] transition hover:text-[#dbe5ee]">
-              <SourceFavicon domain="sec.gov" sourceName="SEC EDGAR" /> SEC EDGAR
+              <SourceFavicon domain="sec.gov" sourceName="SEC EDGAR" /> {FILINGS_SAMPLE ? 'Sample - not a real filing. Search SEC EDGAR' : 'SEC EDGAR'}
             </a>
           </div>
         ))}
@@ -66,7 +67,7 @@ function TranscriptSection() {
         </span>
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8190a0]">Transcript evidence</p>
-          <p className="mt-0.5 text-[11px] leading-snug text-[#a8b5c2]">Earnings-call passages - the exact quote, who said it, and the topic.</p>
+          <p className="mt-0.5 text-[11px] leading-snug text-[#a8b5c2]">Earnings-call passages{TRANSCRIPTS_SAMPLE ? ' (sample)' : ''} - the quote, who said it, and the topic.</p>
         </div>
       </div>
       <div className="divide-y divide-[#141c25]">
@@ -81,7 +82,7 @@ function TranscriptSection() {
             <p className="mt-1 border-l-2 border-[#3a2f55] bg-[#0b1016] px-2 py-1.5 text-[11px] italic leading-snug text-[#dbe5ee]">{p.quote}</p>
             <p className="mt-1 font-mono text-[9px] text-[#8190a0]">{p.speaker} · {p.role}</p>
             <a href={p.sourceUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 font-mono text-[9px] text-[#5e6b78] transition hover:text-[#dbe5ee]">
-              <SourceFavicon domain={new URL(p.sourceUrl).hostname} sourceName="IR transcript" /> IR transcript · {p.date}
+              <SourceFavicon domain={new URL(p.sourceUrl).hostname} sourceName="IR transcript" /> {TRANSCRIPTS_SAMPLE ? 'Sample - investor relations page' : 'IR transcript'} · {p.date}
             </a>
           </div>
         ))}
@@ -103,6 +104,12 @@ function TranscriptSection() {
 export function FilingsView() {
   return (
     <div className="space-y-3">
+      {(FILINGS_SAMPLE || TRANSCRIPTS_SAMPLE) && (
+        <SampleNote>
+          The filings and call quotes below are examples dated May and June 2026, written for this screen. They are not
+          live EDGAR or transcript data - do not rely on any quote.
+        </SampleNote>
+      )}
       <FilingsSection />
       <TranscriptSection />
     </div>
