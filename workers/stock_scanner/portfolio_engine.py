@@ -4,13 +4,13 @@ from workers.stock_scanner.models import IndicatorSnapshot, PortfolioOverlay, Po
 
 
 def risk_state_for(position: PortfolioPosition, indicator: IndicatorSnapshot, signal: SignalResult) -> str:
-    cost_base = (position.quantity * position.average_buy_price) + position.brokerage_fee
+    cost_base = position.cost_base
     market_value = position.quantity * (indicator.close or 0)
-    unrealised_pct = ((market_value - cost_base) / cost_base) * 100 if cost_base else 0
+    unrealised_pct = ((market_value - cost_base) / cost_base) * 100 if cost_base else None
 
     if signal.signal_status == "invalidated":
         return "invalidated"
-    if unrealised_pct > 20 and indicator.rsi_14 is not None and indicator.rsi_14 > 70:
+    if unrealised_pct is not None and unrealised_pct > 20 and indicator.rsi_14 is not None and indicator.rsi_14 > 70:
         return "overextended"
     if signal.signal_status == "weakening":
         return "elevated_risk"
@@ -42,9 +42,9 @@ def calculate_portfolio_overlays(
 
         current_price = indicator.close
         market_value = position.quantity * (current_price or 0)
-        cost_base = (position.quantity * position.average_buy_price) + position.brokerage_fee
-        unrealised_pl = market_value - cost_base
-        unrealised_pl_pct = (unrealised_pl / cost_base) * 100 if cost_base else 0
+        cost_base = position.cost_base
+        unrealised_pl = market_value - cost_base if cost_base else None
+        unrealised_pl_pct = (unrealised_pl / cost_base) * 100 if cost_base else None
         portfolio_weight_pct = (market_value / total_value) * 100 if total_value else 0
         risk_state = risk_state_for(position, indicator, signal)
 

@@ -137,7 +137,8 @@ class PortfolioPosition:
     id: str | None
     symbol: str
     quantity: float
-    average_buy_price: float
+    # None when nothing was recorded as paid. Never read it as 0: the whole value would be gain.
+    average_buy_price: float | None
     brokerage_fee: float = 0.0
     purchase_date: str | None = None
     target_allocation_pct: float | None = None
@@ -147,6 +148,13 @@ class PortfolioPosition:
     # Multi-user: which user owns this position. None in single-operator mode.
     user_id: str | None = None
 
+    @property
+    def cost_base(self) -> float | None:
+        """What was paid including the fee, or None with no cost saved (a fee alone is not a cost)."""
+        if self.average_buy_price is None or self.average_buy_price <= 0:
+            return None
+        return self.quantity * self.average_buy_price + self.brokerage_fee
+
 
 @dataclass(frozen=True)
 class PortfolioOverlay:
@@ -155,8 +163,8 @@ class PortfolioOverlay:
     candle_time: datetime
     current_price: float | None
     market_value: float
-    unrealised_pl: float
-    unrealised_pl_pct: float
+    unrealised_pl: float | None
+    unrealised_pl_pct: float | None
     portfolio_weight_pct: float
     signal_score: float
     signal_status: str

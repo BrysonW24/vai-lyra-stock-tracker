@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.192.4] - 2026-12-07
+
+Messages no longer show a gain for a holding with no cost saved.
+
+### Changed
+
+- Alerts, reviews, the weekly report and tax date notices now give no gain or percentage for a holding saved without what you paid. Where other lots of the same name have a cost, the figure says it covers only those.
+
 ## [0.171.8] - 2026-12-07
 
 Long market names show in full.
@@ -3660,7 +3668,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.8...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.4...HEAD
+[0.192.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.8...v0.192.4
 [0.171.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.7...v0.171.8
 [0.171.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.6...v0.171.7
 [0.171.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.5...v0.171.6

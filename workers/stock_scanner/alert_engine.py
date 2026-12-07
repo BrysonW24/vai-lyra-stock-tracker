@@ -88,6 +88,8 @@ def reader_level_decisions(overlays: list[WatchlistOverlay], previous_close: dic
 
 def portfolio_alert_decisions(overlays: list[PortfolioOverlay]) -> list[AlertDecision]:
     decisions: list[AlertDecision] = []
+    # Holdings with a lot that has no cost saved: a move on another lot has to say it is not the lot.
+    uncosted = {(o.user_id, o.symbol) for o in overlays if o.unrealised_pl_pct is None}
     for overlay in overlays:
         if overlay.risk_state in {"invalidated", "elevated_risk", "overextended"}:
             decisions.append(
@@ -110,7 +112,8 @@ def portfolio_alert_decisions(overlays: list[PortfolioOverlay]) -> list[AlertDec
                     symbol=overlay.symbol,
                     alert_type=f"portfolio_price_move_{direction}_{abs(threshold)}",
                     channel="multi_channel",
-                    reason=f"Portfolio holding {overlay.symbol} moved {overlay.unrealised_pl_pct:.1f}% from cost basis, crossing {threshold:+d}%.",
+                    reason=f"Portfolio holding {overlay.symbol} moved {overlay.unrealised_pl_pct:.1f}% from cost basis, crossing {threshold:+d}%."
+                    + (" Lots with no cost saved are not in this figure." if (overlay.user_id, overlay.symbol) in uncosted else ""),
                     cooldown_hours=24 * 30,
                     payload={
                         **overlay.explanation,
