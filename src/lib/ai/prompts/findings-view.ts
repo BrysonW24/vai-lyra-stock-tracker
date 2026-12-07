@@ -34,7 +34,12 @@ export const FINDINGS_VIEW: PromptSpec<FindingsViewInput, GenUIView> = {
   }),
   check(text, input) {
     const view = validateGenUIView(parseJsonLoose(text), input.finding);
-    if (view) return { status: 'ok', value: view, audited: text };
+    if (view) {
+      // A block the validator removed (a figure in prose, advice, an unknown kind) is on the record.
+      const raw = parseJsonLoose(text) as { blocks?: unknown[] } | null;
+      const dropped = (Array.isArray(raw?.blocks) ? raw.blocks.length : 0) - view.blocks.length;
+      return { status: 'ok', value: view, audited: text, flags: dropped > 0 ? [`dropped_blocks:${dropped}`] : [] };
+    }
     return { status: 'validation_failed', reason: 'invalid_view', audited: text, errors: ['invalid_view'] };
   },
 };

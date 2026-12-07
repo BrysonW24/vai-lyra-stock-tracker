@@ -30,6 +30,7 @@ vi.mock('@/lib/cache', () => ({
 
 import { CircuitOpenError, complete, providerBreakerStatus, resetProviderBreakersForTests } from '../gateway';
 import { resetRateLimits } from '@/lib/ratelimit';
+import { loadPoolTally, resetPoolTallyForTests } from '../pool-tally';
 import { chargeFreeCaps, completeFromPool, DEFAULT_POOL, freePoolAvailable, parsePool, poolTargets, resetFreePoolForTests } from '../free-pool';
 
 const NOW = Date.parse('2026-11-06T03:00:00Z');
@@ -366,5 +367,16 @@ describe('the free caps', () => {
     vi.stubEnv('LYRA_FREE_PER_MINUTE', '1');
     expect(await chargeFreeCaps('ip:9.9.9.9', NOW)).toEqual({ ok: true });
     expect(await chargeFreeCaps('ip:9.9.9.9', NOW)).toMatchObject({ ok: false, reason: 'free_limit' });
+  });
+});
+
+describe('the pool reports itself', () => {
+  it('counts a request it could not answer, so the tripwire has something to read', async () => {
+    resetPoolTallyForTests();
+    redis.configured = false;
+    vi.stubEnv('GROQ_API_KEY', 'test-key');
+    provider({ status: 500 });
+    await completeFromPool({ system: 's', prompt: 'p', maxTokens: 50 }, NOW);
+    expect((await loadPoolTally(1, NOW))?.days[0].could_not_answer).toBe(1);
   });
 });

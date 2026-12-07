@@ -75,7 +75,7 @@
   <div class="stats">
     <span class="stat"><b>37</b> mapped sections</span>
     <span class="stat"><b>16</b> skill chains</span>
-    <span class="stat"><b>9</b> deterministic gates</span>
+    <span class="stat"><b>10</b> deterministic gates</span>
     <span class="stat"><b>5</b> enforcement layers</span>
     <span class="stat"><b>0</b> orphans <span class="hint">(CI-enforced)</span></span>
   </div>
@@ -217,9 +217,9 @@
         <div class="apaths"><code>workers/stock_scanner/generation_record.py</code> <code>workers/stock_scanner/feedback.py</code> <code>workers/stock_scanner/content_judge.py</code> <code>contracts/feedback/</code> <code>src/lib/feedback/</code> <code>scripts/telegram-webhook.mjs</code> <code>.github/workflows/content-review.yml</code> <code>supabase/migrations/060_content_feedback.sql</code></div>
         <div class="aowners"><button class="badge" data-chain="ai-quality" type="button">/ai-quality</button> <button class="badge" data-chain="notification-health" type="button">/notification-health</button></div>
       </div>
-      <div class="area" data-chains="ai-quality" data-text="ai layer src/lib/ai/ src/lib/knowledge/ src/lib/api/ src/lib/daily-brief.ts src/lib/saved-prompts.ts content/ ai-quality">
+      <div class="area" data-chains="ai-quality" data-text="ai layer src/lib/ai/ lyra-evals/ src/lib/knowledge/ src/lib/api/ src/lib/daily-brief.ts src/lib/saved-prompts.ts content/ ai-quality">
         <div class="aname">AI layer</div>
-        <div class="apaths"><code>src/lib/ai/</code> <code>src/lib/knowledge/</code> <code>src/lib/api/</code> <code>src/lib/daily-brief.ts</code> <code>src/lib/saved-prompts.ts</code> <code>content/</code></div>
+        <div class="apaths"><code>src/lib/ai/</code> <code>lyra-evals/</code> <code>src/lib/knowledge/</code> <code>src/lib/api/</code> <code>src/lib/daily-brief.ts</code> <code>src/lib/saved-prompts.ts</code> <code>content/</code></div>
         <div class="aowners"><button class="badge" data-chain="ai-quality" type="button">/ai-quality</button></div>
       </div>
       <div class="area" data-chains="ai-quality" data-text="ai routes + founder ops surface src/app/api/ai/ src/app/ai-ops/ ai-quality">
@@ -237,9 +237,9 @@
         <div class="apaths"><code>src/app/api/notifications/</code> <code>src/app/api/push/</code> <code>src/app/api/webhooks/</code></div>
         <div class="aowners"><button class="badge" data-chain="notification-health" type="button">/notification-health</button></div>
       </div>
-      <div class="area" data-chains="onboarding-funnel" data-text="onboarding + activation libs src/lib/onboarding.ts src/lib/onboarding-save.ts src/lib/onboarding-progress.ts src/lib/onboarding-summary.ts src/lib/sync-onboarding.ts src/lib/setup-status.ts src/lib/install-platform.ts src/lib/welcome-entry.ts src/lib/product-tour.ts src/lib/local-dashboard.ts src/lib/local-watchlist.ts src/lib/local-portfolio.ts src/lib/local-trades.ts src/lib/demo-carryover.ts src/lib/activation/ onboarding-funnel">
+      <div class="area" data-chains="onboarding-funnel" data-text="onboarding + activation libs src/lib/onboarding.ts src/lib/onboarding-save.ts src/lib/onboarding-beat.ts src/lib/onboarding-progress.ts src/lib/onboarding-summary.ts src/lib/sync-onboarding.ts src/lib/setup-status.ts src/lib/install-platform.ts src/lib/welcome-entry.ts src/lib/product-tour.ts src/lib/local-dashboard.ts src/lib/local-watchlist.ts src/lib/local-portfolio.ts src/lib/local-trades.ts src/lib/demo-carryover.ts src/lib/activation/ onboarding-funnel">
         <div class="aname">Onboarding + activation libs</div>
-        <div class="apaths"><code>src/lib/onboarding.ts</code> <code>src/lib/onboarding-save.ts</code> <code>src/lib/onboarding-progress.ts</code> <code>src/lib/onboarding-summary.ts</code> <code>src/lib/sync-onboarding.ts</code> <code>src/lib/setup-status.ts</code> <code>src/lib/install-platform.ts</code> <code>src/lib/welcome-entry.ts</code> <code>src/lib/product-tour.ts</code> <code>src/lib/local-dashboard.ts</code> <code>src/lib/local-watchlist.ts</code> <code>src/lib/local-portfolio.ts</code> <code>src/lib/local-trades.ts</code> <code>src/lib/demo-carryover.ts</code> <code>src/lib/activation/</code></div>
+        <div class="apaths"><code>src/lib/onboarding.ts</code> <code>src/lib/onboarding-save.ts</code> <code>src/lib/onboarding-beat.ts</code> <code>src/lib/onboarding-progress.ts</code> <code>src/lib/onboarding-summary.ts</code> <code>src/lib/sync-onboarding.ts</code> <code>src/lib/setup-status.ts</code> <code>src/lib/install-platform.ts</code> <code>src/lib/welcome-entry.ts</code> <code>src/lib/product-tour.ts</code> <code>src/lib/local-dashboard.ts</code> <code>src/lib/local-watchlist.ts</code> <code>src/lib/local-portfolio.ts</code> <code>src/lib/local-trades.ts</code> <code>src/lib/demo-carryover.ts</code> <code>src/lib/activation/</code></div>
         <div class="aowners"><button class="badge" data-chain="onboarding-funnel" type="button">/onboarding-funnel</button></div>
       </div>
       <div class="area" data-chains="onboarding-funnel" data-text="funnel pages + routes src/app/welcome/ src/app/onboarding/ src/app/auth/ src/app/api/activation/ src/app/api/onboarding/ src/app/api/demo/ src/middleware.ts onboarding-funnel">
@@ -257,9 +257,9 @@
         <div class="apaths"><code>supabase/</code> <code>sql/</code></div>
         <div class="aowners"><button class="badge" data-chain="data-integrity" type="button">/data-integrity</button></div>
       </div>
-      <div class="area" data-chains="data-integrity" data-text="supabase access layers src/lib/supabase/ src/lib/cache.ts src/lib/data.ts src/lib/dashboard-columns.json src/lib/demo-data.ts src/lib/ingestion/ src/lib/market/ src/lib/generated/ src/lib/symbols.ts src/lib/portfolio-totals.ts data-integrity">
+      <div class="area" data-chains="data-integrity" data-text="supabase access layers src/lib/supabase/ src/lib/cache.ts src/lib/data.ts src/lib/dashboard-columns.json src/lib/demo-data.ts src/lib/ingestion/ src/lib/market/ src/lib/generated/ src/lib/symbols.ts src/lib/portfolio-totals.ts src/lib/ipos-demo-rows.ts src/lib/use-solo-quotes.ts data-integrity">
         <div class="aname">Supabase access layers</div>
-        <div class="apaths"><code>src/lib/supabase/</code> <code>src/lib/cache.ts</code> <code>src/lib/data.ts</code> <code>src/lib/dashboard-columns.json</code> <code>src/lib/demo-data.ts</code> <code>src/lib/ingestion/</code> <code>src/lib/market/</code> <code>src/lib/generated/</code> <code>src/lib/symbols.ts</code> <code>src/lib/portfolio-totals.ts</code></div>
+        <div class="apaths"><code>src/lib/supabase/</code> <code>src/lib/cache.ts</code> <code>src/lib/data.ts</code> <code>src/lib/dashboard-columns.json</code> <code>src/lib/demo-data.ts</code> <code>src/lib/ingestion/</code> <code>src/lib/market/</code> <code>src/lib/generated/</code> <code>src/lib/symbols.ts</code> <code>src/lib/portfolio-totals.ts</code> <code>src/lib/ipos-demo-rows.ts</code> <code>src/lib/use-solo-quotes.ts</code></div>
         <div class="aowners"><button class="badge" data-chain="data-integrity" type="button">/data-integrity</button></div>
       </div>
       <div class="area" data-chains="data-integrity" data-text="market-intel data libs src/lib/calendar.ts src/lib/calendar-live.ts src/lib/capex-events.ts src/lib/cgt.ts src/lib/catalysts.ts src/lib/commodities.ts src/lib/feed.ts src/lib/filings.ts src/lib/finance-facts.ts src/lib/fundamentals.ts src/lib/fundamentals-live.ts src/lib/gov-awards.ts src/lib/insider-flow.ts src/lib/intelligence.ts src/lib/intelligence-live.ts src/lib/interest.ts src/lib/ipos.ts src/lib/ipos-live.ts src/lib/macro-context.ts src/lib/market-board.ts src/lib/market-context.ts src/lib/market-context-live.ts src/lib/small-cap-lifecycle.ts src/lib/small-cap-research.ts src/lib/smart-money.ts src/lib/smart-money-live.ts src/lib/transcripts.ts src/lib/value-chain.ts src/lib/world-radar.ts data-integrity">
@@ -412,6 +412,12 @@
           <td class="gruns">CI</td>
         </tr>
         <tr>
+          <td class="gname">Loop map</td>
+          <td><code>npm run check:loops</code></td>
+          <td>every table and scheduled job has a row in the LOOPS.md register, and every row still exists</td>
+          <td class="gruns">CI (through gates-go-red.test.mjs)</td>
+        </tr>
+        <tr>
           <td class="gname">Data economics</td>
           <td><code>npm run check:data-economics</code></td>
           <td>the database stays on course to remain FREE - DB size vs the DATA-ECONOMICS.md tripwires (warn 250 MB / fail 300 MB of the 500 MB free tier), each table vs its budget, sunk rows past each benefit horizon (reporting only - a check never deletes). Needs a DB URL; --require-db in the nightly</td>
@@ -432,7 +438,7 @@
       </div>
       <div class="layer">
         <h3>Layer 3 - The test harness</h3>
-        <ul><li>Frontend/unit: Vitest - npm run test (tests/*.test.ts + colocated src/**/__tests__/). Route handlers get direct-invocation tests; Supabase is faked with thenable query fakes (see dispatch-sweep.test.ts for the pattern).</li><li>Worker: pytest - npm run worker:test (via scripts/py.mjs, venv-aware). Engine logic is tested against fixed candle fixtures; repos are faked (FakeRepo pattern in test_outcome_job.py).</li><li>Evals as tests: AI groundedness/quality gates and knowledge retrieval evals run inside the Vitest suite - eval regressions fail CI like any other red test.</li><li>Contracts as tests: contracts/notifications/ is pinned by a test, so a template or type added without its counterparts fails immediately.</li></ul>
+        <ul><li>Frontend/unit: Vitest - npm run test (tests/*.test.ts + colocated src/**/__tests__/). Route handlers get direct-invocation tests; Supabase is faked with thenable query fakes (see dispatch-sweep.test.ts for the pattern).</li><li>Worker: pytest - npm run worker:test (via scripts/py.mjs, venv-aware). Engine logic is tested against fixed candle fixtures; repos are faked (FakeRepo pattern in test_outcome_job.py).</li><li>Evals as tests: AI groundedness/quality gates and knowledge retrieval evals run inside the Vitest suite - eval regressions fail CI like any other red test.</li><li>Contracts as tests: contracts/notifications/ is pinned by a test, so a template or type added without its counterparts fails immediately.</li><li>Every gate has a red-proof. version, migrations and schema-drift are pinned on their logic (scripts/lib/__tests__/gate-logic.test.mjs); onboarding parity, onboarding contract, skill chains, ledgers and data economics are run for real on a clone of the repo, clean and with a defect planted (gates-go-red.test.mjs). A new gate lands with its red case.</li><li>A new check does not cover pull requests that are already open until they take in main. When a check lands, bring main into each open pull request before merging it (the browser smoke suite landed mid-queue and the next merge broke it unseen).</li><li>No new test that only matches source text. It can pass while the product is wrong. scripts/source-text-tests.mjs finds them; the ones that exist are listed in tests/source-text-tests.json and a new one fails CI. A deliberate structural guard is added with node scripts/source-text-tests.mjs --write, which makes it a visible line in the diff.</li><li>No test touches a hosted database. tests/setup/local-database-only.ts runs before every vitest file and refuses to start if a database or Redis address in the environment is not this machine.</li><li>No way round the model door. The app asks a model only through askModel() (src/lib/ai/model.ts); model-door.test.ts and policy-invariants.test.ts fail otherwise.</li><li>A prompt cannot change silently. Each AI feature has saved good and bad answers in lyra-evals/sets/ and a pinned fingerprint in lyra-evals/prompt-pins.json.</li></ul>
       </div>
       <div class="layer">
         <h3>Layer 4 - Runtime guards (the product protects itself)</h3>

@@ -3,6 +3,7 @@ import { pageTitleClass } from '@/lib/ui';
 import type { DashboardData } from '@/types/scanner';
 import { TickerLogo } from '@/components/TickerLogo';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { scanTimeframe } from '@/lib/format';
 
 interface SettingsPanelProps {
   data: DashboardData;
@@ -13,7 +14,7 @@ export function SettingsPanel({ data }: SettingsPanelProps) {
     ['Strong setup threshold', data.thresholds.alert],
     ['Watchlist threshold', data.thresholds.watchlist],
     ['Signal change threshold', data.thresholds.signalChange],
-    ['Default timeframe', data.latestRun.timeframe.toUpperCase()],
+    ['Default timeframe', scanTimeframe(data)],
     ['RSI period', 14],
     ['MACD', '12 / 26 / 9'],
     ['SMA stack', '20 / 50 / 200'],

@@ -430,7 +430,13 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
-0.149.4  2026-12-07  The track record measures every setup, not just the oldest thousand
+0.149.8  2026-12-07  The track record measures every setup, not just the oldest thousand
+0.149.7  2026-12-07  Answering one setup question no longer overwrites the rest of your setup
+0.149.6  2026-12-07  No alert offers without an account, old records say how old they are, and two phone pages fit
+0.149.4  2026-12-07  The free AI pool says when it runs out
+0.149.3  2026-12-07  Money totals that add up, live prices for every name you hold without an account, and no demo listings
+0.149.2  2026-12-07  Ask Lyra what it alerted you to, and see real AI usage
+0.149.1  2026-12-07  Every AI feature now has a test of its answers, and open models can be scored against it
 0.149.0  2026-12-07  One door for every AI call: each one versioned, checked before you see it and recorded
 0.148.1  2026-12-07  A backend you can rely on: a scan that sees nothing says so, your alerts only ever go to you, and the rate-decision dates run into 2028
 0.148.0  2026-12-07  Honest states: no sample data passed off as yours, saves that say when they failed, and prices for names outside the scan
@@ -608,7 +614,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(177 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(183 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

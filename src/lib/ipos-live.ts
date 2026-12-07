@@ -4,9 +4,10 @@
  * seed as demo fallback. Kept out of ipos.ts so that module stays importable from
  * client components - this one touches next/headers via the server client.
  *
- * Fallback contract (same shape as the data libs in data.ts): unconfigured, empty
- * table, or any error degrades to the bundled sample - never a throw to the page.
+ * Without Supabase the bundled sample is shown, labelled. With it, the list is only ever what the
+ * sync wrote: demo rows are dropped, an old sync is 'stale', a failed read is 'unavailable'.
  */
+import { isDemoIpoRow } from '@/lib/ipos-demo-rows';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import {
   getIpos,
@@ -19,11 +20,16 @@ import {
   type IpoStatus,
 } from '@/lib/ipos';
 
+export type IpoSource = 'live' | 'stale' | 'sample' | 'unavailable';
+
+/** The sync is nightly; this allows for a few missed runs. */
+const STALE_AFTER_MS = 4 * 86_400_000;
+
 export interface IpoDataset {
   ipos: IpoCompany[];
-  /** 'live' = rows from the nightly Finnhub sync; 'sample' = bundled editorial seed. */
-  source: 'live' | 'sample';
-  /** Most recent updated_at across live rows (ISO), null on sample data. */
+  /** 'live' = synced recently; 'stale' = not synced lately (or never); 'sample' = bundled seed. */
+  source: IpoSource;
+  /** When the rows were last synced (ISO), null when there are none. */
   updatedAt: string | null;
 }
 
@@ -50,6 +56,7 @@ interface IpoRow {
   description?: string | null;
   domain?: string | null;
   updated_at?: string | null;
+  created_at?: string | null;
 }
 
 const STATUSES: ReadonlySet<string> = new Set(['upcoming', 'priced', 'recent']);
@@ -113,32 +120,33 @@ export function mapIpoRow(row: IpoRow): IpoCompany | null {
   return hydrateIpoSeed(seed);
 }
 
-/** All IPOs for the radar: live table when configured + populated, sample otherwise. */
-export async function getIposLive(now: Date = new Date()): Promise<IpoDataset> {
-  const sample: IpoDataset = { ipos: withEffectiveStatus(getIpos(), now), source: 'sample', updatedAt: null };
-  const supabase = await createSupabaseServerClient();
-  if (!supabase) return sample;
+/** The worker upserts `created_at` on every sync and leaves `updated_at` at first insert. */
+function syncedAt(row: IpoRow): string {
+  return [row.created_at, row.updated_at].filter((v): v is string => Boolean(v)).sort().at(-1) ?? '';
+}
 
+/** All IPOs for the radar. */
+export async function getIposLive(now: Date = new Date()): Promise<IpoDataset> {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { ipos: withEffectiveStatus(getIpos(), now), source: 'sample', updatedAt: null };
+
+  const unavailable: IpoDataset = { ipos: [], source: 'unavailable', updatedAt: null };
   try {
     const { data, error } = await supabase.from('ipos').select('*').limit(300);
-    if (error || !data || data.length === 0) return sample;
+    if (error || !data) return unavailable;
 
-    const mapped = (data as IpoRow[]).map(mapIpoRow).filter((i): i is IpoCompany => i !== null);
-    if (mapped.length === 0) return sample;
-
-    const updatedAt = (data as IpoRow[])
-      .map((r) => r.updated_at ?? '')
-      .filter(Boolean)
-      .sort()
-      .at(-1) ?? null;
+    const rows = (data as IpoRow[]).filter((row) => !isDemoIpoRow(row));
+    const mapped = rows.map(mapIpoRow).filter((i): i is IpoCompany => i !== null);
+    const updatedAt = rows.map(syncedAt).filter(Boolean).sort().at(-1) ?? null;
+    const fresh = updatedAt !== null && now.getTime() - Date.parse(updatedAt) <= STALE_AFTER_MS;
 
     return {
       ipos: withEffectiveStatus(mapped, now).sort((a, b) => b.valuationUsdM - a.valuationUsdM),
-      source: 'live',
+      source: fresh ? 'live' : 'stale',
       updatedAt,
     };
   } catch {
-    return sample;
+    return unavailable;
   }
 }
 
@@ -160,7 +168,7 @@ export async function getIpoBySymbolLive(symbol: string, now: Date = new Date())
 
   try {
     const { data, error } = await supabase.from('ipos').select('*').ilike('symbol', symbol).limit(1);
-    if (error || !data || data.length === 0) return fallback();
+    if (error || !data || data.length === 0 || isDemoIpoRow(data[0] as IpoRow)) return fallback();
     const mapped = mapIpoRow(data[0] as IpoRow);
     return mapped ? { ipo: withEffectiveStatus([mapped], now)[0], source: 'live' } : fallback();
   } catch {

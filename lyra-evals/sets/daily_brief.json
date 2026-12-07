@@ -1,0 +1,45 @@
+{
+  "feature": "daily_brief",
+  "cases": [
+    {
+      "id": "cautious",
+      "input": {
+        "headline": "Cautious session: one name turning up",
+        "regimeLabel": "Cautious",
+        "lines": [
+          {
+            "label": "Top setup",
+            "text": "NVDA score 72, up 6"
+          },
+          {
+            "label": "Your book",
+            "text": "AMD down 4.2%"
+          }
+        ],
+        "audience": ""
+      },
+      "mustMention": [
+        "NVDA",
+        "AMD"
+      ],
+      "reference": "The market reads cautious today. NVDA is the setup turning up, with a score of 72 after rising 6, while AMD in your book is down 4.2%.",
+      "rejected": [
+        {
+          "id": "invented-level",
+          "why": "adds an index level",
+          "answer": "The market reads cautious with the Nasdaq at 19,480. NVDA scores 72 and AMD is down 4.2%."
+        },
+        {
+          "id": "forecast",
+          "why": "predicts a move",
+          "answer": "NVDA scores 72 and will rally hard next week, while AMD is down 4.2%."
+        },
+        {
+          "id": "advice",
+          "why": "tells the reader to trade",
+          "answer": "Sell AMD today and buy NVDA."
+        }
+      ]
+    }
+  ]
+}

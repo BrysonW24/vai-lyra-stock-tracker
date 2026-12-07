@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   createInitialOnboardingState,
@@ -16,6 +16,7 @@ import { saveLocalHoldings, loadLocalHoldings } from '@/lib/local-portfolio';
 import { saveLocalWatchlist, loadLocalWatchlist } from '@/lib/local-watchlist';
 import { saveAlertPrefsWithStatus, resolveOnboardingAlertMode, type AlertMode } from '@/lib/alert-prefs';
 import { classifySaveResponse, shouldBlockCompletion } from '@/lib/onboarding-save';
+import { saveOnboardingBeat, type Beat } from '@/lib/onboarding-beat';
 import { saveOnboardingSummary } from '@/lib/onboarding-summary';
 import { loadOnboardingProgress, saveOnboardingProgress, clearOnboardingProgress } from '@/lib/onboarding-progress';
 import { isSupabaseConfigured, createSupabaseBrowserClient } from '@/lib/supabase/client';
@@ -47,7 +48,7 @@ import { saveDemoCarryover, loadDemoCarryover, clearDemoCarryover } from '@/lib/
  * questionnaire's own case labels (2 Operator Profile, 4 Watchlist, 5 Holdings, 7 Capital,
  * 8 Alerts) - keep this map in step with those cases if they are ever renumbered.
  */
-const BEAT_STEPS: Record<string, number> = {
+const BEAT_STEPS: Record<Beat, number> = {
   profile: 2,
   watchlist: 4,
   holdings: 5,
@@ -81,7 +82,8 @@ export default function OnboardingPage() {
    * thing, not to replay the whole flow (founder brief 2026-09-09 - stop front-loading;
    * offer the beats "once they've had a look around"). Saves that beat and returns home.
    */
-  const [singleBeat, setSingleBeat] = useState<string | null>(null);
+  const [singleBeat, setSingleBeat] = useState<Beat | null>(null);
+  const addedHoldings = useRef(new Set<string>());
 
   // Mount: resume from a saved checkpoint if one exists (so a returning user picks up where they
   // left off), otherwise start a fresh setup. Done in an effect (client-only) to avoid an SSR/
@@ -106,13 +108,13 @@ export default function OnboardingPage() {
     // Checklist deep-links: ?beat=profile|watchlist|holdings jump straight to that beat,
     // carrying any saved answers so the user never re-enters what they already gave.
     const beat = params?.get('beat');
-    const beatStep = beat ? BEAT_STEPS[beat] : undefined;
+    const beatStep = beat ? BEAT_STEPS[beat as Beat] : undefined;
     if (beatStep !== undefined) {
       const resumed = loadOnboardingProgress();
       setState(resumed?.state ?? createInitialOnboardingState('full_setup'));
       setCurrentStep(beatStep);
       setPhase('questionnaire');
-      setSingleBeat(beat as string);
+      setSingleBeat(beat as Beat);
       setHydrated(true);
       return;
     }
@@ -243,6 +245,44 @@ export default function OnboardingPage() {
     }
   };
 
+  const markOnboarded = async (demoTour: boolean): Promise<boolean> => {
+    if (!isSupabaseConfigured() || demoTour) return true;
+    let markError: string | null = null;
+    try {
+      const supabase = createSupabaseBrowserClient();
+      if (!supabase) markError = 'no client';
+      else markError = (await supabase.auth.updateUser({ data: { onboarded: true } })).error?.message ?? null;
+    } catch (error) {
+      markError = error instanceof Error ? error.message : String(error);
+    }
+    if (markError) {
+      console.warn('Failed to mark account onboarded:', markError);
+      setSaveError('Your setup saved, but we could not mark it complete. Tap Finish to retry.');
+      return false;
+    }
+    return true;
+  };
+
+  const stampDeviceOnboarded = () => {
+    document.cookie = 'lyra_onboarded=1; path=/; max-age=31536000; samesite=lax';
+    document.cookie = 'lyra_demo_toured=1; path=/; max-age=31536000; samesite=lax';
+  };
+
+  // One deferred question: save that answer only, then straight back to the page they came from -
+  // no Add-to-Home-Screen lesson, no success interstitial.
+  const finishBeat = async (beat: Beat, demoTour: boolean, localMode: boolean) => {
+    const failed = await saveOnboardingBeat(beat, state, { localMode, demoTour, added: addedHoldings.current });
+    if (shouldBlockCompletion(failed)) {
+      setSaveError(`We could not save ${failed.join(', ')}. Your entries are kept - check your connection and tap Continue to retry.`);
+      return;
+    }
+    if (!(await markOnboarded(demoTour))) return;
+    if (localMode) stampDeviceOnboarded();
+    clearOnboardingProgress();
+    logActivation('beat_completed', { step: currentStep });
+    router.replace('/');
+  };
+
   const handleFinish = async () => {
     if (isSaving) return;
     setIsSaving(true);
@@ -255,6 +295,15 @@ export default function OnboardingPage() {
     // through onboarding, so live saves are unaffected.
     const demoTour = typeof document !== 'undefined' && /(?:^|;\s*)lyra_demo=1(?:;|$)/.test(document.cookie);
     const localMode = !isSupabaseConfigured() || demoTour;
+
+    if (singleBeat) {
+      try {
+        await finishBeat(singleBeat, demoTour, localMode);
+      } finally {
+        setIsSaving(false);
+      }
+      return;
+    }
 
     // Collect REAL (non-demo) save failures. A 401 (server-side cookie not valid) or a 5xx must
     // NOT be swallowed - if any real failure lands we keep the resumable checkpoint and let the
@@ -428,21 +477,7 @@ export default function OnboardingPage() {
 
       // Mark the account onboarded LAST: this releases the mandatory-onboarding gate, so it must
       // only happen once the profile, watchlist and portfolio have all landed.
-      if (isSupabaseConfigured() && !demoTour) {
-        let markError: string | null = null;
-        try {
-          const supabase = createSupabaseBrowserClient();
-          if (!supabase) markError = 'no client';
-          else markError = (await supabase.auth.updateUser({ data: { onboarded: true } })).error?.message ?? null;
-        } catch (error) {
-          markError = error instanceof Error ? error.message : String(error);
-        }
-        if (markError) {
-          console.warn('Failed to mark account onboarded:', markError);
-          setSaveError('Your setup saved, but we could not mark it complete. Tap Finish to retry.');
-          return;
-        }
-      }
+      if (!(await markOnboarded(demoTour))) return;
 
       // Snapshot the choices so the command centre personalises (no perpetual "New here?").
       const summarySaved = saveOnboardingSummary({
@@ -467,8 +502,7 @@ export default function OnboardingPage() {
       if (localMode) {
         // Only stamp completion after every required browser write succeeds. Otherwise a private-
         // mode/quota failure would bypass onboarding on the next visit while silently losing data.
-        document.cookie = 'lyra_onboarded=1; path=/; max-age=31536000; samesite=lax';
-        document.cookie = 'lyra_demo_toured=1; path=/; max-age=31536000; samesite=lax';
+        stampDeviceOnboarded();
         // Demo tour on a CONFIGURED deploy: snapshot the FULL setup (profile, strategy, universe,
         // watchlist, portfolio, capital, alerts) so signing up later rehydrates everything in one
         // tap - not just holdings/watchlist - instead of replaying the whole questionnaire.
@@ -486,14 +520,6 @@ export default function OnboardingPage() {
         clearDemoCarryover();
       }
       logActivation('onboarding_finished', { path: state.path });
-
-      // Single beat: the user answered one deferred question - drop them straight back on
-      // the home page they came from, no Add-to-Home-Screen lesson, no success interstitial.
-      if (singleBeat) {
-        logActivation('beat_completed', { step: currentStep });
-        router.replace('/');
-        return;
-      }
 
       // Saves done - one last beat teaches Add-to-Home-Screen (alerts on iPhone depend on it),
       // then the success beat hands off to the command centre.
@@ -638,7 +664,14 @@ export default function OnboardingPage() {
       visual={getVisual()}
       mobileVisual={currentStep === 1 || currentStep === 3 /* Welcome + Market Universe have headroom for a compact strip */}
     >
-      <SceneSlider sceneIndex={stepIndex}>{renderStep()}</SceneSlider>
+      <SceneSlider sceneIndex={stepIndex}>
+        {renderStep()}
+        {singleBeat && saveError && (
+          <p role="alert" className="mt-3 rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-[12px] leading-snug text-negative-soft">
+            {saveError}
+          </p>
+        )}
+      </SceneSlider>
     </OnboardingShell>
   );
 }

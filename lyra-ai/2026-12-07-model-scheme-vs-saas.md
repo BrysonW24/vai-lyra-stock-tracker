@@ -37,7 +37,7 @@ code computed, `ours` is text Lyra's authors wrote (instructions, curated docs a
 
 | Call | Prompt version | Inputs and whose words | What starts it | Model pool | Guard |
 | --- | --- | --- | --- | --- | --- |
-| Chat answer (`/api/ai/chat`) | `chat-answer-v1` | conversation: reader. profile and limits: reader. tone and rules: ours. dashboard context: engine. device book: reader. docs excerpt: ours | A reader's message | Own key, hosted key (entitled), free pool | Injection screen on every turn, `guardProse`, figures-only fallback |
+| Chat answer (`/api/ai/chat`) | `chat-answer-v2` | conversation: reader. profile and limits: reader. tone and rules: ours. dashboard context: engine. device book: reader. trade log and alerts sent: reader. docs excerpt: ours | A reader's message | Own key, hosted key (entitled), free pool | Injection screen on every turn, `guardProse`, figures-only fallback |
 | Daily brief phrasing (`/api/ai/brief`) | `daily-brief-v1` | brief facts: reader (the browser posts them back). audience: ours | Dashboard load (own or hosted key); a tap (free pool) | Own, hosted, free pool on a tap | Injection screen, `guardProse` |
 | Signal explanation (`/api/ai/explain-signal`) | `explain-signal-v1` | symbol: reader. signal facts: engine | Drawer open (own or hosted key); a tap (free pool) | Own, hosted, free pool on a tap | Symbol pattern, `guardProse` |
 | Scout card read (`/api/community/ideas/brief`) | `scout-brief-v1` | card title: engine. headlines: outlet | A tap on a scout card | Own, hosted. Cached 24 h when Lyra pays | Injection screen, `guardProse` |
@@ -82,6 +82,41 @@ The morning guide uses no model.
     would close it.
 12. **No model pass list.** Nothing stops `LYRA_FREE_POOL` naming a model that was never scored.
 
+## What Lyra reuses from the SaaS's local-model work (their briefing of 7 December)
+
+Sources: the SaaS lanes' `LOCAL-MODELS-REPORT.md`, `OPEN-MODEL-PLAN-2026-11-29.md` and
+`AI-CHOICE-AND-GATEWAY-2026-11-30.md` (read only). Their numbers are theirs, on their sets: small
+samples of made-up cases.
+
+| From the SaaS | In Lyra |
+| --- | --- |
+| The harness shape: the app's own cases, prompts, checks and scorer against any OpenAI-compatible endpoint, a scorecard per label | Reused: `lyra-evals/run.mjs` |
+| The rules: made-up or public cases only; "free" means the licence, so state machine, power and upkeep; a model is offered for a job only after passing that job's bar three times; a rented card, a new account or a paid run is the founder's yes each time | Adopted as written (`lyra-evals/README.md`). Lyra's bar for an app feature: every case passes, with `--repeats 3` |
+| "No model run on this Mac" | Followed: nothing was run. Real scoring happens in the Model bake-off on GitHub's runner |
+| Their cost table (per 1,000 drafts: cheapest cloud about US$0.33-0.37, a local machine about A$0.04 of power plus A$2,699) | Usable as a guide only: Lyra's prompts differ in size. Lyra's runner floor costs nothing in money (a public repository's free runner) and one to four minutes a read |
+| `claude-shim.mjs` (a Claude baseline through the signed-in CLI) | Not ported. It should work with `--endpoint` unchanged; not tried |
+| The two models on this Mac | Not used. Qwen3.5-9B is already in Lyra's bake-off matrix, downloaded on the runner |
+| A level per business, a money cap, tuning per customer | Not applicable yet: Lyra has no per-customer model setting |
+
+### The first Lyra job worth scoring on a local model
+
+The principal's suggestion was the free daily read and the circle's note, because nobody waits on
+them. Checked against the code:
+
+- **Free daily read: already there.** It is written by Gemma 4 E4B on the runner today
+  (`free-daily-read.yml`), and the bake-off scores it on three real sessions through the production
+  guard. Its first runs found factual slips in most models' reads, Qwen3.5-9B included (4 of 6 with
+  thinking off). So the next step is not a new run but the three-passes bar on the writer in use.
+- **"Fails safe" is only partly true.** Code removes a figure that was not given and removes advice.
+  A true figure given the wrong meaning is caught only by the specific checks in `read_meaning.py`,
+  and a wrong claim in words with no figure can pass. A weaker model needs scoring even here.
+- **Circle note: second, and it needs a change first.** It is written inside the app on Vercel from
+  the free pool, which cannot reach a model on a runner. It would have to be written in
+  `circle-reads.yml` and posted in, as the free read is, and it has no eval set (lane F).
+- **Live chat: last.** It needs seconds, and the runner models take minutes.
+- **Best candidate inside the app, for a hosted open model:** the signal explanation. Short, its
+  facts are all engine figures, and a failure only means no commentary.
+
 ## Landed
 
 **0.149.0 - one door.** `askModel()` in `src/lib/ai/model.ts` is the only way the app asks a model.
@@ -91,6 +126,26 @@ A call is a `PromptSpec`: prompt version, usage feature, a label for every input
 anything else reaches a provider. Closes gaps 1, 2 and 3 for the app's eight calls (the circle's two
 are listed below), 7 and 8. The agent route's own budget charge moved into the door, and an agent run
 that fails now says which kind of failure rather than repeating the provider's message.
+
+**0.149.1 - open models and eval sets.** `src/lib/ai/model-pool.json` names the free pool's order,
+the candidates and who may use a paid key. `lyra-evals/` holds a set per feature with saved good and
+known-bad answers, a runner and the founder's paid script; the bake-off runs the runner. The first
+run of the sets found one advice form the contract let through ("so consider buying"), now a rule.
+Closes gaps 5 and 6 for the app (the workers' chain stays in their environment). Gap 12 stays until
+a bake-off has produced scorecards to build a pass list from.
+
+**0.149.2 - usage you can see.** `/ai-ops`, `/api/ai/metrics` and `/api/ai/insights` read the last
+30 days of `ai_runs` (`src/lib/ai/run-history.ts`), founders only. Chat answers "what did you alert
+me to?" and "show my trades" from the reader's own rows, read with their session
+(`src/lib/ai/reader-history.ts`, `chat-answer-v2`). Closes gaps 4 and 10.
+
+### The three routes with no caller (gap 9)
+
+| Route | Recommendation |
+| --- | --- |
+| `/api/ai/agent` | **Wire** (lane B): a "What is the evidence?" button on the ticker page. It is already guarded, cited, budgeted and recorded, and it is the one AI feature a reader cannot reach |
+| `/api/ai/metrics` | **Remove**: `/ai-ops` draws the same report on the server |
+| `/api/ai/insights` | **Remove or wire into `/ai-ops`**: its question themes still come from one server's memory, so on Vercel they are almost always empty. Keeping it means giving the questions a durable store first |
 
 ## Outside this lane
 
