@@ -1,5 +1,6 @@
 'use client';
 
+import { requestTickerLookup } from '@/lib/request-quote';
 import { useEffect, useMemo, useState } from 'react';
 import { Search, Loader2, X } from 'lucide-react';
 import { searchUniverse } from '@/lib/universe';
@@ -61,7 +62,7 @@ export function TickerLookupInput({
     setLoading(true);
     setFocused(false);
     try {
-      const res = await fetch(`/api/ticker-lookup?symbol=${encodeURIComponent(sym)}`);
+      const res = await requestTickerLookup(sym);
       const data = (await res.json()) as TickerLookup;
       if (!data.valid) {
         setError(data.error ?? `Couldn't find ${sym}.`);

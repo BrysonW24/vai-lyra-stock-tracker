@@ -7,6 +7,7 @@ import { directCallsAllowed } from '@/lib/ai/recommend/levels';
 import { RISK_READ } from '@/lib/portfolio-actions';
 import { lookupMarketQuote, type MarketQuote } from '@/lib/market/quote';
 import { currencyForSymbol } from '@/lib/symbols';
+import { withSplits } from '@/lib/holding-splits-server';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
 import dashboardColumns from '@/lib/dashboard-columns.json';
 import type {
@@ -740,12 +741,17 @@ export async function getDashboardData(): Promise<DashboardData> {
 
     // Both start from the user's own rows or nothing: the demo book belongs to the demo tour,
     // and an anonymous visitor's honest book is empty (2026-08-14 audit).
-    const portfolio = mapPortfolio(
-      (positionsResult.data ?? []) as PortfolioPositionRecord[],
-      ((portfolioOverlayResult.data ?? []) as PortfolioOverlayRecord[]).filter((row) => !retired.has(row.symbol)),
-      signalsBySymbol,
-      quotes,
-      directCallsAllowed({ email: userData.user?.email, solo: false }),
+    const portfolio = (
+      await withSplits(
+        mapPortfolio(
+          (positionsResult.data ?? []) as PortfolioPositionRecord[],
+          ((portfolioOverlayResult.data ?? []) as PortfolioOverlayRecord[]).filter((row) => !retired.has(row.symbol)),
+          signalsBySymbol,
+          quotes,
+          directCallsAllowed({ email: userData.user?.email, solo: false }),
+        ),
+        retired,
+      )
     ).map((holding) => (retired.has(holding.symbol) ? { ...holding, suggestedAction: 'No longer covered' } : holding));
     const watchlist = mapWatchlist(
       (watchlistItemsResult.data ?? []) as WatchlistItemRecord[],

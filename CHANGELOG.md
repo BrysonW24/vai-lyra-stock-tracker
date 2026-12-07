@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.171.0] - 2026-12-07
+
+Dividends for your holdings, and splits no longer read as losses.
+
+### Changed
+
+- The portfolio page lists each holding's dividends with their ex-date and amount, and recent share splits, from Yahoo's price history. Upcoming dividend dates are not available from this source, and the page says so.
+- A holding with a purchase date, recorded in old shares before a split, is counted in new shares once the split history has been read, so the split no longer shows as a large loss or sends a loss alert.
+- When a dated record fits neither the old shares nor the new, Lyra shows no value or gain and says why. A holding with no purchase date is checked only against splits from the last year.
+
 ## [0.170.5] - 2026-12-07
 
 Your thumbs on circle reads are in the download.
@@ -3584,7 +3594,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.5...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.0...HEAD
+[0.171.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.5...v0.171.0
 [0.170.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.4...v0.170.5
 [0.170.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.3...v0.170.4
 [0.170.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.2...v0.170.3

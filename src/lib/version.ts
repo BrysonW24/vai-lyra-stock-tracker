@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.171.0',
+    date: '2026-12-07',
+    title: 'Dividends for your holdings, and splits no longer read as losses',
+    highlights: [
+      'The portfolio page lists each holding\'s dividends with their ex-date and amount, and recent share splits, from Yahoo\'s price history. Upcoming dividend dates are not available from this source, and the page says so.',
+      'A holding with a purchase date, recorded in old shares before a split, is counted in new shares once the split history has been read, so the split no longer shows as a large loss or sends a loss alert.',
+      'When a dated record fits neither the old shares nor the new, Lyra shows no value or gain and says why. A holding with no purchase date is checked only against splits from the last year.',
+    ],
+  },
+  {
     version: '0.170.5',
     date: '2026-12-07',
     title: 'Your thumbs on circle reads are in the download',

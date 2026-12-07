@@ -48,7 +48,8 @@ export async function expectNoCrash(page: Page) {
 /** Ticker lookups go to Yahoo from the server; answer them here so journeys are repeatable. */
 export async function stubTickerLookup(page: Page) {
   await page.route('**/api/ticker-lookup*', (route) => {
-    const symbol = (new URL(route.request().url()).searchParams.get('symbol') ?? '').toUpperCase();
+    const body = route.request().postDataJSON() as { symbol?: string } | null;
+    const symbol = (body?.symbol ?? new URL(route.request().url()).searchParams.get('symbol') ?? '').toUpperCase();
     return route.fulfill({
       json: {
         valid: true,
