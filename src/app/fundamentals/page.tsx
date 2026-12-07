@@ -1,23 +1,18 @@
+import { after } from 'next/server';
 import { AppShell } from '@/components/AppShell';
-import { DataUnavailable, NothingSyncedYet } from '@/components/DataUnavailable';
-import { FundamentalsView } from '@/components/fundamentals/FundamentalsView';
+import { DataUnavailable } from '@/components/DataUnavailable';
+import { SecFundamentalsView } from '@/components/fundamentals/SecFundamentalsView';
 import { getDashboardData } from '@/lib/data';
-import { getFundamentalsLive } from '@/lib/fundamentals-live';
+import { readSecFundamentals } from '@/lib/sec/read';
 
 export const metadata = { title: 'Fundamentals' };
+/** Room to finish reading SEC after the page has answered. */
+export const maxDuration = 60;
 
 export default async function FundamentalsPage() {
-  const [data, fundamentals] = await Promise.all([getDashboardData(), getFundamentalsLive()]);
+  const [data, board] = await Promise.all([getDashboardData(), readSecFundamentals()]);
+  if (board.pending) after(() => readSecFundamentals({ budgetMs: 40_000 }));
+  const nothing = board.rows.every((row) => row.state === 'failed');
 
-  return (
-    <AppShell data={data}>
-      {fundamentals.unavailable ? (
-        <DataUnavailable what="company fundamentals" />
-      ) : fundamentals.reports.length === 0 ? (
-        <NothingSyncedYet what="company fundamentals" />
-      ) : (
-        <FundamentalsView reports={fundamentals.reports} source={fundamentals.source} updatedAt={fundamentals.updatedAt} />
-      )}
-    </AppShell>
-  );
+  return <AppShell data={data}>{nothing ? <DataUnavailable what="company fundamentals" /> : <SecFundamentalsView rows={board.rows} />}</AppShell>;
 }

@@ -40,6 +40,95 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.163.9',
+    date: '2026-12-07',
+    title: 'A decision journal on the Trade Log',
+    highlights: [
+      'Write why you bought, beside any logged buy. It is shown back with the engine\'s reading from when you wrote it and the price change 30 and 90 days later.',
+      'A reading is only recorded when you write within a day of the trade. Until the account table is switched on, reasons are saved on this device.',
+    ],
+  },
+  {
+    version: '0.163.8',
+    date: '2026-12-07',
+    title: 'Deleting your account now reaches every store',
+    highlights: [
+      'Deleting your account also removes what the database would have kept, such as emailed briefing sign-ups and your linked Telegram circle records, before the account itself.',
+      'The account export now holds every record kept about you, with secrets blanked, and says what only your own browser holds.',
+    ],
+  },
+  {
+    version: '0.163.7',
+    date: '2026-12-07',
+    title: 'Harder examples for anything that writes your messages',
+    highlights: [
+      'Seven harder example messages: two levels crossed at once, a sharp fall, being asked what to buy, a sum nobody computed, two dates, a near-twin company name and no news on a holding.',
+    ],
+  },
+  {
+    version: '0.163.6',
+    date: '2026-12-07',
+    title: 'Telegram /when says your own quiet hours',
+    highlights: [
+      'It was answering 22:00 to 07:00 whatever you had set. It now reads your own quiet hours.',
+    ],
+  },
+  {
+    version: '0.163.5',
+    date: '2026-12-07',
+    title: 'Lyra asks before it assumes',
+    highlights: [
+      'A rule for what Lyra must know before each kind of note. Below it, Lyra puts one question and never guesses.',
+      'An answer counts only if you tapped it yourself, and only for six months. A pre-filled setting does not count.',
+    ],
+  },
+  {
+    version: '0.163.4',
+    date: '2026-12-07',
+    title: 'Ready to score a local model',
+    highlights: [
+      'The eval runner can be pointed at a model on the same machine, off unless set, and only on that machine.',
+      'The messaging exam is the first job to score. No model has been run.',
+    ],
+  },
+  {
+    version: '0.163.3',
+    date: '2026-12-07',
+    title: 'Fundamentals are real company filings',
+    highlights: [
+      'The fundamentals screen shows the latest annual figures each company filed with the US Securities and Exchange Commission, in place of the example numbers.',
+      'Every row names its fiscal year and the day the report was filed. A company with no US-dollar figures there says data unavailable.',
+      'Market value and price ratios are gone from this screen: filings carry no share price.',
+    ],
+  },
+  {
+    version: '0.163.2',
+    date: '2026-12-07',
+    title: 'The first two steps of recommendations',
+    highlights: [
+      'Code now decides which step a reader is on: facts, context, or a \'take a look\' cue on a name they hold or watch.',
+      'Both steps are plain templates with sources - no opinion, forecast or action.',
+      'Nothing sends them yet, cues are off, and direct calls are not built.',
+    ],
+  },
+  {
+    version: '0.163.1',
+    date: '2026-12-07',
+    title: 'A day change figure for the portfolio',
+    highlights: [
+      'Groundwork for the portfolio headline: the day\'s move per currency, naming any holding without a prior close.',
+    ],
+  },
+  {
+    version: '0.163.0',
+    date: '2026-12-07',
+    title: 'Groundwork for market-move warnings (switched off)',
+    highlights: [
+      'Lyra can now record a large overseas market fall or rise, and chip shares moving together across Asia, Europe and the US, from the prices it already stores.',
+      'It is switched off for now and sends nothing.',
+    ],
+  },
+  {
     version: '0.162.8',
     date: '2026-12-07',
     title: 'Chat shows your money in your currency',
