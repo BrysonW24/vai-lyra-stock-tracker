@@ -148,7 +148,7 @@ export async function POST(request: NextRequest) {
     const creds = resolveAiCredentials(ai, { authenticated, aiIncluded, allowFreePool: true });
     if (creds.source === 'none') return NextResponse.json({ ok: false, reason: 'no_key' });
     // The house budget (a hosted key) and the free caps (the pool) are charged where the model is
-    // actually called - answerWith() below - so a refused or deterministic reply costs nothing.
+    // actually called - askModel() below - so a refused or deterministic reply costs nothing.
 
     const last = messages[messages.length - 1];
     const inputHash = hashInput({ messages, profile, soloContext });
