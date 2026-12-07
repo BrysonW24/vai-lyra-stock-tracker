@@ -193,7 +193,7 @@ export default async function AiOpsPage() {
 
       <p className="text-[9px] text-ink-dim">
         Research tooling telemetry. No secrets or prompts are stored - the usage record holds hashes only for app calls. The circuit
-        breakers are this server instance's own.{' '}
+        breakers belong to this server instance only.{' '}
         <a href="/transparency" className="text-blue-info underline underline-offset-2 hover:text-blue-focus">
           Public AI System Card
         </a>
