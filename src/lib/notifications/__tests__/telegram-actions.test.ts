@@ -51,6 +51,17 @@ describe('the buttons under a scheduled message', () => {
     expect(failing.db.calls.some((call) => call.op === 'upsert')).toBe(false);
   });
 
+  it('never reports a failed read as an empty answer', async () => {
+    const failOn = (table: string) => (call: Call) => (call.table === table ? { data: null, error: { message: 'timeout' } } : paired(call));
+    expect((await run({ what: 'mute' }, failOn('watchlist_items')).reply).text).toBe('Your watchlist could not be read - try again in a minute.');
+    expect((await run({ what: 'why' }, failOn('user_alert_preferences')).reply).text).toBe('Your settings could not be read - try again in a minute.');
+    for (const what of ['why', 'mute', 'less'] as const) {
+      const unreadable = run({ what }, failOn('notification_channels'));
+      expect((await unreadable.reply).text).toBe('Your account could not be read - try again in a minute.');
+      expect(unreadable.db.calls.some((call) => call.op === 'upsert')).toBe(false);
+    }
+  });
+
   it('says that the daily summary takes the evening AI briefing with it', async () => {
     expect((await run({ what: 'less' }, paired).reply).text).toContain('includes the evening AI briefing');
     expect((await run({ what: 'nodaily' }, paired).reply).text).toBe('The daily summary and the evening AI briefing are off.');

@@ -21,13 +21,18 @@ const number = (value: unknown): number | null => {
   return value !== null && value !== undefined && Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 };
 
-async function preferences(ctx: AccountContext): Promise<Record<string, unknown>> {
-  const { data } = await ctx.client.from('user_alert_preferences').select('*').eq('user_id', ctx.userId).maybeSingle();
-  return (data as Record<string, unknown> | null) ?? {};
+/** Null when the read failed, so settings that could not be seen are never described as not set. */
+async function preferences(ctx: AccountContext): Promise<Record<string, unknown> | null> {
+  const { data, error } = await ctx.client.from('user_alert_preferences').select('*').eq('user_id', ctx.userId).maybeSingle();
+  return error ? null : ((data as Record<string, unknown> | null) ?? {});
 }
 
+const UNREAD_SETTINGS = 'Your settings could not be read - try again in a minute.';
+
 async function why(ctx: AccountContext): Promise<string> {
-  const mode = String((await preferences(ctx)).alert_mode ?? '');
+  const prefs = await preferences(ctx);
+  if (!prefs) return UNREAD_SETTINGS;
+  const mode = String(prefs.alert_mode ?? '');
   const pings = ['live', 'custom'].includes(mode)
     ? 'You chose alerts about single stocks as they happen.'
     : mode === 'quiet'
@@ -99,7 +104,7 @@ async function week(ctx: AccountContext): Promise<string> {
 async function when(ctx: AccountContext): Promise<string> {
   const prefs = await preferences(ctx);
   const { quietStart, quietEnd } = DEFAULT_NOTIFICATION_PREFERENCES;
-  const quiet = prefs.quiet_hours_enabled === false ? 'Quiet hours are off.' : `Quiet hours: ${String(prefs.quiet_start ?? quietStart).slice(0, 5)} to ${String(prefs.quiet_end ?? quietEnd).slice(0, 5)}.`;
+  const quiet = !prefs ? 'Your quiet hours could not be read just now.' : prefs.quiet_hours_enabled === false ? 'Quiet hours are off.' : `Quiet hours: ${String(prefs.quiet_start ?? quietStart).slice(0, 5)} to ${String(prefs.quiet_end ?? quietEnd).slice(0, 5)}.`;
   return `A level you set is checked hourly while the US market is scanned, and only on names Lyra scans. Scheduled summaries follow the US close, at most two in a day. ${quiet}`;
 }
 

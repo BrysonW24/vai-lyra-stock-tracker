@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.167.2',
+    date: '2026-12-07',
+    title: 'A read that fails is said to have failed',
+    highlights: [
+      'The Telegram message buttons no longer answer that you have no names, no settings or no account when Lyra only failed to read them.',
+    ],
+  },
+  {
     version: '0.167.1',
     date: '2026-12-07',
     title: 'Muting a name keeps your earlier mutes',
