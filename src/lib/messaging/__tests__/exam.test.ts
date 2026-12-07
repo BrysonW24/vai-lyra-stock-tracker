@@ -23,7 +23,7 @@ describe('the messaging exam', () => {
     expect(grade(byId(id), message())).toContain(failure);
   });
 
-  it('gives a model the items as data and the rule for an empty size', (): string => {
+  it('gives a model the items as data and the rule for an empty size', () => {
     const { system, prompt } = modelPrompt(byId('empty-size'));
     expect(system).toContain('never advice');
     expect(system).toContain('Nothing for <size> companies today');
