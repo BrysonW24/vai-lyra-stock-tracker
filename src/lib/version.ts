@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.199.0',
+    date: '2026-12-07',
+    title: 'The index comparison names its source and date',
+    highlights: [
+      'The index figures on your portfolio now say they come from Yahoo Finance and which day\'s close they use.',
+      'The By name, By theme and By currency labels are easier to read.',
+    ],
+  },
+  {
     version: '0.162.8',
     date: '2026-12-07',
     title: 'Chat shows your money in your currency',

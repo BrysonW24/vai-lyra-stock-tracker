@@ -19,6 +19,7 @@ describe('the index line', () => {
     render(<PortfolioFrame holdings={[holding('NVDA', 'USD'), holding('BHP.AX', 'AUD')]} />);
     expect(await screen.findByText(/Your USD holdings: .* S&P 500/)).toBeTruthy();
     expect(screen.getByText(/Your AUD holdings: .* ASX 200/)).toBeTruthy();
+    expect(screen.getAllByText(/Yahoo Finance, close of/)).toHaveLength(2);
     expect(screen.getByText(/US dollar holdings are set against the S&P 500 and Australian dollar holdings against the ASX 200\. Both are price only, with no dividends, so this is not a like-for-like return\./)).toBeTruthy();
   });
 });

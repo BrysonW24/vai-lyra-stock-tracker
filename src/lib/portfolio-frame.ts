@@ -66,6 +66,8 @@ export interface Comparison {
   index: string;
   yoursPct: number;
   indexPct: number;
+  /** The trading day of the index close used. */
+  indexDate: string;
   counted: number;
   /** In this currency but without a price, a purchase date, or a date the series reaches. */
   skipped: number;
@@ -105,7 +107,7 @@ export function compareWithIndex(holdings: PortfolioHolding[], indices: Partial<
       counted++;
     }
     if (counted) {
-      out.push({ currency, index: INDEX_NAME[currency], yoursPct: (value / cost - 1) * 100, indexPct: (indexValue / cost - 1) * 100, counted, skipped: rows.length - counted });
+      out.push({ currency, index: INDEX_NAME[currency], yoursPct: (value / cost - 1) * 100, indexPct: (indexValue / cost - 1) * 100, indexDate: series.dates[series.dates.length - 1]!, counted, skipped: rows.length - counted });
     }
   }
   return out;
