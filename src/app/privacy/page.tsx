@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { ArrowLeft } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { BRAND_NAME } from '@/lib/brand';
+import { POLICY } from './policy-date';
 
 export const metadata: Metadata = {
   title: `Privacy Policy - ${BRAND_NAME}`,
@@ -21,8 +22,6 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 export default function PrivacyPage() {
-  const updated = new Date().toLocaleDateString('en-AU', { year: 'numeric', month: 'long', day: 'numeric' });
-
   return (
     <main className="min-h-screen bg-ground text-ink">
       <div className="mx-auto max-w-2xl px-5 py-8">
@@ -34,7 +33,7 @@ export default function PrivacyPage() {
         </div>
 
         <h1 className="mt-8 text-2xl font-semibold tracking-tight text-ink-title">Privacy Policy</h1>
-        <p className="mt-1 text-xs text-ink-dim">Last updated {updated}</p>
+        <p className="mt-1 text-xs text-ink-dim">Last updated {POLICY.updated}</p>
 
         <p className="mt-4 text-sm leading-relaxed text-ink-2">
           {BRAND_NAME} is research software for tracking US technology-stock momentum. It is not a broker, does not hold funds, and never places trades. This policy explains what we collect, why, and the control you have over it.

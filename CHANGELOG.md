@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.165.4] - 2026-12-07
+
+The privacy page shows when it really changed.
+
+### Changed
+
+- The privacy page's Last updated date no longer shows today's date on every visit.
+
 ## [0.165.3] - 2026-12-07
 
 The privacy page names your holding and trade notes.
@@ -2825,7 +2833,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.3...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.4...HEAD
+[0.165.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.3...v0.165.4
 [0.165.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.1...v0.165.3
 [0.165.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.0...v0.165.1
 [0.165.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.9...v0.165.0
