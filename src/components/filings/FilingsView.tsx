@@ -1,3 +1,4 @@
+import { SampleNote } from '@/components/SampleNote';
 import { FileText, Quote } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
 import { SourceFavicon } from '@/components/SourceFavicon';
@@ -103,6 +104,12 @@ function TranscriptSection() {
 export function FilingsView() {
   return (
     <div className="space-y-3">
+      {(FILINGS_SAMPLE || TRANSCRIPTS_SAMPLE) && (
+        <SampleNote>
+          The filings and call quotes below are examples dated May and June 2026, written for this screen. They are not
+          live EDGAR or transcript data - do not rely on any quote.
+        </SampleNote>
+      )}
       <FilingsSection />
       <TranscriptSection />
     </div>

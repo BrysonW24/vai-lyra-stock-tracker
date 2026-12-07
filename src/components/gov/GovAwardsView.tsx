@@ -1,3 +1,4 @@
+import { SampleNote } from '@/components/SampleNote';
 import { Award, FileText, Landmark, type LucideIcon } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
 import { SourceFavicon } from '@/components/SourceFavicon';
@@ -126,6 +127,14 @@ export function GovAwardsView({
           </p>
         </div>
       </div>
+
+      {source !== 'live' && (
+        <SampleNote>
+          {source === 'mixed'
+            ? 'Australian awards below are examples dated May and June 2026. US awards include live USAspending rows.'
+            : 'The awards below are examples dated May and June 2026, not a live government feed.'}
+        </SampleNote>
+      )}
 
       <RegionSection title="Australia" flag="🇦🇺" awards={au} />
       <RegionSection title="United States" flag="🇺🇸" awards={us} />

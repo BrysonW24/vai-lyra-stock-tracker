@@ -1,3 +1,4 @@
+import { SampleNote } from '@/components/SampleNote';
 import { Factory, UserRound } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
 import { SourceFavicon } from '@/components/SourceFavicon';
@@ -130,6 +131,12 @@ export function CapitalFlowsView() {
           footnote="Insider and capex data are curated research context with source links. Lyra surfaces what is happening and why it matters - it never tells you to buy or sell. Research only."
         />
       </div>
+      {(INSIDER_FLOW_SAMPLE || CAPEX_SAMPLE) && (
+        <SampleNote>
+          The insider trades and expansion plans below are examples dated May and June 2026, not a live filing feed. Do
+          not rely on any name, amount or date.
+        </SampleNote>
+      )}
       <InsiderSection />
       <CapexSection />
     </div>

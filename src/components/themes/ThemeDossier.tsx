@@ -1,5 +1,6 @@
 'use client';
 
+import { SampleNote } from '@/components/SampleNote';
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -110,6 +111,9 @@ export function ThemeDossier({ theme, nodes, companies, events, investors }: The
 
   return (
     <div className="space-y-3">
+      <SampleNote label="Written research, not a live feed">
+        This dossier was written up to June 2026. Only the momentum part of a company score comes from the scanner.
+      </SampleNote>
       {/* a) Header */}
       <section className="terminal-panel rounded-panel p-3">
         <div className="flex flex-wrap items-center gap-2">

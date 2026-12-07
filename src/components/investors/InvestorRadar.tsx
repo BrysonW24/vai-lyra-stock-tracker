@@ -1,5 +1,6 @@
 'use client';
 
+import { SampleNote } from '@/components/SampleNote';
 import { TickerLogo } from '@/components/TickerLogo';
 import { FILING_CAVEAT, type Investor, type InvestorAction } from '@/lib/world-radar';
 
@@ -67,6 +68,11 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
 
   return (
     <div className="space-y-3">
+      <SampleNote label="Written summaries, not a live feed">
+        Positions, weights and notes were entered by hand for the quarter to 31 March 2026. Check the filing itself before
+        relying on any of them.
+      </SampleNote>
+
       <section className="rounded-cell border border-accent-border bg-accent-tint p-2.5">
         <p className="text-[9px] font-semibold uppercase tracking-[0.12em] text-accent">Delayed filing data</p>
         <p className="mt-1 text-[10px] leading-4 text-ink-2">{FILING_CAVEAT}</p>
