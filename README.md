@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.192.2  2026-12-07  The home tiles no longer say you have no holdings when none has a price
 0.192.1  2026-12-07  No price for a name Lyra no longer covers
 0.192.0  2026-12-07  Dividends for your holdings, and splits no longer read as losses
 0.168.15  2026-12-07  Your download and account deletion use confirmed details only
@@ -770,7 +771,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(334 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(335 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
