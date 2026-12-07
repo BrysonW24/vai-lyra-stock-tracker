@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.167.1',
+    date: '2026-12-07',
+    title: 'Muting a name keeps your earlier mutes',
+    highlights: [
+      'If your muted names cannot be read, a mute is not saved and Lyra asks you to try again.',
+      'Switching the daily summary off now says it also stops the evening AI briefing.',
+    ],
+  },
+  {
     version: '0.167.0',
     date: '2026-12-07',
     title: 'Quiet hours and message buttons, tidied',
