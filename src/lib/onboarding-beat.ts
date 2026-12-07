@@ -24,7 +24,7 @@ interface SaveBeatOptions {
 
 const upper = (symbol: string) => symbol.toUpperCase().trim();
 
-async function post(url: string, body: unknown, duplicatePattern: RegExp): Promise<boolean> {
+async function post(url: string, body: unknown, duplicatePattern?: RegExp): Promise<boolean> {
   try {
     const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const answer = await res.json().catch(() => ({}));
@@ -66,17 +66,15 @@ async function saveToAccount(beat: Beat, state: OnboardingState, added: Set<stri
   for (const holding of state.portfolio) {
     const symbol = upper(holding.symbol);
     if (added.has(symbol)) continue;
-    const ok = await post(
-      '/api/portfolio',
-      {
-        symbol,
-        quantity: holding.quantity,
-        averageBuyPrice: holding.averageBuyPrice,
-        purchaseDate: holding.purchaseDate,
-        notes: holding.notes,
-      },
-      /already in your portfolio/i,
-    );
+    // No duplicate tolerance: the lot index also covers removed rows, so a refusal can mean the
+    // holding is not in the book.
+    const ok = await post('/api/portfolio', {
+      symbol,
+      quantity: holding.quantity,
+      averageBuyPrice: holding.averageBuyPrice,
+      purchaseDate: holding.purchaseDate,
+      notes: holding.notes,
+    });
     if (ok) added.add(symbol);
     else failed.push(symbol);
   }

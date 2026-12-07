@@ -114,6 +114,24 @@ describe('answering one setup question later', () => {
     expect(calls[0].body).toMatchObject({ symbol: 'NVDA', quantity: 2, averageBuyPrice: 100 });
   });
 
+  it('holdings: a refused row is not reported as saved', async () => {
+    // The lot index also covers removed rows, so this refusal can mean the holding is NOT in the book.
+    vi.stubGlobal('fetch', async (url: string) => ({
+      ok: url !== '/api/portfolio',
+      status: url === '/api/portfolio' ? 400 : 200,
+      json: async () => (url === '/api/portfolio' ? { ok: false, error: 'Ticker "NVDA" is already in your portfolio.' } : { ok: true }),
+    }));
+    saveOnboardingProgress({
+      state: { ...createInitialOnboardingState('full_setup'), portfolio: [{ symbol: 'NVDA', quantity: 2, averageBuyPrice: 100 }] },
+      currentStep: 5,
+      phase: 'questionnaire',
+      savedAt: '2026-12-07T00:00:00Z',
+    });
+    await answer('holdings');
+    expect(await screen.findByText(/could not save holdings for NVDA/i)).toBeTruthy();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
   it('says so on screen when that one save fails', async () => {
     failing = '/api/onboarding';
     await answer('capital');
