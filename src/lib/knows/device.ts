@@ -1,0 +1,84 @@
+/** The same sections, built from what this browser holds - and the erasing of them. */
+import { loadAi, loadProfile, DEFAULT_PROFILE } from '@/lib/account';
+import { loadAlertPrefs } from '@/lib/alert-prefs';
+import { loadLocalHoldings } from '@/lib/local-portfolio';
+import { loadLocalTradeLogs } from '@/lib/local-trades';
+import { loadLocalWatchlist } from '@/lib/local-watchlist';
+import { loadOnboardingSummary, saveOnboardingSummary } from '@/lib/onboarding-summary';
+import { loadDeviceProfile, saveDeviceProfile } from '@/lib/preferences/device';
+import { aiSection, bookSection, messageSection, noticedSection, setupSection, type ClearItem, type KnowsSection } from './sections';
+
+/** Whether the reader ever saved something under this key. A default is not a fact about them. */
+function saved(key: string): boolean {
+  try {
+    return window.localStorage.getItem(key) !== null;
+  } catch {
+    return false;
+  }
+}
+
+export function deviceAiSection(): KnowsSection {
+  const ai = loadAi();
+  return aiSection(Boolean(ai.apiKey.trim()), ai.provider);
+}
+
+export function deviceSections(): KnowsSection[] {
+  const summary = loadOnboardingSummary();
+  const account = saved('lyra.account.profile') ? loadProfile() : null;
+  const watchlist = loadLocalWatchlist();
+  const alerts = loadAlertPrefs();
+  const preference = saved('lyra.preferences.v1') ? loadDeviceProfile() : null;
+  return [
+    setupSection(
+      {
+        displayName: account?.displayName,
+        baseCurrency: summary?.capital?.baseCurrency ?? (account && account.baseCurrency !== DEFAULT_PROFILE.baseCurrency ? account.baseCurrency : null),
+        tradedBefore: summary?.tradedBefore,
+        experienceLevel: summary?.experienceLevel,
+        riskComfort: summary?.riskComfort,
+        cashAvailable: summary?.capital?.cashAvailable,
+        monthlyContribution: summary?.capital?.monthlyContribution,
+        maxPositionSizePct: summary?.capital?.maxPositionSizePct,
+        defaultTradeAmount: summary?.capital?.defaultTradeAmount,
+        primaryOutcome: summary?.capital?.primaryOutcome,
+      },
+      'device',
+    ),
+    bookSection(
+      {
+        holdings: loadLocalHoldings().length,
+        watchlist: watchlist.length,
+        levels: watchlist.filter((item) => item.targetBuyPrice !== undefined).length,
+        trades: loadLocalTradeLogs().length,
+      },
+      'device',
+    ),
+    messageSection(
+      {
+        quietHoursEnabled: alerts.quietHoursEnabled,
+        quietStart: alerts.quietStart,
+        quietEnd: alerts.quietEnd,
+        schedule: preference?.schedule ?? null,
+        timezone: preference?.schedule.timezone,
+      },
+      'device',
+    ),
+    noticedSection({ profile: preference }, 'device'),
+    deviceAiSection(),
+  ];
+}
+
+/** False when the browser would not keep the change. */
+export function clearOnDevice(item: ClearItem): boolean {
+  // Nothing on the device keeps what you open; that switch belongs to an account.
+  if (item === 'capture') return true;
+  if (item === 'noticed') {
+    saveDeviceProfile({ noticed: [] });
+    return loadDeviceProfile().noticed.length === 0;
+  }
+  const summary = loadOnboardingSummary();
+  if (!summary) return true;
+  // The finished-setup flag and counts stay, so the app does not ask them to start again.
+  const { onboarded, tradedBefore, portfolioCount, watchlistCount } = summary;
+  return saveOnboardingSummary({ onboarded, tradedBefore, portfolioCount, watchlistCount });
+}

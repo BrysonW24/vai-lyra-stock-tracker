@@ -60,6 +60,10 @@ export function fakeSupabase(answer: (call: Call) => Answer) {
         call.filters.push(['is', column, value]);
         return builder;
       },
+      in: (column: string, value: unknown) => {
+        call.filters.push(['in', column, value]);
+        return builder;
+      },
       order: () => builder,
       limit: () => builder,
       maybeSingle: () => resolve(),

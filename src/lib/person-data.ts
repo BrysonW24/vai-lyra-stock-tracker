@@ -1,0 +1,209 @@
+/**
+ * Everything Lyra holds about one account, in one list, and the one path that exports or erases it.
+ *
+ * Server only: it takes the service-role client, and every query is pinned to ids that come from the
+ * verified session. A new table with a user id MUST be added to PERSON_TABLES - the test beside this
+ * file reads the migrations and fails until it is.
+ */
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { CircleStore, circleStoreConfigured, upstashRedis, type RedisCommand } from '@/lib/circle/store';
+import { chatRef } from '@/lib/feedback/store';
+import { PAIRING_CHANNEL_LABEL } from '@/lib/notifications/telegram-pairing';
+import { fetchAllRows } from '@/lib/supabase/paging';
+
+export interface PersonTable {
+  table: string;
+  /** The column holding the account id. */
+  column: string;
+  /**
+   * 'cascade': the database removes the row when the account goes. 'delete': it would only blank the
+   * id (or has no link at all), so the row is removed here first.
+   */
+  erase: 'cascade' | 'delete';
+}
+
+const cascade = (...tables: string[]): PersonTable[] => tables.map((table) => ({ table, column: 'user_id', erase: 'cascade' }));
+const explicit = (...tables: string[]): PersonTable[] => tables.map((table) => ({ table, column: 'user_id', erase: 'delete' }));
+
+export const PERSON_TABLES: readonly PersonTable[] = [
+  { table: 'profiles', column: 'id', erase: 'cascade' },
+  ...cascade(
+    'activation_events', 'ai_runs', 'alert_mutes', 'channel_pairing_codes', 'chat_turns', 'community_idea_votes',
+    'content_feedback', 'execution_audit_logs', 'findings', 'inbound_messages', 'interaction_events',
+    'notification_channels', 'notification_deliveries', 'notification_events', 'onboarding_progress',
+    'operator_profiles', 'order_approvals', 'order_intents', 'outbound_messages', 'paper_accounts',
+    'paper_bot_research_candidates', 'paper_equity_snapshots', 'paper_orders', 'paper_positions',
+    'paper_trade_journal', 'paper_trades', 'portfolio_positions', 'portfolio_signal_overlay', 'preference_profiles',
+    'push_subscriptions', 'research_tasks', 'simulation_runs', 'stock_alerts', 'ticker_alert_preferences',
+    'trade_day_snapshots', 'trade_journal_entries', 'trading_settings', 'user_alert_preferences',
+    'user_education_progress', 'user_research_notes', 'user_settings', 'user_strategies', 'user_trade_logs',
+    'watchlist_items', 'watchlist_signal_overlay',
+    // Written before their migrations are on main or applied (067, 068, 077, 081 to 083); a missing table is skipped.
+    'holding_plans', 'trade_reasons', 'person_facts', 'send_queue', 'message_log', 'message_events',
+  ),
+  // Migration 069, not applied yet; a missing table is skipped.
+  { table: 'people', column: 'auth_user_id', erase: 'cascade' },
+  ...explicit('api_usage_logs', 'briefing_subscribers', 'community_ideas', 'notification_engagements'),
+];
+
+/** What only the reader can clear, said plainly in the export and by the delete. */
+export const ON_YOUR_DEVICE =
+  "This browser keeps its own copy of some things (holdings, watchlist, notes, settings and any AI key you entered) under names starting with 'lyra'. Lyra's server cannot reach them: use \"Clear all data in this browser\" in Account on each device you used.";
+
+export interface Person {
+  userId: string;
+  /** Only a confirmed address: it is used to find an emailed briefing subscription. */
+  email: string | null;
+}
+
+const MISSING = new Set(['PGRST205', '42P01', '42703']);
+const SECRET_COLUMNS = new Set(['verification_code', 'code_hash', 'token', 'p256dh', 'auth', 'endpoint_secret']);
+
+type Row = Record<string, unknown>;
+
+function redact(table: string, row: Row): Row {
+  return Object.fromEntries(
+    Object.entries(row).map(([key, value]) => {
+      const secret =
+        SECRET_COLUMNS.has(key) ||
+        (table === 'push_subscriptions' && key === 'endpoint') ||
+        (typeof value === 'string' && value.startsWith('https://hooks.slack.com/'));
+      return [key, secret && value ? '(kept secret)' : value];
+    }),
+  );
+}
+
+/**
+ * The Telegram chats this account connected by the app's own link. A chat id typed into settings is
+ * not proof it is theirs, so it never reaches anyone's circle record.
+ */
+async function pairedChats(admin: SupabaseClient, userId: string): Promise<string[]> {
+  const { data, error } = await admin
+    .from('notification_channels')
+    .select('destination')
+    .eq('user_id', userId)
+    .eq('channel_type', 'telegram')
+    .eq('channel_label', PAIRING_CHANNEL_LABEL)
+    .not('verified_at', 'is', null);
+  if (error && !MISSING.has(error.code)) throw new Error(`notification_channels: ${error.message}`);
+  return [...new Set((data ?? []).map((row) => String(row.destination ?? '')).filter(Boolean))];
+}
+
+/** Subscriptions made without signing in, matched by the paired chat or the confirmed email. */
+async function otherSubscriberIds(admin: SupabaseClient, person: Person, chats: string[]): Promise<string[]> {
+  const matches: Array<[string, string[]]> = [
+    ['user_id', [person.userId]],
+    ['telegram_chat_id', chats],
+    ['email', person.email ? [person.email.toLowerCase()] : []],
+  ];
+  const ids = new Set<string>();
+  for (const [column, values] of matches) {
+    if (values.length === 0) continue;
+    const { data, error } = await admin.from('briefing_subscribers').select('id').in(column, values);
+    if (error && !MISSING.has(error.code)) throw new Error(`briefing_subscribers: ${error.message}`);
+    for (const row of data ?? []) ids.add(String(row.id));
+  }
+  return [...ids];
+}
+
+async function circleNotes(redis: RedisCommand, chatId: string): Promise<string[]> {
+  const raw = await redis(['LRANGE', 'lyra:circle:feedback', 0, -1]);
+  return (Array.isArray(raw) ? raw : []).filter((entry): entry is string => {
+    if (typeof entry !== 'string') return false;
+    try {
+      return (JSON.parse(entry) as { chatId?: string }).chatId === chatId;
+    } catch {
+      return false;
+    }
+  });
+}
+
+export interface PersonDeps {
+  redis?: RedisCommand;
+  sharedStore?: boolean;
+}
+
+export async function exportPerson(admin: SupabaseClient, person: Person, deps: PersonDeps = {}) {
+  const redis = deps.redis ?? upstashRedis;
+  const tables: Record<string, Row[]> = {};
+  const incomplete: string[] = [];
+  for (const { table, column } of PERSON_TABLES) {
+    const order = table === 'preference_profiles' ? 'user_id' : 'id';
+    let missing = false;
+    const { rows, complete } = await fetchAllRows<Row>(async (from, to) => {
+      const page = await admin.from(table).select('*').eq(column, person.userId).order(order, { ascending: true }).range(from, to);
+      if (page.error && MISSING.has(page.error.code)) missing = true;
+      return page;
+    });
+    if (missing) continue;
+    if (!complete) incomplete.push(table);
+    if (rows.length > 0) tables[table] = rows.map((row) => redact(table, row));
+  }
+
+  const chats = await pairedChats(admin, person.userId);
+  const subscribers = await otherSubscriberIds(admin, person, chats);
+  if (subscribers.length > 0) {
+    const { data } = await admin.from('briefing_subscribers').select('*').in('id', subscribers);
+    tables.briefing_subscribers = (data ?? []).map((row) => redact('briefing_subscribers', row));
+  }
+
+  const circle: Row[] = [];
+  if (deps.sharedStore ?? circleStoreConfigured()) {
+    const store = new CircleStore(redis);
+    for (const chatId of chats) {
+      const member = await store.getMember(chatId);
+      const turns = await store.turns(chatId);
+      const requests = await store.requestsFrom(chatId);
+      const feedback = (await circleNotes(redis, chatId)).map((note) => JSON.parse(note) as Row);
+      if (member || turns.length || requests.length || feedback.length) circle.push({ chatId, member, turns, requests, feedback });
+    }
+  }
+  return { tables, circle, incomplete, onYourDevice: ON_YOUR_DEVICE };
+}
+
+/**
+ * Remove everything outside what the database cascades, then the account itself. The account goes
+ * last: if any step fails it still exists, and asking again finishes the job.
+ */
+export async function erasePerson(admin: SupabaseClient, person: Person, deps: PersonDeps = {}): Promise<{ onYourDevice: string }> {
+  const redis = deps.redis ?? upstashRedis;
+  const gone = async (what: string, query: PromiseLike<{ error: { code: string; message: string } | null }>) => {
+    const { error } = await query;
+    if (error && !MISSING.has(error.code)) throw new Error(`${what}: ${error.message}`);
+  };
+
+  const chats = await pairedChats(admin, person.userId);
+  const subscribers = await otherSubscriberIds(admin, person, chats);
+
+  // The messaging counter's only per-person keys: a two-day marker named after a delivery.
+  const { data: deliveries } = await admin
+    .from('notification_deliveries')
+    .select('id')
+    .eq('user_id', person.userId)
+    .order('delivered_at', { ascending: false })
+    .limit(50);
+
+  if (deps.sharedStore ?? circleStoreConfigured()) {
+    const store = new CircleStore(redis);
+    for (const chatId of chats) {
+      for (const note of await circleNotes(redis, chatId)) await redis(['LREM', 'lyra:circle:feedback', 0, note]);
+      await store.removeMember(chatId);
+    }
+    for (const row of deliveries ?? []) await redis(['DEL', `lyra:msg:once:traded:${row.id}`]);
+  }
+
+  if (subscribers.length > 0) {
+    await gone('content_feedback', admin.from('content_feedback').delete().in('subscriber_id', subscribers));
+  }
+  if (chats.length > 0) {
+    await gone('content_feedback', admin.from('content_feedback').delete().in('reader_ref', chats.map((chat) => chatRef(chat))));
+  }
+  for (const { table, column, erase } of PERSON_TABLES) {
+    if (erase === 'delete') await gone(table, admin.from(table).delete().eq(column, person.userId));
+  }
+  if (subscribers.length > 0) await gone('briefing_subscribers', admin.from('briefing_subscribers').delete().in('id', subscribers));
+
+  const { error } = await admin.auth.admin.deleteUser(person.userId);
+  if (error) throw new Error(`account: ${error.message}`);
+  return { onYourDevice: ON_YOUR_DEVICE };
+}

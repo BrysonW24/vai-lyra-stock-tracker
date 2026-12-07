@@ -27,18 +27,18 @@
 
 | | Value | As of |
 |---|---|---|
-| **Current** | **1.72x** (CI90 [1.38, 2.05]) — holdout top-5% picks were 23.1% doublers vs 13.4% random | 2026-08-01, corpus `ef1b5c52...`, champion `real-v1` |
+| **Current** | **1.69x** (CI90 [1.39, 2.10]) - holdout top-5% picks were 22.7% doublers vs 13.4% random | 2026-08-03, corpus `a09b4310...` (generation 3), champion `real-v1` |
 | **Interim waypoint** | **≥ 2.0x** (CI lower bound ≥ 1.5x) | - |
 | **Arrived** (canonical, [`NORTH-STAR.md`](../lyra-modelling/NORTH-STAR.md)) | **≥ 3.0x (CI90 floor ≥ 2.0x)** on a *delisted-inclusive* holdout, **≥90% of quarters beat null**, **ECE ≤ 0.03** at deployment prevalence, live calibration sustained 2 quarters | - |
 
 The 3.0x bar is defined on the delisted-inclusive corpus on purpose: it makes the number *real*, not
-the optimistic bound today's survivor-biased 1.72x is. **Why this metric and not another:** it is base-rate-normalised (so it stays comparable as winner
+the optimistic bound today's survivor-biased 1.69x is. **Why this metric and not another:** it is base-rate-normalised (so it stays comparable as winner
 density drifts between corpora), it has confidence intervals, it is scored on the **one-shot holdout**
 so it cannot be tuned upward by iterating, and it is aligned with the product truth - **surfacing is
 only earned when the top of the queue is reliably winner-dense out of sample.** ROC-AUC, PR-AUC, Brier
 etc. all still get recorded every cycle; they are diagnostics. This is the one we steer by.
 
-> ⚠️ **Honesty caveat that travels with the number:** 1.72x is an *optimistic bound*. The corpus is
+> ⚠️ **Honesty caveat that travels with the number:** 1.69x is an *optimistic bound*. The corpus is
 > survivor-biased (current SEC listing only, delisted names censored), so real-world lift is lower. At a
 > realistic ~3% deployment base rate the same edge restates to ~5.6% top-k precision - a real
 > research-queue edge, **not a tradeable signal.** The target's "survivorship removed" clause exists
@@ -48,15 +48,14 @@ etc. all still get recorded every cycle; they are diagnostics. This is the one w
 
 | Guardrail | Rule | Current | Status | Gates |
 |---|---|---|---|---|
-| **Worst-cohort lift** | No regime worse than random: worst quarterly-cohort lift@k ≥ 1.0 | **0.83x** | 🔴 **FAILING** | **surfacing** |
-| **Calibration (ECE)** | Probabilities mean what they say: adaptive ECE ≤ 0.05 | 0.042 | 🟢 PASSING | calibration |
+| **Worst-cohort lift** | No regime worse than random: worst quarterly-cohort lift@k ≥ 1.0 | **1.33x** | 🟢 PASSING (surfacing still not earned) | **surfacing** |
+| **Calibration (ECE)** | Probabilities mean what they say: adaptive ECE ≤ 0.05 | 0.084 | 🔴 FAILING | calibration |
 | **Anti-gaming** | Any lift > 2.0x triggers a mandatory leakage decomposition before it's recorded | - | rule | integrity |
 
-**The worst-cohort guardrail is the whole story.** Pooled lift is a genuine 1.72x, but the *worst
-quarter* is still **below random** (0.83x), and on the dev split the worst cohort (2019Q2) is 0.0x -
-entire regimes produce almost nothing. **This is why surfacing is not earned.** Closing this gap - not
-raising the pooled headline - is the mission. When a change lifts the pooled number but leaves a regime
-below random, it has not improved the thing that matters.
+**Surfacing is still not earned.** Generation 3 lifted the worst holdout quarter above random (1.33x, from
+0.83x), but the arrived bar wants at least 90% of quarters beating random, ECE at or below 0.03 at
+deployment prevalence and live evidence, and the engine has not yet logged a live prediction. The
+1.94x to 1.69x move between generations 2 and 3 is noise (paired delta -0.18, CI90 [-0.57, +0.20]).
 
 ### What counts as an "improvement" (the standing rule)
 
@@ -109,7 +108,7 @@ already Level 4 - so **the next move is data, not a fancier model:**
 
 1. **Deep-domain features** (Form 4 insider next, CIK-safe; then 13F, USAspending, a dated theme source)
    - lights up the 5 constant-absent domains.
-2. **Kill survivorship** (delisted-inclusive point-in-time corpus) - turns 1.72x from an optimistic
+2. **Kill survivorship** (delisted-inclusive point-in-time corpus) - turns 1.69x from an optimistic
    bound into a real number, and unlocks the ruin class for the risk gates.
 3. **Only then**, the GBDT estimator upgrade - behind the same artifact contract, gated on beating
    `real-v1` on a fresh holdout with CI separation.

@@ -1,0 +1,150 @@
+/**
+ * Company fundamentals for the scanned names, read by the server from SEC EDGAR - free, no key, no
+ * database, so it works the same on a signed-in deployment, on Solo and on a fresh clone.
+ *
+ * A company-facts file is a few megabytes, so each is read at most once a day and only the few
+ * figures kept (in the shared cache). One view reads what it can inside its budget; the page finishes
+ * the rest after it has answered. SEC asks for a declared User-Agent and at most ten requests a
+ * second: requests start at least 150ms apart, and a refusal (403 or 429) ends the pass.
+ */
+import { cacheGet, cacheSet } from '@/lib/cache';
+import { env } from '@/lib/env';
+import { SCANNED_NAMES } from './names';
+import { parseCompanyFacts, type AnnualFigures, type CompanyFacts } from './parse';
+
+const TICKERS_URL = 'https://www.sec.gov/files/company_tickers.json';
+const FACTS_URL = (cik: number) => `https://data.sec.gov/api/xbrl/companyfacts/CIK${String(cik).padStart(10, '0')}.json`;
+/** The identity the workers already declare (workers/emerging_winner/edgar_source.py). */
+const DEFAULT_USER_AGENT = 'Lyra research audit (contact: research@vivacityai.com.au)';
+
+const CACHE_KEY = 'sec:fundamentals:v1';
+const TICKERS_KEY = 'sec:tickers:v1';
+/** A company is read again after a day; its last reading is kept a week for when SEC does not answer. */
+const FRESH_MS = 24 * 3_600_000;
+const KEEP_SECONDS = 7 * 86_400;
+const REQUEST_TIMEOUT_MS = 10_000;
+const SPACING_MS = 150;
+const CONCURRENCY = 4;
+
+export interface CompanyReading {
+  /** When SEC was read (ISO). */
+  readAt: string;
+  /** Null when SEC has no recent US-dollar annual figures for the name. */
+  figures: AnnualFigures | null;
+}
+
+export type FundamentalsRow =
+  | { symbol: string; name: string; state: 'ok'; readAt: string; figures: AnnualFigures }
+  | { symbol: string; name: string; state: 'none' | 'pending' | 'failed' };
+
+export interface FundamentalsBoard {
+  rows: FundamentalsRow[];
+  /** Names not tried yet in this pass: another pass will read them. */
+  pending: number;
+}
+
+type Readings = Record<string, CompanyReading>;
+
+export interface ReadOptions {
+  budgetMs?: number;
+  nowMs?: number;
+  fetchImpl?: typeof fetch;
+  spacingMs?: number;
+}
+
+class Refused extends Error {}
+
+/** The pass this server instance is running, shared by views that arrive meanwhile. */
+let inFlight: Promise<FundamentalsBoard> | null = null;
+
+export function readSecFundamentals(options: ReadOptions = {}): Promise<FundamentalsBoard> {
+  inFlight ??= pass(options).finally(() => {
+    inFlight = null;
+  });
+  return inFlight;
+}
+
+async function pass({ budgetMs = 8_000, nowMs = Date.now(), fetchImpl = fetch, spacingMs = SPACING_MS }: ReadOptions): Promise<FundamentalsBoard> {
+  const kept = (await cacheGet<Readings>(CACHE_KEY)) ?? {};
+  const due = SCANNED_NAMES.map(([symbol]) => symbol).filter((symbol) => !kept[symbol] || nowMs - Date.parse(kept[symbol].readAt) >= FRESH_MS);
+  const failed = new Set<string>();
+
+  if (due.length) {
+    // The pass's budget is one signal, so "cut off by the budget" is read from the abort itself and
+    // never from a second look at the clock.
+    const budget = new AbortController();
+    const timer = budgetMs > 0 ? setTimeout(() => budget.abort(), budgetMs) : undefined;
+    if (!timer) budget.abort();
+    let nextStart = 0;
+    const get = async (url: string): Promise<Response> => {
+      const start = Math.max(Date.now(), nextStart);
+      nextStart = start + spacingMs;
+      if (start > Date.now()) await new Promise((resolve) => setTimeout(resolve, start - Date.now()));
+      budget.signal.throwIfAborted();
+      const res = await fetchImpl(url, {
+        headers: { 'User-Agent': env.SEC_USER_AGENT ?? DEFAULT_USER_AGENT, Accept: 'application/json' },
+        cache: 'no-store',
+        signal: AbortSignal.any([budget.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
+      });
+      if (res.status === 403 || res.status === 429) throw new Refused(`SEC ${res.status}`);
+      return res;
+    };
+
+    let ciks = await cacheGet<Record<string, number>>(TICKERS_KEY);
+    if (!ciks) {
+      try {
+        const res = await get(TICKERS_URL);
+        if (res.ok) {
+          const listed = Object.values((await res.json()) as Record<string, { cik_str: number; ticker: string }>);
+          const wanted = new Set(SCANNED_NAMES.map(([symbol]) => symbol));
+          ciks = Object.fromEntries(listed.filter((entry) => wanted.has(entry.ticker)).map((entry) => [entry.ticker, entry.cik_str]));
+          if (Object.keys(ciks).length) await cacheSet(TICKERS_KEY, ciks, KEEP_SECONDS);
+        }
+      } catch {
+        // No map: every due name reads as failed below.
+      }
+    }
+
+    let refused = false;
+    let next = 0;
+    const worker = async () => {
+      while (next < due.length && !refused && !budget.signal.aborted) {
+        const symbol = due[next++]!;
+        const cik = ciks?.[symbol];
+        if (!ciks || !Object.keys(ciks).length) {
+          failed.add(symbol);
+          continue;
+        }
+        const readAt = new Date(nowMs).toISOString();
+        if (!cik) {
+          kept[symbol] = { readAt, figures: null };
+          continue;
+        }
+        try {
+          const res = await get(FACTS_URL(cik));
+          // 404: SEC holds no company facts for this filer.
+          if (res.status === 404) kept[symbol] = { readAt, figures: null };
+          else if (res.ok) kept[symbol] = { readAt, figures: parseCompanyFacts((await res.json()) as CompanyFacts, nowMs) };
+          else failed.add(symbol);
+        } catch (error) {
+          if (error instanceof Refused) refused = true;
+          // A request cut off by this pass's own budget did not fail: it has not been read yet.
+          if (error instanceof Refused || !budget.signal.aborted) failed.add(symbol);
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+    clearTimeout(timer);
+    // A refusal fails the rest too: asking again at once would only be refused again.
+    if (refused) for (const symbol of due.slice(next)) failed.add(symbol);
+    await cacheSet(CACHE_KEY, kept, KEEP_SECONDS);
+  }
+
+  const rows = SCANNED_NAMES.map(([symbol, name]): FundamentalsRow => {
+    const reading = kept[symbol];
+    if (reading?.figures) return { symbol, name, state: 'ok', readAt: reading.readAt, figures: reading.figures };
+    if (reading) return { symbol, name, state: 'none' };
+    return { symbol, name, state: failed.has(symbol) ? 'failed' : 'pending' };
+  });
+  return { rows, pending: rows.filter((row) => row.state === 'pending').length };
+}

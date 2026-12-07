@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+import { parseCompanyFacts, type CompanyFacts, type FactRow } from '../parse';
+
+const NOW = Date.parse('2026-12-07T00:00:00Z');
+
+/** A full-year flow from a 10-K. */
+const year = (end: string, val: number, filed: string, over: Partial<FactRow> = {}): FactRow => ({
+  start: `${Number(end.slice(0, 4)) - 1}${end.slice(4)}`,
+  end,
+  val,
+  filed,
+  form: '10-K',
+  fp: 'FY',
+  ...over,
+});
+/** A balance-sheet figure: an end date and no start. */
+const at = (end: string, val: number, filed: string): FactRow => ({ end, val, filed, form: '10-K', fp: 'FY' });
+
+const facts = (concepts: Record<string, FactRow[]>): CompanyFacts => ({
+  facts: { 'us-gaap': Object.fromEntries(Object.entries(concepts).map(([name, rows]) => [name, { units: { USD: rows } }])) },
+});
+
+const FULL = facts({
+  Revenues: [year('2024-12-31', 800, '2025-02-01'), year('2025-12-31', 1000, '2026-02-03')],
+  GrossProfit: [year('2025-12-31', 600, '2026-02-03')],
+  OperatingIncomeLoss: [year('2025-12-31', 250, '2026-02-03')],
+  NetIncomeLoss: [year('2025-12-31', 200, '2026-02-03')],
+  NetCashProvidedByUsedInOperatingActivities: [year('2025-12-31', 300, '2026-02-03')],
+  PaymentsToAcquirePropertyPlantAndEquipment: [year('2025-12-31', 100, '2026-02-03')],
+  CashAndCashEquivalentsAtCarryingValue: [at('2025-12-31', 500, '2026-02-03')],
+  LongTermDebtNoncurrent: [at('2025-12-31', 90, '2026-02-03')],
+  LongTermDebtCurrent: [at('2025-12-31', 10, '2026-02-03')],
+});
+
+describe('parseCompanyFacts', () => {
+  it('reads one fiscal year, with its period end and filing date', () => {
+    expect(parseCompanyFacts(FULL, NOW)).toEqual({
+      periodEnd: '2025-12-31',
+      filed: '2026-02-03',
+      form: '10-K',
+      revenue: 1000,
+      revenueGrowth: 25,
+      grossMargin: 60,
+      operatingMargin: 25,
+      netIncome: 200,
+      freeCashFlow: 200,
+      cash: 500,
+      longTermDebt: 100,
+    });
+  });
+
+  it('leaves a figure the year does not carry as null - never an older year, never zero', () => {
+    const parsed = parseCompanyFacts(
+      facts({
+        Revenues: [year('2025-12-31', 1000, '2026-02-03')],
+        OperatingIncomeLoss: [year('2023-12-31', 250, '2024-02-03')],
+      }),
+      NOW,
+    )!;
+    expect(parsed.operatingMargin).toBeNull();
+    expect(parsed.revenueGrowth).toBeNull();
+    expect(parsed.grossMargin).toBeNull();
+    expect(parsed.freeCashFlow).toBeNull();
+    expect(parsed.longTermDebt).toBeNull();
+  });
+
+  it('follows a company to the tag it uses now, and ignores quarters inside an annual report', () => {
+    const parsed = parseCompanyFacts(
+      facts({
+        Revenues: [year('2022-12-31', 700, '2023-02-01')],
+        RevenueFromContractWithCustomerExcludingAssessedTax: [
+          year('2025-12-31', 1000, '2026-02-03'),
+          year('2025-12-31', 300, '2026-02-03', { start: '2025-10-01' }),
+        ],
+        CostOfRevenue: [year('2025-12-31', 400, '2026-02-03')],
+      }),
+      NOW,
+    )!;
+    expect(parsed.revenue).toBe(1000);
+    expect(parsed.grossMargin).toBe(60);
+  });
+
+  it('takes the amended filing of a year', () => {
+    const parsed = parseCompanyFacts(facts({ Revenues: [year('2025-12-31', 1000, '2026-02-03'), year('2025-12-31', 990, '2026-05-01', { form: '10-K/A' })] }), NOW)!;
+    expect(parsed).toMatchObject({ revenue: 990, filed: '2026-05-01', form: '10-K/A' });
+  });
+
+  it('gives nothing for old figures, quarterly-only filers or another currency', () => {
+    expect(parseCompanyFacts(facts({ Revenues: [year('2023-12-31', 1000, '2024-02-03')] }), NOW)).toBeNull();
+    expect(parseCompanyFacts(facts({ Revenues: [year('2026-09-30', 1000, '2026-11-01', { form: '10-Q', fp: 'Q3' })] }), NOW)).toBeNull();
+    expect(parseCompanyFacts({ facts: { 'us-gaap': { Revenues: { units: { EUR: [year('2025-12-31', 1000, '2026-02-03')] } } } } }, NOW)).toBeNull();
+    expect(parseCompanyFacts({}, NOW)).toBeNull();
+  });
+});

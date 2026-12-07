@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 from datetime import datetime, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -191,6 +192,12 @@ def crossed_thresholds_from_current(current_pct: float | None, thresholds: Any =
     ]
 
 
+def _minutes_of_day(value: object) -> int | None:
+    """"22:30" or the database's "22:30:00" as minutes since midnight; None when it is not a time."""
+    match = re.match(r"\s*([01]?\d|2[0-3]):([0-5]\d)", value) if isinstance(value, str) else None
+    return int(match[1]) * 60 + int(match[2]) if match else None
+
+
 def should_send_alert_to_user(
     user_prefs: dict[str, Any],
     ticker_prefs: dict[str, Any],
@@ -227,24 +234,20 @@ def should_send_alert_to_user(
     except Exception:  # noqa: BLE001 - unknown tz string falls back to the raw time, never fatal
         local_now = current_time
 
-    # Check quiet hours
-    quiet_start = user_prefs.get("quiet_hours_start") or user_prefs.get("quiet_start")
-    quiet_end = user_prefs.get("quiet_hours_end") or user_prefs.get("quiet_end")
-    if not ignore_quiet_hours and quiet_start is not None and quiet_end is not None:
-        current_hour = local_now.hour
-        if isinstance(quiet_start, str):
-            quiet_start = int(quiet_start.split(":")[0])
-        if isinstance(quiet_end, str):
-            quiet_end = int(quiet_end.split(":")[0])
-        # Handle wrap-around midnight (e.g., 22:00 to 08:00)
-        if quiet_start < quiet_end:
-            # Normal range, e.g., 09:00 to 17:00
-            in_quiet = quiet_start <= current_hour < quiet_end
-        else:
-            # Wrap-around midnight, e.g., 22:00 to 08:00
-            in_quiet = current_hour >= quiet_start or current_hour < quiet_end
-        if in_quiet:
-            return False, f"User in quiet hours ({quiet_start}-{quiet_end})"
+    # Check quiet hours - the same rule as the router (src/lib/notifications/router.ts): the reader's
+    # off switch wins, the minutes count, and a window that starts when it ends is empty.
+    if not ignore_quiet_hours and user_prefs.get("quiet_hours_enabled") is not False:
+        quiet_start = _minutes_of_day(user_prefs.get("quiet_start"))
+        quiet_end = _minutes_of_day(user_prefs.get("quiet_end"))
+        if quiet_start is not None and quiet_end is not None and quiet_start != quiet_end:
+            now_minutes = local_now.hour * 60 + local_now.minute
+            if quiet_start < quiet_end:
+                in_quiet = quiet_start <= now_minutes < quiet_end
+            else:  # wraps midnight, e.g. 22:30 to 07:00
+                in_quiet = now_minutes >= quiet_start or now_minutes < quiet_end
+            if in_quiet:
+                window = "-".join(f"{m // 60:02d}:{m % 60:02d}" for m in (quiet_start, quiet_end))
+                return False, f"User in quiet hours ({window})"
 
     # Check if ticker is muted
     if ticker_prefs.get("is_muted"):

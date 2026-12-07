@@ -171,7 +171,15 @@
         "workers/stock_scanner/read_meaning.py",
         "workers/stock_scanner/summary_columns.json",
         "workers/stock_scanner/morning_guide.py",
-        ".github/workflows/morning-guide.yml"
+        ".github/workflows/morning-guide.yml",
+        "workers/stock_scanner/reader_guide.py",
+        ".github/workflows/reader-guide.yml",
+        "workers/stock_scanner/trading_facts.py",
+        "content/trading-facts.jsonl",
+        "workers/stock_scanner/delivery_canary.py",
+        ".github/workflows/delivery-canary.yml",
+        "workers/stock_scanner/send_queue.py",
+        "supabase/migrations/077_send_queue.sql"
       ],
       "chains": [
         "ai-quality",
@@ -205,10 +213,12 @@
       "section": "Messaging preferences and harness (one profile, ranking by code, schedules, fun facts, pilot requests, the messaging exam and ledger)",
       "paths": [
         "src/lib/preferences/",
+        "src/lib/knows/",
         "src/lib/messaging/",
         "contracts/preferences/",
         "contracts/telegram/",
         "src/app/api/preferences/",
+        "src/app/api/messages/",
         "src/components/preferences/"
       ],
       "chains": [
@@ -239,6 +249,7 @@
         "workers/stock_scanner/briefing_subscribers.py",
         "src/lib/briefing.ts",
         "src/lib/briefing-live.ts",
+        "src/lib/briefing-schedule.ts",
         "src/app/briefing/page.tsx",
         "src/lib/subscribe.ts",
         "src/lib/subscribe-server.ts",
@@ -267,7 +278,10 @@
         "src/lib/feedback/",
         "scripts/telegram-webhook.mjs",
         ".github/workflows/content-review.yml",
-        "supabase/migrations/060_content_feedback.sql"
+        "supabase/migrations/060_content_feedback.sql",
+        "workers/stock_scanner/message_log.py",
+        "supabase/migrations/081_message_log.sql",
+        "supabase/migrations/082_message_events.sql"
       ],
       "chains": [
         "ai-quality",
@@ -293,6 +307,7 @@
       "section": "AI routes + founder ops surface",
       "paths": [
         "src/app/api/ai/",
+        "src/app/api/memory/",
         "src/app/ai-ops/"
       ],
       "chains": [
@@ -408,7 +423,10 @@
         "src/lib/portfolio-import/",
         "src/lib/ipos-demo-rows.ts",
         "src/lib/use-solo-quotes.ts",
-        "src/lib/portfolio-frame.ts"
+        "src/lib/portfolio-frame.ts",
+        "src/lib/person-data.ts",
+        "src/lib/trade-journal.ts",
+        "src/lib/people/"
       ],
       "chains": [
         "data-integrity"
@@ -427,7 +445,6 @@
         "src/lib/filings.ts",
         "src/lib/finance-facts.ts",
         "src/lib/fundamentals.ts",
-        "src/lib/fundamentals-live.ts",
         "src/lib/gov-awards.ts",
         "src/lib/insider-flow.ts",
         "src/lib/intelligence.ts",
@@ -445,7 +462,8 @@
         "src/lib/smart-money-live.ts",
         "src/lib/transcripts.ts",
         "src/lib/value-chain.ts",
-        "src/lib/world-radar.ts"
+        "src/lib/world-radar.ts",
+        "src/lib/sec/"
       ],
       "chains": [
         "data-integrity"
@@ -503,7 +521,10 @@
         "workers/world_sessions/",
         "contracts/world/",
         ".github/workflows/world-sessions.yml",
-        "supabase/migrations/063_world_sessions.sql"
+        "supabase/migrations/063_world_sessions.sql",
+        "workers/market_events/",
+        "contracts/market-events.json",
+        "supabase/migrations/080_market_events.sql"
       ],
       "chains": [
         "data-integrity"
@@ -642,6 +663,7 @@
         "src/app/flows/",
         "src/app/fundamentals/",
         "src/app/graph/",
+        "src/app/holdings/",
         "src/app/intelligence/",
         "src/app/investors/",
         "src/app/ipos/",
@@ -780,7 +802,7 @@
     {
       "name": "Deploy smoke",
       "command": "npm run check:deploy",
-      "enforces": "the LIVE SITE serves the version just pushed and its surfaces respond (health + content + middleware liveness). CI proves the build; this proves the deployment - six live-only bugs once shipped behind green CI",
+      "enforces": "the LIVE SITE serves the version just pushed and its surfaces respond (health + content + middleware liveness); a deploy still pending is waited for, and fails once main has been 45 minutes ahead. CI proves the build; this proves the deployment - six live-only bugs once shipped behind green CI",
       "runsIn": "deploy-smoke workflow on every push to main"
     },
     {
