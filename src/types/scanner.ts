@@ -135,10 +135,12 @@ export interface PortfolioHolding {
   actionState: ActionState;
   rsi: number;
   macdState: string;
-  /** False when the symbol sits outside the scanned universe (Solo rows only). The
+  /** Quote currency; absent means USD. */
+  currency?: string;
+  /** False when the symbol sits outside the scanned universe. The
    *  signal-derived fields above are then structural placeholders, and every surface
    *  must render them as "not scanned" - never as a measured 0 (RSI 0.0 reads as an
-   *  extreme oversold reading; 2026-08-11 audit). Absent = scanned (account rows). */
+   *  extreme oversold reading; 2026-08-11 audit). Absent = scanned. */
   scanned?: boolean;
   riskState: 'low_risk' | 'neutral' | 'watch' | 'elevated_risk' | 'invalidated' | 'overextended' | 'opportunity';
   suggestedAction: string;
@@ -189,9 +191,12 @@ export interface DashboardData {
    * Explicit render mode so surfaces stop re-deriving Solo from isSupabaseConfigured() alone
    * (audit V2): 'demo' = no keys / sample book, 'solo' = device-local (Supabase absent, user's own
    * data lives in the browser), 'supabase' = signed-in account. A configured-but-erroring deploy
-   * falls back to generatedFrom:'demo' so it renders sample data honestly rather than as a real book.
+   * stays 'supabase' with `unavailable` set.
    */
   mode: 'demo' | 'solo' | 'supabase';
+  /** Live mode only: a read failed, so every list is empty and surfaces must say "data
+   *  unavailable" - never "you have none", and never sample rows. */
+  unavailable?: boolean;
   latestRun: ScannerRun;
   signals: SignalRow[];
   alerts: AlertRow[];

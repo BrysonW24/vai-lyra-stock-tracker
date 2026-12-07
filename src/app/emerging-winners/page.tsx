@@ -1,4 +1,5 @@
 import { AppShell } from '@/components/AppShell';
+import { DataUnavailable } from '@/components/DataUnavailable';
 import { EmergingWinnerView } from '@/components/emerging-winner/EmergingWinnerView';
 import { getDashboardData } from '@/lib/data';
 import { loadEmergingWinnerQueue } from '@/lib/emerging-winner/load';
@@ -15,7 +16,7 @@ export default async function EmergingWinnersPage() {
   const [data, queue] = await Promise.all([getDashboardData(), loadEmergingWinnerQueue()]);
   return (
     <AppShell data={data}>
-      <EmergingWinnerView queue={queue} />
+      {queue.unavailable ? <DataUnavailable what="the Emerging Winner run" /> : <EmergingWinnerView queue={queue} />}
     </AppShell>
   );
 }

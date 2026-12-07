@@ -3,6 +3,9 @@ import { applyLiveSignals } from '@/lib/live-signals';
 import { DEFAULT_TARGET_SIGNAL_SCORE } from '@/lib/watchlist-rule';
 import { buildSoloMarketDashboard } from '@/lib/local-dashboard';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { lookupMarketQuote, type MarketQuote } from '@/lib/market/quote';
+import { currencyForSymbol } from '@/lib/symbols';
+import { withPortfolioWeights } from '@/lib/portfolio-totals';
 import dashboardColumns from '@/lib/dashboard-columns.json';
 import type {
   ActionState,
@@ -249,9 +252,25 @@ function mapTickers(records: TickerRecord[]): TickerSetting[] {
   }));
 }
 
+/** Live mode with no run to report (none yet, or the read failed). */
+const NO_RUN: ScannerRun = {
+  jobName: SCANNER_JOB_NAME,
+  timeframe: DEFAULT_SCAN_TIMEFRAME,
+  status: 'skipped',
+  startedAt: '',
+  finishedAt: '',
+  tickersScanned: 0,
+  candlesSaved: 0,
+  indicatorsSaved: 0,
+  signalsCreated: 0,
+  portfolioOverlaysCreated: 0,
+  watchlistOverlaysCreated: 0,
+  alertsSent: 0,
+};
+
 function mapRun(record: RunRecord | null): ScannerRun {
   if (!record) {
-    return demoDashboardData.latestRun;
+    return NO_RUN;
   }
 
   return {
@@ -314,23 +333,31 @@ function mapPortfolio(
   positions: PortfolioPositionRecord[],
   overlays: PortfolioOverlayRecord[],
   signalsBySymbol: Map<string, SignalRow>,
+  quotes: Map<string, MarketQuote>,
 ): PortfolioHolding[] {
   const overlayBySymbol = latestPerSymbol(overlays);
 
   const mapped = positions
     .filter((position) => position.is_active !== false)
     .map((position) => {
-      const overlay = overlayBySymbol.get(position.symbol) ?? null;
       const signal = signalsBySymbol.get(position.symbol);
+      const scanned = signal != null;
+      // An overlay for a name with no current signal is left over from when it was scanned -
+      // its price and verdict are stale, so the row is price-only.
+      const overlay = scanned ? (overlayBySymbol.get(position.symbol) ?? null) : null;
+      const quote = quotes.get(position.symbol);
       const action = (overlay?.action_state ?? 'hold') as ActionState;
 
-      const currentPrice = overlay?.current_price ?? signal?.close ?? position.average_buy_price;
+      // No price is NaN (renders '-'), never the user's own buy price - that read as a
+      // measured 0% P/L.
+      const measured = overlay?.current_price ?? (scanned ? signal.close : (quote?.price ?? 0));
+      const currentPrice = measured > 0 ? measured : Number.NaN;
       // Fee-inclusive, matching the worker overlay and the Solo builder - the fee-free
       // fallback overstated P/L until the overlay landed (2026-08-14 audit).
       const cost = position.average_buy_price * position.quantity + (position.brokerage_fee ?? 0);
       const marketValue = overlay?.market_value ?? currentPrice * position.quantity;
       const unrealisedPnl = overlay?.unrealised_pl ?? marketValue - cost;
-      const unrealisedPnlPercent = overlay?.unrealised_pl_pct ?? (cost > 0 ? (unrealisedPnl / cost) * 100 : 0);
+      const unrealisedPnlPercent = overlay?.unrealised_pl_pct ?? (cost > 0 ? (unrealisedPnl / cost) * 100 : Number.NaN);
 
       return {
         id: position.id,
@@ -347,9 +374,11 @@ function mapPortfolio(
         signalStatus: (overlay?.signal_status ?? signal?.status ?? 'no_signal') as SignalStatus,
         actionState: action,
         rsi: signal?.rsi ?? 0,
-        macdState: signal?.macdState ?? 'Tracked',
+        macdState: signal?.macdState ?? 'Not scanned',
         riskState: (overlay?.risk_state ?? 'neutral') as PortfolioHolding['riskState'],
-        suggestedAction: ACTION_SUGGESTION[action] ?? action.replaceAll('_', ' '),
+        suggestedAction: scanned ? (ACTION_SUGGESTION[action] ?? action.replaceAll('_', ' ')) : 'Price only',
+        scanned,
+        currency: currencyForSymbol(position.symbol, quote?.currency),
         explanation: explanationFromPayload(overlay?.explanation ?? null, action),
         purchaseDate: position.purchase_date,
         notes: position.notes,
@@ -357,13 +386,7 @@ function mapPortfolio(
       };
     });
 
-  const totalMarketValue = mapped.reduce((sum, h) => sum + h.marketValue, 0);
-
-  // If overlay didn't provide a weight, calculate it from the total market value
-  return mapped.map((h) => ({
-    ...h,
-    portfolioWeight: h.portfolioWeight > 0 ? h.portfolioWeight : (totalMarketValue > 0 ? (h.marketValue / totalMarketValue) * 100 : 0),
-  }));
+  return withPortfolioWeights(mapped);
 }
 
 function mapWatchlist(
@@ -371,6 +394,7 @@ function mapWatchlist(
   overlays: WatchlistOverlayRecord[],
   tickers: TickerSetting[],
   signalsBySymbol: Map<string, SignalRow>,
+  quotes: Map<string, MarketQuote>,
 ): WatchlistRow[] {
   const overlayBySymbol = latestPerSymbol(overlays);
   const tickerBySymbol = new Map(tickers.map((ticker) => [ticker.symbol, ticker]));
@@ -387,13 +411,17 @@ function mapWatchlist(
       // symbol yet. The old zero defaults rendered '$0.00' as a quote and 'RSI 0.0' as
       // a reading on the account watchlist (2026-08-14 audit).
       const scanned = overlay != null || signal != null;
+      const quoted = scanned ? null : (quotes.get(item.symbol)?.price ?? null);
+      const currentPrice = overlay?.current_price ?? signal?.close ?? quoted ?? Number.NaN;
+      const quotedDistance =
+        quoted != null && item.target_price ? ((quoted - item.target_price) / item.target_price) * 100 : Number.NaN;
       return {
         symbol: item.symbol,
         companyName: ticker?.companyName ?? signal?.companyName ?? item.symbol,
         category: ticker?.category ?? ticker?.sector ?? 'Tracked',
         targetBuyZone: item.target_price ?? null,
-        currentPrice: overlay?.current_price ?? signal?.close ?? Number.NaN,
-        distanceToTarget: overlay?.distance_to_target_price_pct ?? Number.NaN,
+        currentPrice,
+        distanceToTarget: overlay?.distance_to_target_price_pct ?? quotedDistance,
         signalScore: Math.round(overlay?.signal_score ?? signal?.score ?? 0),
         scoreDelta: signal?.scoreDelta ?? 0,
         signalStatus: (overlay?.signal_status ?? signal?.status ?? 'watchlist_setup') as SignalStatus,
@@ -523,6 +551,37 @@ export function dropStaleSignals<T extends { candle_time: string }>(signals: T[]
     .sort((a, b) => new Date(b.candle_time).getTime() - new Date(a.candle_time).getTime());
 }
 
+/** The most names one render will quote; a book larger than this shows '-' for the rest. */
+const MAX_LIVE_QUOTES = 30;
+
+/** Live quotes for the user's names the scanner does not cover. A missed quote is just absent. */
+async function quoteUnscanned(
+  symbols: string[],
+  signalsBySymbol: Map<string, SignalRow>,
+): Promise<Map<string, MarketQuote>> {
+  const wanted = [...new Set(symbols)].filter((symbol) => !signalsBySymbol.has(symbol)).slice(0, MAX_LIVE_QUOTES);
+  const quotes = await Promise.all(wanted.map((symbol) => lookupMarketQuote(symbol).catch(() => null)));
+  return new Map(wanted.flatMap((symbol, i) => (quotes[i]?.valid ? [[symbol, quotes[i]] as const] : [])));
+}
+
+/** Live mode, read failed: say so. Never the sample book - it reads as the user's own. */
+function unavailableDashboard(): DashboardData {
+  return {
+    generatedFrom: 'supabase',
+    mode: 'supabase',
+    unavailable: true,
+    latestRun: { ...NO_RUN, status: 'failed' },
+    signals: [],
+    alerts: [],
+    tickers: [],
+    portfolio: [],
+    watchlist: [],
+    signalChanges: [],
+    scoreHistory: [],
+    thresholds: demoDashboardData.thresholds,
+  };
+}
+
 export async function getDashboardData(): Promise<DashboardData> {
   // Cookie-aware server client: RLS scopes private rows to the signed-in user. When
   // Supabase isn't configured we stay in demo mode.
@@ -536,7 +595,9 @@ export async function getDashboardData(): Promise<DashboardData> {
   }
 
   try {
-    const { data: userData } = await supabase.auth.getUser();
+    const { data: userData, error: userError } = await supabase.auth.getUser();
+    // "No session" is a normal signed-out read; an unreachable auth server is not.
+    if (userError?.name === 'AuthRetryableFetchError') return unavailableDashboard();
     const userId = userData.user?.id ?? null;
 
     // Named columns, not `*`: these run on every page that draws the shell, and every byte they
@@ -559,7 +620,7 @@ export async function getDashboardData(): Promise<DashboardData> {
     ]);
 
     if (universe.failed || runsResult.error || alertsResult.error) {
-      return demoDashboardData;
+      return unavailableDashboard();
     }
 
     const tickers = mapTickers(universe.tickers);
@@ -578,69 +639,63 @@ export async function getDashboardData(): Promise<DashboardData> {
     const liveSignals = await applyLiveSignals(signals);
     const signalsBySymbol = new Map(liveSignals.map((signal) => [signal.symbol, signal]));
 
-    // Portfolio + watchlist live in separate tables. Fetch them in their own guarded
-    // block so a missing/empty overlay table never breaks the core dashboard. Both start
-    // EMPTY: the old signed-out fallback substituted the authored demo book under
-    // mode:'supabase', so every sample gate stayed dark and a fabricated NVDA/AMD book
-    // rendered as "Your book" with real trigger-zone narration (2026-08-14 audit). The
-    // demo book belongs to the demo tour; an anonymous visitor's honest book is empty.
-    // Legacy single-user (no-auth) deploys still get their real rows below via the
-    // unscoped reads + `mapped.length > 0` replacement.
-    let portfolio: PortfolioHolding[] = [];
-    let watchlist: WatchlistRow[] = [];
     // Live path: signal changes are derived from live signals or honestly EMPTY. The old
     // demo-substitution here put fabricated "NVDA score dropped" rows into the Live Wire
     // of real deployments with no sample tag (2026-08-11 audit) - empty is the truth.
     const signalChanges = liveSignals.length > 0 ? deriveSignalChanges(liveSignals) : [];
 
-    try {
-      // RLS already scopes private rows to the signed-in user; the explicit user_id
-      // filter is belt-and-braces and also correct if RLS is ever disabled.
-      const portfolioOverlayQuery = supabase
-        .from('portfolio_signal_overlay')
-        .select('*')
-        .order('candle_time', { ascending: false })
-        .limit(200);
-      const watchlistOverlayQuery = supabase
-        .from('watchlist_signal_overlay')
-        .select('*')
-        .order('candle_time', { ascending: false })
-        .limit(200);
-      const [positionsResult, portfolioOverlayResult, watchlistItemsResult, watchlistOverlayResult] = await Promise.all([
-        userId
-          ? supabase.from('portfolio_positions').select('*').eq('is_active', true).eq('user_id', userId)
-          : supabase.from('portfolio_positions').select('*').eq('is_active', true),
-        // Belt-and-braces user_id scope on the overlay reads too, matching the positions/items reads
-        // above - so an unscoped .limit(200) can never surface another user's overlay rows if RLS is
-        // ever disabled (audit V2: the overlay reads previously relied on RLS alone).
-        userId ? portfolioOverlayQuery.eq('user_id', userId) : portfolioOverlayQuery,
-        userId
-          ? supabase.from('watchlist_items').select('*').eq('is_active', true).eq('user_id', userId)
-          : supabase.from('watchlist_items').select('*').eq('is_active', true),
-        userId ? watchlistOverlayQuery.eq('user_id', userId) : watchlistOverlayQuery,
-      ]);
+    // RLS already scopes private rows to the signed-in user; the explicit user_id
+    // filter is belt-and-braces and also correct if RLS is ever disabled.
+    const portfolioOverlayQuery = supabase
+      .from('portfolio_signal_overlay')
+      .select('*')
+      .order('candle_time', { ascending: false })
+      .limit(200);
+    const watchlistOverlayQuery = supabase
+      .from('watchlist_signal_overlay')
+      .select('*')
+      .order('candle_time', { ascending: false })
+      .limit(200);
+    const [positionsResult, portfolioOverlayResult, watchlistItemsResult, watchlistOverlayResult] = await Promise.all([
+      userId
+        ? supabase.from('portfolio_positions').select('*').eq('is_active', true).eq('user_id', userId)
+        : supabase.from('portfolio_positions').select('*').eq('is_active', true),
+      // Belt-and-braces user_id scope on the overlay reads too, matching the positions/items reads
+      // above - so an unscoped .limit(200) can never surface another user's overlay rows if RLS is
+      // ever disabled (audit V2: the overlay reads previously relied on RLS alone).
+      userId ? portfolioOverlayQuery.eq('user_id', userId) : portfolioOverlayQuery,
+      userId
+        ? supabase.from('watchlist_items').select('*').eq('is_active', true).eq('user_id', userId)
+        : supabase.from('watchlist_items').select('*').eq('is_active', true),
+      userId ? watchlistOverlayQuery.eq('user_id', userId) : watchlistOverlayQuery,
+    ]);
 
-      if (!positionsResult.error) {
-        const mapped = mapPortfolio(
-          (positionsResult.data ?? []) as PortfolioPositionRecord[],
-          (portfolioOverlayResult.data ?? []) as PortfolioOverlayRecord[],
-          signalsBySymbol,
-        );
-        if (userId || mapped.length > 0) portfolio = mapped;
-      }
+    // A book that could not be read is not an empty book.
+    if (positionsResult.error || watchlistItemsResult.error) return unavailableDashboard();
 
-      if (!watchlistItemsResult.error) {
-        const mapped = mapWatchlist(
-          (watchlistItemsResult.data ?? []) as WatchlistItemRecord[],
-          (watchlistOverlayResult.data ?? []) as WatchlistOverlayRecord[],
-          tickers,
-          signalsBySymbol,
-        );
-        if (userId || mapped.length > 0) watchlist = mapped;
-      }
-    } catch {
-      /* portfolio/watchlist stay honestly empty when the overlay reads fail */
-    }
+    const quotes = await quoteUnscanned(
+      [
+        ...((positionsResult.data ?? []) as PortfolioPositionRecord[]).map((row) => row.symbol),
+        ...((watchlistItemsResult.data ?? []) as WatchlistItemRecord[]).map((row) => row.symbol),
+      ],
+      signalsBySymbol,
+    );
+
+    // Both start from the user's own rows or nothing: the demo book belongs to the demo tour,
+    // and an anonymous visitor's honest book is empty (2026-08-14 audit).
+    const portfolio = mapPortfolio(
+      (positionsResult.data ?? []) as PortfolioPositionRecord[],
+      (portfolioOverlayResult.data ?? []) as PortfolioOverlayRecord[],
+      signalsBySymbol,
+      quotes,
+    );
+    const watchlist = mapWatchlist(
+      (watchlistItemsResult.data ?? []) as WatchlistItemRecord[],
+      (watchlistOverlayResult.data ?? []) as WatchlistOverlayRecord[],
+      tickers,
+      signalsBySymbol,
+      quotes,
+    );
 
     return {
       generatedFrom: 'supabase',
@@ -648,14 +703,14 @@ export async function getDashboardData(): Promise<DashboardData> {
       latestRun,
       signals: liveSignals,
       alerts,
-      tickers: tickers.length > 0 ? tickers : demoDashboardData.tickers,
+      tickers,
       portfolio,
       watchlist,
       signalChanges,
-      scoreHistory: demoDashboardData.scoreHistory,
+      scoreHistory: [],
       thresholds: demoDashboardData.thresholds,
     };
   } catch {
-    return demoDashboardData;
+    return unavailableDashboard();
   }
 }

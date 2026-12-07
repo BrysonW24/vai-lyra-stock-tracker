@@ -144,6 +144,8 @@ export async function readConvergence(limit = 6, minKinds = 2) {
 /** The user's own holdings (read-only). */
 export async function readPortfolioOwn() {
   const data = await getDashboardData();
+  // An empty list would be narrated as "you hold nothing".
+  if (data.unavailable) throw new Error('Holdings are unavailable right now.');
   return data.portfolio.map((h) => ({
     symbol: h.symbol,
     marketValue: h.marketValue,
