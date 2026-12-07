@@ -65,7 +65,7 @@ export default async function SmallCapsPage() {
               <Link
                 key={v.slug}
                 href={`/themes/${v.slug}`}
-                className="inline-flex items-center gap-1 rounded-full border border-line-strong bg-panel px-2 py-0.5 font-mono text-[9px] text-ink-2 transition hover:border-line-hair hover:text-ink-title"
+                className="inline-flex items-center gap-1 max-sm:min-h-8 rounded-full border border-line-strong bg-panel px-2 py-0.5 font-mono text-[9px] text-ink-2 transition hover:border-line-hair hover:text-ink-title"
                 title={`${v.name} - ${v.smallCaps} small caps tracked - open the theme dossier`}
               >
                 <span aria-hidden>{v.emoji}</span> {v.name}
