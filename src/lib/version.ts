@@ -23,6 +23,18 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.146.0',
+    date: '2026-12-07',
+    title: 'Easier to read on every screen: bigger small print, brighter dim text, easier taps and clear sample labels',
+    highlights: [
+      'No text is smaller than 12px on a phone (11px on a computer), and dim grey text is brighter, in both the dark and light themes.',
+      'Buttons and links take a finger-sized tap without the screens getting any airier, and the demo banner is now one row.',
+      'Filings, insider flow, government awards, investor positions and themes say at the top that they are written examples or research, not a live feed.',
+      'No more sideways scroll on Watchlist, Simulation and Strategy Lab, and company names wrap on a phone instead of being cut off.',
+      'Fixed: three Fusion Energy companies showed "NaN" for a score, two dead links on Your Activity, and a broken line on the welcome page.',
+    ],
+  },
+  {
     version: '0.144.0',
     date: '2026-11-19',
     title: 'Lyra on Telegram for a few invited friends: ask anything privately, a world read twice a day, feedback straight to the owners',

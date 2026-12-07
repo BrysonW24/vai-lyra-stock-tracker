@@ -6,6 +6,18 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.146.0] - 2026-12-07
+
+Easier to read on every screen: bigger small print, brighter dim text, easier taps and clear sample labels.
+
+### Changed
+
+- No text is smaller than 12px on a phone (11px on a computer), and dim grey text is brighter, in both the dark and light themes.
+- Buttons and links take a finger-sized tap without the screens getting any airier, and the demo banner is now one row.
+- Filings, insider flow, government awards, investor positions and themes say at the top that they are written examples or research, not a live feed.
+- No more sideways scroll on Watchlist, Simulation and Strategy Lab, and company names wrap on a phone instead of being cut off.
+- Fixed: three Fusion Energy companies showed "NaN" for a score, two dead links on Your Activity, and a broken line on the welcome page.
+
 ## [0.144.0] - 2026-11-19
 
 Lyra on Telegram for a few invited friends: ask anything privately, a world read twice a day, feedback straight to the owners.
@@ -2012,7 +2024,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.144.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.146.0...HEAD
+[0.146.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.144.0...v0.146.0
 [0.144.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.143.0...v0.144.0
 [0.143.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.142.0...v0.143.0
 [0.142.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.141.0...v0.142.0
