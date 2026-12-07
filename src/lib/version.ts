@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.167.11',
+    date: '2026-12-07',
+    title: 'Your download and account deletion use confirmed details only',
+    highlights: [
+      'Account download and delete match other records by confirmed details only',
+      'What is held under a Telegram chat is not part of either: /leave and STOP in that chat remove the circle record and end the briefings',
+    ],
+  },
+  {
     version: '0.167.10',
     date: '2026-12-07',
     title: 'What Lyra knows now lists everything kept',

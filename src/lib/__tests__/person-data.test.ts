@@ -87,7 +87,7 @@ function fakeRedis(commands: string[][]) {
 const me = { userId: 'me', email: 'me@example.com' };
 
 describe('erasing an account', () => {
-  it('clears what the database would keep, only the linked chat, then the account last', async () => {
+  it('clears what the database would keep, then the account last', async () => {
     const log: string[] = [];
     const commands: string[][] = [];
     await erasePerson(fakeAdmin(rows, log), me, { redis: fakeRedis(commands), sharedStore: true });
@@ -95,11 +95,7 @@ describe('erasing an account', () => {
       expect(log).toContain(`delete ${table}`);
     }
     expect(log.at(-1)).toBe('delete account');
-    const sent = JSON.stringify(commands);
-    expect(sent).toContain('lyra:circle:member:111');
-    expect(sent).toContain('lyra:msg:once:traded:d1');
-    expect(commands.filter((c) => c[0] === 'LREM').map((c) => c[3])).toEqual([JSON.stringify({ chatId: '111', text: 'mine' })]);
-    expect(sent).not.toContain('999');
+    expect(JSON.stringify(commands)).toContain('lyra:msg:once:traded:d1');
   });
 
   it('keeps the account when a step fails, so asking again can finish', async () => {
@@ -116,6 +112,36 @@ describe('exporting an account', () => {
     expect(JSON.stringify(result.tables)).not.toContain('hooks.slack.com');
     expect(result.tables).not.toHaveProperty('holding_plans');
     expect(result.incomplete).toEqual([]);
-    expect(result.circle).toEqual([expect.objectContaining({ chatId: '111', feedback: [{ chatId: '111', text: 'mine' }] })]);
+  });
+});
+
+describe('a channel on the account is not a confirmed detail', () => {
+  const withOthers: Rows = {
+    ...rows,
+    briefing_subscribers: [...rows.briefing_subscribers!, { id: 's3', user_id: null, email: null, telegram_chat_id: '111' }],
+  };
+
+  it('puts nothing held under that chat in the download', async () => {
+    const commands: string[][] = [];
+    const result = await exportPerson(fakeAdmin(withOthers, []), me, { redis: fakeRedis(commands), sharedStore: true });
+    expect(result.circle).toEqual([]);
+    expect(result.tables.briefing_subscribers!.map((row) => row.id)).toEqual(['s1']);
+    expect(commands).toEqual([]);
+  });
+
+  it('deletes nothing held under that chat', async () => {
+    const commands: string[][] = [];
+    const deleted: unknown[] = [];
+    const admin = fakeAdmin(withOthers, []);
+    const from = admin.from.bind(admin);
+    (admin as unknown as { from: (table: string) => unknown }).from = (table: string) => {
+      const query = from(table) as unknown as { in: (column: string, values: unknown[]) => unknown };
+      const within = query.in;
+      query.in = (column, values) => (deleted.push([table, column, values]), within(column, values));
+      return query;
+    };
+    await erasePerson(admin, me, { redis: fakeRedis(commands), sharedStore: true });
+    expect(commands).toEqual([['DEL', 'lyra:msg:once:traded:d1']]);
+    expect(JSON.stringify(deleted)).not.toMatch(/111|999|reader_ref|s3/);
   });
 });

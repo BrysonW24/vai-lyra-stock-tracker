@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.167.11] - 2026-12-07
+
+Your download and account deletion use confirmed details only.
+
+### Changed
+
+- Account download and delete match other records by confirmed details only
+- What is held under a Telegram chat is not part of either: /leave and STOP in that chat remove the circle record and end the briefings
+
 ## [0.167.10] - 2026-12-07
 
 What Lyra knows now lists everything kept.
@@ -3342,7 +3351,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.10...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.11...HEAD
+[0.167.11]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.10...v0.167.11
 [0.167.10]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.9...v0.167.10
 [0.167.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.8...v0.167.9
 [0.167.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.7...v0.167.8

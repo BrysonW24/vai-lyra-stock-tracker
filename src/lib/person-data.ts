@@ -9,7 +9,6 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { CLEAR_LOCAL_LABEL } from '@/lib/account';
 import { CircleStore, circleStoreConfigured, upstashRedis, type RedisCommand } from '@/lib/circle/store';
 import { chatRef } from '@/lib/feedback/store';
-import { PAIRING_CHANNEL_LABEL } from '@/lib/notifications/telegram-pairing';
 import { fetchAllRows } from '@/lib/supabase/paging';
 
 export interface PersonTable {
@@ -51,6 +50,10 @@ export const PERSON_TABLES: readonly PersonTable[] = [
 export const ON_YOUR_DEVICE =
   `This browser keeps its own copy of some things (holdings, watchlist, notes, settings and any AI key you entered) under names starting with 'lyra'. Lyra's server cannot reach them: use \"${CLEAR_LOCAL_LABEL}\" in Account on each device you used.`;
 
+/** What the download and the deletion do not reach, said in the download itself. */
+export const HELD_BY_CHAT =
+  'Not included: what Lyra holds under a Telegram chat rather than under your account (the invite-only circle, and briefings you signed up for on Telegram without signing in). In that chat, /leave deletes your circle record and STOP ends the briefings.';
+
 export interface Person {
   userId: string;
   /** Only a confirmed address: it is used to find an emailed briefing subscription. */
@@ -84,22 +87,14 @@ function redact(table: string, row: Row): Row {
 }
 
 /**
- * The Telegram chats this account connected by the app's own link. A chat id typed into settings is
- * not proof it is theirs, so it never reaches anyone's circle record.
+ * Records kept under a Telegram chat are included only for a chat confirmed as this person's, and
+ * nothing the server holds confirms one yet. Records with no account are matched by confirmed email.
  */
-async function pairedChats(admin: SupabaseClient, userId: string): Promise<string[]> {
-  const { data, error } = await admin
-    .from('notification_channels')
-    .select('destination')
-    .eq('user_id', userId)
-    .eq('channel_type', 'telegram')
-    .eq('channel_label', PAIRING_CHANNEL_LABEL)
-    .not('verified_at', 'is', null);
-  if (error && !NO_TABLE.has(error.code)) throw new Error(`notification_channels: ${error.message}`);
-  return [...new Set((data ?? []).map((row) => String(row.destination ?? '')).filter(Boolean))];
+async function provenChats(): Promise<string[]> {
+  return [];
 }
 
-/** Subscriptions made without signing in, matched by the paired chat or the confirmed email. */
+/** Subscriptions made without signing in, matched by confirmed details. */
 async function otherSubscriberIds(admin: SupabaseClient, person: Person, chats: string[]): Promise<string[]> {
   const matches: Array<[string, string[]]> = [
     ['user_id', [person.userId]],
@@ -151,7 +146,7 @@ export async function exportPerson(admin: SupabaseClient, person: Person, deps: 
     if (rows.length > 0) tables[table] = rows.map((row) => redact(table, row));
   }
 
-  const chats = await pairedChats(admin, person.userId);
+  const chats = await provenChats();
   const subscribers = await otherSubscriberIds(admin, person, chats);
   if (subscribers.length > 0) {
     const { data } = await admin.from('briefing_subscribers').select('*').in('id', subscribers);
@@ -169,7 +164,7 @@ export async function exportPerson(admin: SupabaseClient, person: Person, deps: 
       if (member || turns.length || requests.length || feedback.length) circle.push({ chatId, member, turns, requests, feedback });
     }
   }
-  return { tables, circle, incomplete, onYourDevice: ON_YOUR_DEVICE };
+  return { tables, circle, incomplete, notIncluded: HELD_BY_CHAT, onYourDevice: ON_YOUR_DEVICE };
 }
 
 /**
@@ -183,7 +178,7 @@ export async function erasePerson(admin: SupabaseClient, person: Person, deps: P
     if (error && !NO_TABLE.has(error.code)) throw new Error(`${what}: ${error.message}`);
   };
 
-  const chats = await pairedChats(admin, person.userId);
+  const chats = await provenChats();
   const subscribers = await otherSubscriberIds(admin, person, chats);
 
   // The messaging counter's only per-person keys: a two-day marker named after a delivery.
