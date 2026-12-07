@@ -23,6 +23,12 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.172.11',
+    date: '2026-12-07',
+    title: 'The feedback question no longer covers the phone menu',
+    highlights: ['On a phone the "Has Lyra helped you trade?" card now sits above the bottom buttons.'],
+  },
+  {
     version: '0.162.8',
     date: '2026-12-07',
     title: 'Chat shows your money in your currency',
