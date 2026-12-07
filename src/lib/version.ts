@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.11',
+    date: '2026-12-07',
+    title: 'Your data export includes your plans and trade reasons',
+    highlights: [
+      'The account export now holds your plan for each holding and your reason for each trade; both were left out without a word.',
+    ],
+  },
+  {
     version: '0.163.9',
     date: '2026-12-07',
     title: 'A decision journal on the Trade Log',

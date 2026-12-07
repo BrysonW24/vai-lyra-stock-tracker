@@ -10,6 +10,9 @@
   "src/lib/__tests__/person-data.test.ts": [
     "has every table a migration links to a person"
   ],
+  "src/lib/__tests__/person-export-order.test.ts": [
+    "pages every table by a column its migration gives it"
+  ],
   "src/lib/ai/__tests__/model-door.test.ts": [
     "only the door and the circle reach the gateway or the free pool",
     "only the door uses answerWith"

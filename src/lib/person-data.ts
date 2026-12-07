@@ -55,6 +55,12 @@ export interface Person {
 }
 
 const MISSING = new Set(['PGRST205', '42P01', '42703']);
+/** For a read, only an absent table is skipped: any other failure is reported as incomplete. */
+const NO_TABLE = new Set(['PGRST205', '42P01']);
+
+/** What each table is paged by: 'id', except where there is none. */
+const ORDER_COLUMNS: Record<string, string> = { preference_profiles: 'user_id', holding_plans: 'symbol', trade_reasons: 'trade_log_id' };
+export const orderColumn = (table: string): string => ORDER_COLUMNS[table] ?? 'id';
 const SECRET_COLUMNS = new Set(['verification_code', 'code_hash', 'token', 'p256dh', 'auth', 'endpoint_secret']);
 
 type Row = Record<string, unknown>;
@@ -126,11 +132,11 @@ export async function exportPerson(admin: SupabaseClient, person: Person, deps: 
   const tables: Record<string, Row[]> = {};
   const incomplete: string[] = [];
   for (const { table, column } of PERSON_TABLES) {
-    const order = table === 'preference_profiles' ? 'user_id' : 'id';
+    const order = orderColumn(table);
     let missing = false;
     const { rows, complete } = await fetchAllRows<Row>(async (from, to) => {
       const page = await admin.from(table).select('*').eq(column, person.userId).order(order, { ascending: true }).range(from, to);
-      if (page.error && MISSING.has(page.error.code)) missing = true;
+      if (page.error && NO_TABLE.has(page.error.code)) missing = true;
       return page;
     });
     if (missing) continue;
