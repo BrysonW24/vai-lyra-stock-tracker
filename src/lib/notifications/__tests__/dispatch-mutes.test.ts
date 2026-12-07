@@ -36,7 +36,7 @@ describe('dispatch enforces user mutes (server-side, all channels)', () => {
   });
 
   function prefsRow(overrides: Row): Row {
-    return { user_id: 'u1', quiet_hours_enabled: false, slack_enabled: true, min_signal_score: 40, ...overrides };
+    return { user_id: 'u1', quiet_hours_enabled: false, slack_enabled: true, min_signal_score: 40, alert_mode: 'live', ...overrides };
   }
 
   it('a muted symbol suppresses the alert - nothing reaches any channel', async () => {
