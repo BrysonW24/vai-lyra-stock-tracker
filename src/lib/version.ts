@@ -32,6 +32,108 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.153.12',
+    date: '2026-12-07',
+    title: 'Easier to tap on a phone: small caps, themes and the radar',
+    highlights: [
+      'Filter chips, theme links and the "what does this mean" buttons are bigger on phones.',
+      'The Lyra mark in the header is easier to hit to get home.',
+      'On the demo tour, "Sign in" and "Create account" are easier to tap.',
+      'Desktop is unchanged.',
+    ],
+  },
+  {
+    version: '0.153.11',
+    date: '2026-12-07',
+    title: 'A link from an update takes you to that screen, even if you have to sign in first',
+    highlights: [
+      'Tap a link to a ticker, your portfolio or your watchlist while signed out, and you land there after signing in or setting up.',
+    ],
+  },
+  {
+    version: '0.153.10',
+    date: '2026-12-07',
+    title: 'Solo ticker pages say what they know',
+    highlights: [
+      'Fixed: without an account, the page for a company Lyra no longer covers now says so instead of saying it was not in the latest run.',
+      'Without an account, a ticker page shows the daily move only, because there are no hourly prices.',
+    ],
+  },
+  {
+    version: '0.153.9',
+    date: '2026-12-07',
+    title: 'A page left open through an update reloads itself',
+    highlights: [
+      'If Lyra was updated while a page was open and the page then broke, it now reloads once to fetch the new version.',
+    ],
+  },
+  {
+    version: '0.153.8',
+    date: '2026-12-07',
+    title: 'Telegram updates open the right screen in Lyra',
+    highlights: [
+      'Alerts sent to Telegram now carry an Open in Lyra link to the screen they are about. The link was being left off.',
+      'Both daily circle reads carry an Open in Lyra link to Updates.',
+    ],
+  },
+  {
+    version: '0.153.7',
+    date: '2026-12-07',
+    title: 'When news, market or economy figures cannot be loaded, Lyra says so instead of showing examples',
+    highlights: [
+      'A failed read of the news or the market tape now says it is unavailable. An empty news feed says nothing has synced yet.',
+      'The economy strip shows only figures that actually loaded, never stored examples beside them.',
+      'The daily brief no longer describes a market backdrop it could not read.',
+    ],
+  },
+  {
+    version: '0.153.6',
+    date: '2026-12-07',
+    title: 'Hand-written research says so at the top',
+    highlights: [
+      'Small caps, supply chains and the catalyst radar now say above the first row that they were written by hand, and up to when.',
+      'Fixed: during setup, the step you had just left could stay on the page underneath the new one.',
+    ],
+  },
+  {
+    version: '0.153.5',
+    date: '2026-12-07',
+    title: 'Solo setup ticks off, and says what its buttons do',
+    highlights: [
+      'Fixed: without an account, Set your goal and risk stayed unticked after you answered it.',
+      'Answering that one question now ends on Save answers, not Next: Market universe.',
+      'Without an account, the watchlist form no longer says a rule will fire, because this build sends no alerts.',
+    ],
+  },
+  {
+    version: '0.153.4',
+    date: '2026-12-07',
+    title: 'Setup no longer answers questions for you',
+    highlights: [
+      'Fixed: account setup arrived with experience, style, goal, timeframe and risk already selected and saved them as your answers. Nothing is selected until you choose it.',
+      'Fixed: re-opening the goal and risk question now shows your saved answers, so tapping Next cannot replace them without you seeing it.',
+      'A position review no longer refers to your risk comfort level if you never chose one.',
+    ],
+  },
+  {
+    version: '0.153.3',
+    date: '2026-12-07',
+    title: 'Groundwork: one summary of each reader',
+    highlights: [
+      'Lyra can now put together one summary of a signed-in reader from their own records: holdings and their plans, goal, watchlist and recent messages.',
+      'It is built by code, never by an AI. The chat and scheduled messages do not use it yet.',
+    ],
+  },
+  {
+    version: '0.153.2',
+    date: '2026-12-07',
+    title: 'A safe way to clear old scan data',
+    highlights: [
+      'Lyra can now clear old scan rows that nothing reads, so the database does not fill up. It is switched off and has deleted nothing.',
+      'It refuses to delete while any older setup has not had its result measured.',
+    ],
+  },
+  {
     version: '0.153.1',
     date: '2026-12-07',
     title: 'Robotics, quantum, AI, cybersecurity and chips, worldwide',

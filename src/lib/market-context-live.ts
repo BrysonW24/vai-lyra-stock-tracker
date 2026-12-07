@@ -4,9 +4,9 @@
  * The worker has computed a full macro snapshot every hour (indices, VIX, yields, gold,
  * oil, BTC, AUD/USD, fear/greed, regime) since sql/002 - and nothing ever read it. Worse,
  * a NOT NULL captured_at the insert never supplied meant nothing was ever WRITTEN either
- * (fixed in v0.46.0). This module closes the read side: latest snapshot with the same
- * degrade-to-sample contract as calendar-live.ts - unconfigured, empty table, or any
- * error returns the demo snapshot, clearly marked, never a throw to the page.
+ * (fixed in v0.46.0). This module closes the read side: the latest snapshot, with the same
+ * contract as calendar-live.ts - the demo snapshot only when there is no database; an empty
+ * table or any error is 'unavailable' with no figures. Never a throw to the page.
  */
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import {
@@ -32,11 +32,34 @@ function num(payload: Record<string, unknown>, key: string): number | null {
 
 const REGIMES: ReadonlySet<string> = new Set(['risk_on', 'neutral', 'risk_off']);
 
-/** Latest hourly snapshot, mapped to the frontend shape. Sample fallback on any gap. */
+const unavailableSnapshot = (): MarketContextSnapshot => ({
+  capturedAt: '',
+  sp500Price: null,
+  sp500ChangePct: null,
+  nasdaqPrice: null,
+  nasdaqChangePct: null,
+  dowPrice: null,
+  dowChangePct: null,
+  vixPrice: null,
+  vixChangePct: null,
+  yield10y: null,
+  yield10yChangePct: null,
+  goldPrice: null,
+  goldChangePct: null,
+  oilPrice: null,
+  oilChangePct: null,
+  btcPrice: null,
+  btcChangePct: null,
+  fearGreedIndex: null,
+  fearGreedLabel: null,
+  regime: 'neutral',
+  source: 'unavailable',
+});
+
+/** Latest hourly snapshot, mapped to the frontend shape. */
 export async function getMarketContextLive(): Promise<MarketContextSnapshot> {
-  const sample: MarketContextSnapshot = { ...demoMarketContext, source: 'sample' };
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return sample;
+  if (!supabase) return { ...demoMarketContext, source: 'sample' };
 
   try {
     const { data, error } = await supabase
@@ -45,10 +68,10 @@ export async function getMarketContextLive(): Promise<MarketContextSnapshot> {
       .order('captured_at', { ascending: false })
       .limit(1)
       .maybeSingle();
-    if (error || !data) return sample;
+    if (error || !data) return unavailableSnapshot();
     const row = data as SnapshotRow;
     const payload = row.payload;
-    if (!payload || typeof payload !== 'object') return sample;
+    if (!payload || typeof payload !== 'object') return unavailableSnapshot();
 
     const regime = REGIMES.has(String(row.regime)) ? (row.regime as MarketRegime) : 'neutral';
     return {
@@ -75,7 +98,7 @@ export async function getMarketContextLive(): Promise<MarketContextSnapshot> {
       source: 'live',
     };
   } catch {
-    return sample;
+    return unavailableSnapshot();
   }
 }
 
@@ -289,6 +312,21 @@ export async function getMacroContextLive(
     }
     return indicator;
   });
+
+  // With a database configured only figures that loaded are shown: a seeded row or stance standing
+  // in for a failed read states something nobody measured.
+  if (await createSupabaseServerClient()) {
+    const loaded = indicators.filter((indicator) => overlays.includes(indicator.label));
+    return {
+      ...base,
+      stance: fromEconomy.stance?.stance ?? 'hold',
+      stanceLabel: fromEconomy.stance?.label ?? (loaded.length ? 'Cash rate unavailable' : 'Data unavailable'),
+      indicators: loaded,
+      liveOverlay: overlays,
+      isDemo: false,
+      asOf: (row?.captured_at ?? economy?.assembledAt ?? '').slice(0, 10),
+    };
+  }
 
   if (overlays.length === 0) return base;
   const allLive = overlays.length === base.indicators.length;

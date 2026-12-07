@@ -71,13 +71,17 @@ export function buildDailyBrief(data: DashboardData, market: MarketContextSnapsh
   const headline = `${setupClause}${bookClause}.`;
 
   // Market backdrop
-  const regimeLabel = REGIME_LABEL[market.regime];
+  const marketRead = market.source !== 'unavailable';
+  const regimeLabel = marketRead ? REGIME_LABEL[market.regime] : 'Market unavailable';
+  const regimeTone = marketRead ? REGIME_TONE[market.regime] : ('neutral' as const);
   const nasdaq = market.nasdaqChangePct;
   const vix = market.vixPrice;
   lines.push({
     label: 'Market',
-    text: `${regimeLabel} backdrop${nasdaq !== null ? ` - Nasdaq ${formatSignedPercent(nasdaq)}` : ''}${vix !== null ? `, VIX ${vix.toFixed(1)}` : ''}.`,
-    tone: REGIME_TONE[market.regime],
+    text: marketRead
+      ? `${regimeLabel} backdrop${nasdaq !== null ? ` - Nasdaq ${formatSignedPercent(nasdaq)}` : ''}${vix !== null ? `, VIX ${vix.toFixed(1)}` : ''}.`
+      : 'Market data unavailable just now.',
+    tone: regimeTone,
   });
 
   // Leading setup
@@ -134,5 +138,5 @@ export function buildDailyBrief(data: DashboardData, market: MarketContextSnapsh
     tone: 'neutral',
   });
 
-  return { headline, regimeLabel, regimeTone: REGIME_TONE[market.regime], lines };
+  return { headline, regimeLabel, regimeTone, lines };
 }

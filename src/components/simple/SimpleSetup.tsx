@@ -6,6 +6,7 @@ import { Check, ArrowRight } from 'lucide-react';
 import type { SetupStatus } from '@/lib/setup-status';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
+import { loadOnboardingSummary, ONBOARDING_SUMMARY_CHANGED_EVENT } from '@/lib/onboarding-summary';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 
 /**
@@ -25,14 +26,22 @@ import { isSupabaseConfigured } from '@/lib/supabase/client';
 export function SimpleSetup({ status }: { status: SetupStatus }) {
   // Solo has no backend to send anything from, so it must not offer alerts.
   const soloMode = !isSupabaseConfigured();
-  const [local, setLocal] = useState<{ holdings: number; watch: number } | null>(null);
+  const [local, setLocal] = useState<{ holdings: number; watch: number; profile: boolean } | null>(null);
   useEffect(() => {
-    const sync = () =>
-      setLocal({ holdings: loadLocalHoldings().length, watch: loadLocalWatchlist().length });
+    const sync = () => {
+      const answers = loadOnboardingSummary();
+      setLocal({
+        holdings: loadLocalHoldings().length,
+        watch: loadLocalWatchlist().length,
+        profile: Boolean(answers && (answers.experienceLevel || answers.riskComfort || answers.tradedBefore === 'no')),
+      });
+    };
     sync();
+    window.addEventListener(ONBOARDING_SUMMARY_CHANGED_EVENT, sync);
     window.addEventListener(PORTFOLIO_CHANGED_EVENT, sync);
     window.addEventListener(WATCHLIST_CHANGED_EVENT, sync);
     return () => {
+      window.removeEventListener(ONBOARDING_SUMMARY_CHANGED_EVENT, sync);
       window.removeEventListener(PORTFOLIO_CHANGED_EVENT, sync);
       window.removeEventListener(WATCHLIST_CHANGED_EVENT, sync);
     };
@@ -58,7 +67,7 @@ export function SimpleSetup({ status }: { status: SetupStatus }) {
       label: 'Set your goal and risk',
       why: 'Tunes every read to the way you actually invest.',
       href: '/onboarding?beat=profile',
-      done: status.profileComplete,
+      done: status.profileComplete || (soloMode && Boolean(local?.profile)),
     },
     {
       id: 'alerts',

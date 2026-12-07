@@ -40,13 +40,13 @@ export function DemoConversionCta() {
       <div className="ml-auto flex shrink-0 items-center gap-2">
         <Link
           href="/auth/login"
-          className="rounded-cell border border-line-strong px-2.5 py-1 text-xs font-medium text-ink-2 transition hover:border-blue/40"
+          className="inline-flex items-center rounded-cell border border-line-strong px-2.5 py-1 max-sm:min-h-8 text-xs font-medium text-ink-2 transition hover:border-blue/40"
         >
           Sign in
         </Link>
         <Link
           href="/auth/signup"
-          className="inline-flex items-center gap-1.5 rounded-cell bg-blue-tint px-2.5 py-1 text-xs font-semibold text-blue-info ring-1 ring-blue/40 transition hover:brightness-125"
+          className="inline-flex items-center gap-1.5 rounded-cell bg-blue-tint px-2.5 py-1 max-sm:min-h-8 text-xs font-semibold text-blue-info ring-1 ring-blue/40 transition hover:brightness-125"
         >
           Create account <ArrowRight size={13} />
         </Link>
