@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { BriefingBody, useBookSymbols } from '@/components/briefing/BriefingView';
+import { BriefingAge, BriefingBody, useBookSymbols } from '@/components/briefing/BriefingView';
 import { briefingDayLabel, type Briefing } from '@/lib/briefing';
 import type { BriefingBook } from '@/lib/updates/book';
 
@@ -16,7 +16,10 @@ export function LatestBriefing({ briefing, book }: { briefing: Briefing | undefi
   return (
     <section className="space-y-2">
       <header className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold text-ink">Evening briefing - {briefingDayLabel(briefing.date)}</h2>
+        <h2 className="text-sm font-semibold text-ink">
+          Evening briefing - {briefingDayLabel(briefing.date)}
+          <BriefingAge date={briefing.date} />
+        </h2>
         <Link href="/briefing" className="text-xs text-accent underline-offset-2 hover:underline">
           Earlier briefings
         </Link>
