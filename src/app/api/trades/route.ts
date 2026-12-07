@@ -2,6 +2,7 @@ import { normaliseSymbol } from '@/lib/symbols';
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '@/lib/supabase/server';
 import { lookupMarketQuote, lookupMarketQuoteUncached } from '@/lib/market/quote';
+import { countTradeAfterMessage } from '@/lib/messaging/next-step';
 
 interface LogTradeRequest {
   side: 'buy';
@@ -124,6 +125,7 @@ export async function POST(request: NextRequest) {
     });
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
 
+    await countTradeAfterMessage(supabase, user.id);
     return NextResponse.json({ ok: true, data });
   } catch (err) {
     return NextResponse.json({ ok: false, error: err instanceof Error ? err.message : 'Unknown error' }, { status: 500 });

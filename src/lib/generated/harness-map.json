@@ -205,7 +205,10 @@
       "paths": [
         "src/lib/preferences/",
         "src/lib/messaging/",
-        "contracts/preferences/"
+        "contracts/preferences/",
+        "contracts/telegram/",
+        "src/app/api/preferences/",
+        "src/components/preferences/"
       ],
       "chains": [
         "ai-quality",

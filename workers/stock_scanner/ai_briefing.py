@@ -85,6 +85,7 @@ from workers.stock_scanner.generation_record import PRODUCTION, REHEARSAL, Gener
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.notification_dispatch import dispatch_notification
 from workers.stock_scanner.supabase_repo import SupabaseRepository
+from workers.stock_scanner.message_ledger import count_send
 from workers.stock_scanner.telegram import send_telegram_message
 
 LOGGER = get_logger("stock_scanner.ai_briefing")
@@ -858,6 +859,7 @@ def run(now: datetime | None = None) -> int:
                 operator_error = delivery.error_message
                 break
         operator_delivered = delivered_parts == len(messages)
+        count_send("briefing", "telegram", "sent" if operator_delivered else "failed")
 
     users_attempted = users_reached = 0
     if kept and settings.notification_dispatch_enabled:

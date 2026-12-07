@@ -77,6 +77,7 @@ from workers.stock_scanner.generation_record import PRODUCTION, REHEARSAL, Gener
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.market_context import YAHOO_HEADERS, YAHOO_URL, _session_change
 from workers.stock_scanner.supabase_repo import SupabaseRepository
+from workers.stock_scanner.message_ledger import count_send
 from workers.stock_scanner.telegram import send_telegram_message
 
 LOGGER = get_logger("stock_scanner.morning_guide")
@@ -711,6 +712,7 @@ def run(now: datetime | None = None, *, quote_fn: Callable[[str, datetime], Quot
         reply_markup=vote_keyboard(generation.id) if recorded and buttons_live(bot_token, settings.telegram_bot_token) else None,
     )
     delivered = delivery.sent_status == "sent"
+    count_send("morning_guide", "telegram", delivery.sent_status)
     _record(
         client,
         run_id,
