@@ -25,6 +25,20 @@ One door for every AI call: each one versioned, checked before you see it and re
 - Smart money only lists a company that its news headlines actually name, and one reading now serves everyone for an hour instead of a new model call on every visit.
 - AI requests made on an OpenAI key now ask OpenAI not to store them, and a Google key is no longer sent in the web address.
 
+## [0.148.1] - 2026-12-07
+
+A backend you can rely on: a scan that sees nothing says so, your alerts only ever go to you, and the rate-decision dates run into 2028.
+
+### Changed
+
+- Your alerts only ever go to you. If Lyra cannot work out where to send one, or sending fails, it now sends nothing rather than falling back to the operator's chat.
+- The public record of each scan no longer lists the tickers anyone holds or watches.
+- A scan that scores less than half the market is reported as failed instead of success, and one bad ticker or account no longer stops everyone else.
+- US Federal Reserve decision dates for 2027 and early 2028 and Reserve Bank of Australia dates for 2028 are on the calendar, with an alarm while there are still 60 days to add more.
+- News, earnings and listing data: a refused request is now reported as a failure rather than read as a quiet day, and the faults that would have stopped those figures being stored are fixed.
+- A symbol that has stopped trading or now belongs to something else is no longer scored. Five were retired, and Pure Storage is now tracked as P (Everpure).
+- Under the hood: the nightly maintenance run explains why it failed in plain words, and the database setup now creates every table the app uses.
+
 ## [0.148.0] - 2026-12-07
 
 Honest states: no sample data passed off as yours, saves that say when they failed, and prices for names outside the scan.
@@ -2060,7 +2074,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.1...HEAD
 [0.149.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.0...v0.149.1
-[0.149.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.148.0...v0.149.0
+[0.149.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.148.1...v0.149.0
+[0.148.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.148.0...v0.148.1
 [0.148.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.146.0...v0.148.0
 [0.146.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.144.0...v0.146.0
 [0.144.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.143.0...v0.144.0

@@ -11,6 +11,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
+from workers.finnhub_http import skip_without_key
 from workers.intelligence_worker.hype_engine import build_hype_map, compute_hype_per_ticker
 from workers.intelligence_worker.news_provider import create_news_provider
 from workers.intelligence_worker.relevance_engine import map_news_to_tickers
@@ -52,6 +53,7 @@ def run_intelligence_worker(settings: Settings, repo: SupabaseRepository) -> dic
 
         # Fetch news for each ticker
         all_news = []
+        fetch_errors = 0
         for ticker in tickers:
             try:
                 news_items = provider.fetch_company_news(ticker.symbol, days=7)
@@ -59,6 +61,7 @@ def run_intelligence_worker(settings: Settings, repo: SupabaseRepository) -> dic
                 logger.info(f"Fetched {len(news_items)} news items for {ticker.symbol}")
             except Exception as e:
                 logger.error(f"Failed to fetch news for {ticker.symbol}: {e}")
+                fetch_errors += 1
                 continue
 
         summary["news_items_fetched"] = len(all_news)
@@ -108,6 +111,13 @@ def run_intelligence_worker(settings: Settings, repo: SupabaseRepository) -> dic
                 f"fetched {len(all_news)} news items but persisted 0 - every write was "
                 "rejected (see the warnings above for the database error)"
             )
+            logger.error(summary["error"])
+            return summary
+
+        # What arrived is stored either way; a night where most calls were refused is not a success.
+        if fetch_errors * 2 > len(tickers):
+            summary["status"] = "failed"
+            summary["error"] = f"news fetch failed for {fetch_errors} of {len(tickers)} tickers"
             logger.error(summary["error"])
             return summary
 
@@ -187,10 +197,13 @@ def _persist_news_to_supabase(
         if not client:
             return 0
 
-        # Persist news_items table
-        records = []
+        # Persist news_items table. scored_items has one entry per (article, matched ticker), and
+        # one upsert batch may not name the same conflict key twice, so keep one per article.
+        articles: dict[tuple, dict] = {}
         for item in scored_items:
             record = {
+                # 014 created `title` NOT NULL and the app has since moved to `headline`.
+                "title": item["headline"],
                 "headline": item["headline"],
                 "summary": item["summary"],
                 "source": item["source"],
@@ -201,31 +214,31 @@ def _persist_news_to_supabase(
                 "relevance": item["relevance"],
                 "url": item["url"],
             }
-            records.append(record)
+            articles[(item["headline"], item["source"])] = record
+        records = list(articles.values())
 
         if records:
             result = client.table("news_items").upsert(records, on_conflict="headline,source").execute()
             logger.info(f"Persisted {len(result.data)} news items to Supabase")
 
             # Build ticker_news_map
-            ticker_news = []
+            ticker_news: dict[tuple, dict] = {}
             for item in scored_items:
-                ticker_news.append(
-                    {
-                        "ticker": item["ticker"],
-                        "headline": item["headline"],
-                        "source": item["source"],
-                        "relevance": item["relevance"],
-                        "relevance_score": item["relevance_score"],
-                        "sentiment": item["sentiment"],
-                        "sentiment_score": item["sentiment_score"],
-                        "published_at": item["published_at"],
-                    }
-                )
+                ticker_news[(item["ticker"], item["headline"], item["source"])] = {
+                    "ticker": item["ticker"],
+                    "headline": item["headline"],
+                    "source": item["source"],
+                    "relevance": item["relevance"],
+                    "relevance_score": item["relevance_score"],
+                    "sentiment": item["sentiment"],
+                    "sentiment_score": item["sentiment_score"],
+                    "published_at": item["published_at"],
+                }
 
             if ticker_news:
+                ticker_rows = list(ticker_news.values())
                 client.table("ticker_news_map").upsert(
-                    ticker_news,
+                    ticker_rows,
                     on_conflict="ticker,headline,source",
                 ).execute()
                 logger.info(f"Persisted {len(ticker_news)} ticker_news_map entries")
@@ -306,6 +319,8 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     settings = load_settings()
     repo = SupabaseRepository(settings)
+    if skip_without_key("Intelligence", repo):
+        return
     summary = run_intelligence_worker(settings, repo)
     # Fail on anything that is not an explicit good outcome - == "failed" left unknown
     # statuses (like a fatal handler returning "error") exiting 0 under a green step.

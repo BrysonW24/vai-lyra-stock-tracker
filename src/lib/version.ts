@@ -42,6 +42,20 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.148.1',
+    date: '2026-12-07',
+    title: 'A backend you can rely on: a scan that sees nothing says so, your alerts only ever go to you, and the rate-decision dates run into 2028',
+    highlights: [
+      'Your alerts only ever go to you. If Lyra cannot work out where to send one, or sending fails, it now sends nothing rather than falling back to the operator\'s chat.',
+      'The public record of each scan no longer lists the tickers anyone holds or watches.',
+      'A scan that scores less than half the market is reported as failed instead of success, and one bad ticker or account no longer stops everyone else.',
+      'US Federal Reserve decision dates for 2027 and early 2028 and Reserve Bank of Australia dates for 2028 are on the calendar, with an alarm while there are still 60 days to add more.',
+      'News, earnings and listing data: a refused request is now reported as a failure rather than read as a quiet day, and the faults that would have stopped those figures being stored are fixed.',
+      'A symbol that has stopped trading or now belongs to something else is no longer scored. Five were retired, and Pure Storage is now tracked as P (Everpure).',
+      'Under the hood: the nightly maintenance run explains why it failed in plain words, and the database setup now creates every table the app uses.',
+    ],
+  },
+  {
     version: '0.148.0',
     date: '2026-12-07',
     title: 'Honest states: no sample data passed off as yours, saves that say when they failed, and prices for names outside the scan',

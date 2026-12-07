@@ -219,36 +219,28 @@ class SupabaseRepository:
         return None
 
     def load_active_user_ids(self) -> list[str]:
-        """Load distinct active user_ids from portfolio_positions and watchlist_items.
-        Returns empty list if not connected or no multi-user rows exist."""
+        """Distinct account ids with an active position or watchlist row.
+
+        Raises when the read fails. An empty list means "no accounts" and switches the scanner to
+        single-operator mode, so a swallowed error here once pooled every account's book into the
+        operator's - an outage must look like an outage.
+        """
         if not self.client:
             return []
 
-        try:
-            portfolio_result = (
-                self.client.table("portfolio_positions")
+        user_ids: set[str] = set()
+        for table in ("portfolio_positions", "watchlist_items"):
+            result = (
+                self.client.table(table)
                 .select("user_id")
                 .eq("is_active", True)
                 .not_.is_("user_id", "null")
                 .execute()
             )
-            portfolio_user_ids = {row["user_id"] for row in (portfolio_result.data or []) if row.get("user_id")}
+            user_ids |= {row["user_id"] for row in (result.data or []) if row.get("user_id")}
+        return sorted(user_ids)
 
-            watchlist_result = (
-                self.client.table("watchlist_items")
-                .select("user_id")
-                .eq("is_active", True)
-                .not_.is_("user_id", "null")
-                .execute()
-            )
-            watchlist_user_ids = {row["user_id"] for row in (watchlist_result.data or []) if row.get("user_id")}
-
-            return sorted(list(portfolio_user_ids | watchlist_user_ids))
-        except Exception:
-            # If the column doesn't exist yet (legacy schema), return empty
-            return []
-
-    def load_portfolio_positions(self, user_id: str | None = None) -> list[PortfolioPosition]:
+    def load_portfolio_positions(self, user_id: str | None = None, *, unowned_only: bool = False) -> list[PortfolioPosition]:
         if not self.client:
             return []
         query = (
@@ -258,6 +250,8 @@ class SupabaseRepository:
         )
         if user_id is not None:
             query = query.eq("user_id", user_id)
+        elif unowned_only:
+            query = query.is_("user_id", "null")
         result = query.execute()
         return [
             PortfolioPosition(
@@ -276,7 +270,7 @@ class SupabaseRepository:
             for row in result.data or []
         ]
 
-    def load_watchlist_items(self, user_id: str | None = None) -> list[WatchlistItem]:
+    def load_watchlist_items(self, user_id: str | None = None, *, unowned_only: bool = False) -> list[WatchlistItem]:
         if not self.client:
             return []
         query = (
@@ -286,6 +280,8 @@ class SupabaseRepository:
         )
         if user_id is not None:
             query = query.eq("user_id", user_id)
+        elif unowned_only:
+            query = query.is_("user_id", "null")
         result = query.execute()
         return [
             WatchlistItem(
@@ -384,45 +380,39 @@ class SupabaseRepository:
 
     def load_user_alert_preferences(self, user_id: str) -> dict[str, Any]:
         """Load user-level alert preferences (alerts_enabled, alert_mode, quiet_hours, per-type toggles).
-        Returns a dict; missing keys indicate defaults should be used."""
+        Returns a dict; missing keys indicate defaults should be used. A failed read raises: the
+        defaults send, so treating an error as "no preferences" would override someone's opt-out."""
         if not self.client:
             return {}
 
-        try:
-            result = (
-                self.client.table("user_alert_preferences")
-                .select("*")
-                .eq("user_id", user_id)
-                .limit(1)
-                .execute()
-            )
-            if result.data:
-                return dict(result.data[0])
-        except Exception as exc:
-            # Log, don't swallow silently: a transient DB/auth error here would otherwise make a
-            # real user look like they have no preferences, dropping their alerts.
-            logger.warning("load_user_alert_preferences(%s) failed: %s", user_id, exc)
+        result = (
+            self.client.table("user_alert_preferences")
+            .select("*")
+            .eq("user_id", user_id)
+            .limit(1)
+            .execute()
+        )
+        if result.data:
+            return dict(result.data[0])
         return {}
 
     def load_ticker_alert_preferences(self, user_id: str, symbol: str) -> dict[str, Any]:
         """Load ticker-level alert preferences for a given user+symbol.
-        Returns a dict; missing keys indicate defaults should be used."""
+        Returns a dict; missing keys indicate defaults should be used. A failed read raises: the
+        defaults send, so treating an error as "no preferences" would override someone's opt-out."""
         if not self.client:
             return {}
 
-        try:
-            result = (
-                self.client.table("ticker_alert_preferences")
-                .select("*")
-                .eq("user_id", user_id)
-                .eq("symbol", symbol)
-                .limit(1)
-                .execute()
-            )
-            if result.data:
-                return dict(result.data[0])
-        except Exception as exc:
-            logger.warning("load_ticker_alert_preferences(%s, %s) failed: %s", user_id, symbol, exc)
+        result = (
+            self.client.table("ticker_alert_preferences")
+            .select("*")
+            .eq("user_id", user_id)
+            .eq("symbol", symbol)
+            .limit(1)
+            .execute()
+        )
+        if result.data:
+            return dict(result.data[0])
         return {}
 
     def load_notification_channel(self, user_id: str, channel_type: str = "telegram") -> dict[str, Any] | None:
@@ -445,7 +435,7 @@ class SupabaseRepository:
                 return dict(result.data[0])
         except Exception as exc:
             # A swallowed error here silently drops the user's Telegram/WhatsApp channel -> no alert.
-            logger.warning("load_notification_channel(%s, %s) failed: %s", user_id, channel_type, exc)
+            logger.warning("load_notification_channel(%s) failed: %s", channel_type, type(exc).__name__)
         return None
 
     def load_company_events_window(self, start: date, end: date) -> list[dict[str, Any]]:
