@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.173.0',
+    date: '2026-12-07',
+    title: 'Synced pages stop promising a nightly job',
+    highlights: [
+      'The fundamentals, IPO, calendar and news screens now say what has synced, instead of promising a nightly sync that may not be switched on.',
+    ],
+  },
+  {
     version: '0.153.1',
     date: '2026-12-07',
     title: 'Robotics, quantum, AI, cybersecurity and chips, worldwide',
