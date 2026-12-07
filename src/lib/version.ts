@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.175.0',
+    date: '2026-12-07',
+    title: 'Every writer sits the same message exam',
+    highlights: [
+      'Any model Lyra scores now writes the same example messages and is marked beside the message code writes by itself. A model is offered for a message only after passing every example three times.',
+    ],
+  },
+  {
     version: '0.164.0',
     date: '2026-12-07',
     title: 'Lyra counts what it sends, and its messaging exam covers every kind of message',

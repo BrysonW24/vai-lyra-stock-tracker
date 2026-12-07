@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.175.0] - 2026-12-07
+
+Every writer sits the same message exam.
+
+### Changed
+
+- Any model Lyra scores now writes the same example messages and is marked beside the message code writes by itself. A model is offered for a message only after passing every example three times.
+
 ## [0.164.0] - 2026-12-07
 
 Lyra counts what it sends, and its messaging exam covers every kind of message.
@@ -2221,7 +2229,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.0...HEAD
+[0.175.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.0...v0.175.0
 [0.164.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.156.0...v0.164.0
 [0.156.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.0...v0.156.0
 [0.153.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.152.0...v0.153.0
