@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest';
  */
 const OWN: Record<string, number> = {
   'components/DailyBriefCard.tsx': 2,
+  // Lists the reader's own names first, under Your book.
+  'components/briefing/BriefingView.tsx': 1,
   'components/GoalCockpit.tsx': 2,
   'components/HoldingsMomentumBoard.tsx': 1,
   'components/NextBestActions.tsx': 1,
@@ -30,7 +32,6 @@ const PUBLIC: Record<string, number> = {
   'components/FullSetupLink.tsx': 1,
   'components/SmartMoneyCard.tsx': 1,
   'components/TickerNotScanned.tsx': 1,
-  'components/briefing/BriefingView.tsx': 1,
   'components/calendar/CalendarEventDrawer.tsx': 1,
   'components/education/EducationHub.tsx': 1,
   'components/models/lab/ResultsView.tsx': 1,
