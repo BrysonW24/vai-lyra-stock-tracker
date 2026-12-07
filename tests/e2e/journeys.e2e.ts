@@ -13,7 +13,14 @@ test('a newcomer can finish onboarding and the book is saved', async ({ page, pr
   await expect(page).toHaveURL(/\/onboarding/);
 
   const button = (name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' }).first();
-  const heading = (name: RegExp) => expect(page.getByRole('heading', { name }).first()).toBeVisible();
+  // The step title sits outside the slider and changes first; the outgoing copy of the last step is
+  // added a frame later and leaves after 430ms. Checking for one box straight away can pass in that
+  // gap, so give the slide time to start, then wait until its outgoing copy is gone.
+  const heading = async (name: RegExp) => {
+    await expect(page.getByRole('heading', { name }).first()).toBeVisible();
+    await page.waitForTimeout(600);
+    await expect(page.locator('[style*="lyraOut"]')).toHaveCount(0);
+  };
 
   // Splash, then the primer slides.
   await page.mouse.click(100, 300);
@@ -32,17 +39,14 @@ test('a newcomer can finish onboarding and the book is saved', async ({ page, pr
   await heading(/market universe/);
   await button('Continue').click();
 
-  // The outgoing step stays on screen while the next one slides in; wait until only one box is left.
   const search = page.getByPlaceholder(/Search or type a ticker/);
   await heading(/Add your watchlist/);
-  await expect(search).toHaveCount(1);
   await search.fill('AMD');
   await button('Add').click();
   await expect(page.getByRole('button', { name: /AMD/ }).first()).toBeVisible();
   await button('Continue').click();
 
   await heading(/Add your holdings/);
-  await expect(search).toHaveCount(1);
   await search.fill('NVDA');
   await button('Add').click();
   await page.getByPlaceholder('Qty').fill('10');
@@ -50,7 +54,6 @@ test('a newcomer can finish onboarding and the book is saved', async ({ page, pr
   await button('Continue').click();
 
   await heading(/Choose your trading strategy/);
-  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toHaveCount(1);
   await button('Continue').click();
   await heading(/trade snapshots/);
   await button('Continue').click();
