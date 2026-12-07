@@ -159,7 +159,7 @@ export function clearAllLocalData(): void {
     const toRemove: string[] = [];
     for (let i = 0; i < window.localStorage.length; i++) {
       const key = window.localStorage.key(i);
-      if (key && key.startsWith('lyra.')) toRemove.push(key);
+      if (key && /^lyra[._:-]/.test(key)) toRemove.push(key);
     }
     toRemove.forEach((key) => window.localStorage.removeItem(key));
     window.sessionStorage.removeItem(UNLOCK_FLAG);

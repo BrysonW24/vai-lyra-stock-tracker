@@ -43,22 +43,28 @@ export function MarketReadView({ read, available }: { read: PublishedRead | null
             <p className={`${panelSoftClass} p-3 text-xs text-ink-muted`}>{read.proseNote ?? 'Figures only for this session.'}</p>
           )}
 
-          <div className="grid gap-3 md:grid-cols-2">
-            {read.figures.map((block) => (
-              <div key={block.title} className={`${panelClass} space-y-1.5 p-3`}>
-                <h3 className="text-xs font-semibold text-ink">{block.title}</h3>
-                <ul className="space-y-1">
-                  {block.lines.map((line, index) => (
-                    <li key={index} className="text-xs leading-relaxed text-ink-muted">
-                      {line}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
+          <FigureGrid figures={read.figures} />
         </>
       )}
     </section>
+  );
+}
+
+export function FigureGrid({ figures }: { figures: PublishedRead['figures'] }) {
+  return (
+    <div className="grid gap-3 md:grid-cols-2">
+      {figures.map((block) => (
+        <div key={block.title} className={`${panelClass} space-y-1.5 p-3`}>
+          <h3 className="text-xs font-semibold text-ink">{block.title}</h3>
+          <ul className="space-y-1">
+            {block.lines.map((line, index) => (
+              <li key={index} className="text-xs leading-relaxed text-ink-muted">
+                {line}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
   );
 }

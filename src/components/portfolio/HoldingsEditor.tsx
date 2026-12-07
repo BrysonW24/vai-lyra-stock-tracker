@@ -298,8 +298,8 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
                   </label>
                 </div>
               </details>
-              {editing?.id && editing.notes && price !== editing.price && (
-                <p className="text-sm text-ink-3">The note on this holding is not carried over when the price changes.</p>
+              {editing?.id && editing.notes && (price !== editing.price || form.date !== editing.date.slice(0, 10)) && (
+                <p className="text-sm text-ink-3">The note on this holding is not carried over when the price or purchase date changes.</p>
               )}
             </>
           )}
