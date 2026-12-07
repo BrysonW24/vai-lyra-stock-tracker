@@ -18,6 +18,7 @@
  */
 import { commandMap } from '@/lib/notifications/telegram-menu';
 import { demoDashboardData } from '@/lib/demo-data';
+import { SCANNED_NAMES } from '@/lib/sec/names';
 import { QUOTE_SYMBOL_RE, YAHOO_SUFFIXES } from '@/lib/world/fetch';
 import type { FeedbackKind } from '@/lib/preferences/requests';
 import { MAX_HOLDINGS } from './store';
@@ -80,8 +81,8 @@ const SKIP_REPLIES = new Set(
   ],
 );
 /** Tickers Lyra follows that are also everyday words: known only when typed in capitals or with a $. */
-const WORD_TICKERS: ReadonlySet<string> = new Set(['AI', 'NOW', 'NET', 'PATH', 'S', 'SNOW', 'XYZ']);
-const KNOWN_TICKERS: ReadonlySet<string> = new Set(demoDashboardData.tickers.map((ticker) => ticker.symbol));
+const WORD_TICKERS: ReadonlySet<string> = new Set(['AI', 'APP', 'ARM', 'MAR', 'NOW', 'NET', 'ON', 'P', 'PATH', 'S', 'SERV', 'SHOP', 'SNOW', 'TEAM', 'XYZ']);
+const KNOWN_TICKERS: ReadonlySet<string> = new Set([...SCANNED_NAMES.map(([symbol]) => symbol), ...demoDashboardData.tickers.map((ticker) => ticker.symbol)]);
 /** Words that open a question, which the chat answers as before. */
 const ASKING = /^(how|what|why|when|where|which|who|is|are|can|could|does|do|did|should|will|would|tell|show)\b/i;
 /** Allowed beside a list: "100 NVDA and 20 shares CBA.AX". */
