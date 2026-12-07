@@ -24,7 +24,8 @@ page at `/privacy`.
   number. This is where alerts are sent and is visible only to you.
 - **Lyra's invite-only Telegram circle, if someone invites you:** your Telegram first name,
   the topics and company sizes you follow, the tickers you add and the ones you mute, which reads you chose and, until you finish signing up,
-  which step you are on, what you ask Lyra to cover with /tickers, your feedback notes and your thumbs on reads. It is kept in Lyra's
+  which step you are on, which tickers you ask about (14 days; one asked about often can show in
+  your reads for 30 days, and /me shows, clears or switches that off), what you ask Lyra to cover with /tickers, your feedback notes and your thumbs on reads. It is kept in Lyra's
   server-side store, not the database. /leave deletes it, except feedback notes you sent.
 - **Anonymous, aggregate usage analytics** (via Vercel Web Analytics): page views and
   interaction counts. No cookies, and no profiling of individuals.

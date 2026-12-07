@@ -22,7 +22,8 @@ import type { SendTelegramOptions } from '@/lib/notifications/telegram';
 import type { InstrumentMove, WorldSnapshot } from '@/lib/world/compute';
 import type { Headline, IpoListing } from '@/lib/world/news';
 import { readIdFor } from './commands';
-import { composeRead, personalise, poolNoteWriter, sydneyDate, yourNamesHtml, type ComposedRead, type NoteWriter } from './reads';
+import { composeRead, personalise, namesBlocks, poolNoteWriter, sydneyDate, type ComposedRead, type NoteWriter } from './reads';
+import { noticedNames } from './learning';
 import type { CircleMember, CircleStore, ReadKind } from './store';
 import { rateKeyboard } from './ui';
 
@@ -114,7 +115,7 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
   const [headlines, ipos] = await Promise.all([io.headlines().catch(() => [] as Headline[]), kind === 'morning' ? io.ipos().catch(() => [] as IpoListing[]) : Promise.resolve([] as IpoListing[])]);
   const read: ComposedRead = await composeRead({ kind, nowMs, snapshot, headlines, ipos, updatesUrl: io.updatesUrl }, io.writer ?? poolNoteWriter);
   if (!rehearsal) await io.store.saveLastRead(read);
-  const symbols = [...new Set(recipients.flatMap((member) => member.holdings))];
+  const symbols = [...new Set(recipients.flatMap((member) => [...member.holdings, ...noticedNames(member, nowMs)]))];
   const prices = symbols.length ? await io.holdings(symbols).catch(() => symbols.map(() => null)) : [];
   const priceOf = new Map(symbols.map((symbol, index) => [symbol, prices[index] ?? null] as const));
 
@@ -148,7 +149,8 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
   const keySuffix = rehearsal || force ? `:${nowMs}` : '';
   const label = rehearsal ? '🧪 <b>Rehearsal</b> - only owners see this.\n\n' : '';
   for (const member of recipients) {
-    const names = yourNamesHtml(member.holdings.filter((symbol) => !(member.muted ?? []).includes(symbol)).map((symbol) => ({ symbol, move: priceOf.get(symbol) ?? null })));
+    const held = member.holdings.filter((symbol) => !(member.muted ?? []).includes(symbol));
+    const names = namesBlocks(held, noticedNames(member, nowMs), (symbol) => priceOf.get(symbol) ?? null);
     const html = label + personalise(read, member, names);
     const result = await sendOnce(`read:${readId}:${member.chatId}`, () =>
       io.send(member.chatId, html, `circle:${rehearsal ? 'rehearsal' : 'read'}:${readId}:${member.chatId}${keySuffix}`, { parseMode: 'HTML', replyMarkup: rateKeyboard(readId, io.updatesUrl) }),

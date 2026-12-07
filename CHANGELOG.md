@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.176.0] - 2026-12-07
+
+Your reads pick up what you keep asking about.
+
+### Changed
+
+- Ask about a ticker three times in two weeks and your Telegram reads show it, after your own names, for 30 days.
+- The bot asks once whether to add it, at most one such question a week.
+- /me shows what was noticed, clears it or switches it off. It is counted by code, not by a model.
+
 ## [0.175.1] - 2026-12-07
 
 Lyra asks before it assumes.
@@ -2271,7 +2281,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.1...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...HEAD
+[0.176.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.1...v0.176.0
 [0.175.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.0...v0.175.1
 [0.175.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.0...v0.175.0
 [0.153.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.0...v0.153.1

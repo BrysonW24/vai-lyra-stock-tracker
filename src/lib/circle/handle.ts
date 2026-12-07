@@ -34,42 +34,11 @@ import { MAX_SYMBOLS_PER_DAY, parseTickerRequest, REQUEST_LOGGED, tally, type St
 import type { WorldSnapshot } from '@/lib/world/compute';
 import { notableHtml, regionHtml, regionsFor, techPulseHtml } from '@/lib/world/text';
 import { circleStartFlow, parseCircleMessage, parseCircleTap, readIdFor, type CircleCommand, namesFromText } from './commands';
-import { converse, liveConverseDeps, type ConverseDeps } from './converse';
-import { personalise, sydneyDate, yourNamesHtml, type ComposedRead } from './reads';
+import { converse, liveConverseDeps, tickersAsked, type ConverseDeps } from './converse';
+import { learnFrom, noticedNames } from './learning';
+import { personalise, sydneyDate, type ComposedRead, namesBlocks } from './reads';
 import { CircleStore, CircleStoreUnavailable, isCircleTopic, MAX_HOLDINGS, type CircleMember, type FeedbackNote } from './store';
-import {
-  CIRCLE_STOPPED,
-  feedbackForOwnerHtml,
-  feedbacksHtml,
-  HELP_TEXT,
-  meText,
-  membersInOrder,
-  membersText,
-  muteKeyboard,
-  NOT_ADVICE,
-  notedKeyboard,
-  OWNER_TEXT,
-  ownersLabel,
-  privacyText,
-  rateKeyboard,
-  READ_TIMES,
-  requestsText,
-  sizeKeyboard,
-  sizesLine,
-  SIZES_QUESTION,
-  topicKeyboard,
-  topicsLine,
-  welcomeText,
-  whyKeyboard,
-  whyThisText,
-  WHY_REASONS,
-  namesQuestion,
-  skipNamesKeyboard,
-  READS_QUESTION,
-  READS_KEYBOARD,
-  understoodText,
-  UNDERSTOOD_KEYBOARD,
-} from './ui';
+import { CIRCLE_STOPPED, feedbackForOwnerHtml, feedbacksHtml, HELP_TEXT, meText, membersInOrder, membersText, muteKeyboard, NOT_ADVICE, notedKeyboard, OWNER_TEXT, ownersLabel, privacyText, rateKeyboard, READ_TIMES, requestsText, sizeKeyboard, sizesLine, SIZES_QUESTION, topicKeyboard, topicsLine, welcomeText, whyKeyboard, whyThisText, WHY_REASONS, namesQuestion, skipNamesKeyboard, READS_QUESTION, READS_KEYBOARD, understoodText, UNDERSTOOD_KEYBOARD, meKeyboard, offerNoticedText, offerNoticedKeyboard } from './ui';
 
 export interface CircleConfig {
   inviteCode: string | null;
@@ -262,8 +231,10 @@ async function readOut(kind: 'world' | 'read', member: CircleMember | null, chat
     return;
   }
   const shown = member.holdings.filter((symbol) => !(member.muted ?? []).includes(symbol));
-  const moves = shown.length ? await describeHoldings(shown).catch(() => []) : [];
-  const names = yourNamesHtml(shown.map((symbol, index) => ({ symbol, move: moves[index] ?? null })));
+  const noticed = noticedNames(member, nowOf(io).getTime());
+  const priced = [...shown, ...noticed];
+  const moves = priced.length ? await describeHoldings(priced).catch(() => []) : [];
+  const names = namesBlocks(shown, noticed, (symbol) => moves[priced.indexOf(symbol)] ?? null);
   await io.send(chatId, personalise(read, member, names), key, { parseMode: 'HTML', replyMarkup: rateKeyboard(read.readId, io.appUrl ?? null) });
 }
 
@@ -417,7 +388,7 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
       await reply(privacyText(await ownerNames(store)));
       return;
     case 'me':
-      await reply(meText(member));
+      await reply(meText(member, noticedNames(member, nowOf(io).getTime())), { replyMarkup: meKeyboard(member) });
       return;
     case 'topics':
       await reply(`You follow: ${topicsLine(member.topics)}. Tap to change, then Done.`, { replyMarkup: topicKeyboard(member.topics) });
@@ -462,6 +433,7 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
     }
     case 'forget':
       await store.forgetTurns(message.chatId);
+      await store.saveMember({ ...member, asked: [], noticed: [] });
       await reply('Done - our conversation is wiped. Your topics and names are still here (/me).');
       return;
     case 'feedback': {
@@ -597,9 +569,21 @@ async function answer(member: CircleMember, message: InboundMessage, text: strin
       { role: 'user', text, at },
       { role: 'lyra', text: result.text, at },
     ]);
+    await notice(message, text, io);
   }
   // Counts, outcome and timing only - never the question or the answer.
   console.info(JSON.stringify({ at: 'circle', event: 'answer', outcome: result.outcome, model: result.model, sent: sent.status, ms: Date.now() - started, saved: keep }));
+}
+
+/** Count the tickers in a question they asked; offer to add one asked about often. Code only. */
+async function notice(message: InboundMessage, text: string, io: CircleIo): Promise<void> {
+  // Read again: a /hold or a button may have changed the record while the answer was written.
+  const member = await io.store.getMember(message.chatId);
+  if (!member) return;
+  const { next, offer } = learnFrom(member, tickersAsked(text), nowOf(io).getTime());
+  if (!next.asked) return;
+  await io.store.saveMember({ ...member, ...next });
+  if (offer) await io.send(member.chatId, offerNoticedText(offer), `circle:noticed:${message.updateId}`, { replyMarkup: offerNoticedKeyboard(offer) });
 }
 
 // --- groups --------------------------------------------------------------------------------------------
@@ -776,6 +760,24 @@ export async function handleCircleTap(tap: InboundTap, io: CircleIo): Promise<bo
           `circle:sizes-done:${tap.id}`,
         );
         return true;
+      case 'noticed_answer': {
+        await io.answerTap(tap.id, parsed.add ? 'Added' : 'Noted');
+        if (ownChat) await io.editMarkup(tap.chatId, tap.messageId!, { inline_keyboard: [] });
+        const noticed = (member.noticed ?? []).filter((entry) => entry.symbol !== parsed.symbol);
+        const asked = (member.asked ?? []).filter((entry) => entry.symbol !== parsed.symbol);
+        // No keeps it out of the reads too; a yes moves it to their names.
+        const holdings = parsed.add ? [...new Set([...member.holdings, parsed.symbol])].slice(0, MAX_HOLDINGS) : member.holdings;
+        await io.store.saveMember({ ...member, noticed, asked, holdings });
+        return true;
+      }
+      case 'noticed_clear':
+      case 'learning': {
+        const on = parsed.kind === 'learning' ? parsed.on : member.learning !== false;
+        await io.store.saveMember({ ...member, learning: on, asked: [], noticed: [] });
+        await io.answerTap(tap.id, parsed.kind === 'noticed_clear' ? 'Cleared' : on ? 'Noticing is on' : 'Noticing is off');
+        if (ownChat) await io.editMarkup(tap.chatId, tap.messageId!, { inline_keyboard: [] });
+        return true;
+      }
       case 'setup_skip_names':
       case 'setup_reads':
       case 'setup_ok':

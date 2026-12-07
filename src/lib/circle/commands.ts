@@ -150,6 +150,9 @@ export type CircleTap =
   | { kind: 'setup_reads'; which: 'b' | 'm' | 'e' }
   | { kind: 'setup_ok' }
   | { kind: 'setup_change' }
+  | { kind: 'noticed_answer'; symbol: string; add: boolean }
+  | { kind: 'noticed_clear' }
+  | { kind: 'learning'; on: boolean }
   | { kind: 'why_this'; readId: string }
   | { kind: 'mute_menu'; readId: string }
   | { kind: 'mute_name'; readId: string; symbol: string }
@@ -171,6 +174,9 @@ export function parseCircleTap(data: string | undefined): CircleTap | null {
   if (parts[1] === 'sr' && (parts[2] === 'b' || parts[2] === 'm' || parts[2] === 'e')) return { kind: 'setup_reads', which: parts[2] };
   if (parts[1] === 'ok' && parts.length === 2) return { kind: 'setup_ok' };
   if (parts[1] === 'ch' && parts.length === 2) return { kind: 'setup_change' };
+  if ((parts[1] === 'ly' || parts[1] === 'ln') && parts[2] && QUOTE_SYMBOL_RE.test(parts[2])) return { kind: 'noticed_answer', symbol: parts[2], add: parts[1] === 'ly' };
+  if (parts[1] === 'lc' && parts.length === 2) return { kind: 'noticed_clear' };
+  if ((parts[1] === 'lo' || parts[1] === 'li') && parts.length === 2) return { kind: 'learning', on: parts[1] === 'li' };
   if ((parts[1] === 'w' || parts[1] === 'm') && parts[2] && READ_ID_RE.test(parts[2])) return { kind: parts[1] === 'w' ? 'why_this' : 'mute_menu', readId: parts[2] };
   if (parts[1] === 'x' && parts[2] && READ_ID_RE.test(parts[2]) && parts[3] && QUOTE_SYMBOL_RE.test(parts[3])) return { kind: 'mute_name', readId: parts[2], symbol: parts[3] };
   if (parts[1] === 'r' && parts[2] && READ_ID_RE.test(parts[2]) && (parts[3] === 'u' || parts[3] === 'd')) return { kind: 'rate', readId: parts[2], rating: parts[3] };

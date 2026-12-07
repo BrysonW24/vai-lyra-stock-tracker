@@ -248,12 +248,18 @@ export async function composeRead(inputs: ComposeInputs, writer: NoteWriter = po
 }
 
 /** "NVDA -2.1% (5 sessions -6.0%)" for each holding that could be priced - a yield in points. */
-export function yourNamesHtml(holdings: ReadonlyArray<{ symbol: string; move: InstrumentMove | null }>): string {
+export function yourNamesHtml(holdings: ReadonlyArray<{ symbol: string; move: InstrumentMove | null }>, title = 'Your names'): string {
   const priced = holdings.filter((entry): entry is { symbol: string; move: InstrumentMove } => entry.move !== null);
   if (!priced.length) return '';
   const chips = priced.slice(0, 12).map(({ symbol, move }) => `${escapeHtml(symbol)} ${formatChange(move.change1d, move.unit)} (5 sessions ${formatChange(move.change5d, move.unit)})`);
   const unread = holdings.length - priced.length;
-  return `💼 <b>Your names</b>\n${chips.join(' · ')}${unread ? `\n<i>${unread} could not be priced this time.</i>` : ''}`;
+  return `💼 <b>${title}</b>\n${chips.join(' · ')}${unread ? `\n<i>${unread} could not be priced this time.</i>` : ''}`;
+}
+
+/** Their names first, then what they have been asking about - added after, never instead. */
+export function namesBlocks(names: readonly string[], noticed: readonly string[], moveOf: (symbol: string) => InstrumentMove | null): string {
+  const block = (symbols: readonly string[], title: string) => yourNamesHtml(symbols.map((symbol) => ({ symbol, move: moveOf(symbol) })), title);
+  return [block(names, 'Your names'), block(noticed, 'You have been asking about')].filter(Boolean).join('\n\n');
 }
 
 /** Fit to Telegram: drop the least essential parts first, never cut mid-tag. */

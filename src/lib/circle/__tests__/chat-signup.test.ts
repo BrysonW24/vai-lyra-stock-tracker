@@ -1,14 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import type { SendTelegramOptions } from '@/lib/notifications/telegram';
 import type { DeliveryRecord } from '@/lib/notifications/types';
+import { buildWorldSnapshot } from '@/lib/world/compute';
 import { namesFromText } from '../commands';
+import type { ConverseDeps } from '../converse';
 import { handleCircleMessage, handleCircleTap, type CircleIo } from '../handle';
 import { CircleStore } from '../store';
 import { fakeRedis } from './fake-redis';
 
 const NOW = new Date('2026-12-07T01:00:00Z');
 
-function harness() {
+const QUIET: ConverseDeps = {
+  snapshot: async () => buildWorldSnapshot(new Map(), NOW.getTime()),
+  latestRead: async () => null,
+  holdings: async (symbols) => symbols.map(() => null),
+  engine: async () => null,
+  headlines: async () => [],
+  ipos: async () => [],
+  poolReady: () => true,
+  chargeCaps: async () => ({ ok: true }),
+  complete: async () => ({ ok: true, text: 'Fine.', model: 'm' }),
+};
+
+function harness(deps?: Partial<ConverseDeps>) {
   const store = new CircleStore(fakeRedis().redis);
   const sent: Array<{ text: string; options?: SendTelegramOptions }> = [];
   const taps: Array<string | undefined> = [];
@@ -32,6 +46,7 @@ function harness() {
     },
     config: { inviteCode: 'invite-code-123456', ownerCode: 'owner-code-1234567', maxMembers: 4, botUsername: 'lyra_test_bot', groupChatId: null },
     now: () => clock,
+    ...(deps ? { converseDeps: { ...QUIET, ...deps } as ConverseDeps } : {}),
   };
   const say = async (text: string) => {
     id += 1;
@@ -142,3 +157,22 @@ describe('sign-up inside the chat', () => {
     for (const sentence of ['thanks', 'yes', 'i hold nvda', 'how is nvda', 'NVDA?', 'brilliant', 'ok']) expect(namesFromText(sentence)).toBeNull();
   });
 });
+
+describe('noticing, through the chat', () => {
+  it('offers after the third question about a ticker, adds it on yes, and /me can switch it off', async () => {
+    const h = harness({ complete: async () => ({ ok: true, text: 'It fell with chips.', model: 'm' }) });
+    await h.say('/start cinvite-code-123456');
+    for (let i = 0; i < 3; i += 1) {
+      await h.say('why is $AMD down?');
+      while (h.later.length) await h.later.shift()!();
+    }
+    expect(h.last()).toContain('Add it to your names?');
+    await h.tap('cl:ly:AMD');
+    expect((await h.me()).holdings).toEqual(['AMD']);
+    await h.say('/me');
+    expect(h.buttons()).toContain('cl:lo');
+    await h.tap('cl:lo');
+    expect(await h.me()).toMatchObject({ learning: false, asked: [], noticed: [] });
+  });
+});
+
