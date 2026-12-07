@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.162.5',
+    date: '2026-12-07',
+    title: 'Solo has its own market read',
+    highlights: [
+      'The Updates page in Solo now shows the last US session: how many names rose and fell, the biggest moves and which setups changed.',
+      'Solo works these out itself from public daily prices. There is no written commentary there, and the page says so.',
+    ],
+  },
+  {
     version: '0.162.4',
     date: '2026-12-07',
     title: 'The world board groups names by theme',

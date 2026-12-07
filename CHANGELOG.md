@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.162.5] - 2026-12-07
+
+Solo has its own market read.
+
+### Changed
+
+- The Updates page in Solo now shows the last US session: how many names rose and fell, the biggest moves and which setups changed.
+- Solo works these out itself from public daily prices. There is no written commentary there, and the page says so.
+
 ## [0.162.4] - 2026-12-07
 
 The world board groups names by theme.
@@ -2579,7 +2588,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.4...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.5...HEAD
+[0.162.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.4...v0.162.5
 [0.162.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.2...v0.162.4
 [0.162.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.1...v0.162.2
 [0.162.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.0...v0.162.1
