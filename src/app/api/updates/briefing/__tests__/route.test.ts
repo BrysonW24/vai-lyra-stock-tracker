@@ -39,7 +39,7 @@ function stored(date: string, urls: string[]): StoredBriefing {
   };
 }
 
-async function get(query = '') {
+async function get(query = ''): Promise<Record<string, unknown>> {
   const response = await GET(new NextRequest(`http://localhost/api/updates/briefing${query}`, { headers: { 'x-forwarded-for': '203.0.113.9' } }));
   return { status: response.status, ...((await response.json()) as Record<string, unknown>) };
 }

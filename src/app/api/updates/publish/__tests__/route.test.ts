@@ -83,7 +83,7 @@ function post(raw: string, options: { header?: string | null; at?: number } = {}
   return POST(new NextRequest('http://localhost/api/updates/publish', { method: 'POST', body: raw, headers }));
 }
 
-async function answer(response: Response) {
+async function answer(response: Response): Promise<Record<string, unknown>> {
   return { status: response.status, ...((await response.json()) as Record<string, unknown>) };
 }
 
