@@ -152,6 +152,22 @@ describe('trade intent parser', () => {
     expect(detectPriceWithoutAmount(text)).toBeNull();
   });
 
+  it.each([
+    "don't record a buy of $500 in NVDA",
+    'do not record a buy of $500 in NVDA',
+    'no need to record a buy of $500 in NVDA',
+    'stop, you recorded a buy of $500 in NVDA',
+  ])('records nothing for "%s"', (text) => {
+    expect(parseTradeLogIntent(text)).toBeNull();
+    expect(detectSellLogIntent(text)).toBe(false);
+  });
+
+  it('still records a log request that starts the sentence', () => {
+    for (const text of ['record a buy of $500 in NVDA', 'please log a trade of $500 to NVDA', 'log a trade: bought NVDA $500']) {
+      expect(parseTradeLogIntent(text)).toMatchObject({ symbol: 'NVDA', notional: 500 });
+    }
+  });
+
   it('matches the log-a-sale form only as a whole sentence', () => {
     expect(detectSellLogIntent('log a $500 sale of NVDA')).toBe(true);
     expect(detectSellLogIntent('tell me how to log a $500 sale of NVDA')).toBe(false);

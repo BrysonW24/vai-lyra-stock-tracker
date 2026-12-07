@@ -102,6 +102,11 @@ export function detectSellLogIntent(text: string): boolean {
   return SELL_LOG_PATTERNS.some((pattern) => pattern.test(input));
 }
 
+// "log a buy of ..." and "record a $500 trade ..." ask for an entry only when the sentence starts
+// there. Anything in front ("no need to record a buy of $500 in NVDA") changes what it says.
+const LOG_FORM = /\b(?:log|logged|record|recorded)\s+(?:a\s+)?(?:\$?[0-9][0-9,.]*[km]?\s+)?(?:trade|buy|purchase|position|investment)\b/i;
+const LOG_OPENING = /^(?:i\s+|please\s+)?(?:log|logged|record|recorded)\b/i;
+
 /** "I bought at $180" names no stock: a small word in that place is not a ticker. */
 function isPlainWord(word: string): boolean {
   if (/^(at|for|with)$/i.test(word)) return true;
@@ -111,6 +116,8 @@ function isPlainWord(word: string): boolean {
 export function parseTradeLogIntent(text: string): ParsedTradeIntent | null {
   const input = text.trim();
   if (!input || isNotATrade(input) || /\b(sell|sold|short|option|call|put option|live|margin)\b/i.test(input)) return null;
+
+  if (LOG_FORM.test(input) && !LOG_OPENING.test(input)) return null;
 
   const strict = parseStrictBuy(input);
   if (strict) return strict;
