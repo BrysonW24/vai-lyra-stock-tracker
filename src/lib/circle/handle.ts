@@ -30,7 +30,7 @@ import type { DeliveryRecord } from '@/lib/notifications/types';
 import type { SendTelegramOptions, TelegramCallResult } from '@/lib/notifications/telegram';
 import { describeHoldings, getWorldSnapshot } from '@/lib/world/fetch';
 import { CAP_TIERS } from '@/lib/preferences/profile';
-import { MAX_SYMBOLS_PER_DAY, parseTickerRequest, REQUEST_LOGGED, tally, type StoredRequest } from '@/lib/preferences/requests';
+import { MAX_SYMBOLS_PER_DAY, parseTickerRequest, REQUEST_LOGGED, tally, type StoredRequest, type TickerRequest } from '@/lib/preferences/requests';
 import type { WorldSnapshot } from '@/lib/world/compute';
 import { notableHtml, regionHtml, regionsFor, techPulseHtml } from '@/lib/world/text';
 import { circleStartFlow, parseCircleMessage, parseCircleTap, readIdFor, type CircleCommand } from './commands';
@@ -300,7 +300,18 @@ async function askForCoverage(text: string, member: CircleMember, message: Inbou
   const asked = parseTickerRequest(text);
   if (!asked.symbols.length && !asked.tiers.length) return 'Send what you want after the command: /tickers PLTR ASTS, or /tickers more small caps';
   // A redelivered update saves nothing twice, and gets the same answer.
-  if (!(await io.store.claimOnce(`update:${message.updateId}`, ONCE_TTL))) return REQUEST_LOGGED;
+  const claim = `update:${message.updateId}`;
+  if (!(await io.store.claimOnce(claim, ONCE_TTL))) return REQUEST_LOGGED;
+  try {
+    return await saveCoverageRequest(asked, member, message, io);
+  } catch (error) {
+    // Not saved: give the claim back, so Telegram's retry saves it instead of saying it is logged.
+    await io.store.releaseOnce(claim).catch(() => undefined);
+    throw error;
+  }
+}
+
+async function saveCoverageRequest(asked: TickerRequest, member: CircleMember, message: InboundMessage, io: CircleIo): Promise<string> {
   const at = nowOf(io).toISOString();
   const earlier = await io.store.requestsFrom(member.chatId);
   const today = new Set(earlier.filter((request) => sydneyDate(Date.parse(request.at)) === sydneyDate(Date.parse(at))).flatMap((request) => request.symbols));
