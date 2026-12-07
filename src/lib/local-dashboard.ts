@@ -9,6 +9,7 @@ import type {
 } from '@/types/scanner';
 import type { LocalHolding } from '@/lib/local-portfolio';
 import { inNewShares, type HoldingSplit } from '@/lib/holding-splits';
+import { readLevel, type SplitHistory } from '@/lib/level-splits';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
 import { currencyForSymbol } from '@/lib/symbols';
 import { DEFAULT_TARGET_SIGNAL_SCORE } from '@/lib/watchlist-rule';
@@ -185,6 +186,7 @@ export function buildLocalWatchlistRows(
   local: LocalWatchItem[],
   signals: SignalRow[],
   quotes: LocalQuotes = {},
+  splitHistory: (symbol: string) => SplitHistory = () => undefined,
 ): WatchlistRow[] {
   const signalBySymbol = new Map(signals.map((signal) => [signal.symbol, signal]));
 
@@ -205,12 +207,14 @@ export function buildLocalWatchlistRows(
     const scanned = signal != null && signal.close > 0;
     const currentPrice = scanned ? signal.close : (quotes[item.symbol]?.price ?? Number.NaN);
     const priced = Number.isFinite(currentPrice);
-    const distanceToTarget = priced
-      ? ((currentPrice - item.targetBuyPrice) / item.targetBuyPrice) * 100
+    const reading = readLevel(item.symbol, item.targetBuyPrice, item.levelSetAt, splitHistory(item.symbol));
+    const level = reading.level;
+    const distanceToTarget = priced && level !== null
+      ? ((currentPrice - level) / level) * 100
       : Number.NaN;
     const invalidated =
       signal?.status === 'invalidated' || signal?.status === 'weakening';
-    const priceGateMet = priced && currentPrice <= item.targetBuyPrice;
+    const priceGateMet = priced && level !== null && currentPrice <= level;
     const scoreGateMet = (signal?.score ?? 0) >= targetSignalScore;
     const triggerState: WatchlistRow['triggerState'] = invalidated
       ? 'invalidated'
@@ -225,7 +229,9 @@ export function buildLocalWatchlistRows(
         symbol: item.symbol,
         companyName: signal?.companyName ?? item.symbol,
         category: 'Local watchlist',
-        targetBuyZone: item.targetBuyPrice,
+        targetBuyZone: level ?? item.targetBuyPrice,
+        ...(reading.note ? { levelNote: reading.note } : {}),
+        ...(level === null ? { levelUnchecked: true } : {}),
         currentPrice,
         distanceToTarget,
         signalScore: signal?.score ?? 0,
@@ -237,7 +243,7 @@ export function buildLocalWatchlistRows(
         rsi: signal?.rsi ?? Number.NaN,
         macdHistogram: signal?.macdHistogram ?? Number.NaN,
         volumeRatio: signal?.volumeRatio ?? Number.NaN,
-        alertStatus: 'Device only',
+        alertStatus: level === null ? 'Not checked' : 'Device only',
         notes: item.notes ?? '',
         explanation: signal?.explanation ?? {
           action: 'hold',

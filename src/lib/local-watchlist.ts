@@ -15,6 +15,8 @@ export interface LocalWatchItem {
    *  persisted - buildLocalWatchlistRows falls back to the form's stated default (60). */
   targetSignalScore?: number;
   notes?: string;
+  /** When targetBuyPrice was set. Absent on levels saved before it was recorded. */
+  levelSetAt?: string;
 }
 
 const KEY = 'lyra.watchlist.items';
@@ -50,6 +52,7 @@ function normaliseWatchItem(input: unknown): LocalWatchItem | null {
       ? { targetSignalScore: Math.round(score) }
       : {}),
     ...(typeof raw.notes === 'string' ? { notes: raw.notes.slice(0, 500) } : {}),
+    ...(typeof raw.levelSetAt === 'string' && !Number.isNaN(Date.parse(raw.levelSetAt)) ? { levelSetAt: raw.levelSetAt } : {}),
   };
 }
 
@@ -58,7 +61,9 @@ export function addLocalWatchItem(item: LocalWatchItem): boolean {
   const cleaned = normaliseWatchItem(item);
   if (!cleaned) return false;
   const rest = loadLocalWatchlist().filter((w) => w.symbol !== cleaned.symbol);
-  return saveLocalWatchlist([...rest, cleaned]);
+  // Adding a rule is setting its level, even when the number matches the old one.
+  const stamped = cleaned.targetBuyPrice === undefined ? cleaned : { ...cleaned, levelSetAt: new Date().toISOString() };
+  return saveLocalWatchlist([...rest, stamped]);
 }
 
 /** Remove a single item by symbol (local undo path). */
@@ -71,6 +76,14 @@ export function removeLocalWatchItem(symbol: string): boolean {
 export function saveLocalWatchlist(items: LocalWatchItem[]): boolean {
   if (typeof window === 'undefined') return false;
   const seen = new Set<string>();
+  const before = new Map(loadLocalWatchlist().map((item) => [item.symbol, item]));
+  // A level that has not changed keeps its date (or its lack of one); a new level is dated now.
+  const dated = (item: LocalWatchItem): LocalWatchItem => {
+    if (item.targetBuyPrice === undefined || item.levelSetAt) return item;
+    const old = before.get(item.symbol);
+    const levelSetAt = old?.targetBuyPrice === item.targetBuyPrice ? old.levelSetAt : new Date().toISOString();
+    return levelSetAt ? { ...item, levelSetAt } : item;
+  };
   const cleaned = items
     .map(normaliseWatchItem)
     .filter((item): item is LocalWatchItem => item !== null)
@@ -78,7 +91,8 @@ export function saveLocalWatchlist(items: LocalWatchItem[]): boolean {
       if (seen.has(item.symbol)) return false;
       seen.add(item.symbol);
       return true;
-    });
+    })
+    .map(dated);
   try {
     window.localStorage.setItem(KEY, JSON.stringify(cleaned));
     window.dispatchEvent(new Event(WATCHLIST_CHANGED_EVENT));

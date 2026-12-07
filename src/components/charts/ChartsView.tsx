@@ -23,6 +23,7 @@ import {
   buildLocalWatchlistRows,
 } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
+import { useSplitHistory } from '@/lib/use-split-history';
 import { bookTotals, NO_COST } from '@/lib/portfolio-totals';
 
 /**
@@ -75,6 +76,7 @@ export function ChartsView({ data }: { data: DashboardData }) {
   const [localWatchlist, setLocalWatchlist] = useState<LocalWatchItem[]>([]);
 
   const quotes = useSoloQuotes(data.signals, soloMode);
+  const splitHistory = useSplitHistory(localWatchlist.filter((item) => item.targetBuyPrice).map((item) => item.symbol));
 
   useEffect(() => {
     if (!soloMode) return;
@@ -92,6 +94,7 @@ export function ChartsView({ data }: { data: DashboardData }) {
           localWatchItems,
           data.signals,
           quotes,
+          splitHistory,
         ),
       });
     };
@@ -102,7 +105,7 @@ export function ChartsView({ data }: { data: DashboardData }) {
       window.removeEventListener(PORTFOLIO_CHANGED_EVENT, refresh);
       window.removeEventListener(WATCHLIST_CHANGED_EVENT, refresh);
     };
-  }, [data, soloMode, quotes]);
+  }, [data, soloMode, quotes, splitHistory]);
 
   const activeData = soloMode ? personalData : data;
   const sigBySymbol = useMemo(

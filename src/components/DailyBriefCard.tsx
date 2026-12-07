@@ -62,7 +62,7 @@ function buildLivePool(data: DashboardData): LiveLineData[] {
     pool.push({
       id: `wl-${w.symbol}`,
       label: 'Watchlist',
-      text: `${w.symbol} ${Math.abs(w.distanceToTarget).toFixed(1)}% from trigger - score ${w.signalScore} ${formatSignedNumber(w.scoreDelta, 0)}.`,
+      text: `${w.symbol} ${w.levelUnchecked ? 'level not checked - ' : Number.isFinite(w.distanceToTarget) ? `${Math.abs(w.distanceToTarget).toFixed(1)}% from trigger - ` : ''}score ${w.signalScore} ${formatSignedNumber(w.scoreDelta, 0)}.`,
       tone: w.triggerState === 'approaching' || w.triggerState === 'triggered' ? 'pos' : 'neutral',
       chip: w.triggerState === 'triggered' ? 'HOT' : 'NEW',
       symbol: w.symbol,

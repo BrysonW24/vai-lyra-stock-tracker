@@ -19,6 +19,13 @@ const STATE_CHIP: Record<WatchlistRow['triggerState'], string> = {
 };
 
 function read(item: WatchlistRow): string {
+  // A level that cannot be read across a share split makes no claim about price.
+  if (item.levelUnchecked) return item.levelNote ?? 'Your level is not being checked.';
+  const sentence = reading(item);
+  return item.levelNote ? `${sentence} ${item.levelNote}` : sentence;
+}
+
+function reading(item: WatchlistRow): string {
   const dist = Math.abs(item.distanceToTarget);
   const scoreGap = item.targetSignalScore - item.signalScore;
   const momentum = item.scoreDelta > 0 ? 'building' : item.scoreDelta < 0 ? 'fading' : 'flat';
@@ -89,7 +96,7 @@ export function WatchlistTriggerBoard({ rows }: { rows: WatchlistRow[] }) {
             // structural zeros as measurements (2026-08-14 audit).
             const scanned = item.scanned !== false;
             const dist = Math.abs(item.distanceToTarget);
-            const priceProgress = scanned ? 100 - dist * 12 : 0; // at the zone = full; ~8% away = near empty
+            const priceProgress = scanned && !item.levelUnchecked ? 100 - dist * 12 : 0; // at the zone = full; ~8% away = near empty
             const signalProgress = scanned ? (item.signalScore / Math.max(1, item.targetSignalScore)) * 100 : 0;
             const signalConfirmed = scanned && item.signalScore >= item.targetSignalScore;
             return (
@@ -109,7 +116,7 @@ export function WatchlistTriggerBoard({ rows }: { rows: WatchlistRow[] }) {
                   <Gate
                     label="Price into zone"
                     current={formatCurrency(item.currentPrice)}
-                    target={item.targetBuyZone === null ? 'any' : formatCurrency(item.targetBuyZone)}
+                    target={item.levelUnchecked ? 'not checked' : item.targetBuyZone === null ? 'any' : formatCurrency(item.targetBuyZone)}
                     pct={item.targetBuyZone === null ? 100 : priceProgress}
                     tone="bg-blue-info"
                   />
