@@ -25,9 +25,19 @@ export const RELEASES: Release[] = [
   {
     version: '0.179.11',
     date: '2026-12-07',
-    title: 'Your data export includes your plans and trade reasons',
+    title: 'Your data export holds everything again',
     highlights: [
-      'The account export now holds your plan for each holding and your reason for each trade; both were left out without a word.',
+      'The account export now holds your plan for each holding, your reason for each trade and your queued sends; they were left out without a word.',
+      'Delete and export name the real button for clearing this browser, and a gain in the decision journal shows its plus sign.',
+      'A broker file with no dates that cannot be worked out now asks for a date column.',
+    ],
+  },
+  {
+    version: '0.179.7',
+    date: '2026-12-07',
+    title: 'A broker file with no dates still imports',
+    highlights: [
+      'A buy and sell export with no date column now imports, and says once that the rows have no trade date.',
     ],
   },
   {

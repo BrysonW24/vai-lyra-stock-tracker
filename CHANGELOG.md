@@ -6,11 +6,21 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [0.179.11] - 2026-12-07
 
-Your data export includes your plans and trade reasons.
+Your data export holds everything again.
 
 ### Changed
 
-- The account export now holds your plan for each holding and your reason for each trade; both were left out without a word.
+- The account export now holds your plan for each holding, your reason for each trade and your queued sends; they were left out without a word.
+- Delete and export name the real button for clearing this browser, and a gain in the decision journal shows its plus sign.
+- A broker file with no dates that cannot be worked out now asks for a date column.
+
+## [0.179.7] - 2026-12-07
+
+A broker file with no dates still imports.
+
+### Changed
+
+- A buy and sell export with no date column now imports, and says once that the rows have no trade date.
 
 ## [Unreleased]
 
