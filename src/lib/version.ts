@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.149.5',
+    date: '2026-12-07',
+    title: 'Answering one setup question no longer overwrites the rest of your setup',
+    highlights: [
+      'Fixed: answering a single question from the setup checklist also saved default answers for everything else, resetting alert settings, capital and strategy on an account.',
+      'Fixed: without an account, the same action could empty the holdings and watchlist kept on your device.',
+      'Holdings added this way are added to your book rather than replacing it, and a save that fails now says so.',
+    ],
+  },
+  {
     version: '0.149.3',
     date: '2026-12-07',
     title: 'Money totals that add up, live prices for every name you hold without an account, and no demo listings',
