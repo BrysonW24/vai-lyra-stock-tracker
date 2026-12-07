@@ -9,7 +9,9 @@ import { stateLabel } from '@/lib/portfolio-actions';
 import type { ActionState } from '@/types/scanner';
 
 const DIRECTIVE =
-  /\b(?:consider (?:trimming|exiting|selling|cutting|reducing|taking|banking)|bank (?:it|them|some)\b|(?:trim|exit|sell|cut|reduce|tighten) (?:it|them|now|some|your|back|or|before|the (?:position|loss|risk))\b|trimming (?:back|locks)|bank some|take (?:some )?profits?\b|(?:trim|exit|sell) (?:· )?review|exit plan|or trim)/i;
+  /\b(?:consider (?:trimming|exiting|selling|cutting|reducing|taking|banking)|bank (?:it|them|some)\b|(?:trim|exit|sell|cut|reduce|tighten) (?:it|them|now|some|your|back|or|before|the (?:position|loss|risk))\b|trimming (?:back|locks)|bank some|take (?:some )?profits?\b|(?:trim|exit|sell) (?:· )?review|exit plan|or trim|(?:time to|you should) (?:sell|trim|exit|bank)|(?:bank|take|lock in) (?:(?:the|your|some) )?(?:gains?|profits?)\b)/i;
+/** A string that opens on the order: 'Sell NVDA', `Trim ${symbol} now`, 'NVDA: sell'. */
+const ORDER = /^[`'">]\s*(?:(?:Trim|Sell|Exit|Bank)\s+\S|(?:[A-Z.]{2,6}|\$\{[^}]+\}):\s*(?:trim|sell|exit)\b)/;
 /** A bare label: 'Trim', 'SELL', >Exit review<. Lower-case enum values are not labels. */
 const BARE = /^[`'">]\s*(?:Trim|Sell|Exit|TRIM|SELL|EXIT)(?: (?:·\s*)?[Rr]eview)?\s*[`'"<]$/;
 const STRINGS = /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`|>[^<>{}=;()]+</g;
@@ -36,7 +38,7 @@ function directStrings(path: string, source: string): string[] {
     .split('\n')
     .filter((line) => !/^\s*(?:\/\/|\*|\/\*|#|\{\/\*)/.test(line))
     .join('\n');
-  return (code.match(STRINGS) ?? []).filter((found) => (DIRECTIVE.test(found) || BARE.test(found)) && !NOT_A_CALL.some((fine) => fine.test(found)));
+  return (code.match(STRINGS) ?? []).filter((found) => (DIRECTIVE.test(found) || BARE.test(found) || ORDER.test(found)) && !NOT_A_CALL.some((fine) => fine.test(found)));
 }
 
 describe('no direct calls outside the gate', () => {
@@ -48,7 +50,7 @@ describe('no direct calls outside the gate', () => {
   });
 
   it('would catch the sentences this rule exists for', () => {
-    for (const bad of ["'Consider trimming'", "'Risk rising - tighten or trim'", "'Trim · review'", "'TRIM'", "'bank some?'", '>Exit review<']) {
+    for (const bad of ["'Consider trimming'", "'Risk rising - tighten or trim'", "'Trim · review'", "'TRIM'", "'bank some?'", '>Exit review<', "'Sell NVDA'", '`Trim ${symbol} now`', "'Time to sell'", "'Bank the gain'", "'Take the profit'", '"NVDA: sell"']) {
       expect(directStrings('x.ts', bad), bad).toHaveLength(1);
     }
   });
