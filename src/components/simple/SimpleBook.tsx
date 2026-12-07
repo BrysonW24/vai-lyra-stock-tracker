@@ -84,7 +84,7 @@ export function SimpleBook({ data }: { data: DashboardData }) {
               <span className="min-w-0 flex-1">
                 <span className="block font-mono text-[13px] font-semibold text-ink">{h.symbol}</span>
                 <span className="block truncate text-[11px] text-ink-3">
-                  {h.scanned === false ? 'Not scanned, price only' : h.suggestedAction}
+                  {h.retired ? 'No longer covered, not priced' : h.scanned === false ? 'Not scanned, price only' : h.suggestedAction}
                 </span>
               </span>
               <span className="shrink-0 text-right">

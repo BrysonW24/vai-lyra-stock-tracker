@@ -14,7 +14,7 @@ import { DEFAULT_TARGET_SIGNAL_SCORE } from '@/lib/watchlist-rule';
 import type { LocalWatchItem } from '@/lib/local-watchlist';
 
 /** Live prices for names outside the scan, by symbol, and what a share split means for a holding. */
-export type LocalQuotes = Record<string, { price?: number; currency: string | null; split?: HoldingSplit }>;
+export type LocalQuotes = Record<string, { price?: number; currency: string | null; split?: HoldingSplit; retired?: boolean }>;
 
 /**
  * Keep the shared market scan while removing every private-looking sample field.
@@ -129,6 +129,7 @@ export function buildLocalPortfolioHoldings(
       unrealisedPnl,
       unrealisedPnlPercent,
       currency: currencyForSymbol(holding.symbol, quote?.currency),
+      retired: quote?.retired === true,
     };
   });
 
@@ -141,6 +142,7 @@ export function buildLocalPortfolioHoldings(
       unrealisedPnl,
       unrealisedPnlPercent,
       currency,
+      retired,
     }) => {
       const signalStatus = (signal?.status ?? 'no_signal') as SignalStatus;
       const rsi = signal?.rsi ?? 0;
@@ -167,7 +169,8 @@ export function buildLocalPortfolioHoldings(
         scanned: signal != null,
         macdState: signal?.macdState ?? 'Not scanned',
         riskState,
-        suggestedAction: signal ? SOLO_RISK_SUGGESTION[riskState] : 'Price only',
+        ...(retired ? { retired } : {}),
+        suggestedAction: retired ? 'No longer covered' : signal ? SOLO_RISK_SUGGESTION[riskState] : 'Price only',
         brokerageFee: holding.brokerageFee ?? null,
         explanation: signal?.explanation ?? {
           action: 'hold',

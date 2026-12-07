@@ -8,6 +8,7 @@ import { loadAi, loadProfile, loadAgent, type AiSettings } from '@/lib/account';
 import { addLocalWatchItem, loadLocalWatchlist, removeLocalWatchItem } from '@/lib/local-watchlist';
 import { addLocalHolding, loadLocalHoldings, removeLocalHolding } from '@/lib/local-portfolio';
 import { addLocalTradeLog, undoLocalTradeLog, LOCAL_TRADE_ID_PREFIX } from '@/lib/local-trades';
+import { NOT_COVERED } from '@/lib/request-quote';
 import { containFocus, registerDialog } from '@/lib/focus-trap';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { loadSavedPrompts, toggleSavedPrompt } from '@/lib/saved-prompts';
@@ -33,6 +34,8 @@ interface ChatMessage {
   content: string;
   action?: ProposedAction;
   actionStatus?: 'proposed' | 'running' | 'done' | 'undone' | 'failed' | 'demo';
+  /** Why it failed, when there is more to say than "try again". */
+  actionError?: string;
   undoId?: string;
   qty?: number;
   price?: number;
@@ -410,7 +413,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
             : { side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, source: 'chat' };
       const res = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const data = (await res.json()) as { ok?: boolean; demo?: boolean; data?: { id?: string }; error?: string };
-      let outcome: Pick<ChatMessage, 'actionStatus' | 'undoId'>;
+      let outcome: Pick<ChatMessage, 'actionStatus' | 'undoId' | 'actionError'>;
       if (data.ok) {
         outcome = { actionStatus: 'done', undoId: data.data?.id };
       } else if (data.demo) {
@@ -426,15 +429,16 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
             ? { actionStatus: 'done', undoId: `${LOCAL_TRADE_ID_PREFIX}${symbol}` }
             : { actionStatus: 'failed' };
         } else {
-          const log = await addLocalTradeLog({ side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, source: 'chat' });
+          let refused: string | undefined;
+          const log = await addLocalTradeLog({ side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, source: 'chat', onRefused: (reason) => { refused = reason; } });
           // null = no notional or no live quote - refusing beats logging a made-up fill.
-          outcome = log ? { actionStatus: 'done', undoId: log.id } : { actionStatus: 'failed' };
+          outcome = log ? { actionStatus: 'done', undoId: log.id } : { actionStatus: 'failed', actionError: refused };
         }
       } else if (res.status === 401) {
         // Configured deploy, signed out: accounts DO exist here, so "sign in to save" is right.
         outcome = { actionStatus: 'demo' };
       } else {
-        outcome = { actionStatus: 'failed' };
+        outcome = { actionStatus: 'failed', actionError: data.error === NOT_COVERED ? data.error : undefined };
       }
       setMessages((m) => m.map((x, j) => (j === i ? { ...x, ...outcome } : x)));
     } catch {
@@ -667,7 +671,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                             <button type="button" onClick={() => runAction(i)} disabled={m.actionStatus === 'running'} className="mt-1.5 inline-flex items-center gap-1.5 rounded-cell border border-pending/40 bg-blue-tint px-2.5 py-1 text-[11px] font-semibold text-pending transition hover:bg-blue-deep/25 disabled:opacity-50">
                               {m.actionStatus === 'running' ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Confirm
                             </button>
-                            {m.actionStatus === 'failed' && <span className="ml-2 text-[10px] text-negative-soft">Didn&apos;t go through - try again.</span>}
+                            {m.actionStatus === 'failed' && <span className="ml-2 text-[10px] text-negative-soft">{m.actionError ?? "Didn't go through - try again."}</span>}
                           </>
                         )}
                         {m.actionStatus === 'done' && (

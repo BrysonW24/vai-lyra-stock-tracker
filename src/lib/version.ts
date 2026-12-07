@@ -23,6 +23,12 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.192.1',
+    date: '2026-12-07',
+    title: 'No price for a name Lyra no longer covers',
+    highlights: ['A retired name is no longer priced, because its letters may now belong to another company. Your holding shows as not priced and stays out of your totals, and a trade in it is not logged.'],
+  },
+  {
     version: '0.192.0',
     date: '2026-12-07',
     title: 'Dividends for your holdings, and splits no longer read as losses',

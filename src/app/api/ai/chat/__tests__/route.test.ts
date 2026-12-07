@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   recordAiRun: vi.fn(),
   authenticated: false,
   loadReaderCard: vi.fn(),
+  quote: null as unknown,
 }));
 
 vi.mock('@/lib/api/ai-guard', () => ({
@@ -37,7 +38,7 @@ vi.mock('@/lib/market-context-live', async () => {
 vi.mock('@/lib/ai/user-context', () => ({ getUserConstraints: async () => null, buildConstraintsBlock: () => '' }));
 vi.mock('@/lib/ai/audit', () => ({ recordAiRun: mocks.recordAiRun, hashInput: () => 'hash' }));
 vi.mock('@/lib/twin/chat-memory', () => ({ loadRecentChatTurns: async () => [], appendChatTurns: async () => {} }));
-vi.mock('@/lib/market/quote', () => ({ lookupMarketQuote: async () => null }));
+vi.mock('@/lib/market/quote', () => ({ lookupMarketQuote: async () => mocks.quote }));
 
 import { demoDashboardData } from '@/lib/demo-data';
 import { madeUpCard } from '@/lib/ai/__tests__/fixtures/context-card';
@@ -158,6 +159,14 @@ describe('POST /api/ai/chat with the free pool', () => {
     // Actions switched off: the ACTION line is never read, whatever was asked.
     const off = await ask('add NVDA to my watchlist');
     expect(off.action).toBeUndefined();
+  });
+
+  it('offers no trade card for a retired name, and says why', async () => {
+    mocks.quote = { valid: false, retired: true, error: 'Lyra no longer covers this name.' };
+    const reply = await ask('buy $500 of ANSS');
+    mocks.quote = null;
+    expect(reply.text).toBe('ANSS: Lyra no longer covers this name. Nothing was logged.');
+    expect(reply.action).toBeUndefined();
   });
 
   it('never turns stopped advice into a buy card for an amount the model chose', async () => {

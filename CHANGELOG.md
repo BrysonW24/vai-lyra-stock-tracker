@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.192.1] - 2026-12-07
+
+No price for a name Lyra no longer covers.
+
+### Changed
+
+- A retired name is no longer priced, because its letters may now belong to another company. Your holding shows as not priced and stays out of your totals, and a trade in it is not logged.
+
 ## [0.192.0] - 2026-12-07
 
 Dividends for your holdings, and splits no longer read as losses.
@@ -3352,7 +3360,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.10...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.1...HEAD
+[0.192.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.0...v0.192.1
 [0.167.10]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.9...v0.167.10
 [0.167.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.8...v0.167.9
 [0.167.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.7...v0.167.8

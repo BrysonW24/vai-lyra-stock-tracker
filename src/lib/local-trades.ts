@@ -24,7 +24,7 @@ export interface LocalTradeLog {
   undone_at: string | null;
 }
 
-import { requestTickerLookup } from '@/lib/request-quote';
+import { NOT_COVERED, requestTickerLookup } from '@/lib/request-quote';
 import {
   addLocalHolding,
   loadLocalHoldings,
@@ -137,6 +137,8 @@ export async function addLocalTradeLog(input: {
   symbol: string;
   notional: number;
   source?: string;
+  /** Told why, when the refusal has words of its own. */
+  onRefused?: (reason: string) => void;
 }): Promise<LocalTradeLog | null> {
   const symbol = String(input.symbol).toUpperCase().trim();
   const notional = Number(input.notional);
@@ -145,7 +147,8 @@ export async function addLocalTradeLog(input: {
   let price = 0;
   try {
     const res = await requestTickerLookup(symbol);
-    const quote = (await res.json()) as { valid?: boolean; price?: number | null };
+    const quote = (await res.json()) as { valid?: boolean; retired?: boolean; price?: number | null };
+    if (quote.retired) input.onRefused?.(NOT_COVERED);
     if (quote.valid && typeof quote.price === 'number' && quote.price > 0) price = quote.price;
   } catch {
     /* lookup unavailable - refuse below rather than log a made-up fill */
