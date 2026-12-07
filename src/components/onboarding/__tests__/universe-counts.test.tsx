@@ -36,10 +36,9 @@ describe('the sector tiles', () => {
     expect(container.textContent).not.toMatch(/\btech\b/i);
   });
 
-  it('use theme ink for their lettering in the light theme, and the sweep colour in the dark', () => {
-    configured.mockReturnValue(false);
-    show({});
-    const tile = screen.getByTitle('Semiconductors');
+  it('use theme ink for their lettering in the light theme, and the sweep colour in the dark', async () => {
+    show({ count: 3, categories: { semiconductor: 3 } });
+    const tile = await screen.findByTitle('Semiconductors · 3 names');
     expect(tile.className).toContain('[[data-theme=light]_&]:text-ink');
     expect(tile.className).toContain('text-[rgb(var(--tile))]');
     expect(tile.style.color).toBe('');
@@ -71,10 +70,10 @@ describe('the sector tiles', () => {
     expect(screen.queryByText('Emerging small caps')).toBeNull();
   });
 
-  it('carry no figure without an account', () => {
+  it('are not listed without an account, which cannot read the scan', () => {
     configured.mockReturnValue(false);
     const { container } = show({});
-    expect(tileFigures(container)).toEqual([]);
-    expect(container.textContent).not.toMatch(/\d/);
+    expect(container.textContent).toContain('The account scan covers more US names across sectors.');
+    expect(container.textContent).not.toMatch(/\d|Sectors in the full scan|Semiconductors|Emerging small caps/);
   });
 });

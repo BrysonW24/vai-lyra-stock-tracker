@@ -84,15 +84,13 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
   }, [solo]);
   const unread = count === null ? ' The list of what is scanned could not be read.' : '';
   // Read with the total, so the tiles add up to it. A category with no label is counted under Other.
-  // An account names no sector until the read returns it. Solo shows the full scan's sectors, no figures.
+  // No sector is named until the read returns it. Solo has no read, so it names none.
   const counted = new Map<string, number>();
   for (const [category, names] of Object.entries(byCategory ?? {})) {
     const label = CATEGORY_LABELS[category] ?? 'Other';
     counted.set(label, (counted.get(label) ?? 0) + names);
   }
-  const tiles = byCategory
-    ? [...Object.values(CATEGORY_LABELS), 'Other'].filter((label) => counted.has(label))
-    : Object.values(CATEGORY_LABELS);
+  const tiles = [...Object.values(CATEGORY_LABELS), 'Other'].filter((label) => counted.has(label));
   // Other holds names with no sector label, so it is a tile but not a sector.
   const sectors = tiles.filter((label) => label !== 'Other').length;
 
@@ -100,16 +98,16 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
     <div className="space-y-4">
       <p className="text-[12px] leading-snug text-ink-2">
         {solo
-          ? 'Without an account, Lyra scores a handful of US tech names from daily prices.'
+          ? 'Without an account, Lyra scores a few US tech names from daily prices; others show price only. The account scan covers more US names across sectors.'
           : `Lyra continuously scans ${count ? `${count} ` : ''}US (NASDAQ/NYSE) names${sectors && byCategory ? ` across ${sectors} sector${sectors === 1 ? '' : 's'}` : ''} - hourly.${unread}`}{' '}
         Next you&apos;ll add the names that are actually yours - any ticker, US or ASX, priced live on demand.
       </p>
 
-      {(solo || byCategory) && (
+      {byCategory && (
         <div>
           <div className="mb-2 flex items-baseline justify-between">
-            <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">{solo ? 'Sectors in the full scan' : 'Sectors covered'}</h3>
-            <span className="font-mono text-[10px] text-ink-3">{byCategory ? `${sectors} sectors · ` : ''}{solo ? 'needs an account' : 'always on'}</span>
+            <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Sectors covered</h3>
+            <span className="font-mono text-[10px] text-ink-3">{sectors} sectors · always on</span>
           </div>
           <div className="grid grid-cols-2 gap-1.5">
             {tiles.map((label, i) => {
@@ -118,7 +116,7 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
               return (
                 <div
                   key={label}
-                  title={names ? `${label} · ${names} names` : label}
+                  title={`${label} · ${names} names`}
                   // The sweep colour is the lettering in the dark theme only: on the light ground it is
                   // too pale to read, so there the border and tint carry it and the text is theme ink.
                   className="flex items-center justify-between gap-2 rounded-cell border px-2.5 py-1.5 text-[rgb(var(--tile))] [[data-theme=light]_&]:text-ink"
@@ -129,7 +127,7 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
                   }}
                 >
                   <span className="truncate text-[12px] font-medium leading-tight">{label}</span>
-                  {names ? <span className="shrink-0 font-mono text-[11px] opacity-80 [[data-theme=light]_&]:opacity-70">{names}</span> : null}
+                  <span className="shrink-0 font-mono text-[11px] opacity-80 [[data-theme=light]_&]:opacity-70">{names}</span>
                 </div>
               );
             })}
@@ -140,7 +138,7 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
       <p className="text-[11px] leading-snug text-ink-dim">
         <span className="font-semibold text-ink-3">How it works:</span>{' '}
         {solo
-          ? 'Names outside the handful Solo scores - your holdings or watchlist, US or ASX - get a live price only, with no signal or alert.'
+          ? 'Names outside the few Solo scores - your holdings or watchlist, US or ASX - get a live price only, with no signal or alert.'
           : `${byCategory ? 'The sectors above are' : 'US names are'} scanned hourly out of the box. Anything else you add - your holdings or watchlist, US or ASX - is priced live on demand, not scanned hourly.`}
       </p>
 

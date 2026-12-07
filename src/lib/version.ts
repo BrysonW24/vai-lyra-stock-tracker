@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.22',
+    date: '2026-12-07',
+    title: 'Solo setup lists no sectors',
+    highlights: [
+      'Without an account the market step no longer lists sectors it cannot read: it says what Solo scores and that the account scan covers more US names.',
+    ],
+  },
+  {
     version: '0.195.21',
     date: '2026-12-07',
     title: 'Setup names sectors only once read',
