@@ -6,12 +6,12 @@
 import { upstashRedis, type RedisCommand } from '@/lib/circle/store';
 import type { CapTier } from '@/lib/preferences/profile';
 
-export const MESSAGE_TYPES = ['daily_read', 'briefing', 'morning_guide', 'circle_morning', 'circle_evening', 'alert', 'question'] as const;
+export const MESSAGE_TYPES = ['daily_read', 'briefing', 'morning_guide', 'circle_morning', 'circle_evening', 'alert', 'question', 'fun_fact'] as const;
 export const CHANNELS = ['telegram', 'email', 'app'] as const;
 /** `accepted` = Telegram or the email service took it. Neither can tell us it was read. */
 export const METRICS = [
   'accepted', 'failed', 'rated_up', 'rated_down', 'why_correctness', 'why_relevance', 'why_breadth', 'why_insight', 'why_clarity', 'why_freshness',
-  'asked', 'answered', 'ignored', 'paused', 'stopped', 'relevance_sum', 'relevance_count',
+  'asked', 'answered', 'ignored', 'paused', 'stopped', 'switched_off', 'relevance_sum', 'relevance_count',
 ] as const;
 
 export type MessageType = (typeof MESSAGE_TYPES)[number];
@@ -24,12 +24,16 @@ export interface LedgerEvent {
   metric: Metric;
   /** The reader's chosen size this count belongs to; omitted for the all-sizes total. */
   tier?: CapTier;
+  /** Which model and prompt wrote it ("gemma-4-e4b/v2"); omitted when code alone did. Lets the report sit beside the offline exam. */
+  writer?: string;
 }
 
 export const LEDGER_DAYS = 120;
 const PREFIX = 'lyra:msg:';
 const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-const fieldOf = (event: LedgerEvent) => [event.type, event.channel, event.metric, event.tier ?? 'all'].join('|');
+/** A model and prompt label, cut to a safe alphabet so it can never break a field or carry anything personal. */
+const writerLabel = (writer: string | undefined): string => (writer ?? '').toLowerCase().replace(/[^a-z0-9._/:-]/g, '').slice(0, 60) || 'code';
+const fieldOf = (event: LedgerEvent) => [event.type, event.channel, event.metric, event.tier ?? 'all', writerLabel(event.writer)].join('|');
 
 /** Count something. A ledger that cannot be written never stops a message: it returns false. */
 export async function record(event: LedgerEvent, count = 1, redis: RedisCommand = upstashRedis, nowMs: number = Date.now()): Promise<boolean> {
@@ -67,9 +71,9 @@ export async function totals(days = 7, redis: RedisCommand = upstashRedis, nowMs
 export function formatReport(counts: Totals, days: number): string {
   const rows = new Map<string, Record<string, number>>();
   for (const [field, value] of Object.entries(counts)) {
-    const [type, channel, metric, tier] = field.split('|');
-    if (!type || !channel || !metric || !tier) continue;
-    const key = `${type} by ${channel}${tier === 'all' ? '' : `, ${tier} followers`}`;
+    const [type, channel, metric, tier, writer] = field.split('|');
+    if (!type || !channel || !metric || !tier || !writer) continue;
+    const key = `${type} by ${channel}${tier === 'all' ? '' : `, ${tier} followers`}, written by ${writer}`;
     rows.set(key, { ...rows.get(key), [metric]: value });
   }
   if (rows.size === 0) return `Nothing recorded in the last ${days} days.`;

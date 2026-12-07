@@ -25,7 +25,16 @@ describe('the messaging ledger', () => {
     await recordRelevance(event, 0.5, redis, now);
     await recordRelevance(event, null, redis, now);
     const report = formatReport(await totals(7, redis, now), 7);
-    expect(report).toContain('briefing by telegram: accepted 5, relevance 50%');
+    expect(report).toContain('briefing by telegram, written by code: accepted 5, relevance 50%');
+  });
+
+  it('keeps what each writer got apart, and cleans the label', async () => {
+    const redis = fakeRedis();
+    await record({ type: 'briefing', channel: 'telegram', metric: 'rated_up', writer: 'Gemma-4|e4b/v2' }, 1, redis, now);
+    await record({ type: 'briefing', channel: 'telegram', metric: 'rated_down', writer: 'qwen3/v2' }, 1, redis, now);
+    const report = formatReport(await totals(1, redis, now), 1);
+    expect(report).toContain('written by gemma-4e4b/v2: rated up 1');
+    expect(report).toContain('written by qwen3/v2: rated down 1');
   });
 
   it('never stops a message when the store is down', async () => {
