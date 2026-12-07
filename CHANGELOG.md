@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.163.2] - 2026-12-07
+
+The first two steps of recommendations.
+
+### Changed
+
+- Code now decides which step a reader is on: facts, context, or a 'take a look' cue on a name they hold or watch.
+- Both steps are plain templates with sources - no opinion, forecast or action.
+- Nothing sends them yet, cues are off, and direct calls are not built.
+
 ## [0.163.1] - 2026-12-07
 
 A day change figure for the portfolio.
@@ -2633,7 +2643,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.1...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.2...HEAD
+[0.163.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.1...v0.163.2
 [0.163.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.0...v0.163.1
 [0.163.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.8...v0.163.0
 [0.162.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.7...v0.162.8
