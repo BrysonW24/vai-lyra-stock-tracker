@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.165.17',
+    date: '2026-12-07',
+    title: 'Quiet hours are read the way you set them',
+    highlights: [
+      'Switching quiet hours off now switches them off for alerts the scanner sends itself.',
+      'A start or end with minutes, like 10:30pm, is honoured to the minute.',
+    ],
+  },
+  {
     version: '0.165.16',
     date: '2026-12-07',
     title: 'The index comparison names its source and date',
