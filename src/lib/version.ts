@@ -29,6 +29,7 @@ export const RELEASES: Release[] = [
     highlights: [
       'The numbers on the example chart during setup are now readable on a phone.',
       'On and off switches are a little taller.',
+      'The answer buttons during setup are bigger and easier to tap.',
     ],
   },
   {

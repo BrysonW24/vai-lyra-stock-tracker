@@ -14,6 +14,7 @@ Readable chart labels and a taller switch on phones.
 
 - The numbers on the example chart during setup are now readable on a phone.
 - On and off switches are a little taller.
+- The answer buttons during setup are bigger and easier to tap.
 
 ## [0.156.0] - 2026-12-07
 
