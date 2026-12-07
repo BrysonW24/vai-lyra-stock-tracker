@@ -4,6 +4,7 @@ import { sendWebPush, type StoredPushSubscription } from '@/lib/push/server';
 import { buildIdempotencyKey, routeNotification, PERIODIC_REPORT_TYPES, SAFETY_CRITICAL_TYPES } from './router';
 import { renderNotificationText, renderNotificationPushBody } from './templates';
 import { buildTelegramTextForEvent } from './telegram-templates';
+import { actionKeyboard } from './telegram-actions';
 import { DEFAULT_NOTIFICATION_PREFERENCES, type ChannelType, type NotificationEvent, type NotificationPreferences, type NotificationType } from './types';
 import { sendTelegramMessage } from './telegram';
 import { sendWhatsAppMessage } from './whatsapp';
@@ -322,6 +323,12 @@ async function deliverPush(
   return { delivered: Array.from(new Set(delivered)), suppressed: Array.from(new Set(suppressed)), errors };
 }
 
+/** The absolute link for a button, when the app's own address is configured. */
+function openUrl(path: string | undefined): string | null {
+  const base = (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_BASE_URL || '').replace(/\/+$/, '');
+  return base && path?.startsWith('/') ? `${base}${path}` : null;
+}
+
 async function deliverChat(
   supabase: SupabaseLike,
   event: NotificationEvent,
@@ -367,7 +374,7 @@ async function deliverChat(
             destination.destination!,
             buildTelegramTextForEvent(taggedEvent, { voice: voiceOpts.voice, name: voiceOpts.name }),
             idempotencyKey,
-            { eventId: event.id, userId: event.userId, parseMode: 'HTML' },
+            { eventId: event.id, userId: event.userId, parseMode: 'HTML', ...(SCHEDULED_TYPES.includes(event.type) ? { replyMarkup: actionKeyboard(openUrl(taggedEvent.url)) } : {}) },
           )
         : channelType === 'slack'
           ? await sendSlackMessage(

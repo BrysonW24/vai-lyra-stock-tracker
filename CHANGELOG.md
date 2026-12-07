@@ -15,6 +15,15 @@ Quiet hours are read the way you set them.
 - Switching quiet hours off now switches them off for alerts the scanner sends itself.
 - A start or end with minutes, like 10:30pm, is honoured to the minute.
 
+## [0.176.9] - 2026-12-07
+
+The same buttons under every scheduled message.
+
+### Changed
+
+- Why?, Mute a name, Less like this and Open in Lyra now sit under every scheduled Telegram message, not only the circle reads.
+- Mute a name offers your own watchlist, and Less like this lets you switch off the daily summary or the weekly report.
+
 ## [0.164.9] - 2026-12-07
 
 Two notes that now say what is true.
@@ -2809,18 +2818,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.12...HEAD
-[0.176.12]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.9...v0.176.12
-[0.163.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.8...v0.163.9
-[0.163.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.7...v0.163.8
-[0.163.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.6...v0.163.7
-[0.163.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.5...v0.163.6
-[0.163.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.4...v0.163.5
-[0.163.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.3...v0.163.4
-[0.163.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.2...v0.163.3
-[0.163.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.1...v0.163.2
-[0.163.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.0...v0.163.1
-[0.163.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.8...v0.163.0
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.9...HEAD
+[0.176.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.8...v0.176.9
 [0.162.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.7...v0.162.8
 [0.162.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.6...v0.162.7
 [0.162.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.5...v0.162.6

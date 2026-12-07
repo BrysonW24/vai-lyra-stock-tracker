@@ -17,8 +17,12 @@ const contract = JSON.parse(readFileSync(new URL('../../../../contracts/feedback
 
 describe('telegram feedback buttons', () => {
   it('builds the first row exactly as the workers do (workers/stock_scanner/feedback.py)', () => {
-    expect(voteKeyboard(ID)).toEqual({
-      inline_keyboard: [[{ text: '👍 Useful', callback_data: `fb:${ID}:u` }, { text: '👎 Not for me', callback_data: `fb:${ID}:d` }]],
+    expect(voteKeyboard(ID, 'https://lyra.example/updates')).toEqual({
+      inline_keyboard: [
+        [{ text: '👍 Useful', callback_data: `fb:${ID}:u` }, { text: '👎 Not for me', callback_data: `fb:${ID}:d` }],
+        [{ text: 'Why?', callback_data: 'act:why' }, { text: 'Mute a name', callback_data: 'act:mute' }],
+        [{ text: 'Less like this', callback_data: `fb:${ID}:d` }, { text: 'Open in Lyra', url: 'https://lyra.example/updates' }],
+      ],
     });
     expect(FEEDBACK_PREFIX).toBe('fb');
     expect(TELEGRAM_ALLOWED_UPDATES).toEqual(['message', 'callback_query']);

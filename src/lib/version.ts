@@ -32,6 +32,15 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.176.9',
+    date: '2026-12-07',
+    title: 'The same buttons under every scheduled message',
+    highlights: [
+      'Why?, Mute a name, Less like this and Open in Lyra now sit under every scheduled Telegram message, not only the circle reads.',
+      'Mute a name offers your own watchlist, and Less like this lets you switch off the daily summary or the weekly report.',
+    ],
+  },
+  {
     version: '0.164.9',
     date: '2026-12-07',
     title: 'Two notes that now say what is true',
