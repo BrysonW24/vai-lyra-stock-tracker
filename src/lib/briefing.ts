@@ -97,6 +97,23 @@ export interface Briefing {
   costUsd: number | null;
   /** Items the worker's checks removed before anyone saw them. */
   removed: number;
+  /** Who served the writer: '' for the paid briefing (Claude), 'local' for Lyra's own machine, else a free hosted tier. */
+  provider: string;
+  /** The evening's fact from Lyra's own facts library, when the briefing carried one. */
+  funFact: FunFact | null;
+}
+
+export interface FunFact {
+  text: string;
+  source: string;
+  url: string;
+}
+
+export function funFactFromPayload(raw: unknown): FunFact | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const record = raw as Record<string, unknown>;
+  const fact = { text: text(record.text), source: text(record.source), url: text(record.url) };
+  return fact.text && fact.source && /^https:\/\//.test(fact.url) ? fact : null;
 }
 
 /** A row from public.stock_scanner_runs as the briefing page selects it. */
@@ -178,6 +195,8 @@ export function briefingFromRow(row: BriefingRunRow): Briefing | null {
     pagesOpened: count(payload.fetches),
     costUsd: typeof cost === 'number' && Number.isFinite(cost) ? cost : null,
     removed: count(payload.removed),
+    provider: text(payload.provider),
+    funFact: funFactFromPayload(payload.fun_fact),
   };
 }
 

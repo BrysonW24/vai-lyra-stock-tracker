@@ -1,33 +1,47 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { guardProse } from '@/lib/ai/guardrails/prose';
+import { checkBriefingItem, storedItem } from '@/lib/updates/briefing-check';
 import { SIGNATURE_HEADER, publishSecret, verifySignature } from '@/lib/updates/publish-auth';
-import { SESSION_RE, StoreUnavailableError, loadFacts, loadRead, saveRead, saveRehearsal, updatesAvailable, type PublishedRead } from '@/lib/updates/store';
+import {
+  SESSION_RE,
+  StoreUnavailableError,
+  loadBriefing,
+  loadFacts,
+  loadRead,
+  saveBriefing,
+  saveBriefingRehearsal,
+  saveRead,
+  saveRehearsal,
+  updatesAvailable,
+  type PublishedRead,
+  type StoredBriefing,
+} from '@/lib/updates/store';
 
 export const dynamic = 'force-dynamic';
 
 /**
- * Publish a market read. Called by Lyra's writer (workers/stock_scanner/free_daily_read.py on a
- * GitHub runner), never by a browser.
+ * Publish an update. Called by Lyra's writers on a GitHub runner (workers/stock_scanner/
+ * free_daily_read.py for the market read, free_evening_briefing.py for the evening briefing), never
+ * by a browser.
  *
- * The writer is trusted to compose, not to decide what is true, so the app checks four things
- * before anything is stored:
+ * The writer is trusted to compose, not to decide what is true, so the app checks before anything
+ * is stored:
  *   1. THE REQUEST IS THE WRITER'S. Signed with UPDATES_PUBLISH_SECRET over a timestamp and the
  *      exact body (src/lib/updates/publish-auth.ts); a stale or altered request is refused.
- *   2. IT WAS WRITTEN FROM THE FACTS THE APP SERVED. The body quotes the hash of the session's
- *      facts; a hash the app does not hold for that session is refused.
- *   3. THE PROSE PASSES THE APP'S OWN GUARD. The same guardProse that checks chat runs on the
- *      model-written read against the fact sheet it was written from: no figure outside it, no
- *      advice, no forecast. Prose that fails is DROPPED, never edited - the figures still publish,
- *      and the read says why it has no commentary.
- *   4. ONE READ PER SESSION. A second publish for a session that has its read changes nothing
- *      unless it says `replace`.
+ *   2. IT WAS WRITTEN FROM WHAT THE APP CAN VOUCH FOR. A market read quotes the hash of the facts
+ *      the app itself served; a briefing item carries the window of page text the model was shown.
+ *   3. THE WORDS PASS THE APP'S OWN GUARD. The read's prose runs through the same guardProse that
+ *      checks chat, against the fact sheet; each briefing item runs through checkBriefingItem
+ *      against its page window. What fails is DROPPED, never edited - the read's figures still
+ *      publish, the briefing's other items still publish.
+ *   4. ONE PER SESSION OR DATE. A second publish changes nothing unless it says `replace`.
  *
  * A `rehearsal` is checked exactly the same way and stored where no reader looks.
  */
-const MAX_BODY_BYTES = 64_000;
+const MAX_BODY_BYTES = 240_000;
 
-const Body = z.object({
+const MarketRead = z.object({
   kind: z.literal('market_read'),
   session: z.string().regex(SESSION_RE),
   factsHash: z.string().regex(/^[0-9a-f]{64}$/),
@@ -43,6 +57,43 @@ const Body = z.object({
   rehearsal: z.boolean().optional(),
   replace: z.boolean().optional(),
 });
+
+const Source = z.object({ label: z.string().min(1).max(120), url: z.string().url().max(2_000) });
+
+const BriefingItem = z.object({
+  headline: z.string().min(1).max(200),
+  lead: z.string().max(400).default(''),
+  theme: z.string().max(40).default('other'),
+  desk: z.string().max(20).default('news'),
+  listed: z.boolean().default(false),
+  exchange: z.string().max(20).default(''),
+  ticker: z.string().max(12).default(''),
+  what_happened: z.string().min(1).max(1_500),
+  why_it_matters: z.string().min(1).max(1_500),
+  risks: z.string().min(1).max(1_500),
+  not_disclosed: z.string().max(800).default(''),
+  sources: z.array(Source).min(1).max(3),
+  lyra_symbols: z.array(z.string().max(12)).max(12).default([]),
+  catch_up: z.boolean().default(false),
+  /** The page window the model was shown - checked against, never stored. */
+  grounding: z.string().min(1).max(12_000),
+});
+
+const Briefing = z.object({
+  kind: z.literal('briefing'),
+  date: z.string().regex(SESSION_RE),
+  items: z.array(BriefingItem).max(12),
+  writer: z.object({ provider: z.string().min(1).max(40), model: z.string().min(1).max(120) }).nullable(),
+  removed: z.number().int().min(0).max(10_000).default(0),
+  pagesOpened: z.number().int().min(0).max(10_000).default(0),
+  candidates: z.number().int().min(0).max(100_000).default(0),
+  feeds: z.number().int().min(0).max(1_000).default(0),
+  funFact: z.object({ id: z.string().max(80), text: z.string().min(1).max(700), source: z.string().min(1).max(160), url: z.string().url().max(2_000) }).nullable().optional(),
+  rehearsal: z.boolean().optional(),
+  replace: z.boolean().optional(),
+});
+
+const Body = z.discriminatedUnion('kind', [MarketRead, Briefing]);
 
 const refuse = (reason: string, status: number) => NextResponse.json({ ok: false, reason }, { status });
 
@@ -63,40 +114,96 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const facts = await loadFacts(parsed.session);
-    if (!facts || facts.hash !== parsed.factsHash) return refuse('facts_mismatch', 409);
-
-    const rehearsal = parsed.rehearsal === true;
-    if (!rehearsal && !parsed.replace && (await loadRead(parsed.session))) {
-      return NextResponse.json({ ok: true, session: parsed.session, already: true });
-    }
-
-    // The app's own check. A read the guard would have to edit is not published as prose at all.
-    let prose = parsed.prose?.trim() || null;
-    let proseNote = prose ? null : (parsed.proseNote?.trim() || 'No model could write the read for this session, so only the figures are shown.');
-    if (prose) {
-      const guarded = guardProse(prose, [parsed.sheet]);
-      if (!guarded.ok || guarded.strippedFigures.length > 0 || guarded.removedPredictions.length > 0) {
-        prose = null;
-        proseNote = "The written read did not pass Lyra's checks, so only the figures are shown.";
-      }
-    }
-
-    const read: PublishedRead = {
-      kind: 'market_read',
-      session: parsed.session,
-      factsHash: parsed.factsHash,
-      publishedAt: new Date().toISOString(),
-      figures: parsed.figures,
-      prose,
-      proseNote,
-      writer: prose ? parsed.writer : null,
-    };
-    if (rehearsal) await saveRehearsal(read);
-    else await saveRead(read);
-    return NextResponse.json({ ok: true, session: read.session, prose: prose !== null, rehearsal });
+    return parsed.kind === 'market_read' ? await publishRead(parsed) : await publishBriefing(parsed);
   } catch (error) {
     if (error instanceof StoreUnavailableError) return refuse('not_configured', 503);
     return refuse('error', 500);
   }
+}
+
+async function publishRead(parsed: z.infer<typeof MarketRead>) {
+  const facts = await loadFacts(parsed.session);
+  if (!facts || facts.hash !== parsed.factsHash) return refuse('facts_mismatch', 409);
+
+  const rehearsal = parsed.rehearsal === true;
+  if (!rehearsal && !parsed.replace && (await loadRead(parsed.session))) {
+    return NextResponse.json({ ok: true, session: parsed.session, already: true });
+  }
+
+  // The app's own check. A read the guard would have to edit is not published as prose at all.
+  let prose = parsed.prose?.trim() || null;
+  let proseNote = prose ? null : (parsed.proseNote?.trim() || 'No model could write the read for this session, so only the figures are shown.');
+  if (prose) {
+    const guarded = guardProse(prose, [parsed.sheet]);
+    if (!guarded.ok || guarded.strippedFigures.length > 0 || guarded.removedPredictions.length > 0) {
+      prose = null;
+      proseNote = "The written read did not pass Lyra's checks, so only the figures are shown.";
+    }
+  }
+
+  const read: PublishedRead = {
+    kind: 'market_read',
+    session: parsed.session,
+    factsHash: parsed.factsHash,
+    publishedAt: new Date().toISOString(),
+    figures: parsed.figures,
+    prose,
+    proseNote,
+    writer: prose ? parsed.writer : null,
+  };
+  if (rehearsal) await saveRehearsal(read);
+  else await saveRead(read);
+  return NextResponse.json({ ok: true, session: read.session, prose: prose !== null, rehearsal });
+}
+
+async function publishBriefing(parsed: z.infer<typeof Briefing>) {
+  const rehearsal = parsed.rehearsal === true;
+  if (!rehearsal && !parsed.replace && (await loadBriefing(parsed.date))) {
+    return NextResponse.json({ ok: true, date: parsed.date, already: true });
+  }
+
+  // Every item through the app's own check; the ones that fail are dropped, and counted.
+  const kept: Record<string, unknown>[] = [];
+  const droppedFor: Record<string, number> = {};
+  for (const item of parsed.items) {
+    const check = checkBriefingItem(item);
+    if (check.ok) {
+      kept.push(storedItem(item));
+      continue;
+    }
+    for (const reason of check.reasons) droppedFor[reason] = (droppedFor[reason] ?? 0) + 1;
+  }
+  const dropped = parsed.items.length - kept.length;
+
+  // An evening with nothing that passed is not a briefing: nothing is stored, so a later run may
+  // still publish one for the date.
+  if (kept.length === 0) {
+    return NextResponse.json({ ok: true, date: parsed.date, items: 0, dropped, droppedFor, stored: false, rehearsal });
+  }
+
+  const publishedAt = new Date().toISOString();
+  const briefing: StoredBriefing = {
+    kind: 'briefing',
+    date: parsed.date,
+    publishedAt,
+    payload: {
+      date: parsed.date,
+      items: kept,
+      desk_notes: {},
+      model: parsed.writer?.model ?? '',
+      provider: parsed.writer?.provider ?? '',
+      effort: '',
+      searches: 0,
+      fetches: parsed.pagesOpened,
+      candidates: parsed.candidates,
+      feeds: parsed.feeds,
+      cost_usd: 0,
+      removed: parsed.removed + dropped,
+      fun_fact: parsed.funFact ? { text: parsed.funFact.text, source: parsed.funFact.source, url: parsed.funFact.url } : null,
+      generated_at: publishedAt,
+    },
+  };
+  if (rehearsal) await saveBriefingRehearsal(briefing);
+  else await saveBriefing(briefing);
+  return NextResponse.json({ ok: true, date: parsed.date, items: kept.length, dropped, droppedFor, stored: true, rehearsal });
 }

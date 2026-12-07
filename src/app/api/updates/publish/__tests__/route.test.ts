@@ -7,14 +7,17 @@
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import vector from '../../../../../../contracts/updates/signature-vector.json';
+import { briefingFromRow } from '@/lib/briefing';
 import { SIGNATURE_HEADER, signatureHeader } from '@/lib/updates/publish-auth';
-import type { PublishedRead } from '@/lib/updates/store';
+import type { PublishedRead, StoredBriefing } from '@/lib/updates/store';
 
 const store = vi.hoisted(() => ({
   available: true,
   facts: new Map<string, { session: string; hash: string }>(),
   reads: new Map<string, PublishedRead>(),
   rehearsals: new Map<string, PublishedRead>(),
+  briefings: new Map<string, StoredBriefing>(),
+  briefingRehearsals: new Map<string, StoredBriefing>(),
 }));
 
 vi.mock('@/lib/updates/store', async () => {
@@ -32,6 +35,16 @@ vi.mock('@/lib/updates/store', async () => {
     },
     saveRehearsal: async (read: PublishedRead) => {
       store.rehearsals.set(read.session, read);
+    },
+    loadBriefing: async (date: string) => {
+      if (!store.available) throw new actual.StoreUnavailableError();
+      return store.briefings.get(date) ?? null;
+    },
+    saveBriefing: async (briefing: StoredBriefing) => {
+      store.briefings.set(briefing.date, briefing);
+    },
+    saveBriefingRehearsal: async (briefing: StoredBriefing) => {
+      store.briefingRehearsals.set(briefing.date, briefing);
     },
   };
 });
@@ -81,6 +94,8 @@ describe('POST /api/updates/publish', () => {
     store.facts.clear();
     store.reads.clear();
     store.rehearsals.clear();
+    store.briefings.clear();
+    store.briefingRehearsals.clear();
     store.facts.set(SESSION, { session: SESSION, hash: HASH });
   });
   afterEach(() => vi.unstubAllEnvs());
@@ -236,8 +251,124 @@ describe('POST /api/updates/publish', () => {
     });
 
     it('refuses a body too large to be a read', async () => {
-      const result = await answer(await post(body({ sheet: 'x'.repeat(29_000), prose: 'y'.repeat(3_900), figures: Array.from({ length: 12 }, () => ({ title: 't', lines: Array.from({ length: 24 }, () => 'z'.repeat(399)) })) })));
+      // The cap is sized for a briefing (each item carries the page text its model read); a read is far smaller.
+      const result = await answer(await post(body({ sheet: 'x'.repeat(250_000) })));
       expect(result).toMatchObject({ status: 413, reason: 'payload_too_large' });
+    });
+  });
+
+  describe('a briefing', () => {
+    const PAGE = [
+      'Lumen Foundry raises $1.2 billion for photonic AI chips',
+      '',
+      'Lumen Foundry said on Tuesday it had raised $1.2 billion in a Series D round that values it at $9.8 billion.',
+      'Its partner Nvidia (NASDAQ: NVDA) said it would buy chips from the second line.',
+    ].join('\n');
+    const DATE = '2026-11-19';
+
+    function briefingItem(overrides: Record<string, unknown> = {}) {
+      return {
+        headline: 'Lumen Foundry',
+        lead: 'Lumen Foundry raises $1.2 billion for photonic AI chips.',
+        theme: 'semiconductors',
+        desk: 'venture',
+        listed: false,
+        exchange: '',
+        ticker: '',
+        what_happened: 'Lumen Foundry raised $1.2 billion in a Series D at a $9.8 billion valuation.',
+        why_it_matters: 'Nvidia said it would buy chips from the second line.',
+        risks: 'Its power claims rest on its own tests.',
+        not_disclosed: 'Revenue and losses.',
+        sources: [{ label: 'Lumen Foundry press release', url: 'https://lumen.example/news/series-d' }],
+        lyra_symbols: ['NVDA'],
+        catch_up: false,
+        grounding: PAGE,
+        ...overrides,
+      };
+    }
+
+    function briefing(overrides: Record<string, unknown> = {}) {
+      return JSON.stringify({
+        kind: 'briefing',
+        date: DATE,
+        items: [briefingItem()],
+        writer: { provider: 'local', model: 'gemma-4-e4b-qat' },
+        removed: 2,
+        pagesOpened: 9,
+        candidates: 14,
+        feeds: 34,
+        funFact: { id: 'f-1', text: 'The first stock exchange opened in Amsterdam in 1602.', source: 'Example', url: 'https://facts.example/1602' },
+        ...overrides,
+      });
+    }
+
+    it('stores the items that pass, without their page text, in the shape the briefing page reads', async () => {
+      const result = await answer(await post(briefing()));
+      expect(result).toMatchObject({ status: 200, ok: true, date: DATE, items: 1, dropped: 0, stored: true, rehearsal: false });
+      const stored = store.briefings.get(DATE)!;
+      expect(JSON.stringify(stored)).not.toContain('grounding');
+      expect(stored.payload).toMatchObject({ date: DATE, model: 'gemma-4-e4b-qat', provider: 'local', fetches: 9, removed: 2, cost_usd: 0 });
+      const shown = briefingFromRow({ payload: stored.payload, finished_at: stored.publishedAt });
+      expect(shown).toMatchObject({ date: DATE, provider: 'local', model: 'gemma-4-e4b-qat', pagesOpened: 9, removed: 2 });
+      expect(shown!.items[0]).toMatchObject({ headline: 'Lumen Foundry', lyraSymbols: ['NVDA'] });
+      expect(shown!.funFact).toEqual({ text: 'The first stock exchange opened in Amsterdam in 1602.', source: 'Example', url: 'https://facts.example/1602' });
+    });
+
+    it("drops each item that fails the app's own check, keeps the rest, and says why", async () => {
+      const items = [
+        briefingItem(),
+        briefingItem({ headline: 'Invented figure', what_happened: 'Lumen Foundry raised $1.5 billion.' }),
+        briefingItem({ headline: 'Advice', risks: 'You should buy NVDA before the second line ships.' }),
+        briefingItem({ headline: 'Price call', why_it_matters: 'The stock is likely to rally on the news.' }),
+        briefingItem({ headline: 'Wrong ticker', listed: true, ticker: 'AMD', exchange: 'NASDAQ' }),
+      ];
+      const result = await answer(await post(briefing({ items })));
+      expect(result).toMatchObject({ status: 200, items: 1, dropped: 4, stored: true });
+      expect(result.droppedFor).toEqual({ 'figure not in source': 1, advice: 1, 'price call': 1, 'ticker not in source': 1 });
+      const stored = store.briefings.get(DATE)!;
+      expect((stored.payload.items as Array<{ headline: string }>).map((item) => item.headline)).toEqual(['Lumen Foundry']);
+      expect(stored.payload.removed).toBe(6); // the worker's 2 and the app's 4
+    });
+
+    it('stores nothing when no item passes, so a later run can still publish the evening', async () => {
+      const result = await answer(await post(briefing({ items: [briefingItem({ lead: 'Buy NVDA now.' })] })));
+      expect(result).toMatchObject({ status: 200, ok: true, items: 0, dropped: 1, stored: false });
+      expect(store.briefings.size).toBe(0);
+      expect((await answer(await post(briefing({ items: [] })))).stored).toBe(false);
+    });
+
+    it('is one per evening unless told to replace it, and a rehearsal is stored where no reader looks', async () => {
+      await post(briefing());
+      const first = store.briefings.get(DATE)!;
+      expect(await answer(await post(briefing({ items: [briefingItem({ headline: 'Second' })] })))).toMatchObject({ status: 200, already: true });
+      expect(store.briefings.get(DATE)).toBe(first);
+      await post(briefing({ items: [briefingItem({ headline: 'Second' })], replace: true }));
+      expect((store.briefings.get(DATE)!.payload.items as Array<{ headline: string }>)[0]!.headline).toBe('Second');
+
+      store.briefings.clear();
+      const rehearsed = await answer(await post(briefing({ rehearsal: true })));
+      expect(rehearsed).toMatchObject({ status: 200, rehearsal: true, stored: true });
+      expect(store.briefings.size).toBe(0);
+      expect(store.briefingRehearsals.get(DATE)).toBeDefined();
+    });
+
+    it('is signed like every publish', async () => {
+      expect(await answer(await post(briefing(), { header: null }))).toMatchObject({ status: 401, reason: 'signature_missing' });
+      expect(store.briefings.size).toBe(0);
+    });
+
+    it('refuses a body that is not a briefing', async () => {
+      for (const bad of [
+        briefing({ date: '19 Nov' }),
+        briefing({ items: Array.from({ length: 13 }, () => briefingItem()) }),
+        briefing({ items: [briefingItem({ sources: [] })] }),
+        briefing({ items: [briefingItem({ grounding: '' })] }),
+        briefing({ items: [briefingItem({ what_happened: '' })] }),
+        briefing({ writer: { provider: 'local' } }),
+      ]) {
+        expect(await answer(await post(bad))).toMatchObject({ status: 400, reason: 'bad_request' });
+      }
+      expect(store.briefings.size).toBe(0);
     });
   });
 });

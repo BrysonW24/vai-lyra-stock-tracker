@@ -4,11 +4,23 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
 import { BRIEFING_THEME_STYLE, briefingDayLabel, briefingSections, type Briefing, type BriefingItem } from '@/lib/briefing';
+import type { BriefingBook } from '@/lib/updates/book';
+import { personalise } from '@/lib/updates/personalise';
+import { modelHost, modelName } from '@/lib/updates/view';
 import { pageTitleClass, panelClass, panelSoftClass, tagPillClass } from '@/lib/ui';
+import { useDeviceSymbols } from '@/components/briefing/useDeviceSymbols';
 
 interface BriefingViewProps {
   briefings: Briefing[];
   source: 'live' | 'none';
+  book?: BriefingBook;
+}
+
+/** The symbols to order by for this reader. Empty when there is no book. */
+export function useBookSymbols(book: BriefingBook = { mode: 'none' }): string[] {
+  const device = useDeviceSymbols(book.mode === 'device');
+  if (book.mode === 'account') return book.symbols;
+  return book.mode === 'device' ? device : [];
 }
 
 const MODEL_NAMES: Record<string, string> = {
@@ -78,19 +90,52 @@ function ItemCard({ item }: { item: BriefingItem }) {
   );
 }
 
-function BriefingBody({ briefing }: { briefing: Briefing }) {
+/** Who wrote a briefing and from what, in a reader's words. */
+function provenance(briefing: Briefing): string {
+  const count = `${briefing.items.length} item${briefing.items.length === 1 ? '' : 's'}, each checked against the source it was taken from`;
+  const removed = briefing.removed > 0 ? ` (${briefing.removed} removed by those checks)` : '';
+  if (briefing.provider) {
+    // The free briefing: an open model wrote each item from one page Lyra's own job opened.
+    const writer = briefing.model ? ` Written by ${modelName(briefing.model)}, ${modelHost(briefing.provider)}` : ' Written by an open-source model';
+    const pages = briefing.pagesOpened > 0 ? `, from ${briefing.pagesOpened} page${briefing.pagesOpened === 1 ? '' : 's'} Lyra opened itself` : '';
+    return `${count}${removed}.${writer}${pages}.`;
+  }
   const model = MODEL_NAMES[briefing.model] ?? briefing.model;
+  const research = model ? ` Researched by ${model}${briefing.searches > 0 ? ` with ${briefing.searches} searches and ${briefing.pagesOpened} pages opened` : ''}.` : '';
+  return `${count}${removed}.${research}`;
+}
+
+/**
+ * One evening's briefing. With a book, the items that touch it come first under "Your book" - the
+ * same order the reader's Telegram or email copy uses (src/lib/updates/personalise.ts mirrors the
+ * worker's) - and the rest follow in their sections.
+ */
+export function BriefingBody({ briefing, symbols = [] }: { briefing: Briefing; symbols?: string[] }) {
+  const book = symbols.length > 0 ? personalise(briefing.items, { holdings: symbols, topics: [] }) : null;
+  const mine = book?.holdingsItems ?? [];
+  const rest = mine.length > 0 ? { ...briefing, items: briefing.items.filter((item) => !mine.includes(item)) } : briefing;
+  // A desk whose only items moved up to "Your book" says so, rather than "nothing new tonight".
+  const sections = briefingSections(rest).map((section) =>
+    section.kind === 'desk' && section.items.length === 0 && mine.some((item) => item.desk === section.id) ? { ...section, note: 'Covered under Your book above.' } : section,
+  );
   return (
     <div className="space-y-2">
-      <p className="text-xs text-ink-muted">
-        {briefing.items.length} item{briefing.items.length === 1 ? '' : 's'}, each checked against the source it was taken from
-        {briefing.removed > 0 ? ` (${briefing.removed} removed by those checks)` : ''}.
-        {model ? ` Researched by ${model}` : ''}
-        {briefing.searches > 0 ? ` with ${briefing.searches} searches and ${briefing.pagesOpened} pages opened` : ''}.
-      </p>
+      <p className="text-xs text-ink-muted">{provenance(briefing)}</p>
+      {book && <p className="text-xs text-ink-soft">{book.note}</p>}
+      {mine.length > 0 && (
+        <section className="space-y-2">
+          <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-ink-soft">
+            <span aria-hidden="true">📌</span>
+            Your book
+          </h3>
+          {mine.map((item) => (
+            <ItemCard key={`${briefing.date}:mine:${item.headline}`} item={item} />
+          ))}
+        </section>
+      )}
       {/* A section per theme with items, in the briefing's order, then every standing desk - its
           items or its one-line note - the same grouping every subscriber's copy uses. */}
-      {briefingSections(briefing).map((section) => (
+      {sections.map((section) => (
         <section key={`${briefing.date}:${section.kind}:${section.id}`} className="space-y-2">
           <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-ink-soft">
             <span aria-hidden="true">{section.emoji}</span>
@@ -108,6 +153,19 @@ function BriefingBody({ briefing }: { briefing: Briefing }) {
           {section.items.length === 0 && <p className={`${panelSoftClass} p-3 text-xs text-ink-muted`}>{section.note}</p>}
         </section>
       ))}
+      {/* The evening's fact, from Lyra's own facts library - each entry carries the page it was
+          checked against (content/finance-facts.jsonl). */}
+      {briefing.funFact && (
+        <p className={`${panelSoftClass} p-3 text-xs text-ink-muted`}>
+          <span aria-hidden="true">💡 </span>
+          <span className="font-semibold text-ink-soft">Fun fact: </span>
+          {briefing.funFact.text}{' '}
+          <a href={briefing.funFact.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent underline-offset-2 hover:underline">
+            {briefing.funFact.source}
+            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+          </a>
+        </p>
+      )}
     </div>
   );
 }
@@ -115,8 +173,9 @@ function BriefingBody({ briefing }: { briefing: Briefing }) {
 /**
  * BriefingView - tonight's briefing in full, earlier evenings folded behind their dates.
  */
-export function BriefingView({ briefings, source }: BriefingViewProps) {
+export function BriefingView({ briefings, source, book }: BriefingViewProps) {
   const [openDate, setOpenDate] = useState<string | null>(null);
+  const symbols = useBookSymbols(book);
   const [latest, ...earlier] = briefings;
 
   return (
@@ -125,7 +184,7 @@ export function BriefingView({ briefings, source }: BriefingViewProps) {
         <h1 className={pageTitleClass}>AI Briefing</h1>
         <p className="text-xs text-ink-muted">
           What moved in AI for investors - model releases, AI-related deals and listings, infrastructure, emerging companies -
-          researched from the web each evening and checked against the original sources. Research, not advice.
+          gathered from the web each evening and checked against the original sources. Research, not advice.
         </p>
         <p className="text-xs text-ink-muted">
           Anyone can get it on Telegram or by email without an account - share{' '}
@@ -144,7 +203,7 @@ export function BriefingView({ briefings, source }: BriefingViewProps) {
         <>
           <div className="space-y-2">
             <h2 className="text-sm font-semibold text-ink">{briefingDayLabel(latest.date)}</h2>
-            <BriefingBody briefing={latest} />
+            <BriefingBody briefing={latest} symbols={symbols} />
           </div>
 
           {earlier.length > 0 && (
@@ -167,7 +226,7 @@ export function BriefingView({ briefings, source }: BriefingViewProps) {
                     </button>
                     {open && (
                       <div className="pt-2">
-                        <BriefingBody briefing={briefing} />
+                        <BriefingBody briefing={briefing} symbols={symbols} />
                       </div>
                     )}
                   </div>

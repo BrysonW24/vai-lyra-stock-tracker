@@ -111,3 +111,52 @@ export async function loadLatestRead(): Promise<PublishedRead | null> {
   const session = await command(['GET', `${PREFIX}latest-read`]);
   return typeof session === 'string' && SESSION_RE.test(session) ? loadRead(session) : null;
 }
+
+// --- The evening briefing ------------------------------------------------------------------------
+//
+//   briefing:<date>            the published briefing for a reader-local date       kept 400 days
+//   briefing-dates             the dates that have one, newest first (JSON array)
+//   latest-briefing            the date of the newest published briefing
+//   rehearsal:briefing:<date>  what a rehearsal run would have published            kept 2 days
+//
+// The payload is stored in the shape `briefingFromRow` (src/lib/briefing.ts) already reads - the
+// shape the paid briefing's database rows carry - so the /briefing page shows both the same way.
+
+const BRIEFING_TTL = 400 * DAY;
+const BRIEFING_INDEX_MAX = 90;
+
+export interface StoredBriefing {
+  kind: 'briefing';
+  /** The reader-local date the briefing is for (YYYY-MM-DD). */
+  date: string;
+  publishedAt: string;
+  /** The row payload: date, items (snake_case, as the worker writes them), desk_notes, model, fun_fact ... */
+  payload: Record<string, unknown>;
+}
+
+export const loadBriefing = (date: string) => getJson<StoredBriefing>(`briefing:${date}`);
+
+/** The dates that have a published briefing, newest first. */
+export async function listBriefingDates(): Promise<string[]> {
+  const dates = await getJson<unknown>('briefing-dates');
+  return Array.isArray(dates) ? dates.filter((date): date is string => typeof date === 'string' && SESSION_RE.test(date)) : [];
+}
+
+/** Publish a briefing: store it, index its date, and point "latest" at it unless a newer one is there. */
+export async function saveBriefing(briefing: StoredBriefing): Promise<void> {
+  await setJson(`briefing:${briefing.date}`, briefing, BRIEFING_TTL);
+  const dates = await listBriefingDates();
+  const index = [briefing.date, ...dates.filter((date) => date !== briefing.date)].sort((a, b) => (a < b ? 1 : -1)).slice(0, BRIEFING_INDEX_MAX);
+  await command(['SET', `${PREFIX}briefing-dates`, JSON.stringify(index)]);
+  const latest = await command(['GET', `${PREFIX}latest-briefing`]);
+  if (typeof latest !== 'string' || latest < briefing.date) await command(['SET', `${PREFIX}latest-briefing`, briefing.date]);
+}
+
+export const saveBriefingRehearsal = (briefing: StoredBriefing) => setJson(`rehearsal:briefing:${briefing.date}`, briefing, REHEARSAL_TTL);
+
+/** The newest `limit` published briefings, newest first. */
+export async function loadRecentBriefings(limit = 7): Promise<StoredBriefing[]> {
+  const dates = (await listBriefingDates()).slice(0, limit);
+  const loaded = await Promise.all(dates.map((date) => loadBriefing(date)));
+  return loaded.filter((briefing): briefing is StoredBriefing => briefing !== null);
+}

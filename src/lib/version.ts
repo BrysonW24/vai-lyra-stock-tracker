@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.145.0',
+    date: '2026-12-07',
+    title: 'A free evening briefing: news pages Lyra opens itself, written by an open model, your names first',
+    highlights: [
+      'The evening briefing now has a free version that needs no database and no paid key. A scheduled job reads the open news feeds Lyra follows, opens each chosen page itself, and an open-source model writes one short item from what is on that page, with the link.',
+      'Every item is checked twice before you see it: each figure must be on the page it came from, with no advice and no price calls. An item that fails is left out, never edited.',
+      'It appears on Updates and AI Briefing. Items about names you hold or watch come first, ordered in your browser when you have no account - your holdings are not sent anywhere for this.',
+      'It is shown in the app only. Sending it to Telegram and email subscribers comes in a later release.',
+    ],
+  },
+  {
     version: '0.144.0',
     date: '2026-11-19',
     title: 'Lyra on Telegram for a few invited friends: ask anything privately, a world read twice a day, feedback straight to the owners',
