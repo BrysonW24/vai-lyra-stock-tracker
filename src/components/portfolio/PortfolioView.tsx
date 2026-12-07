@@ -1,5 +1,6 @@
 'use client';
 
+import { finiteSum, totalsByCurrency, type CurrencyTotal } from '@/lib/portfolio-totals';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -107,25 +108,24 @@ export function PortfolioView({ data }: { data: DashboardData }) {
     }
   }
 
-  // Unscanned Solo rows carry NaN market fields (no price exists) - exclude them from
-  // the totals rather than letting one unpriced symbol NaN-poison the headline tiles.
-  const totalValue = holdings.reduce((sum, h) => sum + (Number.isFinite(h.marketValue) ? h.marketValue : 0), 0);
-  const totalPnl = holdings.reduce((sum, h) => sum + (Number.isFinite(h.unrealisedPnl) ? h.unrealisedPnl : 0), 0);
-  // Fee-inclusive, matching the worker overlay and the Solo builder (2026-08-14 audit).
-  const costBasis = holdings.reduce((sum, h) => sum + h.averagePrice * h.quantity + (h.brokerageFee ?? 0), 0);
+  // Unpriced rows are left out of the totals, and currencies are shown side by side.
+  const totals = totalsByCurrency(holdings);
+  const money = (pick: (t: CurrencyTotal) => number) =>
+    totals.length === 0 ? formatCurrency(0) : totals.map((t) => formatCurrency(pick(t), t.currency)).join(' + ');
+  const totalPnl = finiteSum(totals.map((t) => t.pnl));
   const dailyRisk = holdings.filter((h) => ['elevated_risk', 'invalidated', 'overextended'].includes(h.riskState)).length;
   const strongInHoldings = holdings.filter((h) => h.signalStatus === 'strong_setup').length;
 
   // Layout: 2 headline boxes on top, then two rows of 3 - all labels a user understands.
   const topStats: Array<[string, string, string]> = [
-    ['Total value', formatCurrency(totalValue), 'text-ink'],
-    ['Unrealised P/L', formatCurrency(totalPnl), totalPnl >= 0 ? 'text-positive' : 'text-negative'],
+    ['Total value', money((t) => t.value), 'text-ink'],
+    ['Unrealised P/L', money((t) => t.pnl), totalPnl >= 0 ? 'text-positive' : 'text-negative'],
   ];
   const gridStats: Array<[string, string, string]> = [
     ['Holdings', formatNumber(holdings.length, 0), 'text-ink'],
     ['Strong', formatNumber(strongInHoldings, 0), 'text-positive'],
     ['Risky', formatNumber(dailyRisk, 0), dailyRisk > 0 ? 'text-negative' : 'text-ink-3'],
-    ['Cost basis', formatCurrency(costBasis), 'text-ink-2'],
+    ['Cost basis', money((t) => t.cost), 'text-ink-2'],
     ['Last trade', lastTrade, 'text-ink-2'],
     // Labelled by what it IS: the scan timeframe constant. The old 'Last scan' label
     // read as permanent freshness even with a dead scanner (2026-08-14 audit).
@@ -161,7 +161,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                 middleware overlay outputs (2026-08-14 audit). */}
             <p className="mt-1 font-mono text-xs text-ink-3">
               {data.mode === 'supabase'
-                ? 'Values, risk states, and action states are middleware overlay outputs.'
+                ? 'Values, risk and next step are worked out by the Lyra engine, not on this screen.'
                 : 'Values, risk states, and action states are computed on this device from the latest market snapshot, using the same engine rules.'}
             </p>
           </div>
@@ -174,7 +174,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
 
           {holdings.length === 0 ? (
             <p className="px-3 py-6 text-center font-mono text-xs text-ink-3">
-              No holdings yet. Add one on the right to populate your book.
+              No holdings yet. Use Add holding to start your book.
             </p>
           ) : (
             <>
@@ -208,11 +208,11 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                           </Link>
                         </td>
                         <td className="px-3 py-2">{formatQuantity(holding.quantity)}</td>
-                        <td className="px-3 py-2">{formatCurrency(holding.averagePrice)}</td>
-                        <td className="px-3 py-2">{formatCurrency(holding.currentPrice)}</td>
-                        <td className="px-3 py-2">{formatCurrency(holding.marketValue)}</td>
+                        <td className="px-3 py-2">{formatCurrency(holding.averagePrice, holding.currency)}</td>
+                        <td className="px-3 py-2">{formatCurrency(holding.currentPrice, holding.currency)}</td>
+                        <td className="px-3 py-2">{formatCurrency(holding.marketValue, holding.currency)}</td>
                         <td className={`px-3 py-2 ${toneClass(holding.unrealisedPnl)}`}>
-                          {formatCurrency(holding.unrealisedPnl)} / {formatPercent(holding.unrealisedPnlPercent)}
+                          {formatCurrency(holding.unrealisedPnl, holding.currency)} / {formatPercent(holding.unrealisedPnlPercent)}
                         </td>
                         <td className="px-3 py-2">{formatPercent(holding.portfolioWeight)}</td>
                         <td className="px-3 py-2">
@@ -234,7 +234,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                             those rows say "not scanned" instead (2026-08-11 audit). */}
                         {holding.scanned === false ? (
                           <>
-                            <td className="px-3 py-2 text-ink-dim">- <span className="text-[10px]">not scanned</span></td>
+                            <td className="px-3 py-2 text-ink-dim">- <span className="text-[10px]">not scanned, price only</span></td>
                             <td className="px-3 py-2 text-ink-dim">-</td>
                           </>
                         ) : (
@@ -250,7 +250,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                         )}
                         <td className="px-3 py-2">{holding.macdState}</td>
                         <td className="px-3 py-2">{holding.riskState.replaceAll('_', ' ')}</td>
-                        <td className="px-3 py-2 text-accent">{holding.actionState.replaceAll('_', ' ')}</td>
+                        <td className="px-3 py-2 text-accent">{holding.scanned === false ? '-' : holding.actionState.replaceAll('_', ' ')}</td>
                         <td className="px-2 py-2 text-right">
                           <button
                             type="button"
@@ -278,12 +278,12 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                           <TickerLogo symbol={holding.symbol} size={20} />
                           <div className="min-w-0">
                             <p className="font-mono text-sm font-semibold">{holding.symbol}</p>
-                            <p className="truncate font-mono text-[10px] text-ink-3">{formatCurrency(holding.marketValue)} | {formatPercent(holding.portfolioWeight)}</p>
+                            <p className="truncate font-mono text-[10px] text-ink-3">{formatCurrency(holding.marketValue, holding.currency)} | {formatPercent(holding.portfolioWeight)}{holding.scanned === false ? ' | not scanned, price only' : ''}</p>
                           </div>
                         </div>
                         <div className="shrink-0 text-right font-mono">
                           <p className={`text-sm ${toneClass(holding.unrealisedPnl)}`}>{formatPercent(holding.unrealisedPnlPercent)}</p>
-                          <p className="text-[10px] text-accent">{holding.actionState.replaceAll('_', ' ')}</p>
+                          <p className="text-[10px] text-accent">{holding.scanned === false ? 'price only' : holding.actionState.replaceAll('_', ' ')}</p>
                           {(() => {
                             const cgt = cgtStatusFor(holding.purchaseDate, todayIso);
                             // Mobile keeps only the states worth a glance - quiet while building.

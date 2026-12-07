@@ -248,12 +248,10 @@ export async function POST(request: NextRequest) {
     }
 
     const loaded = await getDashboardData();
-    // On a configured deployment `mode: 'demo'` means one thing: the live read FAILED and the
-    // loader fell back to the authored sample book (with no database at all it returns 'solo').
-    // Grounding on that would narrate invented holdings and P/L as the user's own, and every
-    // sample figure would pass the prose guard because it is "in the context". Say the data is
-    // unavailable instead.
-    if (loaded.mode === 'demo') return NextResponse.json({ ok: false, reason: 'provider_unavailable' });
+    // A failed live read (`unavailable`), or a sample dataset, must not be narrated as the user's
+    // own holdings and P/L - every sample figure would pass the prose guard because it is "in the
+    // context". Say the data is unavailable instead.
+    if (loaded.unavailable || loaded.mode === 'demo') return NextResponse.json({ ok: false, reason: 'provider_unavailable' });
     // The same rule, row by row: the no-account screen keeps an authored sample row on display when
     // one name's live recompute fails. Such a row is not a figure, so it reaches neither the model
     // nor the figures-only answer.

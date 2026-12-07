@@ -305,25 +305,6 @@ export default function OnboardingPage() {
         }
       }
 
-      // Mark the account onboarded so the mandatory-onboarding gate releases.
-      if (isSupabaseConfigured() && !demoTour) {
-        try {
-          const supabase = createSupabaseBrowserClient();
-          if (!supabase) {
-            realFailures.push('your onboarding status');
-          } else {
-            const { error } = await supabase.auth.updateUser({ data: { onboarded: true } });
-            if (error) {
-              console.warn('Failed to mark account onboarded:', error.message);
-              realFailures.push('your onboarding status');
-            }
-          }
-        } catch (error) {
-          console.warn('Failed to mark account onboarded:', error);
-          realFailures.push('your onboarding status');
-        }
-      }
-
       // Submit watchlist items, capturing each HTTP result so a 401 is not swallowed.
       let watchlistFailures = 0;
       for (const item of state.watchlist) {
@@ -374,6 +355,9 @@ export default function OnboardingPage() {
           if (classifySaveResponse({ ok: res.ok, body }) === 'failed') {
             console.error('Failed to replace portfolio:', body?.error || `HTTP ${res.status}`);
             realFailures.push('your portfolio holdings');
+          } else if (Array.isArray(body.skipped) && body.skipped.length > 0) {
+            // The server saved the rest; these never landed, so say which.
+            realFailures.push(`holdings for ${body.skipped.join(', ')} (check the ticker, quantity and price)`);
           }
         } catch (error) {
           console.error('Failed to replace portfolio:', error);
@@ -440,6 +424,24 @@ export default function OnboardingPage() {
           `We could not save ${realFailures.join(', ')}. Your entries are kept - check your connection and tap Finish to retry.`,
         );
         return;
+      }
+
+      // Mark the account onboarded LAST: this releases the mandatory-onboarding gate, so it must
+      // only happen once the profile, watchlist and portfolio have all landed.
+      if (isSupabaseConfigured() && !demoTour) {
+        let markError: string | null = null;
+        try {
+          const supabase = createSupabaseBrowserClient();
+          if (!supabase) markError = 'no client';
+          else markError = (await supabase.auth.updateUser({ data: { onboarded: true } })).error?.message ?? null;
+        } catch (error) {
+          markError = error instanceof Error ? error.message : String(error);
+        }
+        if (markError) {
+          console.warn('Failed to mark account onboarded:', markError);
+          setSaveError('Your setup saved, but we could not mark it complete. Tap Finish to retry.');
+          return;
+        }
       }
 
       // Snapshot the choices so the command centre personalises (no perpetual "New here?").

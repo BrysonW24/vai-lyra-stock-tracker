@@ -22,5 +22,5 @@ export async function GET(request: NextRequest) {
   }
 
   const queue = await loadEmergingWinnerQueue();
-  return NextResponse.json({ ok: true, ...queue });
+  return NextResponse.json({ ok: !queue.unavailable, ...queue }, { status: queue.unavailable ? 503 : 200 });
 }

@@ -33,6 +33,33 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.148.0',
+    date: '2026-12-07',
+    title: 'Honest states: no sample data passed off as yours, saves that say when they failed, and prices for names outside the scan',
+    highlights: [
+      'When Lyra cannot load your data it now says "Data unavailable". It no longer fills the screen with a sample portfolio, and it does not claim you hold nothing. Findings and Emerging Winners do the same instead of showing example rows.',
+      'Holdings and watchlist names outside the hourly scan show a live price marked "not scanned, price only", in their own currency. They are no longer valued at your buy price, which read as 0% profit and loss. Australian and US dollar totals are shown side by side, not added together.',
+      'ASX tickers are saved one way: CBA, ASX:CBA and CBA.AX all become CBA.AX.',
+      'Setup is marked complete only after your profile, watchlist and holdings have saved, and it names what did not. A failed alert-preference save is reported as a failure.',
+      'Quiet hours now follow your device timezone, saved with setup and whenever you save alert settings. They previously always ran on Sydney time.',
+      'AI Ops is limited to the operator accounts and says plainly when it has no run data. The Trading page is labelled as a demo.',
+    ],
+  },
+  {
+    version: '0.146.0',
+    date: '2026-12-07',
+    title: 'Easier to read on every screen, and the calculators now show the right answer',
+    highlights: [
+      'Fixed: every calculator showed the answer for your previous setting, and nothing until you moved a slider. The answer now matches what is on screen.',
+      'No text is smaller than 12px on a phone (11px on a computer), and dim grey text is brighter, in both the dark and light themes.',
+      'Buttons and links take a finger-sized tap without the screens getting any airier, and the demo banner is now one row.',
+      'Filings, insider flow, government awards, investor positions and themes say at the top that they are written examples or research, not a live feed.',
+      'No more sideways scroll on Watchlist, Simulation and Strategy Lab, and company names wrap on a phone instead of being cut off.',
+      'Fixed: three Fusion Energy companies showed "NaN" for a score, two dead links on Your Activity, and a broken line on the welcome page.',
+      'The trade log no longer says both "sign in" and "no trades yet", and example filings and insider trades are not labelled as if they came from the SEC.',
+    ],
+  },
+  {
     version: '0.144.0',
     date: '2026-11-19',
     title: 'Lyra on Telegram for a few invited friends: ask anything privately, a world read twice a day, feedback straight to the owners',

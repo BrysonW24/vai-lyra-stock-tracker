@@ -28,6 +28,8 @@ async function lookupYahoo(symbol: string): Promise<YahooMeta | null> {
     const res = await fetch(url, {
       headers: { 'User-Agent': 'Mozilla/5.0' },
       next: { revalidate: 300 },
+      // The dashboard prices unscanned holdings through here, so a hung source must not hang a page.
+      signal: AbortSignal.timeout(8_000),
     });
     if (!res.ok) return null;
     const json = (await res.json()) as { chart?: { result?: Array<{ meta?: YahooMeta }> } };
