@@ -23,10 +23,28 @@
 Yahoo has no usable daily history for the TOPIX and CSI 300 indices themselves (checked
 2026-12-07), so a fund that tracks each is used and labelled as a fund.
 
+## Themes (0.153.1)
+
+105 more names, tagged `themes` in the contract: AI, chips, robotics, quantum, cybersecurity and eight
+layers of the AI supply chain. A company already in `content/theme-companies.jsonl` carries at least
+the themes that file gives it (a test holds this). They are `themeOnly`:
+
+- recorded by the job, and read by the app **from the record only**, never live, so the live board
+  read stays at 67 requests (1.3 to 4.4 seconds from the build machine; all 172 live took 9 to 11);
+- off the regional board, Telegram region lines and tech pulse;
+- one line a theme in the circle AI's context (about 1,000 characters on top of about 9,300), and the
+  names themselves only when a question asks for the theme or the company (up to about 3,100 more).
+
+Until migration 063 is applied and the job has run, no theme figures exist.
+
+**Board grouping (proposed, not built):** keep the regional board as it is and add one "By theme"
+section under it: a row per theme (average over five sessions, how many fell, the theme's fund) that
+opens to its names grouped by region. `snapshot.themes` already carries the rows.
+
 ## Size
 
-About 67 rows a weekday: roughly 17,000 a year, about 5 MB, inside the 500 MB budget. The first
-run writes about 8,600 (six months of history). No pruning is needed for two years.
+About 172 rows a weekday: roughly 45,000 a year, about 13 MB, inside the 500 MB budget. The first
+run writes about 22,000 (six months of history).
 
 ## What breaks if Yahoo changes
 
@@ -46,7 +64,7 @@ The chart address is unofficial: no key, no contract, no notice of change.
 - Exchange holidays are not listed. On a holiday the app finds no recorded session for the day and
   reads live, which returns the earlier session under its own date.
 - Early closes are recorded at the normal time, which is later and therefore safe.
-- The longer list makes the circle AI prompt's market section about 8,200 characters.
+- The circle AI prompt's market section is about 10,300 characters with the theme lines.
 
 ## To apply (founder's approval needed)
 

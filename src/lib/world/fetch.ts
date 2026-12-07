@@ -19,7 +19,7 @@
 import { cacheGet, cacheSet, sharedStoreConfigured, upstashCommand } from '@/lib/cache';
 import { isRetired } from '@/lib/retired-symbols';
 import { buildWorldSnapshot, dayIn, describeMove, type DailyBars, type InstrumentMove, type WorldSnapshot } from './compute';
-import { WORLD_INSTRUMENTS, type WorldInstrument } from './instruments';
+import { BOARD_INSTRUMENTS, WORLD_INSTRUMENTS, type WorldInstrument } from './instruments';
 import { isCurrent, readStoredSessions } from './stored';
 
 const YAHOO_CHART = 'https://query1.finance.yahoo.com/v8/finance/chart/';
@@ -164,9 +164,12 @@ export async function readWorldSnapshot(
   const series = await inBatches(WORLD_INSTRUMENTS, CONCURRENCY, async (instrument) => {
     const kept = stored.get(instrument.symbol);
     if (kept && isCurrent(instrument, kept.latest, nowMs)) {
-      recorded++;
+      if (!instrument.themeOnly) recorded++;
       return kept.bars;
     }
+    // Theme-only names are never read live here: 170 requests do not fit the board's eight seconds.
+    // They are as recent as the last recorded close, and each carries its date.
+    if (instrument.themeOnly) return kept?.bars ?? null;
     const left = stopAt - Date.now();
     const live = left > 0 ? await fetchDailyBars(instrument.symbol, fetchImpl, Math.min(SYMBOL_TIMEOUT_MS, left)) : null;
     if (live || !kept) return live;
@@ -182,7 +185,8 @@ export async function readWorldSnapshot(
 }
 
 function complete(snapshot: WorldSnapshot): boolean {
-  return snapshot.moves.length >= Math.ceil(WORLD_INSTRUMENTS.length * COMPLETE_SHARE);
+  const board = snapshot.moves.filter((move) => !move.themeOnly).length;
+  return board >= Math.ceil(BOARD_INSTRUMENTS.length * COMPLETE_SHARE);
 }
 
 /** Still good to serve at `nowMs`: ten minutes for a complete board, one for a partial one. */
