@@ -187,3 +187,80 @@ approved template may be sent. The detail note lists each step.
 | 4 | One shared text reordered per person, or a model call per person | one shared text |
 | 5 | "Online vs offline": did you mean tests against real readers (as section 7 has it), hosted models against our own machine, or what happens when a person or the app is offline? | the first; the second is covered anyway |
 | 6 | WhatsApp: start Meta's verification now, or after Telegram has run for a few weeks | after |
+
+## 11. Recommendations in steps (design only, nothing built)
+
+You asked for recommendations once Lyra knows enough about a reader. Three levels: **1** context about
+a theme you picked; **2** "take a look" cues on names you hold or watch; **3** a direct call with size
+and levels. Lane E's note `lyra-ai/2026-12-07-recommendation-mode.md` covers the writing side.
+
+### Read this first: level 3 is licensed work
+
+Under Australia's Corporations Act (s766B), a recommendation meant to influence a decision about shares
+is financial product advice. It is **personal** advice if the person's goals, money or needs were
+weighed, or a reasonable person would think so, and a disclaimer does not settle it
+([ASIC on the types of advice](https://asic.gov.au/regulatory-resources/financial-services/financial-advice/your-obligations-when-giving-financial-advice/types-of-financial-product-advice),
+[s766B](https://www.austlii.edu.au/au/legis/cth/consol_act/ca2001172/s766b.html)). Level 3 is that by
+design. I know of no licence Vivacity holds. **Do not build or send level 3 until a financial services
+lawyer says how** (own licence, or as another licensee's representative). A level 2 cue built on your
+holdings is close to the line too: keep it to facts about what happened, and have the lawyer read the
+wording. I am not a lawyer and this is not legal advice. Today's rule, research never advice, and the
+guards that enforce it stay until you change them.
+
+### The floor: what Lyra must know
+
+| Level | Needs | Collected today | Missing |
+| --- | --- | --- | --- |
+| 1 Theme context | one subject or company size picked | sizes at account setup (PR 23) and in the circle; topics in the circle | subjects on the web |
+| 2 Take a look | level 1, a held or watched name, and a yes to cues | names: account setup and `/hold` | the yes |
+| 3 Direct call | a separate yes, plus risk, horizon, goal, and capital or largest position size | account setup has fields for all four | see below |
+
+**The stored risk and horizon cannot be trusted yet.** Account setup pre-fills "balanced" and "daily",
+and counts a pre-filled answer as answered, so a saved value may never have been chosen. Capital is
+asked only on the two longer setup paths. The circle, subscribers and Solo have none of the four on our
+side. So the floor counts an answer only if the person tapped it, with the date, and asks again after six
+months.
+
+### The check-in
+
+Sent **once**, after the first week or the fifth visit, whichever comes first: a card in the app, and one
+Telegram message with tick buttons and Done.
+
+- [ ] Things to look into
+- [ ] Stocks you might be interested in
+- [ ] New themes
+- [ ] Market context for what I follow
+- [ ] Direct calls on my holdings *(shown as "not offered yet"; a tick records interest only)*
+
+Plus one optional line (on Telegram, a reply to that message). Ignored means no chaser.
+
+**Where it is kept:** the ticks and the date sent go in the same profile as the sizes, `preference_profiles`
+(migration 062), so no new table; the circle keeps them on the member record and Solo on the device. The
+free line is a feedback note, stored as text and never read as an instruction. **Change it any time:**
+`/checkin` on Telegram, or one button beside your sizes in the app. `/privacy` and the privacy page say
+all of this before it ships.
+
+### How a level 2 cue reads
+
+A made-up example, the same on Telegram and on Updates:
+
+> **NVDA** - you hold it
+> **What happened:** the company filed its quarterly report (Tue 8 Dec, source link).
+> **Worth a look:** the revenue and guidance pages, and the move since, 5 sessions (Lyra's own figure).
+> Open NVDA in Lyra
+> Research, not advice.
+
+Code picks the event and every number; the link is the one PR 26 makes work. No "buy", "sell", "hold",
+"trim" or price level, and the advice guard checks it like any message.
+
+**The next day** it says what it follows: "More on yesterday's NVDA note (Tue 8 Dec): ...", only when
+something new happened. For that Lyra keeps, per reader, the cue's name, event and date for 14 days.
+
+### Quiet rules
+
+- At most **one cue message a day**, holding at most three names; nothing in quiet hours.
+- The same event is never sent twice, and no news means no message.
+- Below the floor the reader gets **a question, never a guess**: at most one question a week.
+- "Fewer of these" under every cue; STOP ends everything.
+- Cue, check-in and answer counts go in the messaging ledger, and the exam gains cases for each: below the
+  floor asks, a default is not an answer, no advice words.
