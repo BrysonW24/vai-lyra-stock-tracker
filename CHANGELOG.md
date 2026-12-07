@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.163.0] - 2026-12-07
+
+Chat answers from your own account summary.
+
+### Changed
+
+- Signed in, Ask Lyra now reads one code-built summary of your account: what you hold, each weight, your stops, targets and watch levels, and your goal.
+- Each of those figures has one source. The AI cannot work out or add figures of its own.
+
 ## [0.157.0] - 2026-12-07
 
 Groundwork: one summary of each reader.
@@ -14,6 +23,16 @@ Groundwork: one summary of each reader.
 
 - Lyra can now put together one summary of a signed-in reader from their own records: holdings and their plans, goal, watchlist and recent messages.
 - It is built by code, never by an AI. The chat and scheduled messages do not use it yet.
+
+## [0.153.0] - 2026-12-07
+
+More of Europe and Asia on the world board.
+
+### Changed
+
+- The world board and the Telegram reads now cover 67 markets, shares and currencies, up from 39.
+- Added: more European and Asian indices, chip and technology leaders, and five currencies against the US dollar.
+- Lyra can save each market's closing price after it shuts. This starts once the database change is applied; until then prices are read live as before.
 
 ## [0.149.13] - 2026-12-07
 
@@ -2168,8 +2187,10 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.157.0...HEAD
-[0.157.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.13...v0.157.0
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.0...HEAD
+[0.163.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.157.0...v0.163.0
+[0.157.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.0...v0.157.0
+[0.153.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.13...v0.153.0
 [0.149.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.9...v0.149.13
 [0.149.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.8...v0.149.9
 [0.149.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.7...v0.149.8

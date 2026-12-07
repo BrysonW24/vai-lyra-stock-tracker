@@ -4,7 +4,7 @@
     "HARNESS.md"
   ],
   "stats": {
-    "sections": 37,
+    "sections": 38,
     "chains": 16,
     "gates": 10,
     "layers": 5
@@ -381,6 +381,8 @@
         "src/lib/market/",
         "src/lib/generated/",
         "src/lib/symbols.ts",
+        "src/lib/fx.ts",
+        "src/lib/retired-symbols.ts",
         "src/lib/portfolio-totals.ts",
         "src/lib/ipos-demo-rows.ts",
         "src/lib/use-solo-quotes.ts"
@@ -470,6 +472,18 @@
       ],
       "chains": [
         "signal-quality"
+      ]
+    },
+    {
+      "section": "World markets (the shared instrument list, the recorded sessions job and the store-first board read)",
+      "paths": [
+        "workers/world_sessions/",
+        "contracts/world/",
+        ".github/workflows/world-sessions.yml",
+        "supabase/migrations/063_world_sessions.sql"
+      ],
+      "chains": [
+        "data-integrity"
       ]
     },
     {

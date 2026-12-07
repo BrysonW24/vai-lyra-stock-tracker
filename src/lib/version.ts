@@ -23,12 +23,31 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.163.0',
+    date: '2026-12-07',
+    title: 'Chat answers from your own account summary',
+    highlights: [
+      'Signed in, Ask Lyra now reads one code-built summary of your account: what you hold, each weight, your stops, targets and watch levels, and your goal.',
+      'Each of those figures has one source. The AI cannot work out or add figures of its own.',
+    ],
+  },
+  {
     version: '0.157.0',
     date: '2026-12-07',
     title: 'Groundwork: one summary of each reader',
     highlights: [
       'Lyra can now put together one summary of a signed-in reader from their own records: holdings and their plans, goal, watchlist and recent messages.',
       'It is built by code, never by an AI. The chat and scheduled messages do not use it yet.',
+    ],
+  },
+  {
+    version: '0.153.0',
+    date: '2026-12-07',
+    title: 'More of Europe and Asia on the world board',
+    highlights: [
+      'The world board and the Telegram reads now cover 67 markets, shares and currencies, up from 39.',
+      'Added: more European and Asian indices, chip and technology leaders, and five currencies against the US dollar.',
+      'Lyra can save each market\'s closing price after it shuts. This starts once the database change is applied; until then prices are read live as before.',
     ],
   },
   {

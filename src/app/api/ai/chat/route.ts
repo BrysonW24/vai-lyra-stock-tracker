@@ -290,7 +290,7 @@ export async function POST(request: NextRequest) {
     const history = authenticated && last?.role === 'user' && asksAboutHistory(last.content) ? await loadReaderHistory() : '';
     // Signed in: the same card a message is written from. A device-held book is its own authority.
     const card = authenticated && !soloContext ? await loadReaderCard() : null;
-    const constraintsBlock = constraints ? buildConstraintsBlock(constraints, { cardStatesGoal: Boolean(card?.goal) }) : '';
+    const constraintsBlock = constraints ? buildConstraintsBlock(constraints, Boolean(card?.goal)) : '';
     const completion = await askModel(
       CHAT_ANSWER,
       {
