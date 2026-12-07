@@ -47,6 +47,10 @@ def _every_row(query: Callable[[], Any]) -> list[dict[str, Any]]:
         rows.extend(page)
 
 
+# Long enough for a weekend and a holiday; older than this and the baseline is taken again.
+BASELINE_DAYS = 7
+
+
 class SupabaseRepository:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -208,6 +212,29 @@ class SupabaseRepository:
                 for row in result.data or []
             )
         return sorted(tickers, key=lambda ticker: ticker.symbol)
+
+    def load_alert_baselines(self, table: str, id_column: str, ids: list[str]) -> dict[str, list[str]]:
+        """What was already true for each added name, from its latest overlay. An item with no recent
+        one is new again, so a pause never ends in a burst."""
+        if not self.client:
+            return {}
+        since = (datetime.now(timezone.utc) - timedelta(days=BASELINE_DAYS)).isoformat()
+        held: dict[str, list[str]] = {}
+        for item_id in ids:
+            rows = (
+                self.client.table(table)
+                .select("explanation")
+                .eq(id_column, item_id)
+                .gte("candle_time", since)
+                .order("candle_time", desc=True)
+                .limit(1)
+                .execute()
+                .data
+            )
+            already = (rows[0].get("explanation") or {}).get("already") if rows else None
+            if already is not None:
+                held[item_id] = already
+        return held
 
     def save_candles(self, candles: list[Candle]) -> int:
         if not self.client or not candles:

@@ -14,6 +14,7 @@ Names you add yourself are now scored.
 
 - A holding or watched name outside the scanned list gets a score from the hourly scan, shown on your own portfolio and watchlist.
 - Only you see it. These names are not added to the shared radar, digest or track record.
+- Off until it is switched on. When it is, you are told only about what happens after a name is first scored.
 
 ## [0.162.8] - 2026-12-07
 

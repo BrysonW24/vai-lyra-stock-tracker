@@ -9,6 +9,9 @@ What anyone holds or watches is private and these names are only here because so
     the browser's anon key): the readings live only in the owner's own overlay rows;
   - nothing names them in a log (Actions logs are public): counts only;
   - they raise no operator signal alert and never enter the radar, digest or track record.
+
+Off unless ADDED_NAMES_SCORING_ENABLED is on. The owner is told only about what happens after a name
+is first scored: whatever was already true then is recorded in its overlay and never sent.
 """
 from __future__ import annotations
 
@@ -31,6 +34,7 @@ class AddedRead:
     ticker: Ticker
     latest: IndicatorSnapshot
     signal: SignalResult
+    previous_close: float | None  # of the bar before: what a reader's own level is checked against
 
 
 def _read_one(provider, settings, ticker: Ticker) -> AddedRead | None:
@@ -52,7 +56,7 @@ def _read_one(provider, settings, ticker: Ticker) -> AddedRead | None:
     _, before = calculate_signal(ticker, indicators[-2], indicators[-3], indicators[-4], settings)
     previous = {"signal_score": before.signal_score, "signal_status": before.signal_status}
     _, signal = calculate_signal(ticker, indicators[-1], indicators[-2], indicators[-3], settings, previous)
-    return AddedRead(ticker, indicators[-1], signal)
+    return AddedRead(ticker, indicators[-1], signal, indicators[-2].close)
 
 
 def read_added_names(provider, settings, tickers: list[Ticker]) -> dict[str, AddedRead]:
@@ -92,3 +96,28 @@ def with_readings(overlays: list, reads: dict[str, AddedRead]) -> list:
             })
         out.append(overlay)
     return out
+
+
+def _condition(decision, overlay) -> str:
+    """What is true, finely enough that a change of it is news."""
+    if decision.alert_type == "portfolio_risk":
+        return f"portfolio_risk:{overlay.risk_state}"
+    if decision.alert_type.startswith("reader_level_"):
+        return f"{decision.alert_type}:{overlay.candle_time.isoformat()}"  # a crossing belongs to its bar
+    return decision.alert_type
+
+
+def after_baseline(overlays: list, held: dict[str, list[str]], decide) -> tuple[list, list]:
+    """The overlays with their baseline kept, and only the decisions that are news.
+
+    `held` is the baseline each item already has; an item without one is being scored for the first
+    time. A condition leaves the baseline once it stops being true, so crossing it again is news.
+    """
+    kept, news = [], []
+    for overlay in overlays:
+        item_id = getattr(overlay, "position_id", None) or getattr(overlay, "watchlist_item_id", None)
+        now = {_condition(decision, overlay): decision for decision in decide([overlay])}
+        already = set(now) if item_id not in held else set(now) & set(held[item_id])
+        kept.append(replace(overlay, explanation={**overlay.explanation, "already": sorted(already)}))
+        news.extend(decision for key, decision in now.items() if key not in already)
+    return kept, news
