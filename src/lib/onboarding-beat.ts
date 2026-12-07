@@ -1,0 +1,148 @@
+/**
+ * Saving ONE setup question answered later (`/onboarding?beat=...`). The person may already have a
+ * saved setup, and the questionnaire behind a single question holds defaults, not their answers - so
+ * only the answered section is written, and a book is added to, never replaced.
+ */
+import { resolveOnboardingAlertMode, saveAlertPrefsWithStatus } from '@/lib/alert-prefs';
+import { loadDemoCarryover, saveDemoCarryover } from '@/lib/demo-carryover';
+import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
+import { loadLocalWatchlist, saveLocalWatchlist } from '@/lib/local-watchlist';
+import type { OnboardingState } from '@/lib/onboarding';
+import { classifySaveResponse } from '@/lib/onboarding-save';
+import { loadOnboardingSummary, saveOnboardingSummary } from '@/lib/onboarding-summary';
+import { syncOperatorProfile } from '@/lib/sync-onboarding';
+
+export type Beat = 'profile' | 'watchlist' | 'holdings' | 'capital' | 'alerts';
+
+interface SaveBeatOptions {
+  /** No account to write to: Solo, or the signed-out demo tour. */
+  localMode: boolean;
+  demoTour: boolean;
+  /** Holdings already added by an earlier attempt, so a retry does not add them twice. */
+  added: Set<string>;
+}
+
+const upper = (symbol: string) => symbol.toUpperCase().trim();
+
+async function post(url: string, body: unknown, duplicatePattern: RegExp): Promise<boolean> {
+  try {
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const answer = await res.json().catch(() => ({}));
+    return classifySaveResponse({ ok: res.ok, body: answer, duplicatePattern }) !== 'failed';
+  } catch {
+    return false;
+  }
+}
+
+async function saveToAccount(beat: Beat, state: OnboardingState, added: Set<string>): Promise<string[]> {
+  if (beat === 'profile' || beat === 'capital' || beat === 'alerts') {
+    const result = await syncOperatorProfile(beat === 'profile' ? state.profile : undefined, undefined, {
+      capital: beat === 'capital' ? (state.capital ?? {}) : undefined,
+      alerts: beat === 'alerts' ? state.alerts : undefined,
+    });
+    return result.ok || result.demo ? [] : [`your ${beat === 'alerts' ? 'alert preferences' : beat}`];
+  }
+
+  const failed: string[] = [];
+  if (beat === 'watchlist') {
+    for (const item of state.watchlist) {
+      const ok = await post(
+        '/api/watchlist',
+        {
+          symbol: item.symbol,
+          targetPrice: item.targetBuyPrice,
+          targetSignalScore: item.targetSignalScore,
+          referencePrice: item.lastPrice,
+          movementAlertPcts: item.alertPcts,
+          notes: item.notes,
+        },
+        /already in your watchlist/i,
+      );
+      if (!ok) failed.push(upper(item.symbol));
+    }
+    return failed.length ? [`${failed.join(', ')} on your watchlist`] : [];
+  }
+
+  for (const holding of state.portfolio) {
+    const symbol = upper(holding.symbol);
+    if (added.has(symbol)) continue;
+    const ok = await post(
+      '/api/portfolio',
+      {
+        symbol,
+        quantity: holding.quantity,
+        averageBuyPrice: holding.averageBuyPrice,
+        purchaseDate: holding.purchaseDate,
+        notes: holding.notes,
+      },
+      /already in your portfolio/i,
+    );
+    if (ok) added.add(symbol);
+    else failed.push(symbol);
+  }
+  return failed.length ? [`holdings for ${failed.join(', ')}`] : [];
+}
+
+/** Entered rows replace the same ticker; every other row on the device stays. */
+function merged<T extends { symbol: string }>(kept: T[], entered: T[]): T[] {
+  const symbols = new Set(entered.map((row) => upper(row.symbol)));
+  return [...kept.filter((row) => !symbols.has(upper(row.symbol))), ...entered];
+}
+
+function saveToDevice(beat: Beat, state: OnboardingState, demoTour: boolean): string[] {
+  if (beat === 'holdings' && state.portfolio.length > 0) {
+    const entered = state.portfolio.map((h) => ({
+      symbol: h.symbol,
+      quantity: h.quantity || 1,
+      averageBuyPrice: h.averageBuyPrice || 0,
+      purchaseDate: h.purchaseDate,
+      notes: h.notes,
+    }));
+    if (!saveLocalHoldings(merged(loadLocalHoldings(), entered))) return ['your portfolio on this device'];
+  }
+  if (beat === 'watchlist' && state.watchlist.length > 0) {
+    const entered = state.watchlist.map((w) => ({ symbol: w.symbol, targetBuyPrice: w.targetBuyPrice, notes: w.notes }));
+    if (!saveLocalWatchlist(merged(loadLocalWatchlist(), entered))) return ['your watchlist on this device'];
+  }
+
+  const summary = loadOnboardingSummary() ?? { onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0 };
+  const saved = saveOnboardingSummary({
+    ...summary,
+    portfolioCount: loadLocalHoldings().length,
+    watchlistCount: loadLocalWatchlist().length,
+    ...(beat === 'profile'
+      ? {
+          tradedBefore: state.profile?.tradedBefore === 'no' ? ('no' as const) : ('yes' as const),
+          experienceLevel: state.profile?.experienceLevel,
+          riskComfort: state.profile?.riskComfort,
+        }
+      : {}),
+    ...(beat === 'capital' ? { capital: state.capital } : {}),
+  });
+
+  // A demo visitor's full setup, if they built one, takes this answer with it to sign-up.
+  const carried = demoTour ? loadDemoCarryover() : null;
+  if (carried) {
+    const field = ({ profile: 'profile', watchlist: 'watchlist', holdings: 'portfolio', capital: 'capital', alerts: 'alerts' } as const)[beat];
+    saveDemoCarryover({ ...carried, [field]: state[field] }, new Date().toISOString());
+  }
+  return saved ? [] : ['your setup summary on this device'];
+}
+
+/** Returns what did not save, in the words shown to the user. Empty means it all landed. */
+export async function saveOnboardingBeat(beat: Beat, state: OnboardingState, options: SaveBeatOptions): Promise<string[]> {
+  const failed = options.demoTour ? [] : await saveToAccount(beat, state, options.added);
+  if (options.localMode) failed.push(...saveToDevice(beat, state, options.demoTour));
+
+  if (beat === 'alerts' && state.alerts) {
+    const mode = resolveOnboardingAlertMode({
+      localMode: options.localMode,
+      strongSetupAlerts: state.alerts.strongSetupAlerts,
+      watchlistTriggerAlerts: state.alerts.watchlistTriggerAlerts,
+      portfolioRiskAlerts: state.alerts.portfolioRiskAlerts,
+      dailyDigest: state.alerts.dailyDigest,
+    });
+    if (!saveAlertPrefsWithStatus({ mode }) && options.localMode) failed.push('your alert preferences on this device');
+  }
+  return failed;
+}
