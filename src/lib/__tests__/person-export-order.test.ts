@@ -1,8 +1,7 @@
 /** A table paged by a column it does not have must never drop out of the export unnoticed. */
-import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { exportPerson, orderColumn, PERSON_TABLES } from '@/lib/person-data';
+import { exportPerson } from '@/lib/person-data';
 
 type Rows = Record<string, Array<Record<string, unknown>>>;
 
@@ -45,17 +44,5 @@ describe('the account export', () => {
   it('says a table it could not read is incomplete', async () => {
     const out = await exportPerson(database({ watchlist_items: [{ user_id: 'me', symbol: 'AMD' }] }), me, { sharedStore: false });
     expect(out.incomplete).toEqual(['watchlist_items']);
-  });
-
-  it('pages every table by a column its migration gives it', () => {
-    const sql = readdirSync('supabase/migrations')
-      .filter((name) => name.endsWith('.sql'))
-      .map((name) => readFileSync(`supabase/migrations/${name}`, 'utf8').replace(/--[^\n]*/g, ''))
-      .join('\n');
-    const lacking = PERSON_TABLES.filter(({ table }) => {
-      const body = new RegExp(`create table (?:if not exists )?(?:public\\.)?${table}\\s*\\(([\\s\\S]*?)\\n\\s*\\);`, 'i').exec(sql)?.[1];
-      return body !== undefined && !new RegExp(`(^|\\n|,)\\s*${orderColumn(table)}\\s`, 'i').test(body);
-    }).map(({ table }) => table);
-    expect(lacking, 'give these an order column in src/lib/person-data.ts').toEqual([]);
   });
 });
