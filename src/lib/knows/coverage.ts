@@ -19,15 +19,19 @@ export interface KeptGroup {
 }
 
 export const KEPT_GROUPS: readonly KeptGroup[] = [
-  { label: 'Alert mutes and choices for single names', tables: ['alert_mutes', 'ticker_alert_preferences'], page: { href: '/account/notifications', label: 'Notifications' } },
+  { label: 'Alert mutes and choices for single names', tables: ['alert_mutes', 'ticker_alert_preferences'] },
   { label: 'Findings made for you', tables: ['findings'], page: { href: '/findings', label: 'Findings' } },
   {
     label: 'Paper trading records',
-    tables: [
-      'paper_accounts', 'paper_bot_research_candidates', 'paper_equity_snapshots', 'paper_orders', 'paper_positions', 'paper_trade_journal',
-      'paper_trades', 'trading_settings', 'order_intents', 'order_approvals', 'execution_audit_logs',
-    ],
+    tables: ['paper_accounts', 'paper_orders', 'paper_positions', 'paper_trades'],
     page: { href: '/paper-bot', label: 'Paper Bot' },
+  },
+  {
+    label: 'Trading settings, order checks and notes',
+    tables: [
+      'paper_bot_research_candidates', 'paper_equity_snapshots', 'paper_trade_journal', 'trading_settings', 'order_intents', 'order_approvals',
+      'execution_audit_logs',
+    ],
   },
   { label: 'Alerts and messages made for you', tables: ['stock_alerts', 'notification_events', 'notification_deliveries', 'notification_engagements', 'outbound_messages', 'send_queue', 'message_log', 'message_events'] },
   { label: 'Messages you sent Lyra and ratings you gave', tables: ['inbound_messages', 'content_feedback'] },
