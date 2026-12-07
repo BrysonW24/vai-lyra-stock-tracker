@@ -1,4 +1,4 @@
-import { finiteSum } from '@/lib/portfolio-totals';
+import { bookTotals } from '@/lib/portfolio-totals';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { Suspense } from 'react';
@@ -130,16 +130,18 @@ export default async function OverviewPage() {
 
   // Goal cockpit inputs: standing (equity = holdings + cash), return basis, and the risk/goal profile
   // that personalises the action thresholds. Deterministic; safe in demo (constraints null -> cash 0).
-  const holdingsMarketValue = finiteSum(data.portfolio.map((h) => h.marketValue));
-  const investedBasis = data.portfolio.reduce((sum, h) => sum + h.averagePrice * h.quantity, 0);
   const cashAvailable = typeof constraints?.cashAvailable === 'number' ? constraints.cashAvailable : 0;
-  const equity = holdingsMarketValue + cashAvailable;
+  // One currency, priced holdings only; whatever that leaves out is said beside the total.
+  const baseCurrency = constraints?.baseCurrency ?? 'USD';
+  const book = bookTotals(data.portfolio, baseCurrency, cashAvailable);
+  const inBase = book.currency === baseCurrency;
+  const equity = book.value + cashAvailable;
   const goal = computeGoalProgress({
     equity,
-    investedBasis,
+    investedBasis: book.cost,
     cashAvailable,
-    monthlyContribution: constraints?.monthlyContribution ?? null,
-    targetAmount: constraints?.goalTargetAmount ?? null,
+    monthlyContribution: inBase ? (constraints?.monthlyContribution ?? null) : null,
+    targetAmount: inBase ? (constraints?.goalTargetAmount ?? null) : null,
     primaryGoal: constraints?.primaryGoal ?? null,
   });
   const portfolioActions = computePortfolioActions({
@@ -162,7 +164,6 @@ export default async function OverviewPage() {
   });
   const orientationSample = !intelIsLive && orientationNews.length > 0;
   const cockpitEmpty = data.portfolio.length === 0 && cashAvailable <= 0;
-  const cockpitCurrency = constraints?.baseCurrency ?? 'USD';
   // Strongest setups: real strong_setup rows when they exist; otherwise fall back to
   // the top-scored names so the table is never blank (labelled honestly below).
   const trueStrong = data.signals.filter((signal) => signal.status === 'strong_setup');
@@ -206,7 +207,7 @@ export default async function OverviewPage() {
   // Section order here is the DEFAULT layout; the user can reorder / hide via Customise. The goal
   // cockpit leads: where you stand against your goal and what your money needs from you, first.
   const sections: CommandSectionNode[] = [
-    { id: 'goal-cockpit', node: <GoalCockpit goal={goal} actions={portfolioActions} orientation={orientation} orientationSample={orientationSample} baseCurrency={cockpitCurrency} currentTarget={constraints?.goalTargetAmount ?? null} canSetTarget={setupStatus.signedIn} isEmptyState={cockpitEmpty} /> },
+    { id: 'goal-cockpit', node: <GoalCockpit goal={goal} actions={portfolioActions} orientation={orientation} orientationSample={orientationSample} baseCurrency={book.currency} totalsNote={book.note} currentTarget={constraints?.goalTargetAmount ?? null} canSetTarget={setupStatus.signedIn} isEmptyState={cockpitEmpty} /> },
     { id: 'runners', node: <ExecutiveStrip panels={stripPanels} /> },
     { id: 'metrics', node: <MetricStrip data={data} /> },
     { id: 'paper-bot', node: <PaperBotStrip account={paperAccount} /> },
@@ -269,9 +270,9 @@ export default async function OverviewPage() {
                   </div>
                   <div className="mt-2 grid grid-cols-2 gap-1.5 font-mono text-[11px]">
                     <span className="text-ink-3">Value</span>
-                    <span className="text-right text-ink-title">{formatCurrency(holding.marketValue)}</span>
+                    <span className="text-right text-ink-title">{formatCurrency(holding.marketValue, holding.currency)}</span>
                     <span className="text-ink-3">P/L</span>
-                    <span className={`text-right ${toneClass(holding.unrealisedPnl)}`}>{formatCurrency(holding.unrealisedPnl)}</span>
+                    <span className={`text-right ${toneClass(holding.unrealisedPnl)}`}>{formatCurrency(holding.unrealisedPnl, holding.currency)}</span>
                     <span className="text-ink-3">Signal</span>
                     <span className="text-right text-ink-title">{holding.signalScore} {formatSignedNumber(holding.scoreDelta, 0)}</span>
                     <span className="text-ink-3">Risk</span>

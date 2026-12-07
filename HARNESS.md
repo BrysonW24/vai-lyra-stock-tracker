@@ -29,6 +29,7 @@ Two conventions carry the whole design:
 | Migrations from zero | `scripts/migrate-from-zero.sh` | **the whole schema BUILDS on an empty database** - every migration in order plus the sql/ reconcile, against throwaway Postgres. Kills the fresh-clone-cannot-build class (0.36.0). First run found one fossil seed + 8 fossil indexes | CI `migrations-from-zero` job |
 | Deploy smoke | `npm run check:deploy` | **the LIVE SITE serves the version just pushed** and its surfaces respond (health + content + middleware liveness). CI proves the build; this proves the deployment - six live-only bugs once shipped behind green CI | `deploy-smoke` workflow on every push to main |
 | Learning ledgers | `npm run check:ledgers` | `harness-incidents.jsonl` + `.claude/content-rules.jsonl` parse clean (valid JSONL, required fields, unique ids) - a ledger that stops parsing stops teaching, silently | CI |
+| Loop map | `npm run check:loops` | every table and scheduled job has a row in the `LOOPS.md` register, and every row still exists | CI (through `gates-go-red.test.mjs`) |
 | Data economics | `npm run check:data-economics` | **the database stays on course to remain FREE** - DB size vs the DATA-ECONOMICS.md tripwires (warn 250 MB / fail 300 MB of the 500 MB free tier), each table vs its budget, sunk rows past each benefit horizon (reporting only - a check never deletes). Needs a DB URL; `--require-db` in the nightly | nightly `schema-drift` job |
 
 Adding a gate: name it `scripts/check-<thing>.mjs`, give it a `check:<thing>` npm
@@ -46,6 +47,10 @@ append a row whenever an incident earns a new gate. The highlights, before you a
 - **`|| echo "(non-fatal)"` in the nightly** swallowed the exit code, so the events and fundamentals
   workers failed EVERY night for months under a green tick. Best-effort must never mean invisible:
   record the failure, keep going, fail the run at the end.
+- **A scanner that scored nothing finished "success".** A run now fails when under half the
+  universe was scored, and when any account or alert errored (`tests/test_scanner_safety.py`).
+- **A hand-kept calendar runs out quietly.** `tests/test_macro_calendar_runway.py` goes red
+  while there are still 60 days of FOMC and RBA dates to replace.
 - **A check that silently skips is the same lie as a check that always passes.** `check:schema-drift`
   takes `--require-db` so a missing secret fails instead of skipping quietly.
 - **The version guard read `version.ts` off disk**, so an unrelated uncommitted bump satisfied the
@@ -83,7 +88,10 @@ first in every session.
   `VD_SKIP_VERSION=1` exists; normal flow never uses it.
 - **CI** (`.github/workflows/ci.yml`) on every push/PR: version-guard (server-side, so
   the local hook cannot be dodged), type-check (strict TS, no `any`), lint, Vitest,
-  production build, pytest, and the parity/coverage gates.
+  production build, pytest, and the parity/coverage gates. A change that touches only notes
+  folders (the `paths-ignore` list in that file) skips the run; root docs and `docs/` do not.
+- **Actions are pinned to commit SHAs** with the release in a comment (Dependabot moves
+  both). `circle-reads.yml`, `free-daily-read.yml` and `model-bakeoff.yml` still use tags.
 
 ## Layer 3 - The test harness
 
@@ -97,6 +105,26 @@ first in every session.
   inside the Vitest suite - eval regressions fail CI like any other red test.
 - **Contracts as tests:** `contracts/notifications/` is pinned by a test, so a template
   or type added without its counterparts fails immediately.
+
+### Rules the harness holds itself to
+
+- **Every gate has a red-proof.** version, migrations and schema-drift are pinned on their logic
+  (`scripts/lib/__tests__/gate-logic.test.mjs`); onboarding parity, onboarding contract, skill chains,
+  ledgers and data economics are run for real on a clone of the repo, clean and with a defect planted
+  (`gates-go-red.test.mjs`). A new gate lands with its red case.
+- **A new check does not cover pull requests that are already open** until they take in `main`. When a
+  check lands, bring `main` into each open pull request before merging it (the browser smoke suite
+  landed mid-queue and the next merge broke it unseen).
+- **No new test that only matches source text.** It can pass while the product is wrong.
+  `scripts/source-text-tests.mjs` finds them; the ones that exist are listed in
+  `tests/source-text-tests.json` and a new one fails CI. A deliberate structural guard is added with
+  `node scripts/source-text-tests.mjs --write`, which makes it a visible line in the diff.
+- **No test touches a hosted database.** `tests/setup/local-database-only.ts` runs before every vitest
+  file and refuses to start if a database or Redis address in the environment is not this machine.
+- **No way round the model door.** The app asks a model only through `askModel()`
+  (`src/lib/ai/model.ts`); `model-door.test.ts` and `policy-invariants.test.ts` fail otherwise.
+- **A prompt cannot change silently.** Each AI feature has saved good and bad answers in
+  `lyra-evals/sets/` and a pinned fingerprint in `lyra-evals/prompt-pins.json`.
 
 ## Layer 4 - Runtime guards (the product protects itself)
 
@@ -114,7 +142,8 @@ first in every session.
 - `hourly-stock-scanner.yml` - the scan, plus failure alerts (Telegram/Slack) and a cron
   keepalive (GitHub disables idle schedules after 60 days).
 - `nightly-maintenance.yml` - horizon-2 workers, outcome labeling + coaching follow-ups,
-  digest/weekly report, notification sweep.
+  digest/weekly report, notification sweep. Its schema-drift job first asks whether the
+  database is reachable, so a stale `SUPABASE_POOLER_URL` or a paused project says so in words.
 
 A worker or job that exists but is not scheduled here is "built-but-not-wired" - the
 top systemic failure of the 2026-07-16 audit. Do not add one without wiring it.

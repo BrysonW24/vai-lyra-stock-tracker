@@ -58,6 +58,8 @@ interface Props {
   /** True when the orientation news is the bundled sample feed (demo tour only) - chips the section. */
   orientationSample?: boolean;
   baseCurrency?: string;
+  /** What the capital figures leave out (other currencies, unpriced holdings). */
+  totalsNote?: string | null;
   /** The user's own saved target (null = milestone ladder). */
   currentTarget?: number | null;
   /** Whether the signed-in user can set/persist a target (hides the editor in demo). */
@@ -66,7 +68,7 @@ interface Props {
   isEmptyState?: boolean;
 }
 
-export function GoalCockpit({ goal, actions, orientation, orientationSample = false, baseCurrency = 'USD', currentTarget = null, canSetTarget, isEmptyState }: Props) {
+export function GoalCockpit({ goal, actions, orientation, orientationSample = false, baseCurrency = 'USD', totalsNote = null, currentTarget = null, canSetTarget, isEmptyState }: Props) {
   const cur = (n: number) => formatCurrency(n, baseCurrency);
   const pace = PACE_META[goal.pace];
   const returnPositive = goal.totalReturnDollars >= 0;
@@ -106,6 +108,7 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
           <div className="h-full rounded-full bg-gradient-to-r from-accent-border to-accent" style={{ width: `${goal.progressPct}%` }} />
         </div>
         <p className="mt-1.5 text-[11px] leading-snug text-ink-2">{goal.subline}</p>
+        {totalsNote && <p className="mt-1 text-[11px] leading-snug text-accent">{totalsNote}</p>}
         {canSetTarget && (
           <div className="mt-2 flex items-center gap-2">
             <span className="text-[10px] text-ink-dim">

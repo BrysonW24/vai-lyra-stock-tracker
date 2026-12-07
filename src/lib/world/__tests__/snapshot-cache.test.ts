@@ -30,7 +30,7 @@ vi.mock('@/lib/cache', () => ({
 }));
 
 import { getWorldSnapshot, readWorldSnapshot, resetWorldSnapshotForTests } from '../fetch';
-import { WORLD_INSTRUMENTS } from '../instruments';
+import { BOARD_INSTRUMENTS, WORLD_INSTRUMENTS } from '../instruments';
 
 // Absolute instants only - the repo rule. The snapshot's own clock is what decides freshness.
 const NOW = Date.parse('2026-11-18T03:00:00Z');
@@ -79,30 +79,30 @@ describe('the shared world snapshot', () => {
     const source = yahoo(firstTwenty); // 20 of 39: under the three-quarters that make a complete board
     const first = await getWorldSnapshot(NOW, source.impl);
     expect(first.moves).toHaveLength(20);
-    expect(source.calls).toHaveLength(WORLD_INSTRUMENTS.length);
+    expect(source.calls).toHaveLength(BOARD_INSTRUMENTS.length);
 
     await getWorldSnapshot(NOW + 30_000, source.impl);
-    expect(source.calls).toHaveLength(WORLD_INSTRUMENTS.length);
+    expect(source.calls).toHaveLength(BOARD_INSTRUMENTS.length);
 
     await getWorldSnapshot(NOW + MINUTE + 1_000, source.impl);
-    expect(source.calls).toHaveLength(2 * WORLD_INSTRUMENTS.length);
+    expect(source.calls).toHaveLength(2 * BOARD_INSTRUMENTS.length);
   });
 
   it('keeps a complete board for ten minutes', async () => {
     const source = yahoo(() => true);
     await getWorldSnapshot(NOW, source.impl);
     await getWorldSnapshot(NOW + 9 * MINUTE, source.impl);
-    expect(source.calls).toHaveLength(WORLD_INSTRUMENTS.length);
+    expect(source.calls).toHaveLength(BOARD_INSTRUMENTS.length);
     await getWorldSnapshot(NOW + 11 * MINUTE, source.impl);
-    expect(source.calls).toHaveLength(2 * WORLD_INSTRUMENTS.length);
+    expect(source.calls).toHaveLength(2 * BOARD_INSTRUMENTS.length);
   });
 
   it('reads the board once for requests that arrive together on one server', async () => {
     const source = yahoo(() => true, 5);
     const [a, b, c] = await Promise.all([getWorldSnapshot(NOW, source.impl), getWorldSnapshot(NOW, source.impl), getWorldSnapshot(NOW, source.impl)]);
-    expect(source.calls).toHaveLength(WORLD_INSTRUMENTS.length);
+    expect(source.calls).toHaveLength(BOARD_INSTRUMENTS.length);
     expect(b.asOf).toBe(a.asOf);
-    expect(c.moves).toHaveLength(WORLD_INSTRUMENTS.length);
+    expect(c.moves).toHaveLength(BOARD_INSTRUMENTS.length);
   });
 
   it("waits for another server's read instead of reading the board again", async () => {
@@ -116,15 +116,15 @@ describe('the shared world snapshot', () => {
     resetWorldSnapshotForTests();
     const b = getWorldSnapshot(NOW, source.impl);
     const [fromA, fromB] = await Promise.all([a, b]);
-    expect(source.calls).toHaveLength(WORLD_INSTRUMENTS.length);
+    expect(source.calls).toHaveLength(BOARD_INSTRUMENTS.length);
     expect(fromB.asOf).toBe(fromA.asOf);
-    expect(fromB.moves).toHaveLength(WORLD_INSTRUMENTS.length);
+    expect(fromB.moves).toHaveLength(BOARD_INSTRUMENTS.length);
   });
 
   it('serves the last copy when another server holds the lock and its read never lands', async () => {
     const source = yahoo(() => true);
     const last = await getWorldSnapshot(NOW, source.impl);
-    expect(source.calls).toHaveLength(WORLD_INSTRUMENTS.length);
+    expect(source.calls).toHaveLength(BOARD_INSTRUMENTS.length);
 
     store.configured = true;
     store.lockedElsewhere = true;
@@ -132,7 +132,7 @@ describe('the shared world snapshot', () => {
     const later = getWorldSnapshot(NOW + 11 * MINUTE, source.impl);
     await vi.advanceTimersByTimeAsync(15_000);
     expect((await later).asOf).toBe(last.asOf);
-    expect(source.calls).toHaveLength(WORLD_INSTRUMENTS.length);
+    expect(source.calls).toHaveLength(BOARD_INSTRUMENTS.length);
   });
 });
 
@@ -150,6 +150,6 @@ describe('reading the board', () => {
     expect(outcome).not.toBe('still waiting');
     if (outcome === 'still waiting') return;
     expect(outcome.moves).toHaveLength(0);
-    expect(outcome.missing).toHaveLength(WORLD_INSTRUMENTS.length);
+    expect(outcome.missing).toHaveLength(BOARD_INSTRUMENTS.length);
   });
 });

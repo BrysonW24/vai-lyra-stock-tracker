@@ -3,6 +3,7 @@
  * render. Extracted from PaperBotView.tsx when the 970-line component was split into panels;
  * these mirror (a subset of) the server types in src/lib/trading/types.ts + paper-bot.ts.
  */
+import { aiFailureMessage, normaliseAiFailureReason } from '@/lib/ai/failures';
 
 export interface MarketQuote {
   valid: boolean;
@@ -117,4 +118,10 @@ export interface CliEntry {
   cmd: string;
   ok: boolean;
   lines: string[];
+}
+
+/** The route answers with a reason code or a sentence; codes are put into words. */
+export function runErrorText(reason: string | undefined): string {
+  const known = normaliseAiFailureReason(reason);
+  return known === reason || !reason ? aiFailureMessage(known) : reason;
 }

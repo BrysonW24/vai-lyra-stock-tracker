@@ -53,6 +53,13 @@ function HorizonCell({ stat }: { stat: HorizonStat }) {
   );
 }
 
+const STALE_RECORD_DAYS = 14;
+
+function daysSince(date: string): number {
+  const ms = Date.now() - new Date(date).getTime();
+  return Number.isFinite(ms) ? Math.floor(ms / 86_400_000) : 0;
+}
+
 export function TrackRecordView() {
   const [data, setData] = useState<TrackRecordResponse | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -127,6 +134,12 @@ export function TrackRecordView() {
             )}
             <span>{data.signalTypes.map((t) => t.replace(/_/g, ' ')).join(', ')}</span>
           </div>
+
+          {data.window && daysSince(data.window.to) >= STALE_RECORD_DAYS && (
+            <p className="rounded-cell border border-accent-border/60 bg-accent-tint/60 px-3 py-2 text-[12px] text-accent">
+              The newest signal in this record is from {data.window.to}, {daysSince(data.window.to)} days ago. It is not current.
+            </p>
+          )}
 
           {data.groups.map((group) => {
             const thin = group.totalRows < MIN_SAMPLE_FOR_CONFIDENCE;

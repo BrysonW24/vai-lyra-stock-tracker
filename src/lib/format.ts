@@ -56,6 +56,11 @@ export function formatCompactCurrency(value: number): string {
   return formatCurrency(value);
 }
 
+/** The bar size behind the scores. Solo scores daily bars in the browser, not the hourly scan. */
+export function scanTimeframe(data: { mode?: string; latestRun: { timeframe: string } }): string {
+  return data.mode === 'solo' ? '1D' : data.latestRun.timeframe.toUpperCase();
+}
+
 export function relativeTime(isoDate: string | null): string {
   if (!isoDate) {
     return 'Not sent yet';
@@ -128,4 +133,9 @@ export function trendArrow(value: number): string {
  */
 export function displaySymbol(symbol: string): string {
   return symbol.replace(/\.AX$/i, '');
+}
+
+/** How often a setup score moves. Without a database nothing runs hourly - scores come from daily bars. */
+export function scoreCadence(noDatabase: boolean): string {
+  return noDatabase ? 'Recomputed from daily prices.' : 'Recomputed hourly.';
 }

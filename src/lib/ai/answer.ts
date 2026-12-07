@@ -25,6 +25,7 @@ export interface AnswerRequest {
   maxTokens: number;
   /** What to charge the house budget for this call when it rides Lyra's hosted key. */
   budgetTokens: number;
+  temperature?: number;
   /**
    * How long this answer may take in all, in ms, when a deadline applies (a house key with the pool
    * behind it, or the pool itself). A route that has already spent time loading data passes what is
@@ -73,7 +74,7 @@ async function fromPool(creds: ResolvedAiCredentials, identity: string, request:
   if (!caps.ok) return { ok: false, reason: caps.reason, provider: creds.provider, model: 'n/a', via: 'free_pool' };
   // The pool gets what is left of the answer's time, never more than its own deadline. With too
   // little left it tries nobody and says it is out - the route then answers with the figures.
-  const outcome = await completeFromPool({ system: request.system, prompt: request.prompt, maxTokens: request.maxTokens }, Date.now(), Date.now, Math.min(POOL_DEADLINE_MS, left()));
+  const outcome = await completeFromPool({ system: request.system, prompt: request.prompt, maxTokens: request.maxTokens, temperature: request.temperature }, Date.now(), Date.now, Math.min(POOL_DEADLINE_MS, left()));
   if (!outcome.ok) return { ok: false, reason: outcome.reason, provider: creds.provider, model: 'n/a', via: 'free_pool' };
   const { text, provider, model, usage, costUsd } = outcome.result;
   return { ok: true, text, provider, model, usage, costUsd, via: 'free_pool' };
@@ -111,6 +112,7 @@ export async function answerWith(creds: ResolvedAiCredentials, identity: string,
       system: request.system,
       prompt: request.prompt,
       maxTokens: request.maxTokens,
+      temperature: request.temperature,
       retryOn429: own,
       // With the pool behind it: one attempt, timed from now (its wait for a queue slot included),
       // and never so long that the pool is left with nothing.

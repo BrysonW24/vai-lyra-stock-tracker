@@ -25,7 +25,7 @@ const CONTRACT_AWARD_TYPES = ['A', 'B', 'C', 'D'] as const;
 /** A watchlist recipient: the ticker, the recipient search term, and the theme it feeds. */
 export interface WatchlistRecipient {
   symbol: string;
-  /** Fuzzy recipient search text sent to USAspending (its legal name need not be exact). */
+  /** Company name: the search text, and what a row's recipient must match. */
   recipient: string;
   theme: string;
 }
@@ -42,6 +42,7 @@ export function usaspendingWatchlist(): WatchlistRecipient[] {
 interface UsaspendingRow {
   'Award ID'?: string;
   'Recipient Name'?: string;
+  'Recipient UEI'?: string;
   'Awarding Agency'?: string;
   'Award Amount'?: number;
   'Start Date'?: string;
@@ -83,6 +84,37 @@ export function formatUsd(amount: number): string {
 /** ISO date (YYYY-MM-DD) from a Date, without pulling in a tz library. */
 function isoDate(d: Date): string {
   return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Different businesses registered under a watched company's exact name, by federal recipient ID,
+ * where the name test cannot tell them apart. VEPWEWJ7J1L5 is a Virginia laundry and pest-control
+ * firm also called "Powell Industries, Inc." (not the switchgear maker, POWL).
+ */
+const NAMESAKE_UEIS = new Set(['VEPWEWJ7J1L5']);
+
+/** Words that name a legal form, not a company. */
+const LEGAL_WORDS = new Set([
+  'THE', 'INC', 'INCORPORATED', 'CORP', 'CORPORATION', 'CO', 'COMPANY', 'LLC', 'LLP', 'LP', 'LTD', 'LIMITED', 'PLC',
+  'HOLDINGS', 'HOLDING', 'GROUP', 'USA', 'US',
+]);
+
+function companyName(name: string): string {
+  return name
+    .toUpperCase()
+    .replace(/[^A-Z0-9 ]+/g, ' ')
+    .split(' ')
+    .filter((word) => word && !LEGAL_WORDS.has(word))
+    .join(' ');
+}
+
+/**
+ * The search is fuzzy, so a row is kept only when its recipient IS the company: "APPLIED DIGITAL
+ * SOLUTIONS INC" is not Applied Digital. A subsidiary trading under a longer name is dropped too -
+ * a missing award is better than another company's.
+ */
+export function isSameRecipient(rowName: string, wanted: string): boolean {
+  return companyName(rowName) === companyName(wanted);
 }
 
 /**
@@ -131,9 +163,10 @@ export async function fetchAwardsForRecipient(entry: WatchlistRecipient, options
       award_type_codes: [...CONTRACT_AWARD_TYPES],
       time_period: [{ start_date: isoDate(start), end_date: isoDate(now) }],
     },
-    fields: ['Award ID', 'Recipient Name', 'Awarding Agency', 'Award Amount', 'Start Date', 'Description', 'Award Type'],
+    fields: ['Award ID', 'Recipient Name', 'Awarding Agency', 'Award Amount', 'Start Date', 'Description', 'Award Type', 'Recipient UEI'],
     page: 1,
-    limit,
+    // Over-fetch: other companies' rows are filtered out afterwards.
+    limit: Math.max(limit * 20, 60),
     sort: 'Award Amount',
     order: 'desc',
   };
@@ -159,7 +192,11 @@ export async function fetchAwardsForRecipient(entry: WatchlistRecipient, options
       { policy: { maxAttempts: 3, baseDelayMs: 300, maxDelayMs: 2000 }, ...(options.retrySleep ? { sleep: options.retrySleep } : {}) },
     );
     const rows = Array.isArray(data.results) ? data.results : [];
-    return rows.filter((r) => (r['Award Amount'] ?? 0) > 0).map((r) => normaliseAward(r, entry));
+    return rows
+      .filter((r) => (r['Award Amount'] ?? 0) > 0 && isSameRecipient(r['Recipient Name'] ?? '', entry.recipient))
+      .filter((r) => !NAMESAKE_UEIS.has(r['Recipient UEI'] ?? ''))
+      .slice(0, limit)
+      .map((r) => normaliseAward(r, entry));
   } catch {
     return [];
   }
@@ -212,7 +249,7 @@ export const GOV_AWARDS_CACHE_TTL_SECONDS = 6 * 60 * 60;
 export async function fetchLiveGovAwards(options: FetchAwardsOptions = {}): Promise<LiveGovAwards> {
   // With an injected fetchImpl (tests) skip the cache entirely for determinism.
   if (options.fetchImpl) return fetchLiveGovAwardsUncached(options);
-  return cached('ingestion:gov-awards:usaspending:v1', GOV_AWARDS_CACHE_TTL_SECONDS, () => fetchLiveGovAwardsUncached(options));
+  return cached('ingestion:gov-awards:usaspending:v3', GOV_AWARDS_CACHE_TTL_SECONDS, () => fetchLiveGovAwardsUncached(options));
 }
 
 /**

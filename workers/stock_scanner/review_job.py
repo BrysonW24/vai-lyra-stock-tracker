@@ -353,8 +353,16 @@ def send_periodic_reviews(
         return 0
 
     sent = 0
+    unreadable = 0
     for user_id in user_ids:
-        prefs = repo.load_user_alert_preferences(user_id)
+        try:
+            prefs = repo.load_user_alert_preferences(user_id)
+        except Exception as exc:  # noqa: BLE001 - unknown preferences means send nothing
+            unreadable += 1
+            LOGGER.error("An account's alert preferences could not be read: %s", type(exc).__name__)
+            if unreadable == len(user_ids):
+                raise
+            continue
         if not _reviews_enabled(prefs):
             continue
         for target in targets:
@@ -397,6 +405,6 @@ def send_periodic_reviews(
             if result.reached_someone:
                 sent += 1
                 LOGGER.info(
-                    "Review sent: type=%s period=%s user=%s", target.notification_type, target.period_key, user_id
+                    "Review sent: type=%s period=%s", target.notification_type, target.period_key
                 )
     return sent

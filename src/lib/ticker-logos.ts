@@ -22,22 +22,22 @@ const TICKER_DOMAINS: Record<string, string> = {
   AMD: 'amd.com', INTC: 'intel.com', MU: 'micron.com', QCOM: 'qualcomm.com',
   TXN: 'ti.com', AMAT: 'appliedmaterials.com', LRCX: 'lamresearch.com', KLAC: 'kla.com',
   ASML: 'asml.com', ARM: 'arm.com', MRVL: 'marvell.com', NXPI: 'nxp.com', ADI: 'analog.com',
-  MCHP: 'microchip.com', ON: 'onsemi.com', QRVO: 'qorvo.com', SWKS: 'skyworksinc.com',
+  MCHP: 'microchip.com', ON: 'onsemi.com', SWKS: 'skyworksinc.com',
   GFS: 'gf.com', WOLF: 'wolfspeed.com', ENTG: 'entegris.com', TER: 'teradyne.com', COHR: 'coherent.com',
   // Software
   CRM: 'salesforce.com', ADBE: 'adobe.com', NOW: 'servicenow.com', INTU: 'intuit.com',
   TEAM: 'atlassian.com', WDAY: 'workday.com', MDB: 'mongodb.com', SHOP: 'shopify.com',
   CDNS: 'cadence.com', SNPS: 'synopsys.com', APP: 'applovin.com', IBM: 'ibm.com',
-  ADSK: 'autodesk.com', ANSS: 'ansys.com', PTC: 'ptc.com', HUBS: 'hubspot.com',
+  ADSK: 'autodesk.com', PTC: 'ptc.com', HUBS: 'hubspot.com',
   DOCU: 'docusign.com', GTLB: 'gitlab.com', PATH: 'uipath.com', AI: 'c3.ai',
   TWLO: 'twilio.com', ZM: 'zoom.us', DBX: 'dropbox.com', CTSH: 'cognizant.com', ROP: 'ropertech.com',
   // Cloud & data
   SNOW: 'snowflake.com', DDOG: 'datadoghq.com', NET: 'cloudflare.com', ESTC: 'elastic.co',
-  PSTG: 'purestorage.com', NTAP: 'netapp.com', DOCN: 'digitalocean.com', CFLT: 'confluent.io',
+  P: 'purestorage.com', NTAP: 'netapp.com', DOCN: 'digitalocean.com',
   ORCL: 'oracle.com', CSCO: 'cisco.com', WDC: 'westerndigital.com',
   // Cybersecurity
   PANW: 'paloaltonetworks.com', CRWD: 'crowdstrike.com', FTNT: 'fortinet.com', ZS: 'zscaler.com',
-  S: 'sentinelone.com', OKTA: 'okta.com', CYBR: 'cyberark.com', QLYS: 'qualys.com',
+  S: 'sentinelone.com', OKTA: 'okta.com', QLYS: 'qualys.com',
   TENB: 'tenable.com', RPD: 'rapid7.com', VRNS: 'varonis.com', AKAM: 'akamai.com',
   // Consumer internet
   NFLX: 'netflix.com', UBER: 'uber.com', TSLA: 'tesla.com', DASH: 'doordash.com',

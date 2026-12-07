@@ -66,6 +66,14 @@ const THEME_META: Record<string, { name: string; emoji: string }> = Object.fromE
   (themesJson as { slug: string; name: string; emoji: string }[]).map((t) => [t.slug, { name: t.name, emoji: t.emoji }]),
 );
 
+/** Long enough that a weekend gap never counts as stopped. */
+const STALE_RUN_DAYS = 4;
+
+function daysAgo(iso: string): number {
+  const ms = Date.now() - new Date(iso).getTime();
+  return Number.isFinite(ms) ? Math.floor(ms / 86_400_000) : 0;
+}
+
 function timeAgo(iso: string): string {
   const ms = Date.now() - new Date(iso).getTime();
   if (!Number.isFinite(ms) || ms < 0) return '';
@@ -147,6 +155,12 @@ export function ScoutFeed() {
         </p>
       ) : (
         <div className="space-y-2.5 px-3 py-2.5">
+          {run && daysAgo(run.runAt) >= STALE_RUN_DAYS && (
+            <p className="rounded-cell border border-accent-border/60 bg-accent-tint/60 px-2.5 py-1.5 text-[12px] text-accent">
+              The scout has not run for {daysAgo(run.runAt)} days. What is below is old.
+            </p>
+          )}
+
           {run && (
             <>
               <p className="text-[12px] leading-relaxed text-ink-2">

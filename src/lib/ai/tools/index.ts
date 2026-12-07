@@ -16,6 +16,7 @@ import { getUserConstraints } from '@/lib/ai/user-context';
 import { getOutcomeDistribution, expectancyFromOutcome } from '@/lib/outcomes';
 import { backingFor, stageFor } from '@/lib/small-cap-lifecycle';
 import { buildTradePlan, renderTradePlanText } from '@/lib/edge/trade-plan';
+import { fxRate, tradingCurrency, type FxRate } from '@/lib/fx';
 
 /** Matches the agent registry's evidenceItemSchema: { id, text }. */
 export interface EvidenceItem {
@@ -188,6 +189,9 @@ export async function readTradingTwin() {
  * when the user has not set their available cash. Research only - it computes sizing and cost math,
  * it is never a recommendation to place the trade. The agent must present the flags, not launder
  * them into a "go" signal.
+ *
+ * Prices passed in are in the share's own trading currency. The plan is worked in the reader's
+ * currency, converted at a dated rate; with no rate, nothing is sized.
  */
 export async function readTradePlan(args: {
   symbol: string;
@@ -219,17 +223,32 @@ export async function readTradePlan(args: {
 
   const dist = sig ? getOutcomeDistribution('momentum_recovery_v1', String(sig.status)) : null;
   const outcome = expectancyFromOutcome(dist);
-  const baseCurrency = constraints?.baseCurrency ?? 'USD';
+  const baseCurrency = (constraints?.baseCurrency ?? 'USD').toUpperCase();
+  const priceCurrency = tradingCurrency(symbol);
+  if (!priceCurrency) {
+    return { hasPlan: false, note: `Lyra cannot tell which currency ${symbol} is priced in, so nothing was sized.` };
+  }
+  let fx: FxRate | null = null;
+  if (priceCurrency !== baseCurrency) {
+    fx = await fxRate(priceCurrency, baseCurrency);
+    if (!fx) {
+      return {
+        hasPlan: false,
+        note: `${symbol} is priced in ${priceCurrency} and the cash on file is in ${baseCurrency}. No current exchange rate could be read, so nothing was sized.`,
+      };
+    }
+  }
+  const inBase = (price: number) => (fx ? Math.round(price * fx.rate * 10_000) / 10_000 : price);
 
   const plan = buildTradePlan({
     symbol,
-    entryPrice,
-    stopPrice: args.stopPrice,
-    targetPrice: args.targetPrice,
+    entryPrice: inBase(entryPrice),
+    stopPrice: typeof args.stopPrice === 'number' ? inBase(args.stopPrice) : undefined,
+    targetPrice: typeof args.targetPrice === 'number' ? inBase(args.targetPrice) : undefined,
     accountSize,
     riskPercentPerTrade: typeof args.riskPercentPerTrade === 'number' ? args.riskPercentPerTrade : 1,
     maxPositionPct: typeof constraints?.maxPositionSizePct === 'number' ? constraints.maxPositionSizePct : 20,
-    crossCurrency: baseCurrency.toUpperCase() !== 'USD',
+    crossCurrency: fx !== null,
     liquidity,
     lifecycleStage,
     outcome,
@@ -239,7 +258,11 @@ export async function readTradePlan(args: {
   return {
     hasPlan: true,
     plan,
-    text: renderTradePlanText(plan),
+    currency: baseCurrency,
+    fx,
+    text: fx
+      ? `${renderTradePlanText(plan)}\n- All money figures are in ${baseCurrency}. ${symbol} is priced in ${fx.from}, converted at 1 ${fx.from} = ${fx.rate} ${fx.to} (${fx.session}).`
+      : renderTradePlanText(plan),
     disclaimer:
       "Deterministic sizing and cost math from the user's own capital and stop. Research only - present the flags honestly; never turn this into a recommendation to place the trade.",
   };

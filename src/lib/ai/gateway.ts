@@ -188,6 +188,8 @@ async function callOpenAiResponses(
     instructions: system,
     input: prompt,
     max_output_tokens: maxTokens,
+    // The request carries the reader's holdings: the provider is told not to keep it.
+    store: false,
     ...(isGpt5 ? { reasoning: { effort: openAiReasoningEffort() }, text: { verbosity: 'low' } } : {}),
     ...(!isGpt5 && temperature != null ? { temperature } : {}),
   };
@@ -301,10 +303,11 @@ async function callGoogle(
   maxTokens: number,
   temperature?: number,
 ): Promise<CompletionRaw> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const res = await fetch(url, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    // The key travels in a header: an address can end up in request logs.
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
       contents: [{ role: 'user', parts: [{ text: prompt }] }],

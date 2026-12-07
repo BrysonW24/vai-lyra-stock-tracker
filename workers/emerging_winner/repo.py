@@ -33,6 +33,19 @@ class EmergingWinnerRepo:
     def enabled(self) -> bool:
         return self.client is not None
 
+    def ledger_missing(self) -> bool:
+        """True only when the database says the ledger table does not exist (migrations 056/057 not
+        applied). Any other failure raises: an outage must not look like "not set up yet"."""
+        if not self.client:
+            return False
+        try:
+            self.client.table("emerging_winner_predictions").select("id").limit(1).execute()
+        except Exception as exc:  # noqa: BLE001 - only the one known code is swallowed
+            if getattr(exc, "code", None) == "PGRST205":
+                return True
+            raise
+        return False
+
     def create_run(self, engine_version: str) -> str | None:
         if not self.client:
             return None
