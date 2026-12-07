@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { KeyRound, Palette, SlidersHorizontal } from 'lucide-react';
 import { pageTitleClass } from '@/lib/ui';
 import type { DashboardData } from '@/types/scanner';
@@ -7,9 +8,11 @@ import { scanTimeframe } from '@/lib/format';
 
 interface SettingsPanelProps {
   data: DashboardData;
+  /** The view and navigation choices. The page supplies them, because they come from cookies. */
+  navigation?: ReactNode;
 }
 
-export function SettingsPanel({ data }: SettingsPanelProps) {
+export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
   // No database: there is no worker or scan list, only the names scored from daily prices.
   const solo = data.mode !== 'supabase';
   const scored = new Set(data.signals.filter((signal) => !signal.sample).map((signal) => signal.symbol));
@@ -69,6 +72,8 @@ export function SettingsPanel({ data }: SettingsPanelProps) {
       </div>
 
       <aside className="space-y-3">
+        {navigation}
+
         <div className="terminal-panel p-3">
           <div className="flex items-center gap-2">
             <Palette size={16} className="text-accent" />

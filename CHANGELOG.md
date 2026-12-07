@@ -8,12 +8,12 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [0.167.1] - 2026-12-07
 
-Simple view has a shorter navigation.
+A short navigation you can turn on.
 
 ### Changed
 
-- Simple view now offers Today, Portfolio, Watchlist and Ask, with every other page under Research.
-- Full view keeps the navigation it had.
+- Settings has a new "Short navigation" choice for Simple view: Today, Portfolio, Watchlist and Ask, with every other page under Research.
+- It is off until you turn it on.
 
 ## [0.159.2] - 2026-12-07
 

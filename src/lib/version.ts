@@ -25,10 +25,10 @@ export const RELEASES: Release[] = [
   {
     version: '0.167.1',
     date: '2026-12-07',
-    title: 'Simple view has a shorter navigation',
+    title: 'A short navigation you can turn on',
     highlights: [
-      'Simple view now offers Today, Portfolio, Watchlist and Ask, with every other page under Research.',
-      'Full view keeps the navigation it had.',
+      'Settings has a new "Short navigation" choice for Simple view: Today, Portfolio, Watchlist and Ask, with every other page under Research.',
+      'It is off until you turn it on.',
     ],
   },
   {

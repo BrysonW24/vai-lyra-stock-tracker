@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseViewMode, DEFAULT_VIEW_MODE, VIEW_MODE_COOKIE, SIMPLE_NAV_HREFS } from '@/lib/view-mode';
+import { parseViewMode, DEFAULT_VIEW_MODE, VIEW_MODE_COOKIE, SHORT_NAV_HREFS, SIMPLE_NAV_HREFS } from '@/lib/view-mode';
 
 describe('view mode', () => {
   it('defaults to simple when no choice is stored', () => {
@@ -34,7 +34,7 @@ describe('view mode', () => {
  * damaging. Assert every destination still exists on disk.
  */
 describe('simple nav destinations', () => {
-  it.each(SIMPLE_NAV_HREFS)('%s resolves to a real page', (href) => {
+  it.each([...SIMPLE_NAV_HREFS, ...SHORT_NAV_HREFS])('%s resolves to a real page', (href) => {
     const segment = href === '/' ? '' : href;
     expect(existsSync(join(process.cwd(), 'src/app', segment, 'page.tsx'))).toBe(true);
   });

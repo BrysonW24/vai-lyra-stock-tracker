@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppShellClient } from '@/components/AppShellClient';
 import { OPEN_LAUNCHER_EVENT } from '@/lib/launcher-events';
 import type { DashboardData } from '@/types/scanner';
-import type { ViewMode } from '@/lib/view-mode';
+import { ShortNavToggle } from '@/components/simple/ShortNavToggle';
+import { parseShortNav, SHORT_NAV_COOKIE, type ViewMode } from '@/lib/view-mode';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock('@/components/DualLauncher', () => ({ DualLauncher: () => null }));
@@ -36,9 +37,9 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function shell(viewMode: ViewMode) {
+function shell(viewMode: ViewMode, shortNav = false) {
   render(
-    <AppShellClient data={data} viewMode={viewMode}>
+    <AppShellClient data={data} viewMode={viewMode} shortNav={shortNav}>
       <p>page</p>
     </AppShellClient>,
   );
@@ -48,13 +49,27 @@ function shell(viewMode: ViewMode) {
 
 const names = (bar: HTMLElement) => Array.from(bar.querySelectorAll('a, button'), (el) => el.textContent);
 
+const rail = () => Array.from(document.querySelectorAll('aside nav a'), (el) => el.getAttribute('href'));
+
 describe('the navigation a reader gets', () => {
-  it('offers a short bar in Simple view', () => {
-    expect(names(shell('simple'))).toEqual(['Today', 'Portfolio', 'Watchlist', 'Ask', 'Research']);
+  it('changes nothing for a reader who has not turned it on', () => {
+    expect(names(shell('simple'))).toEqual(['Home', 'Watchlist', 'Portfolio', 'Updates', 'Ask', 'Explore']);
+    expect(rail()).toEqual(['/', '/portfolio', '/intelligence', '/awards', '/small-caps', '/themes']);
+    expect(document.querySelectorAll('button[aria-label="Ask Lyra"]')).toHaveLength(1);
+  });
+
+  it('is off unless the stored value says on', () => {
+    expect([undefined, null, '', '0', 'true'].map(parseShortNav)).toEqual([false, false, false, false, false]);
+    expect(parseShortNav('1')).toBe(true);
+  });
+
+  it('offers the short bar once turned on', () => {
+    expect(names(shell('simple', true))).toEqual(['Today', 'Portfolio', 'Watchlist', 'Ask', 'Research']);
+    expect(rail()).toEqual(['/', '/portfolio', '/watchlist']);
   });
 
   it('keeps every other page one tap away under Research', () => {
-    const bar = shell('simple');
+    const bar = shell('simple', true);
     fireEvent.click(Array.from(bar.querySelectorAll('button')).find((b) => b.textContent === 'Research')!);
     const drawer = document.querySelector('[role="dialog"][aria-label="Research"]')!;
     for (const href of ['/intelligence', '/awards', '/small-caps', '/themes', '/updates', '/track-record']) {
@@ -63,7 +78,7 @@ describe('the navigation a reader gets', () => {
   });
 
   it('opens the chat from Ask on the desktop rail as well as the phone bar', () => {
-    shell('simple');
+    shell('simple', true);
     const opened = vi.fn();
     window.addEventListener(OPEN_LAUNCHER_EVENT, opened);
     const asks = document.querySelectorAll('button[aria-label="Ask Lyra"]');
@@ -73,8 +88,19 @@ describe('the navigation a reader gets', () => {
     window.removeEventListener(OPEN_LAUNCHER_EVENT, opened);
   });
 
-  it('leaves Full view as it was', () => {
-    expect(names(shell('full'))).toEqual(['Home', 'Watchlist', 'Portfolio', 'Updates', 'Ask', 'Explore']);
-    expect(document.querySelectorAll('button[aria-label="Ask Lyra"]')).toHaveLength(1);
+  it('leaves Full view alone even when turned on', () => {
+    expect(names(shell('full', true))).toEqual(['Home', 'Watchlist', 'Portfolio', 'Updates', 'Ask', 'Explore']);
+  });
+});
+
+describe('the Short navigation setting', () => {
+  it('starts unticked and stores the choice where the server can read it', () => {
+    render(<ShortNavToggle on={false} />);
+    const box = document.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    expect(box.checked).toBe(false);
+    fireEvent.click(box);
+    expect(document.cookie).toContain(`${SHORT_NAV_COOKIE}=1`);
+    fireEvent.click(box);
+    expect(document.cookie).toContain(`${SHORT_NAV_COOKIE}=0`);
   });
 });

@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { LayoutGrid, Rows3 } from 'lucide-react';
 import { VIEW_MODE_COOKIE, VIEW_MODE_MAX_AGE, type ViewMode } from '@/lib/view-mode';
 
@@ -16,6 +16,8 @@ export function ViewModeToggle({ mode }: { mode: ViewMode }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [optimistic, setOptimistic] = useState<ViewMode>(mode);
+  // The header and the settings page each draw one; follow the server's answer after a refresh.
+  useEffect(() => setOptimistic(mode), [mode]);
 
   function set(next: ViewMode) {
     if (next === optimistic) return;
