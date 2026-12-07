@@ -53,6 +53,8 @@ describe('telegram feedback buttons', () => {
     expect(nextStep({ kind: 'rate', generationId: ID, rating: 'down' })).toEqual({ toast: 'Thanks. What fell short?', keyboard: reasonKeyboard(ID, 'down') });
     expect(nextStep({ kind: 'reason', generationId: ID, rating: 'down', pillar: 'insight' })).toEqual({ toast: 'Thanks - noted.', keyboard: notedKeyboard(ID) });
     expect(nextStep({ kind: 'change', generationId: ID })).toEqual({ toast: '', keyboard: voteKeyboard(ID) });
+    // The buttons that come back carry Open in Lyra again.
+    expect(JSON.stringify(nextStep({ kind: 'change', generationId: ID }, 'https://lyra.example/updates').keyboard)).toContain('https://lyra.example/updates');
   });
 
   it('finds the generation a replied-to message came from, whatever step its buttons are at', () => {

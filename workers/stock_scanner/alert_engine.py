@@ -192,6 +192,10 @@ def crossed_thresholds_from_current(current_pct: float | None, thresholds: Any =
     ]
 
 
+# DEFAULT_NOTIFICATION_PREFERENCES in src/lib/notifications/types.ts, in minutes since midnight.
+DEFAULT_QUIET_START, DEFAULT_QUIET_END = 22 * 60, 7 * 60
+
+
 def _minutes_of_day(value: object) -> int | None:
     """"22:30" or the database's "22:30:00" as minutes since midnight; None when it is not a time."""
     match = re.match(r"\s*([01]?\d|2[0-3]):([0-5]\d)", value) if isinstance(value, str) else None
@@ -235,11 +239,14 @@ def should_send_alert_to_user(
         local_now = current_time
 
     # Check quiet hours - the same rule as the router (src/lib/notifications/router.ts): the reader's
-    # off switch wins, the minutes count, and a window that starts when it ends is empty.
+    # off switch wins, the minutes count, a window that starts when it ends is empty, and a reader with
+    # nothing saved gets the router's default of 22:00 to 07:00.
     if not ignore_quiet_hours and user_prefs.get("quiet_hours_enabled") is not False:
         quiet_start = _minutes_of_day(user_prefs.get("quiet_start"))
         quiet_end = _minutes_of_day(user_prefs.get("quiet_end"))
-        if quiet_start is not None and quiet_end is not None and quiet_start != quiet_end:
+        quiet_start = DEFAULT_QUIET_START if quiet_start is None else quiet_start
+        quiet_end = DEFAULT_QUIET_END if quiet_end is None else quiet_end
+        if quiet_start != quiet_end:
             now_minutes = local_now.hour * 60 + local_now.minute
             if quiet_start < quiet_end:
                 in_quiet = quiet_start <= now_minutes < quiet_end

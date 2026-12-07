@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.176.14] - 2026-12-07
+
+Quiet hours and message buttons, tidied.
+
+### Changed
+
+- With nothing saved, alerts the scanner sends itself now wait out 10pm to 7am Sydney, like the rest.
+- Changing your rating brings the Open in Lyra button back with the others.
+
 ## [0.176.12] - 2026-12-07
 
 Quiet hours are read the way you set them.
@@ -2818,7 +2827,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.9...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.14...HEAD
+[0.176.14]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.12...v0.176.14
 [0.176.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.8...v0.176.9
 [0.162.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.7...v0.162.8
 [0.162.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.6...v0.162.7

@@ -347,7 +347,7 @@ const NOT_SAVED_YET = 'Thanks - but feedback is not being saved yet, so this one
 const SAVE_FAILED = 'That could not be saved - try again in a minute.';
 
 /** A tap on 👍 / 👎, a reason or "change". Always answers the tap so the spinner stops. */
-async function handleFeedbackTap(query: CallbackQuery, nowMs: number): Promise<void> {
+async function handleFeedbackTap(query: CallbackQuery, nowMs: number, base: string): Promise<void> {
   const chatId = query.message ? String(query.message.chat.id) : String(query.from.id);
   const action = parseFeedbackData(query.data);
   if (!action || !allowMessage(chatId, nowMs)) {
@@ -381,7 +381,7 @@ async function handleFeedbackTap(query: CallbackQuery, nowMs: number): Promise<v
     }
   }
 
-  const step = nextStep(action);
+  const step = nextStep(action, `${base}/updates`);
   const failed = outcome === 'error' || outcome === 'table_missing' || outcome === 'no_database';
   if (outcome === 'table_missing') {
     // The operator learns from the logs (and check:app-columns), not from the reader's toast.
@@ -530,7 +530,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         await sendTelegramMessage(chatId, reply.text, `action:${query.id}`, reply.keyboard ? { replyMarkup: reply.keyboard } : undefined);
         return NextResponse.json({ ok: true });
       }
-      await handleFeedbackTap(update.callback_query, Date.now());
+      await handleFeedbackTap(update.callback_query, Date.now(), appBaseUrl(request));
     } catch (err) {
       console.warn(JSON.stringify({ at: 'telegram.webhook', event: 'callback_error', error: err instanceof Error ? err.name : 'unknown' }));
     }

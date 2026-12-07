@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.176.14',
+    date: '2026-12-07',
+    title: 'Quiet hours and message buttons, tidied',
+    highlights: [
+      'With nothing saved, alerts the scanner sends itself now wait out 10pm to 7am Sydney, like the rest.',
+      'Changing your rating brings the Open in Lyra button back with the others.',
+    ],
+  },
+  {
     version: '0.176.12',
     date: '2026-12-07',
     title: 'Quiet hours are read the way you set them',

@@ -65,7 +65,7 @@ def test_watchlist_item_user_id_defaults_to_none() -> None:
 
 def test_should_send_alert_when_alerts_enabled_and_no_quiet_hours() -> None:
     """Alert should send when alerts are enabled and no quiet hours are active."""
-    user_prefs = {"alerts_enabled": True}
+    user_prefs = {"alerts_enabled": True, "quiet_hours_enabled": False}
     ticker_prefs = {}
     can_send, reason = should_send_alert_to_user(user_prefs, ticker_prefs, "strong_setup")
     assert can_send is True
@@ -119,7 +119,7 @@ def test_quiet_hours_are_evaluated_in_the_users_timezone() -> None:
 
 def test_should_not_send_alert_when_ticker_muted() -> None:
     """Alert should not send when ticker is muted for this user."""
-    user_prefs = {"alerts_enabled": True}
+    user_prefs = {"alerts_enabled": True, "quiet_hours_enabled": False}
     ticker_prefs = {
         "is_muted": True,
         "muted_until": "2026-06-05T10:00:00+00:00",
@@ -134,7 +134,7 @@ def test_should_not_send_alert_when_ticker_muted() -> None:
 def test_should_not_send_alert_when_alert_type_disabled() -> None:
     """Alert should not send when the specific alert type is disabled."""
     user_prefs = {
-        "alerts_enabled": True,
+        "alerts_enabled": True, "quiet_hours_enabled": False,
         "enable_strong_setup": False,
     }
     ticker_prefs = {}
