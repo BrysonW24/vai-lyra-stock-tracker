@@ -27,6 +27,7 @@
  *                        answered, a tap handled)
  * A chat id is Telegram's own number for the private chat with that person.
  */
+import type { CueSent } from './cues';
 import { normaliseCheckIn, type CheckIn } from '@/lib/preferences/check-in';
 import type { Learned, Seen } from './learning';
 import { sharedStoreConfigured, upstashCommand } from '@/lib/cache';
@@ -98,6 +99,10 @@ export interface CircleMember extends Learned {
   setup?: { awaitingNames: boolean; at: string } | null;
   /** The one-time check-in, once it has been sent. */
   checkIn?: CheckIn | null;
+  /** The cues sent to them in the last 14 days: so one is never repeated and the next can refer back. */
+  cuesSent?: CueSent[];
+  /** They tapped Fewer of these: at most one cue message a week. */
+  fewerCues?: boolean;
 }
 
 export interface Turn {
@@ -167,6 +172,8 @@ function normaliseMember(raw: CircleMember | null): CircleMember | null {
     paused: raw.paused === true,
     pausedBy: raw.pausedBy === 'blocked' ? 'blocked' : null,
     checkIn: normaliseCheckIn(raw.checkIn),
+    cuesSent: Array.isArray(raw.cuesSent) ? raw.cuesSent.filter((cue) => typeof cue?.symbol === 'string' && typeof cue.url === 'string' && typeof cue.date === 'string').slice(-45) : [],
+    fewerCues: raw.fewerCues === true,
     asked: seen(raw.asked),
     noticed: seen(raw.noticed),
     learning: raw.learning !== false,
