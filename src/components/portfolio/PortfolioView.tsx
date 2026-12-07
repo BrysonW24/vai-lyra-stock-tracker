@@ -165,7 +165,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
           {gridStats.map(([label, value, tone]) => (
             // Cost basis can hold one amount per currency: a full row on a phone, and it wraps, never cuts.
             <div className={`terminal-panel rounded-cell p-2 ${label === 'Cost basis' ? 'col-span-3 md:col-span-1' : label === 'Scan timeframe' ? 'col-span-2 md:col-span-1' : ''}`} key={label}>
-              <p className="text-[9px] uppercase tracking-[0.12em] text-ink-3">{label}</p>
+              <p className="text-xs uppercase tracking-[0.12em] text-ink-3">{label}</p>
               <p className={`numeric mt-0.5 font-mono text-sm font-semibold md:text-base ${label === 'Cost basis' ? 'break-words' : 'truncate'} ${tone}`}>{value}</p>
             </div>
           ))}
@@ -199,7 +199,8 @@ export function PortfolioView({ data }: { data: DashboardData }) {
             </p>
           ) : (
             <>
-              <div className="hidden overflow-x-auto md:block">
+              {/* relative: keeps the header's screen-reader label inside this scroll box, not past the page edge */}
+              <div className="relative hidden overflow-x-auto md:block">
                 <table className="min-w-[1180px] text-left text-xs">
                   <thead className="bg-chrome font-mono uppercase text-ink-3">
                     <tr>

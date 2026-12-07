@@ -17,7 +17,7 @@ function client(name: 'session' | 'admin') {
       const filters: unknown[][] = [];
       let write: (typeof db.writes)[number] | null = null;
       const query: Record<string, unknown> = {};
-      for (const method of ['select', 'maybeSingle', 'eq', 'not']) {
+      for (const method of ['select', 'maybeSingle', 'eq', 'not', 'limit']) {
         query[method] = (...args: unknown[]) => {
           if (method === 'eq') filters.push(args);
           return query;
@@ -94,5 +94,27 @@ describe('/api/account/knows', () => {
     expect(await erase({ item: 'setup' })).toBe(200);
     expect(db.writes[0]).toMatchObject({ table: 'operator_profiles', op: 'update', value: { risk_comfort: null, cash_available: null } });
     expect(await erase({ item: 'holdings' })).toBe(400);
+  });
+});
+
+describe('/api/account/knows - everything else kept', () => {
+  it('counts holding plans, trade reasons and the other records', async () => {
+    db.tables = { holding_plans: { count: 2 }, trade_reasons: { error: { code: 'PGRST205' } }, paper_trades: { count: 4 }, ai_runs: { count: 7 } };
+    const { sections } = await read();
+    expect(section(sections, 'book').facts).toEqual(
+      expect.arrayContaining([
+        { label: 'Holding plans you wrote', value: '2, shown on Portfolio' },
+        { label: 'Reasons you wrote for trades', value: 'kept on the device you wrote them on' },
+      ]),
+    );
+    expect(section(sections, 'records').facts).toEqual([
+      { label: 'Paper trading records', value: '4 kept, shown on Paper Bot' },
+      { label: 'Records of AI and app use', value: '7 kept, in the download' },
+    ]);
+  });
+
+  it('says data unavailable, never "nothing else", when a count fails', async () => {
+    db.tables = { ai_runs: { error: { code: '57014' } } };
+    expect(section((await read()).sections, 'records').state).toBe('unavailable');
   });
 });
