@@ -28,6 +28,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
 
 from workers.stock_scanner.config import Settings
+from workers.stock_scanner.goal_standing import add_goal_standing
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.models import PortfolioPosition
 from workers.stock_scanner.notification_dispatch import dispatch_notification
@@ -375,6 +376,8 @@ def send_periodic_reviews(
                     lines = body.split("\n")
                     lines.insert(max(len(lines) - 1, 0), versus)
                     body = "\n".join(lines)
+            if target.notification_type == "monthly_review":
+                body = add_goal_standing(repo, settings.default_timeframe, user_id, body, now)
             dedupe_key = f"{target.notification_type}:{user_id}:{target.period_key}"
             result = dispatch_notification(
                 settings,

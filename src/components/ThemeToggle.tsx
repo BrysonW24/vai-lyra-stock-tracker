@@ -2,15 +2,15 @@
 
 import { useEffect, useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
-import { getStoredTheme, setTheme, type Theme } from '@/lib/theme';
+import { DEFAULT_THEME, getStoredTheme, setTheme, type Theme } from '@/lib/theme';
 
 /**
- * Appearance control (Settings). Dark is Lyra's default; this offers the app-wide light theme.
+ * Appearance control (Settings). Light is Lyra's default; dark is the choice.
  * Reads the stored theme on mount (the no-FOUC script already applied it to <html>), and writes
  * both localStorage and the <html> attribute on change so every token-driven surface re-themes.
  */
 export function ThemeToggle() {
-  const [theme, setThemeState] = useState<Theme>('dark');
+  const [theme, setThemeState] = useState<Theme>(DEFAULT_THEME);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
