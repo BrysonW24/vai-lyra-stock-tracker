@@ -431,6 +431,25 @@ Every shipped build and its headline feature, newest first. This table is **gene
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
 0.195.6  2026-12-07  Four small labels at 12px
+0.163.9  2026-12-07  A decision journal on the Trade Log
+0.163.8  2026-12-07  Deleting your account now reaches every store
+0.163.7  2026-12-07  Harder examples for anything that writes your messages
+0.163.6  2026-12-07  Telegram /when says your own quiet hours
+0.163.5  2026-12-07  Lyra asks before it assumes
+0.163.4  2026-12-07  Ready to score a local model
+0.163.3  2026-12-07  Fundamentals are real company filings
+0.163.2  2026-12-07  The first two steps of recommendations
+0.163.1  2026-12-07  A day change figure for the portfolio
+0.163.0  2026-12-07  Groundwork for market-move warnings (switched off)
+0.162.8  2026-12-07  Chat shows your money in your currency
+0.162.7  2026-12-07  Finish signing up inside Telegram
+0.162.6  2026-12-07  Where you stand against your goal, in the weekly and monthly review
+0.162.5  2026-12-07  Solo has its own market read
+0.162.4  2026-12-07  The world board groups names by theme
+0.162.2  2026-12-07  Groundwork: your account summary for messages
+0.162.1  2026-12-07  A weekend move says which days it covers
+0.162.0  2026-12-07  One loop report a Friday
+0.161.4  2026-12-07  The weekly message report is off until switched on
 0.161.3  2026-12-07  Your portfolio total comes first
 0.161.2  2026-12-07  Emerging winners loads without a page error
 0.161.1  2026-12-07  The track record says how old it is
@@ -657,7 +676,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(226 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(245 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

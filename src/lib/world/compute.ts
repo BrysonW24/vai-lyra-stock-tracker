@@ -61,6 +61,8 @@ export interface InstrumentMove {
   last: number;
   /** The trading day of the latest bar, in the exchange's own timezone: YYYY-MM-DD. */
   session: string;
+  /** The trading day of the close `change1d` is measured against. Absent on a snapshot kept from before it. */
+  priorSession?: string;
   /** The exchange's regular session is open now, so `last` and the day's change are still moving. */
   trading: boolean;
   /** 'points' for a yield (percentage points), 'percent' for everything else. */
@@ -264,6 +266,7 @@ export function describeMove(instrument: WorldInstrument, bars: DailyBars, nowMs
     smallCap: Boolean(instrument.smallCap),
     last: keepLast(last),
     session: days[days.length - 1]!,
+    priorSession: days[days.length - 2]!,
     trading,
     unit,
     change1d,
@@ -353,6 +356,18 @@ function weekdaysAfter(from: string, to: string, stopAt: number): number {
     if (weekday !== 0 && weekday !== 6) count += 1;
   }
   return count;
+}
+
+/**
+ * The day the "day" change is really measured from, when that is not the day before: a round-the-clock
+ * market (a coin) with no bar for the day between - the source often has none for the last finished
+ * day - so its change covers more than a day and must not be called a day's. Null otherwise: an
+ * exchange measured against its previous session (Monday against Friday) is that session's move.
+ */
+export function dayChangeSince(move: Pick<InstrumentMove, 'kind' | 'session' | 'priorSession'>): string | null {
+  if (move.kind !== 'crypto' || !move.priorSession) return null;
+  const gap = Date.parse(`${move.session}T00:00:00Z`) - Date.parse(`${move.priorSession}T00:00:00Z`);
+  return gap > DAY_MS ? move.priorSession : null;
 }
 
 /** The move's figures are from an earlier session than its region's day (a market that has not traded since). */

@@ -12,7 +12,7 @@
  * date - never under the cash market's close.
  */
 import { escapeHtml } from '@/lib/notifications/telegram-templates';
-import { THRESHOLDS, type InstrumentMove, type MoveFlag, type RegionMoves, type TechPulse, type WorldSnapshot } from './compute';
+import { dayChangeSince, THRESHOLDS, type InstrumentMove, type MoveFlag, type RegionMoves, type TechPulse, type WorldSnapshot } from './compute';
 import { instrumentsMentioned, REGION_LABEL, type WorldRegion } from './instruments';
 
 const SIGN = (value: number) => (value > 0 ? '+' : value < 0 ? '-' : '');
@@ -56,6 +56,8 @@ const FLAG_WORDS: Record<Exclude<MoveFlag, 'correction' | 'bear_market'>, string
  * 10% and 20% for an index, 20% and 35% for a share or a coin.
  */
 function flagWords(move: InstrumentMove, flag: MoveFlag): string {
+  const since = dayChangeSince(move);
+  if (since && (flag === 'sharp_drop' || flag === 'sharp_rise')) return `a sharp ${flag === 'sharp_drop' ? 'fall' : 'rise'} ${sinceWords(since)}`;
   if (flag !== 'correction' && flag !== 'bear_market') return FLAG_WORDS[flag];
   const band = flag === 'correction' ? THRESHOLDS[move.kind].correction : THRESHOLDS[move.kind].bear;
   // Only a kind with a band can carry the flag; the words still say something true if one ever does not.
@@ -69,6 +71,26 @@ export function sessionLabel(session: string | null): string {
   return Number.isNaN(date.getTime())
     ? session
     : date.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+}
+
+const sinceWords = (day: string) => `since the ${sessionLabel(day)} close`;
+
+/** The period a move's first figure covers, in words: "on the day", or the close it is really measured from. */
+export function dayPeriod(move: InstrumentMove): string {
+  const since = dayChangeSince(move);
+  return since ? sinceWords(since) : 'on the day';
+}
+
+/** The same for a facts line: "day +1.0%", or "since the 2026-12-05 close +9.6%". */
+export function dayFact(move: InstrumentMove): string {
+  const since = dayChangeSince(move);
+  return `${since ? `since the ${since} close` : 'day'} ${formatChange(move.change1d, move.unit)}`;
+}
+
+/** The first figure of a Telegram chip or gauge, which says its start when it is not the day before. */
+function dayFigure(move: InstrumentMove): string {
+  const since = dayChangeSince(move);
+  return `${formatChange(move.change1d, move.unit)}${since ? ` ${escapeHtml(sinceWords(since))}` : ''}`;
 }
 
 export const PULSE_WORDS: Record<TechPulse['level'], string> = {
@@ -137,7 +159,7 @@ function ownSessionFact(move: InstrumentMove, against: string | null): string {
 }
 
 function moveFact(move: InstrumentMove, against: string | null): string {
-  const parts = [`day ${formatChange(move.change1d, move.unit)}`, `5 sessions ${formatChange(move.change5d, move.unit)}`];
+  const parts = [dayFact(move), `5 sessions ${formatChange(move.change5d, move.unit)}`];
   if (move.change20d !== null) parts.push(`20 sessions ${formatChange(move.change20d, move.unit)}`);
   if (move.fromHigh !== null) parts.push(move.fromHigh >= 0 ? 'at its 3-month high' : `${Math.abs(move.fromHigh).toFixed(1)}% below its 3-month high`);
   return `${move.label} (${move.market}) ${formatLevel(move)}${ownSessionFact(move, against)}: ${parts.join(', ')}${move.trading ? ' - still trading' : ''}`;
@@ -228,15 +250,15 @@ export function themeFactsText(snapshot: WorldSnapshot, question: string): strin
 
 /** "Nikkei 225 -1.4%" - and its own day when that is not the day its line is dated by: "Nikkei 225 +0.4% (Mon 23 Nov)". */
 function chip(move: InstrumentMove, period: '1d' | '5d', against: string | null | undefined): string {
-  const value = period === '1d' ? move.change1d : move.change5d;
+  const value = period === '1d' ? dayFigure(move) : formatChange(move.change5d, move.unit);
   const own = ownDay(move, against);
-  return `${escapeHtml(move.label)} ${formatChange(value, move.unit)}${own ? ` (${escapeHtml(sessionLabel(own))})` : ''}`;
+  return `${escapeHtml(move.label)} ${value}${own ? ` (${escapeHtml(sessionLabel(own))})` : ''}`;
 }
 
 /** A macro gauge: its level and day move - "VIX volatility 18.20 (+3.1%)", with its own day when it differs. */
 function gauge(move: InstrumentMove, against: string | null): string {
   const own = ownDay(move, against);
-  return `${escapeHtml(move.label)} ${escapeHtml(formatLevel(move))} (${formatChange(move.change1d, move.unit)}${own ? `, ${escapeHtml(sessionLabel(own))}` : ''})`;
+  return `${escapeHtml(move.label)} ${escapeHtml(formatLevel(move))} (${dayFigure(move)}${own ? `, ${escapeHtml(sessionLabel(own))}` : ''})`;
 }
 
 const REGION_EMOJI: Record<WorldRegion, string> = { asia: '🌏', europe: '🌍', us: '🌎', australia: '🇦🇺', macro: '🧭' };
@@ -255,6 +277,8 @@ export function regionHtml(region: RegionMoves): string {
   const asOf = (group: { session: string; moves: InstrumentMove[] }, format: (move: InstrumentMove) => string) =>
     `As of ${escapeHtml(sessionLabel(group.session))}: ${group.moves.map(format).join(' · ')}`;
   if (region.region === 'macro') {
+    // Its gauges trade on different calendars: once one carries its own day, the others' day is said too.
+    if (current.some((move) => move.session !== region.session)) lines[0] += escapeHtml(` - ${sessionLabel(region.session)} unless dated`);
     if (current.length) lines.push(current.map((move) => gauge(move, region.session)).join(' · '));
     for (const group of earlier) lines.push(asOf(group, (move) => gauge(move, group.session)));
     return lines.join('\n');
@@ -288,14 +312,14 @@ export function techPulseHtml(pulse: TechPulse): string {
 
 /** Moves that earned a word, as short lines - at most `limit`. */
 export function notableHtml(snapshot: WorldSnapshot, limit = 5): string {
-  const lines = snapshot.notable
-    .filter((move) => move.flags.some((flag) => flag !== 'three_month_high'))
-    .slice(0, limit)
-    .map((move) => {
-      const own = ownDay(move, regionDayOf(snapshot, move));
-      const words = move.flags.filter((flag) => flag !== 'three_month_high').map((flag) => flagWords(move, flag)).join('; ');
-      return `• ${escapeHtml(move.label)}${own ? ` (${escapeHtml(sessionLabel(own))})` : ''}: ${escapeHtml(words)} (${formatChange(move.change1d, move.unit)} day, ${formatChange(move.change5d, move.unit)} over 5 sessions)`;
-    });
+  const listed = snapshot.notable.filter((move) => move.flags.some((flag) => flag !== 'three_month_high')).slice(0, limit);
+  // Lines from different sessions (a coin's Saturday beside a Friday close) each say theirs.
+  const mixed = new Set(listed.map((move) => move.session)).size > 1;
+  const lines = listed.map((move) => {
+    const own = mixed ? move.session : ownDay(move, regionDayOf(snapshot, move));
+    const words = move.flags.filter((flag) => flag !== 'three_month_high').map((flag) => flagWords(move, flag)).join('; ');
+    return `• ${escapeHtml(move.label)}${own ? ` (${escapeHtml(sessionLabel(own))})` : ''}: ${escapeHtml(words)} (${formatChange(move.change1d, move.unit)} ${dayChangeSince(move) ? escapeHtml(dayPeriod(move)) : 'day'}, ${formatChange(move.change5d, move.unit)} over 5 sessions)`;
+  });
   return lines.length ? `<b>Worth knowing</b>\n${lines.join('\n')}` : '';
 }
 
