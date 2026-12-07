@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.171.0] - 2026-12-07
+
+Ask Lyra in Telegram about your levels, your goal and your week.
+
+### Changed
+
+- New commands: /why, /level, /goal, /week and /when.
+- Send /level NVDA 120 to set a price level on a name you watch, or /level to list them.
+- Each answer is read from your own account. None of them suggests what to do.
+
 ## [0.170.0] - 2026-12-07
 
 Fewer messages, and your own levels reported in your words.
@@ -2101,7 +2111,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.0...HEAD
+[0.171.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.0...v0.171.0
 [0.170.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.0...v0.170.0
 [0.164.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.156.0...v0.164.0
 [0.156.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.152.0...v0.156.0

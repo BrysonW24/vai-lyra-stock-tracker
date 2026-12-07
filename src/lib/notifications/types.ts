@@ -244,4 +244,9 @@ export type InboundCommand =
   | 'reject'
   | 'killswitch'
   | 'help'
+  | 'why'
+  | 'level'
+  | 'goal'
+  | 'week'
+  | 'when'
   | 'unknown';
