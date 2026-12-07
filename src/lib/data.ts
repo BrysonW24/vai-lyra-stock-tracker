@@ -743,6 +743,7 @@ export async function getDashboardData(): Promise<DashboardData> {
           signalsBySymbol,
           quotes,
         ),
+        retired,
       )
     ).map((holding) => (retired.has(holding.symbol) ? { ...holding, suggestedAction: 'No longer covered' } : holding));
     const watchlist = mapWatchlist(

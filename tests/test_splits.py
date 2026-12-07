@@ -1,3 +1,5 @@
+import logging
+import sys
 from datetime import date
 
 from workers.stock_scanner.models import PortfolioPosition
@@ -52,3 +54,21 @@ def test_a_failed_history_read_keeps_the_record():
 def test_a_symbol_not_scanned_is_not_looked_up():
     item = position(400)
     assert adjust_positions_for_splits([item], {}, History(fail=True), TODAY) == [item]
+
+
+def test_a_source_error_naming_the_symbol_prints_nothing(capsys, caplog):
+    class Loud(History):
+        def splits(self, symbol):
+            print(f"${symbol}: possibly delisted")
+            print(f"${symbol}: possibly delisted", file=sys.stderr)
+            logging.getLogger("some.price.source").error("$%s: possibly delisted", symbol)
+            raise RuntimeError(f"${symbol}: down")
+
+    with caplog.at_level(logging.DEBUG):
+        assert adjust(position(400), Loud())[0].quantity == 10
+        printed = capsys.readouterr()
+        logging.getLogger("some.price.source").error("heard again")
+
+    assert "NVDA" not in printed.out + printed.err + caplog.text
+    assert "history_unread=1" in caplog.text
+    assert "heard again" in caplog.text

@@ -2,12 +2,14 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { clientIp } from '@/lib/api/ai-guard';
 import { readHoldingActions } from '@/lib/market/corporate-actions';
 import { rateLimitShared } from '@/lib/ratelimit';
+import { isRetired } from '@/lib/retired-symbols';
 import { normaliseSymbol } from '@/lib/symbols';
 
 /**
  * Dividends and splits by ticker: `POST { symbols: ["NVDA", "MSFT"] }`. Public market data only.
  * Symbols travel in the body, not the address, and nothing else is read from the request: no
- * account, quantity, price or date. The request is not stored.
+ * account, quantity, price or date. The request is not stored. A retired symbol may now be another
+ * company, so its history is never asked for.
  */
 const MAX_SYMBOLS = 30;
 
@@ -21,5 +23,6 @@ export async function POST(request: NextRequest) {
     .map((raw) => normaliseSymbol(typeof raw === 'string' ? raw : ''))
     .filter((symbol) => /^[A-Z0-9.\-]{1,12}$/.test(symbol));
 
-  return NextResponse.json({ actions: await readHoldingActions(symbols) });
+  const retired = await Promise.all(symbols.map(isRetired));
+  return NextResponse.json({ actions: await readHoldingActions(symbols.filter((_, index) => !retired[index])) });
 }
