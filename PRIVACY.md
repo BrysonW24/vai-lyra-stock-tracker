@@ -74,6 +74,12 @@ You can access and correct your information at any time in the app. You can dele
 account, which cascades to remove your associated data (portfolio, watchlist, alerts,
 settings, and analytics references).
 
+The download and the deletion cover your account, and briefing subscriptions made while signed
+in or under your confirmed email address. They do not reach what is held under a Telegram chat
+rather than your account: the invite-only circle, and briefings signed up for on Telegram
+without signing in. In that chat, /leave deletes your circle record (feedback notes you sent
+stay) and STOP ends the briefings.
+
 ## Changes
 
 We may update this policy as the product evolves; material changes will be reflected here

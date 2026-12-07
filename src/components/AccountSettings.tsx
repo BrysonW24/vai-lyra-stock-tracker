@@ -320,7 +320,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
   // DELETE /api/account (lib/person-data: every store, then the account). Honest backing for the
   // privacy promise, distinct from the local-only wipe above.
   async function deleteServerAccount() {
-    if (!window.confirm('Permanently delete your Lyra account and ALL server-side data (profile, settings, watchlist, paper-trade history)? This cannot be undone.')) return;
+    if (!window.confirm('Permanently delete your Lyra account and what it holds (profile, settings, watchlist, paper-trade history)? This cannot be undone. Anything held under a Telegram chat rather than your account stays: /leave and STOP in that chat remove the circle record and end the briefings.')) return;
     setServerDeleteBusy(true);
     setPrivacyNote(null);
     try {
@@ -328,7 +328,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (res.ok && data.ok) {
         clearAllLocalData();
-        setPrivacyNote('Your account and all server-side data were deleted. Signing you out...');
+        setPrivacyNote('Your account and what it held were deleted. Signing you out...');
         setTimeout(() => { window.location.href = '/'; }, 1600);
       } else {
         setPrivacyNote(data.error || 'Could not delete server data. Please try again.');
