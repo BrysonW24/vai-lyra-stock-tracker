@@ -83,6 +83,25 @@ describe('a retired name', () => {
     expect(winner).not.toContain('ANSS');
   });
 
+  it('as the only holding leaves the tiles saying not priced, never that there are none', () => {
+    const tiles = (portfolio: ReturnType<typeof buildLocalPortfolioHoldings>) => {
+      const html = renderToStaticMarkup(createElement(MetricStrip, { data: { ...demoDashboardData, portfolio } }));
+      // Each tile face: from its label to the end of its caption.
+      return ['Largest', 'Winner'].map((label) => html.slice(html.indexOf(`>${label}<`)).split('</p>').slice(0, 3).join('</p>'));
+    };
+    const only = buildLocalPortfolioHoldings([{ symbol: 'ANSS', quantity: 5, averageBuyPrice: 300 }], NONE, { ANSS: { currency: null, retired: true } });
+    for (const tile of tiles(only)) {
+      expect(tile).toContain('Not priced');
+      expect(tile).not.toContain('No holdings');
+    }
+    for (const tile of tiles([])) expect(tile).toContain('No holdings');
+    // A priced holding saved with no cost has nothing to rank, and is not a 0% winner.
+    const free = buildLocalPortfolioHoldings([{ symbol: 'KEPT', quantity: 1, averageBuyPrice: 0 }], NONE, { KEPT: { price: 12, currency: 'USD' } });
+    const [largest, winner] = tiles(free);
+    expect(largest).toContain('KEPT');
+    expect(winner).toContain('No cost saved');
+  });
+
   it('is not logged as a trade in Solo, and says why', async () => {
     const onRefused = vi.fn();
     expect(await addLocalTradeLog({ side: 'buy', symbol: 'ANSS', notional: 1000, onRefused })).toBeNull();

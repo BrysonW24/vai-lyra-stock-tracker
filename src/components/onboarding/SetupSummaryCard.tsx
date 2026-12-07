@@ -3,7 +3,7 @@
 import { Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { OnboardingState, calculateSetupCompleteness } from '@/lib/onboarding';
+import { OnboardingState, SOLO_SCORED, calculateSetupCompleteness } from '@/lib/onboarding';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 
 interface SetupSummaryCardProps {
@@ -29,7 +29,7 @@ export function SetupSummaryCard({ state, onFinish, isSaving }: SetupSummaryCard
   }, [soloMode]);
   // Solo has no hourly scan: it scores a few names from daily prices when they can be read.
   const coverage = soloMode
-    ? 'a few US tech names from daily prices · others price only'
+    ? `${SOLO_SCORED} · others price only`
     : `${scored ? `${scored} ` : ''}US names hourly${scored === null ? ' (count: data unavailable)' : ''} · yours priced on demand`;
   const completeness = calculateSetupCompleteness(state);
   const profile = state.profile;
@@ -98,7 +98,7 @@ export function SetupSummaryCard({ state, onFinish, isSaving }: SetupSummaryCard
         </div>
         <p className="mt-2 text-[11px] leading-snug text-ink-2">
           {soloMode
-            ? 'Ready. Next, Lyra scores a few US tech names from daily prices; others show price only. You can add holdings and trade snapshots anytime.'
+            ? `Ready. Next, Lyra scores ${SOLO_SCORED}; others show price only. You can add holdings and trade snapshots anytime.`
             : 'Ready to scan. You can add holdings, trade snapshots and tune alerts anytime from the dashboard.'}
         </p>
       </div>

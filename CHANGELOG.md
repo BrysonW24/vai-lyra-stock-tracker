@@ -15,6 +15,38 @@ Two small readability fixes on a phone.
 - In the light theme, the Start your first trade button on the home screen is easier to read.
 - On a phone, the Resemblance and Confidence labels on an Emerging Winner result no longer run into each other.
 
+## [0.173.3] - 2026-12-07
+
+One Solo sentence across setup.
+
+### Changed
+
+- Every Solo setup screen now says what is scored in the same words, including the sample data used when prices cannot be read.
+
+## [0.173.2] - 2026-12-07
+
+Solo setup lists no sectors.
+
+### Changed
+
+- Without an account the market step no longer lists sectors it cannot read: it says what Solo scores and that the account scan covers more US names.
+
+## [0.173.1] - 2026-12-07
+
+Setup names sectors only once read.
+
+### Changed
+
+- The market step lists sectors only after the scan list is read. If it cannot be read, no sector is shown as scanned and the step says so.
+
+## [0.173.0] - 2026-12-07
+
+The home tiles no longer say you have no holdings when none has a price.
+
+### Changed
+
+- With holdings that Lyra cannot price, the Largest and Winner tiles now say not priced.
+
 ## [0.172.9] - 2026-12-07
 
 The scanned dot follows the real scan.
@@ -3753,7 +3785,11 @@ technology stocks. Runs on built-in demo data with zero setup.
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.199.1...HEAD
-[0.199.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.9...v0.199.1
+[0.199.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.173.3...v0.199.1
+[0.173.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.173.2...v0.173.3
+[0.173.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.173.1...v0.173.2
+[0.173.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.173.0...v0.173.1
+[0.173.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.9...v0.173.0
 [0.172.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.8...v0.172.9
 [0.172.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.7...v0.172.8
 [0.172.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.6...v0.172.7
