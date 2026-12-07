@@ -29,8 +29,8 @@ interface TickerLookupInputProps {
 }
 
 /**
- * Ticker entry with type-ahead: as the user types we suggest matches from Lyra's
- * scanned universe (one tap to add). Anything not in that list still works - they
+ * Ticker entry with type-ahead: as the user types we suggest matches from a built-in
+ * list (one tap to add); not every name on it is scanned. Anything not in that list still works - they
  * type the exact symbol and /api/ticker-lookup fetches it live (US or ASX). The
  * real company name + price are confirmed before it is added.
  */
@@ -45,8 +45,21 @@ export function TickerLookupInput({
   const [error, setError] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
-  // Solo has no hourly scan, and these suggestions are the account list, so Solo marks none of them.
-  const hourly = isSupabaseConfigured();
+  // The dot comes from the scan's own names, never from the suggestion list. Solo has no hourly scan,
+  // and until the names are read (or when they cannot be) nothing is marked.
+  const account = isSupabaseConfigured();
+  const [scanned, setScanned] = useState<Set<string> | null>(null);
+  useEffect(() => {
+    if (!account) return;
+    let live = true;
+    fetch('/api/names-scored')
+      .then((res) => res.json())
+      .then((body: { symbols?: string[] | null }) => live && body.symbols && setScanned(new Set(body.symbols)))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [account]);
 
   const query = input.trim();
   const suggestions = useMemo(() => searchUniverse(query), [query]);
@@ -121,7 +134,7 @@ export function TickerLookupInput({
             className="h-11 w-full rounded-cell border border-line-strong bg-panel pl-8 pr-3 font-mono text-[13px] text-ink-title placeholder:text-ink-dim outline-none focus:border-accent/50"
           />
 
-          {/* Type-ahead suggestions from the scanned universe */}
+          {/* Type-ahead suggestions */}
           {showSuggestions && (
             <div className="absolute left-0 right-0 top-full z-20 mt-1 overflow-hidden rounded-cell border border-line-strong bg-panel-deep shadow-2xl ring-1 ring-black/40">
               {suggestions.map((s, i) => (
@@ -138,7 +151,7 @@ export function TickerLookupInput({
                   <TickerLogo symbol={s.symbol} companyName={s.name} size={20} />
                   <span className="font-mono text-[13px] font-semibold text-ink">{s.symbol}</span>
                   <span className="truncate text-[11px] text-ink-3">{s.name}</span>
-                  {hourly && <span className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-positive" title="Scanned hourly" />}
+                  {scanned?.has(s.symbol) && <span className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-positive" title="Scanned hourly" />}
                 </button>
               ))}
             </div>

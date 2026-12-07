@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.172.9  2026-12-07  The scanned dot follows the real scan
 0.172.8  2026-12-07  Solo setup no longer mentions scanning
 0.172.7  2026-12-07  Setup welcome says what is scanned
 0.172.6  2026-12-07  Setup names the sectors it scans
@@ -798,7 +799,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(362 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(363 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
