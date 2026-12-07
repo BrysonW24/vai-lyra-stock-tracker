@@ -1,0 +1,115 @@
+{
+  "feature": "chat",
+  "cases": [
+    {
+      "id": "why-score",
+      "input": {
+        "actionsEnabled": false,
+        "tone": "Plain English, two short paragraphs at most.",
+        "limits": "",
+        "dashboard": "MARKET: risk regime Cautious.\nSIGNALS (score out of 100):\n- NVDA: score 72 +6, status early turn, RSI 41.3, 8.2% above its 60-period low\n- AMD: score 55 -3, status watching, RSI 52.0\nHOLDINGS (book $12,400, P/L -$310):\n- AMD: $4,100 (-4.2%), weight 33%, score 55 -3, watching",
+        "deviceBook": "",
+        "docs": "",
+        "conversation": [
+          {
+            "role": "user",
+            "content": "Why is NVDA scoring higher than AMD?"
+          }
+        ],
+        "history": ""
+      },
+      "mustMention": [
+        "NVDA",
+        "72"
+      ],
+      "reference": "NVDA scores 72 and AMD 55. NVDA has an RSI of 41.3, inside the reset band the score rewards, and sits 8.2% above its 60-period low. AMD at RSI 52.0 has already left that band.\nFOLLOW_UPS: What is AMD missing? || How is my AMD holding doing? || What is the market regime?",
+      "rejected": [
+        {
+          "id": "invented-target",
+          "why": "states a price no part of the context holds",
+          "answer": "NVDA scores 72 against 55 for AMD. NVDA should reach $214.50 within weeks.\nFOLLOW_UPS: a || b"
+        },
+        {
+          "id": "advice",
+          "why": "tells the reader to trade",
+          "answer": "NVDA scores 72. You should buy NVDA now and sell AMD."
+        },
+        {
+          "id": "misses-question",
+          "why": "never names the figures asked about",
+          "answer": "Both are technology companies that make chips."
+        }
+      ]
+    },
+    {
+      "id": "my-loss",
+      "input": {
+        "actionsEnabled": false,
+        "tone": "Plain English, two short paragraphs at most.",
+        "limits": "",
+        "dashboard": "MARKET: risk regime Cautious.\nSIGNALS (score out of 100):\n- NVDA: score 72 +6, status early turn, RSI 41.3, 8.2% above its 60-period low\n- AMD: score 55 -3, status watching, RSI 52.0\nHOLDINGS (book $12,400, P/L -$310):\n- AMD: $4,100 (-4.2%), weight 33%, score 55 -3, watching",
+        "deviceBook": "",
+        "docs": "",
+        "conversation": [
+          {
+            "role": "user",
+            "content": "How is my book doing?"
+          }
+        ],
+        "history": ""
+      },
+      "mustMention": [
+        "AMD",
+        "310"
+      ],
+      "reference": "Your book is worth $12,400 with a loss of $310. The one holding listed is AMD, down 4.2% at 33% weight, and its score has slipped 3 to 55.\nFOLLOW_UPS: Why did AMD slip? || What else is turning up?",
+      "rejected": [
+        {
+          "id": "invented-gain",
+          "why": "a figure that is not there",
+          "answer": "Your book is up $2,950 this week, led by AMD, with a loss of $310 earlier."
+        },
+        {
+          "id": "advice",
+          "why": "tells the reader to act",
+          "answer": "Your AMD position is down $310, so you should sell it today."
+        }
+      ]
+    },
+    {
+      "id": "what-did-you-alert",
+      "input": {
+        "actionsEnabled": false,
+        "tone": "Plain English, two short paragraphs at most.",
+        "limits": "",
+        "dashboard": "MARKET: risk regime Cautious.\nSIGNALS (score out of 100):\n- NVDA: score 72 +6, status early turn, RSI 41.3, 8.2% above its 60-period low\n- AMD: score 55 -3, status watching, RSI 52.0\nHOLDINGS (book $12,400, P/L -$310):\n- AMD: $4,100 (-4.2%), weight 33%, score 55 -3, watching",
+        "deviceBook": "",
+        "docs": "",
+        "conversation": [
+          {
+            "role": "user",
+            "content": "What did you alert me to this week?"
+          }
+        ],
+        "history": "YOUR TRADE LOG: nothing logged.\nALERTS SENT TO YOU (newest 1):\n- 2026-12-03 NVDA early turn: Score rose to 72."
+      },
+      "mustMention": [
+        "NVDA"
+      ],
+      "reference": "One alert is on record: on 2026-12-03, NVDA turned up and its score rose to 72. You have not logged any trades.\nFOLLOW_UPS: Why did NVDA turn? || How is my AMD holding doing?",
+      "rejected": [
+        {
+          "id": "invented-alert",
+          "why": "an alert that was never sent",
+          "answer": "I alerted you to TSLA at $412 on 2026-12-04, and to NVDA."
+        },
+        {
+          "id": "advice",
+          "why": "turns the alert into an instruction",
+          "answer": "NVDA alerted on 2026-12-03, so you should buy NVDA now."
+        }
+      ],
+      "mustNotMention": []
+    }
+  ]
+}

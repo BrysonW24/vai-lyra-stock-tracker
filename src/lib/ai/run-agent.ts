@@ -136,7 +136,8 @@ export function judgeAgentOutput(agent: AiAgentName, text: string, groundingText
   const validation = validateAgentOutput(agent, parsed);
   const citations = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>).citations : undefined;
   const citationCount = Array.isArray(citations) ? citations.length : 0;
-  const flags = [...guardrailBlock, ...guardrailWarnings];
+  // A figure that was cut out while the rest still passed is on the record too.
+  const flags = [...guardrailBlock, ...guardrailWarnings, ...(refusalReason === 'fabricated_number' ? ['stripped:number'] : [])];
   if (!guardrailBlock.length && validation.ok) return { status: 'ok', value: parsed, audited: text, flags, citations: citationCount };
   return {
     status: refusalReason ? 'refused' : 'validation_failed',

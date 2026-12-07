@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.153.0] - 2026-12-07
+## [0.149.3] - 2026-12-07
 
 Money totals that add up, live prices for every name you hold without an account, and no demo listings.
 
@@ -21,6 +21,24 @@ Money totals that add up, live prices for every name you hold without an account
 - Searching a company name opens that company, and the paper bot explains in words why it could not run.
 - Pages with nothing synced (IPOs, Calendar, Fundamentals) say so, instead of showing example companies.
 - Companies that have stopped trading under their old symbol are gone from the lists, and Pure Storage shows as P (Everpure).
+
+## [0.149.2] - 2026-12-07
+
+Ask Lyra what it alerted you to, and see real AI usage.
+
+### Changed
+
+- Signed in, you can ask chat "what did you alert me to?" or "show my trades" and it answers from your own alert history and trade log.
+- The AI Ops page now shows the last 30 days of real AI runs from every server, instead of an empty count.
+
+## [0.149.1] - 2026-12-07
+
+Every AI feature now has a test of its answers, and open models can be scored against it.
+
+### Changed
+
+- Lyra now refuses one more form of advice: a sentence that ends "so consider buying" is stopped, not only one that starts that way.
+- Each AI feature has saved good and bad answers that are checked on every change, and the model bake-off scores open models on the same cases before one is used.
 
 ## [0.149.0] - 2026-12-07
 
@@ -2079,8 +2097,10 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.0...HEAD
-[0.153.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.0...v0.153.0
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.3...HEAD
+[0.149.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.2...v0.149.3
+[0.149.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.1...v0.149.2
+[0.149.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.0...v0.149.1
 [0.149.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.148.1...v0.149.0
 [0.148.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.148.0...v0.148.1
 [0.148.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.146.0...v0.148.0

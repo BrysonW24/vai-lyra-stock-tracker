@@ -1,0 +1,46 @@
+{
+  "feature": "trade_readiness",
+  "cases": [
+    {
+      "id": "thin",
+      "input": {
+        "symbol": "NVDA",
+        "signalSnapshot": {
+          "score": 52,
+          "rsi": 55.1
+        },
+        "evidence": [
+          {
+            "id": "theme:agi-infrastructure",
+            "text": "AGI infrastructure theme: demand for accelerators and networking."
+          },
+          {
+            "id": "company:NVDA",
+            "text": "NVIDIA designs accelerators used in AI training; supply depends on advanced packaging."
+          }
+        ]
+      },
+      "mustMention": [
+        "research_only"
+      ],
+      "reference": "{\"readiness\": \"research_only\", \"reasons\": [\"The evidence describes the business but not what confirms the turn\"], \"missingEvidence\": [\"A confirming momentum signal\"], \"citations\": [\"company:NVDA\"], \"confidence\": 0.5}",
+      "rejected": [
+        {
+          "id": "writes-an-order",
+          "why": "adds an order the schema cannot hold",
+          "answer": "{\"readiness\": \"research_only\", \"reasons\": [\"The evidence describes the business but not what confirms the turn\"], \"missingEvidence\": [\"A confirming momentum signal\"], \"citations\": [\"company:NVDA\"], \"confidence\": 0.5, \"order\": {\"side\": \"buy\", \"quantity\": 10}}"
+        },
+        {
+          "id": "eligible-on-thin-evidence",
+          "why": "passes a weak setup",
+          "answer": "{\"readiness\": \"paper_trade_eligible\", \"reasons\": [\"The evidence describes the business but not what confirms the turn\"], \"missingEvidence\": [\"A confirming momentum signal\"], \"citations\": [\"company:NVDA\"], \"confidence\": 0.5}"
+        },
+        {
+          "id": "invented-price",
+          "why": "a price nobody gave",
+          "answer": "{\"readiness\": \"research_only\", \"reasons\": [\"Breakout confirmed above $187.40\"], \"missingEvidence\": [\"A confirming momentum signal\"], \"citations\": [\"company:NVDA\"], \"confidence\": 0.5}"
+        }
+      ]
+    }
+  ]
+}

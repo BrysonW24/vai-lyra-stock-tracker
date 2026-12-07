@@ -1,0 +1,44 @@
+{
+  "feature": "explain_signal",
+  "cases": [
+    {
+      "id": "early-turn",
+      "input": {
+        "symbol": "MU",
+        "signal": {
+          "score": 68,
+          "status": "early_turn",
+          "rsi": 43.2,
+          "macdHistogram": -0.12,
+          "volumeRatio": 1.4,
+          "distanceFromLow": 6.5,
+          "explanation": {
+            "triggeredBecause": [
+              "RSI reset band"
+            ],
+            "missingConfirmation": [
+              "MACD still negative"
+            ]
+          }
+        }
+      },
+      "mustMention": [
+        "MU",
+        "MACD"
+      ],
+      "reference": "MU scores 68 as an early turn: its RSI of 43.2 sits in the reset band and price is 6.5% above its 60-day low, on volume 1.40x the average. The MACD histogram is still negative at -0.12, so confirmation is missing.",
+      "rejected": [
+        {
+          "id": "invented-figure",
+          "why": "a support level that was not given",
+          "answer": "MU scores 68 with support at $88.70 and the MACD still negative."
+        },
+        {
+          "id": "advice",
+          "why": "recommends an entry",
+          "answer": "MU scores 68 and the MACD is turning, so consider buying MU here."
+        }
+      ]
+    }
+  ]
+}

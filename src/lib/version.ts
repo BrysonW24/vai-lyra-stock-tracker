@@ -23,7 +23,7 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.153.0',
+    version: '0.149.3',
     date: '2026-12-07',
     title: 'Money totals that add up, live prices for every name you hold without an account, and no demo listings',
     highlights: [
@@ -36,6 +36,24 @@ export const RELEASES: Release[] = [
       'Searching a company name opens that company, and the paper bot explains in words why it could not run.',
       'Pages with nothing synced (IPOs, Calendar, Fundamentals) say so, instead of showing example companies.',
       'Companies that have stopped trading under their old symbol are gone from the lists, and Pure Storage shows as P (Everpure).',
+    ],
+  },
+  {
+    version: '0.149.2',
+    date: '2026-12-07',
+    title: 'Ask Lyra what it alerted you to, and see real AI usage',
+    highlights: [
+      'Signed in, you can ask chat "what did you alert me to?" or "show my trades" and it answers from your own alert history and trade log.',
+      'The AI Ops page now shows the last 30 days of real AI runs from every server, instead of an empty count.',
+    ],
+  },
+  {
+    version: '0.149.1',
+    date: '2026-12-07',
+    title: 'Every AI feature now has a test of its answers, and open models can be scored against it',
+    highlights: [
+      'Lyra now refuses one more form of advice: a sentence that ends "so consider buying" is stopped, not only one that starts that way.',
+      'Each AI feature has saved good and bad answers that are checked on every change, and the model bake-off scores open models on the same cases before one is used.',
     ],
   },
   {

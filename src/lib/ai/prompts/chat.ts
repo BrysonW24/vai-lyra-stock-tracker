@@ -21,6 +21,8 @@ export interface ChatInput {
   dashboard: string;
   /** The book kept on their own device, or ''. */
   deviceBook: string;
+  /** Their trade log and the alerts sent to them, when the question asks about either, or ''. */
+  history: string;
   /** Retrieved sections of Lyra's own docs, or ''. */
   docs: string;
 }
@@ -90,7 +92,7 @@ export function parseChatReply(text: string, actionsEnabled: boolean): { answer:
 
 export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
   feature: 'chat',
-  promptVersion: 'chat-answer-v1',
+  promptVersion: 'chat-answer-v2',
   agent: 'portfolio_assistant',
   words: {
     conversation: 'reader',
@@ -99,6 +101,7 @@ export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
     limits: 'reader',
     dashboard: 'engine',
     deviceBook: 'reader',
+    history: 'reader',
     docs: 'ours',
   },
   maxTokens: 600,
@@ -120,7 +123,7 @@ export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
         ? 'PERSONALISATION: Read everything against YOUR PROFILE & CONSTRAINTS below and tie what you say to the stated goal, horizon and risk comfort. CHECK ideas against the constraints - flag when a name sits outside their risk comfort, when a setup would breach the max position size, or when something does not fit the available cash - but do NOT prescribe a trade: never state how many shares to buy or a dollar amount to put in, and never tell them to buy, sell, hold or size a position (that is the NOT ADVICE rule, and it wins). Describe the fit and let them decide.'
         : false,
       input.limits || false,
-      `CONTEXT (deterministic, from the latest scan):\n${input.dashboard}${input.deviceBook ? `\n\n${input.deviceBook}` : ''}`,
+      `CONTEXT (deterministic, from the latest scan):\n${input.dashboard}${input.deviceBook ? `\n\n${input.deviceBook}` : ''}${input.history ? `\n\n${input.history}` : ''}`,
       input.docs || false,
     ]);
     const history = input.conversation.map((m) => `${m.role === 'user' ? 'User' : 'Lyra'}: ${m.content}`).join('\n');
