@@ -60,6 +60,12 @@ export const REGION_LABEL: Record<WorldRegion, string> = {
 /** The reading order of a world read: the day begins in Asia. */
 export const REGION_ORDER: readonly WorldRegion[] = ['asia', 'europe', 'us', 'australia', 'macro'];
 
+/**
+ * Theme-only tickers that are also everyday words ("will it be", "on the day", "the net effect").
+ * Typed bare they are words; written with a $ they are tickers. The company's name always matches.
+ */
+const WORD_SYMBOLS: ReadonlySet<string> = new Set(['ANT', 'BE', 'MOD', 'MP', 'NET', 'ON', 'PONY', 'SAIL']);
+
 /** The instruments a reader means by a word they typed ("how is korea", "tsmc", "semis"). */
 export function instrumentsMentioned(text: string): WorldInstrument[] {
   const lower = ` ${text.toLowerCase().replace(/[^a-z0-9&.\- ]+/g, ' ')} `;
@@ -67,7 +73,8 @@ export function instrumentsMentioned(text: string): WorldInstrument[] {
   const words = lower.replace(/\.(?= )/g, ' ').replace(/ +/g, ' ');
   return WORLD_INSTRUMENTS.filter((instrument) =>
     instrument.themeOnly
-      ? [instrument.label, instrument.symbol].some((name) => name.length >= 2 && words.includes(` ${name.toLowerCase()} `))
+      ? [instrument.label, WORD_SYMBOLS.has(instrument.symbol) ? '' : instrument.symbol].some((name) => name.length >= 2 && words.includes(` ${name.toLowerCase()} `)) ||
+        (WORD_SYMBOLS.has(instrument.symbol) && new RegExp(`\\$${instrument.symbol}(?![a-z0-9])`, 'i').test(text))
       : [instrument.label.toLowerCase(), instrument.symbol.toLowerCase(), ...(instrument.aliases ?? [])].some((alias) => {
       const needle = alias.toLowerCase();
       return needle.length >= 2 && lower.includes(` ${needle} `.replace(/\s+/g, ' ')) ? true : needle.length >= 4 && lower.includes(needle);

@@ -8,6 +8,7 @@ import { ArrowUpRight, Plus, Trash2 } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import { AddHoldingForm } from '@/components/portfolio/AddHoldingForm';
 import { ImportHoldings } from '@/components/portfolio/ImportHoldings';
+import { HoldingPlans } from '@/components/portfolio/HoldingPlans';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
 import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, toneClass, scanTimeframe } from '@/lib/format';
@@ -330,6 +331,8 @@ export function PortfolioView({ data }: { data: DashboardData }) {
               <AddHoldingForm />
             </div>
           </section>
+
+          {holdings.length > 0 && <HoldingPlans holdings={holdings} solo={soloMode} todayIso={todayIso} />}
 
           <section className="terminal-panel rounded-panel p-3">
             <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Import from your broker</h2>

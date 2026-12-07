@@ -120,8 +120,9 @@ export function TradeLogView() {
 
       {logs.length > 0 && (
         <div className="overflow-hidden rounded-cell border border-line/70">
-          <table className="w-full border-collapse text-[11px] tabular-nums">
-            <thead>
+          {/* Under 768px each trade is a card: same cells, no second copy. */}
+          <table className="w-full border-collapse text-[11px] tabular-nums max-md:block">
+            <thead className="max-md:hidden">
               <tr className="bg-line/30 text-[9px] uppercase tracking-[0.12em] text-ink-3">
                 <th className="px-2.5 py-1.5 text-left font-medium">When</th>
                 <th className="px-2.5 py-1.5 text-left font-medium">Trade</th>
@@ -131,34 +132,34 @@ export function TradeLogView() {
                 <th className="px-2.5 py-1.5 text-right font-medium">Undo</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="max-md:block">
               {logs.map((log) => {
                 const when = new Date(log.created_at);
                 const applied = log.status === 'applied';
                 return (
-                  <tr key={log.id} className="border-t border-line/70">
-                    <td className="px-2.5 py-1.5 align-top text-ink-3">
+                  <tr key={log.id} className="border-t border-line/70 max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-3 max-md:gap-y-1 max-md:px-3 max-md:py-2">
+                    <td className="px-2.5 py-1.5 align-top text-ink-3 max-md:order-3 max-md:basis-full max-md:p-0">
                       {when.toLocaleDateString(undefined, { day: '2-digit', month: 'short' })}{' '}
                       {when.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
                     </td>
-                    <td className="px-2.5 py-1.5 align-top">
+                    <td className="px-2.5 py-1.5 align-top max-md:order-1 max-md:p-0">
                       <span className="font-mono font-semibold text-ink">{log.side.toUpperCase()} {log.symbol}</span>
                       <span className="ml-1 text-ink-dim">
                         {Math.round(log.quantity_delta * 100) / 100} sh
                       </span>
                     </td>
-                    <td className="px-2.5 py-1.5 text-right align-top font-mono text-ink-2">{formatCurrency(log.notional_value)}</td>
-                    <td className="px-2.5 py-1.5 text-right align-top font-mono text-ink-3">{formatCurrency(log.fill_price)}</td>
-                    <td className="px-2.5 py-1.5 text-right align-top">
+                    <td className="px-2.5 py-1.5 text-right align-top font-mono text-ink-2 max-md:order-4 max-md:p-0 max-md:before:text-ink-dim max-md:before:content-['Cash_out_']">{formatCurrency(log.notional_value)}</td>
+                    <td className="px-2.5 py-1.5 text-right align-top font-mono text-ink-3 max-md:order-4 max-md:p-0 max-md:before:text-ink-dim max-md:before:content-['Fill_']">{formatCurrency(log.fill_price)}</td>
+                    <td className="px-2.5 py-1.5 text-right align-top max-md:order-2 max-md:ml-auto max-md:p-0">
                       <span className={applied ? 'text-positive' : 'text-ink-dim line-through'}>{applied ? 'applied' : 'undone'}</span>
                     </td>
-                    <td className="px-2.5 py-1.5 text-right align-top">
+                    <td className="px-2.5 py-1.5 text-right align-top max-md:order-4 max-md:ml-auto max-md:p-0">
                       {applied ? (
                         <button
                           type="button"
                           onClick={() => undo(log.id)}
                           disabled={busyId === log.id}
-                          className="rounded-cell border border-line-strong px-2 py-0.5 text-[10px] text-ink-2 transition hover:border-line-hair hover:text-ink disabled:opacity-40"
+                          className="rounded-cell border border-line-strong px-2 py-0.5 text-[10px] text-ink-2 transition hover:border-line-hair hover:text-ink disabled:opacity-40 max-md:min-h-[44px] max-md:min-w-[64px]"
                         >
                           {busyId === log.id ? '...' : 'Undo'}
                         </button>
