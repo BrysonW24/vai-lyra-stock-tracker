@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.165.15] - 2026-12-07
+
+Edit your holdings on a phone, one question at a time.
+
+### Changed
+
+- A new screen to add, change or remove a holding with large buttons, reached from the portfolio page.
+- Importing a broker file is on the same screen.
+
 ## [0.165.14] - 2026-12-07
 
 Earnings notices stay when the evening update is off.
@@ -2909,7 +2918,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.14...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.15...HEAD
+[0.165.15]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.14...v0.165.15
 [0.165.14]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.13...v0.165.14
 [0.165.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.12...v0.165.13
 [0.165.12]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.11...v0.165.12

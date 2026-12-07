@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.165.15',
+    date: '2026-12-07',
+    title: 'Edit your holdings on a phone, one question at a time',
+    highlights: [
+      'A new screen to add, change or remove a holding with large buttons, reached from the portfolio page.',
+      'Importing a broker file is on the same screen.',
+    ],
+  },
+  {
     version: '0.165.14',
     date: '2026-12-07',
     title: 'Earnings notices stay when the evening update is off',
