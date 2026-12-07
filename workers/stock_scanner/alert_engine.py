@@ -42,6 +42,18 @@ def signal_alert_decision(signal: SignalResult, previous_signal: dict[str, Any] 
     return AlertDecision(False, signal.symbol, "none", "telegram", "No meaningful alert state change.", 6, signal.raw_payload, user_id=None)
 
 
+def _set_on(overlay: WatchlistOverlay) -> str:
+    """" on 3 December" (Sydney date, with the year once it is not this one), or "" when no date is held."""
+    try:
+        stamped = datetime.fromisoformat(str(overlay.explanation.get("target_price_set_at")).replace("Z", "+00:00"))
+    except ValueError:
+        return ""
+    zone = ZoneInfo("Australia/Sydney")
+    day = stamped.astimezone(zone)
+    year = "" if day.year == overlay.candle_time.astimezone(zone).year else f" {day.year}"
+    return f" on {day.day} {day:%B}{year}"
+
+
 def reader_level_decisions(overlays: list[WatchlistOverlay], previous_close: dict[str, float | None]) -> list[AlertDecision]:
     """A level the reader set on a watched name, crossed between the last two hourly closes. The words report
     their own rule and what the price did: never what to do about it."""
@@ -60,7 +72,7 @@ def reader_level_decisions(overlays: list[WatchlistOverlay], previous_close: dic
                 symbol=overlay.symbol,
                 alert_type=f"reader_level_{side}",
                 channel="multi_channel",
-                reason=f"{overlay.symbol} closed the hour at ${now:,.2f}, {side} the ${level:,.2f} level you set.",
+                reason=f"{overlay.symbol} closed the hour at ${now:,.2f}, {side} the ${level:,.2f} level you set{_set_on(overlay)}.",
                 cooldown_hours=12,
                 payload={
                     "target_price": level,

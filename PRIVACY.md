@@ -19,7 +19,7 @@ page at `/privacy`.
   and any optional community membership flag.
 - **Company sizes you tick at setup** (optional), to shape what Lyra tells you about. Kept
   with your account and in your data export; without an account, only in your browser.
-- **Data you enter:** your portfolio holdings and watchlist items.
+- **Data you enter:** your portfolio holdings and watchlist items, including the date you set a price level on one.
 - **Delivery destination, only if you set up alerts:** a Telegram chat ID or WhatsApp
   number. This is where alerts are sent and is visible only to you.
 - **Lyra's invite-only Telegram circle, if someone invites you:** your Telegram first name,

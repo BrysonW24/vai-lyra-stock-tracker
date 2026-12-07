@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.176.14] - 2026-12-07
+
+A level alert says when you set the level.
+
+### Changed
+
+- When Lyra holds the date, the alert for your own price level includes it.
+- Levels set before the database update keep the earlier wording.
+
 ## [0.163.9] - 2026-12-07
 
 A decision journal on the Trade Log.
@@ -2705,7 +2714,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.9...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.14...HEAD
+[0.176.14]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.9...v0.176.14
 [0.163.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.8...v0.163.9
 [0.163.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.7...v0.163.8
 [0.163.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.6...v0.163.7
