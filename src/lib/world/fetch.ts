@@ -17,6 +17,7 @@
  * while the others wait for its copy - or, if none comes, serve the last one.
  */
 import { cacheGet, cacheSet, sharedStoreConfigured, upstashCommand } from '@/lib/cache';
+import { isRetired } from '@/lib/retired-symbols';
 import { buildWorldSnapshot, dayIn, describeMove, type DailyBars, type InstrumentMove, type WorldSnapshot } from './compute';
 import { BOARD_INSTRUMENTS, WORLD_INSTRUMENTS, type WorldInstrument } from './instruments';
 import { isCurrent, readStoredSessions } from './stored';
@@ -280,7 +281,7 @@ const SUFFIX_MARKET: Record<string, { region: WorldInstrument['region']; market:
  */
 export async function describeHolding(symbol: string, nowMs: number = Date.now(), fetchImpl: typeof fetch = fetch): Promise<InstrumentMove | null> {
   const upper = symbol.trim().toUpperCase();
-  if (!QUOTE_SYMBOL_RE.test(upper)) return null;
+  if (!QUOTE_SYMBOL_RE.test(upper) || (await isRetired(upper))) return null;
   const known = WORLD_INSTRUMENTS.find((instrument) => instrument.symbol === upper);
   const suffix = upper.includes('.') ? upper.split('.').pop() ?? '' : '';
   const where = SUFFIX_MARKET[suffix] ?? { region: 'us' as const, market: 'US' };

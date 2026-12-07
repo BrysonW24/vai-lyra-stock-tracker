@@ -134,3 +134,8 @@ export function trendArrow(value: number): string {
 export function displaySymbol(symbol: string): string {
   return symbol.replace(/\.AX$/i, '');
 }
+
+/** How often a setup score moves. Without a database nothing runs hourly - scores come from daily bars. */
+export function scoreCadence(noDatabase: boolean): string {
+  return noDatabase ? 'Recomputed from daily prices.' : 'Recomputed hourly.';
+}
