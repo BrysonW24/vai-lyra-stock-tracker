@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.168.4] - 2026-12-07
+
+A failed circle delete now says so.
+
+### Changed
+
+- With the database copy of the circle switched on, a delete that does not go through is reported on /leave, /kick and account deletion, with the way to try again, instead of saying the copy is deleted. With the copy off nothing changes.
+
 ## [0.168.3] - 2026-12-07
 
 The account menu keeps your snooze too.
@@ -3387,7 +3395,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.3...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.4...HEAD
+[0.168.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.3...v0.168.4
 [0.168.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.2...v0.168.3
 [0.168.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.1...v0.168.2
 [0.168.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.0...v0.168.1

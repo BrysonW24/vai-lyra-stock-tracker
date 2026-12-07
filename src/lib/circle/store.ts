@@ -255,8 +255,12 @@ export class CircleStore {
   /**
    * Leaving forgets them entirely: the record, the conversation, their thumbs on every read still
    * kept, and the set entries. Feedback notes they sent stay with the owners (the privacy text says so).
+   *
+   * False means the database copy is on and its delete failed: the record is then kept here, so
+   * asking again finds them and finishes. With CIRCLE_STORE unset nothing is copied, so a failed
+   * delete there is not reported.
    */
-  async removeMember(chatId: string): Promise<void> {
+  async removeMember(chatId: string): Promise<boolean> {
     // Out of the sets first: if a later call fails, they get no read and no note, and their record is
     // still there for a second /leave to finish the job.
     await this.redis(['SREM', `${PREFIX}owners`, chatId]);
@@ -264,8 +268,12 @@ export class CircleStore {
     await this.bumpEpoch(chatId);
     const rated = asStrings(await this.redis(['SMEMBERS', `${PREFIX}rated:${chatId}`]));
     for (const readId of rated) await this.redis(['HDEL', `${PREFIX}ratings:${readId}`, chatId]);
-    await this.redis(['DEL', `${PREFIX}member:${chatId}`, `${PREFIX}turns:${chatId}`, `${PREFIX}rated:${chatId}`, `${PREFIX}requests:${chatId}`]);
-    await this.db?.remove(chatId);
+    const copying = process.env.CIRCLE_STORE === 'copy' || process.env.CIRCLE_STORE === 'postgres';
+    const failed = copying && this.db !== null && !(await this.db.remove(chatId));
+    const record = failed ? [] : [`${PREFIX}member:${chatId}`];
+    await this.redis(['DEL', ...record, `${PREFIX}turns:${chatId}`, `${PREFIX}rated:${chatId}`, `${PREFIX}requests:${chatId}`]);
+    if (!copying) await this.db?.remove(chatId);
+    return !failed;
   }
 
   /** Bumped whenever the conversation is wiped; an answer compares it before saving its turns. */

@@ -28,7 +28,7 @@ function fakeDb(saves = true) {
       if (saves) rows.set(m.chatId, m);
       return saves;
     },
-    remove: async (id) => void removed.push(id), // the row is left behind, as when the delete fails
+    remove: async (id) => removed.push(id) > 0, // says it worked but leaves the row behind
     read: async (ids) => new Map(ids.filter((id) => rows.has(id)).map((id) => [id, rows.get(id)!])),
   };
   return { db, rows, removed };
