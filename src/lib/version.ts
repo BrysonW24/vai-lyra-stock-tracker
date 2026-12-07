@@ -27,8 +27,8 @@ export const RELEASES: Release[] = [
     date: '2026-12-07',
     title: 'Without an account, no setup or opening events are sent',
     highlights: [
-      'Setup no longer tells our server which step or path you are on when you have no account',
-      'Opening a ticker, theme or candidate is no longer reported to our server without an account',
+      'Without an account, setup no longer sends the app setup-step events',
+      'Without an account, opening a ticker, theme or candidate no longer sends the app opening event',
     ],
   },
   {
