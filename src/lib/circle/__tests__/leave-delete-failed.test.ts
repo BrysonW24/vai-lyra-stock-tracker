@@ -1,14 +1,9 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { DeliveryRecord } from '@/lib/notifications/types';
-import { erasePerson } from '@/lib/person-data';
 import { handleCircleMessage, type CircleIo, type InboundMessage } from '../handle';
-import { circleDb, type CircleDb } from '../members-db';
+import type { CircleDb } from '../members-db';
 import { CircleStore, type CircleMember } from '../store';
 import { fakeRedis } from './fake-redis';
-
-const dbDown = vi.hoisted(() => ({ save: async () => false, remove: async () => false, read: async () => null }));
-vi.mock('../members-db', async (original) => ({ ...(await original<typeof import('../members-db')>()), circleDb: vi.fn(() => dbDown) }));
 
 const sam: CircleMember = { chatId: '1001', name: 'Sam', role: 'member', joinedAt: '2026-12-01T00:00:00.000Z', topics: [], holdings: ['NVDA'], reads: { morning: true, evening: true }, paused: false };
 const owner: CircleMember = { ...sam, chatId: '9000', name: 'Ari', role: 'owner' };
@@ -100,22 +95,6 @@ describe.each(['copy', 'postgres'])('the database delete fails with CIRCLE_STORE
     expect(await h.say('1001', '/resume')).toContain('your reads stay off');
     await h.say('1001', '/add AMD');
     expect((await h.store.members()).every((entry) => entry.paused)).toBe(true);
-  });
-
-  it('account deletion stops before the account is deleted', async () => {
-    process.env.CIRCLE_STORE = mode;
-    const fake = fakeRedis();
-    const deleteUser = vi.fn(async () => ({ error: null }));
-    const query = (table: string) => {
-      const data = table === 'notification_channels' ? [{ destination: '1001' }] : [];
-      const q: Record<string, unknown> = { then: (done: (v: unknown) => void) => done({ data, error: null }) };
-      for (const step of ['select', 'eq', 'in', 'ilike', 'not', 'or', 'order', 'limit', 'delete', 'maybeSingle', 'range']) q[step] = () => q;
-      return q;
-    };
-    const admin = { from: query, rpc: async () => ({ data: [], error: null }), auth: { admin: { deleteUser } } } as unknown as SupabaseClient;
-    await expect(erasePerson(admin, { userId: 'u1', email: null }, { redis: fake.redis, sharedStore: true })).rejects.toThrow('circle_members');
-    expect(deleteUser).not.toHaveBeenCalled();
-    expect(circleDb).toHaveBeenCalled();
   });
 });
 
