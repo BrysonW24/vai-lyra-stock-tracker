@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.168.7] - 2026-12-07
+
+STOP from an operator chat says what still arrives.
+
+### Changed
+
+- STOP sent from a chat the server is set up to message now says which messages can still arrive there, in place of saying Lyra will not message it again.
+
 ## [0.168.6] - 2026-12-07
 
 A setting STOP could not save is now recorded.
@@ -3411,7 +3419,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.6...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.7...HEAD
+[0.168.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.6...v0.168.7
 [0.168.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.5...v0.168.6
 [0.168.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.4...v0.168.5
 [0.168.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.3...v0.168.4
