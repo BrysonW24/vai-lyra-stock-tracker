@@ -435,6 +435,15 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.171.8  2026-12-07  Long market names show in full
+0.171.7  2026-12-07  Clearer rank numbers on the Models page
+0.171.6  2026-12-07  The setup summary states real coverage
+0.171.5  2026-12-07  STOP says what stays in the circle
+0.171.4  2026-12-07  A failed STOP only says what was saved
+0.171.3  2026-12-07  No price for a name Lyra no longer covers
+0.171.2  2026-12-07  Your own lists no longer load ticker pages in advance
+0.171.1  2026-12-07  The trade journal keeps tickers out of web addresses
+0.171.0  2026-12-07  Dividends for your holdings, and splits no longer read as losses
 0.170.5  2026-12-07  Your thumbs on circle reads are in the download
 0.170.4  2026-12-07  What Lyra knows lists your Telegram circle and signed-out sign-ups
 0.170.3  2026-12-07  Red, violet and the sign-in button are easier to read
@@ -780,7 +789,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(344 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(353 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

@@ -49,7 +49,8 @@ function ItemCard({ item }: { item: BriefingItem }) {
         {!item.listed && <span className={tagPillClass}>private</span>}
         {item.catchUp && <span className={tagPillClass}>catch-up</span>}
         {item.lyraSymbols.map((symbol) => (
-          <Link key={symbol} href={`/tickers/${symbol}`} className={`${tagPillClass} font-mono`}>
+          // Not prefetched: the same card is listed under Your book, ordered by the reader's own names.
+          <Link prefetch={false} key={symbol} href={`/tickers/${symbol}`} className={`${tagPillClass} font-mono`}>
             {symbol}
           </Link>
         ))}

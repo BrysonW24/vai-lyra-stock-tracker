@@ -1,0 +1,60 @@
+/** The account book, read across share splits before any screen or answer uses it. */
+import { holdingSplit, inNewShares, splitNote } from '@/lib/holding-splits';
+import { readHoldingActions } from '@/lib/market/corporate-actions';
+import { lookupMarketQuote } from '@/lib/market/quote';
+import { withPortfolioWeights } from '@/lib/portfolio-totals';
+import type { PortfolioHolding } from '@/types/scanner';
+
+/** The dashboard does not wait longer than this for the split history. */
+const BUDGET_MS = 3_000;
+/** A saved scan price this close to a split may still be an old-share price. */
+const RECENT_MS = 7 * 86_400_000;
+
+/** A retired symbol may now be another company: its splits and price are never asked for. */
+export async function withSplits(
+  portfolio: PortfolioHolding[],
+  retired: ReadonlySet<string>,
+  nowMs: number = Date.now(),
+): Promise<PortfolioHolding[]> {
+  const symbols = portfolio.map((holding) => holding.symbol).filter((symbol) => !retired.has(symbol));
+  if (!symbols.length) return portfolio;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const actions = await Promise.race([
+    readHoldingActions(symbols, nowMs).catch(() => ({})),
+    new Promise<Record<string, never>>((resolve) => {
+      timer = setTimeout(() => resolve({}), BUDGET_MS);
+    }),
+  ]).finally(() => clearTimeout(timer));
+  const today = new Date(nowMs).toISOString().slice(0, 10);
+
+  let changed = false;
+  const rows = await Promise.all(
+    portfolio.map(async (holding) => {
+      const known = (actions as Awaited<ReturnType<typeof readHoldingActions>>)[holding.symbol];
+      const split = known ? holdingSplit(holding, known, today, holding.currentPrice) : null;
+      const note = splitNote(holding.symbol, holding.quantity, split);
+      if (!split || !note) return holding;
+      changed = true;
+      if (split.state === 'unknown') {
+        return { ...holding, marketValue: Number.NaN, unrealisedPnl: Number.NaN, unrealisedPnlPercent: Number.NaN, splitNote: note };
+      }
+      const counted = inNewShares(holding.quantity, holding.averagePrice, split);
+      const recent = nowMs - Date.parse(split.splits.at(-1)!.date) <= RECENT_MS;
+      const fresh = recent ? await lookupMarketQuote(holding.symbol) : null;
+      const currentPrice = recent ? (fresh?.price ?? Number.NaN) : holding.currentPrice;
+      const cost = counted.averagePrice * counted.quantity + (holding.brokerageFee ?? 0);
+      const marketValue = currentPrice * counted.quantity;
+      const unrealisedPnl = marketValue - cost;
+      return {
+        ...holding,
+        ...counted,
+        currentPrice,
+        marketValue,
+        unrealisedPnl,
+        unrealisedPnlPercent: cost > 0 ? (unrealisedPnl / cost) * 100 : Number.NaN,
+        splitNote: note,
+      };
+    }),
+  );
+  return changed ? withPortfolioWeights(rows) : portfolio;
+}

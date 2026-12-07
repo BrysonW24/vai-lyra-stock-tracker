@@ -33,7 +33,8 @@ async function twoCurrencyPortfolio(page: Page) {
     );
   });
   await page.route('**/api/ticker-lookup*', (route) => {
-    const symbol = (new URL(route.request().url()).searchParams.get('symbol') ?? '').toUpperCase();
+    // The app asks with POST, so the ticker is in the body.
+    const symbol = ((route.request().postDataJSON() as { symbol?: string } | null)?.symbol ?? '').toUpperCase();
     const currency = symbol.endsWith('.AX') ? 'AUD' : 'USD';
     return route.fulfill({ json: { valid: true, symbol, name: symbol, price: 150, currency, exchange: 'TEST', changePercent: 1 } });
   });

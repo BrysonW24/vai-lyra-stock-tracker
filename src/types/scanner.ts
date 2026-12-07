@@ -139,11 +139,15 @@ export interface PortfolioHolding {
   macdState: string;
   /** Quote currency; absent means USD. */
   currency?: string;
+  /** Set when a share split changed, or hid, this holding's figures (lib/holding-splits.ts). */
+  splitNote?: string;
   /** False when the symbol sits outside the scanned universe. The
    *  signal-derived fields above are then structural placeholders, and every surface
    *  must render them as "not scanned" - never as a measured 0 (RSI 0.0 reads as an
    *  extreme oversold reading; 2026-08-11 audit). Absent = scanned. */
   scanned?: boolean;
+  /** Lyra no longer covers the name, so the row has no price and no value. */
+  retired?: boolean;
   riskState: 'low_risk' | 'neutral' | 'watch' | 'elevated_risk' | 'invalidated' | 'overextended' | 'opportunity';
   suggestedAction: string;
   explanation: SignalExplanation;

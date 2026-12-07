@@ -7,6 +7,10 @@
   "src/components/__tests__/readability-floor.test.ts": [
     "keeps Tailwind xs at the floor"
   ],
+  "src/components/__tests__/ticker-link-prefetch.test.ts": [
+    "%s does not prefetch them",
+    "are each listed as the reader's own or public"
+  ],
   "src/lib/__tests__/no-direct-calls.test.ts": [
     "finds none in any page, message or worker string",
     "goes red on a raw state planted in %s",

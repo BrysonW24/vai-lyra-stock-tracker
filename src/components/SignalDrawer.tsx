@@ -14,6 +14,7 @@ import { TickerLogo } from '@/components/TickerLogo';
 import { loadAi } from '@/lib/account';
 import { buildScoreBreakdown } from '@/lib/score-breakdown';
 import { formatNumber, formatSignedNumber, toneClass, trendArrow } from '@/lib/format';
+import { postSymbol } from '@/lib/request-signal';
 import { stateLabel } from '@/lib/portfolio-actions';
 import { useDirectCalls } from '@/components/DirectCalls';
 
@@ -136,7 +137,7 @@ function SignalAiNarration({ symbol }: { symbol: string }) {
  * actually mean for this stock, the component breakdown, the plain-English read, why the
  * setup fired, and what is still missing. Built on the reusable DetailDrawer.
  *
- * On open it refetches its ONE symbol from /api/signals/[symbol] so a drawer opened
+ * On open it refetches its ONE symbol from /api/signals (ticker in the body) so a drawer opened
  * minutes after page load shows current engine numbers, plus how similar past setups
  * actually resolved - falling back silently to the page-load snapshot.
  */
@@ -149,7 +150,7 @@ export function SignalDrawer({ signal: snapshot, onClose }: { signal: SignalRow 
     setFresh(null);
     if (!symbol) return;
     let cancelled = false;
-    fetch(`/api/signals/${symbol}`)
+    postSymbol('/api/signals', symbol)
       .then((res) => res.json())
       .then((data: { ok?: boolean } & Partial<FreshSignal>) => {
         if (!cancelled && data?.ok && data.signal && data.asOf) {
@@ -169,16 +170,19 @@ export function SignalDrawer({ signal: snapshot, onClose }: { signal: SignalRow 
 
   // Quick actions - the full interactive chart + the ticker page. Rendered both at the top (so a
   // strong setup opens straight to "see the chart") and beside the embedded chart at the bottom.
+  // Not prefetched: that would put the ticker in a web address on opening, before any click.
   const actionLinks = (
     <div className="flex flex-wrap gap-2">
       <Link
         href={`/tickers/${signal.symbol}?view=setup`}
+        prefetch={false}
         className="inline-flex items-center gap-1.5 rounded-cell border border-blue-deep bg-blue-tint px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-pending transition hover:bg-blue-deep/30"
       >
         <LineChart size={13} /> Full setup chart
       </Link>
       <Link
         href={`/tickers/${signal.symbol}`}
+        prefetch={false}
         className="inline-flex items-center gap-1 rounded-cell border border-line-strong bg-panel px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-ink-2 transition hover:text-ink"
       >
         Open {signal.symbol} <ArrowUpRight size={12} />

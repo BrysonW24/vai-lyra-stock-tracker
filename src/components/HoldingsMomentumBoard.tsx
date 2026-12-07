@@ -242,7 +242,7 @@ export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null
             <div className="bg-panel-deep p-3" key={`${index}-${symbol}`}>
               {/* Header: identity + slot picker + collapse */}
               <div className="flex items-start justify-between gap-2">
-                <Link href={`/tickers/${signal.symbol}`} className="flex min-w-0 items-center gap-2">
+                <Link prefetch={false} href={`/tickers/${signal.symbol}`} className="flex min-w-0 items-center gap-2">
                   <TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={26} />
                   <span className="min-w-0">
                     <span className="flex items-center gap-1 font-mono text-sm font-semibold text-ink">

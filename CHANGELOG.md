@@ -6,6 +6,82 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.171.8] - 2026-12-07
+
+Long market names show in full.
+
+### Changed
+
+- On a phone, long names on The world right now board wrap onto a second line instead of being cut off.
+
+## [0.171.7] - 2026-12-07
+
+Clearer rank numbers on the Models page.
+
+### Changed
+
+- In the light theme the outline around the rank numbers is softer, so the numbers stand out from it.
+
+## [0.171.6] - 2026-12-07
+
+The setup summary states real coverage.
+
+### Changed
+
+- The last setup step now says what is scored in the mode you are in: Solo names daily prices and promises no hourly scan, accounts show the scored count.
+
+## [0.171.5] - 2026-12-07
+
+STOP says what stays in the circle.
+
+### Changed
+
+- After STOP in a connected chat, your circle record is not part of your account download or deletion: the reply, the delete prompt, the download and the privacy page now say so
+- Send /leave in that chat to delete the circle record
+
+## [0.171.4] - 2026-12-07
+
+A failed STOP only says what was saved.
+
+### Changed
+
+- When part of a STOP fails the reply says so, and says the chat is no longer connected only when the disconnect itself was saved.
+
+## [0.171.3] - 2026-12-07
+
+No price for a name Lyra no longer covers.
+
+### Changed
+
+- A retired name is no longer priced, because its letters may now belong to another company. Your holding shows as not priced and stays out of your totals, and a trade in it is not logged.
+
+## [0.171.2] - 2026-12-07
+
+Your own lists no longer load ticker pages in advance.
+
+### Changed
+
+- Links in lists built from your holdings and watchlist now load a ticker page only when you open it, so the names are not sent ahead of that.
+- The privacy page now says that opening a ticker page puts the ticker in the page address.
+
+## [0.171.1] - 2026-12-07
+
+The trade journal keeps tickers out of web addresses.
+
+### Changed
+
+- The trade journal and the signal panel now send a ticker inside the request, so it is not kept in server logs as part of a web address. The privacy page now says a watchlist name added in the chat is sent too.
+
+## [0.171.0] - 2026-12-07
+
+Dividends for your holdings, and splits no longer read as losses.
+
+### Changed
+
+- The portfolio page lists each holding's dividends with their ex-date and amount, and recent share splits, from Yahoo's price history. Upcoming dividend dates are not available from this source, and the page says so.
+- A holding with a purchase date, recorded in old shares before a split, is counted in new shares once the split history has been read, so the split no longer shows as a large loss or sends a loss alert.
+- When a dated record fits neither the old shares nor the new, Lyra shows no value or gain and says why. A holding with no purchase date is checked only against splits from the last year.
+
 ## [0.170.5] - 2026-12-07
 
 Your thumbs on circle reads are in the download.
@@ -3584,7 +3660,16 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.5...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.8...HEAD
+[0.171.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.7...v0.171.8
+[0.171.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.6...v0.171.7
+[0.171.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.5...v0.171.6
+[0.171.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.4...v0.171.5
+[0.171.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.3...v0.171.4
+[0.171.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.2...v0.171.3
+[0.171.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.1...v0.171.2
+[0.171.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.0...v0.171.1
+[0.171.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.5...v0.171.0
 [0.170.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.4...v0.170.5
 [0.170.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.3...v0.170.4
 [0.170.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.2...v0.170.3

@@ -133,7 +133,8 @@
         "src/lib/trade-snapshots.ts",
         "src/lib/universe.ts",
         "src/lib/watchlist-rule.ts",
-        "src/lib/twin/"
+        "src/lib/twin/",
+        "src/lib/request-signal.ts"
       ],
       "chains": [
         "signal-quality"
@@ -465,7 +466,12 @@
         "src/lib/transcripts.ts",
         "src/lib/value-chain.ts",
         "src/lib/world-radar.ts",
-        "src/lib/sec/"
+        "src/lib/sec/",
+        "src/lib/holding-splits.ts",
+        "src/lib/holding-splits-server.ts",
+        "src/lib/request-holding-actions.ts",
+        "src/lib/request-quote.ts",
+        "src/app/api/holdings"
       ],
       "chains": [
         "data-integrity"

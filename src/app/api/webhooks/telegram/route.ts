@@ -62,7 +62,7 @@ import { parseActionData, runAction } from '@/lib/notifications/telegram-actions
 import { record as recordInLedger, typeForGenerator, METRICS, type Metric } from '@/lib/messaging/ledger';
 import { readerForChat, recordFeedback, type FeedbackOutcome } from '@/lib/feedback/store';
 import { generationFromMarkup, nextStep, NOTE_REPLY, parseFeedbackData } from '@/lib/feedback/telegram-feedback';
-import { CONNECT_UNAVAILABLE } from '@/lib/notifications/chat-proof';
+import { CONNECT_UNAVAILABLE, proofOwner } from '@/lib/notifications/chat-proof';
 import { completeTelegramPairing, disconnectChat, pairedAccountForChat } from '@/lib/notifications/telegram-pairing';
 import { BRIEFING_NOT_YET, BRIEFING_WHEN, briefingIsOn } from '@/lib/briefing-schedule';
 import { linkIdentity, unlinkChat } from '@/lib/people/link';
@@ -261,8 +261,14 @@ function isOperatorChat(chatId: string): boolean {
 const OPERATOR_STILL =
   "This is one of Lyra's operator chats: STOP does not turn off what the server is set up to send it. Job failure alerts, scanner alerts, the daily read, morning guide and AI briefing, paper-trade notices, release notes and AI usage notices can still arrive here.";
 
+/** For a circle member whose chat an account had confirmed: STOP ends that, so only /leave removes the record. */
+const CIRCLE_STAYS = 'Your circle record stays until you send /leave here';
+
 async function endForChat(ctx: ReplyContext, circleNote: string | null): Promise<string> {
   if (!ctx.client) return circleNote ?? NO_DATABASE;
+  // Asked before anything is withdrawn.
+  const covered = circleNote !== null && (await proofOwner(ctx.client, ctx.chatId)).userId !== null;
+  const staying = covered ? `${CIRCLE_STAYS}: deleting or downloading your Lyra account no longer includes it.` : null;
   let incomplete = false;
   const failed = () => (incomplete = true);
   const ended = await unsubscribeChat(ctx.client, ctx.chatId, 'stop', ctx.now, failed);
@@ -273,15 +279,17 @@ async function endForChat(ctx: ReplyContext, circleNote: string | null): Promise
   if (disconnected) await recordInLedger({ type: 'alert', channel: 'telegram', metric: 'stopped' });
   console.info(JSON.stringify({ at: 'telegram.webhook', event: 'stop', ended, disconnected: Boolean(disconnected), circle: circleNote !== null }));
   // A STOP that could not be read or saved never claims it worked, nor that there was nothing to end.
+  // The unlinked record alone does not show the chat is disconnected, so it is not claimed here.
   if (incomplete) {
-    return [circleNote, ended ? 'Your evening briefing subscription has ended.' : null, disconnected || unlinked ? 'This chat is no longer connected to your Lyra account.' : null, 'Your STOP did not go through completely, so something may still be on. Send STOP again in a minute.']
+    return [circleNote, ended ? 'Your evening briefing subscription has ended.' : null, disconnected ? 'This chat is no longer connected to your Lyra account.' : null, 'Your STOP did not go through completely, so something may still be on. Send STOP again in a minute.', covered ? `${CIRCLE_STAYS}.` : null]
       .filter(Boolean)
       .join(' ');
   }
-  if (!ended && !disconnected && !unlinked) return circleNote ?? 'This chat had no Lyra subscription or connection to end - nothing was changed.';
+  if (!ended && !disconnected && !unlinked) return [circleNote, staying].filter(Boolean).join(' ') || 'This chat had no Lyra subscription or connection to end - nothing was changed.';
   const parts = circleNote ? [circleNote] : [];
   if (ended) parts.push('Your evening briefing subscription has ended.');
   if (disconnected || unlinked) parts.push('This chat is no longer connected to your Lyra account.');
+  if (staying) parts.push(staying);
   const silence = isOperatorChat(ctx.chatId) ? '' : 'Lyra will not message this chat again. ';
   parts.push(circleNote ? `Come back to the briefing any time at ${ctx.base}/subscribe.` : `${silence}Come back any time at ${ctx.base}/subscribe.`);
   return parts.join(' ');

@@ -8,9 +8,11 @@ what the app collects, why, and the control you have over it. It mirrors the in-
 page at `/privacy`.
 
 > **Demo mode collects nothing.** Run Lyra without a Supabase backend and there are no
-> accounts and no server: your onboarding answers, watchlist, and holdings stay in your
+> accounts and no database: your onboarding answers, watchlist, and holdings are saved in your
 > own browser's local storage, on your own device. Everything below applies only to a
 > configured **live** deployment.
+
+**Solo and your book.** In Solo your book is saved in your browser, not on our server. Setup, the add-holding and watch rule forms and the broker file import also send what you enter to our server, which in Solo has no database and does not read or keep it. Adding a suggested name to your watchlist sends its ticker the same way. In Full view, the daily brief on the home screen also sends our server a summary of your book when it opens: your gain or loss in percent, names from your holdings and watchlist, and how far a watched name is from your target. With your own AI key it goes on to that model; the free model gets it only if you ask for the brief with Include my book switched on. The chat sends your book to our server and on to the AI model that answers; with the free model it does so only when you switch on Include my book. If you let the chat add a holding or a watchlist name, or record a trade, confirming it also sends that entry to our server, which does not read or keep it. To price it and show dividends and splits, your browser asks our server by ticker only, with no name, account, quantity, price or date. Our server does not store that request; it asks Yahoo Finance for the same ticker. Opening a ticker's own page, in Solo too, sends that ticker to our server as part of the page address, which server logs can record.
 
 ## What we collect (live mode)
 
@@ -79,8 +81,8 @@ The download and the deletion cover your account, and briefing subscriptions mad
 in or under your confirmed email address. What is held under a Telegram chat (the
 invite-only circle, and briefings signed up for on Telegram without signing in) is covered only
 for a private chat connected with the Connect Telegram button in the app: Lyra keeps a record
-that the chat opened your link, until you send STOP there or delete your account. Once the linked record described above is in the database, deleting your account also deletes what is filed there under your record, including for a chat joined to it; STOP in that chat takes it off your record. For any other
-chat, /leave there deletes your circle record (feedback notes you sent stay) and STOP ends the
+that the chat opened your link, until you send STOP there or delete your account. After STOP the chat is no longer covered: its circle record stays until you send /leave there. Once the linked record described above is in the database, deleting your account also deletes what is filed there under your record, including for a chat joined to it; STOP in that chat takes it off your record. For any other
+chat, including one where you sent STOP, /leave there deletes your circle record (feedback notes you sent stay) and STOP ends the
 briefings.
 
 ## Changes

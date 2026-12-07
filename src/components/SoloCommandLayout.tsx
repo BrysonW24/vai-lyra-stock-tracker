@@ -120,6 +120,7 @@ function SoloWatchlistSection({
           <div className="grid gap-px bg-line sm:grid-cols-2 xl:grid-cols-4">
             {targetless.map((item) => (
               <Link
+                prefetch={false}
                 key={item.symbol}
                 href={`/tickers/${item.symbol}`}
                 className="flex items-center gap-2 bg-panel-deep px-3 py-2.5 transition hover:bg-line/30"

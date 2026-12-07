@@ -23,6 +23,76 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.171.8',
+    date: '2026-12-07',
+    title: 'Long market names show in full',
+    highlights: ['On a phone, long names on The world right now board wrap onto a second line instead of being cut off.'],
+  },
+  {
+    version: '0.171.7',
+    date: '2026-12-07',
+    title: 'Clearer rank numbers on the Models page',
+    highlights: [
+      'In the light theme the outline around the rank numbers is softer, so the numbers stand out from it.',
+    ],
+  },
+  {
+    version: '0.171.6',
+    date: '2026-12-07',
+    title: 'The setup summary states real coverage',
+    highlights: [
+      'The last setup step now says what is scored in the mode you are in: Solo names daily prices and promises no hourly scan, accounts show the scored count.',
+    ],
+  },
+  {
+    version: '0.171.5',
+    date: '2026-12-07',
+    title: 'STOP says what stays in the circle',
+    highlights: [
+      'After STOP in a connected chat, your circle record is not part of your account download or deletion: the reply, the delete prompt, the download and the privacy page now say so',
+      'Send /leave in that chat to delete the circle record',
+    ],
+  },
+  {
+    version: '0.171.4',
+    date: '2026-12-07',
+    title: 'A failed STOP only says what was saved',
+    highlights: [
+      'When part of a STOP fails the reply says so, and says the chat is no longer connected only when the disconnect itself was saved.',
+    ],
+  },
+  {
+    version: '0.171.3',
+    date: '2026-12-07',
+    title: 'No price for a name Lyra no longer covers',
+    highlights: ['A retired name is no longer priced, because its letters may now belong to another company. Your holding shows as not priced and stays out of your totals, and a trade in it is not logged.'],
+  },
+  {
+    version: '0.171.2',
+    date: '2026-12-07',
+    title: 'Your own lists no longer load ticker pages in advance',
+    highlights: [
+      'Links in lists built from your holdings and watchlist now load a ticker page only when you open it, so the names are not sent ahead of that.',
+      'The privacy page now says that opening a ticker page puts the ticker in the page address.',
+    ],
+  },
+  {
+    version: '0.171.1',
+    date: '2026-12-07',
+    title: 'The trade journal keeps tickers out of web addresses',
+    highlights: ['The trade journal and the signal panel now send a ticker inside the request, so it is not kept in server logs as part of a web address. The privacy page now says a watchlist name added in the chat is sent too.'],
+  },
+  {
+    version: '0.171.0',
+    date: '2026-12-07',
+    title: 'Dividends for your holdings, and splits no longer read as losses',
+    highlights: [
+      'The portfolio page lists each holding\'s dividends with their ex-date and amount, and recent share splits, from Yahoo\'s price history. Upcoming dividend dates are not available from this source, and the page says so.',
+      'A holding with a purchase date, recorded in old shares before a split, is counted in new shares once the split history has been read, so the split no longer shows as a large loss or sends a loss alert.',
+      'When a dated record fits neither the old shares nor the new, Lyra shows no value or gain and says why. A holding with no purchase date is checked only against splits from the last year.',
+    ],
+  },
+  {
     version: '0.170.5',
     date: '2026-12-07',
     title: 'Your thumbs on circle reads are in the download',
