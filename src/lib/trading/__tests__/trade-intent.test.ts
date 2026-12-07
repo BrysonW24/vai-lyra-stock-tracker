@@ -177,7 +177,9 @@ describe('trade intent parser', () => {
     'Please confirm I bought $500 of NVDA',
     'Perhaps I sold $500 of NVDA',
     'I added a note: no need to record a buy of $500 in NVDA',
-    'Today I bought $500 of NVDA',
+    'If today I bought $500 of NVDA',
+    'Today I almost bought $500 of NVDA',
+    'Yesterday, did I buy $500 of NVDA',
   ])('takes no trade from "%s", which does not start with one', (text) => {
     expect(parseTradeLogIntent(text)).toBeNull();
     expect(detectSellLogIntent(text)).toBe(false);
@@ -192,6 +194,22 @@ describe('trade intent parser', () => {
     'ok log a $500 buy of NVDA',
   ])('still reads "%s" after a short filler', (text) => {
     expect(parseTradeLogIntent(text)).toMatchObject({ symbol: 'NVDA', notional: 500 });
+  });
+
+  it.each([
+    'Today I bought $500 of NVDA',
+    'Earlier today I bought $500 of NVDA',
+    'Yesterday, I bought $500 of NVDA',
+    'ok so last Tuesday I bought $500 of NVDA',
+    'On Friday I bought $500 of NVDA',
+  ])('reads "%s" with the time in front', (text) => {
+    expect(parseTradeLogIntent(text)).toMatchObject({ symbol: 'NVDA', notional: 500 });
+  });
+
+  it('reads a typed pair and a sell with the time in front', () => {
+    expect(parseTradeLogIntent('This morning I bought 10 shares of NVDA at $180')).toMatchObject({ shares: 10, price: 180 });
+    expect(detectSellLogIntent('Yesterday I sold $200 of AMD')).toBe(true);
+    expect(detectPriceWithoutAmount('Today I bought NVDA at $180')).toBe('NVDA');
   });
 
   it.each(['I bought NVDA $180 apiece', 'I bought NVDA for $180 a piece'])('takes the figure in "%s" as a price', (text) => {

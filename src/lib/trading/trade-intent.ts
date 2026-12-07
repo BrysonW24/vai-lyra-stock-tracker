@@ -7,9 +7,14 @@ export interface ParsedTradeIntent {
   price?: number;
 }
 
-/** The sentence without a short greeting or filler in front ("ok", "hey", "so", "and"). */
+// Said before a trade without changing what it says: a greeting, a filler, or when it happened.
+const DAY = String.raw`(?:mon|tues|wednes|thurs|fri|satur|sun)day`;
+const WHEN = String.raw`earlier(?:\s+(?:today|this\s+(?:morning|afternoon|week)))?|today|yesterday(?:\s+(?:morning|afternoon|evening))?|tonight|this\s+(?:morning|afternoon|evening|week)|last\s+(?:night|week|month|${DAY})|on\s+${DAY}`;
+const FILLER = new RegExp(String.raw`^(?:\s*(?:so|and|but|ok|okay|hey|hi|well|also|um|then|lyra|${WHEN})\b[,!.:]?)+\s*`, 'i');
+
+/** The sentence without what may come before a trade ("ok", "hey", "this morning"). */
 function withoutFiller(text: string): string {
-  return text.replace(/^(?:\s*(?:so|and|but|ok|okay|hey|hi|well|also|um|then|lyra)\b[,!.:]?)+\s*/i, '');
+  return text.replace(FILLER, '');
 }
 
 /**

@@ -28,6 +28,7 @@ export const RELEASES: Release[] = [
     title: 'A trade has to start the sentence',
     highlights: [
       'Lyra now offers to log a trade only when your message starts with it, so wording such as perhaps I bought goes to the chat.',
+      'A time in front, such as today or this morning, is fine.',
       'A price written as apiece is treated as a price, not an amount.',
     ],
   },
