@@ -32,6 +32,267 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.165.21',
+    date: '2026-12-07',
+    title: 'Fundamentals no longer calls a slow read a failed one',
+    highlights: ['A company Lyra ran out of time for is shown as still to be read, never as failed.'],
+  },
+  {
+    version: '0.165.20',
+    date: '2026-12-07',
+    title: 'Your morning days, on what Lyra knows about you',
+    highlights: ['The page now shows the days for your morning message and your evening message separately.'],
+  },
+  {
+    version: '0.165.19',
+    date: '2026-12-07',
+    title: 'Messages: what Lyra sent you, and why',
+    highlights: [
+      'A new screen under your account lists what Lyra sent you, newest first, each with the rule or schedule that sent it.',
+      'It shows how each one went out, whether you opened it, and what is still waiting on quiet hours or your hourly limit.',
+      'Messages that scheduled jobs send straight to Telegram are not listed yet, and the screen says so.',
+    ],
+  },
+  {
+    version: '0.165.18',
+    date: '2026-12-07',
+    title: 'See what Lyra knows about you, and correct or clear it',
+    highlights: [
+      'A new screen under your account lists your setup answers, holdings and watchlist counts, message choices and what Lyra noticed, and says whether each is kept with your account or on this device.',
+      'Change any of it from the same screen, clear your setup answers or what was noticed, and download your account.',
+      'Facts you tell Lyra will be listed and can be forgotten once memory is switched on.',
+    ],
+  },
+  {
+    version: '0.165.17',
+    date: '2026-12-07',
+    title: 'Quiet hours are read the way you set them',
+    highlights: [
+      'Switching quiet hours off now switches them off for alerts the scanner sends itself.',
+      'A start or end with minutes, like 10:30pm, is honoured to the minute.',
+    ],
+  },
+  {
+    version: '0.165.16',
+    date: '2026-12-07',
+    title: 'The index comparison names its source and date',
+    highlights: [
+      'The index figures on your portfolio now say they come from Yahoo Finance and the date of the latest one.',
+      'The By name, By theme and By currency labels are easier to read.',
+    ],
+  },
+  {
+    version: '0.165.15',
+    date: '2026-12-07',
+    title: 'Edit your holdings on a phone, one question at a time',
+    highlights: [
+      'A new screen to add, change or remove a holding with large buttons, reached from the portfolio page.',
+      'Importing a broker file is on the same screen.',
+    ],
+  },
+  {
+    version: '0.165.14',
+    date: '2026-12-07',
+    title: 'Earnings notices stay when the evening update is off',
+    highlights: [
+      'If you turn off daily summaries or the evening time, or leave a weekday out, you still get a notice before a name of yours reports.',
+      'The same applies to names the evening update does not list, such as holdings on another market.',
+      'The pilot line on these messages no longer gives a count of names covered.',
+    ],
+  },
+  {
+    version: '0.165.13',
+    date: '2026-12-07',
+    title: 'Small labels at 12px',
+    highlights: [
+      'A few labels on the portfolio, track record and schedule screens are now 12px on every screen size.',
+    ],
+  },
+  {
+    version: '0.165.12',
+    date: '2026-12-07',
+    title: 'Holdings open on your plan',
+    highlights: [
+      'Each holding now leads with where it stands against the level and review date you set, then its weight, with gain against cost last.',
+    ],
+  },
+  {
+    version: '0.165.11',
+    date: '2026-12-07',
+    title: 'The morning slot covers Saturday',
+    highlights: [
+      'The morning and evening times now have their own days. Mornings start at Tuesday to Saturday, so Friday\'s US session is not missed.',
+    ],
+  },
+  {
+    version: '0.165.10',
+    date: '2026-12-07',
+    title: 'A stock split no longer reads as a fall',
+    highlights: [
+      'Fixed: after a split, older stored world closes kept their old price, so the 20-day move and three-month high could show a fall that never happened.',
+    ],
+  },
+  {
+    version: '0.165.9',
+    date: '2026-12-07',
+    title: 'Groundwork for a record of what Lyra sent you and why',
+    highlights: [
+      'Lyra can now keep, for your account only, when each message went, on which channel and why. It never keeps the wording there.',
+      'The record starts once its database tables are added. Sending is unchanged either way.',
+    ],
+  },
+  {
+    version: '0.165.8',
+    date: '2026-12-07',
+    title: 'Choose your alert mode where you set up messages',
+    highlights: [
+      'The notification settings now say that alerts about a single stock are off until you choose Live, Quiet or Custom, and what each one sends.',
+      'Saving other settings or snoozing alerts no longer picks a mode for you.',
+    ],
+  },
+  {
+    version: '0.165.7',
+    date: '2026-12-07',
+    title: 'Groundwork: circle members can live in the database',
+    highlights: [
+      'Circle member records can now be copied to the database and read from there when switched on. Nothing changes until then.',
+    ],
+  },
+  {
+    version: '0.165.6',
+    date: '2026-12-07',
+    title: 'Groundwork: one record for each person',
+    highlights: [
+      'Lyra can now tell that an account, a Telegram chat and an email address belong to one person, but only when each is proven. Nothing sends differently yet.',
+    ],
+  },
+  {
+    version: '0.165.4',
+    date: '2026-12-07',
+    title: 'The privacy page shows when it really changed',
+    highlights: [
+      'The privacy page\'s Last updated date no longer shows today\'s date on every visit.',
+    ],
+  },
+  {
+    version: '0.165.3',
+    date: '2026-12-07',
+    title: 'The privacy page names your holding and trade notes',
+    highlights: [
+      'The privacy policy now lists the plan you can write for a holding and your reason for a trade, and where they are kept.',
+    ],
+  },
+  {
+    version: '0.165.1',
+    date: '2026-12-07',
+    title: 'The feedback question no longer covers the phone menu',
+    highlights: ['On a phone the "Has Lyra helped you trade?" card now sits above the bottom buttons.'],
+  },
+  {
+    version: '0.165.0',
+    date: '2026-12-07',
+    title: 'Subscribe says what is true today',
+    highlights: [
+      'The free evening briefing is not being sent yet, and the subscribe page, form, email and bot replies now say so, with no time promised.',
+      'Subscribing still holds your place: you get it when it starts.',
+    ],
+  },
+  {
+    version: '0.164.9',
+    date: '2026-12-07',
+    title: 'Two notes that now say what is true',
+    highlights: [
+      'The note under a price chart no longer says a backend computed Lyra\'s figures.',
+      'The news wire only explains sample rows when one is on screen.',
+    ],
+  },
+  {
+    version: '0.164.8',
+    date: '2026-12-07',
+    title: 'Who has sat the messaging exam',
+    highlights: [
+      'The AI operations page says which writers have sat the messaging exam and when. Today only the code-only writer has.',
+      'One command lists who has no score and why, without calling any model.',
+    ],
+  },
+  {
+    version: '0.164.7',
+    date: '2026-12-07',
+    title: 'A send queue so a scheduled message goes once, and a missed one shows',
+    highlights: [
+      'Each scheduled message can be queued per person, slot and date, claimed before it is sent and recorded after.',
+      'A retry or a second runner cannot send it again, and a slot that went by unsent is marked.',
+      'It stays switched off until Lyra turns it on.',
+    ],
+  },
+  {
+    version: '0.164.6',
+    date: '2026-12-07',
+    title: 'A test account that checks scheduled messages arrive',
+    highlights: [
+      'In each slot, Lyra can send a test message to its own test account and check it was claimed once, sent and recorded.',
+      'It messages no one else, and stays switched off until Lyra turns it on.',
+    ],
+  },
+  {
+    version: '0.164.5',
+    date: '2026-12-07',
+    title: 'A short update morning and evening, with one fact about how markets work',
+    highlights: [
+      'Accounts that hold or watch names can get an update at their own morning and evening times, even on a quiet day.',
+      'Each one ends on a trading fact with its source, and none comes round again until you have had them all.',
+      'It stays switched off until Lyra turns it on.',
+    ],
+  },
+  {
+    version: '0.164.4',
+    date: '2026-12-07',
+    title: 'A morning guide for your own holdings, and tonight\'s events for your names',
+    highlights: [
+      'The morning guide can now be written for every account with holdings: your levels, the last US session and closing quotes, in your own time zone.',
+      'An evening message lists earnings and calendar events for your names, and says nothing on a night with none.',
+      'Both stay switched off until Lyra turns them on.',
+    ],
+  },
+  {
+    version: '0.164.3',
+    date: '2026-12-07',
+    title: 'Appearance text matches the themes',
+    highlights: [
+      'Settings now says light is the default and dark is a choice.',
+    ],
+  },
+  {
+    version: '0.164.2',
+    date: '2026-12-07',
+    title: 'Memory you control',
+    highlights: [
+      'Lyra can keep short things you ask it to remember. You can list them, forget one, or forget everything, saved chat turns included.',
+      'Only you add them. They are in your account export, and stop being read after a year.',
+      'Not live until the new table is applied; answers do not read them yet.',
+    ],
+  },
+  {
+    version: '0.164.1',
+    date: '2026-12-07',
+    title: 'The prediction engine says it is not switched on',
+    highlights: [
+      'The Models page and Emerging Winners now quote the current exam (generation 3, 3 August 2026), beside what to read it with.',
+      'A live row on the small-cap backing board no longer calls itself a sample when you open it.',
+      'The Models and Emerging Winners screens and the welcome page now say the six-part prediction engine is built but has not yet scored a real company, and which parts are trained, rules or stand-ins.',
+    ],
+  },
+  {
+    version: '0.164.0',
+    date: '2026-12-07',
+    title: 'Levels: no promise Lyra cannot keep',
+    highlights: [
+      'A price level is only checked on names Lyra scans. /level, /when and the daily summary now say so, and mark a level that is saved but not yet checked.',
+      'If one Telegram chat is connected to two accounts, commands go to the one connected most recently and say so.',
+      'The Updates page names an open model as an open model.',
+    ],
+  },
+  {
     version: '0.163.9',
     date: '2026-12-07',
     title: 'A decision journal on the Trade Log',
