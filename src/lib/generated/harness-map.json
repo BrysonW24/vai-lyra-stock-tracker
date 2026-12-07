@@ -427,7 +427,6 @@
         "src/lib/filings.ts",
         "src/lib/finance-facts.ts",
         "src/lib/fundamentals.ts",
-        "src/lib/fundamentals-live.ts",
         "src/lib/gov-awards.ts",
         "src/lib/insider-flow.ts",
         "src/lib/intelligence.ts",
@@ -445,7 +444,8 @@
         "src/lib/smart-money-live.ts",
         "src/lib/transcripts.ts",
         "src/lib/value-chain.ts",
-        "src/lib/world-radar.ts"
+        "src/lib/world-radar.ts",
+        "src/lib/sec/"
       ],
       "chains": [
         "data-integrity"
