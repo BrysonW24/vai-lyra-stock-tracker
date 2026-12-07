@@ -6,6 +6,7 @@
 export const SURFACE_LABELS: Record<string, string> = {
   '/': 'Command',
   '/portfolio': 'Portfolio',
+  '/holdings': 'Edit holdings',
   '/watchlist': 'Watchlist',
   '/plan': 'Trade Plan',
   '/trades': 'Trade Log',
