@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.197.13',
+    date: '2026-12-07',
+    title: 'Ask Lyra reads watch levels across share splits',
+    highlights: [
+      'A watch price set before a share split now reaches Ask Lyra in the new shares. Where it cannot be checked, Lyra says so and gives no distance from it.',
+    ],
+  },
+  {
     version: '0.196.12',
     date: '2026-12-07',
     title: 'Chat counts your shares after a split',

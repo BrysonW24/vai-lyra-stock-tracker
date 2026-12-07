@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.197.13] - 2026-12-07
+
+Ask Lyra reads watch levels across share splits.
+
+### Changed
+
+- A watch price set before a share split now reaches Ask Lyra in the new shares. Where it cannot be checked, Lyra says so and gives no distance from it.
+
 ## [0.196.12] - 2026-12-07
 
 Chat counts your shares after a split.
@@ -3827,7 +3835,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.174.4...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.13...HEAD
+[0.197.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.12...v0.197.13
 [0.174.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.174.3...v0.174.4
 [0.174.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.174.2...v0.174.3
 [0.174.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.174.1...v0.174.2

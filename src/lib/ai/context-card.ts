@@ -11,6 +11,7 @@
  * A section that could not be read is `null` and named in `unread`; an empty one is `[]`. The two
  * are never confused: "no holdings" and "holdings unknown" lead to different words.
  */
+import { laterDate, readLevel } from '@/lib/level-splits';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { fxRate, tradingCurrency } from '@/lib/fx';
 import { isRetired } from '@/lib/retired-symbols';
@@ -52,6 +53,10 @@ export interface CardHolding {
 export interface CardRule {
   symbol: string;
   kind: 'watch_score' | 'watch_price' | 'stop' | 'target' | 'max_weight';
+  /** What a share split did to a watch price (level-splits.ts). */
+  note?: string;
+  /** The watch price is not checked: its value is what was typed, in no known shares. */
+  unchecked?: boolean;
   value: number;
 }
 
@@ -133,7 +138,7 @@ export async function buildContextCard(client: SupabaseClient, userId: string, d
     rows(own('user_alert_preferences', 'timezone').limit(1)),
     rows(own('preference_profiles', 'profile').limit(1)),
     rows(own('portfolio_positions', 'symbol, quantity, average_buy_price, purchase_date, stop_loss_price, take_profit_price').eq('is_active', true).limit(500)),
-    rows(own('watchlist_items', 'symbol, target_price, target_signal_score, alert_enabled').eq('is_active', true).limit(MAX_WATCH)),
+    rows(own('watchlist_items', '*').eq('is_active', true).limit(MAX_WATCH)),
     rows(own('notification_events', 'type, title, created_at').order('created_at', { ascending: false }).limit(MAX_RECENT)),
     rows(own('content_feedback', 'rating, created_at').order('created_at', { ascending: false }).limit(MAX_RECENT)),
   ]);
@@ -168,7 +173,8 @@ export async function buildContextCard(client: SupabaseClient, userId: string, d
 
   // A retired symbol may now be another company: its splits are never asked for.
   const listed: string[] = [];
-  for (const symbol of lots.keys()) if (!(await deps.retired(symbol))) listed.push(symbol);
+  const levelled = (watch ?? []).filter((row) => row.alert_enabled !== false && positive(row.target_price) !== null).map((row) => text(row.symbol).toUpperCase());
+  for (const symbol of new Set([...lots.keys(), ...levelled.filter(Boolean)])) if (!(await deps.retired(symbol))) listed.push(symbol);
   const actions = listed.length ? await deps.splits(listed, nowMs).catch(() => ({}) as Record<string, HoldingActions | null>) : {};
   const today = new Date(nowMs).toISOString().slice(0, 10);
 
@@ -260,7 +266,17 @@ export async function buildContextCard(client: SupabaseClient, userId: string, d
     const symbol = text(row.symbol).toUpperCase();
     const price = positive(row.target_price);
     const score = positive(row.target_signal_score);
-    if (price !== null) openRules.push({ symbol, kind: 'watch_price', value: price });
+    if (price !== null) {
+      const setAt = text(row.target_price_set_at) || laterDate(text(row.created_at), text(row.updated_at));
+      const reading = readLevel(symbol, price, setAt, actions[symbol] ?? null, today);
+      openRules.push({
+        symbol,
+        kind: 'watch_price',
+        value: reading.level ?? price,
+        ...(reading.note ? { note: reading.note } : {}),
+        ...(reading.level === null ? { unchecked: true } : {}),
+      });
+    }
     if (score !== null) openRules.push({ symbol, kind: 'watch_score', value: score });
   }
 

@@ -58,7 +58,8 @@ function holdingLine(holding: CardHolding, currency: string, owns: boolean): str
 }
 
 function ruleLine(rule: CardRule): string | null {
-  if (rule.kind === 'watch_price') return `- ${rule.symbol}: watching for ${level(rule.symbol, rule.value)}.`;
+  if (rule.kind === 'watch_price' && rule.unchecked) return `- ${rule.note} Give no distance from it and never say it was reached.`;
+  if (rule.kind === 'watch_price') return `- ${rule.symbol}: watching for ${level(rule.symbol, rule.value)}.${rule.note ? ` ${rule.note}` : ''}`;
   if (rule.kind === 'watch_score') return `- ${rule.symbol}: watching for a score of ${rule.value}.`;
   if (rule.kind === 'max_weight') return `- ${rule.symbol}: above their own limit of ${rule.value}% for one holding.`;
   return null; // stops and targets are on the holding's line
