@@ -34,9 +34,10 @@ vi.mock('next/server', async (importOriginal) => ({
 }));
 
 import { CircleStore } from '@/lib/circle/store';
+import { menuFor } from '@/lib/notifications/telegram-menu';
 import { POST } from '../route';
 
-const DELETED = 'Your ended briefing sign-up for this chat is deleted.';
+const DELETED = 'Your ended briefing sign-up for this chat is deleted, with any ratings and written replies on it.';
 const SAVED = { ...process.env };
 let id = 7000;
 
@@ -121,9 +122,32 @@ describe('/forget and an ended briefing sign-up', () => {
     expect(ids()).toEqual(['theirs']);
   });
 
+  it('is named to a circle member with the conversation it also wipes', async () => {
+    rows[0] = { id: 'mine', telegram_chat_id: '44', status: 'active' };
+    expect(await send('STOP', 44, true)).toContain('Send /forget here to delete the ended sign-up and wipe our conversation.');
+  });
+
+  it('is described in the menu by all it does', () => {
+    for (const menu of ['member', 'owner'] as const) {
+      expect(menuFor(menu).find((row) => row.command === 'forget')?.description).toBe('Wipe our conversation and any ended sign-up');
+    }
+  });
+
   it('says there was nothing when the table is not there', async () => {
     hoisted.answer = () => ({ error: { code: 'PGRST205' } });
     expect(await send('/forget', 41)).toContain('nothing was deleted');
+  });
+
+  it('says the ratings went when only the sign-up could not be deleted', async () => {
+    hoisted.answer = (raw) => {
+      const call = raw as Call;
+      return call.op === 'delete' && call.table === 'briefing_subscribers' ? { error: { message: 'timeout' } } : tables(call);
+    };
+    const reply = await send('/forget', 41);
+    expect(reply).toContain('Any ratings and written replies on your ended briefing sign-up are deleted, but the sign-up itself is not');
+    expect(reply).not.toContain(DELETED);
+    expect(ids()).toEqual(['mine', 'theirs']);
+    expect(reactions).toEqual(['theirs']);
   });
 
   it('never claims a deletion that did not go through', async () => {

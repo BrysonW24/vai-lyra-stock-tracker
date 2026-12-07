@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.172.1] - 2026-12-07
+
+/forget says all that it does.
+
+### Changed
+
+- The /forget replies now say that the ratings and written replies on an ended sign-up go with it, and the Telegram menu names the conversation and the sign-up.
+
 ## [0.172.0] - 2026-12-07
 
 /forget deletes an ended briefing sign-up.
@@ -3671,7 +3679,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.1...HEAD
+[0.172.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.0...v0.172.1
 [0.172.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.8...v0.172.0
 [0.171.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.7...v0.171.8
 [0.171.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.6...v0.171.7
