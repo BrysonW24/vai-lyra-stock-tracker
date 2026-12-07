@@ -25,6 +25,7 @@
  * answered twice. The update id is claimed once in the shared store for the same reason, and so is
  * every button tap.
  */
+import { checkInOn } from '@/lib/preferences/check-in';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { DeliveryRecord } from '@/lib/notifications/types';
 import type { SendTelegramOptions, TelegramCallResult } from '@/lib/notifications/telegram';
@@ -39,7 +40,7 @@ import { converse, liveConverseDeps, tickersAsked, type ConverseDeps } from './c
 import { learnFrom, noticedNames, noticingOn } from './learning';
 import { personalise, sydneyDate, type ComposedRead, namesBlocks } from './reads';
 import { CircleStore, CircleStoreUnavailable, isCircleTopic, MAX_HOLDINGS, type CircleMember, type FeedbackNote } from './store';
-import { CIRCLE_STOPPED, feedbackForOwnerHtml, feedbacksHtml, HELP_TEXT, meText, membersInOrder, membersText, muteKeyboard, NOT_ADVICE, notedKeyboard, OWNER_TEXT, ownersLabel, privacyText, rateKeyboard, READ_TIMES, requestsText, sizeKeyboard, sizesLine, SIZES_QUESTION, topicKeyboard, topicsLine, welcomeText, whyKeyboard, whyThisText, WHY_REASONS, namesQuestion, skipNamesKeyboard, READS_QUESTION, READS_KEYBOARD, understoodText, UNDERSTOOD_KEYBOARD, meKeyboard, offerNoticedText, offerNoticedKeyboard } from './ui';
+import { CIRCLE_STOPPED, feedbackForOwnerHtml, feedbacksHtml, HELP_TEXT, meText, membersInOrder, membersText, muteKeyboard, NOT_ADVICE, notedKeyboard, OWNER_TEXT, ownersLabel, privacyText, rateKeyboard, READ_TIMES, requestsText, sizeKeyboard, sizesLine, SIZES_QUESTION, topicKeyboard, topicsLine, welcomeText, whyKeyboard, whyThisText, WHY_REASONS, namesQuestion, skipNamesKeyboard, READS_QUESTION, READS_KEYBOARD, understoodText, UNDERSTOOD_KEYBOARD, meKeyboard, offerNoticedText, offerNoticedKeyboard, CHECK_IN_TEXT, checkInKeyboard } from './ui';
 
 export interface CircleConfig {
   inviteCode: string | null;
@@ -392,6 +393,16 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
     case 'me':
       await reply(meText(member, noticedNames(member, nowOf(io).getTime())), noticingOn() ? { replyMarkup: meKeyboard(member) } : undefined);
       return;
+    case 'checkin': {
+      if (!checkInOn()) {
+        await reply('The check-in is not switched on yet.');
+        return;
+      }
+      const checkIn = member.checkIn ?? { at: nowOf(io).toISOString(), ticks: [] };
+      await store.saveMember({ ...member, checkIn });
+      await reply(CHECK_IN_TEXT, { replyMarkup: checkInKeyboard(checkIn.ticks) });
+      return;
+    }
     case 'topics':
       await reply(`You follow: ${topicsLine(member.topics)}. Tap to change, then Done.`, { replyMarkup: topicKeyboard(member.topics) });
       return;
@@ -783,6 +794,19 @@ export async function handleCircleTap(tap: InboundTap, io: CircleIo): Promise<bo
         if (ownChat) await io.editMarkup(tap.chatId, tap.messageId!, { inline_keyboard: [] });
         return true;
       }
+      case 'check_in_tick': {
+        const ticks = member.checkIn?.ticks ?? [];
+        const next = ticks.includes(parsed.item) ? ticks.filter((one) => one !== parsed.item) : [...ticks, parsed.item];
+        await io.store.saveMember({ ...member, checkIn: { at, ticks: next } });
+        await io.answerTap(tap.id, parsed.item === 'calls' ? 'Noted as interest - not offered yet' : undefined);
+        if (ownChat) await io.editMarkup(tap.chatId, tap.messageId!, checkInKeyboard(next));
+        return true;
+      }
+      case 'check_in_done':
+        await io.answerTap(tap.id, 'Saved');
+        if (ownChat) await io.editMarkup(tap.chatId, tap.messageId!, { inline_keyboard: [] });
+        await io.send(member.chatId, 'Saved. Anything else? Send /feedback and your note.', `circle:checkin-done:${tap.id}`);
+        return true;
       case 'setup_skip_names':
       case 'setup_reads':
       case 'setup_ok':

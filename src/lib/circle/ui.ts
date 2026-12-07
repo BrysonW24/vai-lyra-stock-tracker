@@ -4,6 +4,7 @@
  * Tone: a friend who follows markets closely - short, specific, never hype, never advice. The owner
  * is named by their own Telegram first name (from their circle record), never hard-coded here.
  */
+import { CHECK_IN_ITEMS, checkInOn } from '@/lib/preferences/check-in';
 import { noticingOn } from './learning';
 import { escapeHtml } from '@/lib/notifications/telegram-templates';
 import { PILOT_OPENING } from '@/lib/pilot';
@@ -81,6 +82,7 @@ export function privacyText(ownerNames: readonly string[]): string {
     '- Your first name, the topics and company sizes you follow, the tickers you added, which reads you chose and, until you finish signing up, which step you are on. Kept until you /leave.',
     '- Names you mute with the button under a read. Kept until you /leave.',
     '- What you ask for with /tickers. The owners see how many people asked for each, not who. Kept until you /leave.',
+    ...(checkInOn() ? ['- What you tick at the one-time check-in (/checkin). Kept until you /leave.'] : []),
     ...(noticingOn() ? ['- Which tickers you ask about (14 days), so one you ask about often can show in your reads (30 days). /me shows it, clears it or switches it off.'] : []),
     '- The last 12 messages of this chat, so I can follow a conversation. Each is used for 7 days at most, and /forget wipes them.',
     "- Your 👍/👎 on each read, kept 90 days. The owners see how many of each a read got, not who gave them - but a reason you tap after a 👎 reaches them with your first name.",
@@ -225,6 +227,14 @@ export function whyKeyboard(readId: string): { inline_keyboard: Array<Array<{ te
 export function topicsLine(topics: readonly CircleTopic[]): string {
   const labels = CIRCLE_TOPICS.filter((topic) => topics.includes(topic.id)).map((topic) => topic.label);
   return labels.length ? labels.join(', ') : 'everything (no topics chosen)';
+}
+
+export const CHECK_IN_TEXT = 'One question, asked once: what would be useful from Lyra? Tap any, then Done. It decides what I report on, never what to buy or sell. /checkin changes it any time.';
+
+export function checkInKeyboard(ticks: readonly string[]) {
+  const rows = CHECK_IN_ITEMS.map((item) => [{ text: `${ticks.includes(item.id) ? '✅ ' : ''}${item.label}`, callback_data: `cl:k:${item.id}` }]);
+  rows.push([{ text: 'Done', callback_data: 'cl:kd' }]);
+  return { inline_keyboard: rows };
 }
 
 export function offerNoticedText(symbol: string): string {

@@ -16,6 +16,7 @@
  * /unsubscribe are a `stop` - the circle pauses its reads AND the route ends the briefing and the
  * pairing - while /pause pauses the circle's reads only.
  */
+import { isCheckInItem, type CheckInItem } from '@/lib/preferences/check-in';
 import { commandMap } from '@/lib/notifications/telegram-menu';
 import { QUOTE_SYMBOL_RE } from '@/lib/world/fetch';
 import type { FeedbackKind } from '@/lib/preferences/requests';
@@ -32,6 +33,7 @@ export type CircleCommand =
   | { kind: 'me' }
   | { kind: 'topics' }
   | { kind: 'sizes' }
+  | { kind: 'checkin' }
   | { kind: 'tickers'; text: string }
   | { kind: 'requests' }
   | { kind: 'hold'; symbols: string[]; rejected: string[] }
@@ -152,6 +154,8 @@ export type CircleTap =
   | { kind: 'setup_change' }
   | { kind: 'noticed_answer'; symbol: string; add: boolean }
   | { kind: 'noticed_clear' }
+  | { kind: 'check_in_tick'; item: CheckInItem }
+  | { kind: 'check_in_done' }
   | { kind: 'learning'; on: boolean }
   | { kind: 'why_this'; readId: string }
   | { kind: 'mute_menu'; readId: string }
@@ -175,6 +179,8 @@ export function parseCircleTap(data: string | undefined): CircleTap | null {
   if (parts[1] === 'ok' && parts.length === 2) return { kind: 'setup_ok' };
   if (parts[1] === 'ch' && parts.length === 2) return { kind: 'setup_change' };
   if ((parts[1] === 'ly' || parts[1] === 'ln') && parts[2] && QUOTE_SYMBOL_RE.test(parts[2])) return { kind: 'noticed_answer', symbol: parts[2], add: parts[1] === 'ly' };
+  if (parts[1] === 'k' && isCheckInItem(parts[2])) return { kind: 'check_in_tick', item: parts[2] };
+  if (parts[1] === 'kd' && parts.length === 2) return { kind: 'check_in_done' };
   if (parts[1] === 'lc' && parts.length === 2) return { kind: 'noticed_clear' };
   if ((parts[1] === 'lo' || parts[1] === 'li') && parts.length === 2) return { kind: 'learning', on: parts[1] === 'li' };
   if ((parts[1] === 'w' || parts[1] === 'm') && parts[2] && READ_ID_RE.test(parts[2])) return { kind: parts[1] === 'w' ? 'why_this' : 'mute_menu', readId: parts[2] };

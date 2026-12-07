@@ -1,0 +1,50 @@
+/** @vitest-environment jsdom */
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadDeviceProfile } from '@/lib/preferences/device';
+import { CheckInCard } from '../CheckInCard';
+
+const store = new Map<string, string>();
+
+beforeEach(() => {
+  store.clear();
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')));
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    value: { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value), removeItem: (key: string) => void store.delete(key) },
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const visited = (sessions: number) => store.set('lyra.usage.v1', JSON.stringify({ sessions, firstSeen: new Date().toISOString() }));
+
+describe('the check-in card', () => {
+  it('stays away until the fifth visit or the first week', () => {
+    visited(2);
+    render(<CheckInCard />);
+    expect(screen.queryByText('What would be useful from Lyra?')).toBeNull();
+  });
+
+  it('keeps the ticks, records the yes to notes, and never comes back', () => {
+    visited(5);
+    render(<CheckInCard />);
+    fireEvent.click(screen.getByText('Things to look into on names I hold or watch'));
+    fireEvent.click(screen.getByText('Done'));
+    expect(loadDeviceProfile().checkIn?.ticks).toEqual(['look']);
+    expect(loadDeviceProfile().answers.cues?.value).toBe('yes');
+    cleanup();
+    render(<CheckInCard />);
+    expect(screen.queryByText('What would be useful from Lyra?')).toBeNull();
+  });
+
+  it('Not now records no yes', () => {
+    visited(5);
+    render(<CheckInCard />);
+    fireEvent.click(screen.getByText('Not now'));
+    expect(loadDeviceProfile().checkIn?.ticks).toEqual([]);
+    expect(loadDeviceProfile().answers.cues).toBeUndefined();
+  });
+});
