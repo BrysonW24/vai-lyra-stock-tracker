@@ -62,10 +62,12 @@ export function useSoloQuotes(signals: SignalRow[], enabled = true): LocalQuotes
       const today = new Date().toISOString().slice(0, 10);
       for (const holding of held) {
         const known = actions?.[holding.symbol];
+        const entry = next[holding.symbol] ?? { currency: known?.currency ?? null };
+        next[holding.symbol] = { ...entry, splitsRead: known ? 'ok' : 'failed' };
         if (!known) continue;
         const price = signals.find((signal) => signal.symbol === holding.symbol)?.close ?? next[holding.symbol]?.price;
         const split = holdingSplit({ purchaseDate: holding.purchaseDate, averagePrice: holding.averageBuyPrice }, known, today, price);
-        if (split && split.state !== 'after') next[holding.symbol] = { ...(next[holding.symbol] ?? { currency: known.currency }), split };
+        if (split && split.state !== 'after') next[holding.symbol] = { ...next[holding.symbol]!, split };
       }
       if (live && Object.keys(next).length > 0) setQuotes(next);
     };

@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.192.6] - 2026-12-07
+
+No false loss while share splits are loading.
+
+### Changed
+
+- A holding bought before a share split no longer shows a large loss or a loss alert while the split history is still loading. If that history cannot be read, Lyra says the gain may not account for a split.
+
 ## [0.192.3] - 2026-12-07
 
 A holding with no cost saved shows no gain.
@@ -3510,7 +3518,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.3...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.6...HEAD
+[0.192.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.3...v0.192.6
 [0.192.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.2...v0.192.3
 [0.192.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.1...v0.192.2
 [0.192.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.15...v0.192.0

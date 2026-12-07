@@ -65,7 +65,7 @@ export function buildDailyBrief(data: DashboardData, market: MarketContextSnapsh
   const setupClause = setupCount > 0
     ? `${setupCount} strong setup${setupCount > 1 ? 's' : ''} on the radar`
     : 'No strong setups on the radar right now';
-  const bookClause = Number.isFinite(book.pnlPct)
+  const bookClause = Number.isFinite(book.pnlPct) && !book.holdings.some((h) => h.splitCheck)
     ? ` · your ${book.note ? `priced ${book.currency} holdings are` : book.gainNote ? 'holdings with a cost saved are' : 'book is'} ${formatSignedPercent(book.pnlPct)} unrealised`
     : '';
   const headline = `${setupClause}${bookClause}.`;

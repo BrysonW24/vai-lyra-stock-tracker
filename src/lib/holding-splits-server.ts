@@ -29,8 +29,13 @@ export async function withSplits(
 
   let changed = false;
   const rows = await Promise.all(
-    portfolio.map(async (holding) => {
+    portfolio.map(async (holding): Promise<PortfolioHolding> => {
       const known = (actions as Awaited<ReturnType<typeof readHoldingActions>>)[holding.symbol];
+      // History that never came is not "no split": the figure is marked, not trusted.
+      if (!known && !retired.has(holding.symbol)) {
+        changed = true;
+        return { ...holding, splitCheck: 'failed' };
+      }
       const split = known ? holdingSplit(holding, known, today, holding.currentPrice) : null;
       const note = splitNote(holding.symbol, holding.quantity, split);
       if (!split || !note) return holding;

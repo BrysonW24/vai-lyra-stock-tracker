@@ -1,4 +1,4 @@
-import { formatCurrency, formatPercent } from '@/lib/format';
+import { formatCurrency, formatPercent, toneClass } from '@/lib/format';
 import type { PortfolioHolding } from '@/types/scanner';
 
 /**
@@ -41,13 +41,40 @@ export function noCostNote(holdings: PortfolioHolding[]): string | null {
   return `${names.length} holding${names.length === 1 ? ' has' : 's have'} no cost saved: ${names.join(', ')} - left out of gain.`;
 }
 
+/** A gain can be drawn: there is a cost, and the split read is not still out. */
+const hasGain = (holding: PortfolioHolding) => hasCost(holding) && holding.splitCheck !== 'pending';
+
+/** What stands where a total gain cannot be drawn. */
+export function noGainWords(holdings: PortfolioHolding[]): string {
+  return holdings.some((holding) => hasCost(holding) && holding.splitCheck === 'pending') ? 'Checking splits' : NO_COST;
+}
+
+/** A loss that may only be an unread split is not coloured as one. */
+export const gainTone = (holding: PortfolioHolding): string => toneClass(holding.splitCheck ? 0 : holding.unrealisedPnl);
+
+/** Goes after a holding's figure when its splits could not be read. */
+export const splitCaveat = (holding: PortfolioHolding): string => (holding.splitCheck === 'failed' && Number.isFinite(holding.unrealisedPnl) ? ' (split unchecked)' : '');
+
+/** Every reason a figure is missing from, or doubtful in, the gain; null when there is none. */
+export function gainNotes(holdings: PortfolioHolding[]): string | null {
+  const named = (check: 'pending' | 'failed') =>
+    holdings.filter((holding) => isPriced(holding) && hasCost(holding) && holding.splitCheck === check).map((holding) => holding.symbol).join(', ');
+  const pending = named('pending');
+  const failed = named('failed');
+  return [
+    noCostNote(holdings),
+    pending && `Checking share splits for ${pending}.`,
+    failed && `Share splits could not be read for ${failed}: the gain may not account for a split.`,
+  ].filter(Boolean).join(' ') || null;
+}
+
 export function totalsByCurrency(holdings: PortfolioHolding[]): CurrencyTotal[] {
   const groups = new Map<string, PortfolioHolding[]>();
   for (const holding of holdings.filter(isPriced)) {
     groups.set(currencyOf(holding), [...(groups.get(currencyOf(holding)) ?? []), holding]);
   }
   return [...groups].map(([currency, rows]) => {
-    const costed = rows.filter(hasCost);
+    const costed = rows.filter(hasGain);
     return {
       currency,
       value: finiteSum(rows.map((row) => row.marketValue)),
@@ -72,8 +99,10 @@ export interface Book extends CurrencyTotal {
   note: string | null;
   /** Worth of the holdings in `value` that have no cost saved, so are in no gain. */
   uncostedValue: number;
-  /** Which holdings `pnl` leaves out; null when it covers all of them. */
+  /** What `pnl` leaves out or cannot vouch for; null when there is nothing to say. */
   gainNote: string | null;
+  /** What to show when `pnl` is NaN. */
+  noGain: string;
 }
 
 /**
@@ -95,8 +124,9 @@ export function bookTotals(holdings: PortfolioHolding[], preferred = 'USD', cash
     ...own,
     pnlPct: own.cost > 0 ? (own.pnl / own.cost) * 100 : Number.NaN,
     holdings: covered,
-    uncostedValue: finiteSum(covered.filter((holding) => !hasCost(holding)).map((holding) => holding.marketValue)),
-    gainNote: noCostNote(covered),
+    uncostedValue: finiteSum(covered.filter((holding) => !hasGain(holding)).map((holding) => holding.marketValue)),
+    gainNote: gainNotes(covered),
+    noGain: noGainWords(covered),
     note: left.length > 0 ? `Not in this total: ${left.join('; ')}` : null,
   };
 }

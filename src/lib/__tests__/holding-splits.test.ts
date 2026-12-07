@@ -115,9 +115,9 @@ describe('a split never reads as a loss', () => {
       expect(kept!.splitNote).toBeUndefined();
     });
 
-    it('is left alone when the history cannot be read', async () => {
+    it('keeps its figures, marked unchecked, when the history cannot be read', async () => {
       readHoldingActions.mockRejectedValue(new Error('down'));
-      expect(await withSplits([holding], new Set(), NOW)).toEqual([holding]);
+      expect(await withSplits([holding], new Set(), NOW)).toMatchObject([{ ...holding, splitCheck: 'failed' }]);
     });
   });
 });

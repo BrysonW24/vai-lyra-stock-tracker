@@ -29,7 +29,7 @@ import {
   buildLocalWatchlistRows,
 } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
-import { bookTotals, weightText, NO_COST, hasCost } from '@/lib/portfolio-totals';
+import { bookTotals, weightText, NO_COST, hasCost, gainTone, splitCaveat } from '@/lib/portfolio-totals';
 import {
   loadOnboardingSummary,
   ONBOARDING_SUMMARY_CHANGED_EVENT,
@@ -41,8 +41,7 @@ import { computeOrientation } from '@/lib/orientation';
 import {
   formatCurrency,
   formatSignedNumber,
-  toneClass,
-} from '@/lib/format';
+  } from '@/lib/format';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import type {
   DashboardData,
@@ -207,9 +206,9 @@ function SoloPortfolioExposure({
                 </span>
                 <span className="text-ink-3">P/L</span>
                 <span
-                  className={`text-right ${toneClass(holding.unrealisedPnl)}`}
+                  className={`text-right ${gainTone(holding)}`}
                 >
-                  {hasCost(holding) ? formatCurrency(holding.unrealisedPnl, holding.currency) : NO_COST}
+                  {hasCost(holding) ? `${formatCurrency(holding.unrealisedPnl, holding.currency)}${splitCaveat(holding)}` : NO_COST}
                 </span>
                 <span className="text-ink-3">Signal</span>
                 <span className="text-right text-ink-title">
@@ -246,7 +245,7 @@ export function SoloCommandLayout({
   useEffect(() => {
     const syncPortfolio = () =>
       setHoldings(
-        buildLocalPortfolioHoldings(loadLocalHoldings(), sourceData.signals, quotes),
+        buildLocalPortfolioHoldings(loadLocalHoldings(), sourceData.signals, quotes, { awaitSplits: true }),
       );
     const syncWatchlist = () => setLocalWatchlist(loadLocalWatchlist());
     const syncSummary = () => setSummary(loadOnboardingSummary());
@@ -291,6 +290,7 @@ export function SoloCommandLayout({
     equity,
     investedBasis: book.cost,
     uncostedValue: book.uncostedValue,
+    noReturn: book.noGain,
     cashAvailable,
     monthlyContribution: inBase ? (capital?.monthlyContribution ?? null) : null,
     targetAmount: null,

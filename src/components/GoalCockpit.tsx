@@ -97,7 +97,7 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
                   {returnPositive ? '+' : ''}{cur(goal.totalReturnDollars)} ({goal.totalReturnPct >= 0 ? '+' : ''}{goal.totalReturnPct}%) invested
                 </span>
               ) : (
-                <span>No cost saved</span>
+                <span>{goal.noReturn}</span>
               )}
             </p>
           </div>

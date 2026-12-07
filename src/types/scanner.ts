@@ -128,6 +128,8 @@ export interface PortfolioHolding {
   marketValue: number;
   unrealisedPnl: number;
   unrealisedPnlPercent: number;
+  /** Set while this holding's share splits are being read, or when they could not be read. */
+  splitCheck?: 'pending' | 'failed';
   portfolioWeight: number;
   /** Set instead of portfolioWeight when two currencies are held: the weight within this holding's own. */
   currencyWeight?: number;
