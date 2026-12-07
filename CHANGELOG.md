@@ -15,15 +15,45 @@ A test account that checks scheduled messages arrive.
 - In each slot, Lyra can send a test message to its own test account and check it was claimed once, sent and recorded.
 - It messages no one else, and stays switched off until Lyra turns it on.
 
-## [0.186.0] - 2026-12-07
+## [0.159.7] - 2026-12-07
 
-A short update morning and evening, with one fact about how markets work.
+Ask Lyra in Telegram about your levels, your goal and your week.
 
 ### Changed
 
-- Accounts that hold or watch names can get an update at their own morning and evening times, even on a quiet day.
-- Each one ends on a trading fact with its source, and none comes round again until you have had them all.
-- It stays switched off until Lyra turns it on.
+- New commands: /why, /level, /goal, /week and /when.
+- Send /level NVDA 120 to set a price level on a name you watch, or /level to list them.
+- Each answer is read from your own account. None of them suggests what to do.
+
+## [0.159.6] - 2026-12-07
+
+Pick when you hear from Lyra.
+
+### Changed
+
+- A new Message schedule screen under your account: a morning time, an evening time, the days, and your quiet hours in one place.
+- Lyra does not send at the morning and evening times yet - the screen says so and keeps your choice.
+- It says where each choice is kept: with your account, or on this device only.
+
+## [0.159.4] - 2026-12-07
+
+Chat answers from your own account summary.
+
+### Changed
+
+- Signed in, Ask Lyra now reads one code-built summary of your account: what you hold, each weight, your stops, targets and watch levels, and your goal.
+- Each of those figures has one source. The AI cannot work out or add figures of its own.
+
+## [0.159.3] - 2026-12-07
+
+Fewer messages, and your own levels reported in your words.
+
+### Changed
+
+- When a watched name closes the hour across a level you set, Lyra says so in those words and nothing more.
+- Single-stock pings are now off until you choose an alert mode. A level you set still reaches you.
+- At most two scheduled summaries are sent in a day, and the daily one says when none of your levels was crossed.
+- The Updates and Briefing pages name who wrote the text in plain words, never a file on a server.
 
 ## [0.159.2] - 2026-12-07
 
@@ -2397,7 +2427,10 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...HEAD
 [0.188.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.188.0
-[0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0
+[0.159.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.6...v0.159.7
+[0.159.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.4...v0.159.6
+[0.159.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.3...v0.159.4
+[0.159.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.2...v0.159.3
 [0.159.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.1...v0.159.2
 [0.159.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.0...v0.159.1
 [0.159.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.158.0...v0.159.0
