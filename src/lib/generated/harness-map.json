@@ -171,7 +171,9 @@
         "workers/stock_scanner/read_meaning.py",
         "workers/stock_scanner/summary_columns.json",
         "workers/stock_scanner/morning_guide.py",
-        ".github/workflows/morning-guide.yml"
+        ".github/workflows/morning-guide.yml",
+        "workers/stock_scanner/reader_guide.py",
+        ".github/workflows/reader-guide.yml"
       ],
       "chains": [
         "ai-quality",

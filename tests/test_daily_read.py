@@ -590,6 +590,12 @@ def test_every_column_the_code_names_is_in_the_manifest():
     mg.load_first_name(client, "user-1")
     mg.load_holdings(client, "user-1")
     mg.load_watchlist(client, "user-1")
+    # The reader guides read each holder's book and the guides already sent. Their saved schedule
+    # (preference_profiles) is left out: migration 062 may not be applied, and the guide runs without it.
+    import workers.stock_scanner.reader_guide as rg
+
+    rg.load_book(client, "user-1")
+    rg.recent_guide_keys(client, "user-1", EVENING)
     mg.load_events(client, date(2026, 10, 7))
     mg.load_guide_runs(client, EVENING)
     named = {table: columns - {"id", "finished_at", "alerts_sent", "error_message"} for table, columns in client.log.items()}

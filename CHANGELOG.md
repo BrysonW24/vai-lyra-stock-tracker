@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.164.4] - 2026-12-07
+
+A morning guide for your own holdings, and tonight's events for your names.
+
+### Changed
+
+- The morning guide can now be written for every account with holdings: your levels, the last US session and closing quotes, in your own time zone.
+- An evening message lists earnings and calendar events for your names, and says nothing on a night with none.
+- Both stay switched off until Lyra turns them on.
+
 ## [0.164.3] - 2026-12-07
 
 Appearance text matches the themes.
@@ -2743,7 +2753,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.3...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.4...HEAD
+[0.164.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.3...v0.164.4
 [0.164.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.2...v0.164.3
 [0.164.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.1...v0.164.2
 [0.164.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.0...v0.164.1

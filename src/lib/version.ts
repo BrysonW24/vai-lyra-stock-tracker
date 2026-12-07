@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.164.4',
+    date: '2026-12-07',
+    title: 'A morning guide for your own holdings, and tonight\'s events for your names',
+    highlights: [
+      'The morning guide can now be written for every account with holdings: your levels, the last US session and closing quotes, in your own time zone.',
+      'An evening message lists earnings and calendar events for your names, and says nothing on a night with none.',
+      'Both stay switched off until Lyra turns them on.',
+    ],
+  },
+  {
     version: '0.164.3',
     date: '2026-12-07',
     title: 'Appearance text matches the themes',
