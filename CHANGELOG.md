@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.173.0] - 2026-12-07
+
+The home tiles no longer say you have no holdings when none has a price.
+
+### Changed
+
+- With holdings that Lyra cannot price, the Largest and Winner tiles now say not priced.
+
 ## [0.172.9] - 2026-12-07
 
 The scanned dot follows the real scan.
@@ -3743,7 +3751,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.9...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.173.0...HEAD
+[0.173.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.9...v0.173.0
 [0.172.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.8...v0.172.9
 [0.172.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.7...v0.172.8
 [0.172.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.6...v0.172.7

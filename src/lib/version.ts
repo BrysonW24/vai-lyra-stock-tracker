@@ -23,6 +23,12 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.173.0',
+    date: '2026-12-07',
+    title: 'The home tiles no longer say you have no holdings when none has a price',
+    highlights: ['With holdings that Lyra cannot price, the Largest and Winner tiles now say not priced.'],
+  },
+  {
     version: '0.172.9',
     date: '2026-12-07',
     title: 'The scanned dot follows the real scan',
