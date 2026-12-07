@@ -7,6 +7,7 @@
  * Fallback contract: unconfigured, empty tables, or any error degrades to the sample
  * set - never a throw to the page.
  */
+import { isDemoIpoRow } from '@/lib/ipos-demo-rows';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getDemoCalendarEvents, type CalendarEvent, type EventImportance, type EventType } from '@/lib/calendar';
 
@@ -63,6 +64,7 @@ interface IpoEventRow {
   symbol?: string;
   company_name?: string;
   ipo_date?: string;
+  category?: string | null;
   valuation_usd_m?: number | string | null;
   updated_at?: string | null;
 }
@@ -104,7 +106,7 @@ export async function getCalendarEventsLive(now: Date = new Date()): Promise<Cal
       // No writer fills this table yet (the worker upserts only company_events) - kept
       // because the schema ships it and a future macro provider lands here for free.
       supabase.from('market_calendar_events').select('*').gte('event_date', from).lte('event_date', to).order('event_date').limit(500),
-      supabase.from('ipos').select('symbol, company_name, ipo_date, valuation_usd_m, updated_at').gte('ipo_date', from).lte('ipo_date', to).limit(200),
+      supabase.from('ipos').select('symbol, company_name, ipo_date, valuation_usd_m, updated_at, category').gte('ipo_date', from).lte('ipo_date', to).limit(200),
     ]);
     if (company.error || market.error) return sample;
 
@@ -113,7 +115,7 @@ export async function getCalendarEventsLive(now: Date = new Date()): Promise<Cal
     // IPO read failure only loses the IPO class, never the whole live board.
     const ipoEvents = ipos.error
       ? []
-      : ((ipos.data ?? []) as IpoEventRow[]).map(mapIpoEventRow).filter((e): e is CalendarEvent => e !== null);
+      : ((ipos.data ?? []) as IpoEventRow[]).filter((row) => !isDemoIpoRow(row)).map(mapIpoEventRow).filter((e): e is CalendarEvent => e !== null);
     if (mapped.length === 0 && ipoEvents.length === 0) return sample;
 
     const deduped = [...new Map([...mapped, ...ipoEvents].map((e) => [e.id, e])).values()];
