@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.166.29] - 2026-12-07
+
+The written reads state no fixed number of names.
+
+### Changed
+
+- The daily and market reads now take the number of names scanned from the figures of the day, not from a figure written into their instructions.
+
 ## [0.166.28] - 2026-12-07
 
 Setup examples say they are examples.
@@ -3222,7 +3230,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.28...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.29...HEAD
+[0.166.29]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.28...v0.166.29
 [0.166.28]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.27...v0.166.28
 [0.166.27]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.26...v0.166.27
 [0.166.26]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.25...v0.166.26
