@@ -6,6 +6,7 @@ import { sendCircleRead } from '@/lib/circle/broadcast';
 import { circleConfigFromEnv, circleIsOn } from '@/lib/circle/handle';
 import { CircleStore, CircleStoreUnavailable, circleStoreConfigured } from '@/lib/circle/store';
 import { record } from '@/lib/messaging/ledger';
+import { sendWeeklyLoopReport } from '@/lib/messaging/loop-report';
 import { sendTelegramMessage } from '@/lib/notifications/telegram';
 import { SIGNATURE_HEADER, publishSecret, verifySignature } from '@/lib/updates/publish-auth';
 import { describeHoldings, getWorldSnapshot } from '@/lib/world/fetch';
@@ -82,6 +83,10 @@ export async function POST(request: NextRequest) {
       },
       { rehearsal: body.rehearsal, force: body.force },
     );
+    // The week's messaging numbers ride on Friday evening's call. A failure here never fails the read.
+    if (body.kind === 'evening' && !body.rehearsal) {
+      await sendWeeklyLoopReport({ ownerIds: () => new CircleStore().ownerIds(), send: sendTelegramMessage }).catch(() => 0);
+    }
     // Counts and outcomes only - never a member, a ticker or the text.
     console.info(JSON.stringify({ at: 'circle.broadcast', ...result }));
     return NextResponse.json({ ok: true, ...result });

@@ -164,11 +164,19 @@ export function scoreBar(score: number, cells = 10): string {
   return fill.repeat(filled) + '⬜'.repeat(cells - filled);
 }
 
-/** Only http(s) links are emitted - anything else is dropped rather than rendered as a tag. */
+/**
+ * Only http(s) links are emitted - anything else is dropped rather than rendered as a tag. A path
+ * inside the app (`/tickers/NVDA`, what dispatch builds) becomes a full address on the app's public
+ * URL, because Telegram cannot open a bare path. With no public URL configured there is no link.
+ */
 function safeUrl(url: string | undefined): string | null {
   if (!url) return null;
   try {
-    const parsed = new URL(url);
+    // One leading slash only: `//host` and `/\host` both leave the app.
+    const inApp = /^\/(?![/\\])/.test(url);
+    const origin = process.env.NEXT_PUBLIC_APP_URL || process.env.APP_BASE_URL;
+    if (inApp && !origin) return null;
+    const parsed = inApp ? new URL(url, origin) : new URL(url);
     return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.toString() : null;
   } catch {
     return null;
@@ -257,7 +265,8 @@ export function buildTelegramTextForEvent(
     .join(' · ');
 
   // No <code> wrapper - emoji need no monospace, and Telegram's mono face mangles them.
-  const meter = Number.isFinite(event.relevanceScore)
+  // A reader's guide is not a scored signal, so it carries no meter.
+  const meter = Number.isFinite(event.relevanceScore) && !event.dedupeKey.startsWith('reader_guide:')
     ? `${scoreBar(event.relevanceScore)}  <b>${Math.round(event.relevanceScore)}</b>/100`
     : '';
 

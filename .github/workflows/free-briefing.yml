@@ -19,6 +19,10 @@ name: Free Briefing
 # item takes a few minutes, so the run stops opening pages at FREE_BRIEFING_DEADLINE_SECONDS and
 # publishes what it has.
 #
+# OFF until the founder says yes. A scheduled run does nothing unless the repository variable
+# FREE_BRIEFING_ENABLED is '1' (the job shows as skipped, not failed). A run started by hand still
+# runs, so a rehearsal works as before.
+#
 # This repository is public, so its logs are. The worker logs counts, labels and reasons only -
 # never an item, a page, a URL or a key - and the model server's output stays in a file on the
 # runner.
@@ -53,6 +57,7 @@ env:
 
 jobs:
   briefing:
+    if: github.event_name == 'workflow_dispatch' || vars.FREE_BRIEFING_ENABLED == '1'
     # arm64: the bake-off's chosen runner for the local model (the same 16 GB, a little faster).
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 80

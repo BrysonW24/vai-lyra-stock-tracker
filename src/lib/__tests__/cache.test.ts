@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cached, cacheGet, cacheSet, cacheBackendName, cacheBackendStatus, resetCacheForTests } from '@/lib/cache';
+import { cached, cacheGet, cacheSet, cacheBackendName, cacheBackendStatus, resetCacheForTests, storePrefix } from '@/lib/cache';
 
 /**
  * The cache contract: Redis (Upstash REST) when configured, in-process fallback otherwise,
@@ -123,10 +123,10 @@ describe('cache', () => {
       }) as unknown as typeof fetch);
 
       await cacheSet('quote:AAPL', { hit: true }, 60);
-      expect(calls[0]).toEqual(['SET', 'lyra:quote:AAPL', JSON.stringify({ hit: true }), 'EX', 60]);
+      expect(calls[0]).toEqual(['SET', `${storePrefix()}quote:AAPL`, JSON.stringify({ hit: true }), 'EX', 60]);
 
       expect(await cacheGet('quote:AAPL')).toEqual({ hit: true });
-      expect(calls[1]).toEqual(['GET', 'lyra:quote:AAPL']);
+      expect(calls[1]).toEqual(['GET', `${storePrefix()}quote:AAPL`]);
       // A regression that posts to the wrong endpoint or drops the bearer must fail here.
       expect(urls.every((u) => u === 'https://example-redis.upstash.io')).toBe(true);
       expect(auths.every((a) => a === 'Bearer test-token')).toBe(true);

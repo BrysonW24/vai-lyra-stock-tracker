@@ -11,7 +11,7 @@ export const CHANNELS = ['telegram', 'email', 'app', 'slack', 'whatsapp'] as con
 /** `accepted` = Telegram or the email service took it. Neither can tell us it was read. */
 export const METRICS = [
   'accepted', 'failed', 'rated_up', 'rated_down', 'asked_why', 'muted_name', 'why_correctness', 'why_relevance', 'why_breadth', 'why_insight', 'why_clarity', 'why_freshness',
-  'asked', 'answered', 'ignored', 'paused', 'stopped', 'switched_off', 'relevance_sum', 'relevance_count',
+  'asked', 'answered', 'ignored', 'paused', 'stopped', 'switched_off', 'relevance_sum', 'relevance_count', 'traded_after',
 ] as const;
 
 export type MessageType = (typeof MESSAGE_TYPES)[number];

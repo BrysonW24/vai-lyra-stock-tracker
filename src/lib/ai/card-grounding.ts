@@ -1,0 +1,106 @@
+/**
+ * The context card as chat reads it. Code picks the lines; the model only phrases them.
+ *
+ * One source per figure: when the card priced every holding it owns what each is worth and its share
+ * of the book, and the scan's own value and weight figures are left out. When it could not, it gives
+ * plans and rules only and the scan's figures stand.
+ *
+ * What the reader was sent and how they rated it stay out: an old message carries old numbers.
+ *
+ * SERVER ONLY.
+ */
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { buildContextCard, type CardHolding, type CardRule, type ContextCard } from '@/lib/ai/context-card';
+import { formatCurrency } from '@/lib/format';
+import { tradingCurrency } from '@/lib/fx';
+
+/** A card slower than this is left out rather than eating the model's share of the route. */
+const CARD_TIMEOUT_MS = 4_000;
+const MAX_LINES = 20;
+
+export function cardOwnsBook(card: ContextCard | null): boolean {
+  return Boolean(card?.holdings?.length && card.holdings.every((holding) => holding.value !== null && holding.weightPct !== null));
+}
+
+/** A price or level in the share's own currency. */
+function level(symbol: string, value: number): string {
+  const currency = tradingCurrency(symbol);
+  return currency ? `${formatCurrency(value, currency)} ${currency}` : `${value} (exchange currency)`;
+}
+
+const PLAN_WORDS: Record<CardHolding['plan'], string> = {
+  no_plan: 'no stop or target written',
+  inside: 'inside their plan',
+  at_or_below_stop: 'at or below their stop',
+  at_or_above_target: 'at or above their target',
+  unpriced: 'plan not checked, no recent price',
+};
+
+function holdingLine(holding: CardHolding, currency: string, owns: boolean): string {
+  const parts = [`${holding.quantity} shares`];
+  if (owns) {
+    parts.push(`worth ${formatCurrency(holding.value as number, currency)}`, `${holding.weightPct}% of the book`);
+    if (holding.price !== null) parts.push(`last close ${level(holding.symbol, holding.price)} on ${String(holding.priceAsOf).slice(0, 10)}`);
+  }
+  if (holding.stop !== null) parts.push(`their stop ${level(holding.symbol, holding.stop)}`);
+  if (holding.target !== null) parts.push(`their target ${level(holding.symbol, holding.target)}`);
+  // A plan checked against a close the card is not quoting would be a second price.
+  parts.push(owns || holding.plan === 'no_plan' ? PLAN_WORDS[holding.plan] : 'check the plan against the price in CONTEXT');
+  return `- ${holding.symbol}: ${parts.join(', ')}.`;
+}
+
+function ruleLine(rule: CardRule): string | null {
+  if (rule.kind === 'watch_price') return `- ${rule.symbol}: watching for ${level(rule.symbol, rule.value)}.`;
+  if (rule.kind === 'watch_score') return `- ${rule.symbol}: watching for a score of ${rule.value}.`;
+  if (rule.kind === 'max_weight') return `- ${rule.symbol}: above their own limit of ${rule.value}% for one holding.`;
+  return null; // stops and targets are on the holding's line
+}
+
+/** The block for the prompt, or '' when the card has nothing to say. */
+export function renderContextCard(card: ContextCard): string {
+  const owns = cardOwnsBook(card);
+  const lines: string[] = [];
+
+  if (card.holdings === null) lines.push('Holdings: could not be read just now. Do not say they have none.');
+  else if (card.holdings.length) {
+    lines.push(`Holdings (values in ${card.currency}):`, ...card.holdings.slice(0, MAX_LINES).map((holding) => holdingLine(holding, card.currency, owns)));
+  }
+
+  const rules = (card.openRules ?? []).map(ruleLine).filter((line): line is string => line !== null);
+  if (rules.length) lines.push('Their open rules:', ...rules.slice(0, MAX_LINES));
+
+  if (card.goal) {
+    const money = (value: number) => formatCurrency(value, card.currency);
+    const progress = card.goal.current !== null && card.goal.toGo !== null
+      ? `, now at ${money(card.goal.current)} with cash (${card.goal.progressPct}%), ${money(card.goal.toGo)} to go`
+      : ', progress unknown';
+    lines.push(`Goal: ${money(card.goal.target)}${progress}.`);
+  }
+
+  if (!lines.length) return '';
+  return [
+    'THEIR CARD (their own account, computed by code; for what they hold, its weight, their plans, rules and goal, use these figures and no others):',
+    ...lines,
+  ].join('\n');
+}
+
+/** The signed-in reader's card, read under their own session. Null when there is none to give. */
+export async function loadReaderCard(): Promise<ContextCard | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const build = async () => {
+      const client = await createSupabaseServerClient();
+      if (!client) return null;
+      const { data } = await client.auth.getUser();
+      return data.user ? buildContextCard(client, data.user.id) : null;
+    };
+    const late = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), CARD_TIMEOUT_MS);
+    });
+    return await Promise.race([build(), late]);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}

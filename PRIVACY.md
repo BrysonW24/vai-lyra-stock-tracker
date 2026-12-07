@@ -20,6 +20,8 @@ page at `/privacy`.
 - **Company sizes you tick at setup, and your ticks at the one-time check-in** (optional), to shape what Lyra tells you about. Kept
   with your account and in your data export; without an account, only in your browser.
 - **Data you enter:** your portfolio holdings and watchlist items.
+- **Things you ask Lyra to remember** (optional): short notes only you can add, see and
+  forget. Lyra stops reading each one after a year. They are in your data export.
 - **Delivery destination, only if you set up alerts:** a Telegram chat ID or WhatsApp
   number. This is where alerts are sent and is visible only to you.
 - **Lyra's invite-only Telegram circle, if someone invites you:** your Telegram first name,
@@ -29,7 +31,7 @@ page at `/privacy`.
   server-side store, not the database. /leave deletes it, except feedback notes you sent.
 - **Anonymous, aggregate usage analytics** (via Vercel Web Analytics): page views and
   interaction counts. No cookies, and no profiling of individuals.
-- To see whether messages are working, Lyra counts how many were sent, failed, rated, paused or stopped, by day, kind of message and channel. The counts hold no name, address, chat id or words, and are deleted after 120 days.
+- To see whether messages are working, Lyra counts how many were sent, failed, rated, paused or stopped, and how many were followed within a day by a trade logged in Lyra, by day, kind of message and channel. The counts hold no name, address, chat id or words, and are deleted after 120 days.
 - **Community board participation, if you use it:** ideas you post are public by design
   (title and description only - never your identity). Voting without an account stores a
   random participant key (issued by the server, kept in your browser) purely to count

@@ -10,11 +10,11 @@ import { ChevronDown, Check } from 'lucide-react';
  * one-line subtitle; a disabled option stays visible (all features on) but cannot be chosen.
  */
 
-export type BadgeTone = 'live' | 'shadow-live' | 'reference' | 'planned';
+export type BadgeTone = 'live' | 'not-on' | 'reference' | 'planned';
 
 const BADGE_TONE: Record<BadgeTone, string> = {
   live: 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/30',
-  'shadow-live': 'bg-sky-500/15 text-sky-300 ring-1 ring-sky-400/30',
+  'not-on': 'bg-sky-500/15 text-sky-300 ring-1 ring-sky-400/30',
   reference: 'bg-amber-400/15 text-amber-300 ring-1 ring-amber-300/40',
   planned: 'bg-white/10 text-white/60',
 };

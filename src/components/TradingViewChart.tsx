@@ -58,10 +58,21 @@ function TvWidget({ config, height }: { config: Record<string, unknown>; height:
   const ref = useRef<HTMLDivElement | null>(null);
   const [loading, setLoading] = useState(true);
   const configKey = JSON.stringify(config);
+  // The chart follows the page's theme, including a switch made while it is open.
+  const [theme, setTheme] = useState<'light' | 'dark' | null>(null);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const read = () => setTheme(root.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const container = ref.current;
-    if (!container) return;
+    if (!container || !theme) return;
     setLoading(true);
     container.innerHTML = '';
 
@@ -78,7 +89,7 @@ function TvWidget({ config, height }: { config: Record<string, unknown>; height:
     // Use a text node rather than innerHTML: innerHTML would not neutralise a "</script>"
     // sequence if a symbol string ever contained one. createTextNode inserts the JSON as
     // inert text, so the config can never break out of the script element.
-    script.appendChild(document.createTextNode(configKey));
+    script.appendChild(document.createTextNode(JSON.stringify({ ...JSON.parse(configKey), theme })));
     script.onload = () => setLoading(false);
     container.appendChild(script);
 
@@ -97,7 +108,7 @@ function TvWidget({ config, height }: { config: Record<string, unknown>; height:
       window.clearTimeout(stop);
       container.innerHTML = '';
     };
-  }, [configKey]);
+  }, [configKey, theme]);
 
   return (
     <div className="relative w-full bg-panel-deep" style={{ height }}>
@@ -139,7 +150,6 @@ export function TradingViewChart({
     symbol: tvSymbol,
     interval,
     timezone: 'Australia/Sydney',
-    theme: 'dark',
     style: '1', // candles
     locale: 'en',
     hide_top_toolbar: compact,
@@ -204,8 +214,8 @@ export function TradingViewChart({
       <TvWidget config={config} height={frameHeight} />
       <div className="border-t border-line px-3 py-2">
         <p className="text-[10px] leading-4 text-ink-3">
-          Live chart by TradingView for visual analysis. The deterministic signal score, RSI/MACD states and action
-          state below are computed by the backend and remain the source of truth. Research only - not financial advice.
+          Live chart by TradingView for visual analysis. The signal score, RSI/MACD states and action state below come
+          from Lyra&apos;s own fixed rules, not from this chart, so the two can differ. Research only - not financial advice.
         </p>
       </div>
     </section>
