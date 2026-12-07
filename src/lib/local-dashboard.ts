@@ -7,13 +7,14 @@ import type {
   WatchlistRow,
 } from '@/types/scanner';
 import type { LocalHolding } from '@/lib/local-portfolio';
+import { inNewShares, type HoldingSplit } from '@/lib/holding-splits';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
 import { currencyForSymbol } from '@/lib/symbols';
 import { DEFAULT_TARGET_SIGNAL_SCORE } from '@/lib/watchlist-rule';
 import type { LocalWatchItem } from '@/lib/local-watchlist';
 
-/** Live prices for names outside the scan, by symbol. */
-export type LocalQuotes = Record<string, { price: number; currency: string | null }>;
+/** Live prices for names outside the scan, by symbol, and what a share split means for a holding. */
+export type LocalQuotes = Record<string, { price?: number; currency: string | null; split?: HoldingSplit }>;
 
 /**
  * Keep the shared market scan while removing every private-looking sample field.
@@ -91,7 +92,8 @@ const SOLO_RISK_SUGGESTION: Record<PortfolioHolding['riskState'], string> = {
  * the user's quantities and cost basis remain the source of truth. Cost basis includes
  * the user's brokerage fee so Solo P/L matches the worker's fee-inclusive cost base
  * (portfolio_engine.py:45) rather than reading slightly higher. A name outside the scan takes its
- * price from `quotes` and carries no signal.
+ * price from `quotes` and carries no signal. A record written before a split is counted in new
+ * shares; one that cannot be read across a split shows no value or gain (holding-splits.ts).
  */
 export function buildLocalPortfolioHoldings(
   local: LocalHolding[],
@@ -99,7 +101,10 @@ export function buildLocalPortfolioHoldings(
   quotes: LocalQuotes = {},
 ): PortfolioHolding[] {
   const signalBySymbol = new Map(signals.map((signal) => [signal.symbol, signal]));
-  const rows = local.map((holding) => {
+  const rows = local.map((recorded) => {
+    const split = quotes[recorded.symbol]?.split;
+    const counted = inNewShares(recorded.quantity, recorded.averageBuyPrice, split);
+    const holding = { ...recorded, quantity: counted.quantity, averageBuyPrice: counted.averagePrice };
     const signal = signalBySymbol.get(holding.symbol);
     // Outside the scanned universe there is NO market price. The old fallback echoed
     // the user's own buy price as 'Current', so cost rendered as market value and P/L
@@ -111,9 +116,11 @@ export function buildLocalPortfolioHoldings(
     const priced = Number.isFinite(currentPrice);
     const fee = typeof holding.brokerageFee === 'number' && holding.brokerageFee > 0 ? holding.brokerageFee : 0;
     const cost = holding.averageBuyPrice * holding.quantity + fee;
-    const marketValue = priced ? currentPrice * holding.quantity : Number.NaN;
-    const unrealisedPnl = priced ? marketValue - cost : Number.NaN;
-    const unrealisedPnlPercent = priced && cost > 0 ? (unrealisedPnl / cost) * 100 : priced ? 0 : Number.NaN;
+    // Old and new shares cannot be told apart: no figure, never a split read as a loss.
+    const countable = priced && split?.state !== 'unknown';
+    const marketValue = countable ? currentPrice * holding.quantity : Number.NaN;
+    const unrealisedPnl = countable ? marketValue - cost : Number.NaN;
+    const unrealisedPnlPercent = countable && cost > 0 ? (unrealisedPnl / cost) * 100 : countable ? 0 : Number.NaN;
     return {
       holding,
       signal,

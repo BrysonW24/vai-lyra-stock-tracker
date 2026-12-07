@@ -23,6 +23,7 @@ const createSupabaseServerClient = vi.fn();
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: () => createSupabaseServerClient() }));
 vi.mock('@/lib/live-signals', () => ({ applyLiveSignals: async (signals: unknown) => signals }));
 const lookupMarketQuote = vi.fn();
+vi.mock('@/lib/market/corporate-actions', () => ({ readHoldingActions: async () => ({}) }));
 vi.mock('@/lib/market/quote', () => ({ lookupMarketQuote: (symbol: string) => lookupMarketQuote(symbol) }));
 
 import { getDashboardData } from '@/lib/data';

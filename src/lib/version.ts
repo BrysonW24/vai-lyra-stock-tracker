@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.192.0',
+    date: '2026-12-07',
+    title: 'Dividends for your holdings, and splits no longer read as losses',
+    highlights: [
+      'The portfolio page lists each holding\'s dividends with their ex-date and amount, and recent share splits, from Yahoo\'s price history.',
+      'A holding recorded before a share split is counted in new shares, so the split no longer shows as a large loss or sends a loss alert.',
+      'When Lyra cannot tell which shares a record means, it shows no value or gain and says why.',
+    ],
+  },
+  {
     version: '0.153.12',
     date: '2026-12-07',
     title: 'Easier to tap on a phone: small caps, themes and the radar',

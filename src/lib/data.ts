@@ -5,6 +5,7 @@ import { buildSoloMarketDashboard } from '@/lib/local-dashboard';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { lookupMarketQuote, type MarketQuote } from '@/lib/market/quote';
 import { currencyForSymbol } from '@/lib/symbols';
+import { withSplits } from '@/lib/holding-splits-server';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
 import dashboardColumns from '@/lib/dashboard-columns.json';
 import type {
@@ -710,11 +711,15 @@ export async function getDashboardData(): Promise<DashboardData> {
 
     // Both start from the user's own rows or nothing: the demo book belongs to the demo tour,
     // and an anonymous visitor's honest book is empty (2026-08-14 audit).
-    const portfolio = mapPortfolio(
-      (positionsResult.data ?? []) as PortfolioPositionRecord[],
-      (portfolioOverlayResult.data ?? []) as PortfolioOverlayRecord[],
-      signalsBySymbol,
-      quotes,
+    const portfolio = (
+      await withSplits(
+        mapPortfolio(
+          (positionsResult.data ?? []) as PortfolioPositionRecord[],
+          (portfolioOverlayResult.data ?? []) as PortfolioOverlayRecord[],
+          signalsBySymbol,
+          quotes,
+        ),
+      )
     ).map((holding) => (retired.has(holding.symbol) ? { ...holding, suggestedAction: 'No longer covered' } : holding));
     const watchlist = mapWatchlist(
       (watchlistItemsResult.data ?? []) as WatchlistItemRecord[],

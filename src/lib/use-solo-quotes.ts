@@ -5,9 +5,11 @@
  * holds or watches is priced here through the public lookup route - price only, no signal.
  */
 import { useEffect, useState } from 'react';
+import { holdingSplit } from '@/lib/holding-splits';
 import type { LocalQuotes } from '@/lib/local-dashboard';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
+import { holdingsQuery, requestHoldingActions } from '@/lib/request-holding-actions';
 import type { SignalRow } from '@/types/scanner';
 
 type Quote = LocalQuotes[string];
@@ -51,9 +53,19 @@ export function useSoloQuotes(signals: SignalRow[], enabled = true): LocalQuotes
       const scanned = new Set(signals.filter((signal) => signal.close > 0).map((signal) => signal.symbol));
       const mine = [...loadLocalHoldings(), ...loadLocalWatchlist()].map((item) => item.symbol);
       const wanted = [...new Set(mine)].filter((symbol) => !scanned.has(symbol)).slice(0, MAX_QUOTES);
-      if (wanted.length === 0) return;
       const found = await Promise.all(wanted.map(async (symbol) => [symbol, await quoteFor(symbol)] as const));
-      if (live) setQuotes(Object.fromEntries(found.filter((entry): entry is readonly [string, Quote] => entry[1] !== null)));
+      const next: LocalQuotes = Object.fromEntries(found.filter((entry): entry is readonly [string, Quote] => entry[1] !== null));
+      const held = loadLocalHoldings();
+      const actions = held.length ? await requestHoldingActions(holdingsQuery(held)) : null;
+      const today = new Date().toISOString().slice(0, 10);
+      for (const holding of held) {
+        const known = actions?.[holding.symbol];
+        if (!known) continue;
+        const price = signals.find((signal) => signal.symbol === holding.symbol)?.close ?? next[holding.symbol]?.price;
+        const split = holdingSplit({ purchaseDate: holding.purchaseDate, averagePrice: holding.averageBuyPrice }, known, today, price);
+        if (split && split.state !== 'after') next[holding.symbol] = { ...(next[holding.symbol] ?? { currency: known.currency }), split };
+      }
+      if (live && Object.keys(next).length > 0) setQuotes(next);
     };
     void load();
     window.addEventListener(PORTFOLIO_CHANGED_EVENT, load);
