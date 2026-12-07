@@ -165,7 +165,7 @@ export interface MessageFacts {
   dailyDigest?: boolean;
   weeklyDigest?: boolean;
   /** Null while no schedule has been saved. */
-  schedule: { morning: string | null; evening: string | null; days: number[] } | null;
+  schedule: { morning: string | null; evening: string | null; days: number[]; morningDays: number[] } | null;
 }
 
 export function messageSection(prefs: MessageFacts | null, home: Home): KnowsSection {
@@ -181,7 +181,7 @@ export function messageSection(prefs: MessageFacts | null, home: Home): KnowsSec
   };
   if (prefs === null) return unavailable(base);
   const onOff = (value: boolean) => (value ? 'on' : 'off');
-  const days = prefs.schedule ? WEEK.filter((day) => prefs.schedule!.days.includes(day.id)).map((day) => day.short) : [];
+  const dayNames = (ids: number[]) => WEEK.filter((day) => ids.includes(day.id)).map((day) => day.short).join(', ') || 'none';
   const list = (values: string[] | undefined) => (values?.length ? values.join(', ') : undefined);
   return {
     ...base,
@@ -198,8 +198,9 @@ export function messageSection(prefs: MessageFacts | null, home: Home): KnowsSec
       ...(prefs.schedule
         ? [
             { label: 'Morning time', value: prefs.schedule.morning ?? 'off' },
+            { label: 'Morning days', value: dayNames(prefs.schedule.morningDays) },
             { label: 'Evening time', value: prefs.schedule.evening ?? 'off' },
-            { label: 'Days', value: days.join(', ') || 'none' },
+            { label: 'Evening days', value: dayNames(prefs.schedule.days) },
           ]
         : []),
     ],

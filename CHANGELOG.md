@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.165.20] - 2026-12-07
+
+Your morning days, on what Lyra knows about you.
+
+### Changed
+
+- The page now shows the days for your morning message and your evening message separately.
+
 ## [0.165.19] - 2026-12-07
 
 Messages: what Lyra sent you, and why.
@@ -2956,7 +2964,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.19...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.20...HEAD
+[0.165.20]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.19...v0.165.20
 [0.165.19]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.18...v0.165.19
 [0.165.18]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.17...v0.165.18
 [0.165.17]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.16...v0.165.17
