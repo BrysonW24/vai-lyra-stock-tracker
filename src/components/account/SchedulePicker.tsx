@@ -1,0 +1,203 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import {
+  SLOT_TIMES,
+  WEEK,
+  loadScheduleSettings,
+  savedLine,
+  saveScheduleSettings,
+  slotNote,
+  type LoadResult,
+  type SaveResult,
+  type ScheduleForm,
+} from '@/lib/preferences/schedule-settings';
+import { DEFAULT_SCHEDULE, type Slot } from '@/lib/preferences/schedule';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
+import { deviceTimezone } from '@/lib/timezone';
+import { pageTitleClass } from '@/lib/ui';
+
+const control =
+  'min-h-11 w-full rounded-cell border border-line-strong bg-panel px-2.5 text-sm text-ink-title outline-none focus:border-accent';
+const heading = 'text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3';
+const panel = 'terminal-panel space-y-3 rounded-panel p-3';
+const note = 'text-sm leading-relaxed text-ink-2';
+
+const SLOT_LABELS: Record<Slot, string> = { morning: 'Morning', evening: 'Evening' };
+
+export function SchedulePicker() {
+  const accounts = isSupabaseConfigured();
+  const [loaded, setLoaded] = useState<LoadResult | null>(null);
+  const [form, setForm] = useState<ScheduleForm | null>(null);
+  const [saved, setSaved] = useState<SaveResult | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoaded(null);
+    const result = await loadScheduleSettings(accounts);
+    setLoaded(result);
+    setForm(result.status === 'ready' ? result.form : null);
+  }, [accounts]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // A "Saved" line belongs to what was saved: any change takes it away.
+  const change = (patch: Partial<ScheduleForm>) => {
+    setSaved(null);
+    setForm((current) => (current ? { ...current, ...patch } : current));
+  };
+
+  const save = async () => {
+    if (!form) return;
+    setSaving(true);
+    setSaved(await saveScheduleSettings(form, accounts));
+    setSaving(false);
+  };
+
+  const zone = (typeof window !== 'undefined' && deviceTimezone()) || DEFAULT_SCHEDULE.timezone;
+
+  return (
+    <div className="space-y-3">
+      <header>
+        <h1 className={pageTitleClass}>Message schedule</h1>
+        <p className={`mt-1 ${note}`}>When you want to hear from Lyra, and when you do not.</p>
+      </header>
+
+      {loaded === null && <p className={note}>Loading your schedule...</p>}
+
+      {loaded?.status === 'unavailable' && (
+        <section className={panel}>
+          <p className="text-sm font-semibold text-ink-title">Schedule: data unavailable</p>
+          <p className={note}>Lyra could not read what you have saved, so nothing is shown and nothing will be overwritten.</p>
+          <button type="button" onClick={() => void load()} className="min-h-11 rounded-cell border border-line-strong px-4 text-sm font-semibold text-ink-title">
+            Try again
+          </button>
+        </section>
+      )}
+
+      {loaded?.status === 'ready' && form && (
+        <>
+          <section className={panel}>
+            <h2 className={heading}>Morning and evening</h2>
+            <p className={note}>Lyra does not send at these times yet. Your choice is kept for when it does.</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {(['morning', 'evening'] as const).map((slot) => (
+                <div key={slot}>
+                  <label htmlFor={`slot-${slot}`} className="mb-1 block text-sm font-medium text-ink">
+                    {SLOT_LABELS[slot]}
+                  </label>
+                  <select
+                    id={`slot-${slot}`}
+                    className={control}
+                    value={form[slot] ?? ''}
+                    onChange={(event) => change({ [slot]: event.target.value || null })}
+                  >
+                    <option value="">Off</option>
+                    {SLOT_TIMES.map((time) => (
+                      <option key={time} value={time}>
+                        {time}
+                      </option>
+                    ))}
+                  </select>
+                  {slotNote(form, slot) && <p className="mt-1 text-sm text-ink-3">{slotNote(form, slot)}</p>}
+                </div>
+              ))}
+            </div>
+
+            <fieldset>
+              <legend className="mb-1 text-sm font-medium text-ink">Days</legend>
+              <div className="grid grid-cols-7 gap-1">
+                {WEEK.map((day) => {
+                  const on = form.days.includes(day.id);
+                  return (
+                    <button
+                      key={day.id}
+                      type="button"
+                      aria-pressed={on}
+                      aria-label={day.long}
+                      onClick={() => change({ days: on ? form.days.filter((id) => id !== day.id) : [...form.days, day.id].sort() })}
+                      className={`min-h-11 whitespace-nowrap rounded-cell border text-sm font-semibold ${
+                        on ? 'border-accent-border bg-accent-tint text-accent' : 'border-line text-ink-3'
+                      }`}
+                    >
+                      {day.short}
+                    </button>
+                  );
+                })}
+              </div>
+              {form.days.length === 0 && <p className="mt-1 text-sm text-ink-3">No days picked, so nothing is scheduled.</p>}
+            </fieldset>
+          </section>
+
+          <section className={panel}>
+            <h2 className={heading}>Quiet hours</h2>
+            <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-ink">
+              <input
+                type="checkbox"
+                className="h-5 w-5 accent-blue-focus"
+                checked={form.quietHoursEnabled}
+                onChange={(event) => change({ quietHoursEnabled: event.target.checked })}
+              />
+              Keep quiet hours, every day
+            </label>
+            {form.quietHoursEnabled && (
+              <div className="grid grid-cols-2 gap-3">
+                {(
+                  [
+                    ['quietStart', 'From'],
+                    ['quietEnd', 'Until'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <div key={key} className="min-w-0">
+                    <label htmlFor={key} className="mb-1 block text-sm font-medium text-ink">
+                      {label}
+                    </label>
+                    <input
+                      id={key}
+                      type="time"
+                      className={control}
+                      value={form[key]}
+                      onChange={(event) => event.target.value && change({ [key]: event.target.value })}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+            <p className={note}>
+              {accounts
+                ? 'Instant alerts in this window are held for your daily summary. Scheduled summaries and urgent safety messages still arrive.'
+                : 'Solo sends no messages. Your quiet hours are kept for an account.'}
+            </p>
+          </section>
+
+          <section className={panel}>
+            <p className={note}>
+              Times are in {zone.replaceAll('_', ' ')}, this device&apos;s time zone.
+              {loaded.storedZone && loaded.storedZone !== zone && ` Saving moves your times from ${loaded.storedZone.replaceAll('_', ' ')}.`}
+            </p>
+            <p className={note}>
+              {loaded.timesFrom === 'account' && loaded.quietFrom === 'account'
+                ? 'Kept with your account.'
+                : loaded.quietFrom === 'account'
+                  ? 'Quiet hours are kept with your account. Times and days are on this device only.'
+                  : 'Saved on this device only.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => void save()}
+              disabled={saving}
+              className="min-h-11 w-full rounded-cell border border-positive/40 bg-positive-tint px-4 text-sm font-semibold text-positive disabled:opacity-40 sm:w-auto"
+            >
+              {saving ? 'Saving...' : 'Save schedule'}
+            </button>
+            <p role="status" className={`text-sm ${saved?.failed || saved?.deviceOk === false ? 'text-negative' : 'text-positive'}`}>
+              {saved ? savedLine(saved) : ''}
+            </p>
+          </section>
+        </>
+      )}
+    </div>
+  );
+}
