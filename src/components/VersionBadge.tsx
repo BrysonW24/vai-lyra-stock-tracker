@@ -15,11 +15,11 @@ export function VersionBadge({
   showDate?: boolean;
   className?: string;
 }) {
-  // 'light' serves the light landing surface: blue-tint doubles as near-navy TEXT there,
-  // white stays literal (the token palette is dark-console-first and has no light-surface set).
+  // 'light' serves the landing surface, which looks the same in both app themes: its navy and
+  // white are literal on purpose (blue-tint turns pale when the app is in light).
   const styles =
     variant === 'light'
-      ? 'border-blue-tint/15 bg-white/60 text-blue-tint hover:border-blue/40'
+      ? 'border-[#0e1e3a]/15 bg-white/60 text-[#0e1e3a] hover:border-blue/40'
       : 'border-line-strong bg-panel text-ink-2 hover:border-line-hair';
   return (
     <Link

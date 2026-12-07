@@ -184,7 +184,7 @@ export function AddWatchRuleForm() {
       
       {/* Trigger thresholds - what turns this rule from 'watching' into 'triggered'. Both
           optional: leave them and the rule fires when the score reaches 60 (a strong setup). */}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2 [&>label]:min-w-0 [&_input]:w-full [&_input]:min-w-0">
         <label className="grid gap-1">
           <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Buy under ($)</span>
           <input
