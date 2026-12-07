@@ -5,7 +5,7 @@ import { ModelsShowcase } from '../ModelsShowcase';
 
 /**
  * The landing modelling section is a public product claim - so the render pins the substance:
- * all six models appear, the CTA routes to the in-app /models catalogue, and the shadow-live +
+ * all six models appear, the CTA routes to the in-app /models catalogue, and the not-switched-on +
  * research-not-advice framing is visible (the landing must never promise more than the app states).
  */
 
@@ -40,9 +40,9 @@ describe('ModelsShowcase', () => {
     expect(cta.getAttribute('href')).toBe('/models');
   });
 
-  it('keeps the beta and research-not-advice framing visible', () => {
+  it('keeps the not-switched-on and research-not-advice framing visible', () => {
     render(<ModelsShowcase />);
-    expect(screen.getByText(/in beta/i)).toBeTruthy();
+    expect(screen.getByText(/not switched on/i)).toBeTruthy();
     expect(screen.getByText(/research, not advice/i)).toBeTruthy();
   });
 

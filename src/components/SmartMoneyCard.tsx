@@ -103,7 +103,9 @@ export function SmartMoneyCard({ items = SMART_MONEY, live = false }: { items?: 
             >
               Open {selected.ticker} <ArrowUpRight size={12} />
             </Link>
-            <p className="text-[10px] leading-4 text-ink-dim">Sample shape. Live backing data wires in via Finnhub news + AI extraction. Research only, not financial advice.</p>
+            <p className="text-[10px] leading-4 text-ink-dim">
+              {live ? '' : 'Sample shape. Live backing data wires in via Finnhub news + AI extraction. '}Research only, not financial advice.
+            </p>
           </>
         )}
       </DetailDrawer>
