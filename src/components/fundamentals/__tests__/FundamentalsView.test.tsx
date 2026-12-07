@@ -53,7 +53,7 @@ describe('FundamentalsView', () => {
 
   it('calls synced figures live and drops the sample note', () => {
     render(<FundamentalsView reports={reports} source="live" updatedAt={new Date().toISOString()} />);
-    expect(screen.getByText(/nightly fundamentals sync/)).toBeTruthy();
+    expect(screen.getByText(/company financials as last synced/)).toBeTruthy();
     expect(screen.queryByRole('note')).toBeNull();
   });
 
@@ -78,7 +78,7 @@ describe('/fundamentals page', () => {
   it('draws no table when nothing has synced yet', async () => {
     getFundamentalsLive.mockResolvedValue({ reports: [] });
     render(await FundamentalsPage());
-    expect(screen.getByText(/yet/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'No company fundamentals yet' })).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
   });
