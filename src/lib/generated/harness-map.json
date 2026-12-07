@@ -381,7 +381,10 @@
         "src/lib/market/",
         "src/lib/generated/",
         "src/lib/symbols.ts",
+        "src/lib/fx.ts",
+        "src/lib/retired-symbols.ts",
         "src/lib/portfolio-totals.ts",
+        "src/lib/portfolio-import/",
         "src/lib/ipos-demo-rows.ts",
         "src/lib/use-solo-quotes.ts"
       ],

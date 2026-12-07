@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.158.0',
+    date: '2026-12-07',
+    title: 'Groundwork for importing your holdings from a broker file',
+    highlights: [
+      'Lyra can now read CommSec, Stake and Interactive Brokers trade files and save the rows you confirm. The upload screen is still to come.',
+      'A name already in your book is not added twice, and one the file cannot fully account for is left out and explained.',
+    ],
+  },
+  {
     version: '0.149.13',
     date: '2026-12-07',
     title: 'Plan sizes in your currency, no advice to rebalance, no prices for retired tickers',
