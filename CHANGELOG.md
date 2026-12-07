@@ -6,6 +6,52 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.159.2] - 2026-12-07
+
+A weekly report on how messages are doing.
+
+### Changed
+
+- Lyra counts when a trade is logged within a day of a message, by kind of message only, never by person.
+- On Friday evening the circle owners get a report of stops, ratings and replies for each kind of message, naming the one doing worst.
+
+## [0.159.1] - 2026-12-07
+
+Every writer sits the same message exam.
+
+### Changed
+
+- Any model Lyra scores now writes the same example messages and is marked beside the message code writes by itself. A model is offered for a message only after passing every example three times.
+
+## [0.159.0] - 2026-12-07
+
+Lyra counts what it sends, and its messaging exam covers every kind of message.
+
+### Changed
+
+- Sends, failures, ratings, pauses and stops are now counted by day, kind of message and channel, with no name or address.
+- The messaging exam names the kind of message in every case and adds quiet days, old figures, crossed levels, goals and questions.
+- An answer that tells the reader what to do with their money fails the exam.
+
+## [0.158.0] - 2026-12-07
+
+A command menu in Telegram, and the same buttons under every circle read.
+
+### Changed
+
+- Telegram now shows a command menu beside the text box. Owner tools appear only for owners.
+- Circle reads carry Why?, Mute a name, Less like this and Open in Lyra, beside the thumbs-up.
+- A muted name stays in your holdings and is left out of your reads until you add it again.
+
+## [0.157.0] - 2026-12-07
+
+Tick the company sizes you care about when you set up.
+
+### Changed
+
+- Account setup now asks which company sizes you want to hear about, from penny stocks to ultra large. Optional, and Lyra says plainly that it is in pilot.
+- The choice is kept on your device, and with your account once that is switched on. Updates are not sorted by size yet.
+
 ## [0.156.0] - 2026-12-07
 
 Set up what you follow inside Telegram, and ask Lyra to cover more.
@@ -2330,7 +2376,12 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.156.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.2...HEAD
+[0.159.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.1...v0.159.2
+[0.159.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.0...v0.159.1
+[0.159.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.158.0...v0.159.0
+[0.158.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.157.0...v0.158.0
+[0.157.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.156.0...v0.157.0
 [0.156.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.155.0...v0.156.0
 [0.155.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.154.1...v0.155.0
 [0.154.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.154.0...v0.154.1
