@@ -10,6 +10,7 @@
  */
 import { briefingFromRow, type Briefing, type BriefingRunRow } from '@/lib/briefing';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { loadRecentBriefings, updatesAvailable } from '@/lib/updates/store';
 
 export interface BriefingDataset {
   briefings: Briefing[];
@@ -17,8 +18,31 @@ export interface BriefingDataset {
   source: 'live' | 'none';
 }
 
+/**
+ * Both briefings Lyra publishes, newest first and one per date: the paid briefing's rows from the
+ * database when it is configured, and the free briefing from the updates store (Redis - the one
+ * that needs no database). A date with both keeps the paid one (it researched the web).
+ */
 export async function getBriefings(limit = 7): Promise<BriefingDataset> {
-  const none: BriefingDataset = { briefings: [], source: 'none' };
+  const [paid, free] = await Promise.all([paidBriefings(limit), freeBriefings(limit)]);
+  const seen = new Set(paid.map((briefing) => briefing.date));
+  const briefings = [...paid, ...free.filter((briefing) => !seen.has(briefing.date))].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, limit);
+  return { briefings, source: briefings.length > 0 ? 'live' : 'none' };
+}
+
+/** The free briefing's evenings from the updates store; an unconfigured or unreachable store is simply none. */
+async function freeBriefings(limit: number): Promise<Briefing[]> {
+  if (!updatesAvailable()) return [];
+  try {
+    const stored = await loadRecentBriefings(limit);
+    return stored.map((entry) => briefingFromRow({ payload: entry.payload, finished_at: entry.publishedAt })).filter((briefing): briefing is Briefing => briefing !== null);
+  } catch {
+    return [];
+  }
+}
+
+async function paidBriefings(limit: number): Promise<Briefing[]> {
+  const none: Briefing[] = [];
   try {
     const supabase = await createSupabaseServerClient();
     if (!supabase) return none;
@@ -40,7 +64,7 @@ export async function getBriefings(limit = 7): Promise<BriefingDataset> {
       briefings.push(briefing);
       if (briefings.length >= limit) break;
     }
-    return { briefings, source: briefings.length > 0 ? 'live' : 'none' };
+    return briefings;
   } catch {
     return none;
   }

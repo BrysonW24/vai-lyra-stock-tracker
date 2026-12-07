@@ -1,0 +1,377 @@
+{
+  "description": "The same checked briefing cut for one reader, as workers/stock_scanner/briefing_subscribers.personalise cuts every subscriber's Telegram and email copy and src/lib/updates/personalise.ts cuts the in-app copy. Generated from the Python function; tests/test_personalise_vector.py and src/lib/updates/__tests__/personalise.test.ts both recompute every case from `items` and `reader` and must reproduce `expected` exactly.",
+  "items": [
+    {
+      "headline": "Nvidia data centre",
+      "lead": "",
+      "theme": "agi-infrastructure",
+      "desk": "news",
+      "listed": true,
+      "exchange": "NASDAQ",
+      "ticker": "NVDA",
+      "what_happened": "Nvidia data centre happened.",
+      "why_it_matters": "It matters for the group.",
+      "risks": "Timing was not given.",
+      "not_disclosed": "",
+      "sources": [
+        {
+          "label": "Example Wire",
+          "url": "https://news.example/nvidia-data-centre"
+        }
+      ],
+      "lyra_symbols": [
+        "NVDA"
+      ],
+      "catch_up": false
+    },
+    {
+      "headline": "AMD wins a chip order",
+      "lead": "",
+      "theme": "semiconductors",
+      "desk": "news",
+      "listed": true,
+      "exchange": "NASDAQ",
+      "ticker": "AMD",
+      "what_happened": "AMD wins a chip order happened.",
+      "why_it_matters": "It matters for the group.",
+      "risks": "Timing was not given.",
+      "not_disclosed": "",
+      "sources": [
+        {
+          "label": "Example Wire",
+          "url": "https://news.example/amd-wins-a-chip-order"
+        }
+      ],
+      "lyra_symbols": [
+        "AMD"
+      ],
+      "catch_up": false
+    },
+    {
+      "headline": "Cerebras files to list",
+      "lead": "",
+      "theme": "semiconductors",
+      "desk": "ipo",
+      "listed": false,
+      "exchange": "",
+      "ticker": "",
+      "what_happened": "Cerebras files to list happened.",
+      "why_it_matters": "It matters for the group.",
+      "risks": "Timing was not given.",
+      "not_disclosed": "",
+      "sources": [
+        {
+          "label": "Example Wire",
+          "url": "https://news.example/cerebras-files-to-list"
+        }
+      ],
+      "lyra_symbols": [],
+      "catch_up": false
+    },
+    {
+      "headline": "Grid operator buys transformers",
+      "lead": "",
+      "theme": "power-grid",
+      "desk": "news",
+      "listed": false,
+      "exchange": "",
+      "ticker": "",
+      "what_happened": "Grid operator buys transformers happened.",
+      "why_it_matters": "It matters for the group.",
+      "risks": "Timing was not given.",
+      "not_disclosed": "",
+      "sources": [
+        {
+          "label": "Example Wire",
+          "url": "https://news.example/grid-operator-buys-transformers"
+        }
+      ],
+      "lyra_symbols": [],
+      "catch_up": false
+    },
+    {
+      "headline": "Startup raises for drones",
+      "lead": "",
+      "theme": "defence-drones",
+      "desk": "venture",
+      "listed": false,
+      "exchange": "",
+      "ticker": "",
+      "what_happened": "Startup raises for drones happened.",
+      "why_it_matters": "It matters for the group.",
+      "risks": "Timing was not given.",
+      "not_disclosed": "",
+      "sources": [
+        {
+          "label": "Example Wire",
+          "url": "https://news.example/startup-raises-for-drones"
+        }
+      ],
+      "lyra_symbols": [
+        "ONDS"
+      ],
+      "catch_up": false
+    }
+  ],
+  "cases": [
+    {
+      "name": "one holding is touched",
+      "reader": {
+        "holdings": [
+          "NVDA"
+        ],
+        "topics": []
+      },
+      "expected": {
+        "holdings_items": [
+          "Nvidia data centre"
+        ],
+        "topic_items": [
+          "AMD wins a chip order",
+          "Cerebras files to list",
+          "Grid operator buys transformers",
+          "Startup raises for drones"
+        ],
+        "matched": [
+          "NVDA"
+        ],
+        "note": "1 item touches your holdings (NVDA).",
+        "themes_first": [],
+        "desks": [
+          "ipo",
+          "venture",
+          "government",
+          "small_cap"
+        ]
+      }
+    },
+    {
+      "name": "two holdings are touched",
+      "reader": {
+        "holdings": [
+          "AMD",
+          "NVDA",
+          "TSLA"
+        ],
+        "topics": []
+      },
+      "expected": {
+        "holdings_items": [
+          "Nvidia data centre",
+          "AMD wins a chip order"
+        ],
+        "topic_items": [
+          "Cerebras files to list",
+          "Grid operator buys transformers",
+          "Startup raises for drones"
+        ],
+        "matched": [
+          "AMD",
+          "NVDA"
+        ],
+        "note": "2 items touch your holdings (AMD, NVDA).",
+        "themes_first": [],
+        "desks": [
+          "ipo",
+          "venture",
+          "government",
+          "small_cap"
+        ]
+      }
+    },
+    {
+      "name": "a symbol named only by the item, not its ticker",
+      "reader": {
+        "holdings": [
+          "ONDS"
+        ],
+        "topics": []
+      },
+      "expected": {
+        "holdings_items": [
+          "Startup raises for drones"
+        ],
+        "topic_items": [
+          "Nvidia data centre",
+          "AMD wins a chip order",
+          "Cerebras files to list",
+          "Grid operator buys transformers"
+        ],
+        "matched": [
+          "ONDS"
+        ],
+        "note": "1 item touches your holdings (ONDS).",
+        "themes_first": [],
+        "desks": [
+          "ipo",
+          "venture",
+          "government",
+          "small_cap"
+        ]
+      }
+    },
+    {
+      "name": "no holding is touched",
+      "reader": {
+        "holdings": [
+          "TSLA"
+        ],
+        "topics": []
+      },
+      "expected": {
+        "holdings_items": [],
+        "topic_items": [
+          "Nvidia data centre",
+          "AMD wins a chip order",
+          "Cerebras files to list",
+          "Grid operator buys transformers",
+          "Startup raises for drones"
+        ],
+        "matched": [],
+        "note": "Nothing tonight touches your holdings (TSLA).",
+        "themes_first": [],
+        "desks": [
+          "ipo",
+          "venture",
+          "government",
+          "small_cap"
+        ]
+      }
+    },
+    {
+      "name": "holdings only, the rest left out",
+      "reader": {
+        "holdings": [
+          "NVDA"
+        ],
+        "topics": [
+          "holdings"
+        ]
+      },
+      "expected": {
+        "holdings_items": [
+          "Nvidia data centre"
+        ],
+        "topic_items": [],
+        "matched": [
+          "NVDA"
+        ],
+        "note": "1 item touches your holdings (NVDA); 4 other items left out as you asked.",
+        "themes_first": [],
+        "desks": []
+      }
+    },
+    {
+      "name": "holdings only with no book is not holdings only",
+      "reader": {
+        "holdings": [],
+        "topics": [
+          "holdings"
+        ]
+      },
+      "expected": {
+        "holdings_items": [],
+        "topic_items": [
+          "Nvidia data centre",
+          "AMD wins a chip order",
+          "Cerebras files to list",
+          "Grid operator buys transformers",
+          "Startup raises for drones"
+        ],
+        "matched": [],
+        "note": "Tonight's items, checked against their original sources.",
+        "themes_first": [],
+        "desks": [
+          "ipo",
+          "venture",
+          "government",
+          "small_cap"
+        ]
+      }
+    },
+    {
+      "name": "themes and a desk the reader chose",
+      "reader": {
+        "holdings": [],
+        "topics": [
+          "semiconductors",
+          "ipo"
+        ]
+      },
+      "expected": {
+        "holdings_items": [],
+        "topic_items": [
+          "Nvidia data centre",
+          "AMD wins a chip order",
+          "Cerebras files to list",
+          "Grid operator buys transformers",
+          "Startup raises for drones"
+        ],
+        "matched": [],
+        "note": "2 in your topics (Semiconductors, IPOs and filings).",
+        "themes_first": [
+          "semiconductors"
+        ],
+        "desks": [
+          "ipo"
+        ]
+      }
+    },
+    {
+      "name": "chosen topics with nothing tonight",
+      "reader": {
+        "holdings": [
+          "MSFT"
+        ],
+        "topics": [
+          "quantum-computing",
+          "government"
+        ]
+      },
+      "expected": {
+        "holdings_items": [],
+        "topic_items": [
+          "Nvidia data centre",
+          "AMD wins a chip order",
+          "Cerebras files to list",
+          "Grid operator buys transformers",
+          "Startup raises for drones"
+        ],
+        "matched": [],
+        "note": "Nothing tonight touches your holdings (MSFT); nothing in your topics (Quantum computing, Government money) tonight; the rest follows.",
+        "themes_first": [
+          "quantum-computing"
+        ],
+        "desks": [
+          "government"
+        ]
+      }
+    },
+    {
+      "name": "no book and no topics",
+      "reader": {
+        "holdings": [],
+        "topics": []
+      },
+      "expected": {
+        "holdings_items": [],
+        "topic_items": [
+          "Nvidia data centre",
+          "AMD wins a chip order",
+          "Cerebras files to list",
+          "Grid operator buys transformers",
+          "Startup raises for drones"
+        ],
+        "matched": [],
+        "note": "Tonight's items, checked against their original sources.",
+        "themes_first": [],
+        "desks": [
+          "ipo",
+          "venture",
+          "government",
+          "small_cap"
+        ]
+      }
+    }
+  ]
+}
