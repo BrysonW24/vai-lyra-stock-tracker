@@ -23,11 +23,16 @@ some of their data behind, and there is no record of what each person was sent.
 No signed-in session can write any new table. For preferences, a trigger derives the person from the
 account, so nobody can file their row under someone else.
 
-Drafts, in `2026-12-07-person-record/`: `064_people_and_identities.sql`,
+The first two tables are built (migration 069). Drafts still to build, in `2026-12-07-person-record/`:
 `065_person_preferences_and_circle.sql` (needs 062, still on its own pull request),
 `066_message_log.sql`, `rollback.sql`. They move to `supabase/migrations/` when approved.
 
 ## Linking people (row 101)
+
+Built as `supabase/migrations/069_people_and_identities.sql`, which replaces draft 064. Apply it in
+the Supabase SQL editor; it is safe to run twice. Two things changed from the draft: a Telegram
+channel marked verified is not proof (a signed-in person can verify any chat that accepts a message),
+so only chats paired by code are linked; and a subscriber's account is not used to join their address.
 
 Two records are joined only by proof: a signed-in session, a Telegram pairing code, or a confirmed
 email address. A matching name or a typed address never joins anyone. Circle members with no account
@@ -37,9 +42,9 @@ get their own person; their holdings become names they watch, not an account's p
 
 | Who | Where it happens |
 |---|---|
-| Every account | migration 064 |
-| Confirmed sign-in emails, verified Telegram channels | migration 064 |
-| Active briefing subscribers (a proven chat joins its account) | migration 064 |
+| Every account | migration 069 |
+| Confirmed sign-in emails, chats paired by code | migration 069 |
+| Active briefing subscribers (joined by their own chat or address) | migration 069 |
 | Preferences from 062 | migration 065 |
 | Circle members (in Redis, so SQL cannot see them) | a script, run once, safe to repeat |
 
@@ -103,5 +108,5 @@ volumes, the backfill script (not written) and any app code.
 
 ## Build order after approval
 
-Apply 064-066, then the shared personal-data list and delete path, then the circle dual write and
+Apply 069, then 065-066, then the shared personal-data list and delete path, then the circle dual write and
 backfill, then message logging. Circle code belongs to the messaging lane.

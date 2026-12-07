@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.190.0',
+    date: '2026-12-07',
+    title: 'Groundwork: one record for each person',
+    highlights: [
+      'Lyra can now tell that an account, a Telegram chat and an email address belong to one person, but only when each is proven. Nothing sends differently yet.',
+    ],
+  },
+  {
     version: '0.160.9',
     date: '2026-12-07',
     title: 'Readable chart labels and a taller switch on phones',

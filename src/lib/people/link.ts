@@ -1,0 +1,42 @@
+import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+
+/**
+ * Joining one person's records (board row 101, migration 069). Call these only with proof: a chat id
+ * the bot received itself, a pairing code, a confirmed sign-in address. A typed value is not proof.
+ *
+ * Neither ever throws or blocks a reply for long: with no database, or the migration not applied,
+ * nothing happens.
+ */
+type Rpc = { rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ error: { code?: string } | null }> };
+
+const TIMEOUT_MS = 3000;
+// PostgREST and Postgres for "no such function": the migration has not been applied.
+const NOT_APPLIED = new Set(['PGRST202', '42883']);
+
+async function call(fn: string, args: Record<string, unknown>, client: Rpc | null): Promise<void> {
+  if (!client) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const { error } = await Promise.race([
+      Promise.resolve(client.rpc(fn, args)),
+      new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), TIMEOUT_MS); }),
+    ]);
+    if (error && !NOT_APPLIED.has(error.code ?? '')) console.warn(JSON.stringify({ at: 'people', fn, code: error.code ?? 'error' }));
+  } catch {
+    console.warn(JSON.stringify({ at: 'people', fn, code: 'unreachable' }));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const admin = () => createSupabaseAdminClient() as unknown as Rpc | null;
+
+/** `userId` only when the same act proves both the account and this identity. */
+export async function linkIdentity(kind: 'telegram' | 'email', value: string, userId: string | null = null, client: Rpc | null = admin()): Promise<void> {
+  await call('link_identity', { p_kind: kind, p_value: kind === 'email' ? value.toLowerCase() : value, p_user: userId }, client);
+}
+
+/** /leave and /kick: drops the chat's person when nothing else is attached to them. */
+export async function forgetChatPerson(chatId: string, client: Rpc | null = admin()): Promise<void> {
+  await call('forget_chat_person', { p_chat: chatId }, client);
+}

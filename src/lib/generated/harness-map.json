@@ -393,6 +393,7 @@
       "section": "Supabase access layers",
       "paths": [
         "src/lib/supabase/",
+        "src/lib/people/",
         "src/lib/cache.ts",
         "src/lib/data.ts",
         "src/lib/dashboard-columns.json",
