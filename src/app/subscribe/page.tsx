@@ -4,11 +4,12 @@ import { Check, ShieldCheck, X } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { SubscribeForm } from '@/components/subscribe/SubscribeForm';
 import { BRAND_NAME } from '@/lib/brand';
+import { BRIEFING_NOT_YET, briefingIsOn } from '@/lib/briefing-schedule';
 import { subscribeAvailability } from '@/lib/subscribe-server';
 
 export const metadata: Metadata = {
   title: { absolute: `${BRAND_NAME} - the evening AI briefing, no account needed` },
-  description: 'What moved in AI for investors, checked against the original sources, on Telegram or by email around 8pm Sydney.',
+  description: 'What moved in AI for investors, checked against the original sources, on Telegram or by email.',
 };
 
 export const dynamic = 'force-dynamic';
@@ -25,9 +26,10 @@ interface SubscribePageProps {
 export default async function SubscribePage({ searchParams }: SubscribePageProps) {
   const { confirmed, unsubscribed } = await searchParams;
   const availability = subscribeAvailability();
+  const live = briefingIsOn();
   const banner =
     confirmed === '1'
-      ? { ok: true, text: 'Confirmed - the briefing starts on the next weekday evening. Every email carries an unsubscribe link.' }
+      ? { ok: true, text: live ? 'Confirmed - the briefing starts on the next weekday evening. Every email carries an unsubscribe link.' : `Confirmed. ${BRIEFING_NOT_YET} Every email carries an unsubscribe link.` }
       : confirmed === '0'
         ? { ok: false, text: 'That confirmation link did not work - it may have expired or already been used. Subscribe again below.' }
         : unsubscribed === '1'
@@ -60,12 +62,14 @@ export default async function SubscribePage({ searchParams }: SubscribePageProps
           <h1 className="text-4xl font-semibold leading-[1.08] tracking-tight md:text-5xl">
             What moved in AI,
             <br />
-            <span className="bg-gradient-to-r from-[#1E63FF] to-[#5BC8FF] bg-clip-text text-transparent">in your pocket by 8pm.</span>
+            <span className="bg-gradient-to-r from-[#1E63FF] to-[#5BC8FF] bg-clip-text text-transparent">{live ? 'in your pocket by 8pm.' : 'in your pocket when it starts.'}</span>
           </h1>
           <p className="mt-4 max-w-lg text-base leading-relaxed text-[#5A6B82]">
-            Model releases, AI deals and listings, chips and data centres, the private companies worth knowing - researched from the web each evening and{' '}
+            Model releases, AI deals and listings, chips and data centres, the private companies worth knowing - {live ? 'researched from the web each evening and' : 'to be researched from the web each evening and'}{' '}
             <span className="font-medium text-[#1E63FF]">checked against the original sources</span> before it reaches you. Your holdings first. No account, no app to learn.
           </p>
+
+          {!live && <p className="mt-4 max-w-lg text-sm font-medium text-[#0E1E3A]">{BRIEFING_NOT_YET}</p>}
 
           {banner && (
             <p
@@ -81,7 +85,7 @@ export default async function SubscribePage({ searchParams }: SubscribePageProps
 
           <div className="relative mt-8 overflow-hidden rounded-2xl border border-white/70 bg-white/60 p-5 shadow-[0_24px_70px_-30px_rgba(14,30,58,0.35)] backdrop-blur-xl md:p-7">
             <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent" />
-            <SubscribeForm telegram={availability.telegram} email={availability.email} />
+            <SubscribeForm telegram={availability.telegram} email={availability.email} live={live} />
           </div>
 
           <div className="mt-8 grid gap-3 text-sm text-[#5A6B82] md:grid-cols-3">
