@@ -25,6 +25,7 @@ export default async function CalendarPage() {
           signals={data.signals}
           events={calendar.events}
           source={calendar.source}
+          updatedAt={calendar.updatedAt}
           todayIso={now.toISOString().slice(0, 10)}
         />
       )}

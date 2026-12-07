@@ -19,8 +19,8 @@ export function SettingsTabs() {
   return (
     <nav className="grid grid-cols-2 gap-1 rounded-cell border border-line bg-chrome p-1 sm:grid-cols-4">
       {TABS.map(({ href, label, icon: Icon }) => {
-        // The schedule screen is part of Notifications.
-        const active = pathname === href || (href === '/account/notifications' && pathname === '/account/schedule');
+        // One screen, one current mark: a screen with its own link below lights that link only.
+        const active = pathname === href;
         return (
           <Link
             key={href}

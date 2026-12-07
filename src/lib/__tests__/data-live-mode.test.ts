@@ -118,6 +118,30 @@ describe('getDashboardData in live mode', () => {
     expect(holding.currency).toBe('AUD');
   });
 
+  const scoredOverlay = (candle_time: string) => ({
+    symbol: 'CBA.AX',
+    candle_time,
+    current_price: 130,
+    signal_score: 72,
+    signal_status: 'watchlist_setup',
+    action_state: 'watch',
+    explanation: { readings: { rsi_14: 44, macd_state: 'improving', score_delta: 5 } },
+  });
+
+  it('shows the score the worker kept for a name added by hand', async () => {
+    tables.portfolio_positions = { data: [position], error: null };
+    tables.portfolio_signal_overlay = { data: [scoredOverlay(new Date().toISOString())], error: null };
+    const [holding] = (await getDashboardData()).portfolio;
+    expect(holding).toMatchObject({ scanned: true, currentPrice: 130, signalScore: 72, scoreDelta: 5, rsi: 44, macdState: 'improving' });
+  });
+
+  it('goes back to price only when that score is old', async () => {
+    tables.portfolio_positions = { data: [position], error: null };
+    tables.portfolio_signal_overlay = { data: [scoredOverlay('2020-01-02T00:00:00Z')], error: null };
+    const [holding] = (await getDashboardData()).portfolio;
+    expect(holding).toMatchObject({ scanned: false, signalScore: 0 });
+  });
+
   it('prices an unscanned watchlist name and measures distance to its target', async () => {
     tables.watchlist_items = {
       data: [{ id: 'w1', symbol: 'CBA.AX', target_price: 100, target_signal_score: null, notes: null, is_active: true }],

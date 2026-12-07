@@ -1,0 +1,9 @@
+import { describe, expect, it } from 'vitest';
+import { readNamesReply } from '../commands';
+
+describe('a name Lyra scans is a name it knows at sign-up', () => {
+  it('saves scanned names and still asks about the ones that are everyday words', () => {
+    expect(readNamesReply('tsla META googl')).toEqual({ kind: 'names', symbols: ['TSLA', 'META', 'GOOGL'] });
+    for (const word of ['on', 'app', 'arm', 'shop', 'team']) expect(readNamesReply(word)?.kind).toBe('unknown');
+  });
+});

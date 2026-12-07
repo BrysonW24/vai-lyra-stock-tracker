@@ -187,6 +187,8 @@ class WatchlistItem:
     notes: str | None = None
     # Multi-user: which user owns this watchlist item. None in single-operator mode.
     user_id: str | None = None
+    # When target_price was set (migration 086); None before it is applied or for older levels.
+    target_price_set_at: str | None = None
 
 
 @dataclass(frozen=True)

@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { TickerLogo } from '@/components/TickerLogo';
 import { formatSignedPercent } from '@/lib/format';
-import { qualityScore } from '@/lib/fundamentals';
+import { QUALITY_MAX, qualityScore } from '@/lib/fundamentals';
 import type { FundamentalsRow } from '@/lib/sec/read';
 import { pageTitleClass, panelClass, panelSoftClass } from '@/lib/ui';
 
@@ -86,7 +86,7 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
           {oldestRead ? `. Read from SEC ${date(oldestRead.slice(0, 10))} (UTC) or later` : ''}. Every row names its fiscal year and filing date.
         </p>
         <p className="text-[11px] leading-relaxed text-ink-3">
-          Quality is Lyra&apos;s 0-100 blend: revenue growth 40% (counted up to 50%), gross margin 30%, free cash flow margin 30%. Filings carry no share price,
+          Quality is Lyra&apos;s blend, from 0 to {QUALITY_MAX}: revenue growth 40% (counted up to 50%), gross margin 30%, free cash flow margin 30%. Filings carry no share price,
           so no market value or price ratios are shown.
         </p>
       </div>
