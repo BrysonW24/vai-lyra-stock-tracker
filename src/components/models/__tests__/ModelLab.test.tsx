@@ -9,7 +9,7 @@ import type { EmergingWinnerQueue } from '@/lib/emerging-winner/types';
  * The Model Lab is the product experience over the honest engine. Pinned: the four runnable models
  * appear with true availability, a Planned outcome can never arm a run, pressing Run transitions
  * into the honest execution view (which states plainly the classifier is trained on real historical
- * outcomes over a survivor-biased corpus and stays shadow-live), and the technical catalogue is
+ * outcomes over a survivor-biased corpus and is not switched on), and the technical catalogue is
  * reachable behind Models & methods rather than being the front door.
  */
 
@@ -72,7 +72,7 @@ describe('ModelLab', () => {
     for (const name of ['Oversold Recovery', 'Emerging Winner', 'Historical Analogue', 'Risk Gate Review']) {
       expect(screen.getAllByText(name).length).toBeGreaterThan(0);
     }
-    expect(screen.getAllByText('Beta').length).toBeGreaterThanOrEqual(3);
+    expect(screen.getAllByText('Not switched on').length).toBeGreaterThanOrEqual(3);
     expect(screen.getAllByText('Live').length).toBeGreaterThanOrEqual(1);
   });
 
@@ -95,7 +95,7 @@ describe('ModelLab', () => {
     expect(
       screen.getByText(/real-v1, trained on real historical outcomes over a survivor-biased backtest corpus/i),
     ).toBeTruthy();
-    expect(screen.getByText(/shadow-live, research only/i)).toBeTruthy();
+    expect(screen.getByText(/not switched on\. The classifier/i)).toBeTruthy();
   });
 
   it('keeps the technical catalogue behind Models & methods', () => {
