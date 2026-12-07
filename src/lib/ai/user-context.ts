@@ -150,8 +150,13 @@ const LEARNING_STYLE_INSTRUCTION: Record<string, string> = {
   just_signal: 'Keep it brief - lead with the signal or answer and skip the teaching unless they ask.',
 };
 
-export function buildConstraintsBlock(c: UserConstraints): string {
+/** `cardStatesGoal`: the context card gives the goal and the progress to it, so no second gap is stated here. */
+export function buildConstraintsBlock(c: UserConstraints, cardStatesGoal = false): string {
   const lines: string[] = [];
+  // Every amount here is the reader's own money, so it carries their currency. A value that is not a
+  // currency code would throw in the formatter, so it falls back to US dollars like a missing one.
+  const code = (c.baseCurrency ?? '').trim().toUpperCase();
+  const money = (value: number) => formatCurrency(value, /^[A-Z]{3}$/.test(code) ? code : 'USD');
   const cash = typeof c.cashAvailable === 'number' && c.cashAvailable > 0 ? c.cashAvailable : null;
 
   // A user who answered "never traded before" is a brand-new beginner. Treat experience as
@@ -161,18 +166,18 @@ export function buildConstraintsBlock(c: UserConstraints): string {
   const effectiveExperience = isBrandNew ? 'beginner' : c.experienceLevel;
   const effectiveRisk = isBrandNew ? 'conservative' : c.riskComfort;
 
-  if (cash !== null) lines.push(`- Cash available to deploy: ${formatCurrency(cash)}`);
+  if (cash !== null) lines.push(`- Cash available to deploy: ${money(cash)}`);
   if (typeof c.maxPositionSizePct === 'number' && c.maxPositionSizePct > 0) {
-    const ceiling = cash !== null ? ` (= ${formatCurrency(cash * (c.maxPositionSizePct / 100))} max per position)` : '';
+    const ceiling = cash !== null ? ` (= ${money(cash * (c.maxPositionSizePct / 100))} max per position)` : '';
     lines.push(`- Max position size: ${c.maxPositionSizePct}% of cash${ceiling}`);
   }
-  if (typeof c.defaultTradeAmount === 'number' && c.defaultTradeAmount > 0) lines.push(`- Typical trade size: ${formatCurrency(c.defaultTradeAmount)}`);
-  if (typeof c.monthlyContribution === 'number' && c.monthlyContribution > 0) lines.push(`- Monthly top-up: ${formatCurrency(c.monthlyContribution)}`);
+  if (typeof c.defaultTradeAmount === 'number' && c.defaultTradeAmount > 0) lines.push(`- Typical trade size: ${money(c.defaultTradeAmount)}`);
+  if (typeof c.monthlyContribution === 'number' && c.monthlyContribution > 0) lines.push(`- Monthly top-up: ${money(c.monthlyContribution)}`);
   // The user's own stated money goal - so the copilot can frame ideas as steps toward THEIR number,
   // not a generic milestone ladder.
-  if (typeof c.goalTargetAmount === 'number' && c.goalTargetAmount > 0) {
-    const gap = cash !== null && c.goalTargetAmount > cash ? ` (${formatCurrency(c.goalTargetAmount - cash)} to go from cash on hand)` : '';
-    lines.push(`- Money goal: ${formatCurrency(c.goalTargetAmount)} account value${gap} - relate progress to this target`);
+  if (!cardStatesGoal && typeof c.goalTargetAmount === 'number' && c.goalTargetAmount > 0) {
+    const gap = cash !== null && c.goalTargetAmount > cash ? ` (${money(c.goalTargetAmount - cash)} to go from cash on hand)` : '';
+    lines.push(`- Money goal: ${money(c.goalTargetAmount)} account value${gap} - relate progress to this target`);
   }
   if (effectiveRisk) lines.push(`- Risk comfort: ${effectiveRisk}`);
   if (c.primaryGoal) lines.push(`- Primary goal: ${c.primaryGoal.replace(/_/g, ' ')}`);

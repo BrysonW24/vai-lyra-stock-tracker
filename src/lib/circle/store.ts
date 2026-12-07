@@ -89,6 +89,8 @@ export interface CircleMember {
   paused: boolean;
   /** Set when the pause was Lyra's, because Telegram said the chat had blocked the bot - so they are told once when they are back. */
   pausedBy?: 'blocked' | null;
+  /** Set from joining until they tap Looks right: while `awaitingNames`, a bare list of tickers is their names. */
+  setup?: { awaitingNames: boolean; at: string } | null;
 }
 
 export interface Turn {
@@ -153,6 +155,7 @@ function normaliseMember(raw: CircleMember | null): CircleMember | null {
     reads: { morning: raw.reads?.morning !== false, evening: raw.reads?.evening !== false },
     paused: raw.paused === true,
     pausedBy: raw.pausedBy === 'blocked' ? 'blocked' : null,
+    setup: raw.setup && typeof raw.setup.at === 'string' ? { awaitingNames: raw.setup.awaitingNames === true, at: raw.setup.at } : null,
   };
 }
 
