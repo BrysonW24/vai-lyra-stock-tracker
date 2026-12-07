@@ -5,6 +5,8 @@
 
 // ====== TYPES ======
 
+import type { CapTier } from '@/lib/preferences/profile';
+
 export type SetupPath = 'quick_start' | 'watchlist_first' | 'portfolio_first' | 'full_setup';
 
 export type ExperienceLevel = 'beginner' | 'intermediate' | 'advanced' | 'professional';
@@ -36,11 +38,11 @@ export type BeginnerHorizon = 'few_months' | 'year_or_two' | 'many_years' | 'uns
 export interface OperatorProfile {
   /** Disqualifier: if 'no', the flow skips the portfolio + trade-snapshot steps. */
   tradedBefore?: 'yes' | 'no';
-  experienceLevel: ExperienceLevel;
-  investingStyle: InvestingStyle;
-  primaryGoal: PrimaryGoal;
-  preferredTimeframe: PreferredTimeframe;
-  riskComfort: RiskComfort;
+  experienceLevel?: ExperienceLevel;
+  investingStyle?: InvestingStyle;
+  primaryGoal?: PrimaryGoal;
+  preferredTimeframe?: PreferredTimeframe;
+  riskComfort?: RiskComfort;
   // Beginner branch answers (only collected when tradedBefore === 'no').
   beginnerMotivation?: BeginnerMotivation;
   beginnerKnowledge?: BeginnerKnowledge;
@@ -131,6 +133,8 @@ export interface OnboardingState {
   path: SetupPath;
   profile?: OperatorProfile;
   marketUniverse?: MarketUniverseSelection;
+  /** Company sizes ticked in the market-universe step. Absent = never touched. */
+  capTiers?: CapTier[];
   strategy?: StrategySelection;
   watchlist: WatchlistItem[];
   portfolio: PortfolioHolding[];
@@ -141,13 +145,8 @@ export interface OnboardingState {
 
 // ====== DEFAULTS & CONSTANTS ======
 
-export const DEFAULT_PROFILE: OperatorProfile = {
-  experienceLevel: 'intermediate',
-  investingStyle: 'mixed',
-  primaryGoal: 'grow_portfolio',
-  preferredTimeframe: 'daily',
-  riskComfort: 'balanced',
-};
+// Nothing is pre-selected: whatever is saved here is treated as the person's own answer.
+export const DEFAULT_PROFILE: OperatorProfile = {};
 
 export const DEFAULT_MARKET_UNIVERSE: MarketUniverseSelection = {
   selectedCategories: [
@@ -456,7 +455,7 @@ export function calculateSetupCompleteness(state: OnboardingState): {
   // optional personalisation items fill the remaining 40%. Avoids a misleading
   // 0% when the core flow is done but no holdings/watchlist were added.
   const core = [
-    Boolean(state.profile?.experienceLevel),
+    Boolean(state.profile?.experienceLevel || state.profile?.tradedBefore === 'no'),
     (state.marketUniverse?.selectedCategories.length ?? 0) > 0 ||
       (state.marketUniverse?.customTickers.length ?? 0) > 0,
     Boolean(state.strategy?.strategyId),

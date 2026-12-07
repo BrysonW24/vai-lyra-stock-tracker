@@ -3,6 +3,7 @@ import { isFounder } from '@/lib/auth/founder';
 import { loadRunHistory, HISTORY_DAYS } from '@/lib/ai/run-history';
 import { aggregateAiRuns } from '@/lib/ai/metrics';
 import { providerBreakerStatus } from '@/lib/ai/gateway';
+import { loadPoolTally } from '@/lib/ai/pool-tally';
 import { RECOVERY_MODEL_META } from '@/lib/ml/recovery-probability';
 
 export const dynamic = 'force-dynamic';
@@ -57,6 +58,7 @@ export default async function AiOpsPage() {
   const history = await loadRunHistory();
   const report = aggregateAiRuns(history.records);
   const span = history.scope === 'database' ? `in the last ${HISTORY_DAYS} days` : 'this process';
+  const pool = await loadPoolTally();
   const breakers = providerBreakerStatus();
   const breakerEntries = Object.entries(breakers);
 
@@ -161,6 +163,36 @@ export default async function AiOpsPage() {
           </section>
         </>
       )}
+
+      <Panel title="Free model pool, last 7 days (UTC)">
+        {pool === null ? (
+          <p className="text-[10px] text-ink-3">The counts could not be read just now.</p>
+        ) : (
+          <>
+            <table className="w-full text-[10px]">
+              <thead>
+                <tr className="text-ink-3">
+                  <th className="text-left font-medium">day</th>
+                  <th className="text-right font-medium">answered</th>
+                  <th className="text-right font-medium">could not</th>
+                  <th className="text-right font-medium">over ceiling</th>
+                </tr>
+              </thead>
+              <tbody className="font-mono tabular-nums text-ink-title">
+                {pool.days.map((d) => (
+                  <tr key={d.date} className="border-t border-line">
+                    <td className="py-0.5 text-left">{d.date}</td>
+                    <td className="text-right">{d.answered}</td>
+                    <td className={`text-right ${d.could_not_answer > 0 ? 'text-negative-soft' : ''}`}>{d.could_not_answer}</td>
+                    <td className={`text-right ${d.over_daily_ceiling > 0 ? 'text-negative-soft' : ''}`}>{d.over_daily_ceiling}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!pool.shared && <p className="mt-1 text-[9px] text-ink-dim">No shared store: these are this server instance&apos;s counts only.</p>}
+          </>
+        )}
+      </Panel>
 
       <section className="grid gap-3 sm:grid-cols-2">
         <Panel title="Circuit breakers">

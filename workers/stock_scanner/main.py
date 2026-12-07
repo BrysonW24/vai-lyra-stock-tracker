@@ -22,6 +22,7 @@ from workers.stock_scanner.portfolio_engine import calculate_portfolio_overlays
 from workers.stock_scanner.scheduler_guard import should_run_now
 from workers.stock_scanner.signal_engine import calculate_signal
 from workers.stock_scanner.supabase_repo import SupabaseRepository
+from workers.stock_scanner.message_ledger import count_send
 from workers.stock_scanner.telegram import build_invalidation_message, build_telegram_message, send_telegram_message
 from workers.stock_scanner.ticker_health import unhealthy_reason
 from workers.stock_scanner.watchlist_engine import calculate_watchlist_overlays
@@ -120,6 +121,7 @@ def _send_and_log_alert(
         return 0
 
     result = send_telegram_message(message, settings, chat_id=chat_id)
+    count_send("alert", "telegram", result.sent_status)
     repository.save_alert(
         signal_id=signal_id,
         symbol=decision_symbol,

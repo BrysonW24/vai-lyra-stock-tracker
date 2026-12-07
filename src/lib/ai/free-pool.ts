@@ -32,6 +32,7 @@
  * retention is switched on for the organisation. The privacy page says so.
  */
 import MODEL_POOL from '@/lib/ai/model-pool.json';
+import { countPool } from '@/lib/ai/pool-tally';
 import { complete, CircuitOpenError, ProviderHttpError, type AiCompleteResult } from '@/lib/ai/gateway';
 import { classifyAiFailure, type AiFailureReason } from '@/lib/ai/failures';
 import { sharedStoreConfigured, upstashCommand } from '@/lib/cache';
@@ -179,7 +180,10 @@ export async function chargeFreeCaps(identity: string, nowMs: number = Date.now(
   const day = await rateLimitShared(identity, { scope: 'ai-free-day', capacity: intEnv('LYRA_FREE_PER_DAY', PER_DAY), windowMs: DAY_MS }, nowMs);
   if (!day.allowed) return { ok: false, reason: 'free_limit', retryAfterSec: day.retryAfterSec };
   const everyone = await rateLimitShared('everyone', { scope: 'ai-free-global-day', capacity: intEnv('LYRA_FREE_GLOBAL_PER_DAY', GLOBAL_PER_DAY), windowMs: DAY_MS }, nowMs);
-  if (!everyone.allowed) return { ok: false, reason: 'free_pool_exhausted', retryAfterSec: everyone.retryAfterSec };
+  if (!everyone.allowed) {
+    await countPool('over_daily_ceiling', nowMs);
+    return { ok: false, reason: 'free_pool_exhausted', retryAfterSec: everyone.retryAfterSec };
+  }
   return { ok: true };
 }
 
@@ -258,7 +262,10 @@ export async function completeFromPool(
         timeoutMs: Math.min(ATTEMPT_TIMEOUT_MS, left),
         lane: 'pool',
       });
-      if (result.text.trim()) return { ok: true, result, tried: [...tried, { target: name, reason: 'ok' }] };
+      if (result.text.trim()) {
+        await countPool('answered', nowMs);
+        return { ok: true, result, tried: [...tried, { target: name, reason: 'ok' }] };
+      }
       tried.push({ target: name, reason: 'empty_response' });
     } catch (error) {
       const reason = error instanceof CircuitOpenError ? 'provider_unavailable' : classifyAiFailure(error);
@@ -271,5 +278,6 @@ export async function completeFromPool(
       }
     }
   }
+  await countPool('could_not_answer', nowMs);
   return { ok: false, reason: 'free_pool_exhausted', tried };
 }

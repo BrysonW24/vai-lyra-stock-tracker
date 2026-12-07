@@ -5,6 +5,7 @@ import { TickerLogo } from '@/components/TickerLogo';
 import { TickerLookupInput, type TickerLookup } from '@/components/onboarding/TickerLookupInput';
 import { displaySymbol } from '@/lib/format';
 import { X } from 'lucide-react';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
 
 interface WatchlistBuilderProps {
   watchlist: WatchlistItem[];
@@ -21,6 +22,8 @@ function formatPrice(price?: number, currency?: string): string {
 }
 
 export function WatchlistBuilder({ watchlist, onChange, onNext, hideContinue }: WatchlistBuilderProps) {
+  // Solo has no backend to send anything from, so it must not offer price alerts.
+  const canNotify = isSupabaseConfigured();
   const add = (r: TickerLookup) => {
     onChange([
       ...watchlist,
@@ -85,31 +88,33 @@ export function WatchlistBuilder({ watchlist, onChange, onNext, hideContinue }: 
                 </div>
 
                 {/* Price-move alert thresholds */}
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  <span className="mr-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-3">Notify</span>
-                  {DEFAULT_WATCHLIST_ALERT_PCTS.map((pct) => {
-                    const active = alerts.includes(pct);
-                    const up = pct >= 0;
-                    return (
-                      <button
-                        key={pct}
-                        type="button"
-                        onClick={() => toggleAlert(pct)}
-                        className={`rounded-cell px-2 py-1 font-mono text-[11px] font-semibold tabular-nums transition ${
-                          active
-                            ? up
-                              ? 'border border-positive/40 bg-positive-tint text-positive'
-                              : 'border border-negative/40 bg-negative/10 text-negative'
-                            : 'border border-line-strong bg-chrome text-ink-3 hover:border-line-hair'
-                        }`}
-                      >
-                        {up ? '+' : ''}{pct}%
-                      </button>
-                    );
-                  })}
-                </div>
+                {canNotify && (
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <span className="mr-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-3">Notify</span>
+                    {DEFAULT_WATCHLIST_ALERT_PCTS.map((pct) => {
+                      const active = alerts.includes(pct);
+                      const up = pct >= 0;
+                      return (
+                        <button
+                          key={pct}
+                          type="button"
+                          onClick={() => toggleAlert(pct)}
+                          className={`rounded-cell px-2 py-1 font-mono text-[11px] font-semibold tabular-nums transition ${
+                            active
+                              ? up
+                                ? 'border border-positive/40 bg-positive-tint text-positive'
+                                : 'border border-negative/40 bg-negative/10 text-negative'
+                              : 'border border-line-strong bg-chrome text-ink-3 hover:border-line-hair'
+                          }`}
+                        >
+                          {up ? '+' : ''}{pct}%
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
 
-                {alerts.length > 0 && item.lastPrice != null && (
+                {canNotify && alerts.length > 0 && item.lastPrice != null && (
                   <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px]">
                     <span className="text-ink-dim">Notify at</span>
                     {alerts.map((pct) => (

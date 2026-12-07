@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "note": "The choices a person can tick, shared by the app and the workers. Cap cut-offs are the ones Lyra already uses (CAP_BANDS in src/lib/models/lab.ts), in US dollars of whole-company value.",
+  "capTiers": [
+    { "id": "micro", "label": "Penny / micro", "plain": "worth under US$300 million", "minUsd": 0, "maxUsd": 300000000 },
+    { "id": "small", "label": "Small", "plain": "worth US$300 million to US$2 billion", "minUsd": 300000000, "maxUsd": 2000000000 },
+    { "id": "mid", "label": "Mid", "plain": "worth US$2 billion to US$10 billion", "minUsd": 2000000000, "maxUsd": 10000000000 },
+    { "id": "large", "label": "Large", "plain": "worth US$10 billion to US$200 billion", "minUsd": 10000000000, "maxUsd": 200000000000 },
+    { "id": "mega", "label": "Ultra large (mega)", "plain": "worth over US$200 billion", "minUsd": 200000000000, "maxUsd": null }
+  ],
+  "subjects": [
+    "agi-infrastructure", "semiconductors", "power-grid", "nuclear-uranium", "fusion-energy", "critical-minerals",
+    "robotics-automation", "quantum-computing", "space-economy", "defence-drones", "cybersecurity",
+    "ipo", "venture", "government", "small_cap", "macro", "crypto"
+  ],
+  "regions": ["us", "australia", "asia", "europe"]
+}

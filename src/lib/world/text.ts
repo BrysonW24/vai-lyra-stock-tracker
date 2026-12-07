@@ -13,7 +13,7 @@
  */
 import { escapeHtml } from '@/lib/notifications/telegram-templates';
 import { THRESHOLDS, type InstrumentMove, type MoveFlag, type RegionMoves, type TechPulse, type WorldSnapshot } from './compute';
-import { REGION_LABEL, type WorldRegion } from './instruments';
+import { instrumentsMentioned, REGION_LABEL, type WorldRegion } from './instruments';
 
 const SIGN = (value: number) => (value > 0 ? '+' : value < 0 ? '-' : '');
 
@@ -176,8 +176,52 @@ export function worldFactsText(snapshot: WorldSnapshot): string {
       lines.push(`- ${move.label}${own ? ` (session ${own})` : ''}: ${move.flags.map((flag) => flagWords(move, flag)).join('; ')}`);
     }
   }
+  if (snapshot.themes?.length) {
+    lines.push('THEMES (companies worldwide, each over its own last 5 sessions):');
+    for (const theme of snapshot.themes) {
+      // The supply-chain layers get one short line; the five headline themes also name both ends.
+      const ends = theme.id.startsWith('ai-')
+        ? ''
+        : `; ${theme.worst.label} ${formatChange(theme.worst.change5d)} to ${theme.best.label} ${formatChange(theme.best.change5d)}${theme.funds.map((fund) => `; ${fund.label} ${formatChange(fund.change5d)}`).join('')}`;
+      lines.push(`- ${theme.label}: average ${formatChange(theme.avg5d)}, ${theme.down5d} of ${theme.count} down${ends}`);
+    }
+  }
   if (snapshot.missing.length) lines.push(`NOT READ THIS TIME: ${snapshot.missing.join(', ')}`);
   return lines.join('\n');
+}
+
+/** Words in a question that ask for a theme's names. */
+const THEME_WORDS: Record<string, RegExp> = {
+  chips: /\b(chips?|chipmakers?|semiconductors?|semis)\b/i,
+  robotics: /\b(robots?|robotics|humanoids?|automation)\b/i,
+  quantum: /\bquantum\b/i,
+  cybersecurity: /\b(cyber|cybersecurity)\b/i,
+  ai: /\b(ai|artificial intelligence)\b/i,
+  'ai-equipment': /\b(chip equipment|lithography)\b/i,
+  'ai-foundry': /\bfoundr(y|ies)\b/i,
+  'ai-memory': /\b(memory|hbm|dram)\b/i,
+  'ai-packaging': /\bpackaging\b/i,
+  'ai-servers-networking': /\b(servers?|networking|optical)\b/i,
+  'ai-power-cooling': /\b(power|cooling|electricity|transformers?)\b/i,
+  'ai-data-centres': /\bdata ?cent(re|er)s?\b/i,
+  'ai-models-software': /\b(ai models?|ai software|frontier labs?|hyperscalers?)\b/i,
+};
+const MAX_THEME_LINES = 24;
+
+/** The figures for the theme-only names a question asks about, by name or by theme - '' when it asks for none. */
+export function themeFactsText(snapshot: WorldSnapshot, question: string): string {
+  const named = new Set(instrumentsMentioned(question).map((instrument) => instrument.symbol));
+  const asked = Object.keys(THEME_WORDS).filter((id) => THEME_WORDS[id]!.test(question));
+  // The narrowest theme asked for wins: "AI memory" means memory, not all of AI.
+  const themes = asked.some((id) => id !== 'ai') ? asked.filter((id) => id !== 'ai') : asked;
+  const extra = snapshot.moves.filter((move) => move.themeOnly);
+  const byName = extra.filter((move) => named.has(move.symbol));
+  const byTheme = extra
+    .filter((move) => !named.has(move.symbol) && themes.some((id) => move.themes?.includes(id)))
+    .sort((a, b) => Math.abs(b.change5d ?? 0) - Math.abs(a.change5d ?? 0));
+  const picked = [...byName, ...byTheme].slice(0, MAX_THEME_LINES);
+  if (!picked.length) return '';
+  return `THEME NAMES THEY ASKED ABOUT (daily closes; each line says its session):\n${picked.map((move) => `- ${moveFact(move, null)} (session ${move.session})`).join('\n')}`;
 }
 
 // --- Telegram ---------------------------------------------------------------------------------

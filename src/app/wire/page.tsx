@@ -1,5 +1,6 @@
 import { AppShell } from '@/components/AppShell';
 import { LiveWire } from '@/components/LiveWire';
+import { DataUnavailable } from '@/components/DataUnavailable';
 import { getDashboardData } from '@/lib/data';
 import { buildLiveWire } from '@/lib/feed';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
@@ -36,6 +37,7 @@ export default async function WirePage() {
   return (
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
+        {intel.source === 'unavailable' && <DataUnavailable what="the news" />}
         <LiveWire items={items} intelligenceIsSample={intel.source === 'sample'} hasLiveSignalChanges={hasLiveSignalChanges} />
       </div>
     </AppShell>

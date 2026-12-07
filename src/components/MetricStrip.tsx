@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { DashboardData } from '@/types/scanner';
 import { RotatingFaces } from '@/components/RotatingFaces';
 import { useAlertPrefs, ALERT_MODES } from '@/lib/alert-prefs';
-import { formatCurrency, formatNumber, formatSignedNumber, formatSignedPercent, relativeTime } from '@/lib/format';
+import { formatCurrency, formatNumber, formatSignedNumber, formatSignedPercent, relativeTime, scanTimeframe } from '@/lib/format';
 
 interface MetricStripProps {
   data: DashboardData;
@@ -88,7 +88,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
     ? `Scan ${runStatus} · ${formatNumber(data.latestRun.tickersScanned, 0)} tickers`
     : scanStale
       ? `Stale · expected hourly`
-      : `${formatNumber(data.latestRun.tickersScanned, 0)} · ${data.latestRun.timeframe.toUpperCase()}`;
+      : `${formatNumber(data.latestRun.tickersScanned, 0)} · ${scanTimeframe(data)}`;
 
   const tiles: { key: string; icon: LucideIcon; faces: Face[] }[] = [
     {
@@ -148,11 +148,20 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
     {
       key: 'scan',
       icon: Activity,
-      faces: [
-        { label: scanStale ? (runFailed ? 'Scan failed' : 'Scan stale') : 'Scan', value: relativeTime(data.latestRun.finishedAt), detail: scanDetail, tone: scanTone, detailTone: scanStale ? scanTone : undefined },
-        { label: 'Cadence', value: data.latestRun.timeframe.toUpperCase(), detail: 'Hourly · market hrs', tone: 'text-blue-info' },
-        { label: 'Coverage', value: formatNumber(data.latestRun.tickersScanned, 0), detail: 'US tech universe', tone: 'text-ink-title' },
-      ],
+      faces: soloMode || data.mode === 'solo'
+        ? [
+            {
+              label: 'Prices read',
+              value: data.latestRun.finishedAt ? relativeTime(data.latestRun.finishedAt) : 'Not read',
+              detail: `${formatNumber(data.latestRun.tickersScanned, 0)} names · daily`,
+              tone: 'text-ink-2',
+            },
+          ]
+        : [
+            { label: scanStale ? (runFailed ? 'Scan failed' : 'Scan stale') : 'Scan', value: relativeTime(data.latestRun.finishedAt), detail: scanDetail, tone: scanTone, detailTone: scanStale ? scanTone : undefined },
+            { label: 'Cadence', value: scanTimeframe(data), detail: 'Hourly · market hrs', tone: 'text-blue-info' },
+            { label: 'Coverage', value: formatNumber(data.latestRun.tickersScanned, 0), detail: 'US tech universe', tone: 'text-ink-title' },
+          ],
     },
     {
       key: 'alerts',

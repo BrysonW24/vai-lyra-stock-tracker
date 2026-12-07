@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { countSend, typeForNotification } from '@/lib/messaging/ledger';
 import { sendWebPush, type StoredPushSubscription } from '@/lib/push/server';
 import { buildIdempotencyKey, routeNotification, PERIODIC_REPORT_TYPES, SAFETY_CRITICAL_TYPES } from './router';
 import { renderNotificationText, renderNotificationPushBody } from './templates';
@@ -277,6 +278,7 @@ async function deliverPush(
       data: { eventId: event.id, type: event.type, symbol: input.symbol, theme: input.theme },
     });
 
+    await countSend(typeForNotification(event.type), 'app', result.status);
     await insertDelivery(supabase, {
       eventId: event.id,
       userId: event.userId,
@@ -373,6 +375,7 @@ async function deliverChat(
               { eventId: event.id, userId: event.userId },
             )
           : await sendWhatsAppMessage(destination.destination!, whatsAppMessage ?? text, idempotencyKey);
+    await countSend(typeForNotification(event.type), channelType, result.status);
 
     await insertDelivery(supabase, {
       eventId: event.id,

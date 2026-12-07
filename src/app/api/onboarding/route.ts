@@ -10,7 +10,8 @@ import type { OperatorProfile, CapitalContext, AlertPreferences, StrategySelecti
  */
 
 interface OnboardingRequest {
-  profile: OperatorProfile;
+  /** Every section is optional: a single setup question sends only its own, and only that is written. */
+  profile?: OperatorProfile;
   completionPct?: number;
   capital?: CapitalContext;
   alerts?: AlertPreferences;
@@ -32,6 +33,31 @@ const demoResponse = () =>
 const unauthenticated = () =>
   NextResponse.json({ ok: false, error: 'Sign in to save your onboarding progress.' }, { status: 401 });
 
+/** The signed-in person's saved setup answers; unanswered columns are left out. */
+export async function GET() {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return demoResponse();
+
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) return unauthenticated();
+
+  const { data, error } = await supabase
+    .from('operator_profiles')
+    .select(
+      'experience_level, investing_style, preferred_timeframe, risk_comfort, primary_goal, traded_before, beginner_motivation, beginner_knowledge, beginner_involvement, beginner_learning_style, beginner_horizon',
+    )
+    .eq('user_id', userData.user.id)
+    .maybeSingle();
+  if (error) return NextResponse.json({ ok: false, error: 'Could not read your saved answers.' }, { status: 500 });
+
+  const profile = Object.fromEntries(
+    Object.entries(data ?? {})
+      .filter(([, value]) => value !== null && value !== '')
+      .map(([column, value]) => [column.replace(/_(\w)/g, (_, letter: string) => letter.toUpperCase()), value]),
+  );
+  return NextResponse.json({ ok: true, profile: Object.keys(profile).length ? profile : null });
+}
+
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createSupabaseServerClient();
@@ -43,49 +69,56 @@ export async function POST(request: NextRequest) {
 
     const body = (await request.json()) as OnboardingRequest;
 
-    if (!body.profile) {
-      return NextResponse.json(
-        { ok: false, error: 'Missing required field: profile' },
-        { status: 400 },
-      );
+    const { profile, capital, strategy } = body;
+    if (!profile && !capital && !strategy && !body.alerts) {
+      return NextResponse.json({ ok: false, error: 'Nothing to save' }, { status: 400 });
     }
 
-    // Upsert into operator_profiles table.
-    const { error: profileError } = await supabase
-      .from('operator_profiles')
-      .upsert(
+    // Upsert into operator_profiles. A section that was not sent is left out of the row entirely, so
+    // the saved columns keep their values; an unanswered capital field is dropped the same way.
+    const answered = (fields: Record<string, unknown>) =>
+      Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
+    if (profile || capital || strategy) {
+      const { error: profileError } = await supabase.from('operator_profiles').upsert(
         {
           user_id: user.id,
-          experience_level: body.profile.experienceLevel || null,
-          investing_style: body.profile.investingStyle || null,
-          preferred_timeframe: body.profile.preferredTimeframe || null,
-          risk_comfort: body.profile.riskComfort || null,
-          primary_goal: body.profile.primaryGoal || null,
-          // Beginner-specific fields
-          traded_before: body.profile.tradedBefore || null,
-          beginner_motivation: body.profile.beginnerMotivation || null,
-          beginner_knowledge: body.profile.beginnerKnowledge || null,
-          beginner_involvement: body.profile.beginnerInvolvement || null,
-          beginner_learning_style: body.profile.beginnerLearningStyle || null,
-          beginner_horizon: body.profile.beginnerHorizon || null,
-          cash_available: body.capital?.cashAvailable ?? null,
-          monthly_contribution: body.capital?.monthlyContribution ?? null,
-          max_position_size_pct: body.capital?.maxPositionSizePct ?? null,
-          default_trade_amount: body.capital?.defaultTradeAmount ?? null,
-          primary_outcome: body.capital?.primaryOutcome ?? null,
-          simulation_enabled: body.capital?.simulationEnabled ?? null,
-          strategy_id: body.strategy?.strategyId ?? null,
-          strategy_overrides: body.strategy?.overrides ?? null,
+          ...(profile
+            ? {
+                experience_level: profile.experienceLevel || null,
+                investing_style: profile.investingStyle || null,
+                preferred_timeframe: profile.preferredTimeframe || null,
+                risk_comfort: profile.riskComfort || null,
+                primary_goal: profile.primaryGoal || null,
+                // Beginner-specific fields
+                traded_before: profile.tradedBefore || null,
+                beginner_motivation: profile.beginnerMotivation || null,
+                beginner_knowledge: profile.beginnerKnowledge || null,
+                beginner_involvement: profile.beginnerInvolvement || null,
+                beginner_learning_style: profile.beginnerLearningStyle || null,
+                beginner_horizon: profile.beginnerHorizon || null,
+              }
+            : {}),
+          ...answered({
+            cash_available: capital?.cashAvailable,
+            monthly_contribution: capital?.monthlyContribution,
+            max_position_size_pct: capital?.maxPositionSizePct,
+            default_trade_amount: capital?.defaultTradeAmount,
+            primary_outcome: capital?.primaryOutcome,
+            simulation_enabled: capital?.simulationEnabled,
+            strategy_id: strategy?.strategyId,
+            strategy_overrides: strategy?.overrides,
+          }),
           updated_at: new Date().toISOString(),
         },
         { onConflict: 'user_id' },
       );
 
-    if (profileError) {
-      return NextResponse.json(
-        { ok: false, error: `Failed to save operator profile: ${profileError.message}` },
-        { status: 400 },
-      );
+      if (profileError) {
+        return NextResponse.json(
+          { ok: false, error: `Failed to save operator profile: ${profileError.message}` },
+          { status: 400 },
+        );
+      }
     }
 
     // Base currency lives in profiles (the table the cross-currency trade guard reads). Capturing it
@@ -137,14 +170,14 @@ export async function POST(request: NextRequest) {
     }
 
     // Upsert into onboarding_progress table to track completion.
-    if (body.completionPct !== undefined) {
+    if (profile || body.completionPct !== undefined) {
       const { error: progressError } = await supabase
         .from('onboarding_progress')
         .upsert(
           {
             user_id: user.id,
-            operator_profile_completed: true,
-            completion_pct: Math.min(Math.max(body.completionPct, 0), 100),
+            ...(profile ? { operator_profile_completed: true } : {}),
+            ...(body.completionPct !== undefined ? { completion_pct: Math.min(Math.max(body.completionPct, 0), 100) } : {}),
             updated_at: new Date().toISOString(),
           },
           { onConflict: 'user_id' },
