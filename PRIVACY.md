@@ -19,7 +19,10 @@ page at `/privacy`.
   and any optional community membership flag.
 - **Company sizes you tick at setup** (optional), to shape what Lyra tells you about. Kept
   with your account and in your data export; without an account, only in your browser.
-- **Data you enter:** your portfolio holdings and watchlist items.
+- **Data you enter:** your portfolio holdings and watchlist items and, if you write them, your plan
+  for a holding (reason, price level, review date) and your reason for a trade. Those notes are kept
+  in your account where that is switched on, and otherwise only on your device. Other users
+  cannot read them.
 - **Things you ask Lyra to remember** (optional): short notes only you can add, see and
   forget. Lyra stops reading each one after a year. They are in your data export.
 - **Delivery destination, only if you set up alerts:** a Telegram chat ID or WhatsApp

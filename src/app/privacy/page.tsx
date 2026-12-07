@@ -44,7 +44,7 @@ export default function PrivacyPage() {
           <p>Account details you provide at sign-up: email address and display name.</p>
           <p>Preferences you set: profile/onboarding answers, base currency, dashboard settings, and any optional community membership flag.</p>
           <p>Company sizes you tick at setup (optional), to shape what Lyra tells you about. Kept with your account and in your data export; without an account, only in your browser.</p>
-          <p>Data you enter: your portfolio holdings and watchlist items.</p>
+          <p>Data you enter: your portfolio holdings and watchlist items and, if you write them, your plan for a holding (reason, price level, review date) and your reason for a trade. Those notes are kept in your account where that is switched on, and otherwise only on your device. Other users cannot read them.</p>
           <p>Delivery destination, only if you set up alerts: a Telegram chat ID or WhatsApp number. This is where alerts are sent and is visible only to you.</p>
           <p>Anonymous, aggregate usage analytics (via Vercel Web Analytics) - page views and interaction counts. No cookies, and no profiling of individuals.</p>
           <p>To see whether messages are working, Lyra counts how many were sent, failed, rated, paused or stopped, and how many were followed within a day by a trade logged in Lyra, by day, kind of message and channel. The counts hold no name, address, chat id or words, and are deleted after 120 days.</p>
