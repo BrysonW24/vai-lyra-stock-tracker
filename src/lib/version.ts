@@ -35,6 +35,12 @@ export const RELEASES: Release[] = [
     highlights: ['Picking a mode while alerts are snoozed no longer ends the snooze. The screen says when it ends.'],
   },
   {
+    version: '0.197.2',
+    date: '2026-12-07',
+    title: 'A snooze stays a snooze',
+    highlights: ['Saving your notification settings while alerts are snoozed no longer mutes them for good.'],
+  },
+  {
     version: '0.165.21',
     date: '2026-12-07',
     title: 'Fundamentals no longer calls a slow read a failed one',
