@@ -91,9 +91,10 @@ export function RatingPrompt() {
   const active = hover || stars;
 
   return (
+    // Below xl the phone bar owns the bottom of the screen, so the card sits above it.
     <div
-      className="fixed inset-x-3 bottom-3 z-40 mx-auto max-w-sm rounded-panel border border-line-strong bg-panel-deep p-3 shadow-2xl xl:left-auto xl:right-4 xl:mx-0"
-      style={{ bottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+      data-testid="rating-prompt"
+      className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+80px)] z-40 mx-auto max-w-sm rounded-panel border border-line-strong bg-panel-deep p-3 shadow-2xl xl:bottom-3 xl:left-auto xl:right-4 xl:mx-0"
     >
       {sent ? (
         <p className="py-2 text-center text-[12px] text-positive">Thank you - that helps shape what we build next.</p>
