@@ -20,6 +20,7 @@ vi.mock('@/lib/cache', () => ({
     store.values.set(key, JSON.stringify(value));
   },
   sharedStoreConfigured: () => store.configured,
+  storePrefix: () => 'lyra:',
   upstashCommand: async (cmd: Array<string | number>): Promise<unknown> => {
     if (cmd[0] !== 'SET' || !cmd.includes('NX')) return null;
     const key = String(cmd[1]);

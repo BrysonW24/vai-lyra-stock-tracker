@@ -29,7 +29,9 @@ was checked on 2026-12-07 against the code on main, the repository variables, th
 read-only counts on the production database. The older pictures in this folder are design and roadmap
 material; where their status chips differ from this one, this one wins. Redraw it when a box changes.
 
-In short: the deterministic score and its track record are live. The Emerging Winner Engine is written,
+In short: the deterministic score is live and scores about 100 US names twice an hour. Its track record is shown on the
+live site but has stopped growing: 3,194 outcomes, newest signal measured 31 Jul 2026, last row added 22 Oct 2026, because
+the nightly job that adds to it has not passed since October (checked 2026-12-07). The Emerging Winner Engine is written,
 back-tested on 27,420 point-in-time rows and examined three times, and has never scored a real company in
 production. The event model, every model family on the `families-*` cards and any graph model are designs
 with no code.
