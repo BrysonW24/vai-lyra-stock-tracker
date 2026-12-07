@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { countSend, typeForNotification } from '@/lib/messaging/ledger';
 import { sendWebPush, type StoredPushSubscription } from '@/lib/push/server';
 import { buildIdempotencyKey, routeNotification, PERIODIC_REPORT_TYPES, SAFETY_CRITICAL_TYPES } from './router';
 import { renderNotificationText, renderNotificationPushBody } from './templates';
@@ -147,6 +148,8 @@ async function loadPreferences(
       ...DEFAULT_NOTIFICATION_PREFERENCES,
       // alert_mode 'muted' folds into muteAll - one enforcement point for both mute surfaces.
       muteAll: Boolean(prefsRow.mute_all) || snoozed || prefsRow.alert_mode === 'muted',
+      // 'balanced' is the column's own default, so only these three mean the reader chose.
+      perStockPings: ['live', 'quiet', 'custom'].includes(prefsRow.alert_mode ?? ''),
       alertMode:
         prefsRow.alert_mode === 'quiet' || prefsRow.alert_mode === 'muted' || prefsRow.alert_mode === 'custom'
           ? prefsRow.alert_mode
@@ -277,6 +280,7 @@ async function deliverPush(
       data: { eventId: event.id, type: event.type, symbol: input.symbol, theme: input.theme },
     });
 
+    await countSend(typeForNotification(event.type), 'app', result.status);
     await insertDelivery(supabase, {
       eventId: event.id,
       userId: event.userId,
@@ -373,6 +377,7 @@ async function deliverChat(
               { eventId: event.id, userId: event.userId },
             )
           : await sendWhatsAppMessage(destination.destination!, whatsAppMessage ?? text, idempotencyKey);
+    await countSend(typeForNotification(event.type), channelType, result.status);
 
     await insertDelivery(supabase, {
       eventId: event.id,
@@ -538,6 +543,25 @@ async function countRecentInstantEvents(supabase: SupabaseLike, userId: string, 
 }
 
 /** True when the rate cap applies to this event type - safety-critical and scheduled digests never rate-limit. */
+const SCHEDULED_TYPES = ['daily_digest', 'ai_briefing', ...PERIODIC_REPORT_TYPES];
+export const SCHEDULED_PER_DAY = 2;
+const DEFAULT_TIMEZONE = 'Australia/Sydney';
+
+/** Scheduled summaries already sent on the reader's own calendar day. */
+async function countScheduledToday(supabase: SupabaseLike, userId: string, timezone: string, now: Date): Promise<number> {
+  const day = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(at);
+  const { data } = await supabase
+    .from('notification_events')
+    .select('id, created_at')
+    .eq('user_id', userId)
+    .in('type', SCHEDULED_TYPES)
+    .gte('created_at', new Date(now.getTime() - 26 * 60 * 60 * 1000).toISOString());
+  const ids = ((data as { id: string; created_at: string }[] | null) || []).filter((row) => day(new Date(row.created_at)) === day(now)).map((row) => row.id);
+  if (ids.length === 0) return 0;
+  const { data: sent } = await supabase.from('notification_deliveries').select('event_id').in('event_id', ids).eq('status', 'sent').in('channel', [...INSTANT_CHANNELS]);
+  return new Set(((sent as { event_id: string }[] | null) || []).map((row) => row.event_id)).size;
+}
+
 function rateCapApplies(type: NotificationType): boolean {
   return !SAFETY_CRITICAL_TYPES.has(type) && type !== 'daily_digest' && type !== 'ai_briefing' && !PERIODIC_REPORT_TYPES.has(type);
 }
@@ -832,6 +856,13 @@ export async function dispatchNotificationEvent(
       suppressedChannels,
       errors,
     };
+  }
+
+  // The day's budget: two scheduled summaries. A third stays in the app and is not sent.
+  if (SCHEDULED_TYPES.includes(event.type) && !input.forceInstant && (await countScheduledToday(supabase, input.userId, prefs.timezone ?? DEFAULT_TIMEZONE, now)) >= SCHEDULED_PER_DAY) {
+    const reason = `the day's ${SCHEDULED_PER_DAY} scheduled messages have gone`;
+    await insertDelivery(supabase, { eventId: event.id, userId: event.userId, channel: 'router', status: 'suppressed', errorMessage: reason, idempotencyKey: `${event.id}:router` });
+    return { ok: true, eventId: event.id, deliveredChannels, suppressedChannels: ['router'], routeReason: reason, errors };
   }
 
   // Rate governor - the founder's live report was six pushes in five minutes. Once this user
