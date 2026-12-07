@@ -7,6 +7,8 @@
  * sharing a browser never see each other's.
  */
 
+import { formatCurrency } from '@/lib/format';
+
 export interface HoldingPlan {
   symbol: string;
   reason: string;
@@ -59,4 +61,32 @@ export function saveDevicePlan(owner: string | null, plan: HoldingPlan): boolean
   } catch {
     return false;
   }
+}
+
+/** The plans as the panel last read them, shared with the holdings list. */
+export interface PlanRead {
+  state: 'loading' | 'ready' | 'unreadable';
+  plans: Map<string, HoldingPlan>;
+}
+
+/**
+ * Where a holding stands against the reader's own plan, review first. It reports the two things the
+ * plan holds - a date and one price level - and never says what to do about either.
+ */
+export function planStatus(read: PlanRead, symbol: string, price: number, currency: string | undefined, todayIso: string): { text: string; due: boolean } {
+  if (read.state === 'loading') return { text: 'Reading your plan', due: false };
+  if (read.state === 'unreadable') return { text: 'Plan data unavailable', due: false };
+  const plan = read.plans.get(symbol);
+  if (!plan) return { text: 'No plan written yet', due: false };
+
+  const parts: string[] = [];
+  const reviewDue = Boolean(todayIso && plan.reviewDate && plan.reviewDate <= todayIso);
+  if (reviewDue) parts.push('Review due');
+  if (plan.level !== null) {
+    const level = formatCurrency(plan.level, currency);
+    if (!Number.isFinite(price)) parts.push(`Your level ${level}, price unavailable`);
+    else parts.push(`${price > plan.level ? 'Above' : price < plan.level ? 'Below' : 'At'} your level of ${level}`);
+  }
+  if (parts.length === 0) parts.push(plan.reviewDate ? `Review date ${plan.reviewDate}` : 'Plan has no level or review date');
+  return { text: parts.join(' · '), due: reviewDue };
 }

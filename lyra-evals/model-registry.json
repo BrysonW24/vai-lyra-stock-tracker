@@ -1,6 +1,6 @@
 {
   "$schema_note": "Canonical model-versions registry for Lyra's predictive models. Source of truth; the human view is MODEL-REGISTRY.md (generated-alongside, not from). Kept honest by scripts/check-model-registry.mjs (npm run check:model-registry, CI-gated): the north-star reading must tie to a recorded row in model-metrics-history.jsonl by corpus hash, the deployed champion must match the frozen artifact, and every code_versions string must exist in the worker. A number here that no artifact/history/code backs is a build failure, by design.",
-  "updated_at": "2026-08-01",
+  "updated_at": "2026-08-03",
   "north_star": {
     "metric": "oos_holdout_random_lift_at_k_top5",
     "one_line": "Out-of-sample lift over base rate among the top 5% highest-probability names, on the ONE-SHOT holdout, random slice.",
@@ -31,7 +31,7 @@
       "interim_milestone": {
         "holdout_lift_at_k": 2.0,
         "ci_lower_min": 1.5,
-        "note": "A waypoint, not the destination. Current 1.72x is an OPTIMISTIC BOUND on a survivor-biased corpus; the 3.0x arrived bar is defined on the delisted-inclusive corpus precisely so the number is real, not flattering."
+        "note": "A waypoint, not the destination. Current 1.69x is an OPTIMISTIC BOUND on a survivor-biased corpus; the 3.0x arrived bar is defined on the delisted-inclusive corpus precisely so the number is real, not flattering."
       },
       "unlocks": "Nothing on its own. Surfacing promotion remains a separate, founder-gated decision fed by live calibration (monitor.model_health), never by backtest numbers alone."
     },

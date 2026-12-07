@@ -62,12 +62,22 @@ describe('SEC fundamentals', () => {
   });
 
   it('calls a request cut off by its own budget not yet read, never refused', async () => {
-    const slow = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
-      if (String(url).endsWith('company_tickers.json')) return json(TICKERS);
-      return new Promise<Response>((_resolve, reject) => init!.signal!.addEventListener('abort', () => reject(new Error('aborted'))));
-    });
-    const board = await readSecFundamentals({ nowMs: NOW, budgetMs: 60, fetchImpl: slow, spacingMs: 0 });
-    expect(board.rows.some((row) => row.state === 'failed')).toBe(false);
-    expect(board.pending).toBe(SCANNED_NAMES.length - 0);
+    vi.useFakeTimers();
+    try {
+      const slow = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        if (String(url).endsWith('company_tickers.json')) return json(TICKERS);
+        return new Promise<Response>((_resolve, reject) => init!.signal!.addEventListener('abort', () => reject(new Error('aborted'))));
+      });
+      // The wall clock does not move: only the budget's own abort says time is up.
+      vi.spyOn(Date, 'now').mockReturnValue(NOW);
+      const reading = readSecFundamentals({ nowMs: NOW, budgetMs: 60, fetchImpl: slow, spacingMs: 0 });
+      await vi.advanceTimersByTimeAsync(60);
+      const board = await reading;
+      expect(board.rows.some((row) => row.state === 'failed')).toBe(false);
+      expect(board.pending).toBe(SCANNED_NAMES.length);
+    } finally {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
   });
 });
