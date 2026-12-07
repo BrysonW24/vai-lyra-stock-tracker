@@ -193,6 +193,9 @@ export async function forgetEndedSignups(client: SupabaseLike, chatId: string): 
   const reactions = await client.from('content_feedback').delete().in('subscriber_id', ids);
   if (reactions.error && !isMissingTable(reactions.error)) return FAILED;
   const gone = await client.from(TABLE).delete().in('id', ids).eq('status', 'unsubscribed');
-  if (gone.error) return FAILED;
-  return ['Your ended briefing sign-up for this chat is deleted.', live].filter(Boolean).join(' ');
+  if (gone.error) {
+    // The ratings have already gone by now (unless there is no table for them), so the reply says so.
+    return reactions.error ? FAILED : 'Any ratings on your ended briefing sign-up are deleted, but the sign-up itself is not - send /forget again in a minute.';
+  }
+  return ['Your ended briefing sign-up for this chat is deleted, with any ratings on it.', live].filter(Boolean).join(' ');
 }

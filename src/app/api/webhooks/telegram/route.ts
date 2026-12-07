@@ -262,11 +262,14 @@ const OPERATOR_STILL =
   "This is one of Lyra's operator chats: STOP does not turn off what the server is set up to send it. Job failure alerts, scanner alerts, the daily read, morning guide and AI briefing, paper-trade notices, release notes and AI usage notices can still arrive here.";
 
 const FORGET_SIGNUP = 'Send /forget here to delete the ended sign-up.';
+/** In a circle chat the same command wipes the conversation too. */
+const FORGET_SIGNUP_CIRCLE = 'Send /forget here to delete the ended sign-up and wipe our conversation.';
 
 /** For a circle member whose chat an account had confirmed: STOP ends that, so only /leave removes the record. */
 const CIRCLE_STAYS = 'Your circle record stays until you send /leave here';
 
 async function endForChat(ctx: ReplyContext, circleNote: string | null, member: boolean): Promise<string> {
+  const subscriptionEnded = `Your evening briefing subscription has ended. ${circleNote === null ? FORGET_SIGNUP : FORGET_SIGNUP_CIRCLE}`;
   if (!ctx.client) return circleNote ?? NO_DATABASE;
   // Asked before anything is withdrawn.
   const covered = member && (await proofOwner(ctx.client, ctx.chatId)).userId !== null;
@@ -282,13 +285,13 @@ async function endForChat(ctx: ReplyContext, circleNote: string | null, member: 
   console.info(JSON.stringify({ at: 'telegram.webhook', event: 'stop', ended, disconnected: Boolean(disconnected), circle: circleNote !== null }));
   // A STOP that could not be read or saved never claims it worked, nor that there was nothing to end.
   if (incomplete) {
-    return [circleNote, ended ? `Your evening briefing subscription has ended. ${FORGET_SIGNUP}` : null, disconnected || unlinked ? 'This chat is no longer connected to your Lyra account.' : null, 'Your STOP did not go through completely, so something may still be on. Send STOP again in a minute.', covered ? `${CIRCLE_STAYS}.` : null]
+    return [circleNote, ended ? subscriptionEnded : null, disconnected || unlinked ? 'This chat is no longer connected to your Lyra account.' : null, 'Your STOP did not go through completely, so something may still be on. Send STOP again in a minute.', covered ? `${CIRCLE_STAYS}.` : null]
       .filter(Boolean)
       .join(' ');
   }
   if (!ended && !disconnected && !unlinked) return [circleNote, staying].filter(Boolean).join(' ') || 'This chat had no Lyra subscription or connection to end - nothing was changed.';
   const parts = circleNote ? [circleNote] : [];
-  if (ended) parts.push(`Your evening briefing subscription has ended. ${FORGET_SIGNUP}`);
+  if (ended) parts.push(subscriptionEnded);
   if (disconnected || unlinked) parts.push('This chat is no longer connected to your Lyra account.');
   if (staying) parts.push(staying);
   const silence = isOperatorChat(ctx.chatId) ? '' : 'Lyra will not message this chat again. ';

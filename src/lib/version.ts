@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.199.2',
+    date: '2026-12-07',
+    title: '/forget says all that it does',
+    highlights: [
+      'The replies and the Telegram menu now name everything /forget removes.',
+    ],
+  },
+  {
     version: '0.199.1',
     date: '2026-12-07',
     title: '/forget deletes an ended briefing sign-up',
