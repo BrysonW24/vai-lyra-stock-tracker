@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.165.11',
+    date: '2026-12-07',
+    title: 'The morning slot covers Saturday',
+    highlights: [
+      'The morning and evening times now have their own days. Mornings start at Tuesday to Saturday, so Friday\'s US session is not missed.',
+    ],
+  },
+  {
     version: '0.165.10',
     date: '2026-12-07',
     title: 'A stock split no longer reads as a fall',
