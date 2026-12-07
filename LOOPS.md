@@ -880,6 +880,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `scout_stoplist` | 5 |  |
 | `market_calendar_events` | 6 |  |
 | `market_context_snapshots` | 6 |  |
+| `holding_plans` | none | a person's own notes on their holdings, shown back to them on the portfolio page; no job reads them |
 | `world_sessions` | 6 | the world board and circle reads take these first |
 | `company_events` | 7 |  |
 | `event_risks` | 7 | written, never read |
