@@ -221,7 +221,6 @@
     {"symbol": "LITE", "label": "Lumentum", "region": "us", "market": "US", "kind": "stock", "themeOnly": true, "aliases": [], "exchange": "US", "themes": ["ai", "ai-servers-networking"]},
     {"symbol": "NBIS", "label": "Nebius Group", "region": "us", "market": "US", "kind": "stock", "themeOnly": true, "aliases": [], "exchange": "US", "themes": ["ai", "ai-data-centres"]},
     {"symbol": "QCOM", "label": "Qualcomm", "region": "us", "market": "US", "kind": "stock", "themeOnly": true, "aliases": [], "exchange": "US", "themes": ["ai", "chips"]},
-    {"symbol": "SKHY", "label": "SK hynix (US listing)", "region": "us", "market": "US", "kind": "stock", "themeOnly": true, "aliases": [], "exchange": "US", "themes": ["ai", "chips", "ai-memory"]},
     {"symbol": "CCJ", "label": "Cameco", "region": "us", "market": "US", "kind": "stock", "themeOnly": true, "aliases": [], "exchange": "US", "themes": ["ai-power-cooling"]},
     {"symbol": "CSCO", "label": "Cisco Systems", "region": "us", "market": "US", "kind": "stock", "themeOnly": true, "aliases": [], "exchange": "US", "themes": ["ai-servers-networking", "cybersecurity"]},
     {"symbol": "WTC.AX", "label": "WiseTech Global", "region": "australia", "market": "Australia", "kind": "stock", "themeOnly": true, "aliases": [], "exchange": "AU", "themes": ["ai-models-software"]},

@@ -575,7 +575,7 @@ nightly (in digest_job): market_calendar_events seeded + maintained   macro_cale
 four weekday crons:      world_sessions (each market's completed daily close)  world-sessions.yml
                            -> world board + circle reads take these first, live when the market
                               has moved on                                  src/lib/world/stored.ts
-                           size: 244 instruments x ~260 sessions = ~63,000 rows a year, about
+                           size: 243 instruments x ~260 sessions = ~63,000 rows a year, about
                            19 MB with the key; nothing prunes it yet
 
 Vercel cron 13:00 UTC:   /api/ingestion/gov-awards - daily federal-award pull (6h-cached,

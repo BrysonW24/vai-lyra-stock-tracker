@@ -12,9 +12,9 @@ Wider world feed.
 
 ### Changed
 
-- The world feed reads 72 more companies across AI, chips, power, robotics, cybersecurity and quantum, and several theme tags are corrected.
+- The world feed reads 71 more companies across AI, chips, power, robotics, cybersecurity and quantum, and several theme tags are corrected.
 - Everyday words such as 'on', 'be' and 'net' are no longer read as company tickers in chat.
-- Search suggestions use current symbols for Block and ABB, and no longer suggest Wish.
+- Search suggestions use current symbols for Block and ABB, and no longer suggest Wish. The sector lists in setup offer current symbols only.
 
 ## [0.153.1] - 2026-12-07
 
