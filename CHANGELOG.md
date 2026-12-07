@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.176.8] - 2026-12-07
+
+Subscribe says what is true today.
+
+### Changed
+
+- The free evening briefing is not being sent yet, and the subscribe page, form, email and bot replies now say so, with no time promised.
+- Subscribing still holds your place: you get it when it starts.
+
 ## [0.161.4] - 2026-12-07
 
 The weekly message report is off until switched on.
@@ -2546,7 +2555,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.4...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.8...HEAD
+[0.176.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.4...v0.176.8
 [0.161.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.3...v0.161.4
 [0.161.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.2...v0.161.3
 [0.161.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.1...v0.161.2

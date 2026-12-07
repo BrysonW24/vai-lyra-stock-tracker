@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.176.8',
+    date: '2026-12-07',
+    title: 'Subscribe says what is true today',
+    highlights: [
+      'The free evening briefing is not being sent yet, and the subscribe page, form, email and bot replies now say so, with no time promised.',
+      'Subscribing still holds your place: you get it when it starts.',
+    ],
+  },
+  {
     version: '0.161.4',
     date: '2026-12-07',
     title: 'The weekly message report is off until switched on',
