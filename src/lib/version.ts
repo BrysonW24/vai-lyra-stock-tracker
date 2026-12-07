@@ -29,6 +29,7 @@ export const RELEASES: Release[] = [
     highlights: [
       'A message about a name says whether it is in your book or on your watchlist, and scheduled summaries say where holdings stand against your own stop and target.',
       'No money amounts, written by code, and a message is never held back if it cannot be read.',
+      'Switched off until the owner turns it on.',
     ],
   },
   {

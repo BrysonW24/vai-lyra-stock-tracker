@@ -29,10 +29,23 @@ async function stored(over: Partial<Parameters<typeof dispatchNotificationEvent>
 describe('card lines under account messages', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('ok')));
+    vi.stubEnv('CARD_LINES_ENABLED', '1');
     lines.mockReset();
     lines.mockResolvedValue(['NVDA is in your book, 12% of it.']);
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it('switched off, sends exactly the text it was given and never reads the card', async () => {
+    for (const value of ['', '0', 'true']) {
+      vi.stubEnv('CARD_LINES_ENABLED', value);
+      expect(await stored()).toBe(input().body);
+      expect(await stored({ type: 'daily_digest', symbol: undefined, body: 'Your day.\n' })).toBe('Your day.\n');
+    }
+    expect(lines).not.toHaveBeenCalled();
+  });
 
   it('adds the line under a message about a name', async () => {
     expect(await stored()).toBe('NVDA entered the reset band.\n\nNVDA is in your book, 12% of it.');
