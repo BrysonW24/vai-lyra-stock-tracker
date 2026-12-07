@@ -38,9 +38,9 @@ import {
  * Every availability state shown here is read from lab.ts - nothing is invented in this file.
  */
 
-const AVAIL_TONE: Record<Availability, 'live' | 'shadow-live' | 'reference' | 'planned'> = {
+const AVAIL_TONE: Record<Availability, 'live' | 'not-on' | 'reference' | 'planned'> = {
   live: 'live',
-  'shadow-live': 'shadow-live',
+  'not-on': 'not-on',
   reference: 'reference',
   planned: 'planned',
 };
@@ -103,7 +103,7 @@ export function ConfigurePanel({
   const marketOptions: LabOption[] = MARKETS.map((m) => ({
     value: m.key,
     label: m.label,
-    badge: m.live ? { text: 'Live', tone: 'live' } : { text: 'Soon', tone: 'planned' },
+    badge: m.live ? { text: 'Available', tone: 'live' } : { text: 'Soon', tone: 'planned' },
   }));
 
   const modelOptions: LabOption[] = LAB_MODELS.map((m) => ({

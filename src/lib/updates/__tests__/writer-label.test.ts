@@ -7,7 +7,7 @@ const PATH = '/home/runner/work/_temp/local-model/model.gguf';
 describe('who wrote it, in a reader\'s words', () => {
   it('never prints the file the model was loaded from', () => {
     const label = writerLabel({ prose: 'Words.', writer: { model: PATH, provider: 'local' } } as PublishedRead)!;
-    expect(label.startsWith("Written by Lyra's own model.")).toBe(true);
+    expect(label.startsWith("Written by an open model running on Lyra's own machine.")).toBe(true);
     expect(label).not.toContain('/home');
     expect(label).not.toContain('gguf');
   });
