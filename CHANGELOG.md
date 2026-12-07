@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.164.0] - 2026-12-07
+
+Levels: no promise Lyra cannot keep.
+
+### Changed
+
+- A price level is only checked on names Lyra scans. /level, /when and the daily summary now say so, and mark a level that is saved but not yet checked.
+- If one Telegram chat is connected to two accounts, commands go to the one connected most recently and say so.
+- The Updates page names an open model as an open model.
+
 ## [0.163.9] - 2026-12-07
 
 A decision journal on the Trade Log.
@@ -2705,7 +2715,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.9...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.0...HEAD
+[0.164.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.9...v0.164.0
 [0.163.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.8...v0.163.9
 [0.163.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.7...v0.163.8
 [0.163.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.6...v0.163.7

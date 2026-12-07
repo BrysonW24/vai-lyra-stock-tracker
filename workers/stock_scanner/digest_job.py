@@ -94,11 +94,18 @@ def compose_digest(
     return title, "\n".join(lines), payload
 
 
-def quiet_levels_line(levels: int, alerts: list[dict[str, Any]]) -> str | None:
-    """Said only when the reader has set levels and none was crossed in the window."""
-    if levels < 1 or any(str(row.get("alert_type", "")).startswith("reader_level_") for row in alerts):
-        return None
-    return "The level you set was not crossed today." if levels == 1 else f"None of the {levels} levels you set was crossed today."
+def quiet_levels_line(levels: int, alerts: list[dict[str, Any]], unscanned: int = 0) -> str | None:
+    """What to say about the reader's levels. `levels` counts those on scanned names, the only ones
+    checked; `unscanned` counts the rest, so none of them is reported as not crossed."""
+    parts: list[str] = []
+    if levels > 0 and not any(str(row.get("alert_type", "")).startswith("reader_level_") for row in alerts):
+        parts.append("The level you set was not crossed today." if levels == 1 else f"None of the {levels} levels you set was crossed today.")
+        if unscanned:
+            parts[0] = parts[0].replace("you set", "you set on names Lyra scans")
+    if unscanned:
+        count = "1 level you set is" if unscanned == 1 else f"{unscanned} levels you set are"
+        parts.append(f"{count} saved but not yet checked: Lyra only checks names it scans.")
+    return " ".join(parts) or None
 
 
 def _digest_enabled(prefs: dict[str, Any], key: str) -> bool:
@@ -203,7 +210,10 @@ def send_digests(
             alerts = repo.load_alerts_since(since, user_id=user_id)
             title, body, payload = compose_digest(signals, alerts, window_label)
             if notification_type == "daily_digest":
-                quiet = quiet_levels_line(sum(1 for item in repo.load_watchlist_items(user_id=user_id) if item.target_price), alerts)
+                levelled = [item.symbol for item in repo.load_watchlist_items(user_id=user_id) if item.target_price]
+                scanned = {ticker.symbol for ticker in repo.load_active_tickers()} if levelled else set()
+                checked = sum(1 for symbol in levelled if symbol in scanned)
+                quiet = quiet_levels_line(checked, alerts, len(levelled) - checked)
                 if quiet:
                     lines = body.split("\n")
                     lines.insert(max(len(lines) - 1, 0), quiet)
