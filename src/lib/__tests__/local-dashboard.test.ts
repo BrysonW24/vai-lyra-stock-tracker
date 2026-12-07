@@ -84,7 +84,7 @@ describe('Solo risk_state derivation + brokerage fee', () => {
   it('maps an invalidated signal to riskState invalidated (fires the exit action)', () => {
     const [h] = buildLocalPortfolioHoldings([flat], [sig({ status: 'invalidated' })]);
     expect(h.riskState).toBe('invalidated');
-    expect(h.suggestedAction).toBe('Exit review');
+    expect(h.suggestedAction).toBe('Setup broken');
   });
 
   it('maps weakening -> elevated_risk, strong_setup -> opportunity, watchlist_setup -> watch', () => {

@@ -235,6 +235,28 @@ function base(ctx: ReplyContext): string {
  * says that too, and never claims nothing changed or that Lyra will not message them again.
  */
 async function stopReply(ctx: ReplyContext, circleNote: string | null = null): Promise<string> {
+  const reply = await endForChat(ctx, circleNote);
+  return isOperatorChat(ctx.chatId) ? `${reply} ${OPERATOR_STILL}` : reply;
+}
+
+/**
+ * The chats the server is set up to message by id (alerts, the job pager, the operator's reads).
+ * Those sends read nothing STOP writes, on purpose: a STOP must not silence a failed-job alert.
+ */
+function isOperatorChat(chatId: string): boolean {
+  return [
+    process.env.TELEGRAM_CHAT_ID,
+    process.env.OPS_TELEGRAM_CHAT_ID,
+    process.env.SUMMARY_TELEGRAM_CHAT_ID,
+    process.env.TELEGRAM_PAPER_CHAT_ID,
+    process.env.TELEGRAM_UPDATES_CHAT_ID,
+  ].some((id) => id?.trim() === chatId);
+}
+
+const OPERATOR_STILL =
+  "This is one of Lyra's operator chats: STOP does not turn off what the server is set up to send it. Job failure alerts, scanner alerts, the daily read, morning guide and AI briefing, paper-trade notices, release notes and AI usage notices can still arrive here.";
+
+async function endForChat(ctx: ReplyContext, circleNote: string | null): Promise<string> {
   if (!ctx.client) return circleNote ?? NO_DATABASE;
   let incomplete = false;
   const failed = () => (incomplete = true);
@@ -253,7 +275,8 @@ async function stopReply(ctx: ReplyContext, circleNote: string | null = null): P
   const parts = circleNote ? [circleNote] : [];
   if (ended) parts.push('Your evening briefing subscription has ended.');
   if (disconnected) parts.push('This chat is no longer connected to your Lyra account.');
-  parts.push(circleNote ? `Come back to the briefing any time at ${ctx.base}/subscribe.` : `Lyra will not message this chat again. Come back any time at ${ctx.base}/subscribe.`);
+  const silence = isOperatorChat(ctx.chatId) ? '' : 'Lyra will not message this chat again. ';
+  parts.push(circleNote ? `Come back to the briefing any time at ${ctx.base}/subscribe.` : `${silence}Come back any time at ${ctx.base}/subscribe.`);
   return parts.join(' ');
 }
 

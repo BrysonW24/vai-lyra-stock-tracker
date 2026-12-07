@@ -9,11 +9,11 @@ import { GoalTargetEditor } from '@/components/GoalTargetEditor';
 /**
  * GoalCockpit - the goal-oriented, action-first hero that leads the experience.
  *
- * It answers, at a glance and above everything else: where am I against my goal, and what does my
- * money need from me right now. Downside comes first - exits and cut-losses are the loudest rows -
+ * It answers, at a glance and above everything else: where am I against my goal, and what is
+ * flagged on my money right now. Downside comes first - exits and cut-losses are the loudest rows -
  * because protecting capital is what makes "make money" real. Every number is deterministic; nothing
- * here is a licensed buy/sell recommendation. It flags what the engine sees on YOUR positions and
- * prompts a decision you make at your broker.
+ * here is a licensed buy/sell recommendation. The card words come from portfolio-actions, which
+ * states facts for everyone but the founder's own account.
  */
 
 const PACE_META: Record<GoalPace, { label: string; cls: string }> = {
@@ -24,7 +24,7 @@ const PACE_META: Record<GoalPace, { label: string; cls: string }> = {
 };
 
 const URGENCY_META: Record<ActionUrgency, { cls: string; dot: string; icon: LucideIcon; label: string }> = {
-  exit: { cls: 'border-negative-soft/40 bg-negative-soft/10', dot: 'bg-negative-soft', icon: ShieldAlert, label: 'Exit' },
+  exit: { cls: 'border-negative-soft/40 bg-negative-soft/10', dot: 'bg-negative-soft', icon: ShieldAlert, label: 'Broken' },
   urgent: { cls: 'border-accent-border/60 bg-accent-tint/60', dot: 'bg-accent', icon: TrendingDown, label: 'Act' },
   opportunity: { cls: 'border-positive/40 bg-positive-tint/70', dot: 'bg-positive', icon: TrendingUp, label: 'Grow' },
   info: { cls: 'border-line-strong bg-panel', dot: 'bg-blue-info', icon: Sparkles, label: 'Note' },
@@ -119,13 +119,13 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
         )}
       </div>
 
-      {/* Action feed - what your money needs now */}
+      {/* Flag feed - what the engine measured on your book */}
       <div className="px-3 py-2.5">
         <div className="mb-1.5 flex items-center gap-1.5">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-3">What needs you now</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-3">Flagged on your book</p>
           {lead && lead.kind !== 'all_clear' && (
             <span className="rounded-full bg-negative-soft/15 px-1.5 py-0.5 font-mono text-[9px] text-negative-soft">
-              {actions.filter((a) => a.urgency === 'exit' || a.urgency === 'urgent').length} to act on
+              {actions.filter((a) => a.urgency === 'exit' || a.urgency === 'urgent').length} urgent
             </span>
           )}
         </div>
@@ -194,8 +194,8 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
 
         {isEmptyState && (
           <p className="mt-2 text-[11px] leading-snug text-blue-info">
-            Add your holdings and set your available cash in settings, and this cockpit tracks your goal and flags every
-            exit, risk and opportunity across your book.
+            Add your holdings and set your available cash in settings, and this cockpit tracks your goal and flags
+            broken setups, risk changes and open setups across your book.
           </p>
         )}
 

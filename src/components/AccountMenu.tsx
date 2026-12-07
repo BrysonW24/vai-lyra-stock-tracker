@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { BellRing, BrainCircuit, LogOut, Settings } from 'lucide-react';
 import { loadProfile } from '@/lib/account';
-import { ALERT_MODES, useAlertPrefs } from '@/lib/alert-prefs';
+import { ALERT_MODES, readAccountSnooze, snoozeEndLabel, useAlertPrefs } from '@/lib/alert-prefs';
 import { OPEN_ACCOUNT_MENU_EVENT } from '@/components/AlertStatusBadge';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { APP_VERSION, APP_VERSION_DATE, formatVersionDate } from '@/lib/version';
@@ -23,7 +23,10 @@ export function AccountMenu() {
   const ref = useRef<HTMLDivElement | null>(null);
 
   const { prefs, update, tempMuted, muteFor } = useAlertPrefs();
-  const activeMode = tempMuted ? 'muted' : prefs.mode;
+
+  useEffect(() => {
+    if (open && isSupabaseConfigured()) void readAccountSnooze();
+  }, [open]);
 
   useEffect(() => {
     const read = () => {
@@ -104,13 +107,14 @@ export function AccountMenu() {
             <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Alert mode</p>
             <div className="mt-1.5 grid grid-cols-2 gap-1">
               {ALERT_MODES.map((m) => {
-                const active = activeMode === m.value;
+                // The chosen mode, also during a snooze: the line below says the snooze is running.
+                const active = prefs.mode === m.value;
                 return (
                   <button
                     key={m.value}
                     type="button"
                     title={m.hint}
-                    onClick={() => update({ mode: m.value, mutedUntil: m.value === 'muted' ? prefs.mutedUntil : null })}
+                    onClick={() => update({ mode: m.value })}
                     className={`flex items-center gap-1.5 rounded border px-2 py-1.5 text-xs transition ${
                       active ? m.tone : 'border-line-strong bg-panel text-ink-2 hover:border-line-hair'
                     }`}
@@ -121,6 +125,12 @@ export function AccountMenu() {
                 );
               })}
             </div>
+
+            {tempMuted && (
+              <p className="mt-2 text-sm leading-snug text-ink-2">
+                Snoozed until {snoozeEndLabel(prefs.mutedUntil!)}. Choosing a mode keeps the snooze.
+              </p>
+            )}
 
             <div className="mt-2 flex flex-wrap gap-1">
               {([['15m', 15 * 60000], ['1h', 60 * 60000], ['4h', 240 * 60000]] as const).map(([lbl, ms]) => (
