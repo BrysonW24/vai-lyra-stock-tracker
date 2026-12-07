@@ -39,6 +39,16 @@ describe('/why /level /goal /week /when', () => {
     expect(await ask('when', '', () => ({ data: { quiet_hours_enabled: false, quiet_start: '23:30:00' } })).reply).toContain('Quiet hours are off.');
   });
 
+  it('promises a check only on a name Lyra scans', async () => {
+    const answers = (scannedRows: { symbol: string }[]) => (call: Call) => (call.table === 'stock_tickers' ? { data: scannedRows } : { data: [{ symbol: 'NVDA', target_price: 120 }] });
+    expect(await ask('level', 'NVDA 120', answers([{ symbol: 'NVDA' }])).reply).toContain('Lyra scans NVDA');
+    const unscanned = await ask('level', 'NVDA 120', answers([])).reply;
+    expect(unscanned).toContain('It is not checked yet');
+    expect(unscanned).not.toContain('tells you when');
+    expect(await ask('level', '', answers([])).reply).toContain('saved, not yet checked');
+    for (const question of ['when', 'week'] as const) expect(await ask(question, '').reply).toContain('names Lyra scans');
+  });
+
   it('never tells the reader what to do', async () => {
     for (const question of ['why', 'level', 'goal', 'week', 'when'] as const) {
       expect(await ask(question, '').reply).not.toMatch(/\b(buy|sell|trim|should|consider|recommend)\b/i);

@@ -177,7 +177,7 @@ export function ModelsAnimation({ onComplete }: ModelsAnimationProps) {
       >
         <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-blue-focus/40 to-transparent" />
         <p className="font-mono text-[10px] leading-snug text-ink-dim">
-          Every prediction is logged to an immutable ledger and judged against what actually happened.
+          Built, not switched on yet. Once it is, every prediction is logged and judged against what actually happened.
           A model is promoted only after its track record earns it. Research only - the engine never
           says what to trade, and the risks are always on the card.
         </p>

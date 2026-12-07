@@ -20,6 +20,8 @@ page at `/privacy`.
 - **Company sizes you tick at setup, and your ticks at the one-time check-in** (optional), to shape what Lyra tells you about. Kept
   with your account and in your data export; without an account, only in your browser.
 - **Data you enter:** your portfolio holdings and watchlist items.
+- **Things you ask Lyra to remember** (optional): short notes only you can add, see and
+  forget. Lyra stops reading each one after a year. They are in your data export.
 - **Delivery destination, only if you set up alerts:** a Telegram chat ID or WhatsApp
   number. This is where alerts are sent and is visible only to you.
 - **Lyra's invite-only Telegram circle, if someone invites you:** your Telegram first name,

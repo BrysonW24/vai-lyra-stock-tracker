@@ -180,3 +180,13 @@ describe('buildTelegramTextForEvent', () => {
     expect(text.startsWith('☕ <b>Daily digest</b>')).toBe(true);
   });
 });
+
+describe('a reader guide', () => {
+  it('carries its text without a score meter', () => {
+    const text = buildTelegramTextForEvent(
+      event({ type: 'daily_digest', title: 'Morning guide - Tuesday 8 December', relatedEntityId: undefined, relevanceScore: 100, dedupeKey: 'reader_guide:morning:u1:2026-12-08' }),
+    );
+    expect(text).not.toContain('/100');
+    expect(text).not.toContain('$');
+  });
+});

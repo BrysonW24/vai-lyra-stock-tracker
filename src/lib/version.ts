@@ -45,6 +45,101 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.164.9',
+    date: '2026-12-07',
+    title: 'Two notes that now say what is true',
+    highlights: [
+      'The note under a price chart no longer says a backend computed Lyra\'s figures.',
+      'The news wire only explains sample rows when one is on screen.',
+    ],
+  },
+  {
+    version: '0.164.8',
+    date: '2026-12-07',
+    title: 'Who has sat the messaging exam',
+    highlights: [
+      'The AI operations page says which writers have sat the messaging exam and when. Today only the code-only writer has.',
+      'One command lists who has no score and why, without calling any model.',
+    ],
+  },
+  {
+    version: '0.164.7',
+    date: '2026-12-07',
+    title: 'A send queue so a scheduled message goes once, and a missed one shows',
+    highlights: [
+      'Each scheduled message can be queued per person, slot and date, claimed before it is sent and recorded after.',
+      'A retry or a second runner cannot send it again, and a slot that went by unsent is marked.',
+      'It stays switched off until Lyra turns it on.',
+    ],
+  },
+  {
+    version: '0.164.6',
+    date: '2026-12-07',
+    title: 'A test account that checks scheduled messages arrive',
+    highlights: [
+      'In each slot, Lyra can send a test message to its own test account and check it was claimed once, sent and recorded.',
+      'It messages no one else, and stays switched off until Lyra turns it on.',
+    ],
+  },
+  {
+    version: '0.164.5',
+    date: '2026-12-07',
+    title: 'A short update morning and evening, with one fact about how markets work',
+    highlights: [
+      'Accounts that hold or watch names can get an update at their own morning and evening times, even on a quiet day.',
+      'Each one ends on a trading fact with its source, and none comes round again until you have had them all.',
+      'It stays switched off until Lyra turns it on.',
+    ],
+  },
+  {
+    version: '0.164.4',
+    date: '2026-12-07',
+    title: 'A morning guide for your own holdings, and tonight\'s events for your names',
+    highlights: [
+      'The morning guide can now be written for every account with holdings: your levels, the last US session and closing quotes, in your own time zone.',
+      'An evening message lists earnings and calendar events for your names, and says nothing on a night with none.',
+      'Both stay switched off until Lyra turns them on.',
+    ],
+  },
+  {
+    version: '0.164.3',
+    date: '2026-12-07',
+    title: 'Appearance text matches the themes',
+    highlights: [
+      'Settings now says light is the default and dark is a choice.',
+    ],
+  },
+  {
+    version: '0.164.2',
+    date: '2026-12-07',
+    title: 'Memory you control',
+    highlights: [
+      'Lyra can keep short things you ask it to remember. You can list them, forget one, or forget everything, saved chat turns included.',
+      'Only you add them. They are in your account export, and stop being read after a year.',
+      'Not live until the new table is applied; answers do not read them yet.',
+    ],
+  },
+  {
+    version: '0.164.1',
+    date: '2026-12-07',
+    title: 'The prediction engine says it is not switched on',
+    highlights: [
+      'The Models page and Emerging Winners now quote the current exam (generation 3, 3 August 2026), beside what to read it with.',
+      'A live row on the small-cap backing board no longer calls itself a sample when you open it.',
+      'The Models and Emerging Winners screens and the welcome page now say the six-part prediction engine is built but has not yet scored a real company, and which parts are trained, rules or stand-ins.',
+    ],
+  },
+  {
+    version: '0.164.0',
+    date: '2026-12-07',
+    title: 'Levels: no promise Lyra cannot keep',
+    highlights: [
+      'A price level is only checked on names Lyra scans. /level, /when and the daily summary now say so, and mark a level that is saved but not yet checked.',
+      'If one Telegram chat is connected to two accounts, commands go to the one connected most recently and say so.',
+      'The Updates page names an open model as an open model.',
+    ],
+  },
+  {
     version: '0.163.9',
     date: '2026-12-07',
     title: 'A decision journal on the Trade Log',
