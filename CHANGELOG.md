@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.163.5] - 2026-12-07
+
+Lyra asks before it assumes.
+
+### Changed
+
+- A rule for what Lyra must know before each kind of note. Below it, Lyra puts one question and never guesses.
+- An answer counts only if you tapped it yourself, and only for six months. A pre-filled setting does not count.
+
 ## [0.163.4] - 2026-12-07
 
 Ready to score a local model.
@@ -2662,7 +2671,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.4...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.5...HEAD
+[0.163.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.4...v0.163.5
 [0.163.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.3...v0.163.4
 [0.163.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.2...v0.163.3
 [0.163.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.1...v0.163.2
