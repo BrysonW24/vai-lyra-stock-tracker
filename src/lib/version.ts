@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.160.0',
+    date: '2026-12-07',
+    title: 'Import your holdings from a broker file',
+    highlights: [
+      'The portfolio page takes a CommSec, Stake or Interactive Brokers CSV, shows the rows it read and the ones it left out with the reason, and saves only what you confirm.',
+      'A name you already hold stays as it is unless you choose to replace it.',
+    ],
+  },
+  {
     version: '0.158.0',
     date: '2026-12-07',
     title: 'Groundwork for importing your holdings from a broker file',

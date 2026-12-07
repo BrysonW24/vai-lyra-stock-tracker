@@ -297,6 +297,24 @@ export function parseBrokerCsv(text: string): ParseResult {
 
 export type IfHeld = 'skip' | 'replace';
 
+/** The device book keeps one holding per name, so lots are combined. A date survives only if they share it. */
+function oneEach(rows: ImportRow[]): ImportRow[] {
+  const byName = new Map<string, ImportRow[]>();
+  for (const row of rows) byName.set(row.symbol, [...(byName.get(row.symbol) ?? []), row]);
+  return [...byName.values()].map((lots) => {
+    if (lots.length === 1) return lots[0];
+    const quantity = round(lots.reduce((sum, lot) => sum + lot.quantity, 0));
+    const { purchaseDate } = lots[0];
+    return {
+      symbol: lots[0].symbol,
+      quantity,
+      averageBuyPrice: round(lots.reduce((sum, lot) => sum + lot.quantity * lot.averageBuyPrice, 0) / quantity),
+      brokerageFee: round(lots.reduce((sum, lot) => sum + lot.brokerageFee, 0)),
+      ...(purchaseDate && lots.every((lot) => lot.purchaseDate === purchaseDate) ? { purchaseDate } : {}),
+    };
+  });
+}
+
 /**
  * The device book plus confirmed rows. A name already held is left alone (so importing twice, or
  * after typing some in, never doubles it) unless the person chose to replace it.
@@ -308,7 +326,7 @@ export function mergeImported(
 ): { holdings: LocalHolding[]; added: number; held: string[] } {
   const owned = new Set(existing.map((h) => normaliseSymbol(h.symbol)));
   const held = [...new Set(rows.map((r) => r.symbol).filter((s) => owned.has(s)))];
-  const adding = ifHeld === 'replace' ? rows : rows.filter((r) => !owned.has(r.symbol));
+  const adding = oneEach(ifHeld === 'replace' ? rows : rows.filter((r) => !owned.has(r.symbol)));
   const kept = ifHeld === 'replace' ? existing.filter((h) => !held.includes(normaliseSymbol(h.symbol))) : existing;
   return { holdings: [...kept, ...adding], added: adding.length, held };
 }

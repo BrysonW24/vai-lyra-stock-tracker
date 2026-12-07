@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.160.0] - 2026-12-07
+
+Import your holdings from a broker file.
+
+### Changed
+
+- The portfolio page takes a CommSec, Stake or Interactive Brokers CSV, shows the rows it read and the ones it left out with the reason, and saves only what you confirm.
+- A name you already hold stays as it is unless you choose to replace it.
+
 ## [0.158.0] - 2026-12-07
 
 Groundwork for importing your holdings from a broker file.
@@ -2168,7 +2177,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.158.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.0...HEAD
+[0.160.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.158.0...v0.160.0
 [0.158.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.13...v0.158.0
 [0.149.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.9...v0.149.13
 [0.149.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.8...v0.149.9
