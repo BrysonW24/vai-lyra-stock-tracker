@@ -1,4 +1,4 @@
-import { bookTotals, weightText, NO_COST, hasCost } from '@/lib/portfolio-totals';
+import { bookTotals, weightText, NO_COST, hasCost, gainTone, splitCaveat } from '@/lib/portfolio-totals';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { Suspense } from 'react';
@@ -143,6 +143,8 @@ export default async function OverviewPage() {
     equity,
     investedBasis: book.cost,
     uncostedValue: book.uncostedValue,
+    noReturn: book.noGain,
+    returnDoubted: book.doubted,
     cashAvailable,
     monthlyContribution: inBase ? (constraints?.monthlyContribution ?? null) : null,
     targetAmount: inBase ? (constraints?.goalTargetAmount ?? null) : null,
@@ -277,7 +279,7 @@ export default async function OverviewPage() {
                     <span className="text-ink-3">Value</span>
                     <span className="text-right text-ink-title">{formatCurrency(holding.marketValue, holding.currency)}</span>
                     <span className="text-ink-3">P/L</span>
-                    <span className={`text-right ${toneClass(holding.unrealisedPnl)}`}>{hasCost(holding) ? formatCurrency(holding.unrealisedPnl, holding.currency) : NO_COST}</span>
+                    <span className={`text-right ${gainTone(holding)}`}>{hasCost(holding) ? `${formatCurrency(holding.unrealisedPnl, holding.currency)}${splitCaveat(holding)}` : NO_COST}</span>
                     <span className="text-ink-3">Signal</span>
                     <span className="text-right text-ink-title">{holding.signalScore} {formatSignedNumber(holding.scoreDelta, 0)}</span>
                     <span className="text-ink-3">Risk</span>

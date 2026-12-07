@@ -93,11 +93,11 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
               of <span className="text-ink-title">{cur(goal.target)}</span> {goal.targetIsMilestone ? 'next milestone' : 'target'}
               {' · '}
               {goal.returnKnown ? (
-                <span className={returnPositive ? 'text-positive' : 'text-negative-soft'}>
-                  {returnPositive ? '+' : ''}{cur(goal.totalReturnDollars)} ({goal.totalReturnPct >= 0 ? '+' : ''}{goal.totalReturnPct}%) invested
+                <span className={goal.returnDoubted ? 'text-ink-3' : returnPositive ? 'text-positive' : 'text-negative-soft'}>
+                  {returnPositive ? '+' : ''}{cur(goal.totalReturnDollars)} ({goal.totalReturnPct >= 0 ? '+' : ''}{goal.totalReturnPct}%) invested{goal.returnDoubted ? ' (split unchecked)' : ''}
                 </span>
               ) : (
-                <span>No cost saved</span>
+                <span>{goal.noReturn}</span>
               )}
             </p>
           </div>

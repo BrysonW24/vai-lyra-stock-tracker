@@ -32,6 +32,7 @@ export interface NbaHolding {
   unrealisedPnl: number;
   marketValue: number;
   riskState?: string;
+  splitCheck?: 'pending' | 'failed';
 }
 export interface NbaWatch {
   symbol: string;
@@ -69,6 +70,7 @@ export function computeNextBestActions(
   for (const h of portfolio) {
     const cost = h.marketValue - h.unrealisedPnl;
     if (cost <= 0) continue; // can't compute a meaningful % from a non-positive cost basis
+    if (h.splitCheck) continue; // an unread split can look like a large loss
     const pct = (h.unrealisedPnl / cost) * 100;
     const riskFlag = !!h.riskState && /elevated|high|breach|stop|reduce/i.test(h.riskState);
     if (h.unrealisedPnl < 0 && (pct <= stopPct || riskFlag)) {

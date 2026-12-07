@@ -136,9 +136,9 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
     const sym = h.symbol;
     const href = `/tickers/${sym}`;
     // NaN when no cost is saved (or no price): then no figure appears anywhere on the card.
-    const known = Number.isFinite(h.unrealisedPnlPercent);
+    const known = Number.isFinite(h.unrealisedPnlPercent) && !h.splitCheck;
     const move = known ? pct(h.unrealisedPnlPercent) : '';
-    const gap = hasCost(h) ? 'Not priced' : NO_COST;
+    const gap = !hasCost(h) ? NO_COST : h.splitCheck === 'pending' ? 'Checking share splits' : h.splitCheck ? 'Share splits could not be read' : 'Not priced';
     const moveLine = known ? `Move on what you paid: ${move}.` : `${gap}.`;
 
     // 1. Thesis broken - the loudest signal. The reason you were in it no longer holds.
@@ -162,7 +162,7 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
     }
 
     // 2. Through the loss line - a poor performer past where a stop would sit.
-    if (h.unrealisedPnlPercent <= t.cutLossPct) {
+    if (known && h.unrealisedPnlPercent <= t.cutLossPct) {
       actions.push({
         id: `cut-${sym}`,
         kind: 'cut_loss',
@@ -202,7 +202,7 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
     }
 
     // 4. Extended winner - protect the gain by banking some.
-    if (h.riskState === 'overextended' || h.unrealisedPnlPercent >= t.takeProfitPct) {
+    if (h.riskState === 'overextended' || (known && h.unrealisedPnlPercent >= t.takeProfitPct)) {
       actions.push({
         id: `tp-${sym}`,
         kind: 'take_profit',

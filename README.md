@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.175.4  2026-12-07  No false loss while share splits are loading
 0.175.3  2026-12-07  A trade has to start the sentence
 0.175.2  2026-12-07  A question or a price is no longer logged as a trade
 0.175.1  2026-12-07  The Solo trade log says what it sends
@@ -812,7 +813,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(376 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(377 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
