@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.165.7] - 2026-12-07
+
+Groundwork: circle members can live in the database.
+
+### Changed
+
+- Circle member records can now be copied to the database and read from there when switched on. Nothing changes until then.
+
 ## [0.165.6] - 2026-12-07
 
 Groundwork: one record for each person.
@@ -2841,7 +2849,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.6...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.7...HEAD
+[0.165.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.6...v0.165.7
 [0.165.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.4...v0.165.6
 [0.165.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.3...v0.165.4
 [0.165.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.1...v0.165.3

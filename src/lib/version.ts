@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.165.7',
+    date: '2026-12-07',
+    title: 'Groundwork: circle members can live in the database',
+    highlights: [
+      'Circle member records can now be copied to the database and read from there when switched on. Nothing changes until then.',
+    ],
+  },
+  {
     version: '0.165.6',
     date: '2026-12-07',
     title: 'Groundwork: one record for each person',
