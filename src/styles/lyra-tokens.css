@@ -1,5 +1,5 @@
 /*
- * LYRA DESIGN TOKENS - v1.1.0 (2026-08-05)
+ * LYRA DESIGN TOKENS - v1.1.1 (2026-12-07)
  *
  * SINGLE SOURCE OF TRUTH: lyra-ux/TOKENS.md carries the same version and the canonical table.
  * The Tailwind theme (tailwind.config.ts) mirrors these values for utility classes; plain-CSS
@@ -37,8 +37,8 @@
   --lyra-ink: #eef3f8;           --lyra-ink-rgb: 238 243 248;
   --lyra-ink-title: #dbe5ee;     --lyra-ink-title-rgb: 219 229 238;
   --lyra-ink-2: #a8b5c2;         --lyra-ink-2-rgb: 168 181 194;
-  --lyra-ink-3: #8190a0;         --lyra-ink-3-rgb: 129 144 160;
-  --lyra-ink-dim: #5e6b78;       --lyra-ink-dim-rgb: 94 107 120;
+  --lyra-ink-3: #93a1b0;         --lyra-ink-3-rgb: 147 161 176;
+  --lyra-ink-dim: #7d8b99;       --lyra-ink-dim-rgb: 125 139 153;
 
   /* Accent (amber) */
   --lyra-accent: #f3a33a;        --lyra-accent-rgb: 243 163 58;
@@ -95,8 +95,8 @@
   --lyra-ink: #12222a;           --lyra-ink-rgb: 18 34 42;
   --lyra-ink-title: #0f1d24;     --lyra-ink-title-rgb: 15 29 36;
   --lyra-ink-2: #46575f;         --lyra-ink-2-rgb: 70 87 95;
-  --lyra-ink-3: #5c6b73;         --lyra-ink-3-rgb: 92 107 115;
-  --lyra-ink-dim: #8a97a0;       --lyra-ink-dim-rgb: 138 151 160;
+  --lyra-ink-3: #4f5e66;         --lyra-ink-3-rgb: 79 94 102;
+  --lyra-ink-dim: #5f6e76;       --lyra-ink-dim-rgb: 95 110 118;
 
   /* Accent (amber) - darkened for AA on light; tint becomes a pale fill */
   --lyra-accent: #b45309;        --lyra-accent-rgb: 180 83 9;

@@ -30,29 +30,23 @@ export function DemoConversionCta() {
   if (!show) return null;
 
   return (
-    <div className="mb-3 flex flex-col gap-2.5 rounded-panel border border-blue/30 bg-blue-tint/50 p-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex items-start gap-2.5">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-cell bg-blue-tint text-blue-info">
-          <Sparkles size={16} />
+    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-panel border border-blue/30 bg-blue-tint/50 px-3 py-2">
+      <p className="flex min-w-0 items-center gap-2 text-xs text-ink-2">
+        <Sparkles size={14} className="shrink-0 text-blue-info" />
+        <span>
+          <span className="font-semibold text-ink">Demo tour.</span> A free account keeps your setup.
         </span>
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-ink">You&apos;re exploring the demo. Keep what you build.</p>
-          <p className="mt-0.5 text-xs leading-relaxed text-ink-2">
-            Create a free account and your setup carries straight over - synced across your devices,
-            with notifications on. Nothing to re-enter.
-          </p>
-        </div>
-      </div>
-      <div className="flex shrink-0 items-center gap-2">
+      </p>
+      <div className="ml-auto flex shrink-0 items-center gap-2">
         <Link
           href="/auth/login"
-          className="rounded-cell border border-line-strong px-3 py-2 text-xs font-medium text-ink-2 transition hover:border-blue/40"
+          className="rounded-cell border border-line-strong px-2.5 py-1 text-xs font-medium text-ink-2 transition hover:border-blue/40"
         >
           Sign in
         </Link>
         <Link
           href="/auth/signup"
-          className="inline-flex items-center gap-1.5 rounded-cell bg-blue-tint px-3 py-2 text-xs font-semibold text-blue-info ring-1 ring-blue/40 transition hover:brightness-125"
+          className="inline-flex items-center gap-1.5 rounded-cell bg-blue-tint px-2.5 py-1 text-xs font-semibold text-blue-info ring-1 ring-blue/40 transition hover:brightness-125"
         >
           Create account <ArrowRight size={13} />
         </Link>
