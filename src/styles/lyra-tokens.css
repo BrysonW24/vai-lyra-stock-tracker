@@ -6,9 +6,9 @@
  * consumers (glass panel classes in globals.css, keyframes) read the variables here.
  * Drift between the three is a shippable-blocking bug: run `node lyra-ux/check-tokens.mjs`.
  *
- * THEMING (v1.1.0): Lyra is dark by nature - dark is the :root default. A light theme is applied
- * app-wide by setting data-theme="light" on <html> (Settings > Appearance; persisted; no-FOUC
- * script in layout.tsx sets it before paint). Every token carries TWO forms:
+ * THEMING: light is the app's default - the server renders data-theme="light" on <html> and the
+ * no-FOUC script in layout.tsx removes it for someone who chose dark (Settings > Appearance;
+ * persisted). Dark values are the :root block. Every token carries TWO forms:
  *   --lyra-x       the hex value, for direct var() consumers (glass panels, keyframes, inline SVG)
  *   --lyra-x-rgb   the "R G B" channel triplet, so Tailwind's `rgb(var(--x-rgb) / <alpha-value>)`
  *                  colours keep working with opacity modifiers (bg-panel/60) AND re-theme.
@@ -17,7 +17,7 @@
  * hex in components - add a token here + TOKENS.md + tailwind.config.ts in one change with a bump.
  */
 
-/* ============================ DARK (default, "Lyra is dark by nature") ============================ */
+/* ============================ DARK (the :root values; chosen in Settings) ============================ */
 :root {
   color-scheme: dark;
 
@@ -75,7 +75,7 @@
   --lyra-dur: 200ms;
 }
 
-/* ============================ LIGHT (opt-in, app-wide via data-theme) ============================ */
+/* ============================ LIGHT (the default, app-wide via data-theme) ============================ */
 :root[data-theme='light'] {
   color-scheme: light;
 

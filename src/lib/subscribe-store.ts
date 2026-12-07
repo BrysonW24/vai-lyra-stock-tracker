@@ -10,6 +10,7 @@
  * confirmation link is opened) -> unsubscribed (STOP, the link, a blocked bot, or 'replaced' when
  * the same chat / inbox subscribes again). Nothing is ever deleted; a row is the audit trail.
  */
+import { record } from '@/lib/messaging/ledger';
 import type { SubscribeChannel, SubscribeTopic } from './subscribe';
 
 export type SupabaseLike = {
@@ -147,6 +148,7 @@ export async function unsubscribeById(client: SupabaseLike, id: string, reason: 
     .from(TABLE)
     .update({ status: 'unsubscribed', unsubscribe_reason: reason, unsubscribed_at: stamp, updated_at: stamp })
     .eq('id', row.id);
+  if (!error) await record({ type: 'briefing', channel: 'email', metric: 'stopped' });
   return error ? 'error' : 'done';
 }
 

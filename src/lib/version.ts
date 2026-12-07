@@ -23,13 +23,187 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.185.0',
+    version: '0.161.5',
     date: '2026-12-07',
     title: 'A morning guide for your own holdings, and tonight\'s events for your names',
     highlights: [
       'The morning guide can now be written for every account with holdings: your levels, the last US session and closing quotes, in your own time zone.',
       'An evening message lists earnings and calendar events for your names, and says nothing on a night with none.',
       'Both stay switched off until Lyra turns them on.',
+    ],
+  },
+  {
+    version: '0.160.9',
+    date: '2026-12-07',
+    title: 'Readable chart labels and a taller switch on phones',
+    highlights: [
+      'The numbers on the example chart during setup are now readable on a phone.',
+      'On and off switches are a little taller.',
+      'The answer buttons during setup are bigger and easier to tap.',
+    ],
+  },
+  {
+    version: '0.160.8',
+    date: '2026-12-07',
+    title: 'Settings and trade log read as cards on a phone',
+    highlights: [
+      'The ticker list in Settings and the trade log no longer need a sideways swipe on a phone.',
+      'The Undo button on a trade is large enough to tap.',
+    ],
+  },
+  {
+    version: '0.160.6',
+    date: '2026-12-07',
+    title: 'Lyra opens in light, with dark one tap away',
+    highlights: [
+      'Light is now the default. If you chose dark in Settings, you keep dark.',
+      'In light, red and green figures, status labels and the price chart are readable instead of staying dark, and the chart changes with the theme while it is open.',
+      'Fixed: on the watchlist at desktop width, the signal score field ran past the edge of its panel.',
+    ],
+  },
+  {
+    version: '0.160.5',
+    date: '2026-12-07',
+    title: 'On a phone, your five daily screens are one tap away',
+    highlights: [
+      'The bottom bar is now Home, Watchlist, Portfolio, Updates, Ask and Explore.',
+      'Ask Lyra moved into the bar, so nothing floats over what you are reading. Feedback is at the top of Explore.',
+      'The Solo notice is one line.',
+      'Desktop is unchanged.',
+    ],
+  },
+  {
+    version: '0.160.4',
+    date: '2026-12-07',
+    title: 'Adding a name or a holding is shorter on a phone',
+    highlights: [
+      'On the watchlist, the add form comes first.',
+      'Adding a holding asks for ticker, quantity and price; fees, date and note are one tap away.',
+      'Desktop is unchanged.',
+    ],
+  },
+  {
+    version: '0.160.3',
+    date: '2026-12-07',
+    title: 'A plan for each holding',
+    highlights: [
+      'On the portfolio page you can now note why you own each holding, your price level and a date to look again.',
+      'Without an account, or until account storage is switched on, plans are saved on that device only, and the page says so.',
+    ],
+  },
+  {
+    version: '0.160.2',
+    date: '2026-12-07',
+    title: 'Synced pages stop promising a nightly job',
+    highlights: [
+      'The fundamentals, IPO, calendar and news screens now say what has synced, instead of promising a nightly sync that may not be switched on.',
+    ],
+  },
+  {
+    version: '0.160.1',
+    date: '2026-12-07',
+    title: 'Bigger reading text and buttons on phones, on every page',
+    highlights: [
+      'Paragraphs read at 14px on a phone.',
+      'Buttons, filter chips and links are at least 28px tall, with the main ones larger.',
+      'The investigation graph is drawn wider on phones, so its labels can be read; swipe it sideways.',
+      'Desktop is unchanged.',
+    ],
+  },
+  {
+    version: '0.160.0',
+    date: '2026-12-07',
+    title: 'Wider world feed',
+    highlights: [
+      'The world feed reads 71 more companies across AI, chips, power, robotics, cybersecurity and quantum, and several theme tags are corrected.',
+      'Everyday words such as \'on\', \'be\' and \'net\' are no longer read as company tickers in chat.',
+      'Search suggestions use current symbols for Block and ABB, and no longer suggest Wish. The sector lists in setup offer current symbols only.',
+    ],
+  },
+  {
+    version: '0.159.7',
+    date: '2026-12-07',
+    title: 'Ask Lyra in Telegram about your levels, your goal and your week',
+    highlights: [
+      'New commands: /why, /level, /goal, /week and /when.',
+      'Send /level NVDA 120 to set a price level on a name you watch, or /level to list them.',
+      'Each answer is read from your own account. None of them suggests what to do.',
+    ],
+  },
+  {
+    version: '0.159.6',
+    date: '2026-12-07',
+    title: 'Pick when you hear from Lyra',
+    highlights: [
+      'A new Message schedule screen under your account: a morning time, an evening time, the days, and your quiet hours in one place.',
+      'Lyra does not send at the morning and evening times yet - the screen says so and keeps your choice.',
+      'It says where each choice is kept: with your account, or on this device only.',
+    ],
+  },
+  {
+    version: '0.159.4',
+    date: '2026-12-07',
+    title: 'Chat answers from your own account summary',
+    highlights: [
+      'Signed in, Ask Lyra now reads one code-built summary of your account: what you hold, each weight, your stops, targets and watch levels, and your goal.',
+      'Each of those figures has one source. The AI cannot work out or add figures of its own.',
+    ],
+  },
+  {
+    version: '0.159.3',
+    date: '2026-12-07',
+    title: 'Fewer messages, and your own levels reported in your words',
+    highlights: [
+      'When a watched name closes the hour across a level you set, Lyra says so in those words and nothing more.',
+      'Single-stock pings are now off until you choose an alert mode. A level you set still reaches you.',
+      'At most two scheduled summaries are sent in a day, and the daily one says when none of your levels was crossed.',
+      'The Updates and Briefing pages name who wrote the text in plain words, never a file on a server.',
+    ],
+  },
+  {
+    version: '0.159.2',
+    date: '2026-12-07',
+    title: 'A weekly report on how messages are doing',
+    highlights: [
+      'Lyra counts when a trade is logged within a day of a message, by kind of message only, never by person.',
+      'On Friday evening the circle owners get a report of stops, ratings and replies for each kind of message, naming the one doing worst.',
+    ],
+  },
+  {
+    version: '0.159.1',
+    date: '2026-12-07',
+    title: 'Every writer sits the same message exam',
+    highlights: [
+      'Any model Lyra scores now writes the same example messages and is marked beside the message code writes by itself. A model is offered for a message only after passing every example three times.',
+    ],
+  },
+  {
+    version: '0.159.0',
+    date: '2026-12-07',
+    title: 'Lyra counts what it sends, and its messaging exam covers every kind of message',
+    highlights: [
+      'Sends, failures, ratings, pauses and stops are now counted by day, kind of message and channel, with no name or address.',
+      'The messaging exam names the kind of message in every case and adds quiet days, old figures, crossed levels, goals and questions.',
+      'An answer that tells the reader what to do with their money fails the exam.',
+    ],
+  },
+  {
+    version: '0.158.0',
+    date: '2026-12-07',
+    title: 'A command menu in Telegram, and the same buttons under every circle read',
+    highlights: [
+      'Telegram now shows a command menu beside the text box. Owner tools appear only for owners.',
+      'Circle reads carry Why?, Mute a name, Less like this and Open in Lyra, beside the thumbs-up.',
+      'A muted name stays in your holdings and is left out of your reads until you add it again.',
+    ],
+  },
+  {
+    version: '0.157.0',
+    date: '2026-12-07',
+    title: 'Tick the company sizes you care about when you set up',
+    highlights: [
+      'Account setup now asks which company sizes you want to hear about, from penny stocks to ultra large. Optional, and Lyra says plainly that it is in pilot.',
+      'The choice is kept on your device, and with your account once that is switched on. Updates are not sorted by size yet.',
     ],
   },
   {

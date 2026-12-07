@@ -6,7 +6,7 @@ import { ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
 import { BRIEFING_THEME_STYLE, briefingAgeLabel, briefingDayLabel, briefingHasStopped, briefingSections, type Briefing, type BriefingItem } from '@/lib/briefing';
 import type { BriefingBook } from '@/lib/updates/book';
 import { personalise } from '@/lib/updates/personalise';
-import { modelHost, modelName } from '@/lib/updates/view';
+import { writtenBy } from '@/lib/updates/view';
 import { pageTitleClass, panelClass, panelSoftClass, tagPillClass } from '@/lib/ui';
 import { useDeviceSymbols } from '@/components/briefing/useDeviceSymbols';
 
@@ -96,7 +96,7 @@ function provenance(briefing: Briefing): string {
   const removed = briefing.removed > 0 ? ` (${briefing.removed} removed by those checks)` : '';
   if (briefing.provider) {
     // The free briefing: an open model wrote each item from one page Lyra's own job opened.
-    const writer = briefing.model ? ` Written by ${modelName(briefing.model)}, ${modelHost(briefing.provider)}` : ' Written by an open-source model';
+    const writer = ` ${writtenBy(briefing.model ?? '', briefing.provider ?? '')}`;
     const pages = briefing.pagesOpened > 0 ? `, from ${briefing.pagesOpened} page${briefing.pagesOpened === 1 ? '' : 's'} Lyra opened itself` : '';
     return `${count}${removed}.${writer}${pages}.`;
   }
