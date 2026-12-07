@@ -430,6 +430,9 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.148.1  2026-12-07  A backend you can rely on: a scan that sees nothing says so, your alerts only ever go to you, and the rate-decision dates run into 2028
+0.148.0  2026-12-07  Honest states: no sample data passed off as yours, saves that say when they failed, and prices for names outside the scan
+0.146.0  2026-12-07  Easier to read on every screen, and the calculators now show the right answer
 0.144.0  2026-11-19  Lyra on Telegram for a few invited friends: ask anything privately, a world read twice a day, feedback straight to the owners
 0.143.0  2026-11-18  Australia's economy, read as a whole: what growth, living standards, jobs and inflation mean together
 0.142.0  2026-11-18  Free market updates with no account and no paid key, and Fusion Energy joins the themes
@@ -603,7 +606,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(172 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(175 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
