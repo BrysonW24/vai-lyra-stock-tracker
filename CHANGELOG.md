@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.169.8] - 2026-12-07
+
+Setup sector figures are clearer in the dark theme.
+
+### Changed
+
+- The figure on each sector tile of the setup screen is drawn a little stronger in the dark theme, so the first two can be read as easily as the rest.
+
 ## [0.169.7] - 2026-12-07
 
 The Solo updates page says Lyra is in pilot.
@@ -3521,7 +3529,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.7...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.8...HEAD
+[0.169.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.7...v0.169.8
 [0.169.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.6...v0.169.7
 [0.169.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.2...v0.169.6
 [0.169.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.1...v0.169.2

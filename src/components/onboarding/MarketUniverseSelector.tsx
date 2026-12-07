@@ -128,7 +128,7 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
                 }}
               >
                 <span className="truncate text-[12px] font-medium leading-tight">{label}</span>
-                {names ? <span className="shrink-0 font-mono text-[11px] opacity-70">{names}</span> : null}
+                {names ? <span className="shrink-0 font-mono text-[11px] opacity-80 [[data-theme=light]_&]:opacity-70">{names}</span> : null}
               </div>
             );
           })}
