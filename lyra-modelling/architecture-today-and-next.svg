@@ -112,21 +112,23 @@
 <text x="327.7" y="413.0" font-size="11" fill="#55607A">Did the stock double within 12 months</text>
 <text x="327.7" y="428.0" font-size="11" fill="#55607A">before falling 80%, while staying listed</text>
 <text x="327.7" y="443.0" font-size="11" fill="#55607A">with growing liquidity?</text>
-<rect x="315.7" y="468.0" width="261.7" height="95.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
-<rect x="315.7" y="477.0" width="3.5" height="77.0" rx="1.75" fill="#15803D"/>
+<rect x="315.7" y="468.0" width="261.7" height="125.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="315.7" y="477.0" width="3.5" height="107.0" rx="1.75" fill="#15803D"/>
 <rect x="327.7" y="478.0" width="39" height="17" rx="8.5" fill="#E7F6EC"/>
 <text x="347.1" y="490.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#15803D">LIVE</text>
 <text x="327.7" y="517.0" font-size="13" font-weight="700" fill="#0F1B3D">Signal outcomes</text>
 <text x="327.7" y="532.0" font-size="11" fill="#55607A">What each past score did 1, 5, 20 and 60</text>
-<text x="327.7" y="547.0" font-size="11" fill="#55607A">days later: 3,194 rows in production.</text>
-<rect x="315.7" y="572.0" width="261.7" height="110.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
-<rect x="315.7" y="581.0" width="3.5" height="92.0" rx="1.75" fill="#B45309"/>
-<rect x="327.7" y="582.0" width="107" height="17" rx="8.5" fill="#FDF1DC"/>
-<text x="381.2" y="594.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#B45309">NOT SWITCHED ON</text>
-<text x="327.7" y="621.0" font-size="13" font-weight="700" fill="#0F1B3D">Prediction ledger</text>
-<text x="327.7" y="636.0" font-size="11" fill="#55607A">Three production tables that cannot be</text>
-<text x="327.7" y="651.0" font-size="11" fill="#55607A">edited or deleted. Created 7 Dec 2026. 0</text>
-<text x="327.7" y="666.0" font-size="11" fill="#55607A">rows.</text>
+<text x="327.7" y="547.0" font-size="11" fill="#55607A">days later: 3,194 rows. Newest signal</text>
+<text x="327.7" y="562.0" font-size="11" fill="#55607A">measured 31 Jul 2026; none added since 22</text>
+<text x="327.7" y="577.0" font-size="11" fill="#55607A">Oct.</text>
+<rect x="315.7" y="602.0" width="261.7" height="110.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="315.7" y="611.0" width="3.5" height="92.0" rx="1.75" fill="#B45309"/>
+<rect x="327.7" y="612.0" width="107" height="17" rx="8.5" fill="#FDF1DC"/>
+<text x="381.2" y="624.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#B45309">NOT SWITCHED ON</text>
+<text x="327.7" y="651.0" font-size="13" font-weight="700" fill="#0F1B3D">Prediction ledger</text>
+<text x="327.7" y="666.0" font-size="11" fill="#55607A">Three production tables that cannot be</text>
+<text x="327.7" y="681.0" font-size="11" fill="#55607A">edited or deleted. Created 7 Dec 2026. 0</text>
+<text x="327.7" y="696.0" font-size="11" fill="#55607A">rows.</text>
 <rect x="315.7" y="999.0" width="261.7" height="216.0" rx="9" fill="none" stroke="#9AA5BC" stroke-dasharray="5 4"/>
 <circle cx="330.7" cy="1016.0" r="2.2" fill="#9AA5BC"/>
 <text x="340.7" y="1020.0" font-size="11" fill="#0F1B3D">Universe from 991 to about 8,000 names</text>
@@ -333,34 +335,36 @@
 <text x="1449.7" y="252.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#15803D">LIVE</text>
 <text x="1430.3" y="279.0" font-size="13" font-weight="700" fill="#0F1B3D">Radar score and signal state</text>
 <text x="1430.3" y="294.0" font-size="11" fill="#55607A">From the deterministic score.</text>
-<rect x="1418.3" y="319.0" width="261.7" height="80.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
-<rect x="1418.3" y="328.0" width="3.5" height="62.0" rx="1.75" fill="#15803D"/>
+<rect x="1418.3" y="319.0" width="261.7" height="110.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="1418.3" y="328.0" width="3.5" height="92.0" rx="1.75" fill="#15803D"/>
 <rect x="1430.3" y="329.0" width="39" height="17" rx="8.5" fill="#E7F6EC"/>
 <text x="1449.7" y="341.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#15803D">LIVE</text>
 <text x="1430.3" y="368.0" font-size="13" font-weight="700" fill="#0F1B3D">Track record</text>
-<text x="1430.3" y="383.0" font-size="11" fill="#55607A">Real outcomes of past signals.</text>
-<rect x="1418.3" y="408.0" width="261.7" height="110.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
-<rect x="1418.3" y="417.0" width="3.5" height="92.0" rx="1.75" fill="#15803D"/>
-<rect x="1430.3" y="418.0" width="39" height="17" rx="8.5" fill="#E7F6EC"/>
-<text x="1449.7" y="430.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#15803D">LIVE</text>
-<text x="1430.3" y="457.0" font-size="13" font-weight="700" fill="#0F1B3D">Models page</text>
-<text x="1430.3" y="472.0" font-size="11" fill="#55607A">A catalogue of every model and its stage.</text>
-<text x="1430.3" y="487.0" font-size="11" fill="#55607A">Its stage labels overstate today and are</text>
-<text x="1430.3" y="502.0" font-size="11" fill="#55607A">being corrected.</text>
-<rect x="1418.3" y="527.0" width="261.7" height="95.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
-<rect x="1418.3" y="536.0" width="3.5" height="77.0" rx="1.75" fill="#9F1239"/>
-<rect x="1430.3" y="537.0" width="88" height="17" rx="8.5" fill="#FCE8EC"/>
-<text x="1474.5" y="549.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#9F1239">EXAMPLE DATA</text>
-<text x="1430.3" y="576.0" font-size="13" font-weight="700" fill="#0F1B3D">Emerging Winners page</text>
-<text x="1430.3" y="591.0" font-size="11" fill="#55607A">An example queue, badged illustrative,</text>
-<text x="1430.3" y="606.0" font-size="11" fill="#55607A">until the ledger has a real run.</text>
-<rect x="1418.3" y="631.0" width="261.7" height="95.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
-<rect x="1418.3" y="640.0" width="3.5" height="77.0" rx="1.75" fill="#15803D"/>
-<rect x="1430.3" y="641.0" width="39" height="17" rx="8.5" fill="#E7F6EC"/>
-<text x="1449.7" y="653.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#15803D">LIVE</text>
-<text x="1430.3" y="680.0" font-size="13" font-weight="700" fill="#0F1B3D">Paper bot</text>
-<text x="1430.3" y="695.0" font-size="11" fill="#55607A">A simulation driven by the deterministic</text>
-<text x="1430.3" y="710.0" font-size="11" fill="#55607A">signals, not by a model.</text>
+<text x="1430.3" y="383.0" font-size="11" fill="#55607A">Real outcomes of past signals, to 31 Jul</text>
+<text x="1430.3" y="398.0" font-size="11" fill="#55607A">2026. The nightly job that adds to it has</text>
+<text x="1430.3" y="413.0" font-size="11" fill="#55607A">not passed since October.</text>
+<rect x="1418.3" y="438.0" width="261.7" height="110.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="1418.3" y="447.0" width="3.5" height="92.0" rx="1.75" fill="#15803D"/>
+<rect x="1430.3" y="448.0" width="39" height="17" rx="8.5" fill="#E7F6EC"/>
+<text x="1449.7" y="460.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#15803D">LIVE</text>
+<text x="1430.3" y="487.0" font-size="13" font-weight="700" fill="#0F1B3D">Models page</text>
+<text x="1430.3" y="502.0" font-size="11" fill="#55607A">A catalogue of every model and its stage.</text>
+<text x="1430.3" y="517.0" font-size="11" fill="#55607A">Its stage labels overstate today and are</text>
+<text x="1430.3" y="532.0" font-size="11" fill="#55607A">being corrected.</text>
+<rect x="1418.3" y="557.0" width="261.7" height="95.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="1418.3" y="566.0" width="3.5" height="77.0" rx="1.75" fill="#9F1239"/>
+<rect x="1430.3" y="567.0" width="88" height="17" rx="8.5" fill="#FCE8EC"/>
+<text x="1474.5" y="579.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#9F1239">EXAMPLE DATA</text>
+<text x="1430.3" y="606.0" font-size="13" font-weight="700" fill="#0F1B3D">Emerging Winners page</text>
+<text x="1430.3" y="621.0" font-size="11" fill="#55607A">An example queue, badged illustrative,</text>
+<text x="1430.3" y="636.0" font-size="11" fill="#55607A">until the ledger has a real run.</text>
+<rect x="1418.3" y="661.0" width="261.7" height="95.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="1418.3" y="670.0" width="3.5" height="77.0" rx="1.75" fill="#15803D"/>
+<rect x="1430.3" y="671.0" width="39" height="17" rx="8.5" fill="#E7F6EC"/>
+<text x="1449.7" y="683.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#15803D">LIVE</text>
+<text x="1430.3" y="710.0" font-size="13" font-weight="700" fill="#0F1B3D">Paper bot</text>
+<text x="1430.3" y="725.0" font-size="11" fill="#55607A">A simulation driven by the deterministic</text>
+<text x="1430.3" y="740.0" font-size="11" fill="#55607A">signals, not by a model.</text>
 <rect x="1418.3" y="999.0" width="261.7" height="216.0" rx="9" fill="none" stroke="#9AA5BC" stroke-dasharray="5 4"/>
 <circle cx="1433.3" cy="1016.0" r="2.2" fill="#9AA5BC"/>
 <text x="1443.3" y="1020.0" font-size="11" fill="#0F1B3D">A research queue from real predictions</text>
