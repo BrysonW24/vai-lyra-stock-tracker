@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.169.0] - 2026-12-07
+
+Main buttons are easier to read in the dark theme.
+
+### Changed
+
+- In the dark theme the colour behind the main buttons is a little deeper, so the white words stand out.
+
 ## [0.168.15] - 2026-12-07
 
 Your download and account deletion use confirmed details only.
@@ -3476,7 +3484,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.15...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.0...HEAD
+[0.169.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.15...v0.169.0
 [0.168.15]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.14...v0.168.15
 [0.168.14]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.13...v0.168.14
 [0.168.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.12...v0.168.13

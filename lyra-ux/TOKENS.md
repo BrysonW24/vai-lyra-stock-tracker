@@ -1,7 +1,7 @@
 # Lyra Design Tokens
 
 ```
-version: 1.1.1
+version: 1.1.2
 date: 2026-08-05
 mirrors: src/styles/lyra-tokens.css · tailwind.config.ts (both carry this version)
 check:   node lyra-ux/check-tokens.mjs
@@ -60,7 +60,8 @@ translucent gradients in `globals.css`) carry their own light overrides there.
 
 | Token | Dark | Light | Rule |
 |---|---|---|---|
-| `--lyra-cta-gradient` | `linear-gradient(90deg, #43d18b, #1e63ff)` | `linear-gradient(90deg, #047857, #0e7490)` | THE primary CTA. One per view, maximum. |
+| `--lyra-cta-gradient` | `linear-gradient(90deg, #22764d, #1c5ff8)` | `linear-gradient(90deg, #047857, #0e7490)` | THE primary CTA. One per view, maximum. White text holds 4.5:1. |
+| `--lyra-text-gradient` | `linear-gradient(90deg, #43d18b, #1e63ff)` | `linear-gradient(90deg, #047857, #0e7490)` | Large gradient lettering only, never behind text. |
 | `--lyra-radius-panel` / `rounded-panel` | `0.75rem` | - | Panel cards |
 | `--lyra-radius-cell` / `rounded-cell` | `0.5rem` | - | Stat cells, inputs, small cards |
 | `--lyra-radius-chip` | `9999px` | - | Pills and chips |
