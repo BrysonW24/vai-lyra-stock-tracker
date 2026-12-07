@@ -28,7 +28,11 @@ function database(tables: Record<string, Row[]>, failing: string[] = []): Supaba
   } as unknown as SupabaseClient;
 }
 
-const deps: ContextCardDeps = { now: () => NOW, rate: async () => 1.5, retired: async (symbol) => symbol === 'ANSS' };
+/** A split history that was read and holds nothing. */
+const noSplits: ContextCardDeps['splits'] = async (symbols) =>
+  Object.fromEntries(symbols.map((symbol) => [symbol, { symbol, splits: [], closes: {}, dividends: [] } as never]));
+
+const deps: ContextCardDeps = { now: () => NOW, rate: async () => 1.5, retired: async (symbol) => symbol === 'ANSS', splits: noSplits };
 
 const lot = (symbol: string, quantity: number, extra: Row = {}) => ({ user_id: ME, is_active: true, symbol, quantity, ...extra });
 const close = (symbol: string, value: number, day = '2026-12-04') => ({ symbol, close: value, candle_time: `${day}T21:00:00Z` });

@@ -14,6 +14,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { fxRate, tradingCurrency } from '@/lib/fx';
 import { isRetired } from '@/lib/retired-symbols';
+import { readHoldingActions, type HoldingActions } from '@/lib/market/corporate-actions';
+import { readAcrossSplits, type SplitDoubt } from '@/lib/ai/split-reading';
 
 export const CONTEXT_CARD_VERSION = 1;
 
@@ -22,6 +24,8 @@ const PRICE_MAX_AGE_DAYS = 5;
 const MAX_HOLDINGS = 40;
 const MAX_WATCH = 40;
 const MAX_RECENT = 5;
+/** Shorter than the card's own time limit, so a slow split history costs the values, not the card. */
+const SPLITS_BUDGET_MS = 2_000;
 
 export type PlanStatus = 'no_plan' | 'inside' | 'at_or_below_stop' | 'at_or_above_target' | 'unpriced';
 
@@ -39,6 +43,10 @@ export interface CardHolding {
   plan: PlanStatus;
   stop: number | null;
   target: number | null;
+  /** Set when a share split touches this holding. Its stop and target are then not given. */
+  split?: SplitDoubt;
+  /** They wrote a stop or target that is not given because of the split. */
+  levelsLeftOut?: boolean;
 }
 
 export interface CardRule {
@@ -68,12 +76,23 @@ export interface ContextCardDeps {
   now: () => number;
   rate: (from: string, to: string) => Promise<number | null>;
   retired: (symbol: string) => Promise<boolean>;
+  /** Split history by symbol; a symbol that could not be read is null or absent. */
+  splits: (symbols: string[], nowMs: number) => Promise<Record<string, HoldingActions | null>>;
+}
+
+async function splitsWithin(symbols: string[], nowMs: number): Promise<Record<string, HoldingActions | null>> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<Record<string, never>>((resolve) => {
+    timer = setTimeout(() => resolve({}), SPLITS_BUDGET_MS);
+  });
+  return Promise.race([readHoldingActions(symbols, nowMs).catch(() => ({})), late]).finally(() => clearTimeout(timer));
 }
 
 const defaultDeps: ContextCardDeps = {
   now: Date.now,
   rate: async (from, to) => (await fxRate(from, to))?.rate ?? null,
   retired: isRetired,
+  splits: splitsWithin,
 };
 
 type Row = Record<string, unknown>;
@@ -113,7 +132,7 @@ export async function buildContextCard(client: SupabaseClient, userId: string, d
     rows(own('operator_profiles', 'goal_target_amount').limit(1)),
     rows(own('user_alert_preferences', 'timezone').limit(1)),
     rows(own('preference_profiles', 'profile').limit(1)),
-    rows(own('portfolio_positions', 'symbol, quantity, average_buy_price, stop_loss_price, take_profit_price').eq('is_active', true).limit(500)),
+    rows(own('portfolio_positions', 'symbol, quantity, average_buy_price, purchase_date, stop_loss_price, take_profit_price').eq('is_active', true).limit(500)),
     rows(own('watchlist_items', 'symbol, target_price, target_signal_score, alert_enabled').eq('is_active', true).limit(MAX_WATCH)),
     rows(own('notification_events', 'type, title, created_at').order('created_at', { ascending: false }).limit(MAX_RECENT)),
     rows(own('content_feedback', 'rating, created_at').order('created_at', { ascending: false }).limit(MAX_RECENT)),
@@ -131,20 +150,27 @@ export async function buildContextCard(client: SupabaseClient, userId: string, d
   const maxWeight = positive(operator?.[0]?.max_position_size_pct);
 
   // Several lots of one name are one holding. The plan is the tightest the reader wrote.
-  const lots = new Map<string, { quantity: number; stop: number | null; target: number | null }>();
+  const lots = new Map<string, { typed: Array<{ quantity: number; averagePrice: number; purchaseDate: string | null }>; stop: number | null; target: number | null }>();
   for (const row of positions ?? []) {
     const symbol = text(row.symbol).toUpperCase();
     const quantity = positive(row.quantity);
     if (!symbol || quantity === null) continue;
-    const held = lots.get(symbol) ?? { quantity: 0, stop: null, target: null };
+    const held = lots.get(symbol) ?? { typed: [], stop: null, target: null };
     const stop = positive(row.stop_loss_price);
     const target = positive(row.take_profit_price);
+    held.typed.push({ quantity, averagePrice: num(row.average_buy_price) ?? 0, purchaseDate: text(row.purchase_date).slice(0, 10) || null });
     lots.set(symbol, {
-      quantity: held.quantity + quantity,
+      typed: held.typed,
       stop: stop === null ? held.stop : Math.max(stop, held.stop ?? stop),
       target: target === null ? held.target : Math.min(target, held.target ?? target),
     });
   }
+
+  // A retired symbol may now be another company: its splits are never asked for.
+  const listed: string[] = [];
+  for (const symbol of lots.keys()) if (!(await deps.retired(symbol))) listed.push(symbol);
+  const actions = listed.length ? await deps.splits(listed, nowMs).catch(() => ({}) as Record<string, HoldingActions | null>) : {};
+  const today = new Date(nowMs).toISOString().slice(0, 10);
 
   const rates = new Map<string, Promise<number | null>>();
   const toReader = (from: string): Promise<number | null> => {
@@ -155,28 +181,50 @@ export async function buildContextCard(client: SupabaseClient, userId: string, d
 
   const holdings: CardHolding[] = await Promise.all(
     [...lots.entries()].slice(0, MAX_HOLDINGS).map(async ([symbol, lot]): Promise<CardHolding> => {
-      const latest = (await deps.retired(symbol))
+      const isListed = listed.includes(symbol);
+      const latest = !isListed
         ? null
         : (await rows(client.from('stock_indicators').select('close, candle_time').eq('symbol', symbol).order('candle_time', { ascending: false }).limit(1)))?.[0];
       const asOf = text(latest?.candle_time) || null;
       const fresh = asOf !== null && nowMs - Date.parse(asOf) <= PRICE_MAX_AGE_DAYS * 86_400_000;
-      const price = fresh ? positive(latest?.close) : null;
+      let price = fresh ? positive(latest?.close) : null;
+
+      const read = lot.typed.map((typed) =>
+        isListed ? readAcrossSplits(typed, actions[symbol], today, price) : { ...typed, split: undefined, lastSplit: undefined },
+      );
+      const quantity = read.reduce((sum, entry) => sum + entry.quantity, 0);
+      // A close from before a split it has been counted for is an old-share price.
+      const oldClose = read.some((entry) => entry.lastSplit !== undefined && asOf !== null && asOf.slice(0, 10) < entry.lastSplit);
+      const split: SplitDoubt | undefined = oldClose || read.some((entry) => entry.split === 'unchecked')
+        ? 'unchecked'
+        : read.some((entry) => entry.split === 'unclear')
+          ? 'unclear'
+          : read.some((entry) => entry.split === 'converted')
+            ? 'converted'
+            : undefined;
+      if (split === 'unchecked' || split === 'unclear') price = null;
+
       const priceCurrency = tradingCurrency(symbol);
       const rate = price !== null && priceCurrency ? await toReader(priceCurrency) : null;
+      // A level written before a split is in old shares, and nothing says when it was written.
+      const stop = split ? null : lot.stop;
+      const target = split ? null : lot.target;
       let plan: PlanStatus = 'unpriced';
-      if (lot.stop === null && lot.target === null) plan = 'no_plan';
-      else if (price !== null) plan = lot.stop !== null && price <= lot.stop ? 'at_or_below_stop' : lot.target !== null && price >= lot.target ? 'at_or_above_target' : 'inside';
+      if (!split && stop === null && target === null) plan = 'no_plan';
+      else if (!split && price !== null) plan = stop !== null && price <= stop ? 'at_or_below_stop' : target !== null && price >= target ? 'at_or_above_target' : 'inside';
       return {
         symbol,
-        quantity: lot.quantity,
-        value: price !== null && rate !== null ? round2(price * rate * lot.quantity) : null,
+        quantity,
+        value: price !== null && rate !== null ? round2(price * rate * quantity) : null,
         weightPct: null,
         price,
         priceCurrency,
         priceAsOf: price !== null ? asOf : null,
         plan,
-        stop: lot.stop,
-        target: lot.target,
+        stop,
+        target,
+        ...(split ? { split } : {}),
+        ...(split && (lot.stop !== null || lot.target !== null) ? { levelsLeftOut: true } : {}),
       };
     }),
   );

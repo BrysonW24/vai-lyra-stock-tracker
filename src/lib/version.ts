@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.176.0',
+    date: '2026-12-07',
+    title: 'Chat counts your shares after a split',
+    highlights: [
+      'For a holding bought before a share split, Ask Lyra and the lines under your alerts now count it in new shares, as your portfolio screen does.',
+      'Where Lyra cannot tell, it gives no value or weight for that holding and says a split may not be accounted for.',
+    ],
+  },
+  {
     version: '0.175.6',
     date: '2026-12-07',
     title: 'Without an account, a save stays on your device',
