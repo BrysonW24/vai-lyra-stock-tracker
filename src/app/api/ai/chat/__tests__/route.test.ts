@@ -191,6 +191,16 @@ describe('POST /api/ai/chat with the free pool', () => {
     expect(off.action).toBeUndefined();
   });
 
+  it.each([
+    ['I bought 10 shares of NVDA at $180', 'I can log a $1,800 buy in NVDA.'],
+    ['log a $500 buy of NVDA', 'I can log a $500 buy in NVDA.'],
+    ['log a $500 sale of NVDA', "I can't log a sell yet"],
+  ])('answers "%s" in code, with no model call', async (sentence, said) => {
+    const reply = await ask(sentence);
+    expect(reply.text).toContain(said);
+    expect(mocks.answerWith).not.toHaveBeenCalled();
+  });
+
   it('offers no trade card for a retired name, and says why', async () => {
     mocks.quote = { valid: false, retired: true, error: 'Lyra no longer covers this name.' };
     const reply = await ask('buy $500 of ANSS');

@@ -14,6 +14,29 @@ function parseAmount(raw: string, suffix?: string): number {
 const AMOUNT = String.raw`\$?\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*([kKmM])?`;
 const SYMBOL = String.raw`([A-Za-z][A-Za-z0-9.\-]{0,11})`;
 
+// The strict forms: the whole sentence has to be the trade, so a question or any extra wording falls
+// through. The ticker must be typed in capitals, which a company name or a plain word is not.
+const NUMBER = String.raw`([0-9][0-9,]*(?:\.[0-9]+)?)`;
+const TICKER = String.raw`([A-Za-z][A-Za-z0-9]{0,5}(?:[.\-][A-Za-z]{1,3})?)`;
+const END = String.raw`(?:\s+(?:today|yesterday|this\s+morning))?\s*[.!]?$`;
+const isTicker = (word: string) => word === word.toUpperCase();
+
+/** "I bought 10 shares of NVDA at $180": the amount is the share count times the price. */
+const SHARES_AT_PRICE = new RegExp(String.raw`^(?:i\s+)?(?:just\s+)?(?:bought|purchased)\s+${NUMBER}\s+shares?\s+of\s+${TICKER}\s+(?:at|@)\s*\$?\s*${NUMBER}(?:\s+(?:each|a\s+share|per\s+share))?${END}`, 'i');
+/** "log a $500 buy of NVDA". */
+const LOG_BUY = new RegExp(String.raw`^(?:i\s+|please\s+)?(?:log|logged|record|recorded)\s+(?:a\s+)?${AMOUNT}\s+(?:buy|purchase)\s+(?:of|in)\s+${TICKER}${END}`, 'i');
+
+function parseStrictBuy(input: string): ParsedTradeIntent | null {
+  const shares = input.match(SHARES_AT_PRICE);
+  const logged = shares ? null : input.match(LOG_BUY);
+  const symbol = shares?.[2] ?? logged?.[3];
+  if (!symbol || !isTicker(symbol)) return null;
+  const notional = shares
+    ? Math.round(parseAmount(shares[1]) * parseAmount(shares[3]) * 100) / 100
+    : parseAmount(logged![1], logged![2]);
+  return notional > 0 ? { side: 'buy', symbol, notional } : null;
+}
+
 const BUY_PATTERNS: RegExp[] = [
   new RegExp(String.raw`\b(?:i\s+)?(?:made|placed|logged|recorded)?\s*(?:a\s+)?(?:trade|buy|purchase|position|investment)\s+(?:of|for)?\s*${AMOUNT}\s+(?:to|into|in|of)\s+${SYMBOL}\b`, 'i'),
   new RegExp(String.raw`\b(?:i\s+)?(?:bought|purchased|added|invested|allocated|put)\s+${AMOUNT}\s+(?:to|into|in|of)?\s+${SYMBOL}\b`, 'i'),
@@ -21,6 +44,8 @@ const BUY_PATTERNS: RegExp[] = [
 ];
 
 const SELL_LOG_PATTERNS: RegExp[] = [
+  // "log a $500 sale of NVDA"
+  new RegExp(String.raw`\b(?:log|logged|record|recorded)\s+(?:a\s+)?${AMOUNT}\s+(?:sell|sale)\s+(?:of|in)\s+${SYMBOL}\b`, 'i'),
   new RegExp(String.raw`\b(?:i\s+)?(?:sold|sell|closed|exited|dumped)\s+(?:my\s+|all\s+(?:my\s+)?|out\s+of\s+)?(?:${AMOUNT}\s+(?:of\s+)?)?${SYMBOL}\b`, 'i'),
 ];
 
@@ -40,6 +65,9 @@ export function detectSellLogIntent(text: string): boolean {
 export function parseTradeLogIntent(text: string): ParsedTradeIntent | null {
   const input = text.trim();
   if (!input || /\b(sell|sold|short|option|call|put option|live|margin)\b/i.test(input)) return null;
+
+  const strict = parseStrictBuy(input);
+  if (strict) return strict;
 
   for (const pattern of BUY_PATTERNS) {
     const match = input.match(pattern);

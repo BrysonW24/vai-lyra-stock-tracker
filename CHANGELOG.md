@@ -14,6 +14,7 @@ Chat keeps your logged trades from the AI unless you choose.
 
 - Without an account or your own key, the messages that log a trade are no longer sent to the AI model with later questions, unless Include my book is on.
 - They still show in the chat as before.
+- Lyra now reads two more ways of logging a trade without an AI model, such as 10 shares of NVDA at $180, or log a $500 buy of NVDA.
 
 ## [0.172.9] - 2026-12-07
 
