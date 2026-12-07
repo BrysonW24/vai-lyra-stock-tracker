@@ -245,7 +245,7 @@ export function RunTimeline({
 
       {/* Footer */}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-2.5">
-        <p className="min-w-0 truncate text-[11px] text-white/40">
+        <p className="min-w-0 sm:truncate text-[11px] text-white/40">
           {idle || !runId || !startedAt ? (
             'No run yet.'
           ) : (
@@ -330,7 +330,7 @@ function StageRow({
           <StageDot state={state} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className={`block truncate text-[13px] ${state === 'queued' ? 'text-white/35' : 'text-white/85'}`}>{stage.label}</span>
+          <span className={`block sm:truncate text-[13px] ${state === 'queued' ? 'text-white/35' : 'text-white/85'}`}>{stage.label}</span>
           <span
             className={`block text-[10px] ${
               state === 'running' ? 'text-sky-300/80' : state === 'warning' ? 'text-amber-300/70' : state === 'complete' ? 'text-emerald-300/60' : 'text-white/25'

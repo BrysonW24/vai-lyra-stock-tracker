@@ -499,6 +499,16 @@ textarea {
 }
 
 /*
+ * A grid with only a breakpoint template has one implicit `auto` track below it, and auto tracks
+ * grow to content width - which scrolled /watchlist and /simulation sideways (convention 03).
+ */
+@media (max-width: 760px) {
+  .grid {
+    grid-auto-columns: minmax(0, 1fr);
+  }
+}
+
+/*
  * Touch: a 44px hit area without 44px slabs - the lozenge keeps its dense size and a transparent
  * pseudo-element carries the target (chip contract, convention 04). :where() keeps specificity at
  * zero so `absolute` / `fixed` / `after:` utilities still win.

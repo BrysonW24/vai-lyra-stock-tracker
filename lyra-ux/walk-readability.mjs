@@ -196,7 +196,7 @@ for (const width of WIDTHS) {
         const [, section, param] = route.split('/');
         let value = DYNAMIC[param]?.[section];
         if (!value) {
-          await page.goto(`${ORIGIN}/${section}`, { waitUntil: 'load', timeout: 90_000 });
+          await page.goto(`${ORIGIN}/${section}`, { waitUntil: 'load', timeout: 300_000 });
           await page.waitForTimeout(1500);
           const href = await page.evaluate(
             (s) => document.querySelector(`a[href^="/${s}/"]`)?.getAttribute('href') ?? null,
@@ -208,7 +208,7 @@ for (const width of WIDTHS) {
         }
         route = `/${section}/${value}`;
       }
-      const response = await page.goto(`${ORIGIN}${route}`, { waitUntil: 'load', timeout: 90_000 });
+      const response = await page.goto(`${ORIGIN}${route}`, { waitUntil: 'load', timeout: 300_000 });
       await page.waitForLoadState('networkidle', { timeout: 6_000 }).catch(() => {});
       await page.waitForTimeout(700);
       const m = await page.evaluate(measure, { textFloor: mobile ? 12 : 11, mobile });

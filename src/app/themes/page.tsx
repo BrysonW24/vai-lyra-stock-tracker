@@ -50,7 +50,7 @@ export default async function ThemesPage() {
             {newestEvents.map((e) => (
               <div key={e.id} className="flex items-center gap-2 border-b border-line py-1.5 last:border-b-0">
                 <span className="shrink-0 font-mono text-[9px] text-ink-3">{e.date}</span>
-                <p className="min-w-0 flex-1 truncate text-[11px] text-ink-title">
+                <p className="min-w-0 flex-1 sm:truncate text-[11px] text-ink-title">
                   {e.actor}
                   {e.beneficiary ? ` -> ${e.beneficiary}` : ''}
                 </p>
