@@ -47,13 +47,21 @@ describe('buildWhatsAppMessageForEvent', () => {
     expect(message.components[0].parameters[0].text).toBe('TSLA');
   });
 
-  it('maps digest events onto the approved daily-digest template without fabricating movers', () => {
-    const message = buildWhatsAppMessageForEvent(baseEvent({ type: 'weekly_report' }));
-    expect(message.kind).toBe('template');
+  it('says a scheduled summary is ready and links to it, claiming nothing about its contents', () => {
+    const message = buildWhatsAppMessageForEvent(baseEvent({ type: 'weekly_report', url: 'https://lyra.example/updates' }));
+    expect(message.kind === 'template' && message.name).toBe('lyra_summary_ready');
     if (message.kind !== 'template') return;
-    expect(message.name).toBe('lyra_daily_digest');
-    // No invented movers - the engine summary fills the body slot.
-    expect(message.previewText).toContain('no significant movers');
+    expect(message.previewText).toContain('your weekly report for 2026-06-18 is ready');
+    expect(message.previewText).not.toMatch(/movers|triggers/i);
+  });
+
+  it('sends a price move or crossed level as the engine sentence, never as a signal score', () => {
+    const body = 'NVDA closed above your level of $120.00.';
+    const message = buildWhatsAppMessageForEvent(baseEvent({ type: 'watchlist_price_move', body, relevanceScore: 100 }));
+    expect(message.kind === 'template' && message.name).toBe('lyra_price_note');
+    if (message.kind !== 'template') return;
+    expect(message.previewText).toContain(body);
+    expect(message.previewText).not.toMatch(/score|last scan/i);
   });
 
   it('falls back to freeform text for order-approval events (no fabricated order numbers)', () => {

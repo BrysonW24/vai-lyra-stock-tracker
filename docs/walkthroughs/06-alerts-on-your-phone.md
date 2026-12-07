@@ -362,7 +362,7 @@ what that means, so you can decide whether to bother. Full reference:
 
 - The full env contract: `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`,
   `WHATSAPP_BUSINESS_ACCOUNT_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`,
-  `WHATSAPP_API_VERSION` (defaults `v21.0`).
+  `WHATSAPP_API_VERSION` (defaults `v27.0`).
 - A hardened inbound webhook (`src/app/api/webhooks/whatsapp/route.ts`): GET `hub.challenge`
   verification and per-request HMAC-SHA256 signature checks
   (`src/lib/notifications/whatsapp-signature.ts`, unit tested). Both fail closed when env is
