@@ -23,11 +23,17 @@ describe('the sector tiles', () => {
   it('add up to the total stated above them', async () => {
     const categories = { semiconductor: 40, software: 30, ai_infrastructure: 12, something_new: 10, unknown: 7 };
     const { container } = show({ count: 99, categories });
-    await waitFor(() => expect(screen.getByText(/continuously scans 99 top/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/continuously scans 99 US/)).toBeTruthy());
     expect(tileFigures(container).reduce((sum, n) => sum + n, 0)).toBe(99);
     expect(screen.getByTitle('Other · 17 names')).toBeTruthy();
     // Other is a tile, not a sector.
     expect(screen.getByText('3 sectors · always on')).toBeTruthy();
+  });
+
+  it('are what the step says is scanned, not one sector word', async () => {
+    const { container } = show({ count: 9, categories: { semiconductor: 4, consumer_internet: 3, small_cap_emergence: 2 } });
+    await waitFor(() => expect(screen.getByText(/9 US \(NASDAQ\/NYSE\) names across 3 sectors - hourly/)).toBeTruthy());
+    expect(container.textContent).not.toMatch(/\btech\b/i);
   });
 
   it('use theme ink for their lettering in the light theme, and the sweep colour in the dark', () => {

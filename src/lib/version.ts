@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.17',
+    date: '2026-12-07',
+    title: 'Setup names the sectors it scans',
+    highlights: [
+      'On accounts, the market step no longer calls every scanned name tech: it states how many sectors the scanned names span.',
+    ],
+  },
+  {
     version: '0.195.16',
     date: '2026-12-07',
     title: 'The setup summary states real coverage',
