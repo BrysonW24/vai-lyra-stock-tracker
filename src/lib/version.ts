@@ -26,7 +26,7 @@ export const RELEASES: Release[] = [
     version: '0.180.8',
     date: '2026-12-07',
     title: 'The trade journal keeps tickers out of web addresses',
-    highlights: ['The trade journal and the signal panel now send a ticker inside the request, so it is not kept in server logs as part of a web address.'],
+    highlights: ['The trade journal and the signal panel now send a ticker inside the request, so it is not kept in server logs as part of a web address. The privacy page now says a watchlist name added in the chat is sent too.'],
   },
   {
     version: '0.192.0',

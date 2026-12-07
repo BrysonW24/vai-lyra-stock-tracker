@@ -22,7 +22,7 @@ The trade journal keeps tickers out of web addresses.
 
 ### Changed
 
-- The trade journal and the signal panel now send a ticker inside the request, so it is not kept in server logs as part of a web address.
+- The trade journal and the signal panel now send a ticker inside the request, so it is not kept in server logs as part of a web address. The privacy page now says a watchlist name added in the chat is sent too.
 
 ## [0.166.32] - 2026-12-07
 
