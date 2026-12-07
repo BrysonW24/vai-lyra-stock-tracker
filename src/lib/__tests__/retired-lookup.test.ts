@@ -5,6 +5,8 @@
  */
 import { renderHook, waitFor } from '@testing-library/react';
 import { NextRequest } from 'next/server';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
@@ -15,7 +17,9 @@ vi.mock('@/lib/supabase/server', () => ({
 
 import { POST as lookup } from '@/app/api/ticker-lookup/route';
 import { POST as logTrade } from '@/app/api/trades/route';
+import { MetricStrip } from '@/components/MetricStrip';
 import { cacheSet } from '@/lib/cache';
+import { demoDashboardData } from '@/lib/demo-data';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
 import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
 import { addLocalTradeLog, loadLocalTradeLogs } from '@/lib/local-trades';
@@ -65,6 +69,18 @@ describe('a retired name', () => {
     expect(row).toMatchObject({ retired: true, quantity: 5, currentPrice: Number.NaN, marketValue: Number.NaN, suggestedAction: 'No longer covered' });
     expect(bookTotals([row!])).toMatchObject({ value: 0, note: 'Not in this total: 1 holding not priced: ANSS' });
     expect(yahoo).toEqual([]);
+  });
+
+  it('is not named the winner on the home tiles', () => {
+    const rows = buildLocalPortfolioHoldings(
+      [{ symbol: 'ANSS', quantity: 5, averageBuyPrice: 300 }, { symbol: 'KEPT', quantity: 1, averageBuyPrice: 10 }],
+      NONE,
+      { ANSS: { currency: null, retired: true }, KEPT: { price: 12, currency: 'USD' } },
+    );
+    const html = renderToStaticMarkup(createElement(MetricStrip, { data: { ...demoDashboardData, portfolio: rows } }));
+    const winner = html.slice(html.indexOf('>Winner<'), html.indexOf('>Winner<') + 600);
+    expect(winner).toContain('KEPT');
+    expect(winner).not.toContain('ANSS');
   });
 
   it('is not logged as a trade in Solo, and says why', async () => {

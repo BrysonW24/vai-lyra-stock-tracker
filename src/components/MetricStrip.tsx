@@ -73,7 +73,8 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
 
   const book = bookTotals(data.portfolio);
   const topHolding = [...book.holdings].sort((a, b) => b.marketValue - a.marketValue)[0];
-  const bestPerformer = [...data.portfolio].sort((a, b) => b.unrealisedPnlPercent - a.unrealisedPnlPercent)[0];
+  // An unpriced holding has no gain to rank: left in, it was named the winner.
+  const bestPerformer = data.portfolio.filter((h) => Number.isFinite(h.unrealisedPnlPercent)).sort((a, b) => b.unrealisedPnlPercent - a.unrealisedPnlPercent)[0];
 
   const pnlTone = book.pnl >= 0 ? 'text-positive' : 'text-negative';
 
