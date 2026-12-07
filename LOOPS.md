@@ -607,6 +607,8 @@ nightly (in digest_job): market_calendar_events seeded + maintained   macro_cale
 four weekday crons:      world_sessions (each market's completed daily close)  world-sessions.yml
                            -> world board + circle reads take these first, live when the market
                               has moved on                                  src/lib/world/stored.ts
+                           size: 243 instruments x ~260 sessions = ~63,000 rows a year, about
+                           19 MB with the key; nothing prunes it yet
 
 Vercel cron 13:00 UTC:   /api/ingestion/gov-awards - daily federal-award pull (6h-cached,
                            live/mixed/sample provenance) -> ingestion proof surfaces
@@ -881,7 +883,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | --- | --- | --- |
 | `portfolio_positions` | 1, 3e | reader state the scanner and guide read |
 | `portfolio_signal_overlay` | 1 |  |
-| `preference_profiles` | none | written at setup and read back only by `/api/preferences` and the data export; no message is shaped from it yet |
+| `preference_profiles` | none | reader state: setup and the schedule screen write it, the app reads it; nothing sends on it yet |
 | `stock_alerts` | 1, 4 | cooldown dedupe reads it back |
 | `stock_candles` | 1 |  |
 | `stock_indicators` | 1 | written, never read |
@@ -914,6 +916,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `scout_stoplist` | 5 |  |
 | `market_calendar_events` | 6 |  |
 | `market_context_snapshots` | 6 |  |
+| `holding_plans` | none | a person's own notes on their holdings, shown back to them on the portfolio page; no job reads them |
 | `world_sessions` | 6 | the world board and circle reads take these first |
 | `company_events` | 7 |  |
 | `event_risks` | 7 | written, never read |

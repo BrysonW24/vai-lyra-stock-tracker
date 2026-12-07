@@ -44,7 +44,7 @@ describe('per-user alert rate cap (max_alerts_per_hour)', () => {
   function tablesWithCap(cap: number, sentThisHour: number): Record<string, Row[]> {
     const tables = baseTables();
     tables.user_alert_preferences = [
-      { user_id: 'u1', quiet_hours_enabled: false, slack_enabled: true, min_signal_score: 40, max_alerts_per_hour: cap },
+      { user_id: 'u1', quiet_hours_enabled: false, slack_enabled: true, min_signal_score: 40, max_alerts_per_hour: cap, alert_mode: 'live' },
     ];
     for (let i = 0; i < sentThisHour; i++) {
       tables.notification_events.push(eventRow(`evt-sent-${i}`));
