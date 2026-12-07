@@ -38,3 +38,19 @@ def test_the_quiet_day_line():
     assert quiet_levels_line(1, [], unscanned=2) == (
         "The level you set on names Lyra scans was not crossed today. 2 levels you set are saved but not yet checked: Lyra only checks names it scans."
     )
+
+
+def _dated(stamp):
+    one = overlay(118.4)
+    one.explanation["target_price_set_at"] = stamp
+    return reader_level_decisions([one], {"NVDA": 121.0})[0].reason
+
+
+def test_the_date_the_level_was_set_is_said_in_sydney_time():
+    assert _dated("2026-12-02T20:00:00+00:00").endswith("the $120.00 level you set on 3 December.")
+    assert _dated("2025-11-30T01:00:00Z").endswith("level you set on 30 November 2025.")
+
+
+def test_without_a_date_the_wording_is_unchanged():
+    assert _dated(None).endswith("the $120.00 level you set.")
+    assert _dated("not a date").endswith("the $120.00 level you set.")

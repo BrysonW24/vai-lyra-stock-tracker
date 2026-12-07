@@ -47,6 +47,10 @@ def _every_row(query: Callable[[], Any]) -> list[dict[str, Any]]:
         rows.extend(page)
 
 
+# Long enough for a weekend and a holiday; older than this and the baseline is taken again.
+BASELINE_DAYS = 7
+
+
 class SupabaseRepository:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -172,6 +176,65 @@ class SupabaseRepository:
             )
             for row in result.data
         ]
+
+    def load_added_tickers(self, universe: set[str], *, unowned_only: bool) -> list[Ticker]:
+        """Held and watched names outside the scanned universe. Reads only."""
+        if not self.client:
+            return []
+        symbols: set[str] = set()
+        for table in ("portfolio_positions", "watchlist_items"):
+            def query(table=table):
+                base = self.client.table(table).select("symbol").eq("is_active", True).order("id")
+                return base.is_("user_id", "null") if unowned_only else base.not_.is_("user_id", "null")
+
+            symbols |= {row["symbol"] for row in _every_row(query) if row.get("symbol")}
+        wanted = sorted(symbols - universe)
+        tickers: list[Ticker] = []
+        for start in range(0, len(wanted), 100):
+            result = (
+                self.client.table("stock_tickers")
+                .select("symbol, provider_symbol, company_name, exchange, country, currency, category, scan_timeframe")
+                .eq("is_active", True)  # a retired symbol may now be another security
+                .in_("symbol", wanted[start : start + 100])
+                .execute()
+            )
+            tickers.extend(
+                Ticker(
+                    symbol=row["symbol"],
+                    provider_symbol=row.get("provider_symbol") or row["symbol"],
+                    company_name=row.get("company_name") or row["symbol"],
+                    exchange=row.get("exchange") or "",
+                    country=row.get("country") or "US",
+                    currency=row.get("currency") or "USD",
+                    category=row.get("category") or "",
+                    scan_timeframe=row.get("scan_timeframe") or self.settings.default_timeframe,
+                )
+                for row in result.data or []
+            )
+        return sorted(tickers, key=lambda ticker: ticker.symbol)
+
+    def load_alert_baselines(self, table: str, id_column: str, ids: list[str]) -> dict[str, list[str]]:
+        """What was already true for each added name, from its latest overlay. An item with no recent
+        one is new again, so a pause never ends in a burst."""
+        if not self.client:
+            return {}
+        since = (datetime.now(timezone.utc) - timedelta(days=BASELINE_DAYS)).isoformat()
+        held: dict[str, list[str]] = {}
+        for item_id in ids:
+            rows = (
+                self.client.table(table)
+                .select("explanation")
+                .eq(id_column, item_id)
+                .gte("candle_time", since)
+                .order("candle_time", desc=True)
+                .limit(1)
+                .execute()
+                .data
+            )
+            already = (rows[0].get("explanation") or {}).get("already") if rows else None
+            if already is not None:
+                held[item_id] = already
+        return held
 
     def save_candles(self, candles: list[Candle]) -> int:
         if not self.client or not candles:
@@ -313,6 +376,7 @@ class SupabaseRepository:
                 movement_alert_pcts=tuple(int(value) for value in (row.get("movement_alert_pcts") if row.get("movement_alert_pcts") is not None else [-10, -5, 5, 10])),
                 notes=row.get("notes"),
                 user_id=row.get("user_id"),
+                target_price_set_at=row.get("target_price_set_at"),
             )
             for row in result.data or []
         ]

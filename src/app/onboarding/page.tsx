@@ -59,6 +59,9 @@ const BEAT_STEPS: Record<Beat, number> = {
   alerts: 8,
 };
 
+/** The question after each one, in the order the setup checklist lists them. None means home. */
+const NEXT_BEAT: Partial<Record<Beat, Beat>> = { holdings: 'watchlist', watchlist: 'profile' };
+
 function logActivation(event: string, detail: { step?: number; path?: string } = {}): void {
   try {
     void fetch('/api/activation', {
@@ -83,7 +86,8 @@ export default function OnboardingPage() {
   /**
    * Single-beat mode: the user came from the Simple-view setup checklist to answer ONE
    * thing, not to replay the whole flow (founder brief 2026-09-09 - stop front-loading;
-   * offer the beats "once they've had a look around"). Saves that beat and returns home.
+   * offer the beats "once they've had a look around"). Saves that beat, moves to the next
+   * checklist question, and returns home after the last one.
    */
   const [singleBeat, setSingleBeat] = useState<Beat | null>(null);
   const addedHoldings = useRef(new Set<string>());
@@ -247,6 +251,11 @@ export default function OnboardingPage() {
   };
 
   const handleBack = () => {
+    // A question opened on its own has no earlier step to go back to.
+    if (singleBeat) {
+      router.replace('/');
+      return;
+    }
     const idx = effectiveSteps.indexOf(currentStep);
     const prevStep = idx > 0 ? effectiveSteps[idx - 1] : null;
     if (prevStep !== null) {
@@ -280,8 +289,8 @@ export default function OnboardingPage() {
     document.cookie = 'lyra_demo_toured=1; path=/; max-age=31536000; samesite=lax';
   };
 
-  // One deferred question: save that answer only, then straight back to the page they came from -
-  // no Add-to-Home-Screen lesson, no success interstitial.
+  // One deferred question: save that answer only, then on to the next question, or home after the
+  // last one - no Add-to-Home-Screen lesson, no success interstitial.
   const finishBeat = async (beat: Beat, demoTour: boolean, localMode: boolean) => {
     const failed = await saveOnboardingBeat(beat, state, { localMode, demoTour, added: addedHoldings.current });
     if (shouldBlockCompletion(failed)) {
@@ -292,7 +301,19 @@ export default function OnboardingPage() {
     if (localMode) stampDeviceOnboarded();
     clearOnboardingProgress();
     logActivation('beat_completed', { step: currentStep });
-    router.replace('/');
+    const next = NEXT_BEAT[beat];
+    if (!next) {
+      router.replace('/');
+      return;
+    }
+    // The profile question opens on the saved answers, as it does when deep-linked.
+    if (next === 'profile') {
+      const saved = await loadSavedProfile();
+      if (saved) setState((current) => current && { ...current, profile: saved });
+    }
+    window.history.replaceState(null, '', `/onboarding?beat=${next}`);
+    setSingleBeat(next);
+    setCurrentStep(BEAT_STEPS[next]);
   };
 
   const handleFinish = async () => {

@@ -45,7 +45,7 @@ function readWhatsAppEnv(): WhatsAppEnv {
     accessToken: process.env.WHATSAPP_ACCESS_TOKEN || undefined,
     phoneNumberId: process.env.WHATSAPP_PHONE_NUMBER_ID || undefined,
     appSecret: process.env.WHATSAPP_APP_SECRET || undefined,
-    apiVersion: process.env.WHATSAPP_API_VERSION || 'v21.0',
+    apiVersion: process.env.WHATSAPP_API_VERSION || 'v27.0',
   };
 }
 

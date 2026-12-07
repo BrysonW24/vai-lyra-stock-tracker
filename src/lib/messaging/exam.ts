@@ -47,7 +47,7 @@ const TIER_WORDS: Record<CapTier, string> = {
 };
 
 /** Telling the reader what to do with their money, in any message: Lyra reports, it never recommends. */
-const ADVICE = /\b(?:you (?:should|could|might want to|need to)|(?:we|i) (?:recommend|suggest)|consider (?:buying|selling|adding|trimming|reducing|increasing)|(?:time|worth) (?:to )?(?:buy|sell|add|trim)(?:ing)?)\b|(?:^|[.!?:]\s+)(?:buy|sell|trim|top up|take profits?|add to|cut your|increase your|reduce your)\b/im;
+export const ADVICE = /\b(?:you (?:should|could|might want to|need to)|(?:we|i) (?:recommend|suggest)|consider (?:buying|selling|adding|trimming|reducing|increasing)|(?:time|worth) (?:to )?(?:buy|sell|add|trim)(?:ing)?)\b|(?:^|[.!?:]\s+)(?:buy|sell|trim|top up|take profits?|add to|cut your|increase your|reduce your)\b/im;
 
 /** Capitals that are not company names. */
 const NOT_NAMES = new Set(['AI', 'US', 'USD', 'AUD', 'IPO', 'IPOS', 'SEC', 'ASX', 'NYSE', 'NASDAQ', 'GPU', 'CEO', 'FDA', 'UK', 'EU']);
