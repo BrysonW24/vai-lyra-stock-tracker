@@ -357,6 +357,15 @@ describe('POST /api/updates/publish', () => {
       expect(store.briefings.size).toBe(0);
     });
 
+    it('refuses a link that is not a web address, on the fun fact or a source', async () => {
+      const fact = { id: 'f-1', text: 'A fact.', source: 'Example' };
+      for (const url of ['javascript:alert(1)', 'data:text/html,x', 'ftp://facts.example/a']) {
+        expect(await answer(await post(briefing({ funFact: { ...fact, url } })))).toMatchObject({ status: 400, reason: 'bad_request' });
+        expect(await answer(await post(briefing({ items: [briefingItem({ sources: [{ label: 'x', url }] })] })))).toMatchObject({ status: 400, reason: 'bad_request' });
+      }
+      expect(store.briefings.size).toBe(0);
+    });
+
     it('refuses a body that is not a briefing', async () => {
       for (const bad of [
         briefing({ date: '19 Nov' }),

@@ -58,7 +58,10 @@ const MarketRead = z.object({
   replace: z.boolean().optional(),
 });
 
-const Source = z.object({ label: z.string().min(1).max(120), url: z.string().url().max(2_000) });
+/** A link a reader can be given: it becomes an href, so only the web's own schemes. */
+const WebLink = z.string().url().max(2_000).regex(/^https?:\/\//i);
+
+const Source = z.object({ label: z.string().min(1).max(120), url: WebLink });
 
 const BriefingItem = z.object({
   headline: z.string().min(1).max(200),
@@ -88,7 +91,7 @@ const Briefing = z.object({
   pagesOpened: z.number().int().min(0).max(10_000).default(0),
   candidates: z.number().int().min(0).max(100_000).default(0),
   feeds: z.number().int().min(0).max(1_000).default(0),
-  funFact: z.object({ id: z.string().max(80), text: z.string().min(1).max(700), source: z.string().min(1).max(160), url: z.string().url().max(2_000) }).nullable().optional(),
+  funFact: z.object({ id: z.string().max(80), text: z.string().min(1).max(700), source: z.string().min(1).max(160), url: WebLink }).nullable().optional(),
   rehearsal: z.boolean().optional(),
   replace: z.boolean().optional(),
 });
