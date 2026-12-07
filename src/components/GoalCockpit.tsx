@@ -24,7 +24,7 @@ const PACE_META: Record<GoalPace, { label: string; cls: string }> = {
 };
 
 const URGENCY_META: Record<ActionUrgency, { cls: string; dot: string; icon: LucideIcon; label: string }> = {
-  exit: { cls: 'border-negative-soft/40 bg-negative-soft/10', dot: 'bg-negative-soft', icon: ShieldAlert, label: 'Exit' },
+  exit: { cls: 'border-negative-soft/40 bg-negative-soft/10', dot: 'bg-negative-soft', icon: ShieldAlert, label: 'Broken' },
   urgent: { cls: 'border-accent-border/60 bg-accent-tint/60', dot: 'bg-accent', icon: TrendingDown, label: 'Act' },
   opportunity: { cls: 'border-positive/40 bg-positive-tint/70', dot: 'bg-positive', icon: TrendingUp, label: 'Grow' },
   info: { cls: 'border-line-strong bg-panel', dot: 'bg-blue-info', icon: Sparkles, label: 'Note' },

@@ -14,6 +14,7 @@ import {
 import { formatNumber, formatSignedNumber, toneClass } from '@/lib/format';
 import { StatusBadge } from '@/components/StatusBadge';
 import { pageTitleClass } from '@/lib/ui';
+import { stateLabel } from '@/lib/portfolio-actions';
 
 interface StrategyLabProps {
   signals: SignalRow[];
@@ -229,7 +230,7 @@ export function StrategyLab({ signals }: StrategyLabProps) {
                         <td className="px-3 py-2">
                           <StatusBadge status={signal.status} />
                         </td>
-                        <td className="px-3 py-2 text-blue-focus">{signal.actionState.replaceAll('_', ' ')}</td>
+                        <td className="px-3 py-2 text-blue-focus">{stateLabel(signal.actionState)}</td>
                       </tr>
                     ))
                   ) : (

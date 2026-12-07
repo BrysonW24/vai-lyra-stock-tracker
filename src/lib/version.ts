@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.13',
+    date: '2026-12-07',
+    title: 'No instructions to trade outside your own account',
+    highlights: [
+      'State chips, the holding slide and manager moves now read as what was measured or filed, never as a step to take.',
+      'The scanner\'s Telegram alert says what it does not cover instead of suggesting an action.',
+    ],
+  },
+  {
     version: '0.179.12',
     date: '2026-12-07',
     title: 'Action cards state facts',

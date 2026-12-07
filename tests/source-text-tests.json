@@ -7,6 +7,9 @@
   "src/components/__tests__/readability-floor.test.ts": [
     "keeps Tailwind xs at the floor"
   ],
+  "src/lib/__tests__/no-direct-calls.test.ts": [
+    "finds none in any page, message or worker string"
+  ],
   "src/lib/__tests__/person-data.test.ts": [
     "has every table a migration links to a person"
   ],

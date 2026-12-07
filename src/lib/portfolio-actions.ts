@@ -12,7 +12,7 @@
  * what to do, is for the founder's own account (`directCallsAllowed` in ai/recommend/levels) and is
  * never given to Solo. Thresholds tune with risk comfort.
  */
-import type { PortfolioHolding } from '@/types/scanner';
+import type { ActionState, PortfolioHolding } from '@/types/scanner';
 
 export type PortfolioActionKind =
   | 'exit_invalidated'
@@ -89,6 +89,16 @@ export const RISK_READ: Record<PortfolioHolding['riskState'], string> = {
   neutral: 'No flag',
   low_risk: 'Low risk',
 };
+
+/**
+ * The engine's state on a name, as a label. The engine never writes `trim_review` or `sell_review`;
+ * if a stored row carries one, it reads as what was measured, never as "trim" or "sell".
+ */
+export function stateLabel(state: ActionState): string {
+  if (state === 'trim_review') return 'extended';
+  if (state === 'sell_review') return 'setup broken';
+  return state.replaceAll('_', ' ');
+}
 
 const pct = (n: number) => `${n >= 0 ? '+' : ''}${Math.round(n * 10) / 10}%`;
 
