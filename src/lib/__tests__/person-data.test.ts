@@ -213,3 +213,10 @@ describe('the linked person record', () => {
     expect(unconfirmed).not.toContain('delete people');
   });
 });
+
+describe('what the download says it leaves out', () => {
+  it('names a chat that was sent STOP', async () => {
+    const result = await exportPerson(fakeAdmin(rows, []), me, { redis: fakeRedis([]), sharedStore: true });
+    expect(result.notIncluded).toContain('including one where you sent STOP');
+  });
+});

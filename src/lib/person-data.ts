@@ -61,7 +61,7 @@ export const ON_YOUR_DEVICE =
 
 /** What the download and the deletion do not reach, said in the download itself. */
 export const HELD_BY_CHAT =
-  'What Lyra holds under a Telegram chat (the invite-only circle, and briefings you signed up for on Telegram without signing in) is included only for a chat connected with the Connect Telegram button in the app. For any other chat, /leave there deletes your circle record and STOP ends the briefings.';
+  'What Lyra holds under a Telegram chat (the invite-only circle, and briefings you signed up for on Telegram without signing in) is included only for a chat connected with the Connect Telegram button in the app and not sent STOP since. For any other chat, including one where you sent STOP, /leave there deletes your circle record (feedback notes you sent stay) and STOP ends the briefings.';
 
 export interface Person {
   userId: string;

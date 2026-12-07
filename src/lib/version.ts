@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.199.0',
+    date: '2026-12-07',
+    title: 'STOP says what stays in the circle',
+    highlights: [
+      'After STOP in a connected chat, your circle record is not part of your account download or deletion: the reply, the delete prompt, the download and the privacy page now say so',
+      'Send /leave in that chat to delete the circle record',
+    ],
+  },
+  {
     version: '0.198.4',
     date: '2026-12-07',
     title: 'The linked record can be downloaded, and ends when a subscription does',
