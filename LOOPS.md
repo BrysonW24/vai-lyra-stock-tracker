@@ -22,6 +22,7 @@ Companions: [`ARCHITECTURE.md`](./ARCHITECTURE.md) (structure - what exists),
 | 3e | Morning guide (engine only) | `morning-guide.yml` at 21:41, 22:41 and 23:13 UTC Mon-Fri; once per Sydney morning at or after 8:30am, only for a US session no guide has covered, after the scanner has scored its closing bar (the last firing sends regardless) | `stock_scanner_runs` rows with `job_name = morning_guide` (date sent, session, holdings, quotes, how many were closing quotes, earnings dates found) and an `ai_runs` record per guide (owned by the operator) | the operator's Telegram (with the feedback buttons); the next firing (dedupe by date and by session); the nightly review | `test_morning_guide.py`, `check:app-columns` (summary manifest), the workflow's failure pager |
 | 3h | Reader guides (engine only, OFF until `ENABLE_READER_GUIDE`) | `reader-guide.yml` hourly; per reader, at the morning and evening times and days saved in their preference profile (otherwise their digest time and 6pm, every day), quiet hours laid over, once per slot per Sydney date | `notification_events` (`reader_guide:<slot>:<reader>:<date>`), `ai_runs` (`reader_guide` / `reader_evening`, owned by the reader), `stock_scanner_runs` (`reader_guide`, counts only) | each holder's own channels; the next firing (dedupe); the nightly digest, which stands down for holders | `test_reader_guide.py`, the workflow's failure pager |
 | 3f | Free market read (open model, no database) | `free-daily-read.yml` at 21:35 UTC Mon-Fri and 09:05 UTC Tue-Sat; once per completed US session, whichever firing gets there first | Redis (`lyra:updates:`): `facts:<session>` (the rows the app served, with their hash), `read:<session>` (the published read: figures, prose or the reason there is none, the writer), `latest-read`, `rehearsal:<session>` | the `/updates` page (`/api/updates/latest`); the next firing (`published` on the facts answer stops a second read); the writer's own log of counts and reasons | `test_app_client.py`, `test_free_daily_read.py`, `test_free_read.py`, `src/lib/updates/__tests__` (incl. the facts contract fixture both sides read), `src/app/api/updates/*/__tests__`, the workflow's failure pager |
+| 3h | Free evening briefing (open model, no database) | `free-briefing.yml` at 09:20 + 10:20 UTC Tue-Sat; once per Sydney day, whichever firing gets there first | Redis (`lyra:updates:`): `briefing:<date>` (the items that passed, each with its source link), `briefing-dates`, `latest-briefing`, `rehearsal:briefing:<date>` | `/briefing` and `/updates` (ordered by the reader's book); the next night's run (the last 7 days of sources and headlines, so nothing repeats); the next firing (`published` stops a second briefing) | `test_free_evening_briefing.py`, `test_page_text.py`, `test_personalise_vector.py` + `personalise.test.ts` (one shared vector), `src/lib/updates/__tests__`, the briefing and publish route tests, the workflow's failure pager |
 | 3g | The circle (Telegram, invite-only, no database) | a member's message lands on the webhook at once; `circle-reads.yml` at 21:45, 22:15, 22:45 + 23:15 UTC Mon-Fri (morning) and 08:15, 08:45, 09:15 + 09:45 UTC Mon-Fri (evening) - one send and one retry at about 8:45am and 7:15pm Sydney in each half of daylight saving; once per member per read | Redis (`lyra:circle:`): `member:<chat>` (name, topics, holdings, read settings), `members`, `owners`, `turns:<chat>` (the last 12 turns, 7 days), `feedback` (the last 500 notes), `rating:<read>:<chat>`, `last-read`, `once:<key>`; the shared world board (`lyra:world:v1:*`, 10-30 minutes) | the member's private chat (answers, reads with 👍/👎); the owner's chat (every feedback note and every join, as it happens); `/read` re-sends the last read; the next firing (the read id is claimed once) | `src/lib/circle/__tests__` (incl. the circle policy invariants), `src/lib/world/__tests__`, the webhook's `circle-route.test.ts`, the workflow's failure pager |
 | 4 | Notification delivery | every event + nightly sweep | `notification_deliveries`, `notification_engagements` | sweep, relevance tuning | `/notification-health` chain |
 | 5 | Scout (notice-create-learn) | nightly 22:05 UTC | `scout_items`, `scout_runs`, ideas, source scores, stoplist | Scout-tab proposals, next night's clustering | zero-writes guards, saturation flags |
@@ -472,6 +473,34 @@ Groq / Cloudflare keys - until then every answer is the figures-only fallback; t
 instruments are a fixed list (`src/lib/world/instruments.ts`); no intraday watcher, so a sell-off
 is described at the next read, not the minute it happens.
 
+### 3h. The free evening briefing - the open feeds, pages the job opened itself, no database
+
+The paid briefing (3c) needs a paid model and the database. This is the evening briefing without
+either, on the same store and the same signed door as the free read (3f).
+
+```text
+  GitHub runner (free-briefing.yml)
+    check: GET /api/updates/briefing?date=  ->  tonight's already published = stop, no model started
+        |
+        v
+    free_evening_briefing.py: the feeds in content/scout-sources.jsonl -> ranked in code (themes,
+    names, recency, nothing covered in the last 7 days) -> each chosen page OPENED by the job
+    (page_text.py) -> one open-model call per page for one item -> the briefing guard: every figure
+    in the text the model saw, no advice, no price call, the ticker printed on the page
+        |  POST /api/updates/publish (kind: briefing), signed
+        v
+    the app checks every item again (briefing-check.ts) and drops what fails; with none left it
+    stores nothing, so a later firing may try again
+        |
+        v
+    Redis briefing:<date> -> /briefing and /updates, items touching the reader's book first
+```
+
+What closes it: tomorrow's run reads the last seven days of published sources and headlines and does
+not repeat them. A paywalled or script-only page is dropped, never replaced by the feed's summary.
+Open: it is shown in the app only - nobody is sent it yet (subscribers still depend on the paid
+briefing, which is switched off).
+
 ## 4. The notification loop - deliver, hold, sweep, learn
 
 ```text
@@ -844,6 +873,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `nightly-maintenance.yml` | 2, 3, 5, 7, 10, 13 |  |
 | `outcome-backfill.yml` | 2 | hand-started; labels setups older than the nightly window, sends nothing |
 | `ai-briefing.yml` | 3c |  |
+| `free-briefing.yml` | 3c | the free briefing, written by an open model. Scheduled runs are off until the variable FREE_BRIEFING_ENABLED is 1 |
 | `circle-reads.yml` | 3g |  |
 | `content-review.yml` | 3d |  |
 | `daily-read.yml` | 3b |  |

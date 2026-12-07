@@ -18,9 +18,17 @@ export function sessionLabel(session: string): string {
  */
 export function writerLabel(read: PublishedRead): string | null {
   if (!read.prose || !read.writer) return null;
-  const name = read.writer.model.replace(/^@cf\/[^/]+\//, '').replace(/^[^/]+\//, '');
-  const where = read.writer.provider === 'local' ? "an open-source model running on Lyra's own machine" : 'an open-source model on a free hosted tier';
-  return `Written by ${name}, ${where}. Every figure in it was checked against the engine's own before it was published.`;
+  return `Written by ${modelName(read.writer.model)}, ${modelHost(read.writer.provider)}. Every figure in it was checked against the engine's own before it was published.`;
+}
+
+/** A model's own name without its host's prefix: "@cf/google/gemma-4-26b-a4b-it" -> "gemma-4-26b-a4b-it". */
+export function modelName(model: string): string {
+  return model.replace(/^@cf\/[^/]+\//, '').replace(/^[^/]+\//, '');
+}
+
+/** Where an open model ran, in a reader's words. */
+export function modelHost(provider: string): string {
+  return provider === 'local' ? "an open-source model running on Lyra's own machine" : 'an open-source model on a free hosted tier';
 }
 
 /** The read's paragraphs, in order. */
