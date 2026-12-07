@@ -19,12 +19,15 @@
  *   feedback             the last FEEDBACK_KEPT feedback notes, newest first
  *   ratings:<read>       each reader's thumbs on one read (chat id -> u/d)                kept 90 days
  *   rated:<chatId>       the reads that reader rated, so /leave can take their thumbs out too
+ *   requests:<chatId>    what they asked for with /tickers, newest first                  kept until they leave
  *   last-read            the last scheduled read, in parts, for /read                   kept 3 days
  *   once:<key>           a "this already happened" marker (a read sent to one member, an update
  *                        answered, a tap handled)
  * A chat id is Telegram's own number for the private chat with that person.
  */
 import { sharedStoreConfigured, upstashCommand } from '@/lib/cache';
+import { CAP_TIERS, type CapTier } from '@/lib/preferences/profile';
+import type { FeedbackKind, StoredRequest } from '@/lib/preferences/requests';
 
 export class CircleStoreUnavailable extends Error {
   constructor() {
@@ -74,8 +77,12 @@ export interface CircleMember {
   role: 'member' | 'owner';
   joinedAt: string;
   topics: CircleTopic[];
+  /** Company sizes they ticked. Absent or empty = no choice made. */
+  capTiers?: CapTier[];
   /** Tickers as they typed them (Yahoo style: NVDA, CBA.AX, 005930.KS), at most MAX_HOLDINGS. */
   holdings: string[];
+  /** Names they muted: still held, left out of "Your names" in their reads. */
+  muted?: string[];
   /** Which scheduled reads they get. Both on when they join. */
   reads: Record<ReadKind, boolean>;
   /** Paused = no scheduled reads; chat still works. */
@@ -103,9 +110,12 @@ export interface FeedbackNote {
   /** The read it was about, when it was about one. */
   readId: string | null;
   at: string;
+  /** What kind of note, from the command they used (/bug, /idea, /praise). */
+  about?: FeedbackKind;
 }
 
 export const MAX_HOLDINGS = 20;
+const REQUESTS_KEPT = 50;
 export const TURNS_KEPT = 12;
 const TURN_CHARS = 800;
 const TURNS_TTL = 7 * 86_400;
@@ -137,7 +147,9 @@ function normaliseMember(raw: CircleMember | null): CircleMember | null {
     role: raw.role === 'owner' ? 'owner' : 'member',
     joinedAt: typeof raw.joinedAt === 'string' ? raw.joinedAt : new Date(0).toISOString(),
     topics: asStrings(raw.topics).filter(isCircleTopic),
+    capTiers: CAP_TIERS.map((tier) => tier.id).filter((id) => asStrings(raw.capTiers).includes(id)),
     holdings: asStrings(raw.holdings).slice(0, MAX_HOLDINGS),
+    muted: asStrings(raw.muted).slice(0, MAX_HOLDINGS),
     reads: { morning: raw.reads?.morning !== false, evening: raw.reads?.evening !== false },
     paused: raw.paused === true,
     pausedBy: raw.pausedBy === 'blocked' ? 'blocked' : null,
@@ -206,7 +218,7 @@ export class CircleStore {
     await this.bumpEpoch(chatId);
     const rated = asStrings(await this.redis(['SMEMBERS', `${PREFIX}rated:${chatId}`]));
     for (const readId of rated) await this.redis(['HDEL', `${PREFIX}ratings:${readId}`, chatId]);
-    await this.redis(['DEL', `${PREFIX}member:${chatId}`, `${PREFIX}turns:${chatId}`, `${PREFIX}rated:${chatId}`]);
+    await this.redis(['DEL', `${PREFIX}member:${chatId}`, `${PREFIX}turns:${chatId}`, `${PREFIX}rated:${chatId}`, `${PREFIX}requests:${chatId}`]);
   }
 
   /** Bumped whenever the conversation is wiped; an answer compares it before saving its turns. */
@@ -251,6 +263,19 @@ export class CircleStore {
   async forgetTurns(chatId: string): Promise<void> {
     await this.redis(['DEL', `${PREFIX}turns:${chatId}`]);
     await this.bumpEpoch(chatId);
+  }
+
+  // --- what people ask Lyra to cover ----------------------------------------------------------
+
+  async addRequests(chatId: string, requests: readonly StoredRequest[]): Promise<void> {
+    const key = `${PREFIX}requests:${chatId}`;
+    for (const request of requests) await this.redis(['LPUSH', key, JSON.stringify(request)]);
+    await this.redis(['LTRIM', key, 0, REQUESTS_KEPT - 1]);
+  }
+
+  async requestsFrom(chatId: string): Promise<StoredRequest[]> {
+    const raw = asStrings(await this.redis(['LRANGE', `${PREFIX}requests:${chatId}`, 0, REQUESTS_KEPT - 1]));
+    return raw.map((entry) => parseJson<StoredRequest>(entry)).filter((request): request is StoredRequest => Boolean(request && Array.isArray(request.symbols)));
   }
 
   // --- feedback and ratings -------------------------------------------------------------------

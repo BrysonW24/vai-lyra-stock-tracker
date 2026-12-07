@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.173.0] - 2026-12-07
+## [0.159.8] - 2026-12-07
 
 Chat shows your money in your currency.
 
@@ -14,7 +14,27 @@ Chat shows your money in your currency.
 
 - Ask Lyra now reads your cash, trade sizes, monthly top-up and goal in your own currency, not in US dollars.
 
-## [0.163.0] - 2026-12-07
+## [0.159.7] - 2026-12-07
+
+Ask Lyra in Telegram about your levels, your goal and your week.
+
+### Changed
+
+- New commands: /why, /level, /goal, /week and /when.
+- Send /level NVDA 120 to set a price level on a name you watch, or /level to list them.
+- Each answer is read from your own account. None of them suggests what to do.
+
+## [0.159.6] - 2026-12-07
+
+Pick when you hear from Lyra.
+
+### Changed
+
+- A new Message schedule screen under your account: a morning time, an evening time, the days, and your quiet hours in one place.
+- Lyra does not send at the morning and evening times yet - the screen says so and keeps your choice.
+- It says where each choice is kept: with your account, or on this device only.
+
+## [0.159.4] - 2026-12-07
 
 Chat answers from your own account summary.
 
@@ -23,14 +43,111 @@ Chat answers from your own account summary.
 - Signed in, Ask Lyra now reads one code-built summary of your account: what you hold, each weight, your stops, targets and watch levels, and your goal.
 - Each of those figures has one source. The AI cannot work out or add figures of its own.
 
-## [0.157.0] - 2026-12-07
+## [0.159.3] - 2026-12-07
 
-Groundwork: one summary of each reader.
+Fewer messages, and your own levels reported in your words.
 
 ### Changed
 
-- Lyra can now put together one summary of a signed-in reader from their own records: holdings and their plans, goal, watchlist and recent messages.
-- It is built by code, never by an AI. The chat and scheduled messages do not use it yet.
+- When a watched name closes the hour across a level you set, Lyra says so in those words and nothing more.
+- Single-stock pings are now off until you choose an alert mode. A level you set still reaches you.
+- At most two scheduled summaries are sent in a day, and the daily one says when none of your levels was crossed.
+- The Updates and Briefing pages name who wrote the text in plain words, never a file on a server.
+
+## [0.159.2] - 2026-12-07
+
+A weekly report on how messages are doing.
+
+### Changed
+
+- Lyra counts when a trade is logged within a day of a message, by kind of message only, never by person.
+- On Friday evening the circle owners get a report of stops, ratings and replies for each kind of message, naming the one doing worst.
+
+## [0.159.1] - 2026-12-07
+
+Every writer sits the same message exam.
+
+### Changed
+
+- Any model Lyra scores now writes the same example messages and is marked beside the message code writes by itself. A model is offered for a message only after passing every example three times.
+
+## [0.159.0] - 2026-12-07
+
+Lyra counts what it sends, and its messaging exam covers every kind of message.
+
+### Changed
+
+- Sends, failures, ratings, pauses and stops are now counted by day, kind of message and channel, with no name or address.
+- The messaging exam names the kind of message in every case and adds quiet days, old figures, crossed levels, goals and questions.
+- An answer that tells the reader what to do with their money fails the exam.
+
+## [0.158.0] - 2026-12-07
+
+A command menu in Telegram, and the same buttons under every circle read.
+
+### Changed
+
+- Telegram now shows a command menu beside the text box. Owner tools appear only for owners.
+- Circle reads carry Why?, Mute a name, Less like this and Open in Lyra, beside the thumbs-up.
+- A muted name stays in your holdings and is left out of your reads until you add it again.
+
+## [0.157.0] - 2026-12-07
+
+Tick the company sizes you care about when you set up.
+
+### Changed
+
+- Account setup now asks which company sizes you want to hear about, from penny stocks to ultra large. Optional, and Lyra says plainly that it is in pilot.
+- The choice is kept on your device, and with your account once that is switched on. Updates are not sorted by size yet.
+
+## [0.156.0] - 2026-12-07
+
+Set up what you follow inside Telegram, and ask Lyra to cover more.
+
+### Changed
+
+- Joining the Telegram circle now asks what you follow and then which company sizes, from penny stocks to ultra large, all by tapping. /sizes changes it. Reads are not sorted by size yet.
+- Lyra says plainly that it is in pilot: about 60 US tech names followed closely, plus news it can source.
+- /tickers asks for names or sizes you want covered. The owners see how many people asked for each, never who.
+- /bug, /idea and /praise send a note to the owners marked as that.
+
+## [0.155.0] - 2026-12-07
+
+A free evening briefing: news pages Lyra opens itself, written by an open model, your names first.
+
+### Changed
+
+- The evening briefing now has a free version that needs no database and no paid key. A scheduled job reads the open news feeds Lyra follows, opens each chosen page itself, and an open-source model writes one short item from what is on that page, with the link.
+- Every item is checked twice before you see it: each figure must be on the page it came from, with no advice and no price calls. An item that fails is left out, never edited.
+- It appears on Updates and AI Briefing. Items about names you hold or watch come first, ordered in your browser when you have no account - your holdings are not sent anywhere for this.
+- It is shown in the app only. Sending it to Telegram and email subscribers comes in a later release.
+- An old briefing says how old it is, and when none is coming Lyra says it is not running and what to read instead.
+
+## [0.154.1] - 2026-12-07
+
+Import your holdings from a broker file.
+
+### Changed
+
+- The portfolio page takes a CommSec, Stake or Interactive Brokers CSV, shows the rows it read and the ones it left out with the reason, and saves only what you confirm.
+- A name you already hold stays as it is unless you choose to replace it.
+
+## [0.154.0] - 2026-12-07
+
+Groundwork for importing your holdings from a broker file.
+
+### Changed
+
+- Lyra can now read CommSec, Stake and Interactive Brokers trade files and save the rows you confirm. The upload screen is still to come.
+- A name already in your book is not added twice, and one the file cannot fully account for is left out and explained.
+
+## [0.153.13] - 2026-12-07
+
+Solo shows only what it knows.
+
+### Changed
+
+- Fixed: the no-account site could show the other site's saved market board and written market read, because both used the same cache.
 
 ## [0.153.12] - 2026-12-07
 
@@ -2307,10 +2424,22 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.12...HEAD
-[0.173.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.0...v0.173.0
-[0.163.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.157.0...v0.163.0
-[0.157.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.12...v0.157.0
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.8...HEAD
+[0.159.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.7...v0.159.8
+[0.159.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.6...v0.159.7
+[0.159.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.4...v0.159.6
+[0.159.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.3...v0.159.4
+[0.159.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.2...v0.159.3
+[0.159.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.1...v0.159.2
+[0.159.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.0...v0.159.1
+[0.159.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.158.0...v0.159.0
+[0.158.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.157.0...v0.158.0
+[0.157.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.156.0...v0.157.0
+[0.156.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.155.0...v0.156.0
+[0.155.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.154.1...v0.155.0
+[0.154.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.154.0...v0.154.1
+[0.154.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.13...v0.154.0
+[0.153.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.12...v0.153.13
 [0.153.12]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.11...v0.153.12
 [0.153.11]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.10...v0.153.11
 [0.153.10]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.9...v0.153.10

@@ -5,9 +5,15 @@
  * is named by their own Telegram first name (from their circle record), never hard-coded here.
  */
 import { escapeHtml } from '@/lib/notifications/telegram-templates';
+import { CAP_TIERS, type CapTier } from '@/lib/preferences/profile';
+import type { Tally } from '@/lib/preferences/requests';
 import { CIRCLE_TOPICS, type CircleMember, type CircleTopic } from './store';
 
 export const NOT_ADVICE = 'Research, not financial advice.';
+
+/** Said wherever someone chooses what to follow, so a choice never reads as coverage Lyra does not have. */
+export const PILOT_LINE =
+  'Lyra is in pilot. It follows about 60 US tech names closely, plus news it can source. A size with nothing behind it sends nothing yet. Ask for more with /tickers.';
 
 /** When the scheduled reads arrive, in Sydney time all year (circle-reads.yml fires for both halves of daylight saving). */
 export const READ_TIMES = 'about 8:45am and 7:15pm Sydney';
@@ -38,6 +44,8 @@ export function welcomeText(member: CircleMember, ownerNames: readonly string[])
     '- Tell me what you hold, like /hold NVDA CBA.AX 005930.KS, and your names come first.',
     `- Feedback on Lyra: /feedback and your note, or tap a reason under a read. That goes to ${ownersLabel(ownerNames)}, with your first name. /privacy says exactly what is kept.`,
     '',
+    PILOT_LINE,
+    '',
     'First - what do you follow? Tap any, then Done.',
     '',
     NOT_ADVICE,
@@ -51,8 +59,10 @@ export const HELP_TEXT = [
   '/read - the latest read again',
   '/hold NVDA CBA.AX - add what you hold (/drop to remove)',
   '/topics - choose what you follow',
+  '/sizes - choose company sizes',
+  '/tickers PLTR ASTS - ask Lyra to cover more',
   '/me - what I know about you',
-  '/feedback your note - straight to the owners (or tap a reason under a read)',
+  '/feedback your note - straight to the owners (/bug, /idea and /praise work too, or tap a reason under a read)',
   '/pause and /resume - the twice-daily reads',
   'STOP - pause the reads and end any other Lyra messages to this chat',
   '/forget - wipe our conversation',
@@ -66,18 +76,42 @@ export function privacyText(ownerNames: readonly string[]): string {
   return [
     'What Lyra keeps about you, and who sees it:',
     '',
-    '- Your first name, the topics you follow and the tickers you added. Kept until you /leave.',
+    '- Your first name, the topics and company sizes you follow and the tickers you added. Kept until you /leave.',
+    '- Names you mute with the button under a read. Kept until you /leave.',
+    '- What you ask for with /tickers. The owners see how many people asked for each, not who. Kept until you /leave.',
     '- The last 12 messages of this chat, so I can follow a conversation. Each is used for 7 days at most, and /forget wipes them.',
     "- Your 👍/👎 on each read, kept 90 days. The owners see how many of each a read got, not who gave them - but a reason you tap after a 👎 reaches them with your first name.",
     `- Feedback: what you send with /feedback and a reason you tap under a read - your own words or the reason's label, with your first name. ${ownersLabel(ownerNames)} ${ownerNames.length > 1 ? 'see' : 'sees'} those, and nothing else you write here. A reply to a read is a question for me, and only you see the answer.`,
     '- Your question, our recent messages and the market figures it needs (including your tickers, never your name) are sent to the free AI service that writes the answer (Groq or Cloudflare, running open-source models). Cloudflare says it does not keep them; Groq keeps logs for up to 30 days and does not train on them.',
     '',
-    'Other members never see your chat, your tickers or your feedback. /leave deletes your record, your chat and your 👍/👎; feedback notes you sent stay with the owners.',
+    'Other members never see your chat, your tickers or your feedback. /leave deletes your record, your chat, your /tickers requests and your 👍/👎; feedback notes you sent stay with the owners.',
   ].join('\n');
 }
 
 export const OWNER_TEXT =
-  'You are an owner. /members lists who is in (numbered, names only), /feedbacks shows the latest feedback and how the recent reads were rated, /invite gives you the link to share, /announce sends everyone a note, /kick 3 removes member 3 and /demote 2 takes owner 2 back to a member.';
+  'You are an owner. /members lists who is in (numbered, names only), /feedbacks shows the latest feedback and how the recent reads were rated, /requests shows what people asked Lyra to cover, /invite gives you the link to share, /announce sends everyone a note, /kick 3 removes member 3 and /demote 2 takes owner 2 back to a member.';
+
+export function sizeKeyboard(selected: readonly CapTier[]): { inline_keyboard: Array<Array<{ text: string; callback_data: string }>> } {
+  const rows = CAP_TIERS.map((tier) => [{ text: `${selected.includes(tier.id) ? '✅ ' : ''}${tier.label}`, callback_data: `cl:c:${tier.id}` }]);
+  rows.push([{ text: 'Done', callback_data: 'cl:cd' }]);
+  return { inline_keyboard: rows };
+}
+
+export function sizesLine(selected: readonly CapTier[]): string {
+  const labels = CAP_TIERS.filter((tier) => selected.includes(tier.id)).map((tier) => tier.label);
+  return labels.length ? labels.join(', ') : 'any size (none chosen)';
+}
+
+export const SIZES_QUESTION = `Which company sizes? Tap any, then Done.\n\n${CAP_TIERS.map((tier) => `${tier.label}: ${tier.plain}`).join('\n')}`;
+
+/** What people asked Lyra to cover, for the owners: how many asked, never who. */
+export function requestsText(tally: Tally): string {
+  const lines = [
+    ...tally.symbols.slice(0, 20).map((entry) => `${entry.symbol} - ${entry.readers}`),
+    ...tally.tiers.map((entry) => `${CAP_TIERS.find((tier) => tier.id === entry.tier)?.label ?? entry.tier} (size) - ${entry.readers}`),
+  ];
+  return lines.length ? `Asked for, by number of people:\n${lines.join('\n')}` : 'Nobody has asked for more coverage yet.';
+}
 
 export function topicKeyboard(selected: readonly CircleTopic[]): { inline_keyboard: Array<Array<{ text: string; callback_data: string }>> } {
   const buttons = CIRCLE_TOPICS.map((topic) => ({
@@ -95,8 +129,40 @@ export function notedKeyboard(readId: string): { inline_keyboard: Array<Array<{ 
   return { inline_keyboard: [[{ text: '✓ Noted - thank you', callback_data: `cl:n:${readId}` }]] };
 }
 
-export function rateKeyboard(readId: string): { inline_keyboard: Array<Array<{ text: string; callback_data: string }>> } {
-  return { inline_keyboard: [[{ text: '👍 Useful', callback_data: `cl:r:${readId}:u` }, { text: '👎 Not for me', callback_data: `cl:r:${readId}:d` }]] };
+type Button = { text: string; callback_data: string } | { text: string; url: string };
+
+/**
+ * The buttons under a scheduled read: 👍, then the four every scheduled message carries - Why?, Mute a
+ * name, Less like this, Open in Lyra. "Less like this" is the thumbs-down, followed by its reason.
+ */
+export function rateKeyboard(readId: string, appUrl: string | null = null): { inline_keyboard: Button[][] } {
+  const last: Button[] = [{ text: 'Less like this', callback_data: `cl:r:${readId}:d` }];
+  if (appUrl) last.push({ text: 'Open in Lyra', url: appUrl });
+  return {
+    inline_keyboard: [
+      [{ text: '👍 Useful', callback_data: `cl:r:${readId}:u` }],
+      [{ text: 'Why?', callback_data: `cl:w:${readId}` }, { text: 'Mute a name', callback_data: `cl:m:${readId}` }],
+      last,
+    ],
+  };
+}
+
+export function muteKeyboard(readId: string, symbols: readonly string[]): { inline_keyboard: Button[][] } {
+  const buttons = symbols.map((symbol) => ({ text: symbol, callback_data: `cl:x:${readId}:${symbol}` }));
+  const rows: Button[][] = [];
+  for (let i = 0; i < buttons.length; i += 4) rows.push(buttons.slice(i, i + 4));
+  return { inline_keyboard: rows };
+}
+
+/** Why this read, in this order, for this person - from their own record, nothing guessed. */
+export function whyThisText(member: CircleMember): string {
+  const shown = member.holdings.filter((symbol) => !(member.muted ?? []).includes(symbol));
+  return [
+    "You get this because you are in Lyra's circle with the scheduled reads on.",
+    member.topics.length ? `Markets you follow (${topicsLine(member.topics)}) come first.` : 'You have not chosen topics, so markets are in the usual order.',
+    shown.length ? `Your names priced in it: ${shown.join(', ')}.` : 'It carries none of your names.',
+    'Change it with /topics, /hold or /pause.',
+  ].join('\n');
 }
 
 export const WHY_REASONS: ReadonlyArray<{ id: string; label: string }> = [
@@ -122,6 +188,7 @@ export function meText(member: CircleMember): string {
   return [
     `Name: ${member.name || '(none)'}${member.role === 'owner' ? ' (owner)' : ''}`,
     `Following: ${topicsLine(member.topics)}`,
+    `Company sizes: ${sizesLine(member.capTiers ?? [])}`,
     `Holdings: ${member.holdings.length ? member.holdings.join(', ') : 'none yet - add them with /hold NVDA CBA.AX'}`,
     `Twice-daily reads: ${member.paused ? 'paused (/resume)' : 'on (/pause to stop)'}`,
   ].join('\n');
@@ -144,9 +211,10 @@ export function membersText(members: readonly CircleMember[]): string {
 }
 
 /** A feedback note as the owner receives it, as HTML. */
-export function feedbackForOwnerHtml(note: { name: string; text: string; via: string; readId: string | null }): string {
+export function feedbackForOwnerHtml(note: { name: string; text: string; via: string; readId: string | null; about?: string }): string {
   const where = note.via === 'rating' ? 'tapped under a read' : note.via === 'reply' ? 'replied to a read' : note.via === 'conversation' ? 'said in chat' : 'sent with /feedback';
-  return `💬 <b>Feedback from ${escapeHtml(note.name || 'a member')}</b> (${where}${note.readId ? `, read ${escapeHtml(note.readId)}` : ''}):\n${escapeHtml(note.text)}`;
+  const about = note.about && note.about !== 'other' ? `, ${escapeHtml(note.about)}` : '';
+  return `💬 <b>Feedback from ${escapeHtml(note.name || 'a member')}</b> (${where}${about}${note.readId ? `, read ${escapeHtml(note.readId)}` : ''}):\n${escapeHtml(note.text)}`;
 }
 
 /** Telegram's limit is 4,096 characters; the owner's listing stays well inside it, measured after escaping. */
