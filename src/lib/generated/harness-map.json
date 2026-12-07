@@ -358,6 +358,7 @@
         "src/app/api/activation/",
         "src/app/api/onboarding/",
         "src/app/api/demo/",
+        "src/app/api/names-scored/",
         "src/middleware.ts"
       ],
       "chains": [
