@@ -1,4 +1,6 @@
 import { cacheGet, cacheSet } from '@/lib/cache';
+import { NOT_COVERED } from '@/lib/request-quote';
+import { isRetired } from '@/lib/retired-symbols';
 
 export interface MarketQuote {
   valid: boolean;
@@ -10,6 +12,8 @@ export interface MarketQuote {
   changePercent: number | null;
   /** The close of the session before `price`; absent or null when the source gives none. */
   previousClose?: number | null;
+  /** Set when Lyra no longer covers the name: the source was not asked. */
+  retired?: boolean;
   error?: string;
 }
 
@@ -47,11 +51,18 @@ async function lookupYahoo(symbol: string): Promise<YahooMeta | null> {
  *  still rides the Yahoo fetch's pre-existing `next: { revalidate: 300 }` window above. */
 const QUOTE_TTL_SECONDS = 60;
 
+const notCovered = (symbol: string): MarketQuote => ({
+  valid: false, retired: true, symbol, name: null, price: null, currency: null, exchange: null, changePercent: null, error: NOT_COVERED,
+});
+
 export async function lookupMarketQuote(rawSymbol: string): Promise<MarketQuote> {
   const raw = rawSymbol.toUpperCase().trim();
   if (!raw || !/^[A-Z0-9.\-]{1,12}$/.test(raw)) {
     return { valid: false, symbol: raw, name: null, price: null, currency: null, exchange: null, changePercent: null, error: 'Enter a ticker symbol.' };
   }
+
+  // Before the cache: a quote kept from before the name was retired is not served either.
+  if (await isRetired(raw)) return notCovered(raw);
 
   // Cache (Redis when configured, in-process otherwise). Only VALID quotes are stored -
   // a transient Yahoo failure must not pin "no data" for a real ticker.
@@ -69,6 +80,7 @@ export async function lookupMarketQuoteUncached(rawIn: string): Promise<MarketQu
   if (!raw || !/^[A-Z0-9.\-]{1,12}$/.test(raw)) {
     return { valid: false, symbol: raw, name: null, price: null, currency: null, exchange: null, changePercent: null, error: 'Enter a ticker symbol.' };
   }
+  if (await isRetired(raw)) return notCovered(raw);
   let resolved = raw;
   let meta = await lookupYahoo(raw);
   if (!meta && !raw.includes('.')) {

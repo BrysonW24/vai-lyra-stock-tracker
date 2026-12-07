@@ -255,7 +255,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                             those rows say "not scanned" instead (2026-08-11 audit). */}
                         {holding.scanned === false ? (
                           <>
-                            <td className="px-3 py-2 text-ink-dim">- <span className="text-[10px]">not scanned, price only</span></td>
+                            <td className="px-3 py-2 text-ink-dim">- <span className="text-[10px]">{holding.retired ? 'no longer covered, not priced' : 'not scanned, price only'}</span></td>
                             <td className="px-3 py-2 text-ink-dim">-</td>
                           </>
                         ) : (
@@ -302,12 +302,12 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                           <TickerLogo symbol={holding.symbol} size={20} />
                           <p className="font-mono text-sm font-semibold">{holding.symbol}</p>
                         </div>
-                        <p className="shrink-0 font-mono text-[11px] text-accent">{holding.scanned === false ? 'price only' : holding.suggestedAction}</p>
+                        <p className="shrink-0 font-mono text-[11px] text-accent">{holding.retired ? 'not priced' : holding.scanned === false ? 'price only' : holding.suggestedAction}</p>
                       </div>
                       {/* The reader's own plan first, then weight; gain against cost last. */}
                       <p className={`mt-1 break-words text-xs leading-5 ${statusFor(holding).due ? 'text-accent' : 'text-ink'}`}>{statusFor(holding).text}</p>
                       <p className="font-mono text-[11px] text-ink-3">
-                        Weight {weightText(holding)} | {formatCurrency(holding.marketValue, holding.currency)}{holding.scanned === false ? ' | not scanned, price only' : ''}
+                        Weight {weightText(holding)} | {formatCurrency(holding.marketValue, holding.currency)}{holding.retired ? ' | no longer covered, not priced' : holding.scanned === false ? ' | not scanned, price only' : ''}
                       </p>
                       <div className="mt-0.5 flex items-center justify-between gap-3 font-mono text-[11px]">
                         <p className={toneClass(holding.unrealisedPnl)}>{formatPercent(holding.unrealisedPnlPercent)} on cost</p>

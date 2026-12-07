@@ -752,7 +752,7 @@ export async function getDashboardData(): Promise<DashboardData> {
         ),
         retired,
       )
-    ).map((holding) => (retired.has(holding.symbol) ? { ...holding, suggestedAction: 'No longer covered' } : holding));
+    ).map((holding) => (retired.has(holding.symbol) ? { ...holding, retired: true, suggestedAction: 'No longer covered' } : holding));
     const watchlist = mapWatchlist(
       (watchlistItemsResult.data ?? []) as WatchlistItemRecord[],
       // A leftover overlay row would put the dead symbol's price back on the watch row.

@@ -204,6 +204,10 @@ export async function POST(request: NextRequest) {
       // approved (shares, fill price, cash left), not a blind dollar amount. Best-effort: the server
       // re-prices on confirm regardless, so a failed preview just falls back to the plain proposal.
       const quote = await lookupMarketQuote(explicitTrade.symbol).catch(() => null);
+      // No confirm card for a retired name: there is no price it could be logged at.
+      if (quote?.retired) {
+        return NextResponse.json({ ok: true, text: `${explicitTrade.symbol}: ${quote.error} Nothing was logged.`, suggestions: ['Show my portfolio'] });
+      }
       const userConstraints = await getUserConstraints().catch(() => null);
       const cash = userConstraints?.cashAvailable ?? soloContext?.capital?.cashAvailable ?? null;
       const baseCurrency = (
