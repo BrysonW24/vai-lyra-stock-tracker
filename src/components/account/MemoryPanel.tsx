@@ -6,7 +6,7 @@ import { memoryLine, readMemory, writeMemory, type Memory } from '@/lib/knows/me
 const button = 'inline-flex min-h-11 items-center justify-center rounded-cell border px-3 text-sm font-semibold disabled:opacity-40';
 
 /** Facts the reader told Lyra, each of which can be forgotten. */
-export function MemoryPanel({ signedIn }: { signedIn: boolean }) {
+export function MemoryPanel({ signedIn, solo }: { signedIn: boolean; solo: boolean }) {
   const [memory, setMemory] = useState<Memory | null>(null);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -36,7 +36,7 @@ export function MemoryPanel({ signedIn }: { signedIn: boolean }) {
       </h2>
 
       {!signedIn ? (
-        <p className="text-sm text-ink-2">Memory needs an account. Solo keeps no facts about you.</p>
+        <p className="text-sm text-ink-2">{solo ? 'Memory needs an account. Solo keeps no facts about you.' : 'Sign in to see the facts you told Lyra.'}</p>
       ) : memory === null ? (
         <p className="text-sm text-ink-2">Loading...</p>
       ) : memory.status === 'off' ? (
