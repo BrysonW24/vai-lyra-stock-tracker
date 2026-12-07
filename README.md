@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.195.8  2026-12-07  No guessed number in setup
 0.195.5  2026-12-07  Setup states the live number of names
 0.164.9  2026-12-07  Two notes that now say what is true
 0.164.8  2026-12-07  Who has sat the messaging exam
@@ -691,7 +692,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(255 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(256 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

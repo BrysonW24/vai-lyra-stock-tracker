@@ -20,10 +20,12 @@ describe('setup states how many names are scanned', () => {
     expect(container.textContent).not.toContain('~100');
   });
 
-  it('keeps the fixed wording when there is no count', async () => {
+  it('gives no number when there is no count', async () => {
     vi.stubGlobal('fetch', async () => Promise.reject(new Error('offline')));
     const { container } = show();
     await Promise.resolve();
-    expect(container.textContent).toContain('continuously scans ~100 top US');
+    expect(container.textContent).toContain('Lyra scans a set list of US (NASDAQ/NYSE) tech names - hourly.');
+    expect(container.textContent).toContain('The US (NASDAQ/NYSE) tech names Lyra scans are scanned hourly');
+    expect(container.textContent).not.toContain('100');
   });
 });

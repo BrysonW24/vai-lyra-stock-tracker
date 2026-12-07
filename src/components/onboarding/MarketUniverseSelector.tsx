@@ -42,7 +42,7 @@ interface MarketUniverseSelectorProps {
 
 /**
  * "Your market universe" - a read-only statement, not a choice. Lyra's hourly scan
- * covers a fixed ~100-name US (NASDAQ/NYSE) tech universe - no ASX rows, no ETFs
+ * covers a fixed US (NASDAQ/NYSE) tech universe - no ASX rows, no ETFs
  * (workers/stock_scanner/universe.py; the old "US + ASX equities and ETFs" copy
  * overclaimed coverage, 2026-08-14 audit). The names the user actually cares about
  * are captured in the portfolio + watchlist steps (any ticker, fetched live on demand).
@@ -51,7 +51,7 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
   const categories = Object.entries(MARKET_CATEGORIES) as [MarketCategory, (typeof MARKET_CATEGORIES)[MarketCategory]][];
   // The hourly scan belongs to account deployments; Solo scores a handful of names from daily bars.
   const solo = !isSupabaseConfigured();
-  // The count the ticker page states; "~100" stands until it arrives, or if it cannot be read.
+  // The count the ticker page states. Until it arrives, or if it cannot be read, no number is given.
   const [count, setCount] = useState<number | null>(null);
   useEffect(() => {
     if (solo) return;
@@ -64,14 +64,15 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
       live = false;
     };
   }, [solo]);
-  const scanned = count ?? '~100';
 
   return (
     <div className="space-y-4">
       <p className="text-[12px] leading-snug text-ink-2">
         {solo
           ? 'Without an account, Lyra scores a handful of US tech names from daily prices.'
-          : `Lyra continuously scans ${scanned} top US (NASDAQ/NYSE) tech names - hourly.`}{' '}
+          : count === null
+            ? 'Lyra scans a set list of US (NASDAQ/NYSE) tech names - hourly.'
+            : `Lyra continuously scans ${count} top US (NASDAQ/NYSE) tech names - hourly.`}{' '}
         Next you&apos;ll add the names that are actually yours - any ticker, US or ASX, priced live on demand.
       </p>
 
@@ -106,7 +107,7 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
         <span className="font-semibold text-ink-3">How it works:</span>{' '}
         {solo
           ? 'Names outside the handful Solo scores - your holdings or watchlist, US or ASX - get a live price only, with no signal or alert.'
-          : `${scanned} of the top US (NASDAQ/NYSE) tech names are scanned hourly out of the box. Anything else you add - your holdings or watchlist, US or ASX - is priced live on demand, not scanned hourly.`}
+          : `${count === null ? 'The US (NASDAQ/NYSE) tech names Lyra scans are' : `${count} of the top US (NASDAQ/NYSE) tech names are`} scanned hourly out of the box. Anything else you add - your holdings or watchlist, US or ASX - is priced live on demand, not scanned hourly.`}
       </p>
 
       <button

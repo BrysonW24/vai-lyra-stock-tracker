@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.195.8] - 2026-12-07
+
+No guessed number in setup.
+
+### Changed
+
+- When the number of scanned names cannot be read, setup now gives no number in place of about 100.
+
 ## [0.195.5] - 2026-12-07
 
 Setup states the live number of names.
@@ -2808,7 +2816,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.9...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.8...HEAD
+[0.195.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.5...v0.195.8
 [0.195.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.9...v0.195.5
 [0.164.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.8...v0.164.9
 [0.164.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.7...v0.164.8

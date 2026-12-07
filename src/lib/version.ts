@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.8',
+    date: '2026-12-07',
+    title: 'No guessed number in setup',
+    highlights: [
+      'When the number of scanned names cannot be read, setup now gives no number in place of about 100.',
+    ],
+  },
+  {
     version: '0.195.5',
     date: '2026-12-07',
     title: 'Setup states the live number of names',
