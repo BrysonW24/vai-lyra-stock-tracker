@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.176.0] - 2026-12-07
+
+A weekly report on how messages are doing.
+
+### Changed
+
+- Lyra counts when a trade is logged within a day of a message, by kind of message only, never by person.
+- On Friday evening the circle owners get a report of stops, ratings and replies for each kind of message, naming the one doing worst.
+
 ## [0.164.0] - 2026-12-07
 
 Lyra counts what it sends, and its messaging exam covers every kind of message.
@@ -2221,7 +2230,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...HEAD
+[0.176.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.0...v0.176.0
 [0.164.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.156.0...v0.164.0
 [0.156.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.0...v0.156.0
 [0.153.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.152.0...v0.153.0
