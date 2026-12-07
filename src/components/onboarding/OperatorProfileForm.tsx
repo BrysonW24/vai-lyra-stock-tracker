@@ -208,7 +208,7 @@ export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Ne
                       onClick={() => selectOption(q.key, o.value)}
                       aria-pressed={selected}
                       style={selected ? gradientSelectedStyle(t) : undefined}
-                      className={`rounded-cell border px-2.5 py-1 text-[12px] leading-tight transition ${
+                      className={`rounded-cell border px-2.5 py-1 text-[12px] leading-tight transition max-sm:min-h-[44px] ${
                         selected ? '' : 'border-line-strong bg-panel text-ink-2 hover:border-line-hair hover:text-ink'
                       }`}
                     >
