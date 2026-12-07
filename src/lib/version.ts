@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.196.5',
+    date: '2026-12-07',
+    title: 'Fewer made-up counts get past the read check',
+    highlights: [
+      'The check on AI-written reads now also catches counts such as a dozen, forty-odd, eighty companies, or forty have fallen, when they are not in the facts.',
+    ],
+  },
+  {
     version: '0.196.4',
     date: '2026-12-07',
     title: 'A made-up count written in words is dropped too',

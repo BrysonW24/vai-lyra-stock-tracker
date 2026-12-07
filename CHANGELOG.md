@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.196.5] - 2026-12-07
+
+Fewer made-up counts get past the read check.
+
+### Changed
+
+- The check on AI-written reads now also catches counts such as a dozen, forty-odd, eighty companies, or forty have fallen, when they are not in the facts.
+
 ## [0.196.4] - 2026-12-07
 
 A made-up count written in words is dropped too.
@@ -2988,7 +2996,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.4...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.5...HEAD
+[0.196.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.4...v0.196.5
 [0.196.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.15...v0.196.4
 [0.176.15]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.21...v0.176.15
 [0.165.21]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.20...v0.165.21
