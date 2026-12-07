@@ -30,6 +30,7 @@ export const RELEASES: Release[] = [
       'When a watched name closes the hour across a level you set, Lyra says so in those words and nothing more.',
       'Single-stock pings are now off until you choose an alert mode. A level you set still reaches you.',
       'At most two scheduled summaries are sent in a day, and the daily one says when none of your levels was crossed.',
+      'The Updates and Briefing pages name who wrote the text in plain words, never a file on a server.',
     ],
   },
   {
