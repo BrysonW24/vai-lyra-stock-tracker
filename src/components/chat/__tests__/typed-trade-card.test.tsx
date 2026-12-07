@@ -1,0 +1,56 @@
+// @vitest-environment jsdom
+/** The confirm card says the typed count and price, and Confirm sends exactly those. */
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ChatWidget } from '@/components/chat/ChatWidget';
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+/** Says one trade, with the reply and the log's answer stubbed, up to the confirm card. */
+async function toCard(action: Record<string, unknown>, logged: Record<string, unknown>) {
+  const saved: unknown[] = [];
+  Element.prototype.scrollTo = () => {};
+  Object.defineProperty(window, 'localStorage', { configurable: true, value: { getItem: () => null, setItem: () => {}, removeItem: () => {} } });
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === '/api/ai/status') return Response.json({ freeAvailable: true, authenticated: false });
+    if (url === '/api/trades') {
+      saved.push(JSON.parse(String(init?.body)));
+      return Response.json({ ok: true, data: logged });
+    }
+    return Response.json({ ok: true, text: 'Check the card.', action: { type: 'log_trade', symbol: 'NVDA', side: 'buy', ...action } });
+  }));
+
+  render(<ChatWidget open onClose={() => {}} />);
+  await screen.findByText('Include my book');
+  const box = screen.getByPlaceholderText(/Ask about your book/);
+  fireEvent.change(box, { target: { value: 'log it' } });
+  fireEvent.keyDown(box, { key: 'Enter' });
+  await screen.findByText('Check the card.');
+  return saved;
+}
+const confirm = () => fireEvent.click(screen.getByText('Confirm', { selector: 'button' }));
+
+describe('ChatWidget trade card', () => {
+  it('says the typed count and price before and after Confirm, and posts them', async () => {
+    const saved = await toCard({ notional: 123.5, typedShares: 1000, typedPrice: 0.1235 }, { id: 'log-1', quantity: 1000, fillPrice: 0.1235 });
+    expect(screen.getByText("Records 1,000 shares at $0.1235, with today's date.")).toBeTruthy();
+    confirm();
+    await screen.findByText(/Recorded 1,000 shares at \$0\.1235\./);
+    expect(saved[0]).toMatchObject({ symbol: 'NVDA', notional: 123.5, shares: 1000, price: 0.1235 });
+  });
+
+  it('says what an amount will record when the preview quote failed, then what it did', async () => {
+    await toCard({ notional: 500 }, { id: 'log-2', quantity: 2.5, fillPrice: 200 });
+    expect(screen.getByText("Records $500 with today's date. The share count is worked out from the price when you confirm.")).toBeTruthy();
+    confirm();
+    await screen.findByText(/Recorded 2\.5 shares at \$200\./);
+  });
+
+  it('says about how many shares when there is a preview', async () => {
+    await toCard({ notional: 500, estShares: 2.5, estPrice: 200 }, {});
+    expect(screen.getByText("Records $500 with today's date: about 2.5 shares at $200, priced again when you confirm.")).toBeTruthy();
+  });
+});

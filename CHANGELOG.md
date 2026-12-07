@@ -6,6 +6,18 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.175.2] - 2026-12-07
+
+A question or a price is no longer logged as a trade.
+
+### Changed
+
+- A question about a trade now goes to the chat, and is no longer offered as a buy to log.
+- A price with no amount, such as bought NVDA at $180, makes Lyra ask how much instead of logging $180.
+- When you type a share count and a price, those are what gets recorded.
+- The trade card says what will be recorded, with today as the date, before you confirm, and what was recorded after.
+- Wishes, plans and denials, such as I almost bought, are no longer offered as trades.
+
 ## [0.175.1] - 2026-12-07
 
 The Solo trade log says what it sends.
@@ -3835,7 +3847,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.1...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.2...HEAD
+[0.175.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.1...v0.175.2
 [0.175.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.0...v0.175.1
 [0.175.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.174.4...v0.175.0
 [0.174.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.174.3...v0.174.4
