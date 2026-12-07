@@ -5,8 +5,8 @@ currency. Standing is their holdings at stored closes plus the cash they entered
 any holding cannot be priced or converted, no total is stated: a partial one would understate the
 reader's position. Facts only - nothing about what to buy or sell.
 
-OFF unless ENABLE_GOAL_STANDING is true. The figures go in the message body and nowhere else: not the
-event payload, the alert log or the job log.
+OFF unless ENABLE_GOAL_STANDING is true. The figures go in the message body and the reader's own record
+of it (ai_runs), and nowhere else: not the event payload, the alert log or the job log.
 """
 
 from __future__ import annotations
