@@ -1,6 +1,6 @@
 # Messaging exam
 
-`cases.json`: made-up readers and made-up days of facts (no real company). `src/lib/messaging/exam.ts`
+`exam/cases.json`: made-up readers and made-up days of facts (no real company). `src/lib/messaging/exam.ts`
 marks a message from its text alone:
 
 | Mark | Fails when |
@@ -14,5 +14,8 @@ marks a message from its text alone:
 
 The code's own message must pass every case, and the grader must fail each broken message (the
 self-test). Both run in CI as `src/lib/messaging/__tests__/exam.test.ts`.
+
+(`*.json` directly in this folder is read by the AI eval runner, in its own format; the exam's cases
+stay in `exam/`.)
 
 A model sits the same exam with `modelPrompt(case)` and is marked by `grade(case, answer)`.

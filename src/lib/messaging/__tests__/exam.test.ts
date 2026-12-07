@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import cases from '../../../../lyra-evals/messaging/cases.json';
+import cases from '../../../../lyra-evals/messaging/exam/cases.json';
 import { codeMessage, grade, modelPrompt, type ExamCase } from '../exam';
 
 const exam = cases as unknown as ExamCase[];
