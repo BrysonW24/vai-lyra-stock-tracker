@@ -16,13 +16,13 @@ const PLAN_WORDS: Partial<Record<CardHolding['plan'], string>> = {
   at_or_above_target: 'at or above your target',
 };
 
-const setAgain = (symbol: string) => `Your ${symbol} level was set before a share split and needs setting again.`;
+const predatesSplit = (symbol: string) => `Your ${symbol} level was set before a share split and is not being checked.`;
 const notChecked = (symbols: string[]) => `Levels not checked, because share split history could not be read: ${symbols.join(', ')}.`;
 
 /** Why a level they wrote is not being checked, or nothing when every one is. */
 function leftOutWords(holding: CardHolding): string {
   if (!holding.levelsLeftOut) return '';
-  return holding.levelsPredateSplit ? setAgain(holding.symbol) : notChecked([holding.symbol]);
+  return holding.levelsPredateSplit ? predatesSplit(holding.symbol) : notChecked([holding.symbol]);
 }
 
 function linesFor(card: ContextCard, symbol: string | null): string[] {
@@ -46,7 +46,7 @@ function linesFor(card: ContextCard, symbol: string | null): string[] {
   ].filter(Boolean);
   if (levels.length) lines.push(`In your book, ${levels.join('; ')}.`);
   const leftOut = (card.holdings ?? []).filter((entry) => entry.levelsLeftOut);
-  for (const entry of leftOut.filter((entry) => entry.levelsPredateSplit)) lines.push(setAgain(entry.symbol));
+  for (const entry of leftOut.filter((entry) => entry.levelsPredateSplit)) lines.push(predatesSplit(entry.symbol));
   const unread = leftOut.filter((entry) => !entry.levelsPredateSplit).map((entry) => entry.symbol);
   if (unread.length) lines.push(notChecked(unread));
   return lines;

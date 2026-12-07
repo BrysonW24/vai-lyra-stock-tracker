@@ -10,7 +10,7 @@ const history = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 vi.mock('@/lib/market/corporate-actions', () => ({ readHoldingActions: async () => history.value }));
 vi.mock('@/lib/retired-symbols', () => ({ isRetired: async () => false }));
 
-const AGAIN = 'Your NVDA level was set before a share split and needs setting again.';
+const BEFORE_SPLIT = 'Your NVDA level was set before a share split and is not being checked.';
 const SPLIT = { NVDA: { splits: [{ date: '2026-06-10', factor: 10, label: '10-for-1' }], closes: { '2026-05-01': 100 } } };
 
 function database(position: Row): SupabaseClient {
@@ -44,16 +44,16 @@ const said = async (position: Row, actions: Record<string, unknown> = SPLIT, sym
 describe('alert card lines across a share split', () => {
   it('says why a stop from before the split is not checked', async () => {
     const line = await said({ stop_loss_price: 900, created_at: '2026-05-01T00:00:00Z' });
-    expect(line).toContain(AGAIN);
+    expect(line).toContain(BEFORE_SPLIT);
     expect(line).not.toContain('at or below your stop');
     expect(guardProse(line, [line]).ok).toBe(true);
-    expect(await said({ stop_loss_price: 900, created_at: '2026-05-01T00:00:00Z' }, SPLIT, null)).toBe(AGAIN);
+    expect(await said({ stop_loss_price: 900, created_at: '2026-05-01T00:00:00Z' }, SPLIT, null)).toBe(BEFORE_SPLIT);
   });
 
   it('still checks a stop on a record added after the split', async () => {
     const line = await said({ stop_loss_price: 110, created_at: '2026-07-01T00:00:00Z' });
     expect(line).toContain('at or below your stop');
-    expect(line).not.toContain('setting again');
+    expect(line).not.toContain('not being checked');
   });
 
   it('claims no split when the history cannot be read', async () => {
