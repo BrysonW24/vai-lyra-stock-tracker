@@ -31,11 +31,14 @@ export function parseViewMode(raw: string | undefined | null): ViewMode {
 }
 
 /**
- * Simple view's whole nav: the five places the calm front door talks about, plus Home.
- * Deliberately NOT user-customisable - customising the bar is a Full-view power, and the
- * point of Simple is that there is nothing to configure (founder brief, 2026-09-09).
+ * Simple view's pages on the bar: where a new reader starts, what they own and what they
+ * follow. Ask sits beside them (a button, not a page) and every other page is one tap away
+ * under Research. Not user-customisable - customising the bar is a Full-view power.
  *
  * Lives here rather than in AppShell so the drift guard in the tests can assert the REAL
  * list resolves to real routes, instead of a copy that can silently disagree with it.
  */
-export const SIMPLE_NAV_HREFS = ['/', '/portfolio', '/intelligence', '/awards', '/small-caps', '/themes'] as const;
+export const SIMPLE_NAV_HREFS = ['/', '/portfolio', '/watchlist'] as const;
+
+/** Where Simple view calls a page something plainer than Full view does. */
+export const SIMPLE_NAV_NAMES: Readonly<Record<string, string>> = { '/': 'Today' };

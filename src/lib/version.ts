@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.167.1',
+    date: '2026-12-07',
+    title: 'Simple view has a shorter navigation',
+    highlights: [
+      'Simple view now offers Today, Portfolio, Watchlist and Ask, with every other page under Research.',
+      'Full view keeps the navigation it had.',
+    ],
+  },
+  {
     version: '0.159.2',
     date: '2026-12-07',
     title: 'A weekly report on how messages are doing',
