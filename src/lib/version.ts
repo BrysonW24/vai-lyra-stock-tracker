@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.0',
+    date: '2026-12-07',
+    title: 'See what Lyra knows about you, and correct or clear it',
+    highlights: [
+      'A new screen under your account lists your setup answers, holdings and watchlist counts, message choices and what Lyra noticed, and says whether each is kept with your account or on this device.',
+      'Change any of it from the same screen, clear your setup answers or what was noticed, and download your account.',
+      'Facts you tell Lyra will be listed and can be forgotten once memory is switched on.',
+    ],
+  },
+  {
     version: '0.180.0',
     date: '2026-12-07',
     title: 'Pick when you hear from Lyra',
