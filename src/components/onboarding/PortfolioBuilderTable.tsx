@@ -51,7 +51,7 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
           <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Holdings ({portfolio.length})</p>
           <div className="grid gap-1.5">
             {portfolio.map((h, idx) => {
-              const cost = h.quantity != null && h.averageBuyPrice != null ? h.quantity * h.averageBuyPrice : null;
+              const cost = h.quantity != null && h.averageBuyPrice != null && h.averageBuyPrice > 0 ? h.quantity * h.averageBuyPrice : null;
               const marketValue = h.quantity != null && h.lastPrice != null ? h.quantity * h.lastPrice : null;
               const pnl = cost != null && marketValue != null ? marketValue - cost : null;
               const pnlPct = pnl != null && cost ? (pnl / cost) * 100 : null;
@@ -103,6 +103,7 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
                     {marketValue != null && (
                       <span className="text-ink-3">Value <span className="font-semibold text-ink-title">{formatPrice(marketValue, h.currency)}</span></span>
                     )}
+                    {cost == null && marketValue != null && <span className="text-ink-3">No cost saved</span>}
                     {pnl != null && (
                       <span className={pnl >= 0 ? 'text-positive' : 'text-negative'}>
                         {pnl >= 0 ? '+' : '-'}{formatPrice(Math.abs(pnl), h.currency)}

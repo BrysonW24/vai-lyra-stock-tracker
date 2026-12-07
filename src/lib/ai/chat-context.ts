@@ -4,7 +4,7 @@
  * into a compact CONTEXT block for the copilot, and derives a response tone from the user's
  * onboarding profile. The model phrases; it never invents a number or gives advice.
  */
-import { totalsByCurrency } from '@/lib/portfolio-totals';
+import { totalsByCurrency, NO_COST, hasCost, noCostNote } from '@/lib/portfolio-totals';
 import { tradingCurrency } from '@/lib/fx';
 import type { DashboardData } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
@@ -313,14 +313,17 @@ export function buildGrounding(
 
   if (data.portfolio.length > 0) {
     const book = totalsByCurrency(data.portfolio)
-      .map((t) => `${cardOwnsBook ? '' : `book ${formatCurrency(t.value, t.currency)}, `}P/L ${formatCurrency(t.pnl, t.currency)}`)
+      .map((t) => `${cardOwnsBook ? '' : `book ${formatCurrency(t.value, t.currency)}, `}P/L ${Number.isFinite(t.pnl) ? formatCurrency(t.pnl, t.currency) : 'not known, no cost saved'}`)
       .join('; ');
     lines.push(`HOLDINGS (${book}):`);
+    const noCost = noCostNote(data.portfolio);
+    if (noCost) lines.push(`${noCost} Say so when you state a gain.`);
     for (const h of data.portfolio.slice(0, 12)) {
       const sig = sigBy.get(h.symbol);
       const weight = !cardOwnsBook && Number.isFinite(h.portfolioWeight) ? `, weight ${Math.round(h.portfolioWeight)}%` : '';
       const unscanned = h.scanned === false ? ', not scanned (price only)' : '';
-      const value = cardOwnsBook ? `P/L ${formatSignedPercent(h.unrealisedPnlPercent)}` : `${formatCurrency(h.marketValue, h.currency)} (${formatSignedPercent(h.unrealisedPnlPercent)})`;
+      const gain = hasCost(h) ? formatSignedPercent(h.unrealisedPnlPercent) : NO_COST;
+      const value = cardOwnsBook ? `P/L ${gain}` : `${formatCurrency(h.marketValue, h.currency)} (${gain})`;
       lines.push(`- ${h.symbol}: ${value}${weight}${unscanned}${sig ? `, score ${sig.score} ${formatSignedNumber(sig.scoreDelta, 0)}, ${sig.status}` : ''}`);
     }
   } else {

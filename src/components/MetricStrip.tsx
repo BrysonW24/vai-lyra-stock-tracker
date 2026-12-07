@@ -1,6 +1,6 @@
 'use client';
 
-import { bookTotals, weightText, isPriced } from '@/lib/portfolio-totals';
+import { bookTotals, weightText, isPriced, NO_COST } from '@/lib/portfolio-totals';
 import { Activity, BellRing, BriefcaseBusiness, Radar, TrendingDown, TrendingUp, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { DashboardData } from '@/types/scanner';
@@ -77,7 +77,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
   // no cost, which Solo carries as 0%.
   const bestPerformer = data.portfolio.filter((h) => Number.isFinite(h.unrealisedPnlPercent) && h.averagePrice > 0).sort((a, b) => b.unrealisedPnlPercent - a.unrealisedPnlPercent)[0];
 
-  const pnlTone = book.pnl >= 0 ? 'text-positive' : 'text-negative';
+  const pnlTone = !Number.isFinite(book.pnl) ? 'text-ink-3' : book.pnl >= 0 ? 'text-positive' : 'text-negative';
   // Why a holdings tile has no name: "No holdings" is only true of an empty book.
   const noName = (priced: boolean) => (data.portfolio.length === 0 ? 'No holdings' : priced ? 'No cost saved' : 'Not priced');
 
@@ -111,7 +111,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
       key: 'portfolio',
       icon: BriefcaseBusiness,
       faces: [
-        { label: book.note ? `${book.currency} priced only` : 'Portfolio', value: formatCurrency(book.value, book.currency), detail: `${formatCurrency(book.pnl, book.currency)} ${formatSignedPercent(book.pnlPct)}`, tone: pnlTone, detailTone: pnlTone },
+        { label: book.note ? `${book.currency} priced only` : 'Portfolio', value: formatCurrency(book.value, book.currency), detail: Number.isFinite(book.pnl) ? `${formatCurrency(book.pnl, book.currency)} ${formatSignedPercent(book.pnlPct)}` : NO_COST, tone: Number.isFinite(book.pnl) ? pnlTone : 'text-ink-title', detailTone: pnlTone },
         topHolding
           ? { label: 'Largest', value: topHolding.symbol, detail: `${weightText(topHolding)} · ${formatCurrency(topHolding.marketValue, topHolding.currency)}`, tone: 'text-ink-title' }
           : { label: 'Largest', value: '-', detail: noName(false), tone: 'text-ink-3' },

@@ -12,6 +12,7 @@
  * what to do, is for the founder's own account (`directCallsAllowed` in ai/recommend/levels) and is
  * never given to Solo. Thresholds tune with risk comfort.
  */
+import { NO_COST, hasCost } from '@/lib/portfolio-totals';
 import type { ActionState, PortfolioHolding } from '@/types/scanner';
 
 export type PortfolioActionKind =
@@ -128,7 +129,11 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
   for (const h of holdings) {
     const sym = h.symbol;
     const href = `/tickers/${sym}`;
-    const move = pct(h.unrealisedPnlPercent);
+    // NaN when no cost is saved (or no price): then no figure appears anywhere on the card.
+    const known = Number.isFinite(h.unrealisedPnlPercent);
+    const move = known ? pct(h.unrealisedPnlPercent) : '';
+    const gap = hasCost(h) ? 'Not priced' : NO_COST;
+    const moveLine = known ? `Move on what you paid: ${move}.` : `${gap}.`;
 
     // 1. Thesis broken - the loudest signal. The reason you were in it no longer holds.
     if (h.riskState === 'invalidated') {
@@ -136,13 +141,13 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
         id: `exit-${sym}`,
         kind: 'exit_invalidated',
         urgency: 'exit',
-        priority: 100 + Math.abs(h.unrealisedPnlPercent),
+        priority: 100 + (known ? Math.abs(h.unrealisedPnlPercent) : 0),
         symbol: sym,
         ...words(
-          { title: `${sym}: the setup has broken`, detail: `Lyra's signal on ${sym} is invalidated. Move on what you paid: ${move}. ${scoreRead(h)}` },
+          { title: `${sym}: the setup has broken`, detail: `Lyra's signal on ${sym} is invalidated. ${moveLine} ${scoreRead(h)}` },
           {
             title: `Exit plan on ${sym}: the setup has broken`,
-            detail: `The signal that put ${sym} in your book is invalidated (${move}, score ${h.signalScore}). This is the classic "get out, the reason is gone" moment - review closing it at your broker before it costs more.`,
+            detail: `The signal that put ${sym} in your book is invalidated (${move || gap}, score ${h.signalScore}). This is the classic "get out, the reason is gone" moment - review closing it at your broker before it costs more.`,
           },
         ),
         href,
@@ -179,10 +184,10 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
         priority: 70 + Math.max(0, -h.scoreDelta),
         symbol: sym,
         ...words(
-          { title: `Risk has risen on ${sym}`, detail: `Risk state: elevated. Move on what you paid: ${move}. ${scoreRead(h)}` },
+          { title: `Risk has risen on ${sym}`, detail: `Risk state: elevated. ${moveLine} ${scoreRead(h)}` },
           {
             title: `Risk rising on ${sym} - tighten or trim`,
-            detail: `The engine has ${sym} at elevated risk (${move}, score ${h.signalScore}${h.scoreDelta ? `, ${h.scoreDelta > 0 ? '+' : ''}${h.scoreDelta}` : ''}). Consider trimming back to a size you are comfortable holding through a shake-out, or tightening your exit.`,
+            detail: `The engine has ${sym} at elevated risk (${move || gap}, score ${h.signalScore}${h.scoreDelta ? `, ${h.scoreDelta > 0 ? '+' : ''}${h.scoreDelta}` : ''}). Consider trimming back to a size you are comfortable holding through a shake-out, or tightening your exit.`,
           },
         ),
         href,
@@ -196,15 +201,15 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
         id: `tp-${sym}`,
         kind: 'take_profit',
         urgency: 'opportunity',
-        priority: 55 + Math.min(30, h.unrealisedPnlPercent),
+        priority: 55 + (known ? Math.min(30, h.unrealisedPnlPercent) : 0),
         symbol: sym,
         // An unscanned name has no signal, so nothing here may claim to know it is stretched.
         ...words(
-          {
+          !known ? { title: `${sym} is extended`, detail: `${gap}. ${scoreRead(h)}` } : {
             title: h.riskState === 'overextended' && h.scanned !== false ? `${sym} is ${move} and extended` : `${sym} is ${move} on what you paid`,
             detail: `${h.unrealisedPnlPercent >= t.takeProfitPct ? `At or past the +${t.takeProfitPct}% mark ${lineOwner}. ` : ''}${scoreRead(h)}`,
           },
-          {
+          !known ? { title: `${sym} is extended`, detail: `${gap}. ${scoreRead(h)}` } : {
             title: h.scanned === false ? `${sym} is ${move} on what you paid - bank some?` : `${sym} is ${move} and extended - bank some?`,
             detail: `${h.scanned === false ? `Lyra does not score ${sym}, so it has no read on where it goes next.` : `${sym} is up into extended territory.`} Taking a portion off locks in the gain on that portion. Your call, at your broker.`,
           },
@@ -243,9 +248,9 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
         priority: 40 + Math.max(0, h.scoreDelta),
         symbol: sym,
         ...words(
-          { title: `${sym} has a setup open (${move})`, detail: `A name you already hold. ${scoreRead(h)}` },
+          { title: `${sym} has a setup open${move && ` (${move})`}`, detail: `A name you already hold. ${scoreRead(h)}` },
           {
-            title: `${sym} is setting up again (${move})`,
+            title: `${sym} is setting up again${move && ` (${move})`}`,
             detail: `The engine flags ${sym} - a name you already hold - as an opportunity (score ${h.signalScore}${h.scoreDelta ? `, ${h.scoreDelta > 0 ? '+' : ''}${h.scoreDelta}` : ''}). Size any add against your plan and concentration cap first.`,
           },
         ),

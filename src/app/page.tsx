@@ -1,4 +1,4 @@
-import { bookTotals, weightText } from '@/lib/portfolio-totals';
+import { bookTotals, weightText, NO_COST, hasCost } from '@/lib/portfolio-totals';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { Suspense } from 'react';
@@ -142,6 +142,7 @@ export default async function OverviewPage() {
   const goal = computeGoalProgress({
     equity,
     investedBasis: book.cost,
+    uncostedValue: book.uncostedValue,
     cashAvailable,
     monthlyContribution: inBase ? (constraints?.monthlyContribution ?? null) : null,
     targetAmount: inBase ? (constraints?.goalTargetAmount ?? null) : null,
@@ -211,7 +212,7 @@ export default async function OverviewPage() {
   // Section order here is the DEFAULT layout; the user can reorder / hide via Customise. The goal
   // cockpit leads: where you stand against your goal and what your money needs from you, first.
   const sections: CommandSectionNode[] = [
-    { id: 'goal-cockpit', node: <GoalCockpit goal={goal} actions={portfolioActions} orientation={orientation} orientationSample={orientationSample} baseCurrency={book.currency} totalsNote={book.note} currentTarget={constraints?.goalTargetAmount ?? null} canSetTarget={setupStatus.signedIn} isEmptyState={cockpitEmpty} /> },
+    { id: 'goal-cockpit', node: <GoalCockpit goal={goal} actions={portfolioActions} orientation={orientation} orientationSample={orientationSample} baseCurrency={book.currency} totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null} currentTarget={constraints?.goalTargetAmount ?? null} canSetTarget={setupStatus.signedIn} isEmptyState={cockpitEmpty} /> },
     { id: 'runners', node: <ExecutiveStrip panels={stripPanels} /> },
     { id: 'metrics', node: <MetricStrip data={data} /> },
     { id: 'paper-bot', node: <PaperBotStrip account={paperAccount} /> },
@@ -276,7 +277,7 @@ export default async function OverviewPage() {
                     <span className="text-ink-3">Value</span>
                     <span className="text-right text-ink-title">{formatCurrency(holding.marketValue, holding.currency)}</span>
                     <span className="text-ink-3">P/L</span>
-                    <span className={`text-right ${toneClass(holding.unrealisedPnl)}`}>{formatCurrency(holding.unrealisedPnl, holding.currency)}</span>
+                    <span className={`text-right ${toneClass(holding.unrealisedPnl)}`}>{hasCost(holding) ? formatCurrency(holding.unrealisedPnl, holding.currency) : NO_COST}</span>
                     <span className="text-ink-3">Signal</span>
                     <span className="text-right text-ink-title">{holding.signalScore} {formatSignedNumber(holding.scoreDelta, 0)}</span>
                     <span className="text-ink-3">Risk</span>

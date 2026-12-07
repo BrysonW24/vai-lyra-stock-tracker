@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.192.3] - 2026-12-07
+
+A holding with no cost saved shows no gain.
+
+### Changed
+
+- A holding saved without what you paid now shows its value and the words No cost saved, with no gain or percentage. It is left out of total gain, and Lyra says which holdings are left out.
+
 ## [0.192.2] - 2026-12-07
 
 The home tiles no longer say you have no holdings when none has a price.
@@ -3502,7 +3510,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.2...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.3...HEAD
+[0.192.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.2...v0.192.3
 [0.192.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.1...v0.192.2
 [0.192.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.15...v0.192.0
 [0.168.15]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.14...v0.168.15
