@@ -23,6 +23,12 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.168.11',
+    date: '2026-12-07',
+    title: 'Buttons you tap are the full size',
+    highlights: ['Buttons and fields meant to be easy to tap were a few points short. They are now full size.'],
+  },
+  {
     version: '0.168.10',
     date: '2026-12-07',
     title: 'Long theme names show in full',
