@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.195.10] - 2026-12-07
+
+What Lyra knows now lists everything kept.
+
+### Changed
+
+- The page now shows your holding plans and trade reasons, and counts every other record kept on your account. Signed out, it asks you to sign in and offers no download.
+
 ## [0.179.11] - 2026-12-07
 
 Your data export holds everything again.
@@ -2990,7 +2998,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.21...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.10...HEAD
+[0.195.10]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.11...v0.195.10
 [0.165.21]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.20...v0.165.21
 [0.165.20]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.19...v0.165.20
 [0.165.19]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.18...v0.165.19
