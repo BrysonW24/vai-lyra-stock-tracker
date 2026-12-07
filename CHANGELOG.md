@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.162.0] - 2026-12-07
+
+One loop report a Friday.
+
+### Changed
+
+- The once-a-day guard on the weekly loop report now uses the Sydney date, so it cannot go twice on one Friday.
+
 ## [0.161.4] - 2026-12-07
 
 The weekly message report is off until switched on.
@@ -2546,7 +2554,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.4...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.0...HEAD
+[0.162.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.4...v0.162.0
 [0.161.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.3...v0.161.4
 [0.161.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.2...v0.161.3
 [0.161.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.1...v0.161.2

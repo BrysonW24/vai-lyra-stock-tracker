@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.162.0',
+    date: '2026-12-07',
+    title: 'One loop report a Friday',
+    highlights: [
+      'The once-a-day guard on the weekly loop report now uses the Sydney date, so it cannot go twice on one Friday.',
+    ],
+  },
+  {
     version: '0.161.4',
     date: '2026-12-07',
     title: 'The weekly message report is off until switched on',
