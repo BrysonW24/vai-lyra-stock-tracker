@@ -177,13 +177,12 @@ surfaces) so weight is always read next to worth. Manifest drift (ghost table/co
 The manifest lives in [`scripts/check-data-economics.mjs`](./scripts/check-data-economics.mjs)
 and mirrors this section - change horizons HERE first, then the manifest.
 
-**Pruning is not shipped yet - deliberately.** The gate only measures. Actual deletion jobs ship
-per-table once these horizons are founder-ratified, and must honour three audited hazards:
-never delete a symbol's newest `stock_signals` row; never delete `held` deliveries or their
-events; and never tighten candles below ~372d - the yearly-review baseline query silently
-returns a later bar instead of erroring (wrong number, no alarm). Sunk mass today is ~1 MB
-across ~800 rows: there is nothing worth deleting yet. The gate exists so we act on measurement,
-not memory, when there is.
+**Pruning.** [`scripts/prune-old-rows.sql`](./scripts/prune-old-rows.sql) runs nightly after a
+successful outcome job. It only counts until the repository variable `PRUNE_OLD_ROWS` is `on`,
+because deleting cannot be undone. It honours the audited hazards: each symbol's newest
+`stock_signals` row stays, so does any setup whose outcome is not yet measured, notification
+tables are never touched, and candles are kept 380 days (below ~372 the yearly-review query
+silently returns a later bar).
 
 ## 7. Method - where each number came from
 
@@ -271,7 +270,9 @@ sections 3, 4 and 6, which predate it.
   `stock_signal_scores` 47 MB.
 - Past their audited horizons: `stock_alerts` older than 31 days (about 58 MB, 93% of rows),
   `stock_indicators` older than 30 days (about 23 MB), `stock_signals` older than 120 days
-  (about 28 MB). **No pruning job exists.** The commands are in
+  (about 28 MB). A nightly pruning job now exists (section 6); it deletes only once
+  `PRUNE_OLD_ROWS` is `on`. Deleted space is reused rather than returned, so the figure stops growing
+  more than it falls. The one-off commands are in
   [`lyra-operations/2026-12-07-ci-data-intake-audit.md`](lyra-operations/2026-12-07-ci-data-intake-audit.md).
 - Actions (12 days of runs): the hourly scanner fired 567 times, median 4.0 minutes (233 s of it the
   scan itself), about 5,700 minutes a month. Free while the repository is public.

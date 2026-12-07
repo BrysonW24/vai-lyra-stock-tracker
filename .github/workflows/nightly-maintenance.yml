@@ -160,12 +160,28 @@ jobs:
       # These three run even when an earlier step failed: a broken outcome pass must not also
       # cost the digest and the delivery sweep. The job still ends red.
       - name: Label signal outcomes + send follow-ups
+        id: outcomes
         if: ${{ !cancelled() }}
         run: python -m workers.stock_scanner.outcome_job
 
       - name: Send daily digest (weekly report on Fridays)
         if: ${{ !cancelled() }}
         run: python -m workers.stock_scanner.digest_job
+
+      # Retention, after tonight's outcomes are measured and the digest has read its week. It only
+      # counts until the repository variable PRUNE_OLD_ROWS is 'on': deleting cannot be undone, so
+      # the founder switches it on after seeing the counts.
+      - name: Prune rows past retention
+        if: ${{ !cancelled() && steps.outcomes.outcome == 'success' }}
+        env:
+          SUPABASE_POOLER_URL: ${{ secrets.SUPABASE_POOLER_URL }}
+          APPLY: ${{ vars.PRUNE_OLD_ROWS == 'on' && '1' || '0' }}
+        run: |
+          if [ -z "$SUPABASE_POOLER_URL" ]; then
+            echo "::notice::SUPABASE_POOLER_URL is not set, so nothing was counted or pruned."
+            exit 0
+          fi
+          PGCONNECT_TIMEOUT=20 psql "$SUPABASE_POOLER_URL" -X -q -v apply="$APPLY" -f scripts/prune-old-rows.sql
 
       # Not `curl -sf`: that exits 22 on any 4xx/5xx while hiding the status, body, and
       # response headers - a 0.2s edge rejection and a 401 from the route look identical.

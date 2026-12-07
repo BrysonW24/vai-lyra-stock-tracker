@@ -121,7 +121,8 @@ the deterministic engine scans differently  -->  [back to loop 1]
 ```
 
 Any prune of `stock_signals` runs after labelling, never before: an unlabelled setup that is
-deleted is missing from the track record for good.
+deleted is missing from the track record for good. `scripts/prune-old-rows.sql` is the next
+step of the same night, runs only when labelling succeeded, and keeps any unmeasured setup.
 
 What closes it: retuning is evidence-gated ("no sample, no claim") and lands as a reviewed code
 change - the engine itself stays static between ratified retunes. The rebuild is full-history
@@ -695,9 +696,9 @@ each AUDITED benefit horizon; 7d write rates
   +--> red: nightly fails, Telegram/Slack page fires
   |
   v
-founder ratifies a horizon (DATA-ECONOMICS.md      pruning jobs ship per-table ONLY after
-section 6) -> pruning job ships -> table           ratification; a check never deletes
-plateaus -> free tier holds (~130 MB bounded
+scripts/prune-old-rows.sql (nightly, after the     counts only until the founder sets
+outcome job) deletes past the section 6            PRUNE_OLD_ROWS=on; a check never deletes
+horizons -> tables plateau -> free tier holds (~130 MB bounded
 plateau + ~60 MB/yr learning tables)
 ```
 
