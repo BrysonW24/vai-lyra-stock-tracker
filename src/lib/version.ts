@@ -27,9 +27,9 @@ export const RELEASES: Release[] = [
     date: '2026-12-07',
     title: 'The linked record can be downloaded, and ends when a subscription does',
     highlights: [
-      'The account download now includes the linked person record and its identities, for when that record is switched on.',
+      'The account download now includes the linked person record and its identities, once the database change that creates it is applied.',
       'Ending a briefing subscription removes a linked record that is not joined to an account, once the database change that comes with it is applied.',
-      'The privacy page now says where circle members are kept before and after the database is switched on.',
+      'The privacy page now says the download holds the whole linked record, and when that record is removed.',
     ],
   },
   {
@@ -55,7 +55,8 @@ export const RELEASES: Release[] = [
     date: '2026-12-07',
     title: 'The privacy page describes the linked record',
     highlights: [
-      'It now says what the one-record-per-person feature would hold, who could read it and how it is deleted. The feature is not switched on.',
+      'It now says what the one-record-per-person feature would hold, when records are created, who could read them and how they are deleted. Nothing is in the database today.',
+      'It also says where circle members would be kept if the database is switched on for the circle.',
     ],
   },
   {
