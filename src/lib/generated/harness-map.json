@@ -176,6 +176,8 @@
         "content/trading-facts.jsonl",
         "workers/stock_scanner/delivery_canary.py",
         ".github/workflows/delivery-canary.yml",
+        "workers/stock_scanner/send_queue.py",
+        "supabase/migrations/077_send_queue.sql",
         ".github/workflows/reader-guide.yml"
       ],
       "chains": [

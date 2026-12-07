@@ -45,6 +45,7 @@ jobs:
           CANARY_USER_ID: ${{ secrets.CANARY_USER_ID }}
           APP_BASE_URL: ${{ vars.APP_BASE_URL || secrets.APP_BASE_URL }}
           NOTIFICATION_DISPATCH_SECRET: ${{ secrets.NOTIFICATION_DISPATCH_SECRET }}
+          ENABLE_SEND_QUEUE: ${{ vars.ENABLE_SEND_QUEUE || 'false' }}
           ENABLE_DELIVERY_CANARY: ${{ vars.ENABLE_DELIVERY_CANARY || 'false' }}
           LYRA_REHEARSAL: ${{ inputs.rehearsal && '1' || '' }}
         run: python -m workers.stock_scanner.delivery_canary
