@@ -47,7 +47,9 @@ export function LiveWire({
   const shown = filter === 'all' ? items : items.filter((i) => i.kind === filter);
   // The badge asserts only what the stream actually contains: a pulsing Live needs at
   // least one genuinely live row; an all-sample stream says Sample (2026-08-11 audit).
-  const isLive = hasLiveSignalChanges || !intelligenceIsSample;
+  // An empty stream holds neither, so it carries no badge, however healthy the feeds are.
+  const isLive = items.some((item) => !item.sample);
+  const empty = items.length === 0;
   const soloEmpty = solo && items.length === 0;
 
   return (
@@ -57,7 +59,7 @@ export function LiveWire({
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Live wire</p>
           {!soloEmpty && <p className="mt-0.5 text-[10px] text-ink-2">Every signal change + market headlines, newest first</p>}
         </div>
-        {soloEmpty ? null : isLive ? (
+        {empty ? null : isLive ? (
           <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-positive">
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-positive opacity-60" />
@@ -102,7 +104,9 @@ export function LiveWire({
           <p className="px-3 py-4 text-[11px] text-ink-dim">
             {soloEmpty
               ? 'Nothing on the wire. Solo keeps no history of signal changes and has no news or calendar feed. Nothing is invented to fill the gap.'
-              : 'Nothing on the wire yet - rows appear as the engine records signal changes and the live news + calendar feeds sync. Nothing is invented to fill the gap.'}
+              : empty
+                ? 'Nothing has been recorded yet. Rows appear as the engine records signal changes and the news and calendar feeds sync. Nothing is invented to fill the gap.'
+                : 'Nothing of this kind on the wire.'}
           </p>
         )}
         {shown.map((item) => {
@@ -128,7 +132,7 @@ export function LiveWire({
         })}
       </div>
 
-      {!soloEmpty && <p className="border-t border-line px-3 py-1.5 font-mono text-[10px] text-ink-dim">
+      {!empty && <p className="border-t border-line px-3 py-1.5 font-mono text-[10px] text-ink-dim">
         {hasLiveSignalChanges
           ? intelligenceIsSample
             ? 'Signal changes are live from the engine. The news + macro/policy wire is an illustrative sample until live newsflow (Finnhub + AI) lands - sample items are tagged "· sample".'
