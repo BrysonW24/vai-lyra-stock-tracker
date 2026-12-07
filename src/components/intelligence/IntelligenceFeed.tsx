@@ -89,7 +89,7 @@ export function IntelligenceFeed({ feed, hypeMap, source = 'sample', updatedAt =
         source={source}
         updatedAt={updatedAt}
         sampleLabel="the headlines, sources, and hype scores below are representative examples of the feed's shape."
-        liveLabel="ticker-tagged market and company news from the nightly intelligence sync."
+        liveLabel="ticker-tagged market and company news as last synced."
       />
 
       {/* Hype meter panel */}
@@ -100,13 +100,13 @@ export function IntelligenceFeed({ feed, hypeMap, source = 'sample', updatedAt =
         </div>
         <p className="mt-1 text-xs text-ink-3">
           Hype sits beside technical score, never replaces it.
-          {source === 'sample' ? ' Sample values shown - not a live measurement.' : ' Buzz intensity from the nightly news sync.'}
+          {source === 'sample' ? ' Sample values shown - not a live measurement.' : ' Buzz intensity from the news last synced.'}
         </p>
-        {/* A live feed with no hype rows means the nightly hype computation has not run -
+        {/* A live feed with no hype rows means the hype computation has not run -
             say so rather than substituting the demo map (2026-08-14 audit). */}
         {topHypeTickers.length === 0 && (
           <p className="mt-3 text-xs text-ink-dim">
-            Hype scores not synced yet - the nightly job has not computed them, so nothing is shown rather than sample values.
+            Hype scores have not been computed yet, so nothing is shown rather than sample values.
           </p>
         )}
         <div className="mt-3 space-y-2">

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Sparkles, MessageSquarePlus, ChevronRight } from 'lucide-react';
 import { ChatWidget } from './chat/ChatWidget';
 import { FeedbackWidget } from './FeedbackWidget';
+import { OPEN_LAUNCHER_EVENT, type LauncherSlot } from '@/lib/launcher-events';
 
 type Slot = 'chat' | 'feedback';
 
@@ -46,12 +47,21 @@ export function DualLauncher() {
     };
   }, [chatOpen, feedbackOpen]);
 
+  useEffect(() => {
+    const onOpen = (event: Event) => {
+      if ((event as CustomEvent<LauncherSlot>).detail === 'feedback') setFeedbackOpen(true);
+      else setChatOpen(true);
+    };
+    window.addEventListener(OPEN_LAUNCHER_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_LAUNCHER_EVENT, onOpen);
+  }, []);
+
   const slot = SLOTS.find((s) => s.id === active)!;
   const Icon = slot.icon;
 
   return (
     <>
-      <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))] z-40 flex flex-col items-center gap-1.5 xl:bottom-4">
+      <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))] z-40 hidden flex-col items-center gap-1.5 xl:bottom-4 xl:flex">
         {/* position dots - a cue only: 6px is no tap target, and the chevron and swipe switch */}
         <div className="flex items-center gap-1.5" aria-hidden="true">
           {SLOTS.map((s) => (

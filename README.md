@@ -430,6 +430,15 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.160.9  2026-12-07  Readable chart labels and a taller switch on phones
+0.160.8  2026-12-07  Settings and trade log read as cards on a phone
+0.160.6  2026-12-07  Lyra opens in light, with dark one tap away
+0.160.5  2026-12-07  On a phone, your five daily screens are one tap away
+0.160.4  2026-12-07  Adding a name or a holding is shorter on a phone
+0.160.3  2026-12-07  A plan for each holding
+0.160.2  2026-12-07  Synced pages stop promising a nightly job
+0.160.1  2026-12-07  Bigger reading text and buttons on phones, on every page
+0.160.0  2026-12-07  Wider world feed
 0.159.7  2026-12-07  Ask Lyra in Telegram about your levels, your goal and your week
 0.159.6  2026-12-07  Pick when you hear from Lyra
 0.159.4  2026-12-07  Chat answers from your own account summary
@@ -643,7 +652,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(212 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(221 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
