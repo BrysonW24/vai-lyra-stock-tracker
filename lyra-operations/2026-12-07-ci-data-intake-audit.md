@@ -5,22 +5,18 @@ enabled, disabled or ran no workflow, and deployed nothing.
 
 ## Do these first
 
-Done on 7 December: the founder applied migration 058 at about 01:30 UTC, closing the hole that let
-any signed-in account give itself the hosted AI key (confirmed by a read-only query; no account had
-used it).
+Done on 7 December: migrations 056, 057, 058 and 061 are applied, the holdings tickers are scrubbed
+from the public run ledger (4,303 rows) and July's sample rows are deleted. The founder applied 058;
+Lyra-comms ran the later steps with the founder's approval.
 
 Still owed:
 
-1. **Remove holdings tickers from the public run ledger.** `stock_scanner_runs` is readable with the
-   public key, and about 4,300 rows (since 16 June) list portfolio and watchlist symbols.
-2. **Free database space.** 402 MB of the 500 MB free cap, about six weeks from read-only.
-3. **Delete the sample data production is showing as real.** The IPO, calendar, fundamentals, news-hype
-   and event-risk tables hold only the demo rows written in July, before demo runs stopped saving
-   (the /ipos page lists Stripe and Discord as recent listings).
-4. **Apply migration 061.** (056 and 057 were applied on 7 December.)
-5. **Run the outcome backfill** before deleting any old signal (below).
+1. **Free database space.** Alerts and indicators were being pruned on 7 December.
+2. **Run the outcome backfill, then prune old signals** - in that order, never the other way round.
+3. **Add the Finnhub key and a Groq or Cloudflare key.**
 
-The commands are under [Founder actions](#founder-actions).
+The commands are under [Founder actions](#founder-actions). The ones for finished steps are kept as a
+record of what was run.
 
 ## Findings and what was done
 
