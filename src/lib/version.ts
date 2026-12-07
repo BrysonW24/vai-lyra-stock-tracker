@@ -51,6 +51,26 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.153.1',
+    date: '2026-12-07',
+    title: 'Robotics, quantum, AI, cybersecurity and chips, worldwide',
+    highlights: [
+      'Lyra now follows 105 more companies and funds across those themes and the AI supply chain, in the US, Europe, Asia and Australia.',
+      'Ask the Telegram bot about a theme or one of these companies and it answers from the last saved closing prices, with their dates.',
+      'These figures start once the daily closing prices are being saved.',
+    ],
+  },
+  {
+    version: '0.153.0',
+    date: '2026-12-07',
+    title: 'More of Europe and Asia on the world board',
+    highlights: [
+      'The world board and the Telegram reads now cover 67 markets, shares and currencies, up from 39.',
+      'Added: more European and Asian indices, chip and technology leaders, and five currencies against the US dollar.',
+      'Lyra can save each market\'s closing price after it shuts. This starts once the database change is applied; until then prices are read live as before.',
+    ],
+  },
+  {
     version: '0.152.0',
     date: '2026-12-07',
     title: 'Tick the company sizes you care about when you set up',
@@ -80,16 +100,6 @@ export const RELEASES: Release[] = [
       'It appears on Updates and AI Briefing. Items about names you hold or watch come first, ordered in your browser when you have no account - your holdings are not sent anywhere for this.',
       'It is shown in the app only. Sending it to Telegram and email subscribers comes in a later release.',
       'An old briefing says how old it is, and when none is coming Lyra says it is not running and what to read instead.',
-    ],
-  },
-  {
-    version: '0.153.0',
-    date: '2026-12-07',
-    title: 'More of Europe and Asia on the world board',
-    highlights: [
-      'The world board and the Telegram reads now cover 67 markets, shares and currencies, up from 39.',
-      'Added: more European and Asian indices, chip and technology leaders, and five currencies against the US dollar.',
-      'Lyra can save each market\'s closing price after it shuts. This starts once the database change is applied; until then prices are read live as before.',
     ],
   },
   {

@@ -849,6 +849,7 @@ means no code reads it back. A pull request opened before this check is covered 
 <!-- loops-jobs:start -->
 | Job | Loop | Note |
 | --- | --- | --- |
+| `free-briefing.yml` | 3h |  |
 | `hourly-stock-scanner.yml` | 1 |  |
 | `nightly-maintenance.yml` | 2, 3, 5, 7, 10, 13 |  |
 | `outcome-backfill.yml` | 2 | hand-started; labels setups older than the nightly window, sends nothing |
@@ -877,6 +878,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | --- | --- | --- |
 | `portfolio_positions` | 1, 3e | reader state the scanner and guide read |
 | `portfolio_signal_overlay` | 1 |  |
+| `preference_profiles` | none | written at setup and read back only by `/api/preferences` and the data export; no message is shaped from it yet |
 | `stock_alerts` | 1, 4 | cooldown dedupe reads it back |
 | `stock_candles` | 1 |  |
 | `stock_indicators` | 1 | written, never read |

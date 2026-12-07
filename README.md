@@ -430,7 +430,13 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.164.0  2026-12-07  Lyra counts what it sends, and its messaging exam covers every kind of message
+0.156.0  2026-12-07  A command menu in Telegram, and the same buttons under every circle read
+0.153.1  2026-12-07  Robotics, quantum, AI, cybersecurity and chips, worldwide
 0.153.0  2026-12-07  More of Europe and Asia on the world board
+0.152.0  2026-12-07  Tick the company sizes you care about when you set up
+0.151.0  2026-12-07  Set up what you follow inside Telegram, and ask Lyra to cover more
+0.150.0  2026-12-07  A free evening briefing: news pages Lyra opens itself, written by an open model, your names first
 0.149.13  2026-12-07  Plan sizes in your currency, no advice to rebalance, no prices for retired tickers
 0.149.9  2026-12-07  Retired companies show no price, and Solo says when prices were read
 0.149.8  2026-12-07  The track record measures every setup, not just the oldest thousand
@@ -617,7 +623,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(186 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(192 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

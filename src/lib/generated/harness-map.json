@@ -4,7 +4,7 @@
     "HARNESS.md"
   ],
   "stats": {
-    "sections": 38,
+    "sections": 39,
     "chains": 16,
     "gates": 10,
     "layers": 5
@@ -178,7 +178,7 @@
       ]
     },
     {
-      "section": "Free updates (the app serves the session facts, an open model writes, the app checks and stores the read, the Updates page shows it - no database, no paid key)",
+      "section": "Free updates (the app serves the session facts, an open model writes the read and the evening briefing, the app checks and stores both, the Updates page shows them - no database, no paid key)",
       "paths": [
         "src/lib/updates/",
         "src/app/updates/",
@@ -189,8 +189,26 @@
         "workers/stock_scanner/free_daily_read.py",
         "workers/stock_scanner/free_read.py",
         "workers/stock_scanner/open_model.py",
+        "workers/stock_scanner/free_evening_briefing.py",
+        "workers/stock_scanner/page_text.py",
         ".github/workflows/free-daily-read.yml",
+        ".github/workflows/free-briefing.yml",
         ".github/actions/local-model/"
+      ],
+      "chains": [
+        "ai-quality",
+        "notification-health"
+      ]
+    },
+    {
+      "section": "Messaging preferences and harness (one profile, ranking by code, schedules, fun facts, pilot requests, the messaging exam and ledger)",
+      "paths": [
+        "src/lib/preferences/",
+        "src/lib/messaging/",
+        "contracts/preferences/",
+        "contracts/telegram/",
+        "src/app/api/preferences/",
+        "src/components/preferences/"
       ],
       "chains": [
         "ai-quality",

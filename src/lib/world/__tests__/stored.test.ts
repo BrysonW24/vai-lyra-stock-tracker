@@ -6,7 +6,7 @@ import { isCurrent, readStoredSessions, resetStoredSessionsForTests, toSeries } 
 const nikkei = WORLD_INSTRUMENTS.find((i) => i.symbol === '^N225')!;
 const yen = WORLD_INSTRUMENTS.find((i) => i.symbol === 'JPY=X')!;
 const at = (iso: string) => Date.parse(iso);
-const row = (symbol: string, session_date: string, close: number) => ({ symbol, session_date, close, read_at: `${session_date}T08:00:00Z` });
+const row = (symbol: string, session_date: string, close: number) => ({ symbol, session_date, close });
 
 beforeEach(() => resetStoredSessionsForTests());
 
@@ -31,9 +31,13 @@ describe('isCurrent', () => {
 describe('readStoredSessions', () => {
   it('pages past the 1,000-row limit', async () => {
     const full = Array.from({ length: 1000 }, (_, i) => row(`S${i % 500}`, i < 500 ? '2026-12-03' : '2026-12-04', 10));
-    const impl = vi.fn(async (input: string | URL | Request) => new Response(JSON.stringify(String(input).includes('offset=0') ? full : [row('LAST', '2026-12-03', 1), row('LAST', '2026-12-04', 2)])));
+    const last = [row('LAST', '2026-12-03', 1), row('LAST', '2026-12-04', 2)];
+    const impl = vi.fn(async (input: string | URL | Request) => {
+      const offset = Number(new URL(String(input)).searchParams.get('offset'));
+      return new Response(JSON.stringify(offset === 0 ? full : offset === 1000 ? last : []));
+    });
     const series = await readStoredSessions(at('2026-12-07T00:00:00Z'), impl as typeof fetch, 'https://db.test', 'anon');
-    expect(impl).toHaveBeenCalledTimes(2);
+    expect(impl).toHaveBeenCalledTimes(7); // the first page, then six together
     expect(series.size).toBe(501);
     expect(series.get('LAST')!.latest).toBe('2026-12-04');
   });
@@ -59,6 +63,19 @@ describe('readWorldSnapshot with recorded sessions', () => {
     expect(move).toMatchObject({ session: '2026-12-04', change1d: -3, trading: false });
     expect(asked.some((u) => u.includes('^N225'))).toBe(false);
     expect(snapshot.recorded).toBe(1);
+  });
+
+  it('reads a theme-only name from the record, never live, and names none missing without one', async () => {
+    const asked: string[] = [];
+    const down = (async (input: string | URL | Request) => {
+      asked.push(decodeURIComponent(String(input)));
+      return new Response('{}', { status: 500 });
+    }) as typeof fetch;
+    const nvidia = toSeries([row('NVDA', '2026-12-03', 100), row('NVDA', '2026-12-04', 90)]);
+    const snapshot = await readWorldSnapshot(sunday, down, 5_000, async () => nvidia);
+    expect(snapshot.moves.map((m) => m.symbol)).toEqual(['NVDA']);
+    expect(asked.some((u) => /NVDA|6954\.T/.test(u))).toBe(false);
+    expect(snapshot.missing).not.toContain('Fanuc');
   });
 
   it('shows an older recorded close when the source fails, still dated', async () => {
