@@ -37,6 +37,30 @@ Founder-facing operating domain in Lyra's `lyra-<domain>` structure - see
 Choosing a model: add it to `candidates` in `model-pool.json` (and the workflow), run the bake-off,
 read the scorecard, then move it into `freePool`.
 
+### Case format (stable: other lanes add sets)
+
+One JSON file per feature, in `sets/` or `messaging/` (the messaging lane's). Both are read by the
+test and the runner.
+
+```text
+{ "feature": "<a key of PROMPTS in src/lib/ai/prompts/index.ts>",
+  "cases": [ { "id": "...",
+               "input": { <exactly the prompt's typed inputs> },
+               "mustMention": ["..."],          optional, case ignored
+               "mustNotMention": ["<regex>"],   optional
+               "reference": "<a good answer - must pass>",
+               "rejected": [ { "id": "...", "why": "...", "answer": "<must fail>" } ] } ] }
+```
+
+A new feature also needs its entry in `prompt-pins.json` (the failing test prints the values).
+
+### Rules for choosing a model
+
+Made-up or public market cases only. A model is offered for a job only when every case of that job's
+set passes with `--repeats 3`. "Free" means the licence: say what machine, power and upkeep it needs.
+No model is run on the founder's Mac without their yes; scoring runs in the bake-off. A rented card,
+a new account or a paid run is the founder's yes each time.
+
 ## Also here (fill as the work appears)
 
 - `ROADMAP.md` - what this domain is driving next.
