@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.198.4] - 2026-12-07
+
+Summary tiles fit a phone.
+
+### Changed
+
+- On a narrow screen the summary tiles wrap or step down a size, so values, gains and labels are no longer cut off.
+- When share splits could not be read, the Largest tile names no holding.
+
 ## [0.192.8] - 2026-12-07
 
 The largest holding is not named from an unchecked share count.
@@ -3534,7 +3543,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.8...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.4...HEAD
+[0.198.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.8...v0.198.4
 [0.192.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.7...v0.192.8
 [0.192.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.6...v0.192.7
 [0.192.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.3...v0.192.6

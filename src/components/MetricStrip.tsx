@@ -39,22 +39,29 @@ function scanHoursAgo(finishedAt: string): number {
 const tileWords = (words: string) => (words === 'Checking splits' ? 'Reading splits' : words);
 const SPLITS_UNREAD = 'Splits unread';
 
+// A third of a phone screen holds about 90px of text, so below `sm` nothing is cut off: words wrap and
+// the small print steps down to 12px. The sizes are in rem so the 14px phone rule for paragraphs
+// (globals.css) leaves them alone.
+const FITS = '[overflow-wrap:anywhere] sm:truncate';
+
 function FaceBlock({ face, icon: Icon }: { face: Face; icon: LucideIcon }) {
+  // An amount like $138,810.00 is too wide for the box at the usual size.
+  const valueSize = face.value.length > 9 ? 'text-[0.8rem] sm:text-sm' : 'text-sm';
   return (
     <div>
-      <div className="flex items-center justify-between gap-2">
-        <p className="truncate text-[9px] font-semibold uppercase tracking-[0.14em] text-ink-3 md:text-[10px] md:tracking-[0.15em]">{face.label}</p>
+      <div className="flex items-center justify-between gap-1 sm:gap-2">
+        <p className={`min-w-0 ${FITS} text-[0.8rem] font-semibold uppercase tracking-[0.03em] text-ink-3 sm:text-[9px] sm:tracking-[0.14em] md:text-[10px] md:tracking-[0.15em]`}>{face.label}</p>
         <Icon className={`${face.tone} shrink-0`} size={13} />
       </div>
-      <p className={`numeric mt-1 truncate font-mono text-sm font-semibold md:text-base ${face.tone}`}>{face.value}</p>
-      <p className={`numeric mt-0.5 truncate text-[10px] ${face.detailTone ?? 'text-ink-3'}`}>{face.detail}</p>
+      <p className={`numeric mt-1 ${FITS} font-mono ${valueSize} font-semibold md:text-base ${face.tone}`}>{face.value}</p>
+      <p className={`numeric mt-0.5 ${FITS} text-[0.8rem] sm:text-[10px] ${face.detailTone ?? 'text-ink-3'}`}>{face.detail}</p>
     </div>
   );
 }
 
 /**
  * Command metric strip - six rotating tiles, each a "3-sided box" rolling through related
- * reads. Labels are single words so nothing overflows into an ellipsis. Long-press a tile
+ * reads. Labels are short, and on a phone anything too long wraps. Long-press a tile
  * to lift it, then drag to reorder; the order persists per device. Failure mode is benign:
  * if a long-press never activates, the tiles just render and rotate as normal.
  */
@@ -119,10 +126,9 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
       icon: BriefcaseBusiness,
       faces: [
         { label: book.note ? `${book.currency} priced only` : 'Portfolio', value: formatCurrency(book.value, book.currency), detail: doubted ? SPLITS_UNREAD : Number.isFinite(book.pnl) ? `${formatCurrency(book.pnl, book.currency)} ${formatSignedPercent(book.pnlPct)}` : tileWords(book.noGain), tone: !doubted && Number.isFinite(book.pnl) ? pnlTone : 'text-ink-title', detailTone: pnlTone },
-        unchecked === 'pending'
-          ? { label: 'Largest', value: '-', detail: 'Reading splits', tone: 'text-ink-3' }
-          : topHolding && unchecked
-          ? { label: 'Largest', value: topHolding.symbol, detail: SPLITS_UNREAD, tone: 'text-ink-title' }
+        // While any split is unchecked the ranking may be wrong, so no holding is named.
+        unchecked
+          ? { label: 'Largest', value: '-', detail: unchecked === 'pending' ? 'Reading splits' : SPLITS_UNREAD, tone: 'text-ink-3' }
           : topHolding
           ? { label: 'Largest', value: topHolding.symbol, detail: `${weightText(topHolding)} · ${formatCurrency(topHolding.marketValue, topHolding.currency)}`, tone: 'text-ink-title' }
           : { label: 'Largest', value: '-', detail: noName(false), tone: 'text-ink-3' },
@@ -299,6 +305,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
             }`}
           >
             <RotatingFaces
+              fitTallest
               faces={tile.faces.map((face, fi) => (
                 <FaceBlock key={fi} face={face} icon={tile.icon} />
               ))}

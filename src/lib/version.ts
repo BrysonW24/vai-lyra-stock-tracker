@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.198.4',
+    date: '2026-12-07',
+    title: 'Summary tiles fit a phone',
+    highlights: [
+      'On a narrow screen the summary tiles wrap or step down a size, so values, gains and labels are no longer cut off.',
+      'When share splits could not be read, the Largest tile names no holding.',
+    ],
+  },
+  {
     version: '0.192.8',
     date: '2026-12-07',
     title: 'The largest holding is not named from an unchecked share count',

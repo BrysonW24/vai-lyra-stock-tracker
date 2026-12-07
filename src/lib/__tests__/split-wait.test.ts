@@ -115,7 +115,7 @@ describe('largest holding and shares by name', () => {
 
   it('marks both after a failed read', async () => {
     expect(largest(book('failed'))).toContain('Splits unread');
-    expect(largest(book('failed'))).not.toMatch(/\d%/);
+    expect(largest(book('failed'))).not.toMatch(/MSFT|NVDA|\d%/);
     expect(await frame(book('failed'))).toContain('split unchecked');
   });
 
