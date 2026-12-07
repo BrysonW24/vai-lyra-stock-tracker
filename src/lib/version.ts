@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.174.0',
+    date: '2026-12-07',
+    title: 'Solo shows only what it knows',
+    highlights: [
+      'Fixed: the no-account site could show the other site\'s saved market board and written market read, because both used the same cache.',
+    ],
+  },
+  {
     version: '0.153.0',
     date: '2026-12-07',
     title: 'More of Europe and Asia on the world board',

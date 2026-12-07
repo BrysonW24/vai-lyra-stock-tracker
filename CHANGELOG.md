@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.174.0] - 2026-12-07
+
+Solo shows only what it knows.
+
+### Changed
+
+- Fixed: the no-account site could show the other site's saved market board and written market read, because both used the same cache.
+
 ## [0.153.0] - 2026-12-07
 
 More of Europe and Asia on the world board.
@@ -2169,7 +2177,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.174.0...HEAD
+[0.174.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.0...v0.174.0
 [0.153.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.13...v0.153.0
 [0.149.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.9...v0.149.13
 [0.149.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.8...v0.149.9

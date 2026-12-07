@@ -9,14 +9,14 @@
  * So with no shared store configured every function below throws StoreUnavailableError, and the
  * routes say plainly that updates are not switched on.
  *
- * Keys (all under `lyra:updates:`):
+ * Keys (all under `lyra:updates:`, or `lyra:demo:updates:` on a copy with no database):
  *   facts:<session>        the rows served for a session, with their hash        kept 14 days
  *   read:<session>         the published market read for a session                kept 400 days
  *   latest-read            the session of the newest published read
  *   rehearsal:<session>    what a rehearsal run would have published              kept 2 days
  * A session is its New York day, YYYY-MM-DD.
  */
-import { sharedStoreConfigured, upstashCommand } from '@/lib/cache';
+import { sharedStoreConfigured, storePrefix, upstashCommand } from '@/lib/cache';
 import type { SessionFacts } from '@/lib/updates/facts';
 
 export class StoreUnavailableError extends Error {
@@ -26,7 +26,8 @@ export class StoreUnavailableError extends Error {
   }
 }
 
-const PREFIX = 'lyra:updates:';
+/** Per site: a read published to one is not shown by the other. */
+const prefix = () => `${storePrefix()}updates:`;
 const DAY = 86_400;
 const FACTS_TTL = 14 * DAY;
 const READ_TTL = 400 * DAY;
@@ -66,7 +67,7 @@ async function command(cmd: (string | number)[]): Promise<unknown | null> {
 }
 
 async function getJson<T>(key: string): Promise<T | null> {
-  const raw = await command(['GET', PREFIX + key]);
+  const raw = await command(['GET', prefix() + key]);
   if (typeof raw !== 'string' || raw === '') return null;
   try {
     return JSON.parse(raw) as T;
@@ -76,7 +77,7 @@ async function getJson<T>(key: string): Promise<T | null> {
 }
 
 async function setJson(key: string, value: unknown, ttlSeconds: number): Promise<void> {
-  await command(['SET', PREFIX + key, JSON.stringify(value), 'EX', ttlSeconds]);
+  await command(['SET', prefix() + key, JSON.stringify(value), 'EX', ttlSeconds]);
 }
 
 /** Whether updates can be stored and read on this deployment at all. */
@@ -92,8 +93,8 @@ export const loadRead = (session: string) => getJson<PublishedRead>(`read:${sess
 /** Publish a read: store it, and point "latest" at it unless a newer session is already there. */
 export async function saveRead(read: PublishedRead): Promise<void> {
   await setJson(`read:${read.session}`, read, READ_TTL);
-  const latest = await command(['GET', `${PREFIX}latest-read`]);
-  if (typeof latest !== 'string' || latest < read.session) await command(['SET', `${PREFIX}latest-read`, read.session]);
+  const latest = await command(['GET', `${prefix()}latest-read`]);
+  if (typeof latest !== 'string' || latest < read.session) await command(['SET', `${prefix()}latest-read`, read.session]);
 }
 
 export const saveRehearsal = (read: PublishedRead) => setJson(`rehearsal:${read.session}`, read, REHEARSAL_TTL);
@@ -104,10 +105,10 @@ export const saveRehearsal = (read: PublishedRead) => setJson(`rehearsal:${read.
  * True when this caller holds it. It expires by itself: nothing needs to release it.
  */
 export async function tryLock(name: string, ttlSeconds: number): Promise<boolean> {
-  return (await command(['SET', `${PREFIX}lock:${name}`, '1', 'NX', 'EX', ttlSeconds])) === 'OK';
+  return (await command(['SET', `${prefix()}lock:${name}`, '1', 'NX', 'EX', ttlSeconds])) === 'OK';
 }
 
 export async function loadLatestRead(): Promise<PublishedRead | null> {
-  const session = await command(['GET', `${PREFIX}latest-read`]);
+  const session = await command(['GET', `${prefix()}latest-read`]);
   return typeof session === 'string' && SESSION_RE.test(session) ? loadRead(session) : null;
 }
