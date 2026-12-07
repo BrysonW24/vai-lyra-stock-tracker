@@ -48,7 +48,8 @@
     "symbol",
     "is_active",
     "stop_loss_price",
-    "take_profit_price"
+    "take_profit_price",
+    "currency"
   ],
   "watchlist_items": [
     "user_id",
@@ -95,5 +96,17 @@
   "market_calendar_events": [
     "event_date",
     "title"
+  ],
+  "notification_events": [
+    "id",
+    "user_id",
+    "type",
+    "dedupe_key",
+    "created_at"
+  ],
+  "notification_deliveries": [
+    "event_id",
+    "status",
+    "channel"
   ]
 }
