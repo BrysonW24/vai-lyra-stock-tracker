@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.166.24] - 2026-12-07
+
+One failed lookup no longer stops other notices.
+
+### Changed
+
+- If Lyra cannot read one person's settings, everyone else still gets their earnings and listing notices.
+
 ## [0.166.23] - 2026-12-07
 
 Setup states the live number of names.
@@ -3180,7 +3188,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.23...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.24...HEAD
+[0.166.24]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.23...v0.166.24
 [0.166.23]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.22...v0.166.23
 [0.166.22]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.21...v0.166.22
 [0.166.21]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.20...v0.166.21

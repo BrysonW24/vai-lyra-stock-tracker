@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.166.24',
+    date: '2026-12-07',
+    title: 'One failed lookup no longer stops other notices',
+    highlights: [
+      'If Lyra cannot read one person\'s settings, everyone else still gets their earnings and listing notices.',
+    ],
+  },
+  {
     version: '0.166.23',
     date: '2026-12-07',
     title: 'Setup states the live number of names',
