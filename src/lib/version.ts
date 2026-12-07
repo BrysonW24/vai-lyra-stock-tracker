@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.163.1',
+    date: '2026-12-07',
+    title: 'A day change figure for the portfolio',
+    highlights: [
+      'Groundwork for the portfolio headline: the day\'s move per currency, naming any holding without a prior close.',
+    ],
+  },
+  {
     version: '0.163.0',
     date: '2026-12-07',
     title: 'Groundwork for market-move warnings (switched off)',
