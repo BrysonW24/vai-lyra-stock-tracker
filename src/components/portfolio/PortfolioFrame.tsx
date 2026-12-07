@@ -68,7 +68,7 @@ export function PortfolioFrame({ holdings }: { holdings: PortfolioHolding[] }) {
           <p className="mt-2 text-[12px] text-ink-3">A company can sit in more than one theme.</p>
         </>
       )}
-      {leftOut.length > 0 && <p className="mt-1 text-[11px] text-ink-3">Not counted: {leftOut.join(', ')}</p>}
+      {leftOut.length > 0 && <p className="mt-1 text-[12px] text-ink-3">Not counted: {leftOut.join(', ')}</p>}
       {compared.map((row) => (
         <p className="mt-2 text-xs leading-5 text-ink-2" key={row.currency}>
           Your {row.currency} holdings: {formatPercent(row.yoursPct)} since you bought. The same money in the {row.index} on the same dates:{' '}

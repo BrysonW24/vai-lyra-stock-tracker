@@ -25,7 +25,7 @@ export const RELEASES: Release[] = [
   {
     version: '0.195.6',
     date: '2026-12-07',
-    title: 'Four small labels at 12px',
+    title: 'Small labels at 12px',
     highlights: [
       'A few labels on the portfolio, track record and schedule screens are now 12px on every screen size.',
     ],

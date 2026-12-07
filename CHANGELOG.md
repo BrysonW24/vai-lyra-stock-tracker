@@ -8,7 +8,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [0.195.6] - 2026-12-07
 
-Four small labels at 12px.
+Small labels at 12px.
 
 ### Changed
 

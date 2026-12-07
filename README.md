@@ -430,7 +430,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
-0.195.6  2026-12-07  Four small labels at 12px
+0.195.6  2026-12-07  Small labels at 12px
 0.163.9  2026-12-07  A decision journal on the Trade Log
 0.163.8  2026-12-07  Deleting your account now reaches every store
 0.163.7  2026-12-07  Harder examples for anything that writes your messages
