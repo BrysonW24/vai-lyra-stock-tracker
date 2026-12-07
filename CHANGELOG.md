@@ -14,6 +14,14 @@ No stored Quality score when a figure is missing.
 
 - The background copy of the Quality score no longer counts a missing figure as zero. Like the page, it gives no score.
 
+## [0.180.3] - 2026-12-07
+
+The stored Quality score matches the one on screen.
+
+### Changed
+
+- The background copy of the Quality score now has the same limits as the page, so it cannot pass 80 either.
+
 ## [0.165.21] - 2026-12-07
 
 Fundamentals no longer calls a slow read a failed one.
