@@ -8,6 +8,7 @@ const recordMock = vi.fn();
 vi.mock('@/lib/ai/audit', () => ({ recordAiRun: (r: unknown) => recordMock(r), hashInput: (v: unknown) => `h:${JSON.stringify(v).length}` }));
 
 import { askModel, type PromptSpec } from '@/lib/ai/model';
+import { PROMPTS } from '@/lib/ai/prompts';
 
 const SPEC: PromptSpec<{ fact: string }, string> = {
   feature: 'daily_brief',
@@ -97,8 +98,7 @@ describe('no way round the door', () => {
 });
 
 describe('every prompt says which version it is', () => {
-  it('is named <name>-v<n> and no two share a name', async () => {
-    const { PROMPTS } = await import('@/lib/ai/prompts');
+  it('is named <name>-v<n> and no two share a name', () => {
     const versions = Object.values(PROMPTS).map((spec) => spec.promptVersion);
     expect(versions.filter((version) => !/^[a-z]+(?:-[a-z]+)*-v\d+$/.test(version))).toEqual([]);
     expect(new Set(versions).size).toBe(versions.length);
