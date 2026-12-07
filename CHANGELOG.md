@@ -14,6 +14,7 @@ Easier to tap on a phone: small caps, themes and the radar.
 
 - Filter chips, theme links and the "what does this mean" buttons are bigger on phones.
 - The Lyra mark in the header is easier to hit to get home.
+- On the demo tour, "Sign in" and "Create account" are easier to tap.
 - Desktop is unchanged.
 
 ## [0.153.0] - 2026-12-07
