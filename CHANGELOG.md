@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.176.1] - 2026-12-07
+
+Why a level is not being checked.
+
+### Changed
+
+- When a share split means a stop or target of yours cannot be checked, the line under your alert now says so.
+- A level on a holding added after the split is still checked.
+
 ## [0.176.0] - 2026-12-07
 
 Chat counts your shares after a split.
@@ -3891,7 +3900,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.1...HEAD
+[0.176.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.176.1
 [0.176.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.6...v0.176.0
 [0.175.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.5...v0.175.6
 [0.175.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.4...v0.175.5

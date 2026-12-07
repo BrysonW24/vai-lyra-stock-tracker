@@ -43,10 +43,12 @@ export interface CardHolding {
   plan: PlanStatus;
   stop: number | null;
   target: number | null;
-  /** Set when a share split touches this holding. Its stop and target are then not given. */
+  /** Set when a share split touches this holding. A stop or target is then given only if it was written after it. */
   split?: SplitDoubt;
   /** They wrote a stop or target that is not given because of the split. */
   levelsLeftOut?: boolean;
+  /** A split is known, and a level left out cannot be shown to be from after it. */
+  levelsPredateSplit?: boolean;
 }
 
 export interface CardRule {
@@ -132,7 +134,7 @@ export async function buildContextCard(client: SupabaseClient, userId: string, d
     rows(own('operator_profiles', 'goal_target_amount').limit(1)),
     rows(own('user_alert_preferences', 'timezone').limit(1)),
     rows(own('preference_profiles', 'profile').limit(1)),
-    rows(own('portfolio_positions', 'symbol, quantity, average_buy_price, purchase_date, stop_loss_price, take_profit_price').eq('is_active', true).limit(500)),
+    rows(own('portfolio_positions', 'symbol, quantity, average_buy_price, purchase_date, stop_loss_price, take_profit_price, created_at').eq('is_active', true).limit(500)),
     rows(own('watchlist_items', 'symbol, target_price, target_signal_score, alert_enabled').eq('is_active', true).limit(MAX_WATCH)),
     rows(own('notification_events', 'type, title, created_at').order('created_at', { ascending: false }).limit(MAX_RECENT)),
     rows(own('content_feedback', 'rating, created_at').order('created_at', { ascending: false }).limit(MAX_RECENT)),
@@ -150,21 +152,29 @@ export async function buildContextCard(client: SupabaseClient, userId: string, d
   const maxWeight = positive(operator?.[0]?.max_position_size_pct);
 
   // Several lots of one name are one holding. The plan is the tightest the reader wrote.
-  const lots = new Map<string, { typed: Array<{ quantity: number; averagePrice: number; purchaseDate: string | null }>; stop: number | null; target: number | null }>();
+  type Lot = { quantity: number; averagePrice: number; purchaseDate: string | null; stop: number | null; target: number | null; added: string };
+  const lots = new Map<string, Lot[]>();
   for (const row of positions ?? []) {
     const symbol = text(row.symbol).toUpperCase();
     const quantity = positive(row.quantity);
     if (!symbol || quantity === null) continue;
-    const held = lots.get(symbol) ?? { typed: [], stop: null, target: null };
-    const stop = positive(row.stop_loss_price);
-    const target = positive(row.take_profit_price);
-    held.typed.push({ quantity, averagePrice: num(row.average_buy_price) ?? 0, purchaseDate: text(row.purchase_date).slice(0, 10) || null });
-    lots.set(symbol, {
-      typed: held.typed,
-      stop: stop === null ? held.stop : Math.max(stop, held.stop ?? stop),
-      target: target === null ? held.target : Math.min(target, held.target ?? target),
-    });
+    lots.set(symbol, [
+      ...(lots.get(symbol) ?? []),
+      {
+        quantity,
+        averagePrice: num(row.average_buy_price) ?? 0,
+        purchaseDate: text(row.purchase_date).slice(0, 10) || null,
+        stop: positive(row.stop_loss_price),
+        target: positive(row.take_profit_price),
+        // A level has no date of its own. It cannot be older than the row that holds it.
+        added: text(row.created_at).slice(0, 10),
+      },
+    ]);
   }
+  const tightest = (values: Array<number | null>, pick: (...n: number[]) => number): number | null => {
+    const set = values.filter((value): value is number => value !== null);
+    return set.length ? pick(...set) : null;
+  };
 
   // A retired symbol may now be another company: its splits are never asked for.
   const listed: string[] = [];
@@ -180,7 +190,7 @@ export async function buildContextCard(client: SupabaseClient, userId: string, d
   };
 
   const holdings: CardHolding[] = await Promise.all(
-    [...lots.entries()].slice(0, MAX_HOLDINGS).map(async ([symbol, lot]): Promise<CardHolding> => {
+    [...lots.entries()].slice(0, MAX_HOLDINGS).map(async ([symbol, held]): Promise<CardHolding> => {
       const isListed = listed.includes(symbol);
       const latest = !isListed
         ? null
@@ -189,7 +199,7 @@ export async function buildContextCard(client: SupabaseClient, userId: string, d
       const fresh = asOf !== null && nowMs - Date.parse(asOf) <= PRICE_MAX_AGE_DAYS * 86_400_000;
       let price = fresh ? positive(latest?.close) : null;
 
-      const read = lot.typed.map((typed) =>
+      const read = held.map((typed) =>
         isListed ? readAcrossSplits(typed, actions[symbol], today, price) : { ...typed, split: undefined, lastSplit: undefined },
       );
       const quantity = read.reduce((sum, entry) => sum + entry.quantity, 0);
@@ -206,12 +216,21 @@ export async function buildContextCard(client: SupabaseClient, userId: string, d
 
       const priceCurrency = tradingCurrency(symbol);
       const rate = price !== null && priceCurrency ? await toReader(priceCurrency) : null;
-      // A level written before a split is in old shares, and nothing says when it was written.
-      const stop = split ? null : lot.stop;
-      const target = split ? null : lot.target;
+      // A level written before a split is in old shares. Only one written after it is checked.
+      const lastSplit = split ? actions[symbol]?.splits.filter((event) => event.date <= today).map((event) => event.date).sort().at(-1) : undefined;
+      const usable = split ? held.filter((lot) => lastSplit !== undefined && lot.added > lastSplit) : held;
+      // Several lots of one name are one holding. The plan is the tightest the reader wrote.
+      const stop = tightest(usable.map((lot) => lot.stop), Math.max);
+      const target = tightest(usable.map((lot) => lot.target), Math.min);
+      const leftOut = held.some((lot) => !usable.includes(lot) && (lot.stop !== null || lot.target !== null));
+      // A close from after the split prices a level from after it, whatever side the record is on.
+      const against = !split ? price : lastSplit !== undefined && fresh && asOf.slice(0, 10) >= lastSplit ? positive(latest?.close) : null;
       let plan: PlanStatus = 'unpriced';
       if (!split && stop === null && target === null) plan = 'no_plan';
-      else if (!split && price !== null) plan = stop !== null && price <= stop ? 'at_or_below_stop' : target !== null && price >= target ? 'at_or_above_target' : 'inside';
+      else if (against !== null && stop !== null && against <= stop) plan = 'at_or_below_stop';
+      else if (against !== null && target !== null && against >= target) plan = 'at_or_above_target';
+      // "Inside" speaks for every level they wrote, so not while one is left out.
+      else if (against !== null && !leftOut && (stop !== null || target !== null)) plan = 'inside';
       return {
         symbol,
         quantity,
@@ -224,7 +243,8 @@ export async function buildContextCard(client: SupabaseClient, userId: string, d
         stop,
         target,
         ...(split ? { split } : {}),
-        ...(split && (lot.stop !== null || lot.target !== null) ? { levelsLeftOut: true } : {}),
+        ...(leftOut ? { levelsLeftOut: true } : {}),
+        ...(leftOut && lastSplit !== undefined ? { levelsPredateSplit: true } : {}),
       };
     }),
   );

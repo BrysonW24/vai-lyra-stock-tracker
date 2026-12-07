@@ -49,6 +49,7 @@ function holdingLine(holding: CardHolding, currency: string, owns: boolean): str
   if (holding.stop !== null) parts.push(`their stop ${level(holding.symbol, holding.stop)}`);
   if (holding.target !== null) parts.push(`their target ${level(holding.symbol, holding.target)}`);
   if (holding.split === 'converted') {
+    if (owns && holding.plan !== 'unpriced' && holding.plan !== 'no_plan') parts.push(PLAN_WORDS[holding.plan]);
     const why = holding.levelsLeftOut ? ' Their stop or target is left out because Lyra cannot tell whether it was written before or after the split: if asked, say so and give no figure for it.' : '';
     return `- ${holding.symbol}: ${parts.join(', ')}, counted in shares after a split.${why}`;
   }
