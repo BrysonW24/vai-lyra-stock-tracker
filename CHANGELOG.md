@@ -15,6 +15,76 @@ Subscribe says what is true today.
 - The free evening briefing is not being sent yet, and the subscribe page, form, email and bot replies now say so, with no time promised.
 - Subscribing still holds your place: you get it when it starts.
 
+## [0.162.8] - 2026-12-07
+
+Chat shows your money in your currency.
+
+### Changed
+
+- Ask Lyra now reads your cash, trade sizes, monthly top-up and goal in your own currency, not in US dollars.
+
+## [0.162.7] - 2026-12-07
+
+Finish signing up inside Telegram.
+
+### Changed
+
+- After topics and company sizes, the bot asks which names you hold and which reads you want. Names are read by code only.
+- It shows what it understood, with Looks right or Change, then sends the latest read with its date so you see what arrives.
+- A question asked half way is still answered, and STOP works at any step.
+
+## [0.162.6] - 2026-12-07
+
+Where you stand against your goal, in the weekly and monthly review.
+
+### Changed
+
+- If you set a money goal, your weekly report and monthly review can say where your holdings and cash stand against it.
+- If any holding cannot be priced, no total is given rather than a partial one.
+- It stays switched off until Lyra turns it on.
+
+## [0.162.5] - 2026-12-07
+
+Solo has its own market read.
+
+### Changed
+
+- The Updates page in Solo now shows the last US session: how many names rose and fell, the biggest moves and which setups changed.
+- Solo works these out itself from public daily prices. There is no written commentary there, and the page says so.
+
+## [0.162.4] - 2026-12-07
+
+The world board groups names by theme.
+
+### Changed
+
+- Updates now has a By theme section: robotics, quantum, AI, cybersecurity, chips and the AI supply chain, each name with its last recorded close and the day it belongs to.
+
+## [0.162.2] - 2026-12-07
+
+Groundwork: your account summary for messages.
+
+### Changed
+
+- Lyra can now write a line about your own book for a message: whether a name is yours, whether it is past your stop or target, and how far your goal is. No money amounts, and no AI. Messages do not carry it yet.
+
+## [0.162.1] - 2026-12-07
+
+A weekend move says which days it covers.
+
+### Changed
+
+- When Bitcoin has no price for the day before, its change now says which close it is measured from instead of "on the day".
+- The macro card names the day its undated rows are from, and every "worth knowing" line on the Updates page carries its date.
+
+## [0.162.0] - 2026-12-07
+
+One loop report a Friday.
+
+### Changed
+
+- The once-a-day guard on the weekly loop report now uses the Sydney date, so it cannot go twice on one Friday.
+
 ## [0.161.4] - 2026-12-07
 
 The weekly message report is off until switched on.
@@ -2556,7 +2626,15 @@ technology stocks. Runs on built-in demo data with zero setup.
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.8...HEAD
-[0.176.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.4...v0.176.8
+[0.176.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.8...v0.176.8
+[0.162.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.7...v0.162.8
+[0.162.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.6...v0.162.7
+[0.162.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.5...v0.162.6
+[0.162.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.4...v0.162.5
+[0.162.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.2...v0.162.4
+[0.162.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.1...v0.162.2
+[0.162.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.0...v0.162.1
+[0.162.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.4...v0.162.0
 [0.161.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.3...v0.161.4
 [0.161.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.2...v0.161.3
 [0.161.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.1...v0.161.2
