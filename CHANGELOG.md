@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.180.1] - 2026-12-07
+
+The morning slot covers Saturday.
+
+### Changed
+
+- The morning and evening times now have their own days. Mornings start at Tuesday to Saturday, so Friday's US session is not missed.
+
 ## [0.180.0] - 2026-12-07
 
 Pick when you hear from Lyra.
@@ -2323,7 +2331,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.12...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.1...HEAD
+[0.180.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.180.1
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.1...v0.180.0
 [0.153.12]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.11...v0.153.12
 [0.153.11]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.10...v0.153.11
