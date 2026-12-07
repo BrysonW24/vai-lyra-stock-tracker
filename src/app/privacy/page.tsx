@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { ArrowLeft } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { BRAND_NAME } from '@/lib/brand';
+import { POLICY } from './policy-date';
 
 export const metadata: Metadata = {
   title: `Privacy Policy - ${BRAND_NAME}`,
@@ -21,8 +22,6 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 export default function PrivacyPage() {
-  const updated = new Date().toLocaleDateString('en-AU', { year: 'numeric', month: 'long', day: 'numeric' });
-
   return (
     <main className="min-h-screen bg-ground text-ink">
       <div className="mx-auto max-w-2xl px-5 py-8">
@@ -34,7 +33,7 @@ export default function PrivacyPage() {
         </div>
 
         <h1 className="mt-8 text-2xl font-semibold tracking-tight text-ink-title">Privacy Policy</h1>
-        <p className="mt-1 text-xs text-ink-dim">Last updated {updated}</p>
+        <p className="mt-1 text-xs text-ink-dim">Last updated {POLICY.updated}</p>
 
         <p className="mt-4 text-sm leading-relaxed text-ink-2">
           {BRAND_NAME} is research software for tracking US technology-stock momentum. It is not a broker, does not hold funds, and never places trades. This policy explains what we collect, why, and the control you have over it.
@@ -44,11 +43,11 @@ export default function PrivacyPage() {
           <p>Account details you provide at sign-up: email address and display name.</p>
           <p>Preferences you set: profile/onboarding answers, base currency, dashboard settings, and any optional community membership flag.</p>
           <p>Company sizes you tick at setup (optional), to shape what Lyra tells you about. Kept with your account and in your data export; without an account, only in your browser.</p>
-          <p>Data you enter: your portfolio holdings and watchlist items.</p>
-          <p>In Solo your book is saved in your browser, not on our server. Setup and the add-holding form also send what you type to our server, which in Solo has no database and does not read or keep it. The chat sends your book to our server and on to the AI model that answers; with the free model it does so only when you switch on Include my book. To price it and show dividends and splits, your browser asks our server by ticker only, with no name, account, quantity, price or date. Our server does not store that request; it asks Yahoo Finance for the same ticker.</p>
+          <p>Data you enter: your portfolio holdings and watchlist items and, if you write them, your plan for a holding (reason, price level, review date) and your reason for a trade. Those notes are kept in your account where that is switched on, and otherwise only on your device. Other users cannot read them.</p>
+          <p>In Solo your book is saved in your browser, not on our server. Setup, the add-holding and watch rule forms and the broker file import also send what you enter to our server, which in Solo has no database and does not read or keep it. Adding a suggested name to your watchlist sends its ticker the same way. In Full view, the daily brief on the home screen also sends our server a summary of your book when it opens: your gain or loss in percent and names from your holdings and watchlist. With your own AI key it goes on to that model; the free model gets it only if you ask for the brief with Include my book switched on. The chat sends your book to our server and on to the AI model that answers; with the free model it does so only when you switch on Include my book. To price it and show dividends and splits, your browser asks our server by ticker only, with no name, account, quantity, price or date. Our server does not store that request; it asks Yahoo Finance for the same ticker.</p>
           <p>Delivery destination, only if you set up alerts: a Telegram chat ID or WhatsApp number. This is where alerts are sent and is visible only to you.</p>
           <p>Anonymous, aggregate usage analytics (via Vercel Web Analytics) - page views and interaction counts. No cookies, and no profiling of individuals.</p>
-          <p>To see whether messages are working, Lyra counts how many were sent, failed, rated, paused or stopped, and how many were followed within a day by a trade logged in Lyra, by day, kind of message and channel. The counts hold no name, address, chat id or words, and are deleted after 120 days.</p>
+          <p>To see whether messages are working, Lyra counts how many were sent, failed, rated, paused or stopped, and how many were followed within a day by a trade logged in Lyra, by day, kind of message and channel. It also counts taps on Why?, taps on mute, and the reason picked after rating a message, never which share or who tapped. Each count has room for a company size and for which model and prompt wrote the message; today every count is filed as all sizes and as written by code. So that one message is not counted twice when a trade follows it, a marker with that delivery&apos;s reference number is kept for two days. The counts hold no name, address, chat id or words, and are deleted after 120 days.</p>
         </Section>
 
         <Section title="What we do not collect">

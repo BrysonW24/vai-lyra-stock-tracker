@@ -213,10 +213,12 @@
       "section": "Messaging preferences and harness (one profile, ranking by code, schedules, fun facts, pilot requests, the messaging exam and ledger)",
       "paths": [
         "src/lib/preferences/",
+        "src/lib/knows/",
         "src/lib/messaging/",
         "contracts/preferences/",
         "contracts/telegram/",
         "src/app/api/preferences/",
+        "src/app/api/messages/",
         "src/components/preferences/"
       ],
       "chains": [
@@ -247,6 +249,7 @@
         "workers/stock_scanner/briefing_subscribers.py",
         "src/lib/briefing.ts",
         "src/lib/briefing-live.ts",
+        "src/lib/briefing-schedule.ts",
         "src/app/briefing/page.tsx",
         "src/lib/subscribe.ts",
         "src/lib/subscribe-server.ts",
@@ -275,7 +278,10 @@
         "src/lib/feedback/",
         "scripts/telegram-webhook.mjs",
         ".github/workflows/content-review.yml",
-        "supabase/migrations/060_content_feedback.sql"
+        "supabase/migrations/060_content_feedback.sql",
+        "workers/stock_scanner/message_log.py",
+        "supabase/migrations/081_message_log.sql",
+        "supabase/migrations/082_message_events.sql"
       ],
       "chains": [
         "ai-quality",
@@ -419,7 +425,8 @@
         "src/lib/use-solo-quotes.ts",
         "src/lib/portfolio-frame.ts",
         "src/lib/person-data.ts",
-        "src/lib/trade-journal.ts"
+        "src/lib/trade-journal.ts",
+        "src/lib/people/"
       ],
       "chains": [
         "data-integrity"
@@ -661,6 +668,7 @@
         "src/app/flows/",
         "src/app/fundamentals/",
         "src/app/graph/",
+        "src/app/holdings/",
         "src/app/intelligence/",
         "src/app/investors/",
         "src/app/ipos/",
