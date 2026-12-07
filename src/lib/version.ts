@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.167.4',
+    date: '2026-12-07',
+    title: 'STOP tells the truth, and quiet hours cover the last direct alert',
+    highlights: [
+      'If STOP cannot be saved, Lyra says it did not go through and asks you to send it again, instead of saying you are disconnected.',
+      'A signal alert the scanner sends straight to its operator now arrives without a sound during quiet hours.',
+    ],
+  },
+  {
     version: '0.167.3',
     date: '2026-12-07',
     title: 'Telegram commands say when your account could not be read',

@@ -242,10 +242,18 @@ def _route_signal_alert(repository, settings, signal_id, ticker, signal, decisio
         # Counted only when it reached someone - an accepted-then-suppressed alert is not "sent".
         return 1 if dispatch_result.reached_someone else 0
 
-    # Legacy fallback: single-operator Telegram (dispatch unconfigured).
+    # Legacy fallback: single-operator Telegram (dispatch unconfigured). It never skips; inside
+    # quiet hours it arrives without a sound. An unreadable setting means the default window, not a
+    # lost alert.
+    try:
+        quiet_prefs = repository.load_user_alert_preferences(user_id) if user_id else {}
+    except Exception as exc:  # noqa: BLE001 - this read only chooses the sound
+        LOGGER.warning("Quiet hours could not be read: %s", type(exc).__name__)
+        quiet_prefs = {}
     return _send_and_log_alert(
         repository, signal_id, ticker, signal, decision.symbol, decision.alert_type,
         message, {"reason": decision.reason, **decision.payload}, decision.cooldown_hours, settings,
+        silent=in_quiet_hours(quiet_prefs),
     )
 
 

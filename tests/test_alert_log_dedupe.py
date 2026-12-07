@@ -1,5 +1,9 @@
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
+import pytest
+
+from workers.stock_scanner.alert_engine import in_quiet_hours
 from workers.stock_scanner.main import _route_signal_alert, _send_and_log_alert
 from workers.stock_scanner.notification_dispatch import DispatchResult
 
@@ -177,3 +181,41 @@ def test_dispatch_result_reads_delivery_from_the_router_response(monkeypatch) ->
         {"ok": True, "deduped": True, "deliveredChannels": [], "suppressedChannels": [], "errors": []}
     ))
     assert notification_dispatch.dispatch_notification(cfg, **kwargs).reached_someone is False
+
+
+# --- the one-operator fallback inside quiet hours ---------------------------------------------------
+
+TWO_AM_SYDNEY = datetime(2026, 6, 17, 16, 0, tzinfo=timezone.utc)
+NOON_SYDNEY = datetime(2026, 6, 18, 2, 0, tzinfo=timezone.utc)
+
+
+def _unreadable() -> dict:
+    raise RuntimeError("timeout")
+
+
+@pytest.mark.parametrize(
+    ("load", "now", "silent"),
+    [
+        (dict, TWO_AM_SYDNEY, True),  # nothing saved: the default window
+        (lambda: {"quiet_start": "11:00", "quiet_end": "13:00"}, NOON_SYDNEY, True),  # a saved window
+        (_unreadable, TWO_AM_SYDNEY, True),
+        (dict, NOON_SYDNEY, False),
+        (lambda: {"quiet_hours_enabled": False}, TWO_AM_SYDNEY, False),
+    ],
+    ids=["default", "saved", "unreadable", "daytime", "off"],
+)
+def test_the_fallback_signal_alert_is_always_sent_and_silent_in_quiet_hours(monkeypatch, load, now, silent) -> None:
+    repo = Repo(recent=False)
+    repo.load_user_alert_preferences = lambda user_id: load()
+    sent = []
+
+    def fake_send(*args, **kwargs):
+        sent.append(kwargs["silent"])
+        return SimpleNamespace(sent_status="sent", error_message=None)
+
+    monkeypatch.setattr("workers.stock_scanner.main.send_telegram_message", fake_send)
+    monkeypatch.setattr("workers.stock_scanner.main.in_quiet_hours", lambda prefs: in_quiet_hours(prefs, now))
+    without_dispatch = SimpleNamespace(default_user_id=settings().default_user_id, notification_dispatch_enabled=False)
+
+    assert _route_signal_alert(repo, without_dispatch, None, None, signal(), decision(), "message") == 1
+    assert sent == [silent]

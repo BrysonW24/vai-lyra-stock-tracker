@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.167.4  2026-12-07  STOP tells the truth, and quiet hours cover the last direct alert
 0.167.3  2026-12-07  Telegram commands say when your account could not be read
 0.167.2  2026-12-07  A read that fails is said to have failed
 0.167.1  2026-12-07  Muting a name keeps your earlier mutes
@@ -746,7 +747,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(310 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(311 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
