@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.149.8',
+    date: '2026-12-07',
+    title: 'The track record measures every setup, not just the oldest thousand',
+    highlights: [
+      'The nightly job that measures how each setup turned out was only reading the oldest 1,000 of them, so newer ones were never measured. It now reads them all.',
+      'Older setups can be measured with a one-off run, which sends no messages.',
+      'Follow-up messages are limited to three a night, one per company.',
+      'Best rise and worst fall are now measured over the same 60 trading days for every setup.',
+    ],
+  },
+  {
     version: '0.149.7',
     date: '2026-12-07',
     title: 'Answering one setup question no longer overwrites the rest of your setup',

@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.149.8] - 2026-12-07
+
+The track record measures every setup, not just the oldest thousand.
+
+### Changed
+
+- The nightly job that measures how each setup turned out was only reading the oldest 1,000 of them, so newer ones were never measured. It now reads them all.
+- Older setups can be measured with a one-off run, which sends no messages.
+- Follow-up messages are limited to three a night, one per company.
+- Best rise and worst fall are now measured over the same 60 trading days for every setup.
+
 ## [0.149.7] - 2026-12-07
 
 Answering one setup question no longer overwrites the rest of your setup.
@@ -2127,7 +2138,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.7...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.8...HEAD
+[0.149.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.7...v0.149.8
 [0.149.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.6...v0.149.7
 [0.149.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.4...v0.149.6
 [0.149.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.3...v0.149.4
