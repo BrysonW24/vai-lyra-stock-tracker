@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.176.16] - 2026-12-07
+
+Muting a name keeps your earlier mutes.
+
+### Changed
+
+- If your muted names cannot be read, a mute is not saved and Lyra asks you to try again.
+- Switching the daily summary off now says it also stops the evening AI briefing.
+
 ## [0.176.14] - 2026-12-07
 
 Quiet hours and message buttons, tidied.
@@ -2838,7 +2847,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.13...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.16...HEAD
+[0.176.16]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.14...v0.176.16
 [0.176.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.9...v0.176.13
 [0.164.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.8...v0.164.9
 [0.164.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.7...v0.164.8
