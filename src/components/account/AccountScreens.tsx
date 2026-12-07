@@ -4,7 +4,11 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 /** Account screens that sit under the settings tabs. */
-export const ACCOUNT_SCREENS = [{ href: '/account/schedule', label: 'Schedule' }] as const;
+export const ACCOUNT_SCREENS = [
+  { href: '/account/schedule', label: 'Schedule' },
+  { href: '/account/knows', label: 'What Lyra knows' },
+  { href: '/account/messages', label: 'Messages' },
+] as const;
 
 export function AccountScreens() {
   const pathname = usePathname();

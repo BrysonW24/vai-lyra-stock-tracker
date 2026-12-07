@@ -19,7 +19,7 @@ import { pageTitleClass } from '@/lib/ui';
 
 const control =
   'min-h-[44px] w-full rounded-cell border border-line-strong bg-panel px-2.5 text-sm text-ink-title outline-none focus:border-accent';
-const heading = 'text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3';
+const heading = 'text-[12px] font-semibold uppercase tracking-[0.14em] text-ink-3';
 const panel = 'terminal-panel space-y-3 rounded-panel p-3';
 const note = 'text-sm leading-relaxed text-ink-2';
 
@@ -106,29 +106,39 @@ export function SchedulePicker() {
               ))}
             </div>
 
-            <fieldset>
-              <legend className="mb-1 text-sm font-medium text-ink">Days</legend>
-              <div className="grid grid-cols-7 gap-1">
-                {WEEK.map((day) => {
-                  const on = form.days.includes(day.id);
-                  return (
-                    <button
-                      key={day.id}
-                      type="button"
-                      aria-pressed={on}
-                      aria-label={day.long}
-                      onClick={() => change({ days: on ? form.days.filter((id) => id !== day.id) : [...form.days, day.id].sort() })}
-                      className={`min-h-[44px] whitespace-nowrap rounded-cell border text-sm font-semibold ${
-                        on ? 'border-accent-border bg-accent-tint text-accent' : 'border-line text-ink-3'
-                      }`}
-                    >
-                      {day.short}
-                    </button>
-                  );
-                })}
-              </div>
-              {form.days.length === 0 && <p className="mt-1 text-sm text-ink-3">No days picked, so nothing is scheduled.</p>}
-            </fieldset>
+            {(
+              [
+                ['morningDays', 'Morning days'],
+                ['days', 'Evening days'],
+              ] as const
+            ).map(([key, legend]) => (
+              <fieldset key={key}>
+                <legend className="mb-1 text-sm font-medium text-ink">{legend}</legend>
+                {key === 'morningDays' && (
+                  <p className="mb-1 text-sm text-ink-3">Saturday is on by default because Saturday morning in Sydney is when Friday&apos;s US session is reported.</p>
+                )}
+                <div className="grid grid-cols-7 gap-1">
+                  {WEEK.map((day) => {
+                    const on = form[key].includes(day.id);
+                    return (
+                      <button
+                        key={day.id}
+                        type="button"
+                        aria-pressed={on}
+                        aria-label={day.long}
+                        onClick={() => change({ [key]: on ? form[key].filter((id) => id !== day.id) : [...form[key], day.id].sort() })}
+                        className={`min-h-[44px] whitespace-nowrap rounded-cell border text-sm font-semibold ${
+                          on ? 'border-accent-border bg-accent-tint text-accent' : 'border-line text-ink-3'
+                        }`}
+                      >
+                        {day.short}
+                      </button>
+                    );
+                  })}
+                </div>
+                {form[key].length === 0 && <p className="mt-1 text-sm text-ink-3">No days picked, so nothing is scheduled.</p>}
+              </fieldset>
+            ))}
           </section>
 
           <section className={panel}>

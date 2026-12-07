@@ -5,6 +5,10 @@ have closed. It runs after Asia, after India and Singapore, after Europe and aft
 is nothing to configure per region: each run takes whatever has finished since the last one, and a
 missed or late run is made good by the next.
 
+A split restates every earlier close at the source, so any stored day that no longer matches is
+written again too. Otherwise the older rows would stay unadjusted and read as a fall that never
+happened.
+
 Nothing is invented. A market with no new bar adds nothing. A symbol that could not be read is
 named in the run record. More than a quarter unread turns the run red.
 
@@ -30,6 +34,7 @@ LOGGER = get_logger("world_sessions")
 CHART = "https://query1.finance.yahoo.com/v8/finance/chart/{}?interval=1d&range=6mo"
 MAX_UNREAD_SHARE = 0.25
 REWRITE_DAYS = 7  # recent rows are written again, so a corrected or late bar replaces the earlier one
+RESTATED = 1e-4  # an older close that differs by more than this was restated (a split)
 _BATCH = 500
 
 
@@ -42,12 +47,13 @@ def fetch_chart(symbol: str) -> dict[str, Any]:
     return result[0]
 
 
-def stored_up_to(client: Any, symbol: str) -> date | None:
+def stored_closes(client: Any, symbol: str, since: date) -> dict[date, float]:
+    """What is already recorded from `since` on: under 200 rows for the six months a read covers."""
     data = (
-        client.table("world_sessions").select("session_date").eq("symbol", symbol)
-        .order("session_date", desc=True).limit(1).execute().data
+        client.table("world_sessions").select("session_date,close").eq("symbol", symbol)
+        .gte("session_date", since.isoformat()).execute().data
     )
-    return date.fromisoformat(data[0]["session_date"]) if data else None
+    return {date.fromisoformat(row["session_date"]): float(row["close"]) for row in data}
 
 
 def table_missing(client: Any) -> bool:
@@ -76,9 +82,13 @@ def record(client: Any, contract: dict[str, Any], now: datetime, fetch: Callable
             LOGGER.warning("%s not read: %s", symbol, describe_error(exc))
             unread.append(symbol)
             continue
-        latest = stored_up_to(client, symbol)
-        after = latest - timedelta(days=REWRITE_DAYS) if latest else None
-        rows = rows_for(instrument, sessions, zone, after, now)
+        stored = stored_closes(client, symbol, sessions[0].session_date)
+        after = max(stored) - timedelta(days=REWRITE_DAYS) if stored else None
+        restated = {
+            s.session_date for s in sessions
+            if s.session_date in stored and abs(s.close / stored[s.session_date] - 1) > RESTATED
+        }
+        rows = rows_for(instrument, sessions, zone, after, now, restated)
         for start in range(0, len(rows), _BATCH):
             client.table("world_sessions").upsert(rows[start : start + _BATCH], on_conflict="symbol,session_date").execute()
         written += len(rows)
