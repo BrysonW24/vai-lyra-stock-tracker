@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.166.0',
+    date: '2026-12-07',
+    title: 'A link from an update takes you to that screen, even if you have to sign in first',
+    highlights: [
+      'Tap a link to a ticker, your portfolio or your watchlist while signed out, and you land there after signing in or setting up.',
+    ],
+  },
+  {
     version: '0.153.0',
     date: '2026-12-07',
     title: 'More of Europe and Asia on the world board',

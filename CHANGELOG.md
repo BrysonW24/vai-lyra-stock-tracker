@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.166.0] - 2026-12-07
+
+A link from an update takes you to that screen, even if you have to sign in first.
+
+### Changed
+
+- Tap a link to a ticker, your portfolio or your watchlist while signed out, and you land there after signing in or setting up.
+
 ## [0.153.0] - 2026-12-07
 
 More of Europe and Asia on the world board.
@@ -2169,7 +2177,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.0...HEAD
+[0.166.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.0...v0.166.0
 [0.153.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.13...v0.153.0
 [0.149.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.9...v0.149.13
 [0.149.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.8...v0.149.9
