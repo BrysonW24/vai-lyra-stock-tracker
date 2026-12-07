@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.149.0] - 2026-12-07
+
+One door for every AI call: each one versioned, checked before you see it and recorded.
+
+### Changed
+
+- Every AI answer in the app now goes through the same path: a versioned prompt, a check against the figures Lyra computed, and one usage record. An answer that fails its check never reaches the screen.
+- Smart money only lists a company that its news headlines actually name, and one reading now serves everyone for an hour instead of a new model call on every visit.
+- AI requests made on an OpenAI key now ask OpenAI not to store them, and a Google key is no longer sent in the web address.
+
 ## [0.144.0] - 2026-11-19
 
 Lyra on Telegram for a few invited friends: ask anything privately, a world read twice a day, feedback straight to the owners.
@@ -2012,7 +2022,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.144.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.0...HEAD
+[0.149.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.144.0...v0.149.0
 [0.144.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.143.0...v0.144.0
 [0.143.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.142.0...v0.143.0
 [0.142.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.141.0...v0.142.0

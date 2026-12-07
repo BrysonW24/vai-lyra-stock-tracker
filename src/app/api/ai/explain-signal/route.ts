@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import type { SignalRow } from '@/types/scanner';
 import { type AiProvider } from '@/lib/ai/gateway';
-import { answerWith } from '@/lib/ai/answer';
-import { LYRA_IDENTITY, LYRA_GUARDRAILS, composeSystem } from '@/lib/ai/system-prompt';
-import { guardProse } from '@/lib/ai/guardrails/prose';
+import { askModel } from '@/lib/ai/model';
+import { EXPLAIN_SIGNAL } from '@/lib/ai/prompts/explain-signal';
 import { resolveAiCredentials } from '@/lib/ai/credentials';
 import { freePoolAvailable } from '@/lib/ai/free-pool';
 import { guardAiRoute } from '@/lib/api/ai-guard';
@@ -29,27 +27,6 @@ interface ExplainSignalRequest {
 }
 
 const SYMBOL_RE = /^[A-Z0-9.\-]{1,10}$/;
-
-const SYSTEM = composeSystem([
-  LYRA_IDENTITY,
-  'You will be given FACTS about one stock signal, computed deterministically by the app. In 2-3 plain sentences, explain what this setup means for a researcher on the move. Restate only the given figures. Do not recommend any action.',
-  LYRA_GUARDRAILS,
-]);
-
-function factsBlock(symbol: string, s: Partial<SignalRow>): string {
-  const lines = [
-    `Symbol: ${symbol}`,
-    typeof s.score === 'number' ? `Oversold-recovery score: ${s.score}/100` : null,
-    typeof s.status === 'string' ? `Signal status: ${s.status.replaceAll('_', ' ')}` : null,
-    typeof s.rsi === 'number' ? `RSI: ${s.rsi.toFixed(1)}` : null,
-    typeof s.macdHistogram === 'number' ? `MACD histogram: ${s.macdHistogram.toFixed(2)}` : null,
-    typeof s.volumeRatio === 'number' ? `Volume vs average: ${s.volumeRatio.toFixed(2)}x` : null,
-    typeof s.distanceFromLow === 'number' ? `Distance from 60-day low: ${s.distanceFromLow.toFixed(1)}%` : null,
-    ...(s.explanation?.triggeredBecause ?? []).map((t) => `Triggered: ${t}`),
-    ...(s.explanation?.missingConfirmation ?? []).map((t) => `Missing: ${t}`),
-  ].filter(Boolean);
-  return `Facts:\n${lines.map((l) => `- ${l}`).join('\n')}`;
-}
 
 /** Long enough for the free pool's own deadline (35 s) plus the work around it. */
 export const maxDuration = 60;
@@ -77,16 +54,12 @@ export async function POST(request: NextRequest) {
     const signal = await buildLiveSignal(symbol);
     if (!signal) return NextResponse.json({ ok: false, reason: 'unavailable' });
 
-    // answerWith charges the fence that applies (house budget, or the free pool's caps) only once
+    // The door charges the fence that applies (house budget, or the free pool's caps) only once
     // there is a signal to explain - a symbol with no data costs nobody anything.
-    const prompt = `${factsBlock(symbol, signal)}\n\nExplain this setup.`;
-    const answer = await answerWith(creds, guard.identity, { system: SYSTEM, prompt, maxTokens: 160, budgetTokens: 160 });
-    if (!answer.ok) return NextResponse.json({ ok: false, reason: answer.reason === 'empty_response' ? 'empty' : answer.reason });
-    const { text } = answer;
-
-    const guarded = guardProse(text, [prompt]);
-    if (!guarded.ok) return NextResponse.json({ ok: false, reason: 'guardrail' });
-    return NextResponse.json({ ok: true, text: guarded.text });
+    const reply = await askModel(EXPLAIN_SIGNAL, { symbol, signal }, { creds, identity: guard.identity });
+    if (reply.ok) return NextResponse.json({ ok: true, text: reply.value });
+    if (reply.failed === 'check') return NextResponse.json({ ok: false, reason: 'guardrail' });
+    return NextResponse.json({ ok: false, reason: reply.reason === 'empty_response' ? 'empty' : reply.reason });
   } catch {
     return NextResponse.json({ ok: false, reason: 'error' });
   }
