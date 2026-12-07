@@ -25,6 +25,7 @@ export interface LocalTradeLog {
 }
 
 import { NOT_COVERED, requestTickerLookup } from '@/lib/request-quote';
+import { isTypedPair } from '@/lib/trading/trade-intent';
 import {
   addLocalHolding,
   loadLocalHoldings,
@@ -144,9 +145,9 @@ export async function addLocalTradeLog(input: {
   onRefused?: (reason: string) => void;
 }): Promise<LocalTradeLog | null> {
   const symbol = String(input.symbol).toUpperCase().trim();
-  const typed = input.shares !== undefined && input.price !== undefined && input.shares > 0 && input.price > 0
-    ? { shares: input.shares, price: input.price }
-    : null;
+  const typed = input.shares !== undefined || input.price !== undefined ? { shares: input.shares ?? 0, price: input.price ?? 0 } : null;
+  // The same ceiling and the same "both or neither" rule as the API.
+  if (typed && !isTypedPair(typed.shares, typed.price)) return null;
   const notional = typed ? Math.round(typed.shares * typed.price * 10_000) / 10_000 : Number(input.notional);
   if (!symbol || !Number.isFinite(notional) || notional <= 0) return null;
 

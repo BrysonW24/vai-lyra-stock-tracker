@@ -85,6 +85,14 @@ describe('addLocalTradeLog', () => {
     expect(holding?.averageBuyPrice).toBeCloseTo(180);
   });
 
+  it('refuses half a typed pair, or one over the API ceiling', async () => {
+    stubQuote(200);
+    for (const typed of [{ shares: 10 }, { price: 180 }, { shares: 2_000_000_000, price: 1 }, { shares: 1, price: 200_000_000 }]) {
+      expect(await addLocalTradeLog({ side: 'buy', symbol: 'NVDA', notional: 1800, ...typed })).toBeNull();
+    }
+    expect(loadLocalTradeLogs()).toHaveLength(0);
+  });
+
   it('atomically debits and restores the saved Solo cash balance', async () => {
     stubQuote(50);
     expect(

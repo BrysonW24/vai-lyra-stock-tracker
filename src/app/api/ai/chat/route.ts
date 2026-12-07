@@ -38,10 +38,10 @@ interface ChatRequest {
   soloContext?: unknown;
 }
 
-const money = (n: number, currency = 'USD') =>
+const money = (n: number, currency = 'USD', digits = 2) =>
   currency === 'USD'
-    ? `$${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}`
-    : n.toLocaleString('en-US', { style: 'currency', currency, maximumFractionDigits: 2 });
+    ? `$${n.toLocaleString('en-US', { maximumFractionDigits: digits })}`
+    : n.toLocaleString('en-US', { style: 'currency', currency, maximumFractionDigits: digits });
 
 const SYMBOL_RE = /^[A-Z0-9.-]{1,12}$/;
 const SOLO_CURRENCIES = new Set(['AUD', 'USD', 'GBP', 'EUR', 'CAD', 'NZD']);
@@ -248,7 +248,7 @@ export async function POST(request: NextRequest) {
       const estCashAfter = typeof cash === 'number' ? Math.round((cash - explicitTrade.notional) * 100) / 100 : undefined;
       const overCash = typeof cash === 'number' && explicitTrade.notional > cash;
       const proposal = typed
-        ? `I can log ${typed.typedShares} shares of ${explicitTrade.symbol} at ${money(typed.typedPrice, tradeCurrency)}, your price, for ${money(explicitTrade.notional, baseCurrency)} in all.${estCashAfter !== undefined ? ` That leaves ${money(estCashAfter, baseCurrency)} cash.` : ''} Confirm and that count and price are recorded.`
+        ? `I can log ${typed.typedShares} shares of ${explicitTrade.symbol} at ${money(typed.typedPrice, tradeCurrency, 4)}, your price, for ${money(explicitTrade.notional, baseCurrency)} in all.${estCashAfter !== undefined ? ` That leaves ${money(estCashAfter, baseCurrency)} cash.` : ''} Confirm and that count and price are recorded.`
         : null;
       const detail = price
         ? ` That is about ${estShares} shares at ${money(price, tradeCurrency)}${estCashAfter !== undefined ? `, leaving ${money(estCashAfter, baseCurrency)} cash` : ''}.`

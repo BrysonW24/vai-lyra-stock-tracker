@@ -30,6 +30,21 @@ interface ProposedAction {
   notional?: number;
   typedShares?: number;
   typedPrice?: number;
+  estShares?: number;
+  estPrice?: number;
+}
+
+const figure = (n: number, digits = 4) => n.toLocaleString('en-US', { maximumFractionDigits: digits });
+
+/** What Confirm will write to the trade log, said before it is pressed. */
+function willRecord(action: ProposedAction): string {
+  if (action.typedShares && action.typedPrice) {
+    return `Records ${figure(action.typedShares, 6)} shares at $${figure(action.typedPrice)}, with today's date.`;
+  }
+  const amount = `Records $${figure(action.notional ?? 0, 2)} with today's date`;
+  return action.estShares && action.estPrice
+    ? `${amount}: about ${figure(action.estShares, 2)} shares at $${figure(action.estPrice)}, priced again when you confirm.`
+    : `${amount}. The share count is worked out from the price when you confirm.`;
 }
 
 interface ChatMessage {
@@ -40,6 +55,8 @@ interface ChatMessage {
   /** Why it failed, when there is more to say than "try again". */
   actionError?: string;
   undoId?: string;
+  /** The share count and price the log took, once a trade is confirmed. */
+  recorded?: { shares: number; price: number };
   qty?: number;
   price?: number;
   /** No model wrote this reply: it is the engine's own figures, printed when the free pool could not answer. */
@@ -418,10 +435,11 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
             ? { symbol, quantity: msg.qty ?? 10, averageBuyPrice: msg.price ?? 0 }
             : { side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: msg.action.typedShares, price: msg.action.typedPrice, source: 'chat' };
       const res = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      const data = (await res.json()) as { ok?: boolean; demo?: boolean; data?: { id?: string }; error?: string };
-      let outcome: Pick<ChatMessage, 'actionStatus' | 'undoId' | 'actionError'>;
+      const data = (await res.json()) as { ok?: boolean; demo?: boolean; data?: { id?: string; quantity?: number; fillPrice?: number }; error?: string };
+      let outcome: Pick<ChatMessage, 'actionStatus' | 'undoId' | 'actionError' | 'recorded'>;
       if (data.ok) {
-        outcome = { actionStatus: 'done', undoId: data.data?.id };
+        const { quantity, fillPrice } = data.data ?? {};
+        outcome = { actionStatus: 'done', undoId: data.data?.id, recorded: quantity && fillPrice ? { shares: Number(quantity), price: Number(fillPrice) } : undefined };
       } else if (data.demo) {
         // Solo/demo deployment - there is no server store AT ALL, so "sign in to save" would
         // point at accounts that do not exist. Save to the browser-local twins instead; the
@@ -438,7 +456,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
           let refused: string | undefined;
           const log = await addLocalTradeLog({ side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: msg.action.typedShares, price: msg.action.typedPrice, source: 'chat', onRefused: (reason) => { refused = reason; } });
           // null = no notional or no live quote - refusing beats logging a made-up fill.
-          outcome = log ? { actionStatus: 'done', undoId: log.id } : { actionStatus: 'failed', actionError: refused };
+          outcome = log ? { actionStatus: 'done', undoId: log.id, recorded: { shares: log.quantity_delta, price: log.fill_price } } : { actionStatus: 'failed', actionError: refused };
         }
       } else if (res.status === 401) {
         // Configured deploy, signed out: accounts DO exist here, so "sign in to save" is right.
@@ -663,7 +681,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                               <span className="text-[11.5px] font-semibold text-ink-title">
                                 {ACTION_LABEL[m.action.type]}: {m.action.symbol}
                                 {m.action.type === 'log_trade' && m.action.typedShares && m.action.typedPrice
-                                  ? ` - ${m.action.typedShares.toLocaleString()} shares at $${m.action.typedPrice.toLocaleString()}`
+                                  ? ` - ${figure(m.action.typedShares, 6)} shares at $${figure(m.action.typedPrice)}`
                                   : m.action.type === 'log_trade' && m.action.notional ? ` - $${m.action.notional.toLocaleString()}` : ''}
                               </span>
                             </div>
@@ -675,6 +693,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                                 <input type="number" min={0} step="0.01" placeholder="price" onChange={(e) => { const v = Number(e.target.value) || 0; setMessages((mm) => mm.map((x, j) => (j === i ? { ...x, price: v } : x))); }} className="min-h-[44px] w-20 rounded-cell border border-line-strong bg-panel px-1.5 py-2 font-mono text-[11px] text-ink-title outline-none" />
                               </div>
                             )}
+                            {m.action.type === 'log_trade' && <p className="mt-1 text-[10px] leading-snug text-ink-title">{willRecord(m.action)}</p>}
                             <p className="mt-1 text-[9px] leading-snug text-ink-dim">You confirm; Lyra never acts on its own. Reversible - you can undo it.</p>
                             <button type="button" onClick={() => runAction(i)} disabled={m.actionStatus === 'running'} className="mt-1.5 inline-flex items-center gap-1.5 rounded-cell border border-pending/40 bg-blue-tint px-2.5 py-1 text-[11px] font-semibold text-pending transition hover:bg-blue-deep/25 disabled:opacity-50">
                               {m.actionStatus === 'running' ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Confirm
@@ -692,6 +711,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                                     `${m.action.symbol} trade logged on this device. Holdings updated.`
                                   : `${m.action.symbol} trade logged. Cash and holdings updated.`
                                 : `${m.action.symbol} added to your ${m.action.type === 'add_watchlist' ? 'watchlist' : 'portfolio'}.`}
+                              {m.recorded ? ` Recorded ${figure(m.recorded.shares, 6)} shares at $${figure(m.recorded.price)}.` : ''}
                             </span>
                             {m.undoId && (
                               <button type="button" onClick={() => undoAction(i)} className="ml-auto inline-flex items-center gap-1 rounded border border-negative/25 bg-negative/10 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-negative-soft transition hover:bg-negative/15">

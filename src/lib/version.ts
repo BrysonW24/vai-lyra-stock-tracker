@@ -30,6 +30,8 @@ export const RELEASES: Release[] = [
       'A question about a trade now goes to the chat, and is no longer offered as a buy to log.',
       'A price with no amount, such as bought NVDA at $180, makes Lyra ask how much instead of logging $180.',
       'When you type a share count and a price, those are what gets recorded.',
+      'The trade card says what will be recorded, with today as the date, before you confirm, and what was recorded after.',
+      'Wishes, plans and denials, such as I almost bought, are no longer offered as trades.',
     ],
   },
   {

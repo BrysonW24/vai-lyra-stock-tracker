@@ -109,6 +109,67 @@ describe('trade intent parser', () => {
     expect(detectSellLogIntent('should I log a $500 sale of NVDA?')).toBe(false);
   });
 
+  it.each([
+    'I bought NVDA $1,800 each',
+    'I bought NVDA for $1,200 a share',
+    'I bought NVDA $180.50 each',
+    'I bought NVDA for $180.50 per share',
+  ])('never takes part of the per-share figure in "%s" as an amount, and asks how much', (text) => {
+    expect(parseTradeLogIntent(text)).toBeNull();
+    expect(detectPriceWithoutAmount(text)).toBe('NVDA');
+  });
+
+  it.each([
+    ['I bought NVDA $180', 180],
+    ['I bought NVDA $1,800 today', 1800],
+    ['I bought NVDA $5k.', 5000],
+    ['I bought NVDA $500, thanks', 500],
+  ])('still reads the amount in "%s"', (text, notional) => {
+    expect(parseTradeLogIntent(text)).toEqual({ side: 'buy', symbol: 'NVDA', notional });
+  });
+
+  it.each([
+    'So did I buy $500 of NVDA',
+    'Hey, did I buy $500 of NVDA',
+    'So if I bought $500 of NVDA',
+    'And if I had bought $500 of NVDA',
+    'I wonder if I bought $500 of NVDA',
+    'Tell me whether I bought $500 of NVDA',
+    'I should have bought $500 of NVDA',
+    'I wish I had bought $500 of NVDA',
+    'I almost bought $500 of NVDA',
+    'I never bought $500 of NVDA',
+    "I haven't bought $500 of NVDA",
+    'I haven’t bought $500 of NVDA',
+    'I bought $500 of NVDA？',
+    'I want to buy $500 of NVDA',
+    'did you record a $500 sale of NVDA',
+    "don't log a $500 buy of NVDA",
+    "don't log a $500 sale of NVDA",
+  ])('reads no trade in "%s"', (text) => {
+    expect(parseTradeLogIntent(text)).toBeNull();
+    expect(detectSellLogIntent(text)).toBe(false);
+    expect(detectPriceWithoutAmount(text)).toBeNull();
+  });
+
+  it('matches the log-a-sale form only as a whole sentence', () => {
+    expect(detectSellLogIntent('log a $500 sale of NVDA')).toBe(true);
+    expect(detectSellLogIntent('tell me how to log a $500 sale of NVDA')).toBe(false);
+  });
+
+  it('offers no ticker for a small word', () => {
+    for (const text of ['I bought at $180', 'bought for $500', 'I bought more for $500', 'I bought it for $500']) {
+      expect(parseTradeLogIntent(text)).toBeNull();
+    }
+  });
+
+  it('rounds a typed pair as the log stores it, and refuses one over the ceiling', () => {
+    expect(parseTradeLogIntent('I bought 1000 shares of ZIP at $0.12345')).toMatchObject({ shares: 1000, price: 0.1235, notional: 123.5 });
+    expect(parseTradeLogIntent('I bought 2000000000 shares of ZIP at $1')).toBeNull();
+    expect(parseTradeLogIntent('I bought 0 shares of ZIP at $1')).toBeNull();
+    expect(parseTradeLogIntent('I bought -5 shares of ZIP at $1')).toBeNull();
+  });
+
   it('ignores non-trade questions', () => {
     expect(parseTradeLogIntent('what do you think about SPCX this week?')).toBeNull();
   });

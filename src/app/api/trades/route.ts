@@ -1,4 +1,5 @@
 import { normaliseSymbol } from '@/lib/symbols';
+import { isTypedPair } from '@/lib/trading/trade-intent';
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '@/lib/supabase/server';
 import { lookupMarketQuote, lookupMarketQuoteUncached } from '@/lib/market/quote';
@@ -98,7 +99,7 @@ export async function POST(request: NextRequest) {
     if (body.side !== 'buy') return NextResponse.json({ ok: false, error: 'Only buy trade logging is enabled in this beta.' }, { status: 400 });
 
     const typed = body.shares !== undefined || body.price !== undefined ? { shares: Number(body.shares), price: Number(body.price) } : null;
-    if (typed && !(typed.shares > 0 && typed.shares <= 1_000_000_000 && typed.price > 0 && typed.price <= 100_000_000)) {
+    if (typed && !isTypedPair(typed.shares, typed.price)) {
       return NextResponse.json({ ok: false, error: 'Provide a positive share count and price.' }, { status: 400 });
     }
     const notional = typed ? round4(typed.shares * typed.price) : Number(String(body.notional).replace(/,/g, ''));
