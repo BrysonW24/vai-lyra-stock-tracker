@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.168.2] - 2026-12-07
+
+The Models page is readable in the light theme.
+
+### Changed
+
+- Text on the Models page now uses the app theme colours, so it can be read in light as well as dark.
+- The banner at the top now says the Emerging Winner engine is built and not switched on, in place of saying it scans the market.
+
 ## [0.168.1] - 2026-12-07
 
 No instructions to trade outside your own account.
@@ -3370,7 +3379,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.1...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.2...HEAD
+[0.168.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.1...v0.168.2
 [0.168.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.0...v0.168.1
 [0.168.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.11...v0.168.0
 [0.167.11]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.10...v0.167.11
