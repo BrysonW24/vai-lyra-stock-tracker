@@ -6,6 +6,7 @@
  * order of an update, never remove anything, and it expires). No model reads or writes either.
  * A preference decides what Lyra reports on, never what anyone should do about it.
  */
+import { normaliseAnswers, type Answers } from './floor';
 import choices from '../../../contracts/preferences/choices.json';
 import { DEFAULT_SCHEDULE, normaliseSchedule, type Schedule } from './schedule';
 
@@ -46,6 +47,8 @@ export interface PreferenceProfile {
   funFacts: 0 | 1 | 2;
   learning: boolean;
   noticed: Noticed[];
+  /** What they tapped themselves, dated: see floor.ts. */
+  answers: Answers;
 }
 
 export const EMPTY_PROFILE: PreferenceProfile = {
@@ -59,6 +62,7 @@ export const EMPTY_PROFILE: PreferenceProfile = {
   funFacts: 2,
   learning: true,
   noticed: [],
+  answers: {},
 };
 
 const SYMBOL_RE = /^[A-Z0-9][A-Z0-9.-]{0,11}$/;
@@ -98,6 +102,7 @@ export function normaliseProfile(raw: unknown, nowMs: number = Date.now()): Pref
     funFacts: input.funFacts === 0 || input.funFacts === 1 ? input.funFacts : 2,
     learning,
     noticed: noticed.slice(0, MAX_PROFILE_HOLDINGS),
+    answers: normaliseAnswers(input.answers),
   };
 }
 
