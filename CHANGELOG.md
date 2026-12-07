@@ -6,13 +6,101 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.159.8] - 2026-12-07
+## [0.161.9] - 2026-12-07
 
 Chat shows your money in your currency.
 
 ### Changed
 
 - Ask Lyra now reads your cash, trade sizes, monthly top-up and goal in your own currency, not in US dollars.
+
+## [0.160.9] - 2026-12-07
+
+Readable chart labels and a taller switch on phones.
+
+### Changed
+
+- The numbers on the example chart during setup are now readable on a phone.
+- On and off switches are a little taller.
+- The answer buttons during setup are bigger and easier to tap.
+
+## [0.160.8] - 2026-12-07
+
+Settings and trade log read as cards on a phone.
+
+### Changed
+
+- The ticker list in Settings and the trade log no longer need a sideways swipe on a phone.
+- The Undo button on a trade is large enough to tap.
+
+## [0.160.6] - 2026-12-07
+
+Lyra opens in light, with dark one tap away.
+
+### Changed
+
+- Light is now the default. If you chose dark in Settings, you keep dark.
+- In light, red and green figures, status labels and the price chart are readable instead of staying dark, and the chart changes with the theme while it is open.
+- Fixed: on the watchlist at desktop width, the signal score field ran past the edge of its panel.
+
+## [0.160.5] - 2026-12-07
+
+On a phone, your five daily screens are one tap away.
+
+### Changed
+
+- The bottom bar is now Home, Watchlist, Portfolio, Updates, Ask and Explore.
+- Ask Lyra moved into the bar, so nothing floats over what you are reading. Feedback is at the top of Explore.
+- The Solo notice is one line.
+- Desktop is unchanged.
+
+## [0.160.4] - 2026-12-07
+
+Adding a name or a holding is shorter on a phone.
+
+### Changed
+
+- On the watchlist, the add form comes first.
+- Adding a holding asks for ticker, quantity and price; fees, date and note are one tap away.
+- Desktop is unchanged.
+
+## [0.160.3] - 2026-12-07
+
+A plan for each holding.
+
+### Changed
+
+- On the portfolio page you can now note why you own each holding, your price level and a date to look again.
+- Without an account, or until account storage is switched on, plans are saved on that device only, and the page says so.
+
+## [0.160.2] - 2026-12-07
+
+Synced pages stop promising a nightly job.
+
+### Changed
+
+- The fundamentals, IPO, calendar and news screens now say what has synced, instead of promising a nightly sync that may not be switched on.
+
+## [0.160.1] - 2026-12-07
+
+Bigger reading text and buttons on phones, on every page.
+
+### Changed
+
+- Paragraphs read at 14px on a phone.
+- Buttons, filter chips and links are at least 28px tall, with the main ones larger.
+- The investigation graph is drawn wider on phones, so its labels can be read; swipe it sideways.
+- Desktop is unchanged.
+
+## [0.160.0] - 2026-12-07
+
+Wider world feed.
+
+### Changed
+
+- The world feed reads 71 more companies across AI, chips, power, robotics, cybersecurity and quantum, and several theme tags are corrected.
+- Everyday words such as 'on', 'be' and 'net' are no longer read as company tickers in chat.
+- Search suggestions use current symbols for Block and ABB, and no longer suggest Wish. The sector lists in setup offer current symbols only.
 
 ## [0.159.7] - 2026-12-07
 
@@ -2424,8 +2512,17 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.8...HEAD
-[0.159.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.7...v0.159.8
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.9...HEAD
+[0.161.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.9...v0.161.9
+[0.160.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.8...v0.160.9
+[0.160.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.6...v0.160.8
+[0.160.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.5...v0.160.6
+[0.160.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.4...v0.160.5
+[0.160.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.3...v0.160.4
+[0.160.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.2...v0.160.3
+[0.160.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.1...v0.160.2
+[0.160.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.0...v0.160.1
+[0.160.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.7...v0.160.0
 [0.159.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.6...v0.159.7
 [0.159.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.4...v0.159.6
 [0.159.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.3...v0.159.4
