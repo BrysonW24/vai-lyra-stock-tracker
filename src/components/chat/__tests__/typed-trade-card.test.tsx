@@ -4,6 +4,12 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChatWidget } from '@/components/chat/ChatWidget';
 
+// These cases are about what is posted, so they run as a deploy with accounts: Solo posts no trade.
+vi.mock('@/lib/supabase/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/supabase/client')>()),
+  isSupabaseConfigured: () => true,
+}));
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -24,7 +30,7 @@ async function toCard(action: Record<string, unknown>, logged: Record<string, un
   }));
 
   render(<ChatWidget open onClose={() => {}} />);
-  await screen.findByText('Include my book');
+  await screen.findByText(/Free answers are written by/);
   const box = screen.getByPlaceholderText(/Ask about your book/);
   fireEvent.change(box, { target: { value: 'log it' } });
   fireEvent.keyDown(box, { key: 'Enter' });

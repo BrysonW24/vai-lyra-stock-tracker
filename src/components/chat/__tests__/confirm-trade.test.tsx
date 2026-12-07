@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const hoisted = vi.hoisted(() => ({ account: false, saved: vi.fn(async () => ({ id: 'local-1' })) }));
+const hoisted = vi.hoisted(() => ({ account: false, saved: vi.fn(async () => ({ id: 'local-1', quantity_delta: 25, fill_price: 200 })) }));
 vi.mock('@/lib/supabase/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/supabase/client')>()),
   isSupabaseConfigured: () => hoisted.account,
