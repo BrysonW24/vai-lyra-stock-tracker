@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.162.2] - 2026-12-07
+
+Groundwork: your account summary for messages.
+
+### Changed
+
+- Lyra can now write a line about your own book for a message: whether a name is yours, whether it is past your stop or target, and how far your goal is. No money amounts, and no AI. Messages do not carry it yet.
+
 ## [0.162.1] - 2026-12-07
 
 A weekend move says which days it covers.
@@ -2563,7 +2571,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.1...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.2...HEAD
+[0.162.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.1...v0.162.2
 [0.162.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.0...v0.162.1
 [0.162.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.4...v0.162.0
 [0.161.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.3...v0.161.4
