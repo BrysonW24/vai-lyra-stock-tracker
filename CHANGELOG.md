@@ -14,6 +14,48 @@ Telegram /when says your own quiet hours.
 
 - It was answering 22:00 to 07:00 whatever you had set. It now reads your own quiet hours.
 
+## [0.161.4] - 2026-12-07
+
+The weekly message report is off until switched on.
+
+### Changed
+
+- The Friday report to the circle owners now sends only when it has been switched on.
+
+## [0.161.3] - 2026-12-07
+
+Your portfolio total comes first.
+
+### Changed
+
+- The portfolio page now opens on what your holdings are worth, with the change since you bought them directly under it.
+
+## [0.161.2] - 2026-12-07
+
+Emerging winners loads without a page error.
+
+### Changed
+
+- Fixed: the Emerging Winners page raised an error as it loaded, because the run time was written differently by the server and your browser. It now shows Sydney time.
+
+## [0.161.1] - 2026-12-07
+
+The track record says how old it is.
+
+### Changed
+
+- Each set of measured figures now shows the date of its newest signal and how many days ago that was.
+- The past-setups line in a signal's panel carries the same date.
+
+## [0.161.0] - 2026-12-07
+
+Your portfolio as a whole.
+
+### Changed
+
+- The portfolio page shows how your book is spread by name, theme and currency, in Australian dollars.
+- It also sets the same money, on the same dates, against the S&P 500 or ASX 200. Price only, so not a like-for-like return.
+
 ## [0.160.9] - 2026-12-07
 
 Readable chart labels and a taller switch on phones.
@@ -2512,8 +2554,13 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.10...HEAD
-[0.176.10]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.9...v0.176.10
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.4...HEAD
+[0.176.10]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.4...v0.176.10
+[0.161.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.3...v0.161.4
+[0.161.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.2...v0.161.3
+[0.161.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.1...v0.161.2
+[0.161.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.0...v0.161.1
+[0.161.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.9...v0.161.0
 [0.160.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.8...v0.160.9
 [0.160.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.6...v0.160.8
 [0.160.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.5...v0.160.6
