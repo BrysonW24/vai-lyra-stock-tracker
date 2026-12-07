@@ -5,6 +5,7 @@
  * is named by their own Telegram first name (from their circle record), never hard-coded here.
  */
 import { escapeHtml } from '@/lib/notifications/telegram-templates';
+import { PILOT_OPENING } from '@/lib/pilot';
 import { CAP_TIERS, type CapTier } from '@/lib/preferences/profile';
 import type { Tally } from '@/lib/preferences/requests';
 import { CIRCLE_TOPICS, type CircleMember, type CircleTopic } from './store';
@@ -13,7 +14,7 @@ export const NOT_ADVICE = 'Research, not financial advice.';
 
 /** Said wherever someone chooses what to follow, so a choice never reads as coverage Lyra does not have. */
 export const PILOT_LINE =
-  'Lyra is in pilot. It follows about 60 US tech names closely, plus news it can source. A size with nothing behind it sends nothing yet. Ask for more with /tickers.';
+  `${PILOT_OPENING} It follows about 60 US tech names closely, plus news it can source. A size with nothing behind it sends nothing yet. Ask for more with /tickers.`;
 
 /** When the scheduled reads arrive, in Sydney time all year (circle-reads.yml fires for both halves of daylight saving). */
 export const READ_TIMES = 'about 8:45am and 7:15pm Sydney';

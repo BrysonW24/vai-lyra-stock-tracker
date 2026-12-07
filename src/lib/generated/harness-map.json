@@ -426,7 +426,8 @@
         "src/lib/portfolio-frame.ts",
         "src/lib/person-data.ts",
         "src/lib/trade-journal.ts",
-        "src/lib/people/"
+        "src/lib/people/",
+        "src/lib/pilot.ts"
       ],
       "chains": [
         "data-integrity"
