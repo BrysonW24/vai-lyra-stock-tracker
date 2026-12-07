@@ -316,7 +316,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
   }
 
   // Server-side erase: deletes the signed-in user's account and every user-keyed row via
-  // DELETE /api/account (auth.admin.deleteUser -> on-delete cascade). Honest backing for the
+  // DELETE /api/account (lib/person-data: every store, then the account). Honest backing for the
   // privacy promise, distinct from the local-only wipe above.
   async function deleteServerAccount() {
     if (!window.confirm('Permanently delete your Lyra account and ALL server-side data (profile, settings, watchlist, paper-trade history)? This cannot be undone.')) return;
