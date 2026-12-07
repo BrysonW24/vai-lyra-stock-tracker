@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.151.0] - 2026-12-07
+
+Set up what you follow inside Telegram, and ask Lyra to cover more.
+
+### Changed
+
+- Joining the Telegram circle now asks what you follow and then which company sizes, from penny stocks to ultra large, all by tapping. /sizes changes it. Reads are not sorted by size yet.
+- Lyra says plainly that it is in pilot: about 60 US tech names followed closely, plus news it can source.
+- /tickers asks for names or sizes you want covered. The owners see how many people asked for each, never who.
+- /bug, /idea and /praise send a note to the owners marked as that.
+
 ## [0.150.0] - 2026-12-07
 
 A free evening briefing: news pages Lyra opens itself, written by an open model, your names first.
@@ -2037,7 +2048,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.150.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.151.0...HEAD
+[0.151.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.150.0...v0.151.0
 [0.150.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.146.0...v0.150.0
 [0.146.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.144.0...v0.146.0
 [0.144.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.143.0...v0.144.0

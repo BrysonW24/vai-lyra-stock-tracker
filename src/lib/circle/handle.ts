@@ -29,6 +29,8 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import type { DeliveryRecord } from '@/lib/notifications/types';
 import type { SendTelegramOptions, TelegramCallResult } from '@/lib/notifications/telegram';
 import { describeHoldings, getWorldSnapshot } from '@/lib/world/fetch';
+import { CAP_TIERS } from '@/lib/preferences/profile';
+import { MAX_SYMBOLS_PER_DAY, parseTickerRequest, REQUEST_LOGGED, tally, type StoredRequest } from '@/lib/preferences/requests';
 import type { WorldSnapshot } from '@/lib/world/compute';
 import { notableHtml, regionHtml, regionsFor, techPulseHtml } from '@/lib/world/text';
 import { circleStartFlow, parseCircleMessage, parseCircleTap, readIdFor, type CircleCommand } from './commands';
@@ -50,6 +52,10 @@ import {
   privacyText,
   rateKeyboard,
   READ_TIMES,
+  requestsText,
+  sizeKeyboard,
+  sizesLine,
+  SIZES_QUESTION,
   topicKeyboard,
   topicsLine,
   welcomeText,
@@ -287,6 +293,31 @@ async function join(message: InboundMessage, flow: 'invite' | 'owner', code: str
   }
 }
 
+// --- what to cover ----------------------------------------------------------------------------------
+
+/** /tickers: what they want covered, saved once per message and capped per day. Nothing here reaches a model. */
+async function askForCoverage(text: string, member: CircleMember, message: InboundMessage, io: CircleIo): Promise<string> {
+  const asked = parseTickerRequest(text);
+  if (!asked.symbols.length && !asked.tiers.length) return 'Send what you want after the command: /tickers PLTR ASTS, or /tickers more small caps';
+  // A redelivered update saves nothing twice, and gets the same answer.
+  if (!(await io.store.claimOnce(`update:${message.updateId}`, ONCE_TTL))) return REQUEST_LOGGED;
+  const at = nowOf(io).toISOString();
+  const earlier = await io.store.requestsFrom(member.chatId);
+  const today = new Set(earlier.filter((request) => sydneyDate(Date.parse(request.at)) === sydneyDate(Date.parse(at))).flatMap((request) => request.symbols));
+  const symbols = asked.symbols.filter((symbol) => !today.has(symbol)).slice(0, Math.max(0, MAX_SYMBOLS_PER_DAY - today.size));
+  if (!symbols.length && !asked.tiers.length) {
+    return today.size >= MAX_SYMBOLS_PER_DAY ? `That is ${MAX_SYMBOLS_PER_DAY} tickers today - send more tomorrow.` : 'Already logged today.';
+  }
+  const base = { readerRef: member.chatId, channel: 'telegram' as const, note: '', sourceId: String(message.updateId), at };
+  const requests: StoredRequest[] = [
+    ...(symbols.length ? [{ ...base, kind: 'ticker' as const, symbols, tier: null }] : []),
+    ...asked.tiers.map((tier) => ({ ...base, kind: 'coverage_tier' as const, symbols: [], tier })),
+  ];
+  await io.store.addRequests(member.chatId, requests);
+  const what = [...symbols, ...asked.tiers.map((tier) => CAP_TIERS.find((entry) => entry.id === tier)?.label ?? tier)].join(', ');
+  return `${what}: ${REQUEST_LOGGED}`;
+}
+
 // --- commands --------------------------------------------------------------------------------------
 
 /** The last week's reads, newest first: morning and evening for each Sydney date. */
@@ -319,6 +350,18 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
     case 'topics':
       await reply(`You follow: ${topicsLine(member.topics)}. Tap to change, then Done.`, { replyMarkup: topicKeyboard(member.topics) });
       return;
+    case 'sizes':
+      await reply(SIZES_QUESTION, { replyMarkup: sizeKeyboard(member.capTiers ?? []) });
+      return;
+    case 'tickers':
+      await reply(await askForCoverage(command.text, member, message, io));
+      return;
+    case 'requests': {
+      if (!owner) break;
+      const asked = await Promise.all((await store.memberIds()).map((id) => store.requestsFrom(id)));
+      await reply(requestsText(tally(asked.flat())));
+      return;
+    }
     case 'world':
     case 'read': {
       // Slow (the board, their prices): after the 200, once per update.
@@ -352,7 +395,7 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
         await reply('Write it after the command, like: /feedback the evening read is too long');
         return;
       }
-      await recordFeedback(io, { chatId: member.chatId, name: member.name, text: command.text.trim(), via: 'command', readId: null, at: nowOf(io).toISOString() });
+      await recordFeedback(io, { chatId: member.chatId, name: member.name, text: command.text.trim(), via: 'command', readId: null, at: nowOf(io).toISOString(), about: command.about });
       await reply(`Thanks - ${await passedTo(store)}.`);
       return;
     }
@@ -368,7 +411,7 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
       const lastOwner = owner && (await store.ownerIds()).every((id) => id === member.chatId);
       await store.removeMember(member.chatId);
       await reply(
-        `Done - you have left the circle and Lyra has forgotten you: your name, topics and names, our chat and your 👍/👎. Feedback notes you sent stay with the owners. The invite link brings you back any time.${lastOwner ? " You were the circle's only owner: notes members send now wait in /feedbacks until someone opens the owner link." : ''}`,
+        `Done - you have left the circle and Lyra has forgotten you: your name, topics, sizes and names, your requests, our chat and your 👍/👎. Feedback notes you sent stay with the owners. The invite link brings you back any time.${lastOwner ? " You were the circle's only owner: notes members send now wait in /feedbacks until someone opens the owner link." : ''}`,
       );
       await tellOwners(io, `${plainName(member.name, 'A member')}${owner ? ' (an owner)' : ''} left the circle.`, `circle:left:${member.chatId}:${message.updateId}`, member.chatId);
       return;
@@ -616,10 +659,27 @@ export async function handleCircleTap(tap: InboundTap, io: CircleIo): Promise<bo
       case 'topics_done':
         await io.answerTap(tap.id, 'Saved');
         if (ownChat) await io.editMarkup(tap.chatId, tap.messageId!, { inline_keyboard: [] });
+        await io.send(member.chatId, `Got it - ${topicsLine(member.topics)}.\n\n${SIZES_QUESTION}`, `circle:topics-done:${tap.id}`, {
+          replyMarkup: sizeKeyboard(member.capTiers ?? []),
+        });
+        return true;
+      case 'size': {
+        const tier = CAP_TIERS.find((entry) => entry.id === parsed.tier)?.id;
+        if (!tier) break;
+        const chosen = member.capTiers ?? [];
+        const capTiers = chosen.includes(tier) ? chosen.filter((id) => id !== tier) : [...chosen, tier];
+        await io.store.saveMember({ ...member, capTiers });
+        await io.answerTap(tap.id);
+        if (ownChat) await io.editMarkup(tap.chatId, tap.messageId!, sizeKeyboard(capTiers));
+        return true;
+      }
+      case 'sizes_done':
+        await io.answerTap(tap.id, 'Saved');
+        if (ownChat) await io.editMarkup(tap.chatId, tap.messageId!, { inline_keyboard: [] });
         await io.send(
           member.chatId,
-          `Got it - ${topicsLine(member.topics)}. ${member.holdings.length ? '' : 'Add what you hold with /hold NVDA CBA.AX so your names come first. '}Ask me anything, any time.`,
-          `circle:topics-done:${tap.id}`,
+          `Saved: ${sizesLine(member.capTiers ?? [])}. Reads are not sorted by size yet. ${member.holdings.length ? '' : 'Add what you hold with /hold NVDA CBA.AX so your names come first. '}Ask me anything, any time.`,
+          `circle:sizes-done:${tap.id}`,
         );
         return true;
       case 'rate':

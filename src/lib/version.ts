@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.151.0',
+    date: '2026-12-07',
+    title: 'Set up what you follow inside Telegram, and ask Lyra to cover more',
+    highlights: [
+      'Joining the Telegram circle now asks what you follow and then which company sizes, from penny stocks to ultra large, all by tapping. /sizes changes it. Reads are not sorted by size yet.',
+      'Lyra says plainly that it is in pilot: about 60 US tech names followed closely, plus news it can source.',
+      '/tickers asks for names or sizes you want covered. The owners see how many people asked for each, never who.',
+      '/bug, /idea and /praise send a note to the owners marked as that.',
+    ],
+  },
+  {
     version: '0.150.0',
     date: '2026-12-07',
     title: 'A free evening briefing: news pages Lyra opens itself, written by an open model, your names first',
