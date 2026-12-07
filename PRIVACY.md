@@ -20,6 +20,10 @@ page at `/privacy`.
 - **Data you enter:** your portfolio holdings and watchlist items.
 - **Delivery destination, only if you set up alerts:** a Telegram chat ID or WhatsApp
   number. This is where alerts are sent and is visible only to you.
+- **Lyra's invite-only Telegram circle, if someone invites you:** your Telegram first name,
+  the topics and company sizes you follow, the tickers you add, what you ask Lyra to cover
+  with /tickers, your feedback notes and your thumbs on reads. It is kept in Lyra's
+  server-side store, not the database. /leave deletes it, except feedback notes you sent.
 - **Anonymous, aggregate usage analytics** (via Vercel Web Analytics): page views and
   interaction counts. No cookies, and no profiling of individuals.
 - **Community board participation, if you use it:** ideas you post are public by design
