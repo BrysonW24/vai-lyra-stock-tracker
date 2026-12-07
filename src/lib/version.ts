@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.165.9',
+    date: '2026-12-07',
+    title: 'Groundwork for a record of what Lyra sent you and why',
+    highlights: [
+      'Lyra can now keep, for your account only, when each message went, on which channel and why. It never keeps the wording there.',
+      'The record starts once its database tables are added. Sending is unchanged either way.',
+    ],
+  },
+  {
     version: '0.165.8',
     date: '2026-12-07',
     title: 'Choose your alert mode where you set up messages',

@@ -276,7 +276,10 @@
         "src/lib/feedback/",
         "scripts/telegram-webhook.mjs",
         ".github/workflows/content-review.yml",
-        "supabase/migrations/060_content_feedback.sql"
+        "supabase/migrations/060_content_feedback.sql",
+        "workers/stock_scanner/message_log.py",
+        "supabase/migrations/081_message_log.sql",
+        "supabase/migrations/082_message_events.sql"
       ],
       "chains": [
         "ai-quality",
