@@ -180,7 +180,7 @@ export function StrategyPicker({ value, onChange, onNext }: StrategyPickerProps)
                       onClick={() => handleProfileChange(q.key, o.value)}
                       aria-pressed={sel}
                       style={sel ? gradientSelectedStyle(t) : undefined}
-                      className={`rounded-cell border px-2.5 py-1 text-[12px] leading-tight transition ${
+                      className={`rounded-cell border px-2.5 py-1 text-[12px] leading-tight transition max-sm:min-h-[44px] ${
                         sel
                           ? ''
                           : 'border-line-strong bg-panel text-ink-2 hover:border-line-hair hover:text-ink'

@@ -10,7 +10,21 @@ export const dynamic = 'force-dynamic';
  * them to their own row. `unavailable` means there is nowhere to keep it yet (demo mode, or the
  * migration is not applied) - a caller carries on without it and never reports that as their failure.
  */
-const Change = z.object({ capTiers: z.array(z.string().max(16)).max(12) });
+const Change = z
+  .object({
+    capTiers: z.array(z.string().max(16)).max(12).optional(),
+    schedule: z
+      .object({
+        morning: z.string().max(5).nullable(),
+        evening: z.string().max(5).nullable(),
+        days: z.array(z.number().int().min(0).max(6)).max(7),
+        timezone: z.string().max(64),
+        quietStart: z.string().max(5),
+        quietEnd: z.string().max(5),
+      })
+      .optional(),
+  })
+  .refine((change) => change.capTiers !== undefined || change.schedule !== undefined);
 
 const unavailable = () => NextResponse.json({ ok: false, unavailable: true });
 /** Postgres and PostgREST's two ways of saying the table is not there. */
@@ -29,7 +43,8 @@ export async function GET() {
   if (!userId) return NextResponse.json({ ok: false }, { status: 401 });
   const { data, error } = await supabase.from('preference_profiles').select('profile').eq('user_id', userId).maybeSingle();
   if (error) return missingTable(error.code) ? unavailable() : NextResponse.json({ ok: false }, { status: 500 });
-  return NextResponse.json({ ok: true, profile: data ? normaliseProfile(data.profile) : EMPTY_PROFILE });
+  // `stored` tells a screen whether this is the person's own row or only the starting values.
+  return NextResponse.json({ ok: true, stored: Boolean(data), profile: data ? normaliseProfile(data.profile) : EMPTY_PROFILE });
 }
 
 export async function PUT(request: NextRequest) {

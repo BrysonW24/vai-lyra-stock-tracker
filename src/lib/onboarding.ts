@@ -240,15 +240,15 @@ export const MARKET_CATEGORIES: Record<MarketCategory, { label: string; tickers:
   },
   ecommerce: {
     label: 'E-commerce',
-    tickers: ['AMZN', 'SHOP', 'EBAY', 'MELI', 'WISH', 'SE'],
+    tickers: ['AMZN', 'SHOP', 'EBAY', 'MELI', 'SE'],
   },
   fintech: {
     label: 'Fintech technology',
-    tickers: ['PYPL', 'SQ', 'SOFI', 'COIN', 'UPST', 'BILL'],
+    tickers: ['PYPL', 'XYZ', 'SOFI', 'COIN', 'UPST', 'BILL'],
   },
   robotics_automation: {
     label: 'Robotics & automation',
-    tickers: ['TSLA', 'MRCY', 'AXP', 'NUWE', 'ISRG', 'ABB'],
+    tickers: ['TSLA', 'MRCY', 'ISRG'],
   },
 };
 

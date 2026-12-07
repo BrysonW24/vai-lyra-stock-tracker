@@ -86,8 +86,8 @@ export function InvestigationGraph({ findings }: { findings?: Finding[] }) {
       <div className="terminal-panel overflow-x-auto rounded-panel p-2">
         <svg
           viewBox={`0 0 ${graph.width} ${graph.height}`}
-          className="mx-auto block h-auto w-full"
-          style={{ minWidth: 540, maxWidth: 720 }}
+          // Phones get a wider drawing inside the scroll box, so the labels stay readable.
+          className="mx-auto block h-auto w-full min-w-[1020px] max-w-[1020px] sm:min-w-[540px] sm:max-w-[720px]"
           role="img"
           aria-label="Investigation relationship graph"
         >
