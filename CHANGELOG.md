@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.169.1] - 2026-12-07
+
+The news wire says when part of it could not be read.
+
+### Changed
+
+- When the signal changes, the news or the calendar cannot be read and other rows are showing, the wire now says which part is missing and that the list may be incomplete.
+
 ## [0.169.0] - 2026-12-07
 
 Main buttons are easier to read in the dark theme.
@@ -3484,7 +3492,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.1...HEAD
+[0.169.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.0...v0.169.1
 [0.169.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.15...v0.169.0
 [0.168.15]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.14...v0.168.15
 [0.168.14]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.13...v0.168.14

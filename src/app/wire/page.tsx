@@ -2,7 +2,7 @@ import { AppShell } from '@/components/AppShell';
 import { LiveWire } from '@/components/LiveWire';
 import { DataUnavailable } from '@/components/DataUnavailable';
 import { getDashboardData } from '@/lib/data';
-import { buildLiveWire } from '@/lib/feed';
+import { buildLiveWire, type FeedKind } from '@/lib/feed';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 
@@ -35,13 +35,17 @@ export default async function WirePage() {
   const hasLiveSignalChanges = data.generatedFrom === 'supabase' && data.signalChanges.length > 0;
 
   // A read that failed leaves the same empty list as a quiet day; the wire has to be told which.
-  const readFailed = Boolean(data.unavailable || intel.source === 'unavailable' || calendar.unavailable);
+  const unread: FeedKind[] = [
+    ...(data.unavailable ? (['signal'] as const) : []),
+    ...(intel.source === 'unavailable' ? (['news'] as const) : []),
+    ...(calendar.unavailable ? (['event'] as const) : []),
+  ];
 
   return (
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
         {intel.source === 'unavailable' && <DataUnavailable what="the news" />}
-        <LiveWire items={items} intelligenceIsSample={intel.source === 'sample'} hasLiveSignalChanges={hasLiveSignalChanges} solo={data.mode === 'solo'} readFailed={readFailed} />
+        <LiveWire items={items} intelligenceIsSample={intel.source === 'sample'} hasLiveSignalChanges={hasLiveSignalChanges} solo={data.mode === 'solo'} unread={unread} />
       </div>
     </AppShell>
   );
