@@ -23,6 +23,12 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.168.3',
+    date: '2026-12-07',
+    title: 'The account menu keeps your snooze too',
+    highlights: ['Picking an alert mode in the account menu no longer ends a snooze. The menu says when it ends. A snooze ended on another device stops showing here.'],
+  },
+  {
     version: '0.168.2',
     date: '2026-12-07',
     title: 'The Models page is readable in the light theme',
