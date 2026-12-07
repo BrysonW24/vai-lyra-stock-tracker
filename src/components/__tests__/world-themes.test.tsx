@@ -39,6 +39,12 @@ describe('world board by theme', () => {
     expect(container.innerHTML).not.toMatch(/text-\[(?:\d|1[01])(?:\.\d)?px\]/);
   });
 
+  it('never clips a long name or its fund tag on a narrow screen', () => {
+    const { container } = render(<WorldThemes snapshot={snapshot(WORLD_INSTRUMENTS)} />);
+    expect(container.querySelectorAll('li').length).toBeGreaterThan(0);
+    expect(container.querySelector('li .truncate, li .whitespace-nowrap, li [class*="line-clamp"]')).toBeNull();
+  });
+
   it('lists each theme with its names, their day and move', () => {
     const { container } = render(<WorldThemes snapshot={snapshot(WORLD_INSTRUMENTS)} />);
     expect(screen.getByText('Robotics')).toBeTruthy();

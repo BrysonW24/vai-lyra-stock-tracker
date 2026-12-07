@@ -23,6 +23,12 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.168.10',
+    date: '2026-12-07',
+    title: 'Long theme names show in full',
+    highlights: ['On a phone, a long name in By theme now wraps onto a second line, so the name and its fund tag can be read.'],
+  },
+  {
     version: '0.168.9',
     date: '2026-12-07',
     title: 'By theme says what Solo can show',

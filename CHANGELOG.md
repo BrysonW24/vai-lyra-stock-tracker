@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.168.10] - 2026-12-07
+
+Long theme names show in full.
+
+### Changed
+
+- On a phone, a long name in By theme now wraps onto a second line, so the name and its fund tag can be read.
+
 ## [0.168.9] - 2026-12-07
 
 By theme says what Solo can show.
@@ -3436,7 +3444,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.9...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.10...HEAD
+[0.168.10]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.9...v0.168.10
 [0.168.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.8...v0.168.9
 [0.168.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.7...v0.168.8
 [0.168.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.6...v0.168.7
