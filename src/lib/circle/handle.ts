@@ -33,7 +33,7 @@ import { CAP_TIERS } from '@/lib/preferences/profile';
 import { MAX_SYMBOLS_PER_DAY, parseTickerRequest, REQUEST_LOGGED, tally, type StoredRequest, type TickerRequest } from '@/lib/preferences/requests';
 import type { WorldSnapshot } from '@/lib/world/compute';
 import { notableHtml, regionHtml, regionsFor, techPulseHtml } from '@/lib/world/text';
-import { circleStartFlow, parseCircleMessage, parseCircleTap, readIdFor, type CircleCommand, namesFromText } from './commands';
+import { circleStartFlow, parseCircleMessage, parseCircleTap, readIdFor, type CircleCommand, readNamesReply } from './commands';
 import { converse, liveConverseDeps, type ConverseDeps } from './converse';
 import { personalise, sydneyDate, yourNamesHtml, type ComposedRead } from './reads';
 import { CircleStore, CircleStoreUnavailable, isCircleTopic, MAX_HOLDINGS, type CircleMember, type FeedbackNote } from './store';
@@ -63,7 +63,7 @@ import {
   whyKeyboard,
   whyThisText,
   WHY_REASONS,
-  namesQuestion,
+  namesQuestion, unknownNames,
   skipNamesKeyboard,
   READS_QUESTION,
   READS_KEYBOARD,
@@ -674,10 +674,17 @@ export async function handleCircleMessage(message: InboundMessage, io: CircleIo)
     // Free text sent with Reply on a briefing's or an alert's feedback buttons is that flow's note.
     if (message.replyTo?.kind === 'feedback') return NOT_OURS;
     // The answer to "which names do you hold?", read by code only: nothing here reaches a model.
-    const typed = awaitingNames(member, io) && !message.replyTo ? namesFromText(command.text) : null;
-    if (typed) {
+    const names = awaitingNames(member, io) && !message.replyTo ? readNamesReply(command.text) : null;
+    if (names) {
       if (await io.store.claimOnce(`update:${message.updateId}`, ONCE_TTL)) {
-        await askReads({ ...member, holdings: typed, muted: (member.muted ?? []).filter((symbol) => !typed.includes(symbol)) }, `circle:setup-reads:${message.updateId}`, io);
+        const key = `circle:setup-reads:${message.updateId}`;
+        if (names.kind === 'names') {
+          await askReads({ ...member, holdings: names.symbols, muted: (member.muted ?? []).filter((symbol) => !names.symbols.includes(symbol)) }, key, io);
+        } else if (names.kind === 'skip') {
+          await askReads(member, key, io);
+        } else {
+          await io.send(member.chatId, unknownNames(names.words), `circle:setup-unknown:${message.updateId}`, { replyMarkup: skipNamesKeyboard(member.holdings) });
+        }
       }
       return HANDLED;
     }

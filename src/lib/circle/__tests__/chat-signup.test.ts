@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SendTelegramOptions } from '@/lib/notifications/telegram';
 import type { DeliveryRecord } from '@/lib/notifications/types';
-import { namesFromText } from '../commands';
+import { readNamesReply } from '../commands';
 import { handleCircleMessage, handleCircleTap, type CircleIo } from '../handle';
 import { CircleStore } from '../store';
 import { fakeRedis } from './fake-redis';
@@ -137,8 +137,32 @@ describe('sign-up inside the chat', () => {
     expect(h.taps[h.taps.length - 1]).toContain('Sign-up is done');
   });
 
-  it('reads only a bare ticker list as names', () => {
-    expect(namesFromText('$nvda cba.ax')).toEqual(['NVDA', 'CBA.AX']);
-    for (const sentence of ['thanks', 'yes', 'i hold nvda', 'how is nvda', 'NVDA?', 'brilliant', 'ok']) expect(namesFromText(sentence)).toBeNull();
+  it('saves only a ticker Lyra can be sure of', () => {
+    expect(readNamesReply('$nvda cba.ax')).toEqual({ kind: 'names', symbols: ['NVDA', 'CBA.AX'] });
+    expect(readNamesReply('100 NVDA and 20 shares WXYZ')).toEqual({ kind: 'names', symbols: ['NVDA', 'WXYZ'] });
+    expect(readNamesReply('nvda, 005930.KS')).toEqual({ kind: 'names', symbols: ['NVDA', '005930.KS'] });
+    for (const word of ['later', 'maybe', 'cheers', 'Cheers!', 'not now', 'thanks', 'idk', 'sounds good']) expect(readNamesReply(word)).toEqual({ kind: 'skip' });
+    expect(readNamesReply('brilliant')).toEqual({ kind: 'unknown', words: ['brilliant'] });
+    expect(readNamesReply('nvda wxyz')).toEqual({ kind: 'unknown', words: ['wxyz'] });
+    expect(readNamesReply('i hold nvda')).toEqual({ kind: 'names', symbols: ['NVDA'] });
+    for (const question of ['how is nvda', 'NVDA?', 'tell me about chips']) expect(readNamesReply(question)).toBeNull();
+  });
+
+  it.each(['later', 'maybe', 'cheers'])('moves on from "%s" without saving it', async (word) => {
+    const h = harness();
+    await h.toNames();
+    await h.say(word);
+    expect((await h.me()).holdings).toEqual([]);
+    expect(h.last()).toContain('Which reads do you want?');
+  });
+
+  it('asks back about a word it does not know, saving nothing, and still takes the names', async () => {
+    const h = harness();
+    await h.toNames();
+    await h.say('brilliant');
+    expect((await h.me()).holdings).toEqual([]);
+    expect(h.last()).toContain('I did not recognise brilliant, so nothing is saved.');
+    await h.say('NVDA');
+    expect((await h.me()).holdings).toEqual(['NVDA']);
   });
 });

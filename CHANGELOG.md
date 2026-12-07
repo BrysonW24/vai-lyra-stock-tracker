@@ -15,6 +15,15 @@ Quiet hours and message buttons, tidied.
 - With nothing saved, alerts the scanner sends itself now wait out 10pm to 7am Sydney, like the rest.
 - Changing your rating brings the Open in Lyra button back with the others.
 
+## [0.176.13] - 2026-12-07
+
+Sign-up no longer saves everyday words as holdings.
+
+### Changed
+
+- Replying later, maybe or cheers when asked for your names moves on and saves nothing.
+- A word Lyra does not recognise is asked about, never saved as a ticker.
+
 ## [0.176.12] - 2026-12-07
 
 Quiet hours are read the way you set them.
@@ -2828,9 +2837,28 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.14...HEAD
-[0.176.14]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.12...v0.176.14
-[0.176.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.8...v0.176.9
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.13...HEAD
+[0.176.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.9...v0.176.13
+[0.164.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.8...v0.164.9
+[0.164.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.7...v0.164.8
+[0.164.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.6...v0.164.7
+[0.164.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.5...v0.164.6
+[0.164.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.4...v0.164.5
+[0.164.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.3...v0.164.4
+[0.164.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.2...v0.164.3
+[0.164.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.1...v0.164.2
+[0.164.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.0...v0.164.1
+[0.164.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.9...v0.164.0
+[0.163.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.8...v0.163.9
+[0.163.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.7...v0.163.8
+[0.163.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.6...v0.163.7
+[0.163.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.5...v0.163.6
+[0.163.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.4...v0.163.5
+[0.163.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.3...v0.163.4
+[0.163.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.2...v0.163.3
+[0.163.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.1...v0.163.2
+[0.163.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.0...v0.163.1
+[0.163.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.8...v0.163.0
 [0.162.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.7...v0.162.8
 [0.162.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.6...v0.162.7
 [0.162.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.5...v0.162.6

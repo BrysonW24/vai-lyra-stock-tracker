@@ -32,6 +32,15 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.176.13',
+    date: '2026-12-07',
+    title: 'Sign-up no longer saves everyday words as holdings',
+    highlights: [
+      'Replying later, maybe or cheers when asked for your names moves on and saves nothing.',
+      'A word Lyra does not recognise is asked about, never saved as a ticker.',
+    ],
+  },
+  {
     version: '0.176.12',
     date: '2026-12-07',
     title: 'Quiet hours are read the way you set them',
