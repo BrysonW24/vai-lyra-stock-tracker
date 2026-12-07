@@ -65,7 +65,7 @@ both a static source guard and a live database proof.
 ## Gaps, risks, what is missing
 Reusing the gap-to-95 audit V15 findings (all verified on disk here), plus the V8 fence residuals:
 
-- **5 of 8 quality gates have no red/green self-test** (V15 #1, coverage, M, +2). Only version-bump,
+- **Closed 2026-12-07** (`scripts/lib/__tests__/gates-go-red.test.mjs`). As audited: **5 of 8 quality gates have no red/green self-test** (V15 #1, coverage, M, +2). Only version-bump,
   migrations and schema-drift are pinned via `gate-logic.mjs`; `onboarding-parity`,
   `onboarding-contract`, `skill-chains`, `ledgers` and `data-economics` have no colocated self-test
   (confirmed: no `check-*.test.mjs` for them). Each runs in CI and could silently regress to always-pass.

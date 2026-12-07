@@ -201,6 +201,8 @@ export interface DashboardData {
   signals: SignalRow[];
   alerts: AlertRow[];
   tickers: TickerSetting[];
+  /** Live mode: symbols Lyra has switched off. They are in no list above. */
+  retiredSymbols?: string[];
   portfolio: PortfolioHolding[];
   watchlist: WatchlistRow[];
   signalChanges: SignalChange[];

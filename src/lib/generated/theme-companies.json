@@ -1006,29 +1006,6 @@
     ]
   },
   {
-    "symbol": "CYBR",
-    "name": "CyberArk Software",
-    "theme": "cybersecurity",
-    "nodes": [
-      "cyber-identity"
-    ],
-    "sizeBucket": "large",
-    "exposure": "direct",
-    "whyItMatters": "Category leader in privileged access management, now extending identity security to machine identities and AI agents. Agentic AI multiplies the number of credentials that need governing.",
-    "evidence": 85,
-    "evidenceSummary": "Disclosed subscription ARR growth and the Venafi machine-identity acquisition broadening the platform.",
-    "financialQuality": 70,
-    "liquidity": 72,
-    "crowding": 56,
-    "hypeRisk": 35,
-    "dilutionRisk": 12,
-    "risks": [
-      "Integration risk from recent acquisitions",
-      "Competition from Microsoft and Okta adjacencies",
-      "Subscription transition still maturing into margins"
-    ]
-  },
-  {
     "symbol": "IONQ",
     "name": "IonQ",
     "theme": "quantum-computing",

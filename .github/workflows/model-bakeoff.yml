@@ -15,6 +15,11 @@ name: Model bake-off
 #     CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_AI_TOKEN in the repository's secrets; a target with no
 #     key reports `no_key` and the others still run.
 #
+# Each job then scores the same model on the APP's AI features (chat, brief, explanations, the
+# agents, extraction) with lyra-evals/run.mjs: the app's own prompts and guards over the cases in
+# lyra-evals/sets/. The scorecards are uploaded beside the bake-off results. Paid models are never
+# run here (lyra-evals/founder-live-evals.sh is the founder's own script).
+#
 # MANUAL ONLY. It is a measurement, not a schedule: run it when choosing or re-checking models.
 # Every model file and the llama.cpp build are pinned by revision and sha256. The fixtures are
 # public market data and invented articles (no holdings, no users), so the results file with the
@@ -42,6 +47,11 @@ on:
           - read,item
           - read
           - item
+
+      features:
+        description: Also score each model on the app's AI features (lyra-evals)
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -128,12 +138,29 @@ jobs:
           BAKEOFF_TASKS: ${{ inputs.tasks }}
         run: python -m workers.stock_scanner.model_bakeoff
 
+      - uses: actions/setup-node@v7
+        if: ${{ !cancelled() && inputs.features }}
+        with:
+          node-version: '24'
+
+      - name: Score the app's features
+        if: ${{ !cancelled() && inputs.features }}
+        env:
+          MODEL_NAME: ${{ matrix.model.name }}
+          REPEATS: ${{ inputs.repeats }}
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node lyra-evals/run.mjs --label "$MODEL_NAME-$RUNNER_ARCH" --model "$MODEL_NAME" \
+            --endpoint "$LOCAL_MODEL_URL" --repeats "$REPEATS"
+
       - name: Upload the results
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: bakeoff-${{ matrix.model.name }}-${{ runner.arch }}
-          path: bakeoff-*.json
+          path: |
+            bakeoff-*.json
+            lyra-evals/results/
           if-no-files-found: warn
           retention-days: 30
 
@@ -163,11 +190,40 @@ jobs:
           BAKEOFF_TASKS: ${{ inputs.tasks }}
         run: python -m workers.stock_scanner.model_bakeoff
 
+      - uses: actions/setup-node@v7
+        if: ${{ !cancelled() && inputs.features }}
+        with:
+          node-version: '24'
+
+      # One scorecard per hosted candidate named in src/lib/ai/model-pool.json. A provider with no
+      # key is skipped. The pause keeps a free tier under its per-minute limit.
+      - name: Score the app's features
+        if: ${{ !cancelled() && inputs.features }}
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
+          REPEATS: ${{ inputs.repeats }}
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          failed=0
+          for target in $(jq -r '.candidates[]' src/lib/ai/model-pool.json); do
+            case "$target" in
+              groq:*) [ -n "$GROQ_API_KEY" ] || { echo "$target: no_key"; continue; } ;;
+              cloudflare:*) [ -n "$CLOUDFLARE_AI_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "$target: no_key"; continue; } ;;
+            esac
+            node lyra-evals/run.mjs --label "$(printf '%s' "$target" | tr -c 'A-Za-z0-9.-' '-')" \
+              --target "$target" --repeats "$REPEATS" --pause 20 || failed=1
+          done
+          exit "$failed"
+
       - name: Upload the results
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: bakeoff-hosted
-          path: bakeoff-*.json
+          path: |
+            bakeoff-*.json
+            lyra-evals/results/
           if-no-files-found: warn
           retention-days: 30

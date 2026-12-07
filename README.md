@@ -430,6 +430,26 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.164.0  2026-12-07  Lyra counts what it sends, and its messaging exam covers every kind of message
+0.156.0  2026-12-07  A command menu in Telegram, and the same buttons under every circle read
+0.153.1  2026-12-07  Robotics, quantum, AI, cybersecurity and chips, worldwide
+0.153.0  2026-12-07  More of Europe and Asia on the world board
+0.152.0  2026-12-07  Tick the company sizes you care about when you set up
+0.151.0  2026-12-07  Set up what you follow inside Telegram, and ask Lyra to cover more
+0.150.0  2026-12-07  A free evening briefing: news pages Lyra opens itself, written by an open model, your names first
+0.149.13  2026-12-07  Plan sizes in your currency, no advice to rebalance, no prices for retired tickers
+0.149.9  2026-12-07  Retired companies show no price, and Solo says when prices were read
+0.149.8  2026-12-07  The track record measures every setup, not just the oldest thousand
+0.149.7  2026-12-07  Answering one setup question no longer overwrites the rest of your setup
+0.149.6  2026-12-07  No alert offers without an account, old records say how old they are, and two phone pages fit
+0.149.4  2026-12-07  The free AI pool says when it runs out
+0.149.3  2026-12-07  Money totals that add up, live prices for every name you hold without an account, and no demo listings
+0.149.2  2026-12-07  Ask Lyra what it alerted you to, and see real AI usage
+0.149.1  2026-12-07  Every AI feature now has a test of its answers, and open models can be scored against it
+0.149.0  2026-12-07  One door for every AI call: each one versioned, checked before you see it and recorded
+0.148.1  2026-12-07  A backend you can rely on: a scan that sees nothing says so, your alerts only ever go to you, and the rate-decision dates run into 2028
+0.148.0  2026-12-07  Honest states: no sample data passed off as yours, saves that say when they failed, and prices for names outside the scan
+0.146.0  2026-12-07  Easier to read on every screen, and the calculators now show the right answer
 0.144.0  2026-11-19  Lyra on Telegram for a few invited friends: ask anything privately, a world read twice a day, feedback straight to the owners
 0.143.0  2026-11-18  Australia's economy, read as a whole: what growth, living standards, jobs and inflation mean together
 0.142.0  2026-11-18  Free market updates with no account and no paid key, and Fusion Energy joins the themes
@@ -603,7 +623,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(172 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(192 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

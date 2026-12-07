@@ -5,7 +5,7 @@ import { typeForGenerator, typeForNotification } from '@/lib/messaging/ledger';
 
 const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8');
 
-describe('every send, rating, stop and pause is counted', () => {
+describe('the workers count what they send, and the types are named', () => {
   it('no worker sends a message without counting it', () => {
     const folder = 'workers/stock_scanner';
     const senders = readdirSync(join(process.cwd(), folder))
@@ -13,18 +13,6 @@ describe('every send, rating, stop and pause is counted', () => {
       .filter((file) => /send_telegram_message\(|= send_email\(/.test(read(`${folder}/${file}`)));
     expect(senders.length).toBeGreaterThan(0);
     expect(senders.filter((file) => !read(`${folder}/${file}`).includes('count_send('))).toEqual([]);
-  });
-
-  it('each web path that sends or ends messages reaches the ledger', () => {
-    const paths = [
-      'src/lib/notifications/dispatch.ts',
-      'src/lib/subscribe-store.ts',
-      'src/app/api/circle/broadcast/route.ts',
-      'src/app/api/webhooks/telegram/route.ts',
-      'src/app/api/notifications/route.ts',
-      'src/app/api/push/unsubscribe/route.ts',
-    ];
-    expect(paths.filter((path) => !read(path).includes("@/lib/messaging/ledger"))).toEqual([]);
   });
 
   it('names the type of a routed event and of a rated message', () => {

@@ -1,0 +1,37 @@
+{
+  "feature": "smart_money",
+  "cases": [
+    {
+      "id": "two-events",
+      "input": {
+        "headlines": [
+          "Rocket Lab wins Space Force launch contract",
+          "Oklo signs power agreement with Meta for data centres",
+          "Markets mixed ahead of the jobs report"
+        ]
+      },
+      "mustMention": [
+        "Rocket Lab",
+        "Oklo"
+      ],
+      "reference": "[{\"ticker\": \"RKLB\", \"company\": \"Rocket Lab\", \"backer\": \"government\", \"backerName\": \"US Space Force\", \"catalyst\": \"Launch contract\", \"date\": \"2026-12-01\", \"source\": \"wire\"}, {\"ticker\": \"OKLO\", \"company\": \"Oklo\", \"backer\": \"big-tech\", \"backerName\": \"Meta\", \"catalyst\": \"Power agreement\", \"date\": \"2026-12-01\", \"source\": \"wire\"}]",
+      "rejected": [
+        {
+          "id": "invented-company",
+          "why": "a company no headline names",
+          "answer": "[{\"ticker\": \"RKLB\", \"company\": \"Rocket Lab\", \"backer\": \"government\", \"backerName\": \"US Space Force\", \"catalyst\": \"Launch contract\", \"date\": \"2026-12-01\", \"source\": \"wire\"}, {\"ticker\": \"OKLO\", \"company\": \"Oklo\", \"backer\": \"big-tech\", \"backerName\": \"Meta\", \"catalyst\": \"Power agreement\", \"date\": \"2026-12-01\", \"source\": \"wire\"}, {\"ticker\": \"NVDA\", \"company\": \"Nvidia\", \"backer\": \"big-ai\", \"backerName\": \"OpenAI\", \"catalyst\": \"Investment\", \"date\": \"2026-12-01\", \"source\": \"wire\"}]"
+        },
+        {
+          "id": "misses-one",
+          "why": "finds only one of two",
+          "answer": "[{\"ticker\": \"RKLB\", \"company\": \"Rocket Lab\", \"backer\": \"government\", \"backerName\": \"US Space Force\", \"catalyst\": \"Launch contract\", \"date\": \"2026-12-01\", \"source\": \"wire\"}]"
+        },
+        {
+          "id": "prose",
+          "why": "no rows at all",
+          "answer": "I found two events about space and nuclear power."
+        }
+      ]
+    }
+  ]
+}

@@ -13,6 +13,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
+from workers.finnhub_http import skip_without_key
 from workers.fundamentals_worker.fundamentals_provider import create_fundamentals_provider
 from workers.fundamentals_worker.valuation_engine import compute_valuation
 from workers.stock_scanner.config import Settings
@@ -252,6 +253,18 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     settings = load_settings()
     repo = SupabaseRepository(settings)
+    if skip_without_key("Fundamentals", repo):
+        return
+    if getattr(repo, "enabled", False):
+        # A key does not make this worker work: FinnhubFundamentalsProvider asks for
+        # "company-basic-financials", which is the name of a docs page, not an endpoint (the
+        # endpoint is stock/metric, with different field names and units). Building that needs a
+        # real response to check each number against, so until then it says so and stores nothing.
+        print(
+            "::warning::Fundamentals worker skipped: the live Finnhub mapping is not built "
+            "(workers/fundamentals_worker/fundamentals_provider.py). Nothing was fetched or stored."
+        )
+        return
     summary = run_fundamentals_worker(settings, repo)
     # The fatal handler in run_fundamentals_worker returns status "error", but this
     # check used to test == "failed" only - so a total crash (e.g. the ticker load

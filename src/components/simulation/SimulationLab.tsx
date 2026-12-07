@@ -11,6 +11,7 @@ import {
 } from '@/lib/simulation';
 import { formatCurrency, formatNumber, formatPercent, formatSignedPercent, toneClass } from '@/lib/format';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
+import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import {
   loadLocalHoldings,
   PORTFOLIO_CHANGED_EVENT,
@@ -47,13 +48,19 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
   const [bullMovePercent, setBullMovePercent] = useState(20);
   const [bearMovePercent, setBearMovePercent] = useState(-15);
 
+  const quotes = useSoloQuotes(signals, soloMode);
+
+  // Separate from the scenario seeding below, so a late quote never resets what is being typed.
   useEffect(() => {
     if (!soloMode) return;
-    const refresh = () => {
-      const local = loadLocalHoldings();
-      setActivePortfolio(buildLocalPortfolioHoldings(local, signals));
-    };
+    const refresh = () => setActivePortfolio(buildLocalPortfolioHoldings(loadLocalHoldings(), signals, quotes));
     refresh();
+    window.addEventListener(PORTFOLIO_CHANGED_EVENT, refresh);
+    return () => window.removeEventListener(PORTFOLIO_CHANGED_EVENT, refresh);
+  }, [signals, soloMode, quotes]);
+
+  useEffect(() => {
+    if (!soloMode) return;
     const refreshCash = () => {
       const capital = loadOnboardingSummary()?.capital;
       const savedCash = capital?.cashAvailable;
@@ -85,13 +92,11 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
       setTicker('');
       setEntryPrice(0);
     }
-    window.addEventListener(PORTFOLIO_CHANGED_EVENT, refresh);
     window.addEventListener(
       ONBOARDING_SUMMARY_CHANGED_EVENT,
       refreshCash,
     );
     return () => {
-      window.removeEventListener(PORTFOLIO_CHANGED_EVENT, refresh);
       window.removeEventListener(
         ONBOARDING_SUMMARY_CHANGED_EVENT,
         refreshCash,
@@ -115,8 +120,9 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
       holdingPeriodDays,
     };
 
-    return fullSimulationAnalysis(inputs, activePortfolio);
-  }, [availableCash, ticker, tradeAmount, entryPrice, stopPercent, targetPercent, holdingPeriodDays, activePortfolio]);
+    // Exposure is a share of cash in one currency, so only holdings in that currency count.
+    return fullSimulationAnalysis(inputs, activePortfolio?.filter((h) => (h.currency ?? 'USD') === activeCurrency) ?? null);
+  }, [availableCash, ticker, tradeAmount, entryPrice, stopPercent, targetPercent, holdingPeriodDays, activePortfolio, activeCurrency]);
 
   // Scenarios with custom bull/bear moves
   const scenarios = useMemo(() => {

@@ -485,7 +485,7 @@ const STALE_SIGNAL_DAYS = 5;
  */
 export async function loadTickersWithLatestSignal(
   supabase: DashboardClient,
-): Promise<{ tickers: TickerRecord[]; signals: SignalRecord[]; failed: boolean }> {
+): Promise<Universe> {
   const embedded = (timeframe: string, symbols?: string[]) => {
     const base = supabase
       .from('stock_tickers')
@@ -518,7 +518,29 @@ export async function loadTickersWithLatestSignal(
     for (const ticker of (extra.data ?? []) as unknown as TickerRecord[]) signals.push(...(ticker.stock_signals ?? []));
   }
 
-  return { tickers, signals: dropStaleSignals(signals), failed: false };
+  return withoutRetired(tickers, signals);
+}
+
+interface Universe {
+  tickers: TickerRecord[];
+  signals: SignalRecord[];
+  /** Symbols switched off (is_active = false): Lyra no longer covers them. */
+  retired?: string[];
+  failed: boolean;
+}
+
+/**
+ * A retired symbol outlives its company - ANSS went on returning a fund's price - and its old
+ * signal rows stay in the table. Neither it nor its signals may reach any list.
+ */
+function withoutRetired(tickers: TickerRecord[], signals: SignalRecord[]): Universe {
+  const retired = new Set(tickers.filter((ticker) => ticker.is_active === false).map((ticker) => ticker.symbol));
+  return {
+    tickers: tickers.filter((ticker) => !retired.has(ticker.symbol)),
+    signals: dropStaleSignals(signals.filter((signal) => !retired.has(signal.symbol))),
+    retired: [...retired],
+    failed: false,
+  };
 }
 
 /**
@@ -528,7 +550,7 @@ export async function loadTickersWithLatestSignal(
  */
 async function loadTickersAndSignalsWithoutEmbed(
   supabase: DashboardClient,
-): Promise<{ tickers: TickerRecord[]; signals: SignalRecord[]; failed: boolean }> {
+): Promise<Universe> {
   const tickersResult = await supabase.from('stock_tickers').select(TICKER_COLUMNS).order('symbol', { ascending: true }).limit(500);
   if (tickersResult.error) return { tickers: [], signals: [], failed: true };
   const tickers = (tickersResult.data ?? []) as unknown as TickerRecord[];
@@ -538,7 +560,7 @@ async function loadTickersAndSignalsWithoutEmbed(
     .order('candle_time', { ascending: false })
     .limit(Math.max(200, tickers.length * 2));
   if (signalsResult.error) return { tickers, signals: [], failed: true };
-  return { tickers, signals: dropStaleSignals((signalsResult.data ?? []) as unknown as SignalRecord[]), failed: false };
+  return withoutRetired(tickers, (signalsResult.data ?? []) as unknown as SignalRecord[]);
 }
 
 /** Keep signals within STALE_SIGNAL_DAYS of the freshest one; newest first, as the mappers expect. */
@@ -558,8 +580,11 @@ const MAX_LIVE_QUOTES = 30;
 async function quoteUnscanned(
   symbols: string[],
   signalsBySymbol: Map<string, SignalRow>,
+  retired: Set<string>,
 ): Promise<Map<string, MarketQuote>> {
-  const wanted = [...new Set(symbols)].filter((symbol) => !signalsBySymbol.has(symbol)).slice(0, MAX_LIVE_QUOTES);
+  const wanted = [...new Set(symbols)]
+    .filter((symbol) => !signalsBySymbol.has(symbol) && !retired.has(symbol))
+    .slice(0, MAX_LIVE_QUOTES);
   const quotes = await Promise.all(wanted.map((symbol) => lookupMarketQuote(symbol).catch(() => null)));
   return new Map(wanted.flatMap((symbol, i) => (quotes[i]?.valid ? [[symbol, quotes[i]] as const] : [])));
 }
@@ -623,6 +648,7 @@ export async function getDashboardData(): Promise<DashboardData> {
       return unavailableDashboard();
     }
 
+    const retired = new Set(universe.retired ?? []);
     const tickers = mapTickers(universe.tickers);
     const signals = latestSignals(universe.signals, tickers);
     const latestRun = mapRun(((runsResult.data ?? []) as unknown as RunRecord[])[0] ?? null);
@@ -679,6 +705,7 @@ export async function getDashboardData(): Promise<DashboardData> {
         ...((watchlistItemsResult.data ?? []) as WatchlistItemRecord[]).map((row) => row.symbol),
       ],
       signalsBySymbol,
+      retired,
     );
 
     // Both start from the user's own rows or nothing: the demo book belongs to the demo tour,
@@ -688,10 +715,11 @@ export async function getDashboardData(): Promise<DashboardData> {
       (portfolioOverlayResult.data ?? []) as PortfolioOverlayRecord[],
       signalsBySymbol,
       quotes,
-    );
+    ).map((holding) => (retired.has(holding.symbol) ? { ...holding, suggestedAction: 'No longer covered' } : holding));
     const watchlist = mapWatchlist(
       (watchlistItemsResult.data ?? []) as WatchlistItemRecord[],
-      (watchlistOverlayResult.data ?? []) as WatchlistOverlayRecord[],
+      // A leftover overlay row would put the dead symbol's price back on the watch row.
+      ((watchlistOverlayResult.data ?? []) as WatchlistOverlayRecord[]).filter((row) => !retired.has(row.symbol)),
       tickers,
       signalsBySymbol,
       quotes,
@@ -704,6 +732,7 @@ export async function getDashboardData(): Promise<DashboardData> {
       signals: liveSignals,
       alerts,
       tickers,
+      retiredSymbols: [...retired],
       portfolio,
       watchlist,
       signalChanges,
