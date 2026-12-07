@@ -19,6 +19,7 @@ from typing import Any
 from workers.stock_scanner.cgt_radar import send_cgt_notices
 from workers.stock_scanner.config import Settings, load_settings
 from workers.stock_scanner.event_radar import send_event_notices
+from workers.stock_scanner.goal_standing import add_goal_standing
 from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.macro_calendar import seed_macro_calendar, send_macro_companions
@@ -91,6 +92,13 @@ def compose_digest(
         ],
     }
     return title, "\n".join(lines), payload
+
+
+def quiet_levels_line(levels: int, alerts: list[dict[str, Any]]) -> str | None:
+    """Said only when the reader has set levels and none was crossed in the window."""
+    if levels < 1 or any(str(row.get("alert_type", "")).startswith("reader_level_") for row in alerts):
+        return None
+    return "The level you set was not crossed today." if levels == 1 else f"None of the {levels} levels you set was crossed today."
 
 
 def _digest_enabled(prefs: dict[str, Any], key: str) -> bool:
@@ -194,6 +202,12 @@ def send_digests(
         for notification_type, window_label, signals, since in jobs:
             alerts = repo.load_alerts_since(since, user_id=user_id)
             title, body, payload = compose_digest(signals, alerts, window_label)
+            if notification_type == "daily_digest":
+                quiet = quiet_levels_line(sum(1 for item in repo.load_watchlist_items(user_id=user_id) if item.target_price), alerts)
+                if quiet:
+                    lines = body.split("\n")
+                    lines.insert(max(len(lines) - 1, 0), quiet)
+                    body = "\n".join(lines)
             # The weekly report is an outcome type: attach the REAL portfolio return
             # over the week, measured from stored candles. None (no positions / no
             # data) degrades to the plain digest - never an invented number.
@@ -207,6 +221,7 @@ def send_digests(
                         lines = body.split("\n")
                         lines.insert(max(len(lines) - 1, 0), aud_line)
                         body = "\n".join(lines)
+                body = add_goal_standing(repo, settings.default_timeframe, user_id, body, now)
             result = dispatch_notification(
                 settings,
                 user_id=user_id,

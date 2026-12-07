@@ -30,7 +30,7 @@ import type { InstrumentMove, WorldSnapshot } from '@/lib/world/compute';
 import { describeHoldings, getWorldSnapshot, YAHOO_SUFFIXES } from '@/lib/world/fetch';
 import { instrumentsMentioned } from '@/lib/world/instruments';
 import { ipoCalendar, marketHeadlines, newsFactsText, type Headline, type IpoListing } from '@/lib/world/news';
-import { formatChange, formatLevel, PULSE_WORDS, themeFactsText, worldFactsText } from '@/lib/world/text';
+import { dayFact, formatChange, formatLevel, PULSE_WORDS, themeFactsText, worldFactsText } from '@/lib/world/text';
 import { parseSymbols } from './commands';
 import type { CircleMember, Turn } from './store';
 import { NOT_ADVICE, topicsLine } from './ui';
@@ -134,7 +134,7 @@ export function tickersAsked(text: string): string[] {
 function holdingLine(symbol: string, move: InstrumentMove | null, engine: EngineRead | null): string {
   if (!move) return `- ${symbol}: no price could be read this time`;
   // A yield moves in points, not percent: the unit travels with every change.
-  const parts = [`${symbol} (${move.market}) last ${formatLevel(move)} on ${move.session}`, `day ${formatChange(move.change1d, move.unit)}`, `5 sessions ${formatChange(move.change5d, move.unit)}`];
+  const parts = [`${symbol} (${move.market}) last ${formatLevel(move)} on ${move.session}`, dayFact(move), `5 sessions ${formatChange(move.change5d, move.unit)}`];
   if (move.change20d !== null) parts.push(`20 sessions ${formatChange(move.change20d, move.unit)}`);
   if (move.fromHigh !== null) parts.push(move.fromHigh >= 0 ? 'at its 3-month high' : `${Math.abs(move.fromHigh).toFixed(1)}% below its 3-month high`);
   if (engine) parts.push(`Lyra engine score ${engine.score}/100 (${engine.status.replace(/_/g, ' ')}${engine.rsi !== null ? `, RSI ${engine.rsi}` : ''})`);
@@ -195,7 +195,7 @@ const FIGURES_LEAD: Record<'off' | 'busy' | 'used_up', string> = {
 export function figuresOnly(question: string, snapshot: WorldSnapshot | null, holdings: Array<{ symbol: string; line: string }>, why: 'off' | 'busy' | 'used_up'): string {
   const lines = [FIGURES_LEAD[why]];
   const asked = snapshot ? instrumentsMentioned(question).map((instrument) => snapshot.moves.find((move) => move.symbol === instrument.symbol)).filter((move): move is InstrumentMove => Boolean(move)) : [];
-  for (const move of asked.slice(0, 6)) lines.push(`- ${move.label} ${formatLevel(move)}: day ${formatChange(move.change1d, move.unit)}, 5 sessions ${formatChange(move.change5d, move.unit)} (${move.session})`);
+  for (const move of asked.slice(0, 6)) lines.push(`- ${move.label} ${formatLevel(move)}: ${dayFact(move)}, 5 sessions ${formatChange(move.change5d, move.unit)} (${move.session})`);
   for (const holding of holdings.slice(0, 6)) lines.push(holding.line);
   if (snapshot && snapshot.techPulse.level !== 'unknown') {
     lines.push(`- Tech: ${PULSE_WORDS[snapshot.techPulse.level]} - ${snapshot.techPulse.down5d} of ${snapshot.techPulse.count} names down over five sessions (average ${formatChange(snapshot.techPulse.avg5d)})`);

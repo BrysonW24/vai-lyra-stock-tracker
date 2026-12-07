@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from workers.stock_scanner.alert_engine import (
     portfolio_alert_decisions,
     should_send_alert_to_user,
+    reader_level_decisions,
     signal_alert_decision,
     watchlist_alert_decisions,
 )
@@ -47,6 +48,7 @@ class _TickerScan:
     signal_id: str | None = None
     previous_signal: dict | None = None
     not_scored: str | None = None
+    previous_close: float | None = None
 
 
 def _scan_ticker(repository: SupabaseRepository, provider, settings, ticker: Ticker) -> _TickerScan:
@@ -85,7 +87,7 @@ def _scan_ticker(repository: SupabaseRepository, provider, settings, ticker: Tic
     score, signal = calculate_signal(ticker, latest, previous, two_periods_ago, settings, previous_signal)
     repository.save_signal_score(score)
     signal_id = repository.save_signal(signal)
-    return _TickerScan(candles_saved, indicators_saved, True, latest, signal, signal_id, previous_signal)
+    return _TickerScan(candles_saved, indicators_saved, True, latest, signal, signal_id, previous_signal, previous_close=previous.close)
 
 
 def _may_use_operator_chat(user_id: str | None, settings) -> bool:
@@ -147,7 +149,7 @@ def _overlay_relevance(decision) -> float:
     floor in the JS router actually applies (previously these defaulted to 100, which
     bypassed the floor entirely). Risk alerts stay 100 - they are safety-critical.
     Price-move alerts scale with the move: 60 base + 4 per percent, capped at 95."""
-    if decision.alert_type == "portfolio_risk":
+    if decision.alert_type == "portfolio_risk" or decision.alert_type.startswith("reader_level_"):
         return 100.0
     score = decision.payload.get("signal_score")
     if score is not None:
@@ -284,6 +286,7 @@ def main() -> None:
 
     latest_by_symbol: dict[str, IndicatorSnapshot] = {}
     signal_by_symbol: dict[str, SignalResult] = {}
+    previous_close_by_symbol: dict[str, float | None] = {}
     signal_id_by_symbol: dict[str, str | None] = {}
     ticker_by_symbol: dict[str, Ticker] = {}
 
@@ -324,6 +327,7 @@ def main() -> None:
             latest_by_symbol[ticker.symbol] = scan.latest
             signal_by_symbol[ticker.symbol] = signal
             signal_id_by_symbol[ticker.symbol] = scan.signal_id
+            previous_close_by_symbol[ticker.symbol] = scan.previous_close
             signals_created += 1
             tickers_scanned += 1
 
@@ -377,7 +381,11 @@ def main() -> None:
                 LOGGER.error("An account's overlays failed: %s", type(exc).__name__)
 
         # PHASE 4: Per-user alerts with gating
-        all_decisions = portfolio_alert_decisions(all_portfolio_overlays) + watchlist_alert_decisions(all_watchlist_overlays, settings)
+        all_decisions = (
+            reader_level_decisions(all_watchlist_overlays, previous_close_by_symbol)
+            + portfolio_alert_decisions(all_portfolio_overlays)
+            + watchlist_alert_decisions(all_watchlist_overlays, settings)
+        )
         for decision in all_decisions:
             try:
                 if not decision.should_send:
@@ -416,7 +424,11 @@ def main() -> None:
                 signal = signal_by_symbol.get(decision.symbol)
                 ticker = ticker_by_symbol.get(decision.symbol, Ticker(symbol=decision.symbol, provider_symbol=decision.symbol, company_name=decision.symbol))
                 signal_id = signal_id_by_symbol.get(decision.symbol)
-                if signal:
+                is_level = decision.alert_type.startswith("reader_level_")
+                title = f"{decision.symbol}: your level" if is_level else f"{decision.symbol} {decision.alert_type.replace('_', ' ')}"
+                if is_level:
+                    message = f"{decision.reason}\n\nNot financial advice."
+                elif signal:
                     message = _message_for_signal(signal, ticker, signal.previous_signal_score, decision.alert_type)
                 else:
                     message = f"{decision.alert_type.replace('_', ' ').title()}\n\n{decision.reason}\n\nNot financial advice."
@@ -427,7 +439,7 @@ def main() -> None:
                         user_id=decision.user_id,
                         symbol=decision.symbol,
                         alert_type=decision.alert_type,
-                        title=f"{decision.symbol} {decision.alert_type.replace('_', ' ')}",
+                        title=title,
                         body=decision.reason,
                         reason=decision.reason,
                         payload={"reason": decision.reason, **decision.payload},
