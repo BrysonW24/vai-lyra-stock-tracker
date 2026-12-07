@@ -1,0 +1,43 @@
+"""Alert messages carry what was measured, never a state name that reads as a step to take."""
+
+import re
+from datetime import datetime, timezone
+
+import pytest
+
+from workers.stock_scanner.main import _signal_dispatch_body
+from workers.stock_scanner.models import SignalResult, Ticker
+from workers.stock_scanner.telegram import build_invalidation_message, build_telegram_message
+
+
+def _signal(action_state: str) -> SignalResult:
+    return SignalResult(
+        symbol="NVDA",
+        timeframe="1h",
+        candle_time=datetime(2026, 12, 7, tzinfo=timezone.utc),
+        signal_type="momentum_recovery",
+        signal_status="no_signal",
+        signal_score=40,
+        previous_signal_score=55,
+        signal_score_delta=-15,
+        action_state=action_state,
+        lifecycle_state="invalidated",
+        explanation={},
+        raw_payload={},
+    )
+
+
+@pytest.mark.parametrize(
+    "state, measured",
+    [("do_not_add", "weakening"), ("hold", "no signal"), ("trim_review", "extended"), ("sell_review", "setup broken")],
+)
+def test_every_alert_body_says_what_was_measured(state: str, measured: str) -> None:
+    signal = _signal(state)
+    ticker = Ticker(symbol="NVDA", company_name="NVIDIA")
+    for body in (
+        _signal_dispatch_body(signal),
+        build_telegram_message(signal, ticker, 55),
+        build_invalidation_message(signal, ticker, 55),
+    ):
+        assert measured in body
+        assert not re.search(rf"\b{state.replace('_', ' ')}\b", body.lower())

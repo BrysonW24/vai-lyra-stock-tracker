@@ -27,7 +27,7 @@ from workers.stock_scanner.signal_engine import calculate_signal
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 from workers.stock_scanner.message_ledger import count_send
 from workers.stock_scanner.message_log import log_send
-from workers.stock_scanner.telegram import build_invalidation_message, build_telegram_message, send_telegram_message
+from workers.stock_scanner.telegram import build_invalidation_message, build_telegram_message, measured_state, send_telegram_message
 from workers.stock_scanner.ticker_health import unhealthy_reason
 from workers.stock_scanner.watchlist_engine import calculate_watchlist_overlays
 
@@ -183,9 +183,9 @@ def _signal_dispatch_body(signal: SignalResult) -> str:
     vol = metrics.get("volume_ratio")
     if vol is not None:
         parts.append(f"vol {float(vol):.1f}x")
-    action = (signal.action_state or "").replace("_", " ")
-    if action:
-        parts.append(action)
+    state = measured_state(signal.action_state)
+    if state:
+        parts.append(state)
     return ", ".join(parts)
 
 

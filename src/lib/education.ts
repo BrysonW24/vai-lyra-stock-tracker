@@ -149,11 +149,11 @@ export const EDUCATION_MODULES: EducationModule[] = [
     definition:
       'After a fast, near-vertical run, three signals appearing together often mark exhaustion: RSI still very high ("cooked"), price pinned at or outside the upper Bollinger Band, and the MACD just beginning to curl back down. No single one is decisive - together they suggest the easy part of the move is likely done.',
     whyItMatters:
-      'Chasing a stock that has already gone vertical is where a lot of gains get given back. Recognising exhaustion - rather than reacting to a single green candle - is what separates trimming into strength from buying the top. The cleaner reads come from the 5m/15m, not the 45-second chart.',
+      'Chasing a stock that has already gone vertical is where a lot of gains get given back. Recognising exhaustion - rather than reacting to a single green candle - is what separates reading a move from buying the top. The cleaner reads come from the 5m/15m, not the 45-second chart.',
     howConsoleUsesIt:
       'The console surfaces Overextension Risk and tracks RSI, MACD state and distance-from-low on the ticker detail, so you can see these conditions for yourself. It never tells you to sell - it shows the evidence; the decision is always yours.',
     liveExampleHint:
-      'Open a name that has run hard, switch to the 5m/15m, and watch for RSI holding above 70, price at the upper band, and the MACD histogram shrinking. That combination is the classic "trim, do not add" picture.',
+      'Open a name that has run hard, switch to the 5m/15m, and watch for RSI holding above 70, price at the upper band, and the MACD histogram shrinking. That combination is the classic picture of a stretched move.',
   },
 
   // Fundamental Metrics

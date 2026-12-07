@@ -23,6 +23,18 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.169.6',
+    date: '2026-12-07',
+    title: 'Alerts say what was measured',
+    highlights: [
+      'Signal alerts now read weakening or no signal where they carried the engine\'s do not add or hold.',
+      'The daily brief\'s risk line names each holding with its own state, where it gave every one the first one\'s.',
+      'It no longer says to review exposure before adding, except on the operator\'s own signed-in account.',
+      'Signal tables, the drawer, home tiles and the holding slide say weakening or no signal where they said do not add or hold.',
+      'The Paper Bot card and a lesson line no longer tell you what to do.',
+    ],
+  },
+  {
     version: '0.169.2',
     date: '2026-12-07',
     title: 'Setup sector tiles can be read in the light theme',

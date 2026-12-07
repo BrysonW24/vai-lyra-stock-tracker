@@ -6,6 +6,18 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.169.6] - 2026-12-07
+
+Alerts say what was measured.
+
+### Changed
+
+- Signal alerts now read weakening or no signal where they carried the engine's do not add or hold.
+- The daily brief's risk line names each holding with its own state, where it gave every one the first one's.
+- It no longer says to review exposure before adding, except on the operator's own signed-in account.
+- Signal tables, the drawer, home tiles and the holding slide say weakening or no signal where they said do not add or hold.
+- The Paper Bot card and a lesson line no longer tell you what to do.
+
 ## [0.169.2] - 2026-12-07
 
 Setup sector tiles can be read in the light theme.
@@ -3501,7 +3513,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.2...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.6...HEAD
+[0.169.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.2...v0.169.6
 [0.169.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.1...v0.169.2
 [0.169.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.0...v0.169.1
 [0.169.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.15...v0.169.0
