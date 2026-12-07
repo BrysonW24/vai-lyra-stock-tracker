@@ -63,8 +63,8 @@ export function BriefTile() {
             <stop offset="1" stopColor="#1E63FF" stopOpacity="0" />
           </linearGradient>
         </defs>
-        <path d="M2 30 C 44 28, 64 20, 94 22 S 158 9, 192 11 238 5 L 238 38 L 2 38 Z" fill="url(#brief-fill)" />
-        <path d="M2 30 C 44 28, 64 20, 94 22 S 158 9, 192 11 238 5" fill="none" stroke="url(#brief-line)" strokeWidth="2" strokeLinecap="round" />
+        <path d="M2 30 C 44 28, 64 20, 94 22 S 158 9, 192 11 S 224 6, 238 5 L 238 38 L 2 38 Z" fill="url(#brief-fill)" />
+        <path d="M2 30 C 44 28, 64 20, 94 22 S 158 9, 192 11 S 224 6, 238 5" fill="none" stroke="url(#brief-line)" strokeWidth="2" strokeLinecap="round" />
       </svg>
       <div className="flex flex-wrap gap-1.5">
         <span className="rounded-full bg-[#1FA971]/12 px-2 py-0.5 text-[10px] font-semibold text-[#1FA971]">3 strong setups</span>
