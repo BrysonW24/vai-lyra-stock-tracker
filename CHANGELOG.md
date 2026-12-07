@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.187.0] - 2026-12-07
+
+Where you stand against your goal, in the weekly and monthly review.
+
+### Changed
+
+- If you set a money goal, your weekly report and monthly review can say where your holdings and cash stand against it.
+- If any holding cannot be priced, no total is given rather than a partial one.
+- It stays switched off until Lyra turns it on.
+
 ## [0.159.2] - 2026-12-07
 
 A weekly report on how messages are doing.
@@ -2376,7 +2386,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.2...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...HEAD
+[0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.2...v0.187.0
 [0.159.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.1...v0.159.2
 [0.159.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.0...v0.159.1
 [0.159.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.158.0...v0.159.0

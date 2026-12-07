@@ -19,6 +19,7 @@ from typing import Any
 from workers.stock_scanner.cgt_radar import send_cgt_notices
 from workers.stock_scanner.config import Settings, load_settings
 from workers.stock_scanner.event_radar import send_event_notices
+from workers.stock_scanner.goal_standing import add_goal_standing
 from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.macro_calendar import seed_macro_calendar, send_macro_companions
@@ -207,6 +208,7 @@ def send_digests(
                         lines = body.split("\n")
                         lines.insert(max(len(lines) - 1, 0), aud_line)
                         body = "\n".join(lines)
+                body = add_goal_standing(repo, settings.default_timeframe, user_id, body, now)
             result = dispatch_notification(
                 settings,
                 user_id=user_id,
