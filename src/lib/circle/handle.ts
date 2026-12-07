@@ -32,6 +32,8 @@ import type { SendTelegramOptions, TelegramCallResult } from '@/lib/notification
 import { describeHoldings, getWorldSnapshot } from '@/lib/world/fetch';
 import { forgetChatPerson, linkIdentity } from '@/lib/people/link';
 import { CAP_TIERS } from '@/lib/preferences/profile';
+import { forgetEndedSignups } from '@/lib/subscribe-store';
+import { createSupabaseServiceClient } from '@/lib/supabase/server';
 import { MAX_SYMBOLS_PER_DAY, parseTickerRequest, REQUEST_LOGGED, tally, type StoredRequest, type TickerRequest } from '@/lib/preferences/requests';
 import type { WorldSnapshot } from '@/lib/world/compute';
 import { notableHtml, regionHtml, regionsFor, techPulseHtml } from '@/lib/world/text';
@@ -129,9 +131,10 @@ export interface InboundTap {
  * What the route does next. `handled` - the circle answered (or deliberately said nothing). Not
  * handled - the route's own commands take it; `stop` - it was a STOP from a member, whose circle
  * reads are paused, and the route's stop (ending the briefing subscription and the account pairing)
- * runs with `note` as the circle's part of the reply.
+ * runs with `note` as the circle's part of the reply. `membershipUnknown` - the store did not say
+ * whether this chat is a member.
  */
-export type CircleOutcome = { handled: true } | { handled: false; stop?: { note: string } };
+export type CircleOutcome = { handled: true } | { handled: false; stop?: { note: string; membershipUnknown?: true } };
 
 const HANDLED: CircleOutcome = { handled: true };
 const NOT_OURS: CircleOutcome = { handled: false };
@@ -453,7 +456,9 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
     case 'forget':
       await store.forgetTurns(message.chatId);
       await store.saveMember({ ...member, asked: [], noticed: [] });
-      await reply('Done - our conversation is wiped. Your topics and names are still here (/me).');
+      const database = createSupabaseServiceClient();
+      const signup = database ? await forgetEndedSignups(database, message.chatId) : null;
+      await reply(['Done - our conversation is wiped. Your topics and names are still here (/me).', signup].filter(Boolean).join(' '));
       return;
     case 'feedback': {
       if (!command.text.trim()) {
@@ -653,6 +658,7 @@ export async function handleCircleMessage(message: InboundMessage, io: CircleIo)
   const start = startArgs ? circleStartFlow(startArgs) : null;
   // A /start link the circle does not own (a subscribe or account-pairing link) is the route's, from anyone.
   if (startArgs && !start) return NOT_OURS;
+  let isMember = false;
   try {
     if (start) {
       if (message.chatType !== 'private') {
@@ -671,6 +677,7 @@ export async function handleCircleMessage(message: InboundMessage, io: CircleIo)
 
     const member = await io.store.getMember(message.chatId);
     if (!member) return NOT_OURS;
+    isMember = true;
 
     const command = parseCircleMessage(text);
     // STOP first, however it arrives - typed, or sent with Telegram's Reply on a briefing that says
@@ -728,7 +735,9 @@ export async function handleCircleMessage(message: InboundMessage, io: CircleIo)
     // again" rather than being handed to the route, which would answer a member as a stranger.
     console.warn(JSON.stringify({ at: 'circle', event: 'store_error', error: error instanceof Error ? error.name : 'unknown' }));
     const command = parseCircleMessage(text);
-    if (command.kind === 'stop') return { handled: false, stop: { note: "Lyra couldn't pause your circle reads just now - send STOP again in a minute." } };
+    if (command.kind === 'stop') {
+      return { handled: false, stop: { note: "Lyra couldn't pause your circle reads just now - send STOP again in a minute.", ...(isMember ? {} : { membershipUnknown: true as const }) } };
+    }
     // The route's own flows stay the route's: its commands, groups, and a note on a briefing or alert.
     if (command.kind === 'unknown' || message.chatType !== 'private' || message.replyTo?.kind === 'feedback') return NOT_OURS;
     await io.send(message.chatId, STORE_DOWN, `circle:error:${message.updateId}`).catch(() => undefined);

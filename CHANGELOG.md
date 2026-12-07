@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.172.0] - 2026-12-07
+
+/forget deletes an ended briefing sign-up.
+
+### Changed
+
+- After STOP, send /forget in the same Telegram chat to delete the briefing sign-up that chat ended, with the ratings kept against it
+- The STOP reply, the delete prompt, the download and the privacy page name the command
+- The delete prompt says again that deleting the account does not end Telegram briefings signed up for without signing in
+- STOP mentions a circle record only when Lyra could tell that the chat is a member
+
 ## [0.171.8] - 2026-12-07
 
 Long market names show in full.
@@ -3660,7 +3671,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.8...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.0...HEAD
+[0.172.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.8...v0.172.0
 [0.171.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.7...v0.171.8
 [0.171.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.6...v0.171.7
 [0.171.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.5...v0.171.6

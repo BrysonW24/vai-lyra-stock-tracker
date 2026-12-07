@@ -8,7 +8,8 @@
  *
  * State machine per row: pending -> active (the /start webhook learns the chat id, or the email
  * confirmation link is opened) -> unsubscribed (STOP, the link, a blocked bot, or 'replaced' when
- * the same chat / inbox subscribes again). Nothing is ever deleted; a row is the audit trail.
+ * the same chat / inbox subscribes again). A row is kept as the audit trail; it is deleted when the
+ * account is erased, or by /forget in the chat once it has ended.
  */
 import { record } from '@/lib/messaging/ledger';
 import type { SubscribeChannel, SubscribeTopic } from './subscribe';
@@ -173,4 +174,25 @@ export async function activeChatSubscription(client: SupabaseLike, chatId: strin
   const { data, error } = await client.from(TABLE).select(SUBSCRIBER_COLUMNS).eq('telegram_chat_id', chatId).eq('status', 'active').limit(1).maybeSingle();
   if (error) onUnreadable?.();
   return (data as SubscriberRow | null) || null;
+}
+
+/**
+ * /forget: this chat's own ended sign-ups go, with the reactions kept against them. `chatId` is the
+ * chat the bot received the command from, never a typed value. Returns what to tell that chat, or
+ * null when there is nothing to say.
+ */
+export async function forgetEndedSignups(client: SupabaseLike, chatId: string): Promise<string | null> {
+  const FAILED = "Lyra couldn't delete your ended briefing sign-up just now - send /forget again in a minute.";
+  const { data, error } = await client.from(TABLE).select('id, status').eq('telegram_chat_id', chatId);
+  if (error) return isMissingTable(error) ? null : FAILED;
+  const rows = (data ?? []) as Array<{ id: string; status: SubscriberStatus }>;
+  const ids = rows.filter((row) => row.status === 'unsubscribed').map((row) => row.id);
+  const live = rows.some((row) => row.status === 'active') ? 'Your briefing sign-up is still on: send STOP first, then /forget deletes it.' : null;
+  if (ids.length === 0) return live;
+  // The reactions first: once the row has gone nothing says they were this chat's.
+  const reactions = await client.from('content_feedback').delete().in('subscriber_id', ids);
+  if (reactions.error && !isMissingTable(reactions.error)) return FAILED;
+  const gone = await client.from(TABLE).delete().in('id', ids).eq('status', 'unsubscribed');
+  if (gone.error) return FAILED;
+  return ['Your ended briefing sign-up for this chat is deleted.', live].filter(Boolean).join(' ');
 }

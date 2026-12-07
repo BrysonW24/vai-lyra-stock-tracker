@@ -239,6 +239,7 @@ export type InboundCommand =
   | 'mute'
   | 'unmute'
   | 'stop'
+  | 'forget'
   | 'paper'
   | 'approve'
   | 'reject'

@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.172.0  2026-12-07  /forget deletes an ended briefing sign-up
 0.171.8  2026-12-07  Long market names show in full
 0.171.7  2026-12-07  Clearer rank numbers on the Models page
 0.171.6  2026-12-07  The setup summary states real coverage
@@ -789,7 +790,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(353 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(354 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
