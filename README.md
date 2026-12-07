@@ -430,6 +430,8 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.149.4  2026-12-07  The track record measures every setup, not just the oldest thousand
+0.149.0  2026-12-07  One door for every AI call: each one versioned, checked before you see it and recorded
 0.148.1  2026-12-07  A backend you can rely on: a scan that sees nothing says so, your alerts only ever go to you, and the rate-decision dates run into 2028
 0.148.0  2026-12-07  Honest states: no sample data passed off as yours, saves that say when they failed, and prices for names outside the scan
 0.146.0  2026-12-07  Easier to read on every screen, and the calculators now show the right answer
@@ -606,7 +608,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(175 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(177 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

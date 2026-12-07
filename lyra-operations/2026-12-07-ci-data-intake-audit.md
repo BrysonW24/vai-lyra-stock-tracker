@@ -17,7 +17,8 @@ Still owed:
 3. **Delete the sample data production is showing as real.** The IPO, calendar, fundamentals, news-hype
    and event-risk tables hold only the demo rows written in July, before demo runs stopped saving
    (the /ipos page lists Stripe and Discord as recent listings).
-4. **Apply migrations 056, 057 and 061.**
+4. **Apply migration 061.** (056 and 057 were applied on 7 December.)
+5. **Run the outcome backfill** before deleting any old signal (below).
 
 The commands are under [Founder actions](#founder-actions).
 
@@ -50,7 +51,7 @@ migrations below are applied.
 
 | Job | Cause | Now |
 |---|---|---|
-| schema-drift | Unapplied migrations 056, 057, 058 (058 applied 7 December); budgets breached | Still red until the founder actions are done - both are real |
+| schema-drift | Unapplied migrations 056, 057, 058 (all applied 7 December); budgets breached | Still red until the database is pruned |
 | schema-drift, last run (26 Oct) | `tenant/user ... not found`, the day the project was paused | First step now says "secret stale or project paused" and gives the command |
 | emerging-winner | Ledger tables missing (056, 057) | Skips with a notice while the engine is off |
 | maintain | Database outages (28-29 Sep, 26 Oct). It passed on 19 Oct without a Finnhub key | Workers skip cleanly without the key; one failed step no longer stops the digest or sweep |
@@ -96,16 +97,7 @@ pull request 17 is merged**: they are read from `origin/main`. Link the CLI once
 supabase link --project-ref droqoofjbclszlceowrp
 ```
 
-Apply the migrations still owed (each reads the file from `origin/main`, so your working copy is not
-touched):
-
-```bash
-git fetch -q && git show origin/main:supabase/migrations/056_emerging_winner.sql > /tmp/lyra.sql && supabase db query --linked -f /tmp/lyra.sql
-```
-
-```bash
-git fetch -q && git show origin/main:supabase/migrations/057_emerging_winner_outcome_conjuncts.sql > /tmp/lyra.sql && supabase db query --linked -f /tmp/lyra.sql
-```
+Apply the migration still owed (read from `origin/main`, so your working copy is not touched):
 
 ```bash
 git fetch -q && git show origin/main:supabase/migrations/061_scanner_ledgers_and_run_index.sql > /tmp/lyra.sql && supabase db query --linked -f /tmp/lyra.sql
@@ -156,16 +148,6 @@ supabase db query --linked "select count(*) from public.stock_indicators where c
 supabase db query --linked "delete from public.stock_indicators where created_at < now() - interval '30 days'"
 ```
 
-Signals: count (about 11,224), then delete.
-
-```bash
-supabase db query --linked "select count(*) from public.stock_signals s where s.candle_time < now() - interval '120 days' and exists (select 1 from public.stock_signals n where n.symbol = s.symbol and n.timeframe = s.timeframe and n.candle_time > s.candle_time)"
-```
-
-```bash
-supabase db query --linked "delete from public.stock_signals s where s.candle_time < now() - interval '120 days' and exists (select 1 from public.stock_signals n where n.symbol = s.symbol and n.timeframe = s.timeframe and n.candle_time > s.candle_time)"
-```
-
 Return the space to disk (locks each table briefly; if the CLI refuses, run it in the SQL editor):
 
 ```bash
@@ -174,6 +156,35 @@ supabase db query --linked "vacuum full public.stock_alerts"
 
 ```bash
 supabase db query --linked "vacuum full public.stock_indicators"
+```
+
+### Signals: only after the outcome backfill has run
+
+The track record is built from `stock_signals`, and most old setups have never been measured. The
+outcome job read at most 1,000 rows, oldest first: on 7 December there were 17,574 setups since
+16 April and 3,194 outcomes. Deleting signals first would lose that history for good.
+
+Run the backfill once the pull request that adds it is merged. It adds about 15 MB, so prune the
+alerts and indicators first. It sends no messages.
+
+```bash
+gh workflow run outcome-backfill.yml --repo BrysonW24/vai-lyra-stock-tracker -f lookback_days=365
+```
+
+When that run is green, this must print 0 (it was 678 on 7 December). If it does not, stop:
+
+```bash
+supabase db query --linked "select count(*) from public.stock_signals s where s.timeframe = '1h' and s.signal_status in ('strong_setup','watchlist_setup') and s.candle_time < now() - interval '120 days' and not exists (select 1 from public.signal_outcomes o where o.symbol = s.symbol and o.signal_candle_time = s.candle_time)"
+```
+
+Only then delete. Signals: count (about 11,224), then delete.
+
+```bash
+supabase db query --linked "select count(*) from public.stock_signals s where s.candle_time < now() - interval '120 days' and exists (select 1 from public.stock_signals n where n.symbol = s.symbol and n.timeframe = s.timeframe and n.candle_time > s.candle_time)"
+```
+
+```bash
+supabase db query --linked "delete from public.stock_signals s where s.candle_time < now() - interval '120 days' and exists (select 1 from public.stock_signals n where n.symbol = s.symbol and n.timeframe = s.timeframe and n.candle_time > s.candle_time)"
 ```
 
 ```bash
@@ -201,7 +212,10 @@ gh secret set SUPABASE_POOLER_URL --repo BrysonW24/vai-lyra-stock-tracker
 
 ## Not done, for later
 
-- No automatic pruning job. Without one the database fills again.
+- No automatic pruning job. Without one the database fills again. When built, it must run after the
+  outcome job in the same night, never before.
+- `component_efficacy` asks for 20,000 rows and is given 1,000, so it is rebuilt from a fraction of the
+  outcomes. The app's own reads of `signal_outcomes` should be checked for the same cap.
 - Live fundamentals need building against a real `stock/metric` response (fields and units differ,
   and `valuation_engine.py` mixes billions and millions).
 - An account holding PSTG keeps that symbol, which is no longer priced; they would need to re-enter it as P.
