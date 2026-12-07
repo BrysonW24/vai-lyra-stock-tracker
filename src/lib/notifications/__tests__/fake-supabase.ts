@@ -113,7 +113,7 @@ export const SLACK_WEBHOOK = 'https://hooks.slack.com/services/T111/B222/secrets
 export function baseTables(): Record<string, Row[]> {
   return {
     user_alert_preferences: [
-      { user_id: 'u1', quiet_hours_enabled: false, slack_enabled: true, min_signal_score: 40 },
+      { user_id: 'u1', quiet_hours_enabled: false, slack_enabled: true, min_signal_score: 40, alert_mode: 'live' },
     ],
     notification_channels: [
       { id: 'ch-1', user_id: 'u1', channel_type: 'slack', destination: SLACK_WEBHOOK, is_active: true, is_verified: true },
