@@ -7,6 +7,9 @@
   "src/components/__tests__/readability-floor.test.ts": [
     "keeps Tailwind xs at the floor"
   ],
+  "src/lib/__tests__/person-data.test.ts": [
+    "has every table a migration links to a person"
+  ],
   "src/lib/ai/__tests__/model-door.test.ts": [
     "only the door and the circle reach the gateway or the free pool",
     "only the door uses answerWith"
