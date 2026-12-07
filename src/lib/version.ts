@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.167.0',
+    date: '2026-12-07',
+    title: 'Quiet hours and message buttons, tidied',
+    highlights: [
+      'Alerts the scanner sends itself during quiet hours now arrive without a sound instead of being dropped - 10pm to 7am Sydney if you have set nothing.',
+      'Changing your rating brings the Open in Lyra button back with the others.',
+      'Telegram no longer states a fixed number of names followed, and a word beside a number is not saved as a ticker.',
+    ],
+  },
+  {
     version: '0.166.32',
     date: '2026-12-07',
     title: 'A tidier message schedule screen',
