@@ -855,7 +855,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `nightly-maintenance.yml` | 2, 3, 5, 7, 10, 13 |  |
 | `outcome-backfill.yml` | 2 | hand-started; labels setups older than the nightly window, sends nothing |
 | `ai-briefing.yml` | 3c |  |
-| `free-briefing.yml` | 3c | the free briefing: same evening times, written by an open model |
+| `free-briefing.yml` | 3c | the free briefing, written by an open model. Scheduled runs are off until the variable FREE_BRIEFING_ENABLED is 1 |
 | `circle-reads.yml` | 3g |  |
 | `content-review.yml` | 3d |  |
 | `daily-read.yml` | 3b |  |

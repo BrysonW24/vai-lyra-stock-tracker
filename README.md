@@ -430,6 +430,11 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.156.0  2026-12-07  Set up what you follow inside Telegram, and ask Lyra to cover more
+0.155.0  2026-12-07  A free evening briefing: news pages Lyra opens itself, written by an open model, your names first
+0.154.1  2026-12-07  Import your holdings from a broker file
+0.154.0  2026-12-07  Groundwork for importing your holdings from a broker file
+0.153.13  2026-12-07  Solo shows only what it knows
 0.153.12  2026-12-07  Easier to tap on a phone: small caps, themes and the radar
 0.153.11  2026-12-07  A link from an update takes you to that screen, even if you have to sign in first
 0.153.10  2026-12-07  Solo ticker pages say what they know
@@ -629,7 +634,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(198 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(203 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

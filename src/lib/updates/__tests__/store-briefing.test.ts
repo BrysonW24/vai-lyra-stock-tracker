@@ -10,6 +10,7 @@ const redis = vi.hoisted(() => ({ configured: true, data: new Map<string, string
 
 vi.mock('@/lib/cache', () => ({
   sharedStoreConfigured: () => redis.configured,
+  storePrefix: () => 'lyra:',
   upstashCommand: async (command: (string | number)[]) => {
     redis.commands.push(command);
     const [verb, key, value] = command;
