@@ -175,6 +175,8 @@ async function countEnding(io: CircleIo, member: CircleMember, metric: 'paused' 
   if (member.reads.evening) await io.event?.('circle_evening', metric);
 }
 
+const REMOVAL_PENDING = 'Your removal from the circle is not finished, so your reads stay off. Send /leave to finish it.';
+
 const BLOCKED_NOTE = "Welcome back - your reads were paused because Telegram told me this chat had blocked me. Send /resume to start them again.";
 
 async function tellOwners(io: CircleIo, html: string, key: string, exceptChatId: string | null = null): Promise<void> {
@@ -251,6 +253,10 @@ async function join(message: InboundMessage, flow: 'invite' | 'owner', code: str
     return;
   }
   const existing = await store.getMember(message.chatId);
+  if (existing?.removing) {
+    await reply(REMOVAL_PENDING);
+    return;
+  }
   if (existing && (flow === 'invite' || existing.role === 'owner')) {
     await reply(`You're already in, ${existing.name || 'friend'}. Ask me anything, or send /help.`);
     return;
@@ -285,7 +291,7 @@ async function join(message: InboundMessage, flow: 'invite' | 'owner', code: str
     const name = plainName(member.name, 'Someone');
     await tellOwners(io, `🔑 <b>${name}</b> is now an owner of the circle.`, `circle:new-owner:${message.chatId}:${message.updateId}`, message.chatId);
     const owners = new Set(await store.ownerIds());
-    const others = (await store.memberIds()).filter((id) => id !== message.chatId && !owners.has(id));
+    const others = (await store.members()).filter((entry) => !entry.removing && entry.chatId !== message.chatId && !owners.has(entry.chatId)).map((entry) => entry.chatId);
     await Promise.all(others.map((id) => io.send(id, `🔑 ${name} is now also an owner of the circle - owners see the feedback you send (/privacy).`, `circle:new-owner-note:${message.updateId}:${id}`)));
   } else {
     // Keyed by the update, so a member who was removed and comes back is announced again.
@@ -464,12 +470,20 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
       await reply('Paused - no more scheduled reads until you send /resume. You can still ask me anything. (/leave to leave the circle.)');
       return;
     case 'resume':
+      if (member.removing) {
+        await reply(REMOVAL_PENDING);
+        return;
+      }
       await store.saveMember({ ...member, paused: false });
       await reply(`Back on - the next read arrives ${READ_TIMES}.`);
       return;
     case 'leave': {
       const lastOwner = owner && (await store.ownerIds()).every((id) => id === member.chatId);
-      await store.removeMember(member.chatId);
+      if (!(await store.removeMember(member.chatId))) {
+        await countEnding(io, member, 'stopped');
+        await reply('The delete did not go through: Lyra could not delete the database copy of your record. No more scheduled reads will be sent. Send /leave again to finish.');
+        return;
+      }
       await forgetChatPerson(member.chatId);
       await countEnding(io, member, 'stopped');
       await io.setMenu?.(member.chatId, null);
@@ -503,7 +517,7 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
         await reply('Write the note after the command: /announce Lyra will be quiet over the holidays');
         return;
       }
-      const ids = (await store.memberIds()).filter((id) => id !== member.chatId);
+      const ids = (await store.members()).filter((entry) => !entry.removing && entry.chatId !== member.chatId).map((entry) => entry.chatId);
       const results = await Promise.all(ids.map((id) => io.send(id, `📣 ${member.name || 'The owner'}: ${command.text.trim()}`, `circle:announce:${message.updateId}:${id}`)));
       await reply(`Sent to ${results.filter((result) => result.status === 'sent' || result.status === 'demo_logged').length} of ${ids.length}.`);
       return;
@@ -539,7 +553,13 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
       }
       const name = plainName(target.name, 'that member');
       if (verb === 'kick') {
-        await store.removeMember(target.chatId);
+        if (!(await store.removeMember(target.chatId))) {
+          // Listed again, marked as removed: /kick finds them on the next try and they cannot resume.
+          const kept = await store.getMember(target.chatId);
+          if (kept) await store.saveMember(kept);
+          await reply(`The delete did not go through: Lyra could not delete the database copy of ${name}'s record. They are paused, so no scheduled reads go to them. Send /kick again to finish.`);
+          return;
+        }
         await forgetChatPerson(target.chatId);
         await io.setMenu?.(target.chatId, null);
         await io.send(target.chatId, "You've been removed from Lyra's circle by one of its owners, and Lyra has forgotten your record and our chat.", `circle:kicked:${message.updateId}`);

@@ -184,6 +184,10 @@ function coercePrefs(
   };
 }
 
+function runningSnooze(row: PreferenceRow | null): string | null {
+  return row?.muted_until && new Date(row.muted_until).getTime() > Date.now() ? row.muted_until : null;
+}
+
 function hasOwn<T extends object>(object: T, key: keyof NotificationPreferences | 'mutedUntil'): boolean {
   return Object.prototype.hasOwnProperty.call(object, key);
 }
@@ -214,6 +218,8 @@ export async function GET() {
     return NextResponse.json({
       ok: true,
       preferences: coercePrefs(prefRow as PreferenceRow | null, channels || [], activePushCount || 0),
+      // Kept apart from the preferences, so a screen that saves them all back never writes it.
+      snoozedUntil: runningSnooze(prefRow as PreferenceRow | null),
       channels: channels || [],
       push: {
         activeSubscriptions: activePushCount || 0,

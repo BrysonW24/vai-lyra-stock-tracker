@@ -62,7 +62,7 @@ export function DomainRadar({
             })
             .join(' ')}
           fill="none"
-          stroke="rgba(255,255,255,0.08)"
+          stroke="rgb(var(--lyra-ink-rgb) / 0.08)"
           strokeWidth={1}
         />
       ))}
@@ -82,7 +82,7 @@ export function DomainRadar({
               y1={CENTER}
               x2={ex}
               y2={ey}
-              stroke={covered ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.05)'}
+              stroke={covered ? 'rgb(var(--lyra-ink-rgb) / 0.08)' : 'rgb(var(--lyra-ink-rgb) / 0.05)'}
               strokeWidth={1}
               strokeDasharray={covered ? undefined : '2 3'}
             />
@@ -92,7 +92,7 @@ export function DomainRadar({
               textAnchor={anchor as 'start' | 'middle' | 'end'}
               dominantBaseline="middle"
               fontSize={9}
-              className={isFocus ? 'fill-sky-300' : covered ? 'fill-white/45' : 'fill-white/20'}
+              className={isFocus ? 'fill-blue-info' : covered ? 'fill-ink-3' : 'fill-ink-dim'}
               fontWeight={isFocus ? 700 : 400}
             >
               {shortDomain(d.key, d.label)}
@@ -107,7 +107,7 @@ export function DomainRadar({
       {/* Vertices: only covered domains get a dot at their real score. Gaps have no value-axis marker -
           the dashed spoke + dimmed label above is their explicit "not measured" signal. */}
       {coveredVerts.map((v) => (
-        <circle key={v.d.key} cx={v.x} cy={v.y} r={3} fill={scoreColor(v.score)} stroke="#0b1220" strokeWidth={1} />
+        <circle key={v.d.key} cx={v.x} cy={v.y} r={3} fill={scoreColor(v.score)} stroke="var(--lyra-panel)" strokeWidth={1} />
       ))}
     </svg>
   );

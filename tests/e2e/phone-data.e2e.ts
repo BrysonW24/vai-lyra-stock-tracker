@@ -21,7 +21,7 @@ async function fits(page: Page) {
   expect.soft(clipped, 'cut off or scrolling sideways').toEqual([]);
 }
 
-test('phone fit: a portfolio in two currencies', async ({ page }) => {
+async function twoCurrencyPortfolio(page: Page) {
   await asReturningVisitor(page);
   await page.addInitScript(() => {
     localStorage.setItem(
@@ -33,13 +33,26 @@ test('phone fit: a portfolio in two currencies', async ({ page }) => {
     );
   });
   await page.route('**/api/ticker-lookup*', (route) => {
-    const symbol = (new URL(route.request().url()).searchParams.get('symbol') ?? '').toUpperCase();
+    // The app asks with POST, so the ticker is in the body.
+    const symbol = ((route.request().postDataJSON() as { symbol?: string } | null)?.symbol ?? '').toUpperCase();
     const currency = symbol.endsWith('.AX') ? 'AUD' : 'USD';
     return route.fulfill({ json: { valid: true, symbol, name: symbol, price: 150, currency, exchange: 'TEST', changePercent: 1 } });
   });
   await page.goto('/portfolio');
   await expect(page.getByText(/A\$243,000\.00/).first()).toBeVisible();
+}
+
+test('phone fit: a portfolio in two currencies', async ({ page }) => {
+  await twoCurrencyPortfolio(page);
   await fits(page);
+});
+
+test('the holdings table scrolls inside its box, never the page', async ({ page }) => {
+  await twoCurrencyPortfolio(page);
+  for (const width of [768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 812 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), { message: `at ${width}px` }).toBeLessThanOrEqual(0);
+  }
 });
 
 test('phone fit: a track record with measured rows', async ({ page }) => {

@@ -165,7 +165,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
           {gridStats.map(([label, value, tone]) => (
             // Cost basis can hold one amount per currency: a full row on a phone, and it wraps, never cuts.
             <div className={`terminal-panel rounded-cell p-2 ${label === 'Cost basis' ? 'col-span-3 md:col-span-1' : label === 'Scan timeframe' ? 'col-span-2 md:col-span-1' : ''}`} key={label}>
-              <p className="text-[9px] uppercase tracking-[0.12em] text-ink-3">{label}</p>
+              <p className="text-xs uppercase tracking-[0.12em] text-ink-3">{label}</p>
               <p className={`numeric mt-0.5 font-mono text-sm font-semibold md:text-base ${label === 'Cost basis' ? 'break-words' : 'truncate'} ${tone}`}>{value}</p>
             </div>
           ))}
@@ -199,7 +199,8 @@ export function PortfolioView({ data }: { data: DashboardData }) {
             </p>
           ) : (
             <>
-              <div className="hidden overflow-x-auto md:block">
+              {/* relative: keeps the header's screen-reader label inside this scroll box, not past the page edge */}
+              <div className="relative hidden overflow-x-auto md:block">
                 <table className="min-w-[1180px] text-left text-xs">
                   <thead className="bg-chrome font-mono uppercase text-ink-3">
                     <tr>
@@ -270,7 +271,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                         )}
                         <td className="px-3 py-2">{holding.macdState}</td>
                         <td className="px-3 py-2">{holding.riskState.replaceAll('_', ' ')}</td>
-                        <td className="px-3 py-2 text-accent">{holding.scanned === false ? '-' : holding.actionState.replaceAll('_', ' ')}</td>
+                        <td className="px-3 py-2 text-accent">{holding.scanned === false ? '-' : holding.suggestedAction}</td>
                         <td className={`px-3 py-2 ${toneClass(holding.unrealisedPnl)}`}>
                           {formatCurrency(holding.unrealisedPnl, holding.currency)} / {formatPercent(holding.unrealisedPnlPercent)}
                         </td>
@@ -301,7 +302,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                           <TickerLogo symbol={holding.symbol} size={20} />
                           <p className="font-mono text-sm font-semibold">{holding.symbol}</p>
                         </div>
-                        <p className="shrink-0 font-mono text-[11px] text-accent">{holding.scanned === false ? 'price only' : holding.actionState.replaceAll('_', ' ')}</p>
+                        <p className="shrink-0 font-mono text-[11px] text-accent">{holding.scanned === false ? 'price only' : holding.suggestedAction}</p>
                       </div>
                       {/* The reader's own plan first, then weight; gain against cost last. */}
                       <p className={`mt-1 break-words text-xs leading-5 ${statusFor(holding).due ? 'text-accent' : 'text-ink'}`}>{statusFor(holding).text}</p>

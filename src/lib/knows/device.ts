@@ -1,9 +1,11 @@
 /** The same sections, built from what this browser holds - and the erasing of them. */
 import { loadAi, loadProfile, DEFAULT_PROFILE } from '@/lib/account';
 import { loadAlertPrefs } from '@/lib/alert-prefs';
+import { loadDevicePlans } from '@/lib/holding-plans';
 import { loadLocalHoldings } from '@/lib/local-portfolio';
 import { loadLocalTradeLogs } from '@/lib/local-trades';
 import { loadLocalWatchlist } from '@/lib/local-watchlist';
+import { loadDeviceReasons } from '@/lib/trade-journal';
 import { loadOnboardingSummary, saveOnboardingSummary } from '@/lib/onboarding-summary';
 import { loadDeviceProfile, saveDeviceProfile } from '@/lib/preferences/device';
 import { aiSection, bookSection, messageSection, noticedSection, setupSection, type ClearItem, type KnowsSection } from './sections';
@@ -50,6 +52,8 @@ export function deviceSections(): KnowsSection[] {
         watchlist: watchlist.length,
         levels: watchlist.filter((item) => item.targetBuyPrice !== undefined).length,
         trades: loadLocalTradeLogs().length,
+        plans: loadDevicePlans(null).length,
+        reasons: loadDeviceReasons(null).length,
       },
       'device',
     ),

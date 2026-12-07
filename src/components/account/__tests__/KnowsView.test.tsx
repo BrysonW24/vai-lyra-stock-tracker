@@ -43,3 +43,17 @@ describe('what Lyra knows, in Solo', () => {
     expect(JSON.parse(store.get('lyra.onboarding.summary')!)).toMatchObject({ onboarded: true });
   });
 });
+
+describe('what Lyra knows, signed out on the account site', () => {
+  it('says to sign in and offers nothing to download', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://db.test');
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'anon');
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: false }), { status: 401 }));
+    const { container } = render(<KnowsView />);
+    expect(await screen.findByText('Sign in to see the facts you told Lyra.')).toBeTruthy();
+    expect(screen.getByText('Sign in to download what your account holds, or to delete it.')).toBeTruthy();
+    expect(container.textContent).not.toContain('Solo');
+    expect(container.querySelector('a[href="/api/account/export"]')).toBeNull();
+    vi.unstubAllGlobals();
+  });
+});

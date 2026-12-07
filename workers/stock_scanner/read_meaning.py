@@ -61,9 +61,46 @@ _SIMPLE_RE = re.compile(rf"\b({'|'.join(_ALL)})\b", re.IGNORECASE)
 _ONE_RE = re.compile(r"\bone(?=\s+(?:names?|stocks?|tickers?|setups?|more|up|down)\b)", re.IGNORECASE)
 # The things the facts count. A number word in front of one of them is a count the facts can check.
 _COUNTED = r"(?:names?|stocks?|tickers?|setups?|others?)"
+# "a hundred", "sixty thousand", "two hundred and five", "a dozen", "half a dozen".
+_BIG_WORD = (
+    rf"(?:(?:(?:a|one|{_NUMBER_WORD})[\s-])?(?:hundred|thousand)(?:(?:\s+and)?[\s-]{_NUMBER_WORD})?"
+    rf"|(?:half\s+a|a|one|{_NUMBER_WORD})[\s-]dozen)"
+)
+_ANY_WORD = rf"(?:{_BIG_WORD}|{_NUMBER_WORD}|one)"
+_BARE = rf"(?:{_BIG_WORD}|{_NUMBER_WORD})"  # not "one": "this one fell" counts nothing
+_APPROX = r"(?:-odd|-plus|\s+or\s+so)"  # "forty-odd", "a hundred or so"
 # A number word, then up to two describing words, then something the facts count: "sixty-one names",
-# "seven prior strong setups", "sixty others".
-_COUNTED_WORD_RE = re.compile(rf"\b({_NUMBER_WORD}|one)\b(?=(?:\s+[a-z-]+){{0,2}}\s+{_COUNTED}\b)", re.IGNORECASE)
+# "seven prior strong setups", "sixty others", "a hundred names".
+_COUNTED_WORD_RE = re.compile(rf"\b({_ANY_WORD})\b(?={_APPROX}?(?:\s+[a-z-]+){{0,2}}\s+{_COUNTED}\b)", re.IGNORECASE)
+# A count with its noun left out. Read only where what comes before or after shows it is a count, so
+# "three to one", "about twenty sessions" and "around ten percent" stay the turns of phrase they are.
+_LEAD = (
+    r"(?:about|around|roughly|nearly|almost|approximately|some|over|under|only|just|more than|fewer than|less than|at least|up to"
+    r"|scanned|checked|screened|reviewed|counted|covered|tracked)"
+)
+_MOVED = (
+    r"(?:fell|rose|sank|slid|advanced|declined|dropped|climbed|gained|slipped"
+    r"|have\s+(?:fallen|risen|sunk|slid|advanced|declined|dropped|climbed|gained|slipped)"
+    r"|were\s+(?:down|up|lower|higher)|(?:finished|closed|ended)\s+(?:up|down|higher|lower))"
+)
+_ENDS = r"\s*(?:[.,;:!?)]|$)"
+_AS_A_COUNT = rf"(?:{_ENDS}|\s+of\s+(?:them|those|these)\b|\s+(?:companies|{_MOVED}|were|are)\b)"
+_NOUNLESS_RES = (
+    re.compile(rf"\b{_LEAD}\s+({_BARE})\b(?={_APPROX}?{_AS_A_COUNT})", re.IGNORECASE),
+    re.compile(rf"\b({_BARE})\b(?={_APPROX}{_AS_A_COUNT})", re.IGNORECASE),
+    re.compile(rf"\b({_BARE})\b(?=\s+{_MOVED}\b)", re.IGNORECASE),
+)
+# "eighty companies", "eighty shares fell". Tens and up only: "two companies" is a turn of phrase.
+_COMPANIES_RE = re.compile(
+    rf"\b({_BIG_WORD}|(?:{'|'.join(_TENS)})(?:[\s-](?:{'|'.join(_ONES)}))?)\b"
+    rf"(?={_APPROX}?\s+(?:companies\b|shares\s+(?:{_MOVED}|were|have)\b))",
+    re.IGNORECASE,
+)
+# The facts do not count groups, so in a sentence about them a small number with no noun is left alone.
+_GROUPS_RE = re.compile(r"\b(?:groups?|sectors?)\b", re.IGNORECASE)
+_MOST_GROUPS = 19
+# "the two fell" points back at names already given.
+_POINTING_RE = re.compile(r"\b(?:the|those|these)(?:\s+(?:first|last|other|same))?\s+$", re.IGNORECASE)
 # Words that make a count about the reader's own book, which the session's totals say nothing about.
 _READERS_OWN_RE = re.compile(r"\b(?:your|you|yours|holdings?|held|positions?|portfolio|book)\b", re.IGNORECASE)
 
@@ -75,10 +112,20 @@ def plain_hyphens(text: str) -> str:
     return text
 
 
-def _number(word: str) -> int:
-    word = word.lower()
-    parts = re.split(r"[\s-]", word)
-    return _TENS[parts[0]] + _ONES[parts[1]] if len(parts) == 2 else {**_ALL, "one": 1}[word]
+def _number(words: str) -> int:
+    total = current = 0
+    for word in re.split(r"[\s-]+", words.lower()):
+        if word == "hundred":
+            current = (current or 1) * 100
+        elif word == "thousand":
+            total, current = total + (current or 1) * 1000, 0
+        elif word == "dozen":
+            current = (current or 1) * 12
+        elif word == "half":
+            return 6  # only ever "half a dozen"
+        elif word not in ("a", "and"):
+            current += {**_ALL, "one": 1}[word]
+    return total + current
 
 
 def digits_for_words(text: str) -> str:
@@ -95,14 +142,30 @@ def counted_digits(text: str) -> str:
     the things the facts count, and so the only spelled numbers the figure check can hold to the
     facts. "Sixty-one names" becomes "61 names"; "seven of the eight groups", "three to one" and
     "a twenty-four hour rout" are left as the turns of phrase they are, and so is a count of the
-    reader's own holdings, which the session's totals say nothing about."""
+    reader's own holdings, which the session's totals say nothing about. A count with its noun
+    left out ("about sixty", "sixty fell") is read too."""
     text = plain_hyphens(text)
 
-    def swap(match: re.Match[str]) -> str:
-        around = text[max(0, match.start() - 24) : match.end() + 40]
-        return match.group(0) if _READERS_OWN_RE.search(around) else str(_number(match.group(1)))
+    group_talk = bool(_GROUPS_RE.search(text))
 
-    return _COUNTED_WORD_RE.sub(swap, text)
+    def swap(match: re.Match[str], nounless: bool = False) -> str:
+        around = match.string[max(0, match.start(1) - 24) : match.end(1) + 40]
+        if _READERS_OWN_RE.search(around):
+            return match.group(0)
+        value = _number(match.group(1))
+        before, after = match.string[: match.start(1)], match.string[match.end(1) :]
+        # "one of the names" and "the one name" pick a name out; they do not count how many.
+        if match.group(1).lower() == "one" and (_POINTING_RE.search(before) or re.match(r"\s+of\b", after)):
+            return match.group(0)
+        if nounless and ((group_talk and value <= _MOST_GROUPS) or (value <= 10 and _POINTING_RE.search(before))):
+            return match.group(0)
+        lead = match.group(0)[: match.start(1) - match.start()]  # the "about " of a hedged count
+        return f"{lead}{value:,}"
+
+    text = _COMPANIES_RE.sub(swap, _COUNTED_WORD_RE.sub(swap, text))
+    for pattern in _NOUNLESS_RES:
+        text = pattern.sub(lambda match: swap(match, nounless=True), text)
+    return text
 
 
 # --- the facts, in the shape the checks need -------------------------------------------------
