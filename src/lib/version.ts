@@ -23,11 +23,12 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.149.6',
+    version: '0.149.11',
     date: '2026-12-07',
     title: 'Hand-written research says so at the top',
     highlights: [
       'Small caps, supply chains and the catalyst radar now say above the first row that they were written by hand, and up to when.',
+      'Fixed: during setup, the step you had just left could stay on the page underneath the new one.',
     ],
   },
   {

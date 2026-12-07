@@ -6,13 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.149.6] - 2026-12-07
+## [0.149.11] - 2026-12-07
 
 Hand-written research says so at the top.
 
 ### Changed
 
 - Small caps, supply chains and the catalyst radar now say above the first row that they were written by hand, and up to when.
+- Fixed: during setup, the step you had just left could stay on the page underneath the new one.
 
 ## [0.149.3] - 2026-12-07
 
@@ -2105,8 +2106,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.6...HEAD
-[0.149.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.3...v0.149.6
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.11...HEAD
+[0.149.11]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.3...v0.149.11
 [0.149.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.2...v0.149.3
 [0.149.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.1...v0.149.2
 [0.149.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.0...v0.149.1
