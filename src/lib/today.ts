@@ -7,7 +7,7 @@ import type { CalendarEvent } from '@/lib/calendar';
 import { formatCurrency, formatSignedPercent } from '@/lib/format';
 import type { NextAction } from '@/lib/next-best-actions';
 import { thresholdsForRisk, type PortfolioAction } from '@/lib/portfolio-actions';
-import { bookTotals, unpricedNote } from '@/lib/portfolio-totals';
+import { bookTotals, isPriced, unpricedNote } from '@/lib/portfolio-totals';
 import { currencyForSymbol } from '@/lib/symbols';
 import type { PortfolioHolding, SignalRow, WatchlistRow } from '@/types/scanner';
 
@@ -117,6 +117,8 @@ export function reachedFacts(input: TodayInput): string[] {
     if (h.unrealisedPnlPercent <= t.cutLossPct) {
       return [`${h.symbol} is ${formatSignedPercent(h.unrealisedPnlPercent)} against cost, past the ${t.cutLossPct}% loss line.`];
     }
+    // The same risk read the block underneath shows, so the two never disagree.
+    if (h.riskState === 'elevated_risk') return [`${h.symbol}: Lyra reads rising risk.`];
     if (h.portfolioWeight > t.maxPositionPct) {
       const whose = input.maxPositionPct ? 'your' : 'the default';
       return [`${h.symbol} is ${Math.round(h.portfolioWeight)}% of your holdings, above ${whose} ${t.maxPositionPct}% limit.`];
@@ -131,8 +133,11 @@ function needsLine(input: TodayInput, at: Date | null): TodayLine {
   if (input.holdings.length === 0 && input.watchedSymbols.length === 0) return { ...base, text: 'Nothing to check yet.', href: '/watchlist' };
 
   const stale = input.mode !== 'demo' && (!at || input.now.getTime() - at.getTime() > STALE_DAYS * 86_400_000);
+  // Weights are unknown across two currencies, so the size limit was never checked.
+  const mixed = new Set(input.holdings.filter(isPriced).map((h) => h.currency ?? 'USD')).size > 1;
   const gaps = [
     unpricedNote(input.holdings),
+    mixed ? 'The size limit is not checked across two currencies' : null,
     stale ? (at ? `Prices stop at ${shortDate(sydneyDate(at))}, so this is not current` : 'No scored prices for your names') : null,
   ].filter(Boolean);
   const note = gaps.length ? gaps.join('. ') : undefined;
@@ -209,7 +214,8 @@ export function reportNextActions(actions: NextAction[]): NextAction[] {
       case 'approaching_target':
         return say(a.title.replace('its target buy zone', 'the level you set'), 'From your watchlist.');
       case 'add_watchlist':
-        return say('Your watchlist is empty', 'Names you watch appear here.');
+        // A bare "Add NVDA" button reads like a purchase, so this one only opens the watchlist.
+        return [{ ...a, title: 'Your watchlist is empty', detail: 'Names you watch appear here.', cta: { label: 'Watchlist', href: '/watchlist' } }];
       case 'add_portfolio':
         return say('No holdings added', 'Holdings you add appear here.');
       default:

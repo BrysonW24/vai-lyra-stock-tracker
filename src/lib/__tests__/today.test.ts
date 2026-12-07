@@ -37,6 +37,16 @@ describe('Today', () => {
     expect(line(input(), 'changed').text).toContain('1 up, 1 down. Largest move: NVDA -2.3%.');
   });
 
+  it('does not claim "nothing" while a risk read is up, or when sizes could not be checked', () => {
+    const risky = input();
+    risky.holdings[0] = { ...risky.holdings[0], riskState: 'elevated_risk' };
+    expect(line(risky, 'needs').text).toBe('NVDA: Lyra reads rising risk.');
+    const mixed = input();
+    mixed.holdings[0] = { ...mixed.holdings[0], currency: 'AUD' };
+    expect(line(mixed, 'needs').text).toBe('Nothing reached in the figures Lyra has.');
+    expect(line(mixed, 'needs').note).toContain('two currencies');
+  });
+
   it('does not claim "nothing" on old prices', () => {
     const needs = line(input({ at: '2026-06-02T20:00:00Z' }), 'needs');
     expect(needs.text).toBe('Nothing reached in the figures Lyra has.');
