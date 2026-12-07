@@ -103,6 +103,8 @@ export interface Book extends CurrencyTotal {
   gainNote: string | null;
   /** What to show when `pnl` is NaN. */
   noGain: string;
+  /** `pnl` counts a holding whose splits could not be read. */
+  doubted: boolean;
 }
 
 /**
@@ -127,6 +129,7 @@ export function bookTotals(holdings: PortfolioHolding[], preferred = 'USD', cash
     uncostedValue: finiteSum(covered.filter((holding) => !hasGain(holding)).map((holding) => holding.marketValue)),
     gainNote: gainNotes(covered),
     noGain: noGainWords(covered),
+    doubted: covered.some((holding) => holding.splitCheck === 'failed' && hasCost(holding)),
     note: left.length > 0 ? `Not in this total: ${left.join('; ')}` : null,
   };
 }

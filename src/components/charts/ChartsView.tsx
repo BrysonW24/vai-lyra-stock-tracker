@@ -86,6 +86,7 @@ export function ChartsView({ data }: { data: DashboardData }) {
           loadLocalHoldings(),
           data.signals,
           quotes,
+          { awaitSplits: true },
         ),
         watchlist: buildLocalWatchlistRows(
           localWatchItems,

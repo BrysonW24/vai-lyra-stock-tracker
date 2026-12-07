@@ -291,6 +291,7 @@ export function SoloCommandLayout({
     investedBasis: book.cost,
     uncostedValue: book.uncostedValue,
     noReturn: book.noGain,
+    returnDoubted: book.doubted,
     cashAvailable,
     monthlyContribution: inBase ? (capital?.monthlyContribution ?? null) : null,
     targetAmount: null,

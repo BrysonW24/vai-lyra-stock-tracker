@@ -11,6 +11,7 @@ import { computeGoalProgress } from '@/lib/goal';
 import { withSplits } from '@/lib/holding-splits-server';
 import { buildLocalPortfolioHoldings, type LocalQuotes } from '@/lib/local-dashboard';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
+import { compareWithIndex } from '@/lib/portfolio-frame';
 import { bookTotals } from '@/lib/portfolio-totals';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
 
@@ -55,6 +56,13 @@ describe('until the splits are known', () => {
     expect(alerts(holdings)).not.toContain('cut_loss');
     expect(tiles(holdings)).toContain('Splits unchecked');
     expect(tiles(holdings)).not.toMatch(/-\d+\.\d%/);
+
+    const book = bookTotals(holdings);
+    const goal = computeGoalProgress({ equity: book.value, investedBasis: book.cost, returnDoubted: book.doubted });
+    expect(goal.returnDoubted).toBe(true);
+    expect(goal.subline).toContain('(split unchecked)');
+    const series = { dates: ['2024-01-02', '2024-07-01'], closes: [100, 110] };
+    expect(compareWithIndex(holdings, { USD: series })).toEqual([]);
   });
 
   it('marks an account holding whose history could not be read', async () => {

@@ -100,7 +100,7 @@ export function compareWithIndex(holdings: PortfolioHolding[], indices: Partial<
     for (const holding of rows) {
       const paid = holding.averagePrice * holding.quantity + (holding.brokerageFee ?? 0);
       const then = holding.purchaseDate ? closeAt(series, holding.purchaseDate) : null;
-      if (!isPriced(holding) || !then || !hasCost(holding)) continue;
+      if (!isPriced(holding) || !then || !hasCost(holding) || holding.splitCheck) continue;
       cost += paid;
       value += holding.marketValue;
       indexValue += paid * (latest / then);

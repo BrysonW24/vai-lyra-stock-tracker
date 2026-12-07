@@ -26,6 +26,8 @@ export interface GoalInput {
   uncostedValue?: number;
   /** What to say when no holding can show a return; defaults to the no-cost words. */
   noReturn?: string;
+  /** The return counts a holding whose splits could not be read. */
+  returnDoubted?: boolean;
   /** Recurring monthly top-up, if any - drives the pace-to-target estimate. */
   monthlyContribution?: number | null;
   /** Explicit user target amount, if set. Overrides the milestone ladder. */
@@ -50,6 +52,7 @@ export interface GoalProgress {
   /** False when holdings are there but none has a cost saved: there is no return to show. */
   returnKnown: boolean;
   noReturn: string;
+  returnDoubted: boolean;
   /** Months to reach the target from contributions ALONE (no assumed market growth). Null when unknown. */
   monthsToTargetAtContribution: number | null;
   pace: GoalPace;
@@ -127,7 +130,7 @@ export function computeGoalProgress(input: GoalInput): GoalProgress {
 
   const goalLabel = input.primaryGoal ? input.primaryGoal.replace(/_/g, ' ') : null;
   const headline = `${fmt(equity)} of ${fmt(target)}${targetIsMilestone ? ' (next milestone)' : ' target'} - ${progressPct}% there`;
-  const returnBit = investedBasis > 0 ? `${investedReturnDollars >= 0 ? '+' : '-'}${fmt(Math.abs(investedReturnDollars))} (${totalReturnPct >= 0 ? '+' : ''}${totalReturnPct}%) on invested capital` : uncosted > 0 ? `${input.noReturn ?? 'No cost saved'}, so no gain to show` : 'no positions open yet';
+  const returnBit = investedBasis > 0 ? `${investedReturnDollars >= 0 ? '+' : '-'}${fmt(Math.abs(investedReturnDollars))} (${totalReturnPct >= 0 ? '+' : ''}${totalReturnPct}%) on invested capital${input.returnDoubted ? ' (split unchecked)' : ''}` : uncosted > 0 ? `${input.noReturn ?? 'No cost saved'}, so no gain to show` : 'no positions open yet';
   const paceBit =
     monthsToTargetAtContribution !== null
       ? `${fmt(remaining)} to go - about ${monthsToTargetAtContribution} month${monthsToTargetAtContribution === 1 ? '' : 's'} on your top-ups alone.`
@@ -145,6 +148,7 @@ export function computeGoalProgress(input: GoalInput): GoalProgress {
     totalReturnPct,
     returnKnown: investedBasis > 0 || uncosted === 0,
     noReturn: input.noReturn ?? 'No cost saved',
+    returnDoubted: input.returnDoubted === true,
     monthsToTargetAtContribution,
     pace,
     headline,
