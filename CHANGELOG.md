@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.145.0] - 2026-12-07
+## [0.150.0] - 2026-12-07
 
 A free evening briefing: news pages Lyra opens itself, written by an open model, your names first.
 
@@ -16,6 +16,20 @@ A free evening briefing: news pages Lyra opens itself, written by an open model,
 - Every item is checked twice before you see it: each figure must be on the page it came from, with no advice and no price calls. An item that fails is left out, never edited.
 - It appears on Updates and AI Briefing. Items about names you hold or watch come first, ordered in your browser when you have no account - your holdings are not sent anywhere for this.
 - It is shown in the app only. Sending it to Telegram and email subscribers comes in a later release.
+
+## [0.146.0] - 2026-12-07
+
+Easier to read on every screen, and the calculators now show the right answer.
+
+### Changed
+
+- Fixed: every calculator showed the answer for your previous setting, and nothing until you moved a slider. The answer now matches what is on screen.
+- No text is smaller than 12px on a phone (11px on a computer), and dim grey text is brighter, in both the dark and light themes.
+- Buttons and links take a finger-sized tap without the screens getting any airier, and the demo banner is now one row.
+- Filings, insider flow, government awards, investor positions and themes say at the top that they are written examples or research, not a live feed.
+- No more sideways scroll on Watchlist, Simulation and Strategy Lab, and company names wrap on a phone instead of being cut off.
+- Fixed: three Fusion Energy companies showed "NaN" for a score, two dead links on Your Activity, and a broken line on the welcome page.
+- The trade log no longer says both "sign in" and "no trades yet", and example filings and insider trades are not labelled as if they came from the SEC.
 
 ## [0.144.0] - 2026-11-19
 
@@ -2023,8 +2037,9 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.145.0...HEAD
-[0.145.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.144.0...v0.145.0
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.150.0...HEAD
+[0.150.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.146.0...v0.150.0
+[0.146.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.144.0...v0.146.0
 [0.144.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.143.0...v0.144.0
 [0.143.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.142.0...v0.143.0
 [0.142.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.141.0...v0.142.0

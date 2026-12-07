@@ -2845,7 +2845,7 @@
       "fus-offtake-ppas"
     ],
     "sizeBucket": "mega",
-    "exposure": "indirect",
+    "exposure": "second-order",
     "whyItMatters": "Signed the largest direct corporate fusion offtake to date: 200 MW (half the output) of Commonwealth Fusion Systems' first 400 MW ARC plant in Chesterfield County, Virginia (announced 2025-06-30), plus repeated equity - CFS investor since 2021 and again in the 2025-08 Series B2. Also invested in TAE Technologies. The most consistent hyperscaler capital allocator across fusion developers.",
     "evidence": 93,
     "evidenceSummary": "200 MW ARC PPA confirmed by CFS and Google announcements (2025-06-30); Series B2 participation confirmed by TechCrunch and CFS (2025-08-28).",
@@ -2868,7 +2868,7 @@
       "fus-offtake-ppas"
     ],
     "sizeBucket": "large",
-    "exposure": "indirect",
+    "exposure": "second-order",
     "whyItMatters": "The energy major with the deepest fusion commitment: CFS shareholder since 2018, added in the 2020 Series A, 2021 Series B and 2025 Series B2, and signed a $1B+ power purchase agreement for output from the first ARC plant (2025-09-22) - the second offtake on that plant after Google. Gives listed-market exposure to CFS commercialization without a CFS listing existing.",
     "evidence": 90,
     "evidenceSummary": "$1B+ PPA confirmed by Eni press release and PR Newswire (2025-09-22); shareholding history stated in the same release.",
@@ -2891,7 +2891,7 @@
       "fus-offtake-ppas"
     ],
     "sizeBucket": "large",
-    "exposure": "indirect",
+    "exposure": "second-order",
     "whyItMatters": "First industrial (non-tech) fusion offtaker: agreed with Helion to develop a 500 MW fusion plant at a Nucor steel mill and made a direct $35M investment in Helion (2023-09-27), then re-upped in Helion's 2025 Series F. A steelmaker buying fusion baseload is the clearest signal that fusion demand extends beyond data centers.",
     "evidence": 86,
     "evidenceSummary": "500 MW plant collaboration and $35M investment confirmed by Nucor press release and PR Newswire (2023-09-27); Series F participation listed by Helion (2025-01-28).",

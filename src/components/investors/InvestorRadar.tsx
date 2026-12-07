@@ -1,5 +1,6 @@
 'use client';
 
+import { SampleNote } from '@/components/SampleNote';
 import { TickerLogo } from '@/components/TickerLogo';
 import { FILING_CAVEAT, type Investor, type InvestorAction } from '@/lib/world-radar';
 
@@ -67,6 +68,11 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
 
   return (
     <div className="space-y-3">
+      <SampleNote label="Written summaries, not a live feed">
+        Positions, weights and notes were entered by hand for the quarter to 31 March 2026. Check the filing itself before
+        relying on any of them.
+      </SampleNote>
+
       <section className="rounded-cell border border-accent-border bg-accent-tint p-2.5">
         <p className="text-[9px] font-semibold uppercase tracking-[0.12em] text-accent">Delayed filing data</p>
         <p className="mt-1 text-[10px] leading-4 text-ink-2">{FILING_CAVEAT}</p>
@@ -79,7 +85,7 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
           ['Small caps held', smallCapMoves, 'text-pending'],
         ] as const).map(([label, count, tone]) => (
           <div className="rounded-cell border border-line-strong bg-panel p-2" key={label}>
-            <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{label}</p>
+            <p className="sm:truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{label}</p>
             <p className={`numeric mt-0.5 truncate font-mono text-sm font-semibold md:text-base ${tone}`}>{count}</p>
           </div>
         ))}
@@ -126,7 +132,7 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
                   </span>
                   <TickerLogo symbol={move.symbol} companyName={move.name} size={13} />
                   <span className="shrink-0 font-mono text-[11px] font-semibold text-ink">{move.symbol}</span>
-                  <span className="min-w-0 flex-1 truncate text-[10px] text-ink-3">{move.name}</span>
+                  <span className="min-w-0 flex-1 sm:truncate text-[10px] text-ink-3">{move.name}</span>
                   {smallCapSet.has(move.symbol) && (
                     <span className="shrink-0 rounded border border-pending/40 bg-pending/10 px-1 py-px font-mono text-[8px] tracking-[0.08em] text-pending">
                       SMALL CAP

@@ -52,14 +52,11 @@ export function DualLauncher() {
   return (
     <>
       <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))] z-40 flex flex-col items-center gap-1.5 xl:bottom-4">
-        {/* position dots */}
-        <div className="flex items-center gap-1.5">
+        {/* position dots - a cue only: 6px is no tap target, and the chevron and swipe switch */}
+        <div className="flex items-center gap-1.5" aria-hidden="true">
           {SLOTS.map((s) => (
-            <button
+            <span
               key={s.id}
-              type="button"
-              onClick={() => setActive(s.id)}
-              aria-label={`Show ${s.label}`}
               className={`h-1.5 rounded-full transition-all ${active === s.id ? `w-4 ${s.id === 'chat' ? 'bg-pending' : 'bg-accent'}` : 'w-1.5 bg-line-hair'}`}
             />
           ))}
@@ -87,7 +84,7 @@ export function DualLauncher() {
               type="button"
               onClick={open}
               aria-label={`Open ${slot.label}`}
-              className={`inline-flex items-center gap-1.5 rounded-full ${slot.bg} px-3 py-2 text-xs font-semibold text-ink-title transition border border-transparent ${slot.ring}`}
+              className={`inline-flex items-center gap-1.5 rounded-full ${slot.bg} px-3 py-2 [@media(pointer:coarse)]:min-h-11 text-xs font-semibold text-ink-title transition border border-transparent ${slot.ring}`}
             >
               <Icon size={15} className={slot.accent} /> {slot.label}
             </button>
@@ -95,7 +92,7 @@ export function DualLauncher() {
               type="button"
               onClick={flip}
               aria-label="Switch action"
-              className="grid h-7 w-6 place-items-center rounded-full text-ink-dim transition hover:text-ink-title"
+              className="grid h-7 w-6 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-9 place-items-center rounded-full text-ink-dim transition hover:text-ink-title"
             >
               <ChevronRight size={14} />
             </button>

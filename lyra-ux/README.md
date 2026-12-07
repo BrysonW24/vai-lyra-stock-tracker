@@ -34,3 +34,10 @@ status accents, one gradient CTA per view, honest data or no data.
   violet = pending/queued, red = blocked/risk) and are never used decoratively.
 - Empty/insufficient states say so ("not enough evidence") - a beautiful surface never fakes a
   number. Loading states are skeletons, not spinners.
+
+## Readability floors and the walk (2026-12-07)
+
+- Floors live in `src/app/globals.css` (type 12px phone / 11px desktop, AA dim ink, 44px hit areas,
+  no implicit grid tracks). Guard: `src/components/__tests__/readability-floor.test.ts`.
+- Measured walk of every route at 375px and 1440px: `lyra-ux/walk-readability.mjs` (usage in its header).
+- Hand-written content carries `SampleNote` ABOVE its rows. Ecosystem conventions: `vd-ux-ui/`.
