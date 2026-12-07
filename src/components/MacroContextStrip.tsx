@@ -2,6 +2,7 @@
 
 import { ArrowUpRight } from 'lucide-react';
 import type { DeltaDirection, MacroSnapshot, MacroStance } from '@/lib/macro-context';
+import { TapeNote } from '@/components/TapeNote';
 
 const STANCE_COLOR: Record<MacroStance, { text: string; dot: string }> = {
   easing: { text: 'text-blue-focus', dot: 'bg-blue-focus' },
@@ -50,6 +51,10 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
       source: 'RBA',
     },
   ] as { key: string; label: string; value: string; change: string; href?: string; source?: string; implication?: string }[];
+
+  if (data.indicators.length === 0) {
+    return <TapeNote label={`${data.countryCode} Macro`} text="Economy figures unavailable just now." />;
+  }
 
   return (
     <div className="intel-marquee terminal-panel glass-hero relative flex items-center overflow-hidden rounded-panel">
