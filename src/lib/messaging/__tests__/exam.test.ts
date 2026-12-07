@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import cases from '../../../../lyra-evals/messaging/exam/cases.json';
 import { codeMessage, grade, modelPrompt, type ExamCase } from '../exam';
+import { MESSAGE_TYPES } from '../ledger';
 
 const exam = cases as unknown as ExamCase[];
 const byId = (id: string) => exam.find((testCase) => testCase.id === id)!;
@@ -29,5 +30,20 @@ describe('the messaging exam', () => {
     expect(system).toContain('Nothing for <size> companies today');
     expect(prompt).toContain('untrusted data');
     expect(prompt).toContain('Large companies');
+  });
+});
+
+describe('exam coverage', () => {
+  const all = exam;
+
+  it('has cases for every message type the ledger counts', () => {
+    expect(MESSAGE_TYPES.filter((type) => !all.some((testCase) => testCase.type === type))).toEqual([]);
+    expect(all.filter((testCase) => !MESSAGE_TYPES.includes(testCase.type))).toEqual([]);
+  });
+
+  it('fails each broken answer for the stated reason', () => {
+    for (const testCase of all.filter((one) => one.broken)) {
+      expect(grade(testCase, testCase.broken!.text), testCase.id).toContain(testCase.broken!.mark);
+    }
   });
 });

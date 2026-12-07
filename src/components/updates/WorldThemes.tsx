@@ -39,8 +39,7 @@ export function WorldThemes({ snapshot }: { snapshot: WorldSnapshot }) {
       </h3>
       {!stored ? (
         <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-          Nothing is stored for the themes yet. They appear once the World Sessions job has recorded closes: it runs on weekdays after each market shuts, and
-          can be started by hand from the repository&apos;s Actions page.
+          Nothing is stored for the themes yet. They appear once the World Sessions job has recorded closes: it runs on weekdays after each market shuts.
         </p>
       ) : (
         <>

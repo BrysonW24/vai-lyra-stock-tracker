@@ -2,6 +2,7 @@
 /**
  * (Re)register Lyra's Telegram webhook: npm run telegram:webhook [-- --check]
  *
+ * Also registers the default command menu (contracts/telegram/commands.json).
  * Points the app bot (TELEGRAM_BOT_TOKEN) at <base>/api/webhooks/telegram with the
  * TELEGRAM_WEBHOOK_SECRET header and the update types the webhook handles. Those types come from
  * contracts/feedback/telegram-feedback.json (allowed_updates) - the same file the webhook's feedback
@@ -57,6 +58,11 @@ try {
       process.exit(2);
     }
     await call('setWebhook', { url: `${base}/api/webhooks/telegram`, secret_token: secret, allowed_updates: allowedUpdates });
+    // The menu every private chat starts with. Circle members and owners get their own when they join or send /help.
+    const { commands } = JSON.parse(readFileSync(new URL('contracts/telegram/commands.json', root), 'utf8'));
+    const menu = commands.filter((row) => row.menus?.includes('default')).map((row) => ({ command: row.name, description: row.description }));
+    await call('setMyCommands', { commands: menu, scope: { type: 'all_private_chats' } });
+    console.log(`[telegram-webhook] menu: ${menu.map((row) => `/${row.command}`).join(' ')}`);
   }
   const info = await call('getWebhookInfo');
   if (!info.url) {

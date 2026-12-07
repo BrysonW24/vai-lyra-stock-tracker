@@ -253,6 +253,12 @@ export function sendChatAction(chatId: string, action: 'typing' = 'typing'): Pro
   return callTelegram('sendChatAction', { chat_id: chatId, action });
 }
 
+/** The command menu Telegram shows beside the text box in one chat; an empty list gives the chat the default menu back. */
+export function setChatCommands(chatId: string, commands: ReadonlyArray<{ command: string; description: string }>): Promise<TelegramCallResult> {
+  const scope = { type: 'chat', chat_id: chatId };
+  return commands.length ? callTelegram('setMyCommands', { commands, scope }) : callTelegram('deleteMyCommands', { scope });
+}
+
 /** Swap the buttons under a message the bot sent (the feedback flow's next step). */
 export function editMessageReplyMarkup(chatId: string, messageId: number, replyMarkup: unknown): Promise<TelegramCallResult> {
   return callTelegram('editMessageReplyMarkup', { chat_id: chatId, message_id: messageId, reply_markup: replyMarkup });
