@@ -41,6 +41,22 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.198.3',
+    date: '2026-12-07',
+    title: 'The privacy page describes the linked record',
+    highlights: [
+      'It now says what the one-record-per-person feature would hold, who could read it and how it is deleted. The feature is not switched on.',
+    ],
+  },
+  {
+    version: '0.179.8',
+    date: '2026-12-07',
+    title: 'The privacy page says who can read your notes',
+    highlights: [
+      'The privacy page and policy now say the people who run Lyra can read what is in your account, to run the service, and that other users cannot.',
+    ],
+  },
+  {
     version: '0.165.21',
     date: '2026-12-07',
     title: 'Fundamentals no longer calls a slow read a failed one',

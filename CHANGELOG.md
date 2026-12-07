@@ -24,6 +24,22 @@ A broker file with no dates still imports.
 
 ## [Unreleased]
 
+## [0.198.3] - 2026-12-07
+
+The privacy page describes the linked record.
+
+### Changed
+
+- It now says what the one-record-per-person feature would hold, who could read it and how it is deleted. The feature is not switched on.
+
+## [0.179.8] - 2026-12-07
+
+The privacy page says who can read your notes.
+
+### Changed
+
+- The privacy page and policy now say the people who run Lyra can read what is in your account, to run the service, and that other users cannot.
+
 ## [0.165.21] - 2026-12-07
 
 Fundamentals no longer calls a slow read a failed one.
@@ -2990,7 +3006,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.21...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.3...HEAD
+[0.198.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.8...v0.198.3
 [0.165.21]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.20...v0.165.21
 [0.165.20]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.19...v0.165.20
 [0.165.19]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.18...v0.165.19
