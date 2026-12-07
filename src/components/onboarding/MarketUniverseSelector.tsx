@@ -1,5 +1,6 @@
 'use client';
 
+import { PILOT_OPENING } from '@/lib/pilot';
 import { MarketUniverseSelection, MARKET_CATEGORIES, MarketCategory } from '@/lib/onboarding';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 
@@ -54,6 +55,7 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
   return (
     <div className="space-y-4">
       <p className="text-[12px] leading-snug text-ink-2">
+        {PILOT_OPENING}{' '}
         {solo
           ? 'Without an account, Lyra scores a handful of US tech names from daily prices.'
           : 'Lyra continuously scans ~100 top US (NASDAQ/NYSE) tech names - hourly.'}{' '}
