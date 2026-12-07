@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { erasePerson } from '@/lib/person-data';
 
 /**
  * Account profile & settings API.
@@ -8,9 +9,9 @@ import { createSupabaseAdminClient } from '@/lib/supabase/admin';
  * - POST   updates the signed-in user's profile + settings (RLS-enforced client, own rows only).
  * - GET    returns everything Lyra holds about the user server-side, in one inspectable object
  *          (the "see what the twin knows about me" read-back the privacy doctrine requires).
- * - DELETE erases the user's server-side account entirely (auth.admin.deleteUser -> on-delete
- *          cascade wipes every user-keyed row). This is the honest backing for the privacy promise;
- *          it can only ever delete the authenticated caller's own account.
+ * - DELETE erases everything held about the account (lib/person-data: the rows the database would
+ *          only blank, the paired chat's circle records, then the account, whose cascade takes the
+ *          rest). It can only ever delete the authenticated caller's own account.
  *
  * Doctrine: opt-in, inspectable, deletable (docs/strategy/2026-07-16-digital-trading-twin.md).
  */
@@ -142,10 +143,8 @@ export async function GET() {
 }
 
 /**
- * Erase the authenticated user's server-side account. Deletes the auth.users row via the service
- * role; the on-delete cascade from profiles/auth.users through every user-keyed table (paper
- * trades, watchlist, onboarding, settings, ...) removes all of it. Only ever deletes the caller's
- * own id - the id comes from the verified session, never from the request body.
+ * Erase the authenticated user's server-side data through the one path in lib/person-data. The id
+ * comes from the verified session, never from the request body.
  */
 export async function DELETE() {
   try {
@@ -164,18 +163,12 @@ export async function DELETE() {
       );
     }
 
-    const { error } = await admin.auth.admin.deleteUser(user.id);
-    if (error) {
-      return NextResponse.json(
-        { ok: false, error: `Failed to delete account: ${error.message}` },
-        { status: 400 },
-      );
-    }
-
-    return NextResponse.json({ ok: true, deleted: true });
+    const { onYourDevice } = await erasePerson(admin, { userId: user.id, email: user.email_confirmed_at ? (user.email ?? null) : null });
+    return NextResponse.json({ ok: true, deleted: true, onYourDevice });
   } catch (err) {
+    console.error('account delete failed', err instanceof Error ? err.message : err);
     return NextResponse.json(
-      { ok: false, error: err instanceof Error ? err.message : 'Unknown error' },
+      { ok: false, error: 'Could not delete everything, so your account has been kept. Please try again.' },
       { status: 500 },
     );
   }

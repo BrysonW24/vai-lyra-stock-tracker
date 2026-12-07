@@ -123,6 +123,7 @@ jobs:
       DEFAULT_USER_ID: ${{ secrets.DEFAULT_USER_ID }}
       APP_BASE_URL: ${{ vars.APP_BASE_URL || secrets.APP_BASE_URL }}
       NOTIFICATION_DISPATCH_SECRET: ${{ secrets.NOTIFICATION_DISPATCH_SECRET }}
+      ENABLE_GOAL_STANDING: ${{ vars.ENABLE_GOAL_STANDING || 'false' }}
       # Lights up the news / fundamentals / events workers. Until this secret exists HERE (it has
       # only ever been set on the web host, which runs none of them) those three run on the demo
       # provider and persist nothing. Calls are paced to the free tier (workers/finnhub_http.py),

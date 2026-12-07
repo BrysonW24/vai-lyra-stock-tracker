@@ -45,3 +45,14 @@ describe('normaliseSchedule', () => {
     });
   });
 });
+
+describe('quiet hours over a clock change', () => {
+  // Sydney moves its clocks forward on 4 October 2026: 07:00 local is 21:00 UTC the day before, then 20:00 UTC.
+  const early = normaliseSchedule({ morning: '07:00', evening: null, days: [0, 1, 2, 3, 4, 5, 6], timezone: 'Australia/Sydney' });
+  it('holds until 07:00 local on both sides of the change', () => {
+    expect(dueSlots(early, Date.parse('2026-10-02T20:59:00Z'))).toEqual([]);
+    expect(dueSlots(early, Date.parse('2026-10-02T21:00:00Z'))).toEqual([{ slot: 'morning', date: '2026-10-03' }]);
+    expect(dueSlots(early, Date.parse('2026-10-03T19:59:00Z'))).toEqual([]);
+    expect(dueSlots(early, Date.parse('2026-10-03T20:00:00Z'))).toEqual([{ slot: 'morning', date: '2026-10-04' }]);
+  });
+});

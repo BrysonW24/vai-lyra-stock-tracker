@@ -1,0 +1,29 @@
+{
+  "description": "What counts as a market move worth recording (board row 24, design lyra-operations/2026-12-07-market-events-design.md). Moves are close to close, either direction, in percent. Changing a number here is the whole change.",
+  "min_theme_names": 3,
+  "thread_weekdays": 3,
+  "lookback_days": 4,
+  "indexes": [
+    {"symbol": "^N225", "label": "Japan's Nikkei 225", "region": "asia", "threshold": 3.0},
+    {"symbol": "^KS11", "label": "Korea's KOSPI", "region": "asia", "threshold": 5.0},
+    {"symbol": "^TWII", "label": "Taiwan's Taiex", "region": "asia", "threshold": 3.5},
+    {"symbol": "^STOXX", "label": "Europe's STOXX 600", "region": "europe", "threshold": 2.0},
+    {"symbol": "^GDAXI", "label": "Germany's DAX", "region": "europe", "threshold": 2.5},
+    {"symbol": "^GSPC", "label": "The S&P 500", "region": "us", "threshold": 2.0},
+    {"symbol": "^NDX", "label": "The Nasdaq 100", "region": "us", "threshold": 3.0}
+  ],
+  "themes": [
+    {
+      "id": "semiconductors",
+      "label": "Chip",
+      "theme_nodes": "semi-",
+      "universe_industry": "Semiconductor",
+      "sessions": [
+        {"region": "asia", "threshold": 4.0, "names": ["2330.TW", "005930.KS", "000660.KS", "8035.T", "6857.T"]},
+        {"region": "europe", "threshold": 4.0, "names": ["ASML.AS", "ASM.AS", "BESI.AS", "IFX.DE", "STMPA.PA"]},
+        {"region": "us", "threshold": 4.0, "index": "^SOX"}
+      ],
+      "aliases": {"2330.TW": "TSM", "ASML.AS": "ASML", "005930.KS": "SSNLF", "STMPA.PA": "STM", "IFX.DE": "IFNNY", "8035.T": "TOELY", "6857.T": "ATEYY", "000660.KS": "HXSCL"}
+    }
+  ]
+}

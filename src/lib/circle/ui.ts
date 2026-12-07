@@ -76,7 +76,8 @@ export function privacyText(ownerNames: readonly string[]): string {
   return [
     'What Lyra keeps about you, and who sees it:',
     '',
-    '- Your first name, the topics and company sizes you follow and the tickers you added. Kept until you /leave.',
+    '- Your first name, the topics and company sizes you follow, the tickers you added, which reads you chose and, until you finish signing up, which step you are on. Kept until you /leave.',
+    '- Names you mute with the button under a read. Kept until you /leave.',
     '- What you ask for with /tickers. The owners see how many people asked for each, not who. Kept until you /leave.',
     '- The last 12 messages of this chat, so I can follow a conversation. Each is used for 7 days at most, and /forget wipes them.',
     "- Your 👍/👎 on each read, kept 90 days. The owners see how many of each a read got, not who gave them - but a reason you tap after a 👎 reaches them with your first name.",
@@ -103,6 +104,46 @@ export function sizesLine(selected: readonly CapTier[]): string {
 
 export const SIZES_QUESTION = `Which company sizes? Tap any, then Done.\n\n${CAP_TIERS.map((tier) => `${tier.label}: ${tier.plain}`).join('\n')}`;
 
+// --- the rest of sign-up: names, which reads, and what was understood -------------------------------
+
+export function namesQuestion(holdings: readonly string[]): string {
+  const now = holdings.length ? `\n\nNow: ${holdings.join(', ')}. A new list replaces it.` : '';
+  return `Which names do you hold? Type the tickers, the way Yahoo writes them: NVDA CBA.AX 005930.KS. They come first in your reads.${now}`;
+}
+
+export function skipNamesKeyboard(holdings: readonly string[]) {
+  return { inline_keyboard: [[{ text: holdings.length ? 'Keep these' : 'Skip', callback_data: 'cl:sn' }]] };
+}
+
+export const READS_QUESTION = `Which reads do you want? Morning is about 8:45am Sydney, evening about 7:15pm.`;
+
+export const READS_KEYBOARD = {
+  inline_keyboard: [
+    [{ text: 'Both', callback_data: 'cl:sr:b' }],
+    [{ text: 'Morning only', callback_data: 'cl:sr:m' }],
+    [{ text: 'Evening only', callback_data: 'cl:sr:e' }],
+  ],
+};
+
+export function understoodText(member: CircleMember): string {
+  const reads = member.reads.morning && member.reads.evening ? 'morning and evening' : member.reads.morning ? 'morning only' : 'evening only';
+  return [
+    'Here is what I understood:',
+    '',
+    `Following: ${topicsLine(member.topics)}`,
+    `Company sizes: ${sizesLine(member.capTiers ?? [])} (reads are not sorted by size yet)`,
+    `Your names: ${member.holdings.length ? member.holdings.join(', ') : 'none added'}`,
+    `Reads: ${reads}${member.paused ? ' (paused until /resume)' : ''}`,
+  ].join('\n');
+}
+
+export const UNDERSTOOD_KEYBOARD = {
+  inline_keyboard: [
+    [{ text: 'Looks right', callback_data: 'cl:ok' }],
+    [{ text: 'Change', callback_data: 'cl:ch' }],
+  ],
+};
+
 /** What people asked Lyra to cover, for the owners: how many asked, never who. */
 export function requestsText(tally: Tally): string {
   const lines = [
@@ -128,8 +169,40 @@ export function notedKeyboard(readId: string): { inline_keyboard: Array<Array<{ 
   return { inline_keyboard: [[{ text: '✓ Noted - thank you', callback_data: `cl:n:${readId}` }]] };
 }
 
-export function rateKeyboard(readId: string): { inline_keyboard: Array<Array<{ text: string; callback_data: string }>> } {
-  return { inline_keyboard: [[{ text: '👍 Useful', callback_data: `cl:r:${readId}:u` }, { text: '👎 Not for me', callback_data: `cl:r:${readId}:d` }]] };
+type Button = { text: string; callback_data: string } | { text: string; url: string };
+
+/**
+ * The buttons under a scheduled read: 👍, then the four every scheduled message carries - Why?, Mute a
+ * name, Less like this, Open in Lyra. "Less like this" is the thumbs-down, followed by its reason.
+ */
+export function rateKeyboard(readId: string, appUrl: string | null = null): { inline_keyboard: Button[][] } {
+  const last: Button[] = [{ text: 'Less like this', callback_data: `cl:r:${readId}:d` }];
+  if (appUrl) last.push({ text: 'Open in Lyra', url: appUrl });
+  return {
+    inline_keyboard: [
+      [{ text: '👍 Useful', callback_data: `cl:r:${readId}:u` }],
+      [{ text: 'Why?', callback_data: `cl:w:${readId}` }, { text: 'Mute a name', callback_data: `cl:m:${readId}` }],
+      last,
+    ],
+  };
+}
+
+export function muteKeyboard(readId: string, symbols: readonly string[]): { inline_keyboard: Button[][] } {
+  const buttons = symbols.map((symbol) => ({ text: symbol, callback_data: `cl:x:${readId}:${symbol}` }));
+  const rows: Button[][] = [];
+  for (let i = 0; i < buttons.length; i += 4) rows.push(buttons.slice(i, i + 4));
+  return { inline_keyboard: rows };
+}
+
+/** Why this read, in this order, for this person - from their own record, nothing guessed. */
+export function whyThisText(member: CircleMember): string {
+  const shown = member.holdings.filter((symbol) => !(member.muted ?? []).includes(symbol));
+  return [
+    "You get this because you are in Lyra's circle with the scheduled reads on.",
+    member.topics.length ? `Markets you follow (${topicsLine(member.topics)}) come first.` : 'You have not chosen topics, so markets are in the usual order.',
+    shown.length ? `Your names priced in it: ${shown.join(', ')}.` : 'It carries none of your names.',
+    'Change it with /topics, /hold or /pause.',
+  ].join('\n');
 }
 
 export const WHY_REASONS: ReadonlyArray<{ id: string; label: string }> = [

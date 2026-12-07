@@ -26,6 +26,16 @@ interface CacheBackend {
 const PREFIX = 'lyra:';
 
 /**
+ * The site with accounts and Solo share one Redis, and what one stores is not true of the other (the
+ * board counts sessions saved in a database Solo does not have). A copy with no database keeps its
+ * entries under `lyra:demo:`; the site with one keeps the keys it always had.
+ */
+export function storePrefix(): string {
+  const hasDatabase = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+  return hasDatabase ? PREFIX : `${PREFIX}demo:`;
+}
+
+/**
  * Every Upstash call is bounded. "A broken Redis must never break a request" is only true if a
  * SLOW Redis cannot hold one open: without a deadline, a cache read or a rate-limit increment
  * that hangs would hang the page or the AI route waiting on it until the platform killed the
@@ -61,11 +71,11 @@ function upstashBackend(cfg: { url: string; token: string }): CacheBackend {
   return {
     name: 'upstash',
     async get(key) {
-      const result = await command(['GET', PREFIX + key]);
+      const result = await command(['GET', storePrefix() + key]);
       return typeof result === 'string' ? result : null;
     },
     async set(key, value, ttlSeconds) {
-      await command(['SET', PREFIX + key, value, 'EX', Math.max(1, Math.floor(ttlSeconds))]);
+      await command(['SET', storePrefix() + key, value, 'EX', Math.max(1, Math.floor(ttlSeconds))]);
     },
     async ping() {
       // Short deadline: health checks must stay fast even when Redis is unreachable.
