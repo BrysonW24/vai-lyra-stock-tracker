@@ -16,6 +16,14 @@ Dividends for your holdings, and splits no longer read as losses.
 - A holding with a purchase date, recorded in old shares before a split, is counted in new shares once the split history has been read, so the split no longer shows as a large loss or sends a loss alert.
 - When a dated record fits neither the old shares nor the new, Lyra shows no value or gain and says why. A holding with no purchase date is checked only against splits from the last year.
 
+## [0.179.8] - 2026-12-07
+
+The privacy page says who can read your notes.
+
+### Changed
+
+- The privacy page and policy now say the people who run Lyra can read what is in your account, to run the service, and that other users cannot.
+
 ## [0.165.21] - 2026-12-07
 
 Fundamentals no longer calls a slow read a failed one.

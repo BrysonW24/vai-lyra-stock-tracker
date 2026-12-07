@@ -33,6 +33,14 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.179.8',
+    date: '2026-12-07',
+    title: 'The privacy page says who can read your notes',
+    highlights: [
+      'The privacy page and policy now say the people who run Lyra can read what is in your account, to run the service, and that other users cannot.',
+    ],
+  },
+  {
     version: '0.165.21',
     date: '2026-12-07',
     title: 'Fundamentals no longer calls a slow read a failed one',
