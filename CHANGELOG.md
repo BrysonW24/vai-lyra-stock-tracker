@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.195.20] - 2026-12-07
+
+The scanned dot follows the real scan.
+
+### Changed
+
+- In setup, only suggestions that are really in the hourly scan carry the dot. Solo holdings no longer mention alerts.
+
 ## [0.195.19] - 2026-12-07
 
 Solo setup no longer mentions scanning.
@@ -3561,7 +3569,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.19...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.20...HEAD
+[0.195.20]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.19...v0.195.20
 [0.195.19]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.18...v0.195.19
 [0.195.18]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.17...v0.195.18
 [0.195.17]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.16...v0.195.17

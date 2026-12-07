@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Solo has no hourly scan, so setup neither marks a suggestion as scanned nor says it is about to scan. */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SetupSummaryCard } from '@/components/onboarding/SetupSummaryCard';
 import { TickerLookupInput } from '@/components/onboarding/TickerLookupInput';
@@ -13,6 +13,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const scanning = (symbols: string[] | null) => vi.stubGlobal('fetch', vi.fn(async () => ({ json: async () => ({ symbols }) })));
 const suggest = () => {
   const view = render(<TickerLookupInput onAdd={() => {}} />);
   const input = view.container.querySelector('input') as HTMLInputElement;
@@ -32,10 +33,35 @@ describe('the scanned dot on ticker suggestions', () => {
     expect(screen.queryByTitle('Scanned hourly')).toBeNull();
   });
 
-  it('is drawn on an account', () => {
+  it('is drawn on an account for a name the scan holds', async () => {
     account.on = true;
+    scanning(['NVDA']);
     suggest();
-    expect(screen.getAllByTitle('Scanned hourly').length).toBeGreaterThan(0);
+    expect(await screen.findByTitle('Scanned hourly')).toBeTruthy();
+  });
+
+  it.each(['ABBN.SW', 'AXP', 'BILL', 'CHKP', 'CLSK', 'DT', 'EBAY', 'ISRG', 'MELI', 'MRCY', 'NUWE', 'SE', 'UPST'])(
+    'is not drawn for %s, which is suggested but not scanned',
+    async (symbol) => {
+      account.on = true;
+      scanning(['NVDA']);
+      const view = render(<TickerLookupInput onAdd={() => {}} />);
+      await act(async () => {});
+      const input = view.container.querySelector('input') as HTMLInputElement;
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value: symbol } });
+      const row = [...view.container.querySelectorAll('button span.font-mono')].find((node) => node.textContent === symbol);
+      expect(row).toBeTruthy();
+      expect(row?.closest('button')?.querySelector('[title="Scanned hourly"]')).toBeNull();
+    },
+  );
+
+  it('is not drawn when the scan list cannot be read', async () => {
+    account.on = true;
+    scanning(null);
+    suggest();
+    await act(async () => {});
+    expect(screen.queryByTitle('Scanned hourly')).toBeNull();
   });
 });
 

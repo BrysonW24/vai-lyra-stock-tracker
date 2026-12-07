@@ -38,6 +38,7 @@ describe('how many names are scored', () => {
     });
     const body = (await (await GET()).json()) as { count: number; categories: Record<string, number> };
     expect(body.count).toBe(4);
+    expect((body as unknown as { symbols: string[] }).symbols).toEqual(['NVDA', 'AMD', 'MU', 'NEW']);
     expect(body.categories).toEqual({ ai_infrastructure: 1, semiconductor: 2, unknown: 1 });
   });
 

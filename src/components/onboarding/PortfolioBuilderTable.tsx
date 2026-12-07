@@ -3,6 +3,7 @@
 import { PortfolioHolding } from '@/lib/onboarding';
 import { TickerLogo } from '@/components/TickerLogo';
 import { TickerLookupInput, type TickerLookup } from '@/components/onboarding/TickerLookupInput';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { displaySymbol } from '@/lib/format';
 import { X } from 'lucide-react';
 
@@ -41,7 +42,7 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
     <div className="space-y-3">
       <p className="text-[11px] leading-snug text-ink-2">
         Add what you own - type any ticker (US or ASX) and we&apos;ll pull it live. Quantity and average price are
-        required for portfolio value and performance alerts.
+        required for portfolio value{isSupabaseConfigured() ? ' and performance alerts' : ' and profit or loss'}.
       </p>
 
       <TickerLookupInput onAdd={add} existing={portfolio.map((h) => h.symbol)} ctaLabel="Add" />
