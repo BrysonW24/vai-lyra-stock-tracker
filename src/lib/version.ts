@@ -23,6 +23,12 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.174.0',
+    date: '2026-12-07',
+    title: 'A holding with no cost saved shows no gain',
+    highlights: ['A holding saved without what you paid now shows its value and the words No cost saved, with no gain or percentage. It is left out of total gain, and Lyra says which holdings are left out.'],
+  },
+  {
     version: '0.173.3',
     date: '2026-12-07',
     title: 'One Solo sentence across setup',

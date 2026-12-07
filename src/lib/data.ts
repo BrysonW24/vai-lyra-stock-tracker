@@ -385,8 +385,10 @@ function mapPortfolio(
       // fallback overstated P/L until the overlay landed (2026-08-14 audit).
       const cost = position.average_buy_price * position.quantity + (position.brokerage_fee ?? 0);
       const marketValue = overlay?.market_value ?? currentPrice * position.quantity;
-      const unrealisedPnl = overlay?.unrealised_pl ?? marketValue - cost;
-      const unrealisedPnlPercent = overlay?.unrealised_pl_pct ?? (cost > 0 ? (unrealisedPnl / cost) * 100 : Number.NaN);
+      // No cost saved: no gain, whatever the overlay worked out from a zero cost.
+      const costed = position.average_buy_price > 0;
+      const unrealisedPnl = costed ? (overlay?.unrealised_pl ?? marketValue - cost) : Number.NaN;
+      const unrealisedPnlPercent = costed ? (overlay?.unrealised_pl_pct ?? (unrealisedPnl / cost) * 100) : Number.NaN;
 
       return {
         id: position.id,

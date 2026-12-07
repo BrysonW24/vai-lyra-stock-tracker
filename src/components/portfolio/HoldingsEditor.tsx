@@ -190,7 +190,7 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
       <section className="terminal-panel mx-auto grid w-full max-w-md gap-3 rounded-panel p-4">
         <h1 className="text-xl font-semibold text-ink">Remove {row.symbol}?</h1>
         <p className="text-sm text-ink-2">
-          {shares(row.quantity)} shares bought at {money(row.price, row.symbol)}. This takes it out of your holdings.
+          {shares(row.quantity)} shares{row.price > 0 ? ` bought at ${money(row.price, row.symbol)}` : ', no cost saved'}. This takes it out of your holdings.
         </p>
         {alert}
         <button type="button" className={`${primary} border-negative/50 bg-negative/10 text-negative`} disabled={busy} onClick={() => remove(row)}>
@@ -333,7 +333,7 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
                   <TickerLogo symbol={row.symbol} companyName={row.symbol} size={28} />
                   <span className="font-mono text-lg font-semibold text-ink">{row.symbol}</span>
                   <span className="ml-auto text-right text-sm text-ink-2">
-                    {shares(row.quantity)} at {money(row.price, row.symbol)}
+                    {shares(row.quantity)} {row.price > 0 ? `at ${money(row.price, row.symbol)}` : 'shares, no cost saved'}
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
