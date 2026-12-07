@@ -16,6 +16,17 @@ Plan sizes in your currency, no advice to rebalance, no prices for retired ticke
 - AI answers that tell you to rebalance, reduce or resize a holding are now blocked, like advice to buy or sell.
 - Lyra no longer prices tickers that have been retired, in signal explanations or the Telegram circle.
 
+## [0.149.9] - 2026-12-07
+
+Retired companies show no price, and Solo says when prices were read.
+
+### Changed
+
+- A company Lyra no longer covers is out of every list, and its page says so instead of showing a price.
+- Without an account, Lyra now says when prices were read and that they are daily, rather than describing an hourly scan.
+- Fixed: a namesake company's government contracts no longer show against Powell Industries.
+- Fixed: the rule of 72 calculator says money never doubles at a zero or negative rate, instead of showing an impossible time.
+
 ## [0.149.8] - 2026-12-07
 
 The track record measures every setup, not just the oldest thousand.
@@ -2149,7 +2160,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.13...HEAD
-[0.149.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.8...v0.149.13
+[0.149.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.9...v0.149.13
+[0.149.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.8...v0.149.9
 [0.149.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.7...v0.149.8
 [0.149.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.6...v0.149.7
 [0.149.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.4...v0.149.6
