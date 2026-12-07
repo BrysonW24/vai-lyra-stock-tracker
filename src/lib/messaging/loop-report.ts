@@ -1,7 +1,7 @@
 /**
  * The weekly loop report: for each message type, how many readers stopped, how many rated it up, how
  * many replied and how many logged a trade after - and which type is doing worst. Counts only, from
- * the ledger (./ledger.ts). It goes to the circle's owners on Friday evening, Sydney time.
+ * the ledger (./ledger.ts). When switched on (LOOP_REPORT_ENABLED=1) it goes to the circle's owners on Friday evening, Sydney time.
  */
 import { upstashRedis, type RedisCommand } from '@/lib/circle/store';
 import { MESSAGE_TYPES, totals, type MessageType, type Metric, type Totals } from '@/lib/messaging/ledger';
@@ -73,9 +73,12 @@ export interface LoopReportIo {
   redis?: RedisCommand;
 }
 
-/** Send the week's report to the owners, once a Friday. Returns how many it went to. */
+/**
+ * Send the week's report to the owners, once a Friday. Returns how many it went to.
+ * OFF unless LOOP_REPORT_ENABLED is exactly '1': merging this code sends nothing to anyone.
+ */
 export async function sendWeeklyLoopReport(io: LoopReportIo, nowMs: number = Date.now()): Promise<number> {
-  if (!isSydneyFriday(nowMs)) return 0;
+  if (process.env.LOOP_REPORT_ENABLED !== '1' || !isSydneyFriday(nowMs)) return 0;
   const redis = io.redis ?? upstashRedis;
   const owners = await io.ownerIds();
   if (!owners.length) return 0;

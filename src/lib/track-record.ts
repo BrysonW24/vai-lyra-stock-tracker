@@ -21,6 +21,8 @@ export interface OutcomeRow {
   return_5d: number | null;
   return_20d: number | null;
   return_60d: number | null;
+  /** When the signal fired. Optional so older callers still aggregate. */
+  signal_candle_time?: string | null;
 }
 
 export type Horizon = '1d' | '5d' | '20d' | '60d';
@@ -68,6 +70,8 @@ export interface TrackRecordGroup {
   signalStatus: string;
   /** Total rows in this group (rows may still have a null at some horizons). */
   totalRows: number;
+  /** Date (YYYY-MM-DD) of the newest signal in this group; null when the rows carry no date. */
+  newest: string | null;
   horizons: HorizonStat[];
 }
 
@@ -109,6 +113,33 @@ function horizonStat(rows: OutcomeRow[], horizon: Horizon): HorizonStat {
   };
 }
 
+/** The newest signal date (YYYY-MM-DD) among the rows, read from the data. */
+export function newestSignalDate(rows: Array<{ signal_candle_time?: string | null }>): string | null {
+  let newest: string | null = null;
+  for (const { signal_candle_time: time } of rows) {
+    const day = time?.slice(0, 10);
+    if (day && (!newest || day > newest)) newest = day;
+  }
+  return newest;
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** Whole UTC calendar days between a YYYY-MM-DD date and now. */
+export function daysSince(day: string, now: Date = new Date()): number {
+  const then = Date.parse(`${day}T00:00:00Z`);
+  if (!Number.isFinite(then)) return 0;
+  return Math.max(0, Math.floor((now.getTime() - then) / 86_400_000));
+}
+
+/** "31 Jul 2026, 129 days ago" - how old a record is, in plain words. */
+export function dateWithAge(day: string, now: Date = new Date()): string {
+  const [year, month, date] = day.split('-').map(Number);
+  const age = daysSince(day, now);
+  const ago = age === 0 ? 'today' : age === 1 ? 'yesterday' : `${age} days ago`;
+  return `${date} ${MONTHS[month - 1]} ${year}, ${ago}`;
+}
+
 /**
  * Aggregate raw outcome rows into a measured Track Record. Pure and total: any input
  * (including []) returns a well-formed record. Groups are ordered by totalRows desc so the
@@ -130,6 +161,7 @@ export function aggregateTrackRecord(rows: OutcomeRow[]): TrackRecord {
     .map(([signalStatus, groupRows]) => ({
       signalStatus,
       totalRows: groupRows.length,
+      newest: newestSignalDate(groupRows),
       horizons: HORIZONS.map((h) => horizonStat(groupRows, h)),
     }))
     .sort((a, b) => b.totalRows - a.totalRows || a.signalStatus.localeCompare(b.signalStatus));
