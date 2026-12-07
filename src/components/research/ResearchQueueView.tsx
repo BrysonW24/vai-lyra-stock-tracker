@@ -60,7 +60,7 @@ export function ResearchQueueView({ current }: { current: Record<string, Current
             <div key={item.symbol} className="px-3 py-2.5">
               <div className="flex items-center gap-2">
                 <TickerLogo symbol={item.symbol} companyName={item.label} size={16} />
-                <Link href={`/tickers/${item.symbol}?view=setup`} className="font-mono text-[12px] font-semibold text-ink">
+                <Link prefetch={false} href={`/tickers/${item.symbol}?view=setup`} className="font-mono text-[12px] font-semibold text-ink">
                   {item.symbol}
                 </Link>
                 {cur && <span className="font-mono text-[10px] text-ink-2">{cur.score}/100</span>}

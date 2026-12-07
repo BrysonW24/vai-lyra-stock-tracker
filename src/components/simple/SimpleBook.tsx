@@ -77,6 +77,7 @@ export function SimpleBook({ data }: { data: DashboardData }) {
         {shown.map((h) => (
           <li key={h.symbol}>
             <Link
+              prefetch={false}
               href={`/tickers/${h.symbol}`}
               className="-mx-1 flex items-center gap-2.5 rounded px-1 py-2 transition hover:bg-panel/60"
             >

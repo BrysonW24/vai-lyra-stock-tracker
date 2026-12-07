@@ -1,0 +1,77 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * A prefetched link sends its ticker in a web address before anyone chooses it. Links in lists built
+ * from the reader's own book or watchlist are not prefetched; links everyone sees may be.
+ */
+const OWN: Record<string, number> = {
+  'components/DailyBriefCard.tsx': 2,
+  // Lists the reader's own names first, under Your book.
+  'components/briefing/BriefingView.tsx': 1,
+  'components/GoalCockpit.tsx': 2,
+  'components/HoldingsMomentumBoard.tsx': 1,
+  'components/NextBestActions.tsx': 1,
+  'components/SignalDrawer.tsx': 2,
+  // Has Portfolio and Watchlist filters, so the same link also lists the reader's own names.
+  'components/SignalTable.tsx': 1,
+  'components/SoloCommandLayout.tsx': 1,
+  'components/WatchlistTriggerBoard.tsx': 1,
+  'components/charts/ChartsView.tsx': 1,
+  'components/portfolio/PortfolioView.tsx': 2,
+  'components/research/ResearchQueueView.tsx': 1,
+  'components/simple/SimpleBook.tsx': 1,
+  'components/watchlist/LocalWatchRules.tsx': 1,
+  'components/watchlist/WatchTriggers.tsx': 2,
+};
+
+/** The same list for everyone, so a prefetch says nothing about the reader. */
+const PUBLIC: Record<string, number> = {
+  'app/page.tsx': 2,
+  'components/FullSetupLink.tsx': 1,
+  'components/SmartMoneyCard.tsx': 1,
+  'components/TickerNotScanned.tsx': 1,
+  'components/calendar/CalendarEventDrawer.tsx': 1,
+  'components/education/EducationHub.tsx': 1,
+  'components/models/lab/ResultsView.tsx': 1,
+  'components/simple/SimpleHome.tsx': 1,
+  'components/smallcaps/StoryDrawer.tsx': 1,
+  'components/strategy/StrategyLab.tsx': 2,
+};
+
+const src = join(process.cwd(), 'src');
+
+/** The opening tag of every <Link>, braces respected so an arrow function does not end it early. */
+function linkTags(source: string): string[] {
+  return [...source.matchAll(/<Link\b/g)].map(({ index }) => {
+    let depth = 0;
+    let end = index;
+    for (; end < source.length; end++) {
+      if (source[end] === '{') depth++;
+      else if (source[end] === '}') depth--;
+      else if (source[end] === '>' && depth === 0) break;
+    }
+    return source.slice(index, end);
+  });
+}
+
+// Action links take their address from the book (lib/next-best-actions, lib/portfolio-actions).
+const toTicker = (tag: string) => tag.includes('/tickers/') || /href=\{a\.(cta\.)?href\}/.test(tag);
+
+const found = (readdirSync(src, { recursive: true }) as string[])
+  .filter((file) => file.endsWith('.tsx') && !file.includes('__tests__'))
+  .map((file) => ({ file: file.replace(/\\/g, '/'), tags: linkTags(readFileSync(join(src, file), 'utf8')).filter(toTicker) }))
+  .filter((entry) => entry.tags.length > 0);
+
+describe('links to ticker pages', () => {
+  it('are each listed as the reader\'s own or public', () => {
+    expect(Object.fromEntries(found.map((entry) => [entry.file, entry.tags.length]))).toEqual({ ...OWN, ...PUBLIC });
+  });
+
+  it.each(Object.keys(OWN))('%s does not prefetch them', (file) => {
+    const tags = found.find((entry) => entry.file === file)?.tags ?? [];
+    expect(tags.filter((tag) => !tag.includes('prefetch={false}'))).toEqual([]);
+    expect(tags.length).toBeGreaterThan(0);
+  });
+});

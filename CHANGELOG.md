@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.171.2] - 2026-12-07
+
+Your own lists no longer load ticker pages in advance.
+
+### Changed
+
+- Links in lists built from your holdings and watchlist now load a ticker page only when you open it, so the names are not sent ahead of that.
+- The privacy page now says that opening a ticker page puts the ticker in the page address.
+
 ## [0.171.1] - 2026-12-07
 
 The trade journal keeps tickers out of web addresses.
@@ -3602,7 +3611,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.1...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.2...HEAD
+[0.171.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.1...v0.171.2
 [0.171.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.0...v0.171.1
 [0.171.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.5...v0.171.0
 [0.170.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.4...v0.170.5

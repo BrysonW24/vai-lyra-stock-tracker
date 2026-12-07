@@ -35,6 +35,7 @@ function FactorCard({ signal }: { signal: SignalRow }) {
   const factors = buildScoreBreakdown(signal.scoreBreakdown);
   return (
     <Link
+      prefetch={false}
       href={`/tickers/${signal.symbol}`}
       className="flex min-w-0 flex-col gap-1.5 rounded-cell border border-line bg-panel p-2 transition hover:border-line-hair"
     >

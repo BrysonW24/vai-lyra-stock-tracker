@@ -96,7 +96,7 @@ export function WatchlistTriggerBoard({ rows }: { rows: WatchlistRow[] }) {
               <div className="px-3 py-2.5" key={item.symbol}>
                 <div className="flex items-center gap-2">
                   <TickerLogo symbol={item.symbol} companyName={item.companyName} size={14} />
-                  <Link href={`/tickers/${item.symbol}`} className="font-mono text-[12px] font-semibold text-ink">
+                  <Link prefetch={false} href={`/tickers/${item.symbol}`} className="font-mono text-[12px] font-semibold text-ink">
                     {item.symbol}
                   </Link>
                   <span className="truncate text-[11px] text-ink-3">{item.companyName}</span>

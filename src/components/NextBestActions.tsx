@@ -140,7 +140,7 @@ export function NextBestActions({ signals, portfolio, watchlist }: Props) {
                       </button>
                     )
                   ) : a.cta?.href ? (
-                    <Link href={a.cta.href} className="inline-flex items-center gap-1 rounded-cell border border-line-strong bg-panel px-2.5 py-1 text-[11px] font-semibold text-ink-2 transition hover:text-ink">
+                    <Link prefetch={false} href={a.cta.href} className="inline-flex items-center gap-1 rounded-cell border border-line-strong bg-panel px-2.5 py-1 text-[11px] font-semibold text-ink-2 transition hover:text-ink">
                       {a.cta.label} <ArrowUpRight size={12} />
                     </Link>
                   ) : null}

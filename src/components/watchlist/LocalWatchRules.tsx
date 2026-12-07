@@ -52,7 +52,7 @@ export function LocalWatchRules({ showEmpty = false }: { showEmpty?: boolean }) 
       <ul className="mt-2 divide-y divide-line">
         {items.map((item) => (
           <li className="flex items-center gap-2 py-1.5" key={item.symbol}>
-            <Link href={`/tickers/${item.symbol}`} className="flex min-w-0 flex-1 items-center gap-2">
+            <Link prefetch={false} href={`/tickers/${item.symbol}`} className="flex min-w-0 flex-1 items-center gap-2">
               <TickerLogo symbol={item.symbol} size={18} />
               <span className="font-mono text-xs font-semibold text-ink">{item.symbol}</span>
               {item.targetBuyPrice !== undefined && (

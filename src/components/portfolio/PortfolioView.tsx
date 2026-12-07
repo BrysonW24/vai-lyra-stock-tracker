@@ -225,7 +225,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                     {holdings.map((holding) => (
                       <tr className="font-mono text-ink-title hover:bg-line/30" key={holding.id ?? holding.symbol}>
                         <td className="px-3 py-2 font-semibold text-ink">
-                          <Link href={`/tickers/${holding.symbol}`} className="inline-flex items-center gap-1.5">
+                          <Link prefetch={false} href={`/tickers/${holding.symbol}`} className="inline-flex items-center gap-1.5">
                             <TickerLogo symbol={holding.symbol} size={16} />
                             {holding.symbol} <ArrowUpRight size={11} />
                           </Link>
@@ -296,7 +296,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
               <div className="divide-y divide-line md:hidden">
                 {holdings.map((holding) => (
                   <div className="relative" key={holding.id ?? holding.symbol}>
-                    <Link href={`/tickers/${holding.symbol}`} className="block px-3 py-2.5 pr-12">
+                    <Link prefetch={false} href={`/tickers/${holding.symbol}`} className="block px-3 py-2.5 pr-12">
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex min-w-0 items-center gap-2">
                           <TickerLogo symbol={holding.symbol} size={20} />

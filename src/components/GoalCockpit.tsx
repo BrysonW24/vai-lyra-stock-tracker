@@ -37,7 +37,7 @@ const KIND_ICON: Partial<Record<PortfolioAction['kind'], LucideIcon>> = {
 
 function OrientationRow({ item }: { item: OrientationItem }) {
   return (
-    <Link href={`/tickers/${item.symbol}`} className="block rounded border border-line bg-panel-deep p-1.5 transition hover:brightness-125">
+    <Link prefetch={false} href={`/tickers/${item.symbol}`} className="block rounded border border-line bg-panel-deep p-1.5 transition hover:brightness-125">
       <div className="flex items-center gap-1.5">
         <span className="font-mono text-[11px] font-semibold text-ink">{item.symbol}</span>
         <span className={`rounded px-1 py-px font-mono text-[8px] uppercase tracking-[0.1em] ${item.held ? 'bg-positive-tint text-positive' : 'bg-blue-tint text-blue-info'}`}>
@@ -147,7 +147,7 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
                 </div>
               </div>
             );
-            return <li key={a.id}>{a.href ? <Link href={a.href} className="block transition hover:brightness-125">{body}</Link> : body}</li>;
+            return <li key={a.id}>{a.href ? <Link prefetch={false} href={a.href} className="block transition hover:brightness-125">{body}</Link> : body}</li>;
           })}
         </ul>
 
