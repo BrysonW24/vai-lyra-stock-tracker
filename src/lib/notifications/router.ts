@@ -41,6 +41,7 @@ export interface RouteOptions {
 export const DROP_REASONS = {
   belowRelevanceFloor: 'below relevance floor',
   mutedAll: 'muted all',
+  perStockPingsOff: 'per-stock pings are off until an alert mode is chosen',
   mutedSymbol: 'muted symbol',
   mutedTheme: 'muted theme',
   duplicate: 'duplicate',
@@ -128,6 +129,12 @@ export const PERIODIC_REPORT_TYPES: ReadonlySet<NotificationType> = new Set<Noti
   'quarterly_review',
   'yearly_review',
 ]);
+
+/** One name at a time, sent as it happens. */
+const PER_STOCK_TYPES: ReadonlySet<NotificationType> = new Set<NotificationType>(['signal_alert', 'signal_followup', 'watchlist_price_move', 'portfolio_price_move']);
+
+/** A level the reader set themselves was crossed (workers/stock_scanner/alert_engine.py). */
+export const isReaderLevel = (event: { dedupeKey: string }): boolean => event.dedupeKey.startsWith('reader_level:');
 
 /** relatedEntityType values that identify a symbol-scoped event. */
 const SYMBOL_ENTITY_TYPES: ReadonlySet<string> = new Set(['symbol', 'ticker', 'stock']);
@@ -289,7 +296,7 @@ export function routeNotification(
   // switched to Quiet and kept receiving everything). Only portfolio risk, strong setups
   // (signal_alert at/above the relevance bar), and the scheduled digest/periodic types survive;
   // those last two fall through to their own gates below. Safety-critical already returned.
-  if (prefs.alertMode === 'quiet') {
+  if (prefs.alertMode === 'quiet' && !isReaderLevel(event)) {
     const quietAllowed =
       event.type === 'portfolio_risk' ||
       (event.type === 'signal_alert' && event.relevanceScore >= QUIET_MIN_SIGNAL_RELEVANCE) ||
@@ -306,7 +313,13 @@ export function routeNotification(
     return { deliver: false, reason: DROP_REASONS.paperTradeAlertsDisabled };
   }
 
-  if (WATCHLIST_MOVEMENT_TYPES.has(event.type) && !prefs.watchlistMovementAlerts) {
+  // The message budget: a reader who never asked for per-stock pings hears about a name only when it
+  // crosses a level they set. Everything else is in the app and in the scheduled summary.
+  if (PER_STOCK_TYPES.has(event.type) && prefs.perStockPings === false && !isReaderLevel(event)) {
+    return { deliver: false, reason: DROP_REASONS.perStockPingsOff };
+  }
+
+  if (WATCHLIST_MOVEMENT_TYPES.has(event.type) && !prefs.watchlistMovementAlerts && !isReaderLevel(event)) {
     return { deliver: false, reason: DROP_REASONS.watchlistMovementAlertsDisabled };
   }
 

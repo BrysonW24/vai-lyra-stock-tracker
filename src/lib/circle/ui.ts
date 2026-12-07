@@ -76,7 +76,7 @@ export function privacyText(ownerNames: readonly string[]): string {
   return [
     'What Lyra keeps about you, and who sees it:',
     '',
-    '- Your first name, the topics and company sizes you follow and the tickers you added. Kept until you /leave.',
+    '- Your first name, the topics and company sizes you follow, the tickers you added, which reads you chose and, until you finish signing up, which step you are on. Kept until you /leave.',
     '- Names you mute with the button under a read. Kept until you /leave.',
     '- What you ask for with /tickers. The owners see how many people asked for each, not who. Kept until you /leave.',
     '- The last 12 messages of this chat, so I can follow a conversation. Each is used for 7 days at most, and /forget wipes them.',
@@ -103,6 +103,46 @@ export function sizesLine(selected: readonly CapTier[]): string {
 }
 
 export const SIZES_QUESTION = `Which company sizes? Tap any, then Done.\n\n${CAP_TIERS.map((tier) => `${tier.label}: ${tier.plain}`).join('\n')}`;
+
+// --- the rest of sign-up: names, which reads, and what was understood -------------------------------
+
+export function namesQuestion(holdings: readonly string[]): string {
+  const now = holdings.length ? `\n\nNow: ${holdings.join(', ')}. A new list replaces it.` : '';
+  return `Which names do you hold? Type the tickers, the way Yahoo writes them: NVDA CBA.AX 005930.KS. They come first in your reads.${now}`;
+}
+
+export function skipNamesKeyboard(holdings: readonly string[]) {
+  return { inline_keyboard: [[{ text: holdings.length ? 'Keep these' : 'Skip', callback_data: 'cl:sn' }]] };
+}
+
+export const READS_QUESTION = `Which reads do you want? Morning is about 8:45am Sydney, evening about 7:15pm.`;
+
+export const READS_KEYBOARD = {
+  inline_keyboard: [
+    [{ text: 'Both', callback_data: 'cl:sr:b' }],
+    [{ text: 'Morning only', callback_data: 'cl:sr:m' }],
+    [{ text: 'Evening only', callback_data: 'cl:sr:e' }],
+  ],
+};
+
+export function understoodText(member: CircleMember): string {
+  const reads = member.reads.morning && member.reads.evening ? 'morning and evening' : member.reads.morning ? 'morning only' : 'evening only';
+  return [
+    'Here is what I understood:',
+    '',
+    `Following: ${topicsLine(member.topics)}`,
+    `Company sizes: ${sizesLine(member.capTiers ?? [])} (reads are not sorted by size yet)`,
+    `Your names: ${member.holdings.length ? member.holdings.join(', ') : 'none added'}`,
+    `Reads: ${reads}${member.paused ? ' (paused until /resume)' : ''}`,
+  ].join('\n');
+}
+
+export const UNDERSTOOD_KEYBOARD = {
+  inline_keyboard: [
+    [{ text: 'Looks right', callback_data: 'cl:ok' }],
+    [{ text: 'Change', callback_data: 'cl:ch' }],
+  ],
+};
 
 /** What people asked Lyra to cover, for the owners: how many asked, never who. */
 export function requestsText(tally: Tally): string {
