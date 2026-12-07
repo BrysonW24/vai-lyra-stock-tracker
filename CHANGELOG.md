@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.164.7] - 2026-12-07
+
+A send queue so a scheduled message goes once, and a missed one shows.
+
+### Changed
+
+- Each scheduled message can be queued per person, slot and date, claimed before it is sent and recorded after.
+- A retry or a second runner cannot send it again, and a slot that went by unsent is marked.
+- It stays switched off until Lyra turns it on.
+
 ## [0.164.6] - 2026-12-07
 
 A test account that checks scheduled messages arrive.
@@ -2772,7 +2782,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.6...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.7...HEAD
+[0.164.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.6...v0.164.7
 [0.164.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.5...v0.164.6
 [0.164.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.4...v0.164.5
 [0.164.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.3...v0.164.4

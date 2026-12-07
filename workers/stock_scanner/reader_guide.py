@@ -46,6 +46,7 @@ from workers.stock_scanner.generation_record import PRODUCTION, REHEARSAL, Gener
 from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.notification_dispatch import dispatch_notification
+from workers.stock_scanner.send_queue import open_queue
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 from workers.stock_scanner.trading_facts import load_facts, next_fact
 
@@ -160,29 +161,52 @@ def in_quiet(reader: Reader, at: clock_time) -> bool:
     return start <= at < end if start < end else at >= start or at < end
 
 
+def _opens(reader: Reader, slot: str, day: date) -> datetime | None:
+    """When `day`'s slot opens: at the reader's time, or when quiet hours end if it falls inside them.
+    None when they do not want the slot or that day."""
+    at = reader.morning_at if slot == MORNING else reader.evening_at
+    if at is None or day.isoweekday() % 7 not in reader.days:
+        return None
+    if not in_quiet(reader, at):
+        return datetime.combine(day, at, tzinfo=reader.zone)
+    end = reader.quiet[1]
+    return datetime.combine(day if at < end else day + timedelta(days=1), end, tzinfo=reader.zone)
+
+
 def due_since(reader: Reader, slot: str, now: datetime) -> datetime | None:
     """When the slot that is due now opened, or None. The rules of `dueSlots` on the schedule screen:
     the day is one of theirs, a time inside quiet hours waits until they end, nothing goes during
     quiet hours, and nothing more than three hours late."""
-    at = reader.morning_at if slot == MORNING else reader.evening_at
     local = now.astimezone(reader.zone)
-    if at is None or in_quiet(reader, local.time()):
+    if in_quiet(reader, local.time()):
         return None
     # Yesterday's slot can still be waiting: one set inside quiet hours goes when they end.
     for day in (local.date() - timedelta(days=1), local.date()):
-        if day.isoweekday() % 7 not in reader.days:
-            continue
-        opens = datetime.combine(day, at, tzinfo=reader.zone)
-        if in_quiet(reader, at):
-            end = reader.quiet[1]
-            opens = datetime.combine(day if at < end else day + timedelta(days=1), end, tzinfo=reader.zone)
-        if timedelta(0) <= local - opens <= SEND_WINDOW:
+        opens = _opens(reader, slot, day)
+        if opens is not None and timedelta(0) <= local - opens <= SEND_WINDOW:
             return opens
     return None
 
 
+def slot_date(opens: datetime) -> date:
+    """The Sydney date a slot is claimed under."""
+    return opens.astimezone(ZoneInfo(DEFAULT_TIMEZONE)).date()
+
+
+def upcoming(reader: Reader, now: datetime, slots: tuple[str, ...] = (MORNING, EVENING)) -> dict[tuple[str, date], datetime]:
+    """The slots that are open now or open within a day, keyed as they are claimed."""
+    local = now.astimezone(reader.zone)
+    found = {}
+    for offset in (-1, 0, 1):
+        for slot in slots:
+            opens = _opens(reader, slot, local.date() + timedelta(days=offset))
+            if opens is not None and -SEND_WINDOW <= opens - local <= timedelta(hours=24):
+                found[(slot, slot_date(opens))] = opens.astimezone(timezone.utc)
+    return found
+
+
 def dedupe_key(slot: str, user_id: str, opens: datetime) -> str:
-    return f"reader_guide:{slot}:{user_id}:{opens.astimezone(ZoneInfo(DEFAULT_TIMEZONE)).date().isoformat()}"
+    return f"reader_guide:{slot}:{user_id}:{slot_date(opens).isoformat()}"
 
 
 # --------------------------------------------------------------------------------------------
@@ -485,12 +509,18 @@ def run(now: datetime | None = None, *, quote_fn: Callable = mg.fetch_quote, ear
     operator = settings.default_user_id if _truthy("ENABLE_MORNING_GUIDE") else ""
     counts = {key: 0 for key in ("readers", "built", "sent", "not_delivered", "already", "nothing_to_say", "errors")}
     market: _Market | None = None
+    queue = None if rehearsal else open_queue(client)
+    if queue:
+        counts["missed"] = 0
     # A rehearsal with both switches off builds the widest version, so everything that could be sent is looked over.
     updates = updates or (rehearsal and not _truthy("ENABLE_READER_GUIDE"))
     facts = load_facts() if updates else []
     for user_id in repo.load_active_user_ids():
         try:
             reader = reader_from_prefs(user_id, repo.load_user_alert_preferences(user_id), now, load_schedule(client, user_id))
+            if queue:
+                wanted_slots = (EVENING,) if user_id == operator else (MORNING, EVENING)
+                queue.plan(user_id, JOB_NAME, upcoming(reader, now, wanted_slots) if reader else {}, now, off=reader is None)
             if reader is None:
                 continue
             counts["readers"] += 1
@@ -498,17 +528,28 @@ def run(now: datetime | None = None, *, quote_fn: Callable = mg.fetch_quote, ear
                 if slot == MORNING and user_id == operator:
                     continue
                 opens = now
+                entry = None  # this slot's row on the send queue, when the queue is on
                 if not rehearsal:
                     if (opens := due_since(reader, slot, now)) is None:
                         continue
+                    if queue:
+                        entry = (user_id, JOB_NAME, slot, slot_date(opens))
+                        queue.add(*entry, opens)
                     if any(k.startswith(f"reader_guide:{slot}:") for k in recent_guide_keys(client, user_id, now)):
+                        if entry and queue.claim(*entry, now):
+                            queue.finish(*entry, "repeat", now, "already sent in the last 20 hours")
                         counts["already"] += 1
                         continue
                 if market is None:
                     market = _Market(client, settings, now, quote_fn, earnings_fn)
                 message = build_message(market, repo, reader, slot, opens, force=rehearsal, updates=updates)
                 if message is None:
+                    if entry:
+                        queue.nothing(*entry)
                     counts["nothing_to_say"] += 1
+                    continue
+                if entry and not queue.claim(*entry, now):
+                    counts["already"] += 1
                     continue
                 counts["built"] += 1
                 payload = {"slot": slot, "dedupe_key": dedupe_key(slot, user_id, opens)}
@@ -541,6 +582,15 @@ def run(now: datetime | None = None, *, quote_fn: Callable = mg.fetch_quote, ear
                     notification_type="daily_digest",
                     url="/portfolio" if slot == MORNING else "/calendar",
                 )
+                if entry:
+                    if result.reached_someone:
+                        queue.finish(*entry, "sent", now)
+                    elif result.deduped:
+                        queue.finish(*entry, "repeat", now, "refused by the router as a repeat")
+                    elif result.ok:
+                        queue.finish(*entry, "not_delivered", now, "accepted and delivered nowhere")
+                    else:  # the next firing tries again; the router's key stops a second copy
+                        queue.finish(*entry, "due", now, "the router did not accept it")
                 if result.reached_someone:
                     counts["sent"] += 1
                 elif result.deduped:
@@ -553,9 +603,16 @@ def run(now: datetime | None = None, *, quote_fn: Callable = mg.fetch_quote, ear
             counts["errors"] += 1
             LOGGER.error("A reader's guide failed: %s", describe_error(exc))
 
+    if queue:
+        try:
+            counts["missed"] = queue.sweep(JOB_NAME, now, SEND_WINDOW)
+        except Exception as exc:  # noqa: BLE001
+            counts["errors"] += 1
+            LOGGER.error("could not sweep the send queue: %s", describe_error(exc))
+
     summary = " ".join(f"{key}={value}" for key, value in counts.items())
     LOGGER.info("reader guides%s: %s", " REHEARSAL (nothing sent)" if rehearsal else "", summary)
-    if counts["built"] or counts["errors"]:
+    if counts["built"] or counts["errors"] or counts.get("missed"):
         run_id = repo.create_run(JOB_NAME, settings.default_timeframe)
         repo.finish_run(run_id, status="failed" if counts["errors"] else "success", alerts_sent=counts["sent"], payload={**counts, "rehearsal": rehearsal})
     return 1 if counts["errors"] else 0

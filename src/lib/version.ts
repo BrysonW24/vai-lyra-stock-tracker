@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.164.7',
+    date: '2026-12-07',
+    title: 'A send queue so a scheduled message goes once, and a missed one shows',
+    highlights: [
+      'Each scheduled message can be queued per person, slot and date, claimed before it is sent and recorded after.',
+      'A retry or a second runner cannot send it again, and a slot that went by unsent is marked.',
+      'It stays switched off until Lyra turns it on.',
+    ],
+  },
+  {
     version: '0.164.6',
     date: '2026-12-07',
     title: 'A test account that checks scheduled messages arrive',

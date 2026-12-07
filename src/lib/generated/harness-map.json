@@ -177,7 +177,9 @@
         "workers/stock_scanner/trading_facts.py",
         "content/trading-facts.jsonl",
         "workers/stock_scanner/delivery_canary.py",
-        ".github/workflows/delivery-canary.yml"
+        ".github/workflows/delivery-canary.yml",
+        "workers/stock_scanner/send_queue.py",
+        "supabase/migrations/077_send_queue.sql"
       ],
       "chains": [
         "ai-quality",
