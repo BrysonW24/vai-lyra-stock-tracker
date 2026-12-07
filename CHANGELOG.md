@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.193.4] - 2026-12-07
+
+Groundwork for a record of what Lyra sent you and why.
+
+### Changed
+
+- Lyra can now keep, for your account only, when each message went, on which channel and why. It never keeps the wording there.
+- The record starts once its database tables are added. Sending is unchanged either way.
+
 ## [0.159.7] - 2026-12-07
 
 Ask Lyra in Telegram about your levels, your goal and your week.
@@ -2416,7 +2425,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.7...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.193.4...HEAD
+[0.193.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.7...v0.193.4
 [0.159.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.6...v0.159.7
 [0.159.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.4...v0.159.6
 [0.159.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.3...v0.159.4

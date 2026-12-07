@@ -901,6 +901,8 @@ means no code reads it back. A pull request opened before this check is covered 
 | `notification_deliveries` | 4 |  |
 | `notification_engagements` | 4 | written, never read |
 | `notification_events` | 4 |  |
+| `message_log` | 4 | open half-loop: written at each send, no screen reads it yet (`readMessageLog` is ready) |
+| `message_events` | 4 | only `delivered` is written; rated, muted and stopped have no writer yet |
 | `outbound_messages` | 4 | audit rows from the app; nothing reads them |
 | `push_subscriptions` | 4 |  |
 | `ticker_alert_preferences` | 4 | read by the worker, nothing writes it |
