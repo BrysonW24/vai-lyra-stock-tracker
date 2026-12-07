@@ -561,6 +561,7 @@ export default function OnboardingPage() {
             profile={state.profile!}
             onChange={(profile) => setState({ ...state, profile })}
             onNext={handleNext}
+            nextLabel={singleBeat ? 'Save answers' : undefined}
           />
         );
 

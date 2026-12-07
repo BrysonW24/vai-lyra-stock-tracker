@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.149.16',
+    date: '2026-12-07',
+    title: 'Solo setup ticks off, and says what its buttons do',
+    highlights: [
+      'Fixed: without an account, Set your goal and risk stayed unticked after you answered it.',
+      'Answering that one question now ends on Save answers, not Next: Market universe.',
+      'Without an account, the watchlist form no longer says a rule will fire, because this build sends no alerts.',
+    ],
+  },
+  {
     version: '0.149.9',
     date: '2026-12-07',
     title: 'Retired companies show no price, and Solo says when prices were read',
