@@ -294,7 +294,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                           <TickerLogo symbol={holding.symbol} size={20} />
                           <div className="min-w-0">
                             <p className="font-mono text-sm font-semibold">{holding.symbol}</p>
-                            <p className="truncate font-mono text-[10px] text-ink-3">{formatCurrency(holding.marketValue, holding.currency)} | {weightText(holding)}{holding.scanned === false ? ' | not scanned, price only' : ''}</p>
+                            <p className="font-mono text-[10px] text-ink-3">{formatCurrency(holding.marketValue, holding.currency)} | {weightText(holding)}{holding.scanned === false ? ' | not scanned, price only' : ''}</p>
                           </div>
                         </div>
                         <div className="shrink-0 text-right font-mono">
