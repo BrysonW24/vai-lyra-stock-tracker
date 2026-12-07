@@ -4,6 +4,7 @@ import { createSupabaseAdminClient } from '@/lib/supabase/admin';
  * Joining one person's records (board row 101, migration 069). Call these only with proof: a chat id
  * the bot received itself, a pairing code, a confirmed sign-in address. A typed value is not proof.
  *
+ * Linking is OFF unless ENABLE_PEOPLE_LINKING is true. Forgetting is not switched: it only deletes.
  * Neither ever throws or blocks a reply for long: with no database, or the migration not applied,
  * nothing happens.
  */
@@ -32,7 +33,9 @@ async function call(fn: string, args: Record<string, unknown>, client: Rpc | nul
 const admin = () => createSupabaseAdminClient() as unknown as Rpc | null;
 
 /** `userId` only when the same act proves both the account and this identity. */
-export async function linkIdentity(kind: 'telegram' | 'email', value: string, userId: string | null = null, client: Rpc | null = admin()): Promise<void> {
+export async function linkIdentity(kind: 'telegram' | 'email', value: string, userId: string | null = null, client?: Rpc | null): Promise<void> {
+  if (process.env.ENABLE_PEOPLE_LINKING !== 'true') return;
+  if (client === undefined) client = admin();
   await call('link_identity', { p_kind: kind, p_value: kind === 'email' ? value.toLowerCase() : value, p_user: userId }, client);
 }
 
