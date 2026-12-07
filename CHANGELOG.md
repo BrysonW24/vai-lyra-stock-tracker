@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.195.23] - 2026-12-07
+
+One Solo sentence across setup.
+
+### Changed
+
+- Every Solo setup screen now says what is scored in the same words, including the sample data used when prices cannot be read.
+
 ## [0.195.22] - 2026-12-07
 
 Solo setup lists no sectors.
@@ -3585,7 +3593,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.22...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.23...HEAD
+[0.195.23]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.22...v0.195.23
 [0.195.22]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.21...v0.195.22
 [0.195.21]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.20...v0.195.21
 [0.195.20]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.19...v0.195.20
