@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.174.3',
+    date: '2026-12-07',
+    title: 'Chat keeps your logged trades from the AI unless you choose',
+    highlights: [
+      'Without an account or your own key, the messages that log a trade are no longer sent to the AI model with later questions, unless Include my book is on.',
+      'They still show in the chat as before.',
+      'Lyra now reads two more ways of logging a trade without an AI model, such as 10 shares of NVDA at $180, or log a $500 buy of NVDA.',
+    ],
+  },
+  {
     version: '0.174.2',
     date: '2026-12-07',
     title: 'Editing a holding with no cost no longer fills in a zero',
