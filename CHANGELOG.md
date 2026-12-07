@@ -22,6 +22,14 @@ Choosing an alert mode keeps your snooze.
 
 - Picking a mode while alerts are snoozed no longer ends the snooze. The screen says when it ends.
 
+## [0.197.2] - 2026-12-07
+
+A snooze stays a snooze.
+
+### Changed
+
+- Saving your notification settings while alerts are snoozed no longer mutes them for good.
+
 ## [0.165.21] - 2026-12-07
 
 Fundamentals no longer calls a slow read a failed one.
