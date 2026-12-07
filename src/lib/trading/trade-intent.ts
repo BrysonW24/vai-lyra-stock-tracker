@@ -7,13 +7,35 @@ export interface ParsedTradeIntent {
   price?: number;
 }
 
+// Said before a trade without changing what it says: a greeting, a filler, or when it happened.
+const DAY = String.raw`(?:mon|tues|wednes|thurs|fri|satur|sun)day`;
+const WHEN = String.raw`earlier(?:\s+(?:today|this\s+(?:morning|afternoon|week)))?|today|yesterday(?:\s+(?:morning|afternoon|evening))?|tonight|this\s+(?:morning|afternoon|evening|week)|last\s+(?:night|week|month|${DAY})|on\s+${DAY}`;
+const FILLER = new RegExp(String.raw`^(?:\s*(?:so|and|but|ok|okay|hey|hi|well|also|um|then|lyra|${WHEN})\b[,!.:]?)+\s*`, 'i');
+
+/** The sentence without what may come before a trade ("ok", "hey", "this morning"). */
+function withoutFiller(text: string): string {
+  return text.replace(FILLER, '');
+}
+
 /**
- * A question, a "what if", a plan or a denial is a message to the chat, never a trade. Strict on
+ * A sentence is a trade only when it starts with the trade. This is everything allowed before the
+ * words a pattern matches; a match that begins any later has other words in front ("Let's say I
+ * bought...", "Perhaps I bought...") and is a message to the chat.
+ */
+const LEAD = /^(?:please\s+)?(?:i(?:['’]ve|\s+have)?\s+)?(?:just\s+)?(?:(?:made|placed|logged|log|recorded|record)\s+(?:a\s+)?(?:trade:\s*)?)?/i;
+
+function startsWithTrade(sentence: string, pattern: RegExp): RegExpMatchArray | null {
+  const match = sentence.match(pattern);
+  return match && (match.index ?? 0) <= (sentence.match(LEAD)?.[0].length ?? 0) ? match : null;
+}
+
+/**
+ * A question, a "what if\", a plan or a denial is a message to the chat, never a trade. Strict on
  * purpose: a real buy worded with one of these falls through, which is better than a wrong entry.
  */
 function isNotATrade(text: string): boolean {
   if (/[?¿؟⁇⁈⁉﹖？❓❔]/.test(text)) return true;
-  const opening = text.replace(/^(?:\s*(?:so|and|but|ok|okay|hey|hi|well|also|um|then|lyra)\b[,!.:]?)+\s*/i, '');
+  const opening = withoutFiller(text);
   return (
     /^(when|why|how|what|which|where|who|suppose|imagine|is\s+it)\b/i.test(opening) ||
     /^(can|may|have|has|had|am|was)\s+(i|we|you|it|my)\b/i.test(opening) ||
@@ -46,7 +68,7 @@ const END = String.raw`(?:\s+(?:today|yesterday|this\s+morning))?\s*[.!]?$`;
 const isTicker = (word: string) => word === word.toUpperCase();
 
 /** "I bought 10 shares of NVDA at $180": the amount is the share count times the price. */
-const SHARES_AT_PRICE = new RegExp(String.raw`^(?:i\s+)?(?:just\s+)?(?:bought|purchased)\s+${NUMBER}\s+shares?\s+of\s+${TICKER}\s+(?:at|@)\s*\$?\s*${NUMBER}(?:\s+(?:each|a\s+share|per\s+share))?${END}`, 'i');
+const SHARES_AT_PRICE = new RegExp(String.raw`^(?:i\s+)?(?:just\s+)?(?:bought|purchased)\s+${NUMBER}\s+shares?\s+of\s+${TICKER}\s+(?:at|@)\s*\$?\s*${NUMBER}(?:\s+(?:each|apiece|a\s+piece|a\s+share|per\s+share))?${END}`, 'i');
 /** "log a $500 buy of NVDA". */
 const LOG_BUY = new RegExp(String.raw`^(?:i\s+|please\s+)?(?:log|logged|record|recorded)\s+(?:a\s+)?${AMOUNT}\s+(?:buy|purchase)\s+(?:of|in)\s+${TICKER}${END}`, 'i');
 
@@ -67,12 +89,12 @@ function parseStrictBuy(input: string): ParsedTradeIntent | null {
 }
 
 // "at $180" and "$180 a share" are prices. With no share count there is no amount to log.
-const PER_SHARE = String.raw`(?:each|a\s+share|per\s+share)`;
+const PER_SHARE = String.raw`(?:each|apiece|a\s+piece|a\s+share|per\s+share)`;
 const PRICE_ONLY = new RegExp(String.raw`^(?:i\s+)?(?:just\s+)?(?:bought|purchased)\s+${TICKER}\s+(?:(?:at|@)\s*\$?\s*${NUMBER}(?:\s+${PER_SHARE})?|(?:for\s*)?\$\s*${NUMBER}\s+${PER_SHARE}|for\s+${NUMBER}\s+${PER_SHARE})${END}`, 'i');
 
 /** The ticker, when the reader typed a buy with a price and no amount ("I bought NVDA at $180"). */
 export function detectPriceWithoutAmount(text: string): string | null {
-  const input = text.trim();
+  const input = withoutFiller(text.trim());
   if (isNotATrade(input)) return null;
   const symbol = input.match(PRICE_ONLY)?.[1];
   return symbol && isTicker(symbol) ? symbol : null;
@@ -81,7 +103,7 @@ export function detectPriceWithoutAmount(text: string): string | null {
 const BUY_PATTERNS: RegExp[] = [
   new RegExp(String.raw`\b(?:i\s+)?(?:made|placed|logged|recorded)?\s*(?:a\s+)?(?:trade|buy|purchase|position|investment)\s+(?:of|for)?\s*${AMOUNT}\s+(?:to|into|in|of)\s+${SYMBOL}\b`, 'i'),
   new RegExp(String.raw`\b(?:i\s+)?(?:bought|purchased|added|invested|allocated|put)\s+${AMOUNT}\s+(?:to|into|in|of)?\s+${SYMBOL}\b`, 'i'),
-  new RegExp(String.raw`\b(?:i\s+)?(?:bought|purchased|added)\s+${SYMBOL}\s+(?:(?:for|with)\s*|(?=\$))${AMOUNT}(?![0-9A-Za-z]|[.,][0-9])(?!\s*(?:each|a\s+share|per\s+share|\/\s*share))`, 'i'),
+  new RegExp(String.raw`\b(?:i\s+)?(?:bought|purchased|added)\s+${SYMBOL}\s+(?:(?:for|with)\s*|(?=\$))${AMOUNT}(?![0-9A-Za-z]|[.,][0-9])(?!\s*(?:each|apiece|a\s+piece|a\s+share|per\s+share|\/\s*share))`, 'i'),
 ];
 
 const SELL_LOG_PATTERNS: RegExp[] = [
@@ -97,15 +119,10 @@ const SELL_LOG_PATTERNS: RegExp[] = [
  * sell?") so those still reach the AI as normal questions.
  */
 export function detectSellLogIntent(text: string): boolean {
-  const input = text.trim();
+  const input = withoutFiller(text.trim());
   if (!input || isNotATrade(input)) return false;
-  return SELL_LOG_PATTERNS.some((pattern) => pattern.test(input));
+  return SELL_LOG_PATTERNS.some((pattern) => startsWithTrade(input, pattern));
 }
-
-// "log a buy of ..." and "record a $500 trade ..." ask for an entry only when the sentence starts
-// there. Anything in front ("no need to record a buy of $500 in NVDA") changes what it says.
-const LOG_FORM = /\b(?:log|logged|record|recorded)\s+(?:a\s+)?(?:\$?[0-9][0-9,.]*[km]?\s+)?(?:trade|buy|purchase|position|investment)\b/i;
-const LOG_OPENING = /^(?:i\s+|please\s+)?(?:log|logged|record|recorded)\b/i;
 
 /** "I bought at $180" names no stock: a small word in that place is not a ticker. */
 function isPlainWord(word: string): boolean {
@@ -114,16 +131,14 @@ function isPlainWord(word: string): boolean {
 }
 
 export function parseTradeLogIntent(text: string): ParsedTradeIntent | null {
-  const input = text.trim();
+  const input = withoutFiller(text.trim());
   if (!input || isNotATrade(input) || /\b(sell|sold|short|option|call|put option|live|margin)\b/i.test(input)) return null;
-
-  if (LOG_FORM.test(input) && !LOG_OPENING.test(input)) return null;
 
   const strict = parseStrictBuy(input);
   if (strict) return strict;
 
   for (const pattern of BUY_PATTERNS) {
-    const match = input.match(pattern);
+    const match = startsWithTrade(input, pattern);
     if (!match) continue;
 
     const symbolFirst = /^[A-Za-z]/.test(match[1]) && !/^[0-9]/.test(match[1]);
