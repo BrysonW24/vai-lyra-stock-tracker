@@ -6,7 +6,7 @@
  */
 import contract from '../../../contracts/feedback/telegram-feedback.json';
 import { pairedUserForChat } from '@/lib/notifications/telegram-pairing';
-import { accountAnswer, unmuteName } from '@/lib/notifications/telegram-account-replies';
+import { accountAnswer, mutedNames, unmuteName } from '@/lib/notifications/telegram-account-replies';
 import type { SupabaseLike } from '@/lib/subscribe-store';
 
 type Button = { text: string; callback_data?: string; url?: string };
@@ -39,7 +39,9 @@ export interface ActionReply {
 }
 
 export async function runAction(action: Action, ctx: { client: SupabaseLike | null; chatId: string; base: string; now: Date }): Promise<ActionReply> {
-  const userId = ctx.client ? await pairedUserForChat(ctx.client, ctx.chatId) : null;
+  let unreadable = false;
+  const userId = ctx.client ? await pairedUserForChat(ctx.client, ctx.chatId, () => (unreadable = true)) : null;
+  if (unreadable) return { text: 'Your account could not be read - try again in a minute.' };
   if (!ctx.client || !userId) {
     if (action.what === 'why') return { text: 'This chat asked for these messages from Lyra. Reply STOP to end them.' };
     if (action.what === 'less') return { text: 'Reply STOP to end these messages, or /feedback with what to change.' };
@@ -50,7 +52,8 @@ export async function runAction(action: Action, ctx: { client: SupabaseLike | nu
     case 'why':
       return { text: await accountAnswer('why', '', { client, userId, base: ctx.base, now: ctx.now }) };
     case 'mute': {
-      const { data } = await client.from('watchlist_items').select('symbol').eq('user_id', userId).eq('is_active', true);
+      const { data, error } = await client.from('watchlist_items').select('symbol').eq('user_id', userId).eq('is_active', true);
+      if (error) return { text: 'Your watchlist could not be read - try again in a minute.' };
       const symbols = [...new Set(((data as { symbol: string }[] | null) ?? []).map((row) => row.symbol).filter((symbol) => SYMBOL_RE.test(symbol)))].slice(0, MUTE_CHOICES);
       if (!symbols.length) return { text: `There is no name on your watchlist to mute: ${ctx.base}/watchlist` };
       const rows: Button[][] = [];
@@ -58,8 +61,10 @@ export async function runAction(action: Action, ctx: { client: SupabaseLike | nu
       return { text: 'Which name should stop sending you alerts?', keyboard: { inline_keyboard: rows } };
     }
     case 'x': {
-      const { data } = await client.from('user_alert_preferences').select('muted_symbols').eq('user_id', userId).maybeSingle();
-      const muted = [...new Set([...(((data as { muted_symbols?: string[] | null } | null)?.muted_symbols) ?? []), action.symbol])];
+      // A failed read writes nothing: the one name would replace every mute already saved.
+      const earlier = await mutedNames({ client, userId, base: ctx.base, now: ctx.now });
+      if (!earlier) return { text: 'That could not be saved - try again in a minute.' };
+      const muted = [...new Set([...earlier, action.symbol])];
       const { error } = await client.from('user_alert_preferences').upsert({ user_id: userId, muted_symbols: muted, updated_at: ctx.now.toISOString() }, { onConflict: 'user_id' });
       if (error) return { text: 'That could not be saved - try again in a minute.' };
       return {
@@ -71,14 +76,14 @@ export async function runAction(action: Action, ctx: { client: SupabaseLike | nu
       return { text: await unmuteName({ client, userId, base: ctx.base, now: ctx.now }, action.symbol) };
     case 'less':
       return {
-        text: 'Which should stop? You can turn either back on in Lyra.',
+        text: 'Which should stop? The daily summary includes the evening AI briefing. You can turn either back on in Lyra.',
         keyboard: { inline_keyboard: [[{ text: 'Daily summary', callback_data: `${PREFIX}:nodaily` }, { text: 'Weekly report', callback_data: `${PREFIX}:noweekly` }]] },
       };
     case 'nodaily':
     case 'noweekly': {
       const column = action.what === 'nodaily' ? 'digest_enabled' : 'weekly_digest_enabled';
       const { error } = await client.from('user_alert_preferences').upsert({ user_id: userId, [column]: false, updated_at: ctx.now.toISOString() }, { onConflict: 'user_id' });
-      return { text: error ? 'That could not be saved - try again in a minute.' : `The ${action.what === 'nodaily' ? 'daily summary' : 'weekly report'} is off.` };
+      return { text: error ? 'That could not be saved - try again in a minute.' : action.what === 'nodaily' ? 'The daily summary and the evening AI briefing are off.' : 'The weekly report is off.' };
     }
   }
 }
