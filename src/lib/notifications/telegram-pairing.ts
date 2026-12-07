@@ -88,16 +88,25 @@ export async function completeTelegramPairing(
 
 /** The account a chat is connected to, if any (an active Telegram channel row with that chat id). */
 export async function pairedUserForChat(client: SupabaseLike, chatId: string): Promise<string | null> {
+  return (await pairedAccountForChat(client, chatId))?.userId ?? null;
+}
+
+/** The account a chat speaks for: when two are connected to it, the one connected most recently. */
+export async function pairedAccountForChat(client: SupabaseLike, chatId: string): Promise<{ userId: string; note: string | null } | null> {
   const { data } = await client
     .from('notification_channels')
-    .select('user_id')
+    .select('user_id, updated_at')
     .eq('channel_type', 'telegram')
     .eq('destination', chatId)
     .eq('is_active', true)
-    .limit(1)
-    .maybeSingle();
-  const row = data as { user_id?: string } | null;
-  return row?.user_id || null;
+    .order('updated_at', { ascending: false })
+    .limit(2);
+  const rows = (Array.isArray(data) ? data : data ? [data] : []) as { user_id?: string; updated_at?: string }[];
+  const userId = rows[0]?.user_id;
+  if (!userId) return null;
+  const shared = rows.some((row) => row.user_id && row.user_id !== userId);
+  const since = rows[0]?.updated_at?.slice(0, 10);
+  return { userId, note: shared ? `This chat is connected to more than one Lyra account. This is the one connected most recently${since ? `, on ${since}` : ''}.` : null };
 }
 
 /** STOP from a paired chat: retire the channel and switch the preference off, so nothing else is sent there. */

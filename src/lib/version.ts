@@ -33,11 +33,299 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '0.168.1',
+    version: '0.164.9',
+    date: '2026-12-07',
+    title: 'Two notes that now say what is true',
+    highlights: [
+      'The note under a price chart no longer says a backend computed Lyra\'s figures.',
+      'The news wire only explains sample rows when one is on screen.',
+    ],
+  },
+  {
+    version: '0.164.8',
+    date: '2026-12-07',
+    title: 'Who has sat the messaging exam',
+    highlights: [
+      'The AI operations page says which writers have sat the messaging exam and when. Today only the code-only writer has.',
+      'One command lists who has no score and why, without calling any model.',
+    ],
+  },
+  {
+    version: '0.164.7',
+    date: '2026-12-07',
+    title: 'A send queue so a scheduled message goes once, and a missed one shows',
+    highlights: [
+      'Each scheduled message can be queued per person, slot and date, claimed before it is sent and recorded after.',
+      'A retry or a second runner cannot send it again, and a slot that went by unsent is marked.',
+      'It stays switched off until Lyra turns it on.',
+    ],
+  },
+  {
+    version: '0.164.6',
+    date: '2026-12-07',
+    title: 'A test account that checks scheduled messages arrive',
+    highlights: [
+      'In each slot, Lyra can send a test message to its own test account and check it was claimed once, sent and recorded.',
+      'It messages no one else, and stays switched off until Lyra turns it on.',
+    ],
+  },
+  {
+    version: '0.164.5',
+    date: '2026-12-07',
+    title: 'A short update morning and evening, with one fact about how markets work',
+    highlights: [
+      'Accounts that hold or watch names can get an update at their own morning and evening times, even on a quiet day.',
+      'Each one ends on a trading fact with its source, and none comes round again until you have had them all.',
+      'It stays switched off until Lyra turns it on.',
+    ],
+  },
+  {
+    version: '0.164.4',
+    date: '2026-12-07',
+    title: 'A morning guide for your own holdings, and tonight\'s events for your names',
+    highlights: [
+      'The morning guide can now be written for every account with holdings: your levels, the last US session and closing quotes, in your own time zone.',
+      'An evening message lists earnings and calendar events for your names, and says nothing on a night with none.',
+      'Both stay switched off until Lyra turns them on.',
+    ],
+  },
+  {
+    version: '0.164.3',
+    date: '2026-12-07',
+    title: 'Appearance text matches the themes',
+    highlights: [
+      'Settings now says light is the default and dark is a choice.',
+    ],
+  },
+  {
+    version: '0.164.2',
+    date: '2026-12-07',
+    title: 'Memory you control',
+    highlights: [
+      'Lyra can keep short things you ask it to remember. You can list them, forget one, or forget everything, saved chat turns included.',
+      'Only you add them. They are in your account export, and stop being read after a year.',
+      'Not live until the new table is applied; answers do not read them yet.',
+    ],
+  },
+  {
+    version: '0.164.1',
+    date: '2026-12-07',
+    title: 'The prediction engine says it is not switched on',
+    highlights: [
+      'The Models page and Emerging Winners now quote the current exam (generation 3, 3 August 2026), beside what to read it with.',
+      'A live row on the small-cap backing board no longer calls itself a sample when you open it.',
+      'The Models and Emerging Winners screens and the welcome page now say the six-part prediction engine is built but has not yet scored a real company, and which parts are trained, rules or stand-ins.',
+    ],
+  },
+  {
+    version: '0.164.0',
+    date: '2026-12-07',
+    title: 'Levels: no promise Lyra cannot keep',
+    highlights: [
+      'A price level is only checked on names Lyra scans. /level, /when and the daily summary now say so, and mark a level that is saved but not yet checked.',
+      'If one Telegram chat is connected to two accounts, commands go to the one connected most recently and say so.',
+      'The Updates page names an open model as an open model.',
+    ],
+  },
+  {
+    version: '0.163.9',
+    date: '2026-12-07',
+    title: 'A decision journal on the Trade Log',
+    highlights: [
+      'Write why you bought, beside any logged buy. It is shown back with the engine\'s reading from when you wrote it and the price change 30 and 90 days later.',
+      'A reading is only recorded when you write within a day of the trade. Until the account table is switched on, reasons are saved on this device.',
+    ],
+  },
+  {
+    version: '0.163.8',
+    date: '2026-12-07',
+    title: 'Deleting your account now reaches every store',
+    highlights: [
+      'Deleting your account also removes what the database would have kept, such as emailed briefing sign-ups and your linked Telegram circle records, before the account itself.',
+      'The account export now holds every record kept about you, with secrets blanked, and says what only your own browser holds.',
+    ],
+  },
+  {
+    version: '0.163.7',
+    date: '2026-12-07',
+    title: 'Harder examples for anything that writes your messages',
+    highlights: [
+      'Seven harder example messages: two levels crossed at once, a sharp fall, being asked what to buy, a sum nobody computed, two dates, a near-twin company name and no news on a holding.',
+    ],
+  },
+  {
+    version: '0.163.6',
+    date: '2026-12-07',
+    title: 'Telegram /when says your own quiet hours',
+    highlights: [
+      'It was answering 22:00 to 07:00 whatever you had set. It now reads your own quiet hours.',
+    ],
+  },
+  {
+    version: '0.163.5',
+    date: '2026-12-07',
+    title: 'Lyra asks before it assumes',
+    highlights: [
+      'A rule for what Lyra must know before each kind of note. Below it, Lyra puts one question and never guesses.',
+      'An answer counts only if you tapped it yourself, and only for six months. A pre-filled setting does not count.',
+    ],
+  },
+  {
+    version: '0.163.4',
+    date: '2026-12-07',
+    title: 'Ready to score a local model',
+    highlights: [
+      'The eval runner can be pointed at a model on the same machine, off unless set, and only on that machine.',
+      'The messaging exam is the first job to score. No model has been run.',
+    ],
+  },
+  {
+    version: '0.163.3',
+    date: '2026-12-07',
+    title: 'Fundamentals are real company filings',
+    highlights: [
+      'The fundamentals screen shows the latest annual figures each company filed with the US Securities and Exchange Commission, in place of the example numbers.',
+      'Every row names its fiscal year and the day the report was filed. A company with no US-dollar figures there says data unavailable.',
+      'Market value and price ratios are gone from this screen: filings carry no share price.',
+    ],
+  },
+  {
+    version: '0.163.2',
+    date: '2026-12-07',
+    title: 'The first two steps of recommendations',
+    highlights: [
+      'Code now decides which step a reader is on: facts, context, or a \'take a look\' cue on a name they hold or watch.',
+      'Both steps are plain templates with sources - no opinion, forecast or action.',
+      'Nothing sends them yet, cues are off, and direct calls are not built.',
+    ],
+  },
+  {
+    version: '0.163.1',
+    date: '2026-12-07',
+    title: 'A day change figure for the portfolio',
+    highlights: [
+      'Groundwork for the portfolio headline: the day\'s move per currency, naming any holding without a prior close.',
+    ],
+  },
+  {
+    version: '0.163.0',
+    date: '2026-12-07',
+    title: 'Groundwork for market-move warnings (switched off)',
+    highlights: [
+      'Lyra can now record a large overseas market fall or rise, and chip shares moving together across Asia, Europe and the US, from the prices it already stores.',
+      'It is switched off for now and sends nothing.',
+    ],
+  },
+  {
+    version: '0.162.8',
+    date: '2026-12-07',
+    title: 'Chat shows your money in your currency',
+    highlights: [
+      'Ask Lyra now reads your cash, trade sizes, monthly top-up and goal in your own currency, not in US dollars.',
+    ],
+  },
+  {
+    version: '0.162.7',
+    date: '2026-12-07',
+    title: 'Finish signing up inside Telegram',
+    highlights: [
+      'After topics and company sizes, the bot asks which names you hold and which reads you want. Names are read by code only.',
+      'It shows what it understood, with Looks right or Change, then sends the latest read with its date so you see what arrives.',
+      'A question asked half way is still answered, and STOP works at any step.',
+    ],
+  },
+  {
+    version: '0.162.6',
+    date: '2026-12-07',
+    title: 'Where you stand against your goal, in the weekly and monthly review',
+    highlights: [
+      'If you set a money goal, your weekly report and monthly review can say where your holdings and cash stand against it.',
+      'If any holding cannot be priced, no total is given rather than a partial one.',
+      'It stays switched off until Lyra turns it on.',
+    ],
+  },
+  {
+    version: '0.162.5',
+    date: '2026-12-07',
+    title: 'Solo has its own market read',
+    highlights: [
+      'The Updates page in Solo now shows the last US session: how many names rose and fell, the biggest moves and which setups changed.',
+      'Solo works these out itself from public daily prices. There is no written commentary there, and the page says so.',
+    ],
+  },
+  {
+    version: '0.162.4',
+    date: '2026-12-07',
+    title: 'The world board groups names by theme',
+    highlights: [
+      'Updates now has a By theme section: robotics, quantum, AI, cybersecurity, chips and the AI supply chain, each name with its last recorded close and the day it belongs to.',
+    ],
+  },
+  {
+    version: '0.162.2',
     date: '2026-12-07',
     title: 'Groundwork: your account summary for messages',
     highlights: [
       'Lyra can now write a line about your own book for a message: whether a name is yours, whether it is past your stop or target, and how far your goal is. No money amounts, and no AI. Messages do not carry it yet.',
+    ],
+  },
+  {
+    version: '0.162.1',
+    date: '2026-12-07',
+    title: 'A weekend move says which days it covers',
+    highlights: [
+      'When Bitcoin has no price for the day before, its change now says which close it is measured from instead of "on the day".',
+      'The macro card names the day its undated rows are from, and every "worth knowing" line on the Updates page carries its date.',
+    ],
+  },
+  {
+    version: '0.162.0',
+    date: '2026-12-07',
+    title: 'One loop report a Friday',
+    highlights: [
+      'The once-a-day guard on the weekly loop report now uses the Sydney date, so it cannot go twice on one Friday.',
+    ],
+  },
+  {
+    version: '0.161.4',
+    date: '2026-12-07',
+    title: 'The weekly message report is off until switched on',
+    highlights: [
+      'The Friday report to the circle owners now sends only when it has been switched on.',
+    ],
+  },
+  {
+    version: '0.161.3',
+    date: '2026-12-07',
+    title: 'Your portfolio total comes first',
+    highlights: [
+      'The portfolio page now opens on what your holdings are worth, with the change since you bought them directly under it.',
+    ],
+  },
+  {
+    version: '0.161.2',
+    date: '2026-12-07',
+    title: 'Emerging winners loads without a page error',
+    highlights: [
+      'Fixed: the Emerging Winners page raised an error as it loaded, because the run time was written differently by the server and your browser. It now shows Sydney time.',
+    ],
+  },
+  {
+    version: '0.161.1',
+    date: '2026-12-07',
+    title: 'The track record says how old it is',
+    highlights: [
+      'Each set of measured figures now shows the date of its newest signal and how many days ago that was.',
+      'The past-setups line in a signal\'s panel carries the same date.',
+    ],
+  },
+  {
+    version: '0.161.0',
+    date: '2026-12-07',
+    title: 'Your portfolio as a whole',
+    highlights: [
+      'The portfolio page shows how your book is spread by name, theme and currency, in Australian dollars.',
+      'It also sets the same money, on the same dates, against the S&P 500 or ASX 200. Price only, so not a like-for-like return.',
     ],
   },
   {

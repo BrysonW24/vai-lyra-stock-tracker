@@ -39,7 +39,7 @@ describe('card lines under account messages', () => {
   });
 
   it('switched off, sends exactly the text it was given and never reads the card', async () => {
-    for (const value of ['', '0', 'true']) {
+    for (const value of ['', '0', 'true', ' 1 ', '1\n']) {
       vi.stubEnv('CARD_LINES_ENABLED', value);
       expect(await stored()).toBe(input().body);
       expect(await stored({ type: 'daily_digest', symbol: undefined, body: 'Your day.\n' })).toBe('Your day.\n');
@@ -53,8 +53,8 @@ describe('card lines under account messages', () => {
   });
 
   it('asks about the whole book under a scheduled summary', async () => {
-    lines.mockResolvedValue(['You are 40% of the way to your goal.']);
-    expect(await stored({ type: 'daily_digest', symbol: undefined, body: 'Your day.' })).toContain('40% of the way');
+    lines.mockResolvedValue(['In your book, at or below your stop: AMD.']);
+    expect(await stored({ type: 'daily_digest', symbol: undefined, body: 'Your day.' })).toContain('at or below your stop: AMD');
     expect(lines).toHaveBeenCalledWith(expect.anything(), 'u1', undefined);
   });
 

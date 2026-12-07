@@ -19,10 +19,12 @@ from typing import Any
 from workers.stock_scanner.cgt_radar import send_cgt_notices
 from workers.stock_scanner.config import Settings, load_settings
 from workers.stock_scanner.event_radar import send_event_notices
+from workers.stock_scanner.goal_standing import add_goal_standing
 from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.macro_calendar import seed_macro_calendar, send_macro_companions
 from workers.stock_scanner.notification_dispatch import dispatch_notification
+from workers.stock_scanner.reader_guide import guide_replaces_digest
 from workers.stock_scanner.review_job import (
     PortfolioPerformance,
     format_pct,
@@ -93,11 +95,18 @@ def compose_digest(
     return title, "\n".join(lines), payload
 
 
-def quiet_levels_line(levels: int, alerts: list[dict[str, Any]]) -> str | None:
-    """Said only when the reader has set levels and none was crossed in the window."""
-    if levels < 1 or any(str(row.get("alert_type", "")).startswith("reader_level_") for row in alerts):
-        return None
-    return "The level you set was not crossed today." if levels == 1 else f"None of the {levels} levels you set was crossed today."
+def quiet_levels_line(levels: int, alerts: list[dict[str, Any]], unscanned: int = 0) -> str | None:
+    """What to say about the reader's levels. `levels` counts those on scanned names, the only ones
+    checked; `unscanned` counts the rest, so none of them is reported as not crossed."""
+    parts: list[str] = []
+    if levels > 0 and not any(str(row.get("alert_type", "")).startswith("reader_level_") for row in alerts):
+        parts.append("The level you set was not crossed today." if levels == 1 else f"None of the {levels} levels you set was crossed today.")
+        if unscanned:
+            parts[0] = parts[0].replace("you set", "you set on names Lyra scans")
+    if unscanned:
+        count = "1 level you set is" if unscanned == 1 else f"{unscanned} levels you set are"
+        parts.append(f"{count} saved but not yet checked: Lyra only checks names it scans.")
+    return " ".join(parts) or None
 
 
 def _digest_enabled(prefs: dict[str, Any], key: str) -> bool:
@@ -189,7 +198,9 @@ def send_digests(
                 raise
             continue
         jobs: list[tuple[str, str, list[dict[str, Any]], datetime]] = []
-        if _digest_enabled(prefs, "digest_enabled"):
+        # With reader guides on, a holder's morning message is their guide: one, not two.
+        guided = guide_replaces_digest(getattr(repo, "client", None), user_id)
+        if _digest_enabled(prefs, "digest_enabled") and not guided:
             jobs.append(("daily_digest", "today", daily_signals, daily_since))
         # weekly_digest_enabled is the REAL column (migration 024) and the same gate the JS
         # router reads (prefs.weeklyDigest) and review_job._reviews_enabled mirrors. This used
@@ -202,7 +213,10 @@ def send_digests(
             alerts = repo.load_alerts_since(since, user_id=user_id)
             title, body, payload = compose_digest(signals, alerts, window_label)
             if notification_type == "daily_digest":
-                quiet = quiet_levels_line(sum(1 for item in repo.load_watchlist_items(user_id=user_id) if item.target_price), alerts)
+                levelled = [item.symbol for item in repo.load_watchlist_items(user_id=user_id) if item.target_price]
+                scanned = {ticker.symbol for ticker in repo.load_active_tickers()} if levelled else set()
+                checked = sum(1 for symbol in levelled if symbol in scanned)
+                quiet = quiet_levels_line(checked, alerts, len(levelled) - checked)
                 if quiet:
                     lines = body.split("\n")
                     lines.insert(max(len(lines) - 1, 0), quiet)
@@ -220,6 +234,7 @@ def send_digests(
                         lines = body.split("\n")
                         lines.insert(max(len(lines) - 1, 0), aud_line)
                         body = "\n".join(lines)
+                body = add_goal_standing(repo, settings.default_timeframe, user_id, body, now)
             result = dispatch_notification(
                 settings,
                 user_id=user_id,

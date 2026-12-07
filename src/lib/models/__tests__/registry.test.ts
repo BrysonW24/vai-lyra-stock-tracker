@@ -66,8 +66,8 @@ describe('models registry integrity', () => {
     expect(m2.provenance).toMatch(/emerging-winner-classifier-real-v1/);
     expect(m2.provenance).toMatch(/real historical outcomes/);
     expect(m2.provenance).toMatch(/survivor-biased/);
-    expect(m2.provenance).toMatch(/shadow-live, research only/);
-    expect(m2.stage).toBe('shadow-live');
+    expect(m2.provenance).toMatch(/built, not switched on, research only/);
+    expect(m2.stage).toBe('not-on');
   });
 
   it('roadmap covers phases 0-6, keeps Phase 1 partial (never done) and exactly one "next" gate', () => {

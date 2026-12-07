@@ -760,8 +760,8 @@ export async function dispatchNotificationEvent(
 
   // A line or two code writes about this reader, under messages about a name and under scheduled
   // ones. A level they set stays exactly their own rule. The helper never throws.
-  // Off unless CARD_LINES_ENABLED=1: goal-aware message text waits for a lawyer's view.
-  const wantsCard = process.env.CARD_LINES_ENABLED?.trim() === '1' && !input.dedupeKey?.startsWith('reader_level:') && (Boolean(input.symbol) || SCHEDULED_TYPES.includes(input.type));
+  // Off unless CARD_LINES_ENABLED is exactly 1. No line speaks of a goal: that waits for a lawyer's view.
+  const wantsCard = process.env.CARD_LINES_ENABLED === '1' && !input.dedupeKey?.startsWith('reader_level:') && (Boolean(input.symbol) || SCHEDULED_TYPES.includes(input.type));
   const about = wantsCard ? await cardMessageLines(supabase as never, input.userId, input.symbol) : [];
   const body = about.length ? `${input.body}\n\n${about.join('\n')}` : input.body;
 
