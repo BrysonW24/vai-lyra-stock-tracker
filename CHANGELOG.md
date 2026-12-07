@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.164.2] - 2026-12-07
+
+Memory you control.
+
+### Changed
+
+- Lyra can keep short things you ask it to remember. You can list them, forget one, or forget everything, saved chat turns included.
+- Only you add them. They are in your account export, and stop being read after a year.
+- Not live until the new table is applied; answers do not read them yet.
+
 ## [0.164.1] - 2026-12-07
 
 The prediction engine says it is not switched on.
@@ -2725,7 +2735,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.1...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.2...HEAD
+[0.164.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.1...v0.164.2
 [0.164.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.0...v0.164.1
 [0.164.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.9...v0.164.0
 [0.163.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.8...v0.163.9

@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.164.2',
+    date: '2026-12-07',
+    title: 'Memory you control',
+    highlights: [
+      'Lyra can keep short things you ask it to remember. You can list them, forget one, or forget everything, saved chat turns included.',
+      'Only you add them. They are in your account export, and stop being read after a year.',
+      'Not live until the new table is applied; answers do not read them yet.',
+    ],
+  },
+  {
     version: '0.164.1',
     date: '2026-12-07',
     title: 'The prediction engine says it is not switched on',

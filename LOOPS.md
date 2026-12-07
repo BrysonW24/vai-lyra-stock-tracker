@@ -682,6 +682,10 @@ What closes it: memory (chat_turns) and demand signal (gap-miner) both feed forw
 chain audits groundedness; the scout brief on idea cards runs the same budgeted path with
 server-side evidence grounding and a template fallback that stands when anything fails.
 
+Facts a reader asks Lyra to remember live in `person_facts` (migration 083, `/api/memory`): only
+the reader's own act adds one, each stops being read after a year, and "forget everything" also removes the
+saved turns. **Open half-loop:** no answer reads these facts yet.
+
 The free pool reports itself (`src/lib/ai/pool-tally.ts`): a count a day in Redis of requests
 answered, not answered and refused by the daily ceiling, kept 35 days. `/ai-ops` shows the last
 seven, and the first failure of a day is sent once to the operator's ops chat when the app's host has
@@ -934,6 +938,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `ticker_news_map` | 7 |  |
 | `valuation_metrics` | 7 | written, never read |
 | `chat_turns` | 8 |  |
+| `person_facts` | 8 | written and shown to the reader; no answer reads it yet |
 | `interaction_events` | 8, 5 | read by the twin reflection |
 | `paper_accounts` | 9 |  |
 | `paper_equity_snapshots` | 9 |  |
