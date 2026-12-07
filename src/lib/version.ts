@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.149.10',
+    date: '2026-12-07',
+    title: 'When news, market or economy figures cannot be loaded, Lyra says so instead of showing examples',
+    highlights: [
+      'A failed read of the news or the market tape now says it is unavailable. An empty news feed says nothing has synced yet.',
+      'The economy strip shows only figures that actually loaded, never stored examples beside them.',
+      'The daily brief no longer describes a market backdrop it could not read.',
+    ],
+  },
+  {
     version: '0.149.3',
     date: '2026-12-07',
     title: 'Money totals that add up, live prices for every name you hold without an account, and no demo listings',
