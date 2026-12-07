@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.174.4',
+    date: '2026-12-07',
+    title: 'Two small readability fixes on a phone',
+    highlights: [
+      'In the light theme, the Start your first trade button on the home screen is easier to read.',
+      'On a phone, the Resemblance and Confidence labels on an Emerging Winner result no longer run into each other.',
+    ],
+  },
+  {
     version: '0.174.3',
     date: '2026-12-07',
     title: 'Chat keeps your logged trades from the AI unless you choose',

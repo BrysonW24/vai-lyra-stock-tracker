@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.174.4] - 2026-12-07
+
+Two small readability fixes on a phone.
+
+### Changed
+
+- In the light theme, the Start your first trade button on the home screen is easier to read.
+- On a phone, the Resemblance and Confidence labels on an Emerging Winner result no longer run into each other.
+
 ## [0.174.3] - 2026-12-07
 
 Chat keeps your logged trades from the AI unless you choose.
@@ -3809,7 +3818,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.174.3...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.174.4...HEAD
+[0.174.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.174.3...v0.174.4
 [0.174.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.174.2...v0.174.3
 [0.174.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.174.1...v0.174.2
 [0.174.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.174.0...v0.174.1

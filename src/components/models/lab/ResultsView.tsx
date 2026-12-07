@@ -437,10 +437,11 @@ function CandidateCard({ result, rank, focus }: { result: LabResult; rank: numbe
       ) : null}
 
       {/* Stat cells */}
-      <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+      {/* A phone cannot fit three of the long labels side by side: probability takes its own row there. */}
+      <div className={`mt-2.5 grid gap-1.5 ${ew ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-3'}`}>
         {ew ? (
           <>
-            <StatCell big value={pctOf(ew.probability)} label="Winner probability" />
+            <StatCell big value={pctOf(ew.probability)} label="Winner probability" className="col-span-2 sm:col-span-1" />
             <StatCell value={String(Math.round(ew.winner_similarity))} label="Resemblance (0-100)" />
             <StatCell value={r.confidence ?? '-'} label="Confidence" />
           </>
@@ -527,9 +528,9 @@ function CandidateCard({ result, rank, focus }: { result: LabResult; rank: numbe
   );
 }
 
-function StatCell({ value, label, big }: { value: string; label: string; big?: boolean }) {
+function StatCell({ value, label, big, className = '' }: { value: string; label: string; big?: boolean; className?: string }) {
   return (
-    <div className="glass-well rounded-lg px-2 py-1.5 text-center">
+    <div className={`glass-well rounded-lg px-2 py-1.5 text-center ${className}`}>
       <div className={`font-bold tabular-nums text-ink-title ${big ? 'text-[17px]' : 'text-[14px]'}`}>{value}</div>
       <div className="mt-0.5 text-[8px] uppercase tracking-wide text-ink-3">{label}</div>
     </div>
