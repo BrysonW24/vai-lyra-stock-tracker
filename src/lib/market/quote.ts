@@ -8,6 +8,8 @@ export interface MarketQuote {
   currency: string | null;
   exchange: string | null;
   changePercent: number | null;
+  /** The close of the session before `price`; absent or null when the source gives none. */
+  previousClose?: number | null;
   error?: string;
 }
 
@@ -94,5 +96,6 @@ export async function lookupMarketQuoteUncached(rawIn: string): Promise<MarketQu
     currency: meta.currency ?? null,
     exchange: meta.fullExchangeName ?? meta.exchangeName ?? null,
     changePercent,
+    previousClose: prev,
   };
 }
