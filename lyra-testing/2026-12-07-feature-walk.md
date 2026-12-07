@@ -22,7 +22,7 @@ Counted from the matrix below.
 
 | WORKS | BROKEN | SHOWS SAMPLE AS REAL | BLOCKED | NOT TESTED | Rows |
 |---|---|---|---|---|---|
-| 34 | 12 | 3 | 8 | 18 | 75 |
+| 38 | 13 | 3 | 8 | 15 | 77 |
 
 - **WORKS** - did what it says, and the numbers matched where they could be checked.
 - **BROKEN** - wrong result, or the feature does not do its job.
@@ -69,7 +69,7 @@ P = principal (updates, briefing, circle, Telegram). F = needs the founder.
 | Charts of your book (`/charts`) | Solo | BROKEN | NVDA 100% and Technology 100% for a mixed book (unscanned names dropped) | C; not re-tested against #12 |
 | Save to research queue and note (`/saved`) | Solo | WORKS | Item and note survive a reload | - |
 | Trade log (`/trades`, `/api/trades`) | Solo | BLOCKED | Trades can only be logged through Ask Lyra, which has no model. API answers `{"demo":true,"logs":[]}` | C |
-| Plan (`/plan`) | Solo | NOT TESTED | Loads; the plan calculation was not driven | - |
+| Trade plan (`/plan`) | Solo | WORKS | AUD entry 335, stop 320, target 365: 11 shares = A$3,685 under the 20% cap, reward to risk 2:1 | - |
 | Account and profile (`/account`) | Solo | NOT TESTED | Loads; profile save, PIN lock, export and delete not exercised | - |
 | Account explainer (`/account/how-it-works`) | Solo, tour | WORKS | Loads clean | - |
 | Settings (`/settings`) | Solo | BROKEN | Lists many tickers as "enabled" and stored in Supabase on a build with no database | C |
@@ -92,6 +92,7 @@ P = principal (updates, briefing, circle, Telegram). F = needs the founder.
 | TradingView chart drawing | Solo | NOT TESTED | The widget mounts; the pane was hidden so nothing could be seen | - |
 | Retired and reused symbols (ANSS, CFLT, QRVO) | Tour | BROKEN | Problem 4 | A; fix open #17 |
 | Track record (`/track-record`, `/api/track-record`) | Tour | BLOCKED | Screen matches the API (3,194 rows) but ends 31 July: Nightly Maintenance off | A, F |
+| Track record when its API answers an error | Local (CI browser) | BROKEN | A JSON error body, such as the route's own 429 rate limit, crashes the page: `TrackRecordView` reads `data.groups` without checking `ok` | B |
 | Comparison (`/comparison`) | Solo | WORKS | Compares the chosen names | - |
 | Simulation (`/simulation`) | Solo | WORKS | Risk A$120, reward A$280, ratio 2.33 checked by hand | - |
 | Strategy lab (`/strategy-lab`) | Solo | WORKS | Selection works; the backtest is labelled sample | - |
@@ -115,7 +116,7 @@ P = principal (updates, briefing, circle, Telegram). F = needs the founder.
 | Intelligence (`/intelligence`) | Solo | WORKS | Labelled sample; items read "6 months ago" | - |
 | Live wire (`/wire`) | Tour | BROKEN | Every change reads "0 seconds ago"; news rows are sample | C |
 | Scout board (`/api/scout/feed`, on `/findings`) | Tour | BLOCKED | Last run 23 October; entries include "Astronomy Picture" | A, F |
-| Economy (`/economy`) | Solo, tour | NOT TESTED | Loads; figures not checked against the sources | - |
+| Economy (`/economy`) | Tour | WORKS | GDP 1.9%, per person 0.5%, unemployment 4.9%, inflation 4.9% match the ABS releases; cash rate shown as a November average (4.83%, target 4.85%) | - |
 | World board index levels | Tour | NOT TESTED | Not compared field by field | - |
 | Small caps (`/small-caps`, `/api/small-caps/research`) | Solo, tour | NOT TESTED | Loads and answers with sources; figures not checked | - |
 | Supply chain (`/supply-chain`) | Solo, tour | NOT TESTED | Loads; content not checked | - |
@@ -141,9 +142,10 @@ P = principal (updates, briefing, circle, Telegram). F = needs the founder.
 | Ask Lyra | Solo | BLOCKED | Honest "Connect a model": no free model or saved key | F |
 | Ask Lyra, hosted | Signed in | NOT TESTED | `/api/ai/status` reports hosted available | F |
 | Bring your own key (`/account/ai`) | Solo | NOT TESTED | No key was typed | F |
-| Models lab "Run" (`/models`) | Solo | NOT TESTED | - | - |
+| Models lab "Run" (`/models`) | Solo | WORKS | All six stages complete over the illustrative set of 3 names, as the page says | - |
 | Paper bot propose (`/paper-bot`) | Solo | BLOCKED | Shows the raw text "Could not run: no_key" | B, C |
-| Paper account and `/paper`, `/trading` | Solo, tour | NOT TESTED | Pages load; the tour logs a 401 from `/api/trading/notifications`. No paper order was placed | C; `/trading` labelled demo on #12 |
+| Live bot page (`/trading`) | Solo | WORKS | Says live trading is disabled, 0 of 7 gates met. #12 adds a demo label | C |
+| Paper orders and account (`/paper`, which redirects to `/paper-bot`) | Solo, tour | NOT TESTED | No paper order was placed; the tour logs a 401 from `/api/trading/notifications` | C |
 
 ### API answers without a session
 
@@ -170,7 +172,7 @@ P = principal (updates, briefing, circle, Telegram). F = needs the founder.
 desktop size (no console error, no crash screen, no sideways scroll on phones) and the journeys above.
 
 Allowed for now, each to be removed with its fix: React #418 on `/awards` and `/emerging-winners`, sideways scroll
-on `/small-caps`, and one `fixme` for the empty watchlist triggers table.
+on `/small-caps`, and two `fixme` tests (empty watchlist triggers table, track record crash on an error answer).
 
 ```bash
 npm run build && npm run test:e2e

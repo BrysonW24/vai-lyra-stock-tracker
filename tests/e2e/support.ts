@@ -11,15 +11,19 @@ export const test = base.extend<{ problems: string[] }>({
   problems: [
     async ({ page }, use) => {
       const problems: string[] = [];
+      // Vercel's analytics scripts only exist when Vercel is serving the app, so they are stubbed too.
       await page.route(
-        (url) => !LOCAL_HOSTS.has(url.hostname),
-        (route) => route.fulfill({ status: 200, body: '' }),
+        (url) => !LOCAL_HOSTS.has(url.hostname) || url.pathname.startsWith('/_vercel/'),
+        (route) =>
+          route.fulfill({
+            status: 200,
+            body: '',
+            contentType: route.request().resourceType() === 'script' ? 'application/javascript' : 'text/plain',
+          }),
       );
       page.on('pageerror', (error) => problems.push(`uncaught: ${error.message}`));
       page.on('console', (message) => {
         if (message.type() !== 'error') return;
-        // Vercel's analytics scripts only exist when Vercel is serving the app.
-        if (message.location().url.includes('/_vercel/')) return;
         problems.push(`console: ${message.text()} ${message.location().url}`);
       });
       await use(problems);
