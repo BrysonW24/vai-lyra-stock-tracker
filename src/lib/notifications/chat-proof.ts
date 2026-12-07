@@ -23,10 +23,10 @@ export async function provenChatIds(client: SupabaseLike, userId: string): Promi
   return new Set(rows.map((row) => String(row.chat_id ?? '')).filter(Boolean));
 }
 
-/** The account that confirmed this chat, if any. */
+/** The account that confirmed this chat, if any. A table not yet applied is "nobody", not a failed read. */
 export async function proofOwner(client: SupabaseLike, chatId: string): Promise<{ userId: string | null; unreadable: boolean }> {
   const { data, error } = await client.from(TABLE).select('user_id').eq('chat_id', chatId).limit(1);
-  if (error) return { userId: null, unreadable: true };
+  if (error) return { userId: null, unreadable: !['PGRST205', '42P01'].includes((error as { code?: string }).code ?? '') };
   const row = (Array.isArray(data) ? data[0] : data) as { user_id?: string } | null | undefined;
   return { userId: row?.user_id ?? null, unreadable: false };
 }
