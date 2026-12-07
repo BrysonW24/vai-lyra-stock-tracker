@@ -42,6 +42,7 @@ export function usaspendingWatchlist(): WatchlistRecipient[] {
 interface UsaspendingRow {
   'Award ID'?: string;
   'Recipient Name'?: string;
+  'Recipient UEI'?: string;
   'Awarding Agency'?: string;
   'Award Amount'?: number;
   'Start Date'?: string;
@@ -84,6 +85,13 @@ export function formatUsd(amount: number): string {
 function isoDate(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
+
+/**
+ * Different businesses registered under a watched company's exact name, by federal recipient ID,
+ * where the name test cannot tell them apart. VEPWEWJ7J1L5 is a Virginia laundry and pest-control
+ * firm also called "Powell Industries, Inc." (not the switchgear maker, POWL).
+ */
+const NAMESAKE_UEIS = new Set(['VEPWEWJ7J1L5']);
 
 /** Words that name a legal form, not a company. */
 const LEGAL_WORDS = new Set([
@@ -155,10 +163,10 @@ export async function fetchAwardsForRecipient(entry: WatchlistRecipient, options
       award_type_codes: [...CONTRACT_AWARD_TYPES],
       time_period: [{ start_date: isoDate(start), end_date: isoDate(now) }],
     },
-    fields: ['Award ID', 'Recipient Name', 'Awarding Agency', 'Award Amount', 'Start Date', 'Description', 'Award Type'],
+    fields: ['Award ID', 'Recipient Name', 'Awarding Agency', 'Award Amount', 'Start Date', 'Description', 'Award Type', 'Recipient UEI'],
     page: 1,
     // Over-fetch: other companies' rows are filtered out afterwards.
-    limit: Math.max(limit * 5, 15),
+    limit: Math.max(limit * 20, 60),
     sort: 'Award Amount',
     order: 'desc',
   };
@@ -186,6 +194,7 @@ export async function fetchAwardsForRecipient(entry: WatchlistRecipient, options
     const rows = Array.isArray(data.results) ? data.results : [];
     return rows
       .filter((r) => (r['Award Amount'] ?? 0) > 0 && isSameRecipient(r['Recipient Name'] ?? '', entry.recipient))
+      .filter((r) => !NAMESAKE_UEIS.has(r['Recipient UEI'] ?? ''))
       .slice(0, limit)
       .map((r) => normaliseAward(r, entry));
   } catch {
@@ -240,7 +249,7 @@ export const GOV_AWARDS_CACHE_TTL_SECONDS = 6 * 60 * 60;
 export async function fetchLiveGovAwards(options: FetchAwardsOptions = {}): Promise<LiveGovAwards> {
   // With an injected fetchImpl (tests) skip the cache entirely for determinism.
   if (options.fetchImpl) return fetchLiveGovAwardsUncached(options);
-  return cached('ingestion:gov-awards:usaspending:v2', GOV_AWARDS_CACHE_TTL_SECONDS, () => fetchLiveGovAwardsUncached(options));
+  return cached('ingestion:gov-awards:usaspending:v3', GOV_AWARDS_CACHE_TTL_SECONDS, () => fetchLiveGovAwardsUncached(options));
 }
 
 /**

@@ -1,14 +1,12 @@
 /**
  * Server-side intelligence reads: the Supabase `news_items` + `ticker_news_map` +
- * `hype_scores` tables (filled nightly by workers/intelligence_worker, LIVE providers
- * only) with the bundled demo feed as fallback. Same contract as calendar-live.ts and
- * kept out of intelligence.ts so that module stays importable from client components.
+ * `hype_scores` tables, filled nightly by workers/intelligence_worker from LIVE providers
+ * only. Same contract as calendar-live.ts and kept out of intelligence.ts so that module
+ * stays importable from client components.
  *
- * Fallback contract: unconfigured, empty tables, or any error degrades to the demo feed
- * with source 'sample' - never a throw to the page. Crucially the intelligence worker only
- * persists when its provider is LIVE (workers/intelligence_worker/main.py is_live gate), so
- * a deployment with no FINNHUB_API_KEY has empty tables and honestly renders 'sample'
- * rather than surfacing fabricated demo rows as real market news.
+ * Fallback contract: the bundled demo feed is for a build with NO database. With one
+ * configured it never stands in - a failed read is 'unavailable', and empty tables are a
+ * live feed with nothing in it. Never a throw to the page.
  */
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import {
@@ -22,11 +20,13 @@ import {
   type TickerHype,
 } from '@/lib/intelligence';
 
+export type IntelligenceSource = 'live' | 'sample' | 'unavailable';
+
 export interface IntelligenceDataset {
   feed: IntelligenceItem[];
   hypeMap: Record<string, TickerHype>;
-  /** 'live' = rows from the nightly sync; 'sample' = bundled illustrative demo feed. */
-  source: 'live' | 'sample';
+  /** 'live' = rows from the nightly sync; 'unavailable' = that read failed; 'sample' = no database. */
+  source: IntelligenceSource;
   updatedAt: string | null;
 }
 
@@ -36,6 +36,8 @@ const SAMPLE: () => IntelligenceDataset = () => ({
   source: 'sample',
   updatedAt: null,
 });
+
+const noRows = (source: 'live' | 'unavailable'): IntelligenceDataset => ({ feed: [], hypeMap: {}, source, updatedAt: null });
 
 const CATEGORIES: ReadonlySet<string> = new Set<IntelligenceCategory>([
   'Earnings', 'Product launch', 'AI announcement', 'Analyst upgrade', 'Analyst downgrade',
@@ -114,11 +116,7 @@ export function slugId(headline: string, source: string): string {
   return `live-${(source + '-' + headline).toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 80)}`;
 }
 
-/**
- * All intelligence for the feed: live tables when configured + populated, bundled demo
- * feed otherwise. Rows with no ticker mapping are dropped (the feed is ticker-tagged); if
- * nothing maps, the whole dataset degrades to the demo sample.
- */
+/** All intelligence for the feed. Rows with no ticker mapping are dropped (the feed is ticker-tagged). */
 export async function getIntelligenceLive(): Promise<IntelligenceDataset> {
   const supabase = await createSupabaseServerClient();
   if (!supabase) return SAMPLE();
@@ -129,21 +127,19 @@ export async function getIntelligenceLive(): Promise<IntelligenceDataset> {
       supabase.from('ticker_news_map').select('ticker, headline, source').limit(600),
       supabase.from('hype_scores').select('ticker, hype_score, recent_count, trend, computed_at').order('hype_score', { ascending: false }).limit(50),
     ]);
-    if (news.error) return SAMPLE();
+    if (news.error || map.error) return noRows('unavailable');
 
     const newsRows = (news.data ?? []) as NewsRow[];
-    if (newsRows.length === 0) return SAMPLE();
+    if (newsRows.length === 0) return noRows('live');
 
     // headline+source -> tickers
     const tickersByKey = new Map<string, string[]>();
-    if (!map.error) {
-      for (const row of (map.data ?? []) as TickerMapRow[]) {
-        if (!row.ticker || !row.headline || !row.source) continue;
-        const key = `${row.headline}::${row.source}`;
-        const list = tickersByKey.get(key) ?? [];
-        if (!list.includes(row.ticker)) list.push(row.ticker);
-        tickersByKey.set(key, list);
-      }
+    for (const row of (map.data ?? []) as TickerMapRow[]) {
+      if (!row.ticker || !row.headline || !row.source) continue;
+      const key = `${row.headline}::${row.source}`;
+      const list = tickersByKey.get(key) ?? [];
+      if (!list.includes(row.ticker)) list.push(row.ticker);
+      tickersByKey.set(key, list);
     }
 
     const hypeMap: Record<string, TickerHype> = {};
@@ -183,7 +179,7 @@ export async function getIntelligenceLive(): Promise<IntelligenceDataset> {
       });
     }
 
-    if (feed.length === 0) return SAMPLE();
+    if (feed.length === 0) return noRows('live');
 
     const updatedAt =
       [...newsRows.map((r) => r.updated_at ?? ''), ...(hype.error ? [] : ((hype.data ?? []) as HypeRow[]).map((r) => r.computed_at ?? ''))]
@@ -203,6 +199,6 @@ export async function getIntelligenceLive(): Promise<IntelligenceDataset> {
       updatedAt,
     };
   } catch {
-    return SAMPLE();
+    return noRows('unavailable');
   }
 }

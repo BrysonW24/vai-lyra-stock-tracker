@@ -109,8 +109,9 @@ export function WorldBoardView({ snapshot }: { snapshot: WorldSnapshot | null })
           The world right now
         </h2>
         <p className="text-xs text-ink-muted">
-          Asia, Europe, the US and Australia, with each region&apos;s technology leaders. Daily closes from Yahoo, read at {readAt} Sydney time. Moves over
-          five sessions, not forecasts.
+          Asia, Europe, the US and Australia, with each region&apos;s technology leaders. Daily closes from Yahoo, read at {readAt} Sydney time
+          {snapshot.recorded ? `, ${snapshot.recorded} of them saved after their market closed` : ''}. Each card says which day. Moves over five sessions,
+          not forecasts.
         </p>
       </div>
 

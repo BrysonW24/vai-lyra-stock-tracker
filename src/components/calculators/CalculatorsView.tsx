@@ -8,6 +8,7 @@ import {
   calculatePositionSizing,
   calculateCAGR,
   calculateRule72,
+  doublingSentence,
   calculateDCA,
   calculateProfitTarget,
 } from '@/lib/calculators';
@@ -596,14 +597,13 @@ export function CalculatorsView() {
                 </div>
                 <div>
                   <p className="text-xs text-ink-3">Doubling Time</p>
-                  <p className="mt-1 text-lg font-semibold text-positive">{r72Result.doublingTimeYears.toFixed(1)} years</p>
+                  <p className="mt-1 text-lg font-semibold text-positive">{r72Result.doublingTimeYears === null ? 'Never at this rate' : `${r72Result.doublingTimeYears.toFixed(1)} years`}</p>
                 </div>
               </div>
               <div className="border-t border-line pt-3">
                 <p className="text-xs text-ink-3">Rule of 72 Explanation</p>
                 <p className="mt-2 text-xs leading-relaxed text-ink-title">
-                  Dividing 72 by the annual growth rate gives an estimate of how many years it takes for an investment to double. At {formatPercent(cagrResult.cagr, 2)},
-                  money doubles roughly every {r72Result.doublingTimeYears.toFixed(1)} years.
+                  Dividing 72 by the annual growth rate gives an estimate of how many years it takes for an investment to double. {doublingSentence(cagrResult.annualGrowthRate * 100)}
                 </p>
               </div>
             </div>

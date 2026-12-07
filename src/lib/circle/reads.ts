@@ -212,6 +212,11 @@ export interface ComposeInputs {
   updatesUrl: string | null;
 }
 
+/** The one way back into the app a read carries: the Updates screen, which needs no account. */
+function openInLyra(url: string | null): string {
+  return url ? `🔗 <a href="${escapeHtml(url)}">Open in Lyra</a>` : '';
+}
+
 export async function composeRead(inputs: ComposeInputs, writer: NoteWriter = poolNoteWriter): Promise<ComposedRead> {
   const { kind, nowMs, snapshot } = inputs;
   const date = sydneyDate(nowMs);
@@ -237,12 +242,12 @@ export async function composeRead(inputs: ComposeInputs, writer: NoteWriter = po
     ipos: kind === 'morning' ? iposHtml(inputs.ipos) : '',
     news: newsHtml(inputs.headlines),
     footer: [
-      kind === 'morning' && inputs.updatesUrl ? `The US session in detail: ${escapeHtml(inputs.updatesUrl)}` : '',
+      openInLyra(inputs.updatesUrl),
       `<i>Reply with any question - only you see the answer. ${NOT_ADVICE}</i>`,
     ]
       .filter(Boolean)
       .join('\n'),
-    groupFooter: [kind === 'morning' && inputs.updatesUrl ? `The US session in detail: ${escapeHtml(inputs.updatesUrl)}` : '', `<i>${GROUP_FOOTER_LINE}</i>`].filter(Boolean).join('\n'),
+    groupFooter: [openInLyra(inputs.updatesUrl), `<i>${GROUP_FOOTER_LINE}</i>`].filter(Boolean).join('\n'),
     missing: snapshot.missing,
   };
 }

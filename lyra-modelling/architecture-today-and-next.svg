@@ -1,0 +1,393 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1720 1399" width="1720" height="1399" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+<title id="t">Lyra predictive modelling: what is built today and what comes next</title>
+<desc id="d">Six columns from data sources to what a reader sees. The upper band is what exists on 7 December 2026 with a status on every box; the lower band is what is designed or planned and not built.</desc>
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2563EB"/><stop offset="0.55" stop-color="#34C38F"/><stop offset="1" stop-color="#F5B833"/></linearGradient><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="#9AA5BC"/></marker></defs>
+<rect width="1720" height="1399" fill="#FBFAF6"/>
+<rect x="40" y="30" width="40" height="40" rx="10" fill="url(#g)"/>
+<path d="M53 57 L67 43 M57 43 L67 43 L67 53" stroke="#fff" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="94" y="54" font-size="27" font-weight="700" fill="#0F1B3D">Lyra predictive modelling: built today, and what comes next</text>
+<text x="94" y="77" font-size="14" fill="#55607A">Checked on 7 December 2026 against the code on main (v0.153.1), the workflow history and the production database. Research only: nothing here is advice.</text>
+<text x="40" y="123" font-size="11" font-weight="700" letter-spacing="1.2" fill="#55607A">STATUS</text>
+<rect x="102" y="109" width="42" height="19" rx="9.5" fill="#E7F6EC"/>
+<text x="123" y="122" font-size="10" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#15803D">LIVE</text>
+<text x="151" y="122" font-size="11.5" fill="#55607A">on a schedule, reaches a reader</text>
+<rect x="346.2" y="109" width="48" height="19" rx="9.5" fill="#E8EFFE"/>
+<text x="370" y="122" font-size="10" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#1D4ED8">BUILT</text>
+<text x="401" y="122" font-size="11.5" fill="#55607A">written and tested, runs offline</text>
+<rect x="602.4" y="109" width="112" height="19" rx="9.5" fill="#FDF1DC"/>
+<text x="658" y="122" font-size="10" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#B45309">NOT SWITCHED ON</text>
+<text x="721" y="122" font-size="11.5" fill="#55607A">in production, never run for real</text>
+<rect x="928.1999999999999" y="109" width="48" height="19" rx="9.5" fill="#EEF1F5"/>
+<text x="952" y="122" font-size="10" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#475569">RULES</text>
+<text x="983" y="122" font-size="11.5" fill="#55607A">hand-written, not trained</text>
+<rect x="1145.1999999999998" y="109" width="67" height="19" rx="9.5" fill="#FCE8EC"/>
+<text x="1179" y="122" font-size="10" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#9F1239">STAND-IN</text>
+<text x="1219" y="122" font-size="11.5" fill="#55607A">placeholder</text>
+<rect x="1302.9999999999998" y="109" width="46" height="19" rx="5" fill="none" stroke="#9AA5BC" stroke-dasharray="4 3"/>
+<text x="1356.9999999999998" y="122" font-size="11.5" fill="#55607A">designed, no code</text>
+<text x="40" y="214" font-size="11" font-weight="700" letter-spacing="1.6" fill="#0F1B3D">TODAY</text>
+<line x1="92" y1="210" x2="1680" y2="210" stroke="#DDE2EC"/>
+<text x="40" y="983" font-size="11" font-weight="700" letter-spacing="1.6" fill="#0F1B3D">NEXT</text>
+<text x="84" y="983" font-size="11" fill="#55607A">designed or planned; none of it is built</text>
+<line x1="310" y1="979" x2="1680" y2="979" stroke="#DDE2EC"/>
+<rect x="40.0" y="144" width="261.7" height="38" rx="9" fill="#0F1B3D"/>
+<circle cx="60.0" cy="163" r="11" fill="#fff"/>
+<text x="60.0" y="167.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="#0F1B3D">1</text>
+<text x="80.0" y="168" font-size="14.5" font-weight="700" fill="#fff">Sources</text>
+<line x1="303.2" y1="163" x2="314.2" y2="163" stroke="#9AA5BC" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="40.0" y="230.0" width="261.7" height="95.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="40.0" y="239.0" width="3.5" height="77.0" rx="1.75" fill="#15803D"/>
+<rect x="52.0" y="240.0" width="39" height="17" rx="8.5" fill="#E7F6EC"/>
+<text x="71.4" y="252.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#15803D">LIVE</text>
+<text x="52.0" y="279.0" font-size="13" font-weight="700" fill="#0F1B3D">Hourly prices</text>
+<text x="52.0" y="294.0" font-size="11" fill="#55607A">Yahoo Finance bars for about 100 US tech</text>
+<text x="52.0" y="309.0" font-size="11" fill="#55607A">names, scored every half hour.</text>
+<rect x="40.0" y="334.0" width="261.7" height="110.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="40.0" y="343.0" width="3.5" height="92.0" rx="1.75" fill="#B45309"/>
+<rect x="52.0" y="344.0" width="107" height="17" rx="8.5" fill="#FDF1DC"/>
+<text x="105.5" y="356.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#B45309">NOT SWITCHED ON</text>
+<text x="52.0" y="383.0" font-size="13" font-weight="700" fill="#0F1B3D">SEC ticker list</text>
+<text x="52.0" y="398.0" font-size="11" fill="#55607A">About 10,400 SEC-listed companies. Read</text>
+<text x="52.0" y="413.0" font-size="11" fill="#55607A">only when the nightly scan is switched on,</text>
+<text x="52.0" y="428.0" font-size="11" fill="#55607A">300 a night on rotation.</text>
+<rect x="40.0" y="453.0" width="261.7" height="95.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="40.0" y="462.0" width="3.5" height="77.0" rx="1.75" fill="#1D4ED8"/>
+<rect x="52.0" y="463.0" width="45" height="17" rx="8.5" fill="#E8EFFE"/>
+<text x="74.5" y="475.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#1D4ED8">BUILT</text>
+<text x="52.0" y="502.0" font-size="13" font-weight="700" fill="#0F1B3D">SEC company facts</text>
+<text x="52.0" y="517.0" font-size="11" fill="#55607A">Fundamentals as filed, never later than the</text>
+<text x="52.0" y="532.0" font-size="11" fill="#55607A">date scored. Used to build the back-test.</text>
+<rect x="40.0" y="557.0" width="261.7" height="95.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="40.0" y="566.0" width="3.5" height="77.0" rx="1.75" fill="#1D4ED8"/>
+<rect x="52.0" y="567.0" width="45" height="17" rx="8.5" fill="#E8EFFE"/>
+<text x="74.5" y="579.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#1D4ED8">BUILT</text>
+<text x="52.0" y="606.0" font-size="13" font-weight="700" fill="#0F1B3D">Insider filings (Form 4)</text>
+<text x="52.0" y="621.0" font-size="11" fill="#55607A">Read one filing at a time. Used to build</text>
+<text x="52.0" y="636.0" font-size="11" fill="#55607A">the back-test.</text>
+<rect x="40.0" y="661.0" width="261.7" height="95.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="40.0" y="670.0" width="3.5" height="77.0" rx="1.75" fill="#1D4ED8"/>
+<rect x="52.0" y="671.0" width="45" height="17" rx="8.5" fill="#E8EFFE"/>
+<text x="74.5" y="683.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#1D4ED8">BUILT</text>
+<text x="52.0" y="710.0" font-size="13" font-weight="700" fill="#0F1B3D">US federal awards</text>
+<text x="52.0" y="725.0" font-size="11" fill="#55607A">USAspending, matched by exact company name:</text>
+<text x="52.0" y="740.0" font-size="11" fill="#55607A">207 of 991 names matched.</text>
+<rect x="40.0" y="765.0" width="261.7" height="95.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="40.0" y="774.0" width="3.5" height="77.0" rx="1.75" fill="#1D4ED8"/>
+<rect x="52.0" y="775.0" width="45" height="17" rx="8.5" fill="#E8EFFE"/>
+<text x="74.5" y="787.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#1D4ED8">BUILT</text>
+<text x="52.0" y="814.0" font-size="13" font-weight="700" fill="#0F1B3D">Market regime and FX</text>
+<text x="52.0" y="829.0" font-size="11" fill="#55607A">Benchmark trend and drawdown; currency</text>
+<text x="52.0" y="844.0" font-size="11" fill="#55607A">rates.</text>
+<rect x="40.0" y="999.0" width="261.7" height="216.0" rx="9" fill="none" stroke="#9AA5BC" stroke-dasharray="5 4"/>
+<circle cx="55.0" cy="1016.0" r="2.2" fill="#9AA5BC"/>
+<text x="65.0" y="1020.0" font-size="11" fill="#0F1B3D">Bulk insider data sets wired in (module</text>
+<text x="65.0" y="1035.0" font-size="11" fill="#0F1B3D">written, not used yet)</text>
+<circle cx="55.0" cy="1053.0" r="2.2" fill="#9AA5BC"/>
+<text x="65.0" y="1057.0" font-size="11" fill="#0F1B3D">Institutional holders: 13F, 13D and 13G</text>
+<circle cx="55.0" cy="1075.0" r="2.2" fill="#9AA5BC"/>
+<text x="65.0" y="1079.0" font-size="11" fill="#0F1B3D">News attention and adoption signals</text>
+<circle cx="55.0" cy="1097.0" r="2.2" fill="#9AA5BC"/>
+<text x="65.0" y="1101.0" font-size="11" fill="#0F1B3D">Companies that delisted</text>
+<circle cx="55.0" cy="1119.0" r="2.2" fill="#9AA5BC"/>
+<text x="65.0" y="1123.0" font-size="11" fill="#0F1B3D">Supply-chain graph as model inputs (today</text>
+<text x="65.0" y="1138.0" font-size="11" fill="#0F1B3D">a drawn list of 109 nodes)</text>
+<rect x="315.7" y="144" width="261.7" height="38" rx="9" fill="#0F1B3D"/>
+<circle cx="335.7" cy="163" r="11" fill="#fff"/>
+<text x="335.7" y="167.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="#0F1B3D">2</text>
+<text x="355.7" y="168" font-size="14.5" font-weight="700" fill="#fff">Dataset and labels</text>
+<line x1="578.8" y1="163" x2="589.8" y2="163" stroke="#9AA5BC" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="315.7" y="230.0" width="261.7" height="110.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="315.7" y="239.0" width="3.5" height="92.0" rx="1.75" fill="#1D4ED8"/>
+<rect x="327.7" y="240.0" width="45" height="17" rx="8.5" fill="#E8EFFE"/>
+<text x="350.2" y="252.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#1D4ED8">BUILT</text>
+<text x="327.7" y="279.0" font-size="13" font-weight="700" fill="#0F1B3D">Point-in-time back-test set</text>
+<text x="327.7" y="294.0" font-size="11" fill="#55607A">27,420 rows, 991 US names, 2016 to 2025.</text>
+<text x="327.7" y="309.0" font-size="11" fill="#55607A">Built on a workstation; each row uses only</text>
+<text x="327.7" y="324.0" font-size="11" fill="#55607A">what was known that day.</text>
+<rect x="315.7" y="349.0" width="261.7" height="110.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="315.7" y="358.0" width="3.5" height="92.0" rx="1.75" fill="#1D4ED8"/>
+<rect x="327.7" y="359.0" width="45" height="17" rx="8.5" fill="#E8EFFE"/>
+<text x="350.2" y="371.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#1D4ED8">BUILT</text>
+<text x="327.7" y="398.0" font-size="13" font-weight="700" fill="#0F1B3D">The label</text>
+<text x="327.7" y="413.0" font-size="11" fill="#55607A">Did the stock double within 12 months</text>
+<text x="327.7" y="428.0" font-size="11" fill="#55607A">before falling 80%, while staying listed</text>
+<text x="327.7" y="443.0" font-size="11" fill="#55607A">with growing liquidity?</text>
+<rect x="315.7" y="468.0" width="261.7" height="95.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="315.7" y="477.0" width="3.5" height="77.0" rx="1.75" fill="#15803D"/>
+<rect x="327.7" y="478.0" width="39" height="17" rx="8.5" fill="#E7F6EC"/>
+<text x="347.1" y="490.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#15803D">LIVE</text>
+<text x="327.7" y="517.0" font-size="13" font-weight="700" fill="#0F1B3D">Signal outcomes</text>
+<text x="327.7" y="532.0" font-size="11" fill="#55607A">What each past score did 1, 5, 20 and 60</text>
+<text x="327.7" y="547.0" font-size="11" fill="#55607A">days later: 3,194 rows in production.</text>
+<rect x="315.7" y="572.0" width="261.7" height="110.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="315.7" y="581.0" width="3.5" height="92.0" rx="1.75" fill="#B45309"/>
+<rect x="327.7" y="582.0" width="107" height="17" rx="8.5" fill="#FDF1DC"/>
+<text x="381.2" y="594.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#B45309">NOT SWITCHED ON</text>
+<text x="327.7" y="621.0" font-size="13" font-weight="700" fill="#0F1B3D">Prediction ledger</text>
+<text x="327.7" y="636.0" font-size="11" fill="#55607A">Three production tables that cannot be</text>
+<text x="327.7" y="651.0" font-size="11" fill="#55607A">edited or deleted. Created 7 Dec 2026. 0</text>
+<text x="327.7" y="666.0" font-size="11" fill="#55607A">rows.</text>
+<rect x="315.7" y="999.0" width="261.7" height="216.0" rx="9" fill="none" stroke="#9AA5BC" stroke-dasharray="5 4"/>
+<circle cx="330.7" cy="1016.0" r="2.2" fill="#9AA5BC"/>
+<text x="340.7" y="1020.0" font-size="11" fill="#0F1B3D">Universe from 991 to about 8,000 names</text>
+<circle cx="330.7" cy="1038.0" r="2.2" fill="#9AA5BC"/>
+<text x="340.7" y="1042.0" font-size="11" fill="#0F1B3D">Features from 19 to 60 or more</text>
+<circle cx="330.7" cy="1060.0" r="2.2" fill="#9AA5BC"/>
+<text x="340.7" y="1064.0" font-size="11" fill="#0F1B3D">A set that includes delisted companies</text>
+<circle cx="330.7" cy="1082.0" r="2.2" fill="#9AA5BC"/>
+<text x="340.7" y="1086.0" font-size="11" fill="#0F1B3D">New targets: beats its own theme,</text>
+<text x="340.7" y="1101.0" font-size="11" fill="#0F1B3D">business inflection, ruin</text>
+<circle cx="330.7" cy="1119.0" r="2.2" fill="#9AA5BC"/>
+<text x="340.7" y="1123.0" font-size="11" fill="#0F1B3D">Live predictions maturing into training</text>
+<text x="340.7" y="1138.0" font-size="11" fill="#0F1B3D">rows</text>
+<rect x="591.3" y="144" width="261.7" height="38" rx="9" fill="#0F1B3D"/>
+<circle cx="611.3" cy="163" r="11" fill="#fff"/>
+<text x="611.3" y="167.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="#0F1B3D">3</text>
+<text x="631.3" y="168" font-size="14.5" font-weight="700" fill="#fff">Models</text>
+<line x1="854.5" y1="163" x2="865.5" y2="163" stroke="#9AA5BC" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="591.3" y="230.0" width="261.7" height="110.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="591.3" y="239.0" width="3.5" height="92.0" rx="1.75" fill="#15803D"/>
+<rect x="603.3" y="240.0" width="39" height="17" rx="8.5" fill="#E7F6EC"/>
+<text x="622.7" y="252.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#15803D">LIVE</text>
+<text x="603.3" y="279.0" font-size="13" font-weight="700" fill="#0F1B3D">The deterministic score</text>
+<text x="603.3" y="294.0" font-size="11" fill="#55607A">RSI reset, MACD turn, near the low, trend,</text>
+<text x="603.3" y="309.0" font-size="11" fill="#55607A">volume. Python, TypeScript and TradingView</text>
+<text x="603.3" y="324.0" font-size="11" fill="#55607A">copies held equal by tests.</text>
+<rect x="591.3" y="349.0" width="261.7" height="95.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="591.3" y="358.0" width="3.5" height="77.0" rx="1.75" fill="#475569"/>
+<rect x="603.3" y="359.0" width="45" height="17" rx="8.5" fill="#EEF1F5"/>
+<text x="625.8" y="371.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#475569">RULES</text>
+<text x="603.3" y="398.0" font-size="13" font-weight="700" fill="#0F1B3D">1 Domain scores</text>
+<text x="603.3" y="413.0" font-size="11" fill="#55607A">Ten readable scores per company. Honest</text>
+<text x="603.3" y="428.0" font-size="11" fill="#55607A">about missing inputs.</text>
+<rect x="591.3" y="453.0" width="261.7" height="110.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="591.3" y="462.0" width="3.5" height="92.0" rx="1.75" fill="#1D4ED8"/>
+<rect x="603.3" y="463.0" width="45" height="17" rx="8.5" fill="#E8EFFE"/>
+<text x="625.8" y="475.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#1D4ED8">BUILT</text>
+<text x="603.3" y="502.0" font-size="13" font-weight="700" fill="#0F1B3D">2 Winner classifier</text>
+<text x="603.3" y="517.0" font-size="11" fill="#55607A">The one trained model: a logistic</text>
+<text x="603.3" y="532.0" font-size="11" fill="#55607A">regression on real outcomes, trained 31 Jul</text>
+<text x="603.3" y="547.0" font-size="11" fill="#55607A">2026, frozen in a file.</text>
+<rect x="591.3" y="572.0" width="261.7" height="95.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="591.3" y="581.0" width="3.5" height="77.0" rx="1.75" fill="#9F1239"/>
+<rect x="603.3" y="582.0" width="64" height="17" rx="8.5" fill="#FCE8EC"/>
+<text x="635.1" y="594.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#9F1239">STAND-IN</text>
+<text x="603.3" y="621.0" font-size="13" font-weight="700" fill="#0F1B3D">3 Historical analogues</text>
+<text x="603.3" y="636.0" font-size="11" fill="#55607A">Compares against invented reference</text>
+<text x="603.3" y="651.0" font-size="11" fill="#55607A">profiles until a real index exists.</text>
+<rect x="591.3" y="676.0" width="261.7" height="80.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="591.3" y="685.0" width="3.5" height="62.0" rx="1.75" fill="#475569"/>
+<rect x="603.3" y="686.0" width="45" height="17" rx="8.5" fill="#EEF1F5"/>
+<text x="625.8" y="698.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#475569">RULES</text>
+<text x="603.3" y="725.0" font-size="13" font-weight="700" fill="#0F1B3D">4 Archetype and ranker</text>
+<text x="603.3" y="740.0" font-size="11" fill="#55607A">Rule-based type and a weighted priority.</text>
+<rect x="591.3" y="765.0" width="261.7" height="80.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="591.3" y="774.0" width="3.5" height="62.0" rx="1.75" fill="#475569"/>
+<rect x="603.3" y="775.0" width="45" height="17" rx="8.5" fill="#EEF1F5"/>
+<text x="625.8" y="787.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#475569">RULES</text>
+<text x="603.3" y="814.0" font-size="13" font-weight="700" fill="#0F1B3D">5 Risk gates</text>
+<text x="603.3" y="829.0" font-size="11" fill="#55607A">Five gates ending in pass, review or block.</text>
+<rect x="591.3" y="854.0" width="261.7" height="95.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="591.3" y="863.0" width="3.5" height="77.0" rx="1.75" fill="#475569"/>
+<rect x="603.3" y="864.0" width="45" height="17" rx="8.5" fill="#EEF1F5"/>
+<text x="625.8" y="876.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#475569">RULES</text>
+<text x="603.3" y="903.0" font-size="13" font-weight="700" fill="#0F1B3D">6 Timing and network</text>
+<text x="603.3" y="918.0" font-size="11" fill="#55607A">Heuristics. Its network inputs are not</text>
+<text x="603.3" y="933.0" font-size="11" fill="#55607A">supplied yet.</text>
+<rect x="591.3" y="999.0" width="261.7" height="216.0" rx="9" fill="none" stroke="#9AA5BC" stroke-dasharray="5 4"/>
+<circle cx="606.3" cy="1016.0" r="2.2" fill="#9AA5BC"/>
+<text x="616.3" y="1020.0" font-size="11" fill="#0F1B3D">Gradient boosted trees as the next</text>
+<text x="616.3" y="1035.0" font-size="11" fill="#0F1B3D">champion candidate</text>
+<circle cx="606.3" cy="1053.0" r="2.2" fill="#9AA5BC"/>
+<text x="616.3" y="1057.0" font-size="11" fill="#0F1B3D">A real analogue index and a learned</text>
+<text x="616.3" y="1072.0" font-size="11" fill="#0F1B3D">ranker</text>
+<circle cx="606.3" cy="1090.0" r="2.2" fill="#9AA5BC"/>
+<text x="616.3" y="1094.0" font-size="11" fill="#0F1B3D">A trained ruin model</text>
+<circle cx="606.3" cy="1112.0" r="2.2" fill="#9AA5BC"/>
+<text x="616.3" y="1116.0" font-size="11" fill="#0F1B3D">Event model: +20% within 21, 63 or 126</text>
+<text x="616.3" y="1131.0" font-size="11" fill="#0F1B3D">days</text>
+<circle cx="606.3" cy="1149.0" r="2.2" fill="#9AA5BC"/>
+<text x="616.3" y="1153.0" font-size="11" fill="#0F1B3D">Temporal models: TFT, TCN, GRU, LSTM</text>
+<circle cx="606.3" cy="1171.0" r="2.2" fill="#9AA5BC"/>
+<text x="616.3" y="1175.0" font-size="11" fill="#0F1B3D">Dynamic graph neural network</text>
+<circle cx="606.3" cy="1193.0" r="2.2" fill="#9AA5BC"/>
+<text x="616.3" y="1197.0" font-size="11" fill="#0F1B3D">Stacked ensemble with uncertainty</text>
+<rect x="867.0" y="144" width="261.7" height="38" rx="9" fill="#0F1B3D"/>
+<circle cx="887.0" cy="163" r="11" fill="#fff"/>
+<text x="887.0" y="167.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="#0F1B3D">4</text>
+<text x="907.0" y="168" font-size="14.5" font-weight="700" fill="#fff">Training and exams</text>
+<line x1="1130.2" y1="163" x2="1141.2" y2="163" stroke="#9AA5BC" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="867.0" y="230.0" width="261.7" height="95.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="867.0" y="239.0" width="3.5" height="77.0" rx="1.75" fill="#1D4ED8"/>
+<rect x="879.0" y="240.0" width="45" height="17" rx="8.5" fill="#E8EFFE"/>
+<text x="901.5" y="252.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#1D4ED8">BUILT</text>
+<text x="879.0" y="279.0" font-size="13" font-weight="700" fill="#0F1B3D">Walk-forward with a gap</text>
+<text x="879.0" y="294.0" font-size="11" fill="#55607A">Train on the past, test on the future, with</text>
+<text x="879.0" y="309.0" font-size="11" fill="#55607A">a purge and embargo between them.</text>
+<rect x="867.0" y="334.0" width="261.7" height="95.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="867.0" y="343.0" width="3.5" height="77.0" rx="1.75" fill="#1D4ED8"/>
+<rect x="879.0" y="344.0" width="45" height="17" rx="8.5" fill="#E8EFFE"/>
+<text x="901.5" y="356.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#1D4ED8">BUILT</text>
+<text x="879.0" y="383.0" font-size="13" font-weight="700" fill="#0F1B3D">One untouched holdout</text>
+<text x="879.0" y="398.0" font-size="11" fill="#55607A">2024 and 2025, scored once per exam: 6,165</text>
+<text x="879.0" y="413.0" font-size="11" fill="#55607A">rows.</text>
+<rect x="867.0" y="438.0" width="261.7" height="95.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="867.0" y="447.0" width="3.5" height="77.0" rx="1.75" fill="#1D4ED8"/>
+<rect x="879.0" y="448.0" width="45" height="17" rx="8.5" fill="#E8EFFE"/>
+<text x="901.5" y="460.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#1D4ED8">BUILT</text>
+<text x="879.0" y="487.0" font-size="13" font-weight="700" fill="#0F1B3D">Champion versus challenger</text>
+<text x="879.0" y="502.0" font-size="11" fill="#55607A">Floors plus a paired comparison. Promotion</text>
+<text x="879.0" y="517.0" font-size="11" fill="#55607A">is always a human decision.</text>
+<rect x="867.0" y="542.0" width="261.7" height="80.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="867.0" y="551.0" width="3.5" height="62.0" rx="1.75" fill="#15803D"/>
+<rect x="879.0" y="552.0" width="39" height="17" rx="8.5" fill="#E7F6EC"/>
+<text x="898.4" y="564.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#15803D">LIVE</text>
+<text x="879.0" y="591.0" font-size="13" font-weight="700" fill="#0F1B3D">Model registry check</text>
+<text x="879.0" y="606.0" font-size="11" fill="#55607A">Runs in CI on every change.</text>
+<rect x="867.0" y="631.0" width="261.7" height="95.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="867.0" y="640.0" width="3.5" height="77.0" rx="1.75" fill="#15803D"/>
+<rect x="879.0" y="641.0" width="39" height="17" rx="8.5" fill="#E7F6EC"/>
+<text x="898.4" y="653.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#15803D">LIVE</text>
+<text x="879.0" y="680.0" font-size="13" font-weight="700" fill="#0F1B3D">Monthly evaluation</text>
+<text x="879.0" y="695.0" font-size="11" fill="#55607A">A 250-name sample on the 1st of each month.</text>
+<text x="879.0" y="710.0" font-size="11" fill="#55607A">Last passed 1 Dec 2026.</text>
+<rect x="867.0" y="735.0" width="261.7" height="125.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="867.0" y="744.0" width="3.5" height="107.0" rx="1.75" fill="#1D4ED8"/>
+<rect x="879.0" y="745.0" width="45" height="17" rx="8.5" fill="#E8EFFE"/>
+<text x="901.5" y="757.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#1D4ED8">BUILT</text>
+<text x="879.0" y="784.0" font-size="13" font-weight="700" fill="#0F1B3D">Evidence so far (3 Aug 2026)</text>
+<text x="879.0" y="799.0" font-size="11" fill="#55607A">The champion's top 5% doubled 1.69 times as</text>
+<text x="879.0" y="814.0" font-size="11" fill="#55607A">often as chance (90% range 1.39 to 2.10).</text>
+<text x="879.0" y="829.0" font-size="11" fill="#55607A">Volatility alone scores 1.40. A 2.13</text>
+<text x="879.0" y="844.0" font-size="11" fill="#55607A">challenger was refused.</text>
+<rect x="867.0" y="999.0" width="261.7" height="216.0" rx="9" fill="none" stroke="#9AA5BC" stroke-dasharray="5 4"/>
+<circle cx="882.0" cy="1016.0" r="2.2" fill="#9AA5BC"/>
+<text x="892.0" y="1020.0" font-size="11" fill="#0F1B3D">Find how much of the lift is leakage or</text>
+<text x="892.0" y="1035.0" font-size="11" fill="#0F1B3D">plain jumpiness</text>
+<circle cx="882.0" cy="1053.0" r="2.2" fill="#9AA5BC"/>
+<text x="892.0" y="1057.0" font-size="11" fill="#0F1B3D">Fourth exam on the wider,</text>
+<text x="892.0" y="1072.0" font-size="11" fill="#0F1B3D">delisted-inclusive set</text>
+<circle cx="882.0" cy="1090.0" r="2.2" fill="#9AA5BC"/>
+<text x="892.0" y="1094.0" font-size="11" fill="#0F1B3D">Training on rented GPU or hosted compute</text>
+<circle cx="882.0" cy="1112.0" r="2.2" fill="#9AA5BC"/>
+<text x="892.0" y="1116.0" font-size="11" fill="#0F1B3D">Calibration and confidence bands</text>
+<circle cx="882.0" cy="1134.0" r="2.2" fill="#9AA5BC"/>
+<text x="892.0" y="1138.0" font-size="11" fill="#0F1B3D">North star: 3.0 times chance, with the</text>
+<text x="892.0" y="1153.0" font-size="11" fill="#0F1B3D">low end of the range above 2.0</text>
+<rect x="1142.7" y="144" width="261.7" height="38" rx="9" fill="#0F1B3D"/>
+<circle cx="1162.7" cy="163" r="11" fill="#fff"/>
+<text x="1162.7" y="167.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="#0F1B3D">5</text>
+<text x="1182.7" y="168" font-size="14.5" font-weight="700" fill="#fff">Serving and monitoring</text>
+<line x1="1405.8" y1="163" x2="1416.8" y2="163" stroke="#9AA5BC" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="1142.7" y="230.0" width="261.7" height="110.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="1142.7" y="239.0" width="3.5" height="92.0" rx="1.75" fill="#B45309"/>
+<rect x="1154.7" y="240.0" width="107" height="17" rx="8.5" fill="#FDF1DC"/>
+<text x="1208.2" y="252.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#B45309">NOT SWITCHED ON</text>
+<text x="1154.7" y="279.0" font-size="13" font-weight="700" fill="#0F1B3D">Nightly scoring job</text>
+<text x="1154.7" y="294.0" font-size="11" fill="#55607A">In the nightly workflow. With its switch</text>
+<text x="1154.7" y="309.0" font-size="11" fill="#55607A">off it scores three invented tickers for</text>
+<text x="1154.7" y="324.0" font-size="11" fill="#55607A">shape and stores nothing.</text>
+<rect x="1142.7" y="349.0" width="261.7" height="95.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="1142.7" y="358.0" width="3.5" height="77.0" rx="1.75" fill="#B45309"/>
+<rect x="1154.7" y="359.0" width="107" height="17" rx="8.5" fill="#FDF1DC"/>
+<text x="1208.2" y="371.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#B45309">NOT SWITCHED ON</text>
+<text x="1154.7" y="398.0" font-size="13" font-weight="700" fill="#0F1B3D">Outcome maturation</text>
+<text x="1154.7" y="413.0" font-size="11" fill="#55607A">Would turn each prediction into a result</text>
+<text x="1154.7" y="428.0" font-size="11" fill="#55607A">after 12 months. Nothing to read yet.</text>
+<rect x="1142.7" y="453.0" width="261.7" height="95.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="1142.7" y="462.0" width="3.5" height="77.0" rx="1.75" fill="#B45309"/>
+<rect x="1154.7" y="463.0" width="107" height="17" rx="8.5" fill="#FDF1DC"/>
+<text x="1208.2" y="475.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#B45309">NOT SWITCHED ON</text>
+<text x="1154.7" y="502.0" font-size="13" font-weight="700" fill="#0F1B3D">Drift check and live calibration</text>
+<text x="1154.7" y="517.0" font-size="11" fill="#55607A">Prints to the job log. Needs 20 matured</text>
+<text x="1154.7" y="532.0" font-size="11" fill="#55607A">results before it can say anything.</text>
+<rect x="1142.7" y="557.0" width="261.7" height="95.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="1142.7" y="566.0" width="3.5" height="77.0" rx="1.75" fill="#1D4ED8"/>
+<rect x="1154.7" y="567.0" width="45" height="17" rx="8.5" fill="#E8EFFE"/>
+<text x="1177.2" y="579.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#1D4ED8">BUILT</text>
+<text x="1154.7" y="606.0" font-size="13" font-weight="700" fill="#0F1B3D">Read route</text>
+<text x="1154.7" y="621.0" font-size="11" fill="#55607A">/api/emerging-winners reads the newest run</text>
+<text x="1154.7" y="636.0" font-size="11" fill="#55607A">from the ledger.</text>
+<rect x="1142.7" y="999.0" width="261.7" height="216.0" rx="9" fill="none" stroke="#9AA5BC" stroke-dasharray="5 4"/>
+<circle cx="1157.7" cy="1016.0" r="2.2" fill="#9AA5BC"/>
+<text x="1167.7" y="1020.0" font-size="11" fill="#0F1B3D">Nightly workflow passing again (last ran</text>
+<text x="1167.7" y="1035.0" font-size="11" fill="#0F1B3D">26 Oct 2026, failed)</text>
+<circle cx="1157.7" cy="1053.0" r="2.2" fill="#9AA5BC"/>
+<text x="1167.7" y="1057.0" font-size="11" fill="#0F1B3D">Switch on the real universe: the track</text>
+<text x="1167.7" y="1072.0" font-size="11" fill="#0F1B3D">record starts that night</text>
+<circle cx="1157.7" cy="1090.0" r="2.2" fill="#9AA5BC"/>
+<text x="1167.7" y="1094.0" font-size="11" fill="#0F1B3D">Calibration saved and shown, not just</text>
+<text x="1167.7" y="1109.0" font-size="11" fill="#0F1B3D">logged</text>
+<circle cx="1157.7" cy="1127.0" r="2.2" fill="#9AA5BC"/>
+<text x="1167.7" y="1131.0" font-size="11" fill="#0F1B3D">Batch scoring or a model service for</text>
+<text x="1167.7" y="1146.0" font-size="11" fill="#0F1B3D">heavier models</text>
+<circle cx="1157.7" cy="1164.0" r="2.2" fill="#9AA5BC"/>
+<text x="1167.7" y="1168.0" font-size="11" fill="#0F1B3D">Alerts, rollback and champion swap</text>
+<rect x="1418.3" y="144" width="261.7" height="38" rx="9" fill="#0F1B3D"/>
+<circle cx="1438.3" cy="163" r="11" fill="#fff"/>
+<text x="1438.3" y="167.5" font-size="12.5" font-weight="700" text-anchor="middle" fill="#0F1B3D">6</text>
+<text x="1458.3" y="168" font-size="14.5" font-weight="700" fill="#fff">What a reader sees</text>
+<rect x="1418.3" y="230.0" width="261.7" height="80.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="1418.3" y="239.0" width="3.5" height="62.0" rx="1.75" fill="#15803D"/>
+<rect x="1430.3" y="240.0" width="39" height="17" rx="8.5" fill="#E7F6EC"/>
+<text x="1449.7" y="252.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#15803D">LIVE</text>
+<text x="1430.3" y="279.0" font-size="13" font-weight="700" fill="#0F1B3D">Radar score and signal state</text>
+<text x="1430.3" y="294.0" font-size="11" fill="#55607A">From the deterministic score.</text>
+<rect x="1418.3" y="319.0" width="261.7" height="80.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="1418.3" y="328.0" width="3.5" height="62.0" rx="1.75" fill="#15803D"/>
+<rect x="1430.3" y="329.0" width="39" height="17" rx="8.5" fill="#E7F6EC"/>
+<text x="1449.7" y="341.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#15803D">LIVE</text>
+<text x="1430.3" y="368.0" font-size="13" font-weight="700" fill="#0F1B3D">Track record</text>
+<text x="1430.3" y="383.0" font-size="11" fill="#55607A">Real outcomes of past signals.</text>
+<rect x="1418.3" y="408.0" width="261.7" height="110.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="1418.3" y="417.0" width="3.5" height="92.0" rx="1.75" fill="#15803D"/>
+<rect x="1430.3" y="418.0" width="39" height="17" rx="8.5" fill="#E7F6EC"/>
+<text x="1449.7" y="430.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#15803D">LIVE</text>
+<text x="1430.3" y="457.0" font-size="13" font-weight="700" fill="#0F1B3D">Models page</text>
+<text x="1430.3" y="472.0" font-size="11" fill="#55607A">A catalogue of every model and its stage.</text>
+<text x="1430.3" y="487.0" font-size="11" fill="#55607A">Its stage labels overstate today and are</text>
+<text x="1430.3" y="502.0" font-size="11" fill="#55607A">being corrected.</text>
+<rect x="1418.3" y="527.0" width="261.7" height="95.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="1418.3" y="536.0" width="3.5" height="77.0" rx="1.75" fill="#9F1239"/>
+<rect x="1430.3" y="537.0" width="88" height="17" rx="8.5" fill="#FCE8EC"/>
+<text x="1474.5" y="549.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#9F1239">EXAMPLE DATA</text>
+<text x="1430.3" y="576.0" font-size="13" font-weight="700" fill="#0F1B3D">Emerging Winners page</text>
+<text x="1430.3" y="591.0" font-size="11" fill="#55607A">An example queue, badged illustrative,</text>
+<text x="1430.3" y="606.0" font-size="11" fill="#55607A">until the ledger has a real run.</text>
+<rect x="1418.3" y="631.0" width="261.7" height="95.0" rx="9" fill="#FFFFFF" stroke="#DDE2EC"/>
+<rect x="1418.3" y="640.0" width="3.5" height="77.0" rx="1.75" fill="#15803D"/>
+<rect x="1430.3" y="641.0" width="39" height="17" rx="8.5" fill="#E7F6EC"/>
+<text x="1449.7" y="653.0" font-size="9.5" font-weight="700" letter-spacing="0.6" text-anchor="middle" fill="#15803D">LIVE</text>
+<text x="1430.3" y="680.0" font-size="13" font-weight="700" fill="#0F1B3D">Paper bot</text>
+<text x="1430.3" y="695.0" font-size="11" fill="#55607A">A simulation driven by the deterministic</text>
+<text x="1430.3" y="710.0" font-size="11" fill="#55607A">signals, not by a model.</text>
+<rect x="1418.3" y="999.0" width="261.7" height="216.0" rx="9" fill="none" stroke="#9AA5BC" stroke-dasharray="5 4"/>
+<circle cx="1433.3" cy="1016.0" r="2.2" fill="#9AA5BC"/>
+<text x="1443.3" y="1020.0" font-size="11" fill="#0F1B3D">A research queue from real predictions</text>
+<circle cx="1433.3" cy="1038.0" r="2.2" fill="#9AA5BC"/>
+<text x="1443.3" y="1042.0" font-size="11" fill="#0F1B3D">A probability with its confidence band</text>
+<circle cx="1433.3" cy="1060.0" r="2.2" fill="#9AA5BC"/>
+<text x="1443.3" y="1064.0" font-size="11" fill="#0F1B3D">Why a name surfaced, and what is missing</text>
+<circle cx="1433.3" cy="1082.0" r="2.2" fill="#9AA5BC"/>
+<text x="1443.3" y="1086.0" font-size="11" fill="#0F1B3D">Closest past winners and failures</text>
+<circle cx="1433.3" cy="1104.0" r="2.2" fill="#9AA5BC"/>
+<text x="1443.3" y="1108.0" font-size="11" fill="#0F1B3D">Relevance to your own book</text>
+<rect x="40" y="1241.0" width="813.0" height="104" rx="11" fill="#FFFFFF" stroke="#DDE2EC"/>
+<text x="58" y="1267.0" font-size="11" font-weight="700" letter-spacing="1.4" fill="#0F1B3D">WHAT MOVES THE FIRST BOX FROM NEXT TO TODAY</text>
+<circle cx="67" cy="1283.0" r="8.5" fill="#0F1B3D"/>
+<text x="67" y="1287.0" font-size="10.5" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<text x="84" y="1287.0" font-size="12" fill="#0F1B3D">The nightly workflow passes again. It last ran on 26 October 2026 and failed.</text>
+<circle cx="67" cy="1303.0" r="8.5" fill="#0F1B3D"/>
+<text x="67" y="1307.0" font-size="10.5" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<text x="84" y="1307.0" font-size="12" fill="#0F1B3D">The repository gets the contact line SEC asks automated readers to declare.</text>
+<circle cx="67" cy="1323.0" r="8.5" fill="#0F1B3D"/>
+<text x="67" y="1327.0" font-size="10.5" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<text x="84" y="1327.0" font-size="12" fill="#0F1B3D">The founder switches the real universe on. From that night every prediction is kept, and the first results mature 12 months later.</text>
+<rect x="867.0" y="1241.0" width="813.0" height="104" rx="11" fill="#0F1B3D"/>
+<text x="885.0" y="1267.0" font-size="11" font-weight="700" letter-spacing="1.4" fill="#9FB4E8">THE RULE THAT DOES NOT CHANGE</text>
+<text x="885.0" y="1293.0" font-size="15" font-weight="700" fill="#fff">Deterministic logic stays in charge. Learned models inform research.</text>
+<text x="885.0" y="1315.0" font-size="12.5" fill="#D5DEF5">They never place a trade, never print a price target and never say what to buy. A model is promoted</text>
+<text x="885.0" y="1332.0" font-size="12.5" fill="#D5DEF5">only after its own track record earns it, and a person makes that call.</text>
+<text x="40" y="1369" font-size="11" fill="#55607A">Sources: workers/emerging_winner, workers/stock_scanner, .github/workflows, supabase/migrations 056 and 057, lyra-evals/generations/GENERATION-LOG.md.</text>
+<text x="40" y="1385" font-size="11" fill="#55607A">Caveats on the evidence figure: the back-test leaves out companies that delisted, and the champion was promoted over its own floor. Example figures on older pictures in this folder are illustrations.</text>
+</svg>
