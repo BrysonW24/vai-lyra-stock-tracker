@@ -32,6 +32,16 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.175.0',
+    date: '2026-12-07',
+    title: 'Finish signing up inside Telegram',
+    highlights: [
+      'After topics and company sizes, the bot asks which names you hold and which reads you want. Names are read by code only.',
+      'It shows what it understood, with Looks right or Change, then sends the latest read with its date so you see what arrives.',
+      'A question asked half way is still answered, and STOP works at any step.',
+    ],
+  },
+  {
     version: '0.160.9',
     date: '2026-12-07',
     title: 'Readable chart labels and a taller switch on phones',

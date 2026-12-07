@@ -15,6 +15,16 @@ Lyra asks before it assumes.
 - A rule for what Lyra must know before each kind of note. Below it, Lyra puts one question and never guesses.
 - An answer counts only if you tapped it yourself, and only for six months. A pre-filled setting does not count.
 
+## [0.175.0] - 2026-12-07
+
+Finish signing up inside Telegram.
+
+### Changed
+
+- After topics and company sizes, the bot asks which names you hold and which reads you want. Names are read by code only.
+- It shows what it understood, with Looks right or Change, then sends the latest read with its date so you see what arrives.
+- A question asked half way is still answered, and STOP works at any step.
+
 ## [0.160.9] - 2026-12-07
 
 Readable chart labels and a taller switch on phones.
@@ -2514,7 +2524,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.1...HEAD
-[0.175.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.9...v0.175.1
+[0.175.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.0...v0.175.1
+[0.175.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.9...v0.175.0
 [0.160.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.8...v0.160.9
 [0.160.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.6...v0.160.8
 [0.160.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.5...v0.160.6
