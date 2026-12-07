@@ -1,6 +1,7 @@
 import type { ScoreBreakdown, SignalRow, SignalStatus } from '@/types/scanner';
 import { buildScoreBreakdown } from '@/lib/score-breakdown';
 import { formatSignedPercent } from '@/lib/format';
+import { TrackRecordLink } from '@/components/track-record/TrackRecordLink';
 
 /**
  * Setup read - the decision panel that replaced the fabricated 7-bar "score history"
@@ -92,6 +93,7 @@ export function SetupScorecard({ signal }: { signal: SignalRow }) {
         Five factors, scored server-side and summed to the {signal.score}. A high score means beaten-down and turning up,
         not breaking out. Research only, never advice.
       </p>
+      <TrackRecordLink />
     </section>
   );
 }

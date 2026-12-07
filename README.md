@@ -430,6 +430,8 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.195.4  2026-12-07  Signals link to how past ones turned out
+0.179.1  2026-12-07  The track record says how old it is
 0.153.12  2026-12-07  Easier to tap on a phone: small caps, themes and the radar
 0.153.11  2026-12-07  A link from an update takes you to that screen, even if you have to sign in first
 0.153.10  2026-12-07  Solo ticker pages say what they know
@@ -629,7 +631,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(198 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(200 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
