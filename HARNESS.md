@@ -105,6 +105,23 @@ first in every session.
 - **Contracts as tests:** `contracts/notifications/` is pinned by a test, so a template
   or type added without its counterparts fails immediately.
 
+### Rules the harness holds itself to
+
+- **Every gate has a red-proof.** version, migrations and schema-drift are pinned on their logic
+  (`scripts/lib/__tests__/gate-logic.test.mjs`); onboarding parity, onboarding contract, skill chains,
+  ledgers and data economics are run for real on a clone of the repo, clean and with a defect planted
+  (`gates-go-red.test.mjs`). A new gate lands with its red case.
+- **No new test that only matches source text.** It can pass while the product is wrong.
+  `scripts/source-text-tests.mjs` finds them; the ones that exist are listed in
+  `tests/source-text-tests.json` and a new one fails CI. A deliberate structural guard is added with
+  `node scripts/source-text-tests.mjs --write`, which makes it a visible line in the diff.
+- **No test touches a hosted database.** `tests/setup/local-database-only.ts` runs before every vitest
+  file and refuses to start if a database or Redis address in the environment is not this machine.
+- **No way round the model door.** The app asks a model only through `askModel()`
+  (`src/lib/ai/model.ts`); `model-door.test.ts` and `policy-invariants.test.ts` fail otherwise.
+- **A prompt cannot change silently.** Each AI feature has saved good and bad answers in
+  `lyra-evals/sets/` and a pinned fingerprint in `lyra-evals/prompt-pins.json`.
+
 ## Layer 4 - Runtime guards (the product protects itself)
 
 - **Fabrication guard** - `guardProse` (`src/lib/ai/guardrails/prose.ts`) + the

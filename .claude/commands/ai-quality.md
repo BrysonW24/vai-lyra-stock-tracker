@@ -12,6 +12,11 @@ never gives advice - research only.**
 - **Evals** - `src/lib/ai/eval/`: `golden-cases.ts` + `gate.ts` (groundedness),
   `quality-cases.ts` + `quality-gate.ts` (answer quality), knowledge retrieval eval in
   `src/lib/knowledge/eval/retrieval-eval.ts`. All run inside `npm run test`.
+- **One door** - every model call is a `PromptSpec` (`src/lib/ai/prompts/`, version + a label per
+  input + `render` + `check`) sent by `askModel()` in `src/lib/ai/model.ts`. A new AI feature is a new
+  spec, a new set in `lyra-evals/sets/` and a pin in `lyra-evals/prompt-pins.json`.
+- **Feature evals + open models** - `lyra-evals/run.mjs` scores a model on every feature; the Model
+  bake-off workflow runs it. `src/lib/ai/model-pool.json` is the model order.
 - **Guardrails** - `src/lib/ai/guardrails/`: `engine.ts` (injection/grounding/advice/
   content-safety), `prose.ts` (`guardProse` output gate - strips fabricated figures,
   digits AND spelled-out), `injection.ts`, `schema.ts`. Chat + brief routes are gated.
