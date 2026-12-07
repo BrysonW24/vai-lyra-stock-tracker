@@ -167,16 +167,19 @@ export function SignalDrawer({ signal: snapshot, onClose }: { signal: SignalRow 
 
   // Quick actions - the full interactive chart + the ticker page. Rendered both at the top (so a
   // strong setup opens straight to "see the chart") and beside the embedded chart at the bottom.
+  // Not prefetched: that would put the ticker in a web address on opening, before any click.
   const actionLinks = (
     <div className="flex flex-wrap gap-2">
       <Link
         href={`/tickers/${signal.symbol}?view=setup`}
+        prefetch={false}
         className="inline-flex items-center gap-1.5 rounded-cell border border-blue-deep bg-blue-tint px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-pending transition hover:bg-blue-deep/30"
       >
         <LineChart size={13} /> Full setup chart
       </Link>
       <Link
         href={`/tickers/${signal.symbol}`}
+        prefetch={false}
         className="inline-flex items-center gap-1 rounded-cell border border-line-strong bg-panel px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-ink-2 transition hover:text-ink"
       >
         Open {signal.symbol} <ArrowUpRight size={12} />
