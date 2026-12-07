@@ -41,6 +41,8 @@ export const PERSON_TABLES: readonly PersonTable[] = [
     // Written before their migrations are on main or applied (067, 068, 077, 083); a missing table is skipped.
     'holding_plans', 'trade_reasons', 'person_facts', 'send_queue',
   ),
+  // Migration 069, not applied yet; a missing table is skipped.
+  { table: 'people', column: 'auth_user_id', erase: 'cascade' },
   ...explicit('api_usage_logs', 'briefing_subscribers', 'community_ideas', 'notification_engagements'),
 ];
 
