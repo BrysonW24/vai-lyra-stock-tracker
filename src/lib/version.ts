@@ -27,7 +27,7 @@ export const RELEASES: Release[] = [
     date: '2026-12-07',
     title: 'The welcome page, tidied',
     highlights: [
-      'The sign-up buttons line up on phones and desktops instead of wrapping unevenly.',
+      'On phones the sign-up buttons line up instead of wrapping unevenly.',
       'Labels that sat on top of each other on the chart and engine pictures no longer do.',
       'The small print inside the diagrams is large enough to read.',
     ],

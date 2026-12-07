@@ -116,7 +116,7 @@ export default async function WelcomePage() {
               </ul>
             </div>
 
-            <div className="mx-auto mt-7 grid max-w-md grid-cols-2 gap-3 lg:mx-0 [&>*]:justify-center [&>*]:px-2 sm:[&>*]:px-5 [&>*:first-child]:col-span-2 [&>*:last-child:nth-child(even)]:col-span-2">
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-3 lg:justify-start max-sm:mx-auto max-sm:grid max-sm:max-w-md max-sm:grid-cols-2 max-sm:[&>*]:justify-center max-sm:[&>*]:px-2 max-sm:[&>*:first-child]:col-span-2 max-sm:[&>*:last-child:nth-child(even)]:col-span-2">
               <Link href={setupHref} className="inline-flex items-center gap-2 rounded-md bg-gradient-to-r from-[#3b5bdb] via-[#43d18b] to-[#f3a33a] px-5 py-3 text-sm font-semibold uppercase tracking-[0.12em] text-[#07090c] shadow-[0_12px_30px_-10px_rgba(67,209,139,0.6)] transition hover:brightness-110">
                 {setupLabel} <ArrowRight size={16} />
               </Link>
