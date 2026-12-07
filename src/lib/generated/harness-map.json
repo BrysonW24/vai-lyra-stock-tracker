@@ -409,7 +409,9 @@
         "src/lib/portfolio-import/",
         "src/lib/ipos-demo-rows.ts",
         "src/lib/use-solo-quotes.ts",
-        "src/lib/portfolio-frame.ts"
+        "src/lib/portfolio-frame.ts",
+        "src/lib/person-data.ts",
+        "src/lib/trade-journal.ts"
       ],
       "chains": [
         "data-integrity"
@@ -428,7 +430,6 @@
         "src/lib/filings.ts",
         "src/lib/finance-facts.ts",
         "src/lib/fundamentals.ts",
-        "src/lib/fundamentals-live.ts",
         "src/lib/gov-awards.ts",
         "src/lib/insider-flow.ts",
         "src/lib/intelligence.ts",
@@ -446,7 +447,8 @@
         "src/lib/smart-money-live.ts",
         "src/lib/transcripts.ts",
         "src/lib/value-chain.ts",
-        "src/lib/world-radar.ts"
+        "src/lib/world-radar.ts",
+        "src/lib/sec/"
       ],
       "chains": [
         "data-integrity"
@@ -504,7 +506,10 @@
         "workers/world_sessions/",
         "contracts/world/",
         ".github/workflows/world-sessions.yml",
-        "supabase/migrations/063_world_sessions.sql"
+        "supabase/migrations/063_world_sessions.sql",
+        "workers/market_events/",
+        "contracts/market-events.json",
+        "supabase/migrations/080_market_events.sql"
       ],
       "chains": [
         "data-integrity"

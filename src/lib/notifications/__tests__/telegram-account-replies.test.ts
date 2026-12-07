@@ -32,6 +32,13 @@ describe('/why /level /goal /week /when', () => {
     expect(await ask('level', 'AMD 90', () => ({ data: [] })).reply).toContain('not on your watchlist');
   });
 
+  // The columns of supabase/migrations/009: quiet_start and quiet_end.
+  it('says the quiet hours the reader set', async () => {
+    const set = ask('when', '', () => ({ data: { quiet_hours_enabled: true, quiet_start: '23:30:00', quiet_end: '06:15:00' } }));
+    expect(await set.reply).toContain('Quiet hours: 23:30 to 06:15.');
+    expect(await ask('when', '', () => ({ data: { quiet_hours_enabled: false, quiet_start: '23:30:00' } })).reply).toContain('Quiet hours are off.');
+  });
+
   it('never tells the reader what to do', async () => {
     for (const question of ['why', 'level', 'goal', 'week', 'when'] as const) {
       expect(await ask(question, '').reply).not.toMatch(/\b(buy|sell|trim|should|consider|recommend)\b/i);
