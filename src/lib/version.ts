@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.172.0',
+    date: '2026-12-07',
+    title: 'Bigger reading text and buttons on phones, on every page',
+    highlights: [
+      'Paragraphs read at 14px on a phone.',
+      'Buttons, filter chips and links are at least 28px tall, with the main ones larger.',
+      'The investigation graph is drawn wider on phones, so its labels can be read; swipe it sideways.',
+      'Desktop is unchanged.',
+    ],
+  },
+  {
     version: '0.155.0',
     date: '2026-12-07',
     title: 'Easier to tap on a phone: small caps, themes and the radar',

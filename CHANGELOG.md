@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.172.0] - 2026-12-07
+
+Bigger reading text and buttons on phones, on every page.
+
+### Changed
+
+- Paragraphs read at 14px on a phone.
+- Buttons, filter chips and links are at least 28px tall, with the main ones larger.
+- The investigation graph is drawn wider on phones, so its labels can be read; swipe it sideways.
+- Desktop is unchanged.
+
 ## [0.155.0] - 2026-12-07
 
 Easier to tap on a phone: small caps, themes and the radar.
@@ -2180,7 +2191,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.155.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.0...HEAD
+[0.172.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.155.0...v0.172.0
 [0.155.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.0...v0.155.0
 [0.153.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.13...v0.153.0
 [0.149.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.9...v0.149.13
