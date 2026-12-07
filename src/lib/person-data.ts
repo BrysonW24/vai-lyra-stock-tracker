@@ -46,6 +46,15 @@ export const PERSON_TABLES: readonly PersonTable[] = [
   ...explicit('api_usage_logs', 'briefing_subscribers', 'community_ideas', 'notification_engagements'),
 ];
 
+/**
+ * Tables that hang off the person record, not the account id (069, 070). The database removes their
+ * rows with the person.
+ */
+export const LINKED_TABLES: ReadonlyArray<{ table: string; order: string }> = [
+  { table: 'identities', order: 'id' },
+  { table: 'circle_members', order: 'chat_id' },
+];
+
 /** What only the reader can clear, said plainly in the export and by the delete. */
 export const ON_YOUR_DEVICE =
   `This browser keeps its own copy of some things (holdings, watchlist, notes, settings and any AI key you entered) under names starting with 'lyra'. Lyra's server cannot reach them: use \"${CLEAR_LOCAL_LABEL}\" in Account on each device you used.`;
@@ -114,6 +123,26 @@ export async function otherSubscriberIds(admin: SupabaseClient, person: Person, 
   return [...ids];
 }
 
+/**
+ * The reader's person records: the account's own, and any joined to no account that holds their
+ * confirmed sign-in address. Another account's record is never taken, whatever it holds.
+ */
+async function personRecords(admin: SupabaseClient, person: Person): Promise<{ own: string[]; unjoined: string[] }> {
+  const rows = async (query: PromiseLike<{ data: unknown; error: { code: string; message: string } | null }>) => {
+    const { data, error } = await query;
+    if (error && !NO_TABLE.has(error.code)) throw new Error(`person record: ${error.message}`);
+    return (data ?? []) as Row[];
+  };
+  const own = (await rows(admin.from('people').select('id').eq('auth_user_id', person.userId))).map((row) => String(row.id));
+  const email = person.email?.toLowerCase();
+  const held = email ? await rows(admin.from('identities').select('person_id').eq('kind', 'email').eq('value', email)) : [];
+  const found = new Set(held.map((row) => String(row.person_id)));
+  const others = [...found].filter((id) => !own.includes(id));
+  if (others.length === 0) return { own, unjoined: [] };
+  const loose = await rows(admin.from('people').select('id, auth_user_id').in('id', others));
+  return { own, unjoined: loose.filter((row) => !row.auth_user_id).map((row) => String(row.id)) };
+}
+
 async function circleNotes(redis: RedisCommand, chatId: string): Promise<string[]> {
   const raw = await redis(['LRANGE', 'lyra:circle:feedback', 0, -1]);
   return (Array.isArray(raw) ? raw : []).filter((entry): entry is string => {
@@ -156,6 +185,22 @@ export async function exportPerson(admin: SupabaseClient, person: Person, deps: 
     tables.briefing_subscribers = (data ?? []).map((row) => redact('briefing_subscribers', row));
   }
 
+  try {
+    const { own, unjoined } = await personRecords(admin, person);
+    if (unjoined.length > 0) {
+      const { data } = await admin.from('people').select('*').in('id', unjoined);
+      tables.people = [...(tables.people ?? []), ...((data ?? []) as Row[])];
+    }
+    const ids = [...own, ...unjoined];
+    for (const { table, order } of ids.length ? LINKED_TABLES : []) {
+      const { rows, complete } = await fetchAllRows<Row>((from, to) => admin.from(table).select('*').in('person_id', ids).order(order, { ascending: true }).range(from, to));
+      if (!complete) incomplete.push(table);
+      if (rows.length > 0) tables[table] = rows;
+    }
+  } catch {
+    incomplete.push(...LINKED_TABLES.map((entry) => entry.table));
+  }
+
   const circle: Row[] = [];
   if (deps.sharedStore ?? circleStoreConfigured()) {
     const store = new CircleStore(redis);
@@ -183,6 +228,8 @@ export async function erasePerson(admin: SupabaseClient, person: Person, deps: P
 
   const chats = await pairedChats(admin, person.userId);
   const subscribers = await otherSubscriberIds(admin, person, chats);
+  // Looked up before anything goes: the account's own record goes with the account, the others do not.
+  const { unjoined } = await personRecords(admin, person);
 
   // The messaging counter's only per-person keys: a two-day marker named after a delivery.
   const { data: deliveries } = await admin
@@ -211,6 +258,7 @@ export async function erasePerson(admin: SupabaseClient, person: Person, deps: P
     if (erase === 'delete') await gone(table, admin.from(table).delete().eq(column, person.userId));
   }
   if (subscribers.length > 0) await gone('briefing_subscribers', admin.from('briefing_subscribers').delete().in('id', subscribers));
+  if (unjoined.length > 0) await gone('people', admin.from('people').delete().in('id', unjoined));
 
   const { error } = await admin.auth.admin.deleteUser(person.userId);
   if (error) throw new Error(`account: ${error.message}`);

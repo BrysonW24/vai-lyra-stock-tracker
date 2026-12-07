@@ -5,7 +5,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { erasePerson, exportPerson, PERSON_TABLES } from '@/lib/person-data';
+import { erasePerson, exportPerson, LINKED_TABLES, PERSON_TABLES } from '@/lib/person-data';
 
 const sql = readdirSync('supabase/migrations')
   .filter((name) => name.endsWith('.sql'))
@@ -78,6 +78,12 @@ describe('every table held about a person', () => {
       const goes = new RegExp(`\\b${column}\\b[^,;]*references\\s+(public\\.profiles|auth\\.users)\\s*\\(id\\)\\s*on delete cascade|foreign key\\s*\\(${column}\\)\\s*references\\s+(public\\.profiles|auth\\.users)\\s*\\(id\\)\\s*on delete cascade`, 'i');
       expect([...bodies(table), ...alters(table)].some((text) => goes.test(text)), `${table}.${column} has no cascade`).toBe(true);
     }
+  });
+
+  it.each(LINKED_TABLES.map((entry) => [entry.table]))('%s is exported and goes with the person record', async (table) => {
+    const out = await exportPerson(database([]), me, local);
+    expect(out.tables[table]).toBeDefined();
+    expect(bodies(table).some((body) => /person_id[^,]*references\s+public\.people\s*\(id\)\s*on delete cascade/i.test(body))).toBe(true);
   });
 
   it('lists a table it cannot read as incomplete, whatever the error but a missing table', async () => {

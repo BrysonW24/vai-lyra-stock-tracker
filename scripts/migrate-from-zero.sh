@@ -70,6 +70,9 @@ $PSQL -f sql/_apply_all_scanner_schema.sql
 echo "migrate-from-zero: asserting the RLS tenant fence (scripts/rls-tenant-fence.sql)"
 $PSQL -f scripts/rls-tenant-fence.sql
 
+echo "migrate-from-zero: asserting that ending a subscription forgets an unjoined person (scripts/unjoined-person.sql)"
+$PSQL -f scripts/unjoined-person.sql
+
 tables=$($PSQL -t -A -c "select count(*) from information_schema.tables where table_schema = 'public'")
 echo ""
 echo "migrate-from-zero OK - $count migrations + reconcile applied cleanly; RLS fence proven; $tables public tables built from zero"

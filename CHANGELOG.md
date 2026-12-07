@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.170.2] - 2026-12-07
+
+The linked record can be downloaded, and ends when a subscription does.
+
+### Changed
+
+- The account download now includes the identities on your linked record, once the database change that creates it is applied.
+- Ending a briefing subscription removes a linked record that is not joined to an account, once the database change that comes with it is applied.
+- The privacy page now says which linked records the download holds, and when a record is removed.
+- Replying STOP in a chat now takes that chat off your linked record too.
+
 ## [0.170.1] - 2026-12-07
 
 Lyra is in pilot beside every count of names.
@@ -3547,7 +3558,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.1...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.2...HEAD
+[0.170.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.1...v0.170.2
 [0.170.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.0...v0.170.1
 [0.170.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.8...v0.170.0
 [0.169.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.7...v0.169.8
