@@ -17,11 +17,15 @@
  *
  * Usage: APP_BASE_URL=https://... node scripts/check-deploy-health.mjs
  *   --timeout <seconds>   how long to wait for the deploy to land (default 600)
+ *   --grace <seconds>     deploys are manual, so a healthy site on an OLDER version is "deploy
+ *                         pending" until main has been ahead of it this long (default 0 = off)
  *   --interval <seconds>  poll interval (default 15)
  * Exit 0 = deployment verified. Exit 1 = deployment failed verification.
  */
 
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const BASE = (process.env.APP_BASE_URL || 'https://vai-lyra-stock-tracker.vercel.app').replace(/\/$/, '');
 
@@ -31,6 +35,7 @@ function arg(name, fallback) {
 }
 const TIMEOUT_S = arg('timeout', 600);
 const INTERVAL_S = arg('interval', 15);
+const GRACE_S = arg('grace', 0);
 
 const expected = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 
@@ -43,6 +48,27 @@ function cmpSemver(a, b) {
   return 0;
 }
 
+/**
+ * When main first moved ahead of the live version (ms), from this checkout's first-parent history.
+ * Measured from the OLDEST undeployed commit, so a later push cannot restart the clock.
+ * null when history cannot be read - the caller then gets no grace.
+ */
+function aheadSince(live) {
+  const git = (...args) =>
+    execFileSync('git', args, { cwd: fileURLToPath(new URL('..', import.meta.url)), encoding: 'utf8' });
+  try {
+    let since = null;
+    for (const line of git('log', '--first-parent', '--format=%H %ct').trim().split('\n')) {
+      const [sha, seconds] = line.split(' ');
+      if (cmpSemver(JSON.parse(git('show', `${sha}:package.json`)).version, live) <= 0) break;
+      since = Number(seconds) * 1000;
+    }
+    return since;
+  } catch {
+    return null;
+  }
+}
+
 async function get(path, { redirect = 'follow' } = {}) {
   const res = await fetch(`${BASE}${path}`, {
     redirect,
@@ -53,7 +79,8 @@ async function get(path, { redirect = 'follow' } = {}) {
 }
 
 async function waitForVersion() {
-  const deadline = Date.now() + TIMEOUT_S * 1000;
+  let deadline = Date.now() + TIMEOUT_S * 1000;
+  let pendingNoted = false;
   let lastSeen = 'unreachable';
   while (Date.now() < deadline) {
     try {
@@ -64,6 +91,18 @@ async function waitForVersion() {
         if (body.ok === true && typeof body.version === 'string' && cmpSemver(body.version, expected) >= 0) {
           return body;
         }
+        // A healthy site on an older version is a deploy still to come, not a broken one.
+        if (GRACE_S > 0 && !pendingNoted && body.ok === true && typeof body.version === 'string') {
+          pendingNoted = true;
+          const since = aheadSince(body.version);
+          if (since !== null && since + GRACE_S * 1000 > deadline) {
+            deadline = since + GRACE_S * 1000;
+            process.stdout.write(
+              `::notice::deploy pending - live is v${body.version}, main has been ahead since ` +
+                `${new Date(since).toISOString()}; failing if still behind at ${new Date(deadline).toISOString()}\n`,
+            );
+          }
+        }
       }
     } catch {
       lastSeen = 'unreachable';
@@ -71,7 +110,7 @@ async function waitForVersion() {
     process.stdout.write(`  waiting for v${expected} (live: ${lastSeen})...\n`);
     await new Promise((r) => setTimeout(r, INTERVAL_S * 1000));
   }
-  throw new Error(`deploy never served v${expected} within ${TIMEOUT_S}s (last seen: ${lastSeen})`);
+  throw new Error(`deploy missed - never served v${expected} in the window (last seen: ${lastSeen})`);
 }
 
 const failures = [];
