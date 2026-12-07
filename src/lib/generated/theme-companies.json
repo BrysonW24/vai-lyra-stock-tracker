@@ -2745,29 +2745,6 @@
     ]
   },
   {
-    "symbol": "SKYT",
-    "name": "SkyWater Technology",
-    "theme": "quantum-computing",
-    "nodes": [
-      "q-chip-fabrication"
-    ],
-    "sizeBucket": "small",
-    "exposure": "supplier",
-    "whyItMatters": "US-based specialty foundry whose advanced technology services include fabricating superconducting chips for quantum developers, with D-Wave a publicly identified customer. Trusted-foundry accreditation positions it for US government quantum and defence programs.",
-    "evidence": 28,
-    "evidenceSummary": "D-Wave has publicly identified SkyWater as a superconducting chip fabrication partner; quantum-related revenue is not separately disclosed.",
-    "financialQuality": 35,
-    "liquidity": 50,
-    "crowding": 30,
-    "hypeRisk": 45,
-    "dilutionRisk": 45,
-    "risks": [
-      "Quantum fabrication volumes are tiny today",
-      "Thin margins with customer concentration in development work",
-      "Capex needs may require external funding"
-    ]
-  },
-  {
     "symbol": "BRKR",
     "name": "Bruker Corporation",
     "theme": "quantum-computing",

@@ -373,6 +373,12 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
       await io.setMenu?.(message.chatId, member.role);
       await reply(owner ? `${HELP_TEXT}\n\n${OWNER_TEXT}` : HELP_TEXT);
       return;
+    case 'why':
+      await reply(whyThisText(member));
+      return;
+    case 'when':
+      await reply(`Reads arrive ${READ_TIMES}${member.paused ? ' - yours are paused until /resume' : ''}.`);
+      return;
     case 'privacy':
       await reply(privacyText(await ownerNames(store)));
       return;
