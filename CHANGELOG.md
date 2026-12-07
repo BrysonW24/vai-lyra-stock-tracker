@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.198.1] - 2026-12-07
+
+Earnings notices stay when the evening update is off.
+
+### Changed
+
+- If you turn off daily summaries or the evening time, or leave a weekday out, you still get a notice before a name of yours reports.
+- The same applies to names the evening update does not list, such as holdings on another market.
+- The pilot line on these messages no longer gives a count of names covered.
+
 ## [0.186.0] - 2026-12-07
 
 A short update morning and evening, with one fact about how markets work.
@@ -2514,7 +2524,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.9...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.1...HEAD
+[0.198.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.198.1
 [0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.9...v0.186.0
 [0.160.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.8...v0.160.9
 [0.160.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.6...v0.160.8
