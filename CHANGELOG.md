@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.166.13] - 2026-12-07
+
+The Quality figure states its real range.
+
+### Changed
+
+- Fundamentals said Quality ran from 0 to 100. It tops out at 80, and the page now says so. No score changed.
+
 ## [0.166.12] - 2026-12-07
 
 Portfolio cost and the track record fit a phone.
@@ -3084,7 +3092,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.12...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.13...HEAD
+[0.166.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.12...v0.166.13
 [0.166.12]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.11...v0.166.12
 [0.166.11]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.10...v0.166.11
 [0.166.10]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.9...v0.166.10
