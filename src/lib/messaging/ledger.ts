@@ -10,7 +10,7 @@ export const MESSAGE_TYPES = ['daily_read', 'briefing', 'morning_guide', 'circle
 export const CHANNELS = ['telegram', 'email', 'app'] as const;
 /** `accepted` = Telegram or the email service took it. Neither can tell us it was read. */
 export const METRICS = [
-  'accepted', 'failed', 'rated_up', 'rated_down', 'why_correctness', 'why_relevance', 'why_breadth', 'why_insight', 'why_clarity', 'why_freshness',
+  'accepted', 'failed', 'rated_up', 'rated_down', 'asked_why', 'muted_name', 'why_correctness', 'why_relevance', 'why_breadth', 'why_insight', 'why_clarity', 'why_freshness',
   'asked', 'answered', 'ignored', 'paused', 'stopped', 'switched_off', 'relevance_sum', 'relevance_count',
 ] as const;
 

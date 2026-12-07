@@ -144,10 +144,10 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
   const keySuffix = rehearsal || force ? `:${nowMs}` : '';
   const label = rehearsal ? '🧪 <b>Rehearsal</b> - only owners see this.\n\n' : '';
   for (const member of recipients) {
-    const names = yourNamesHtml(member.holdings.map((symbol) => ({ symbol, move: priceOf.get(symbol) ?? null })));
+    const names = yourNamesHtml(member.holdings.filter((symbol) => !(member.muted ?? []).includes(symbol)).map((symbol) => ({ symbol, move: priceOf.get(symbol) ?? null })));
     const html = label + personalise(read, member, names);
     const result = await sendOnce(`read:${readId}:${member.chatId}`, () =>
-      io.send(member.chatId, html, `circle:${rehearsal ? 'rehearsal' : 'read'}:${readId}:${member.chatId}${keySuffix}`, { parseMode: 'HTML', replyMarkup: rateKeyboard(readId) }),
+      io.send(member.chatId, html, `circle:${rehearsal ? 'rehearsal' : 'read'}:${readId}:${member.chatId}${keySuffix}`, { parseMode: 'HTML', replyMarkup: rateKeyboard(readId, io.updatesUrl) }),
     );
     if (result && refused(result) && !rehearsal) await io.store.saveMember({ ...member, paused: true, pausedBy: 'blocked' });
   }

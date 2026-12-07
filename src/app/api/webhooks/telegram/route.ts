@@ -55,7 +55,9 @@ import { z } from 'zod';
 import { circleConfigFromEnv, handleCircleMessage, handleCircleTap, type CircleIo, type ReplyTarget } from '@/lib/circle/handle';
 import { CircleStore } from '@/lib/circle/store';
 import { parseMessage, type ParsedMessage } from '@/lib/notifications/telegram-commands';
-import { answerCallbackQuery, editMessageReplyMarkup, sendChatAction, sendTelegramMessage } from '@/lib/notifications/telegram';
+import { answerCallbackQuery, editMessageReplyMarkup, sendChatAction, sendTelegramMessage, setChatCommands } from '@/lib/notifications/telegram';
+import { menuFor } from '@/lib/notifications/telegram-menu';
+import { record as recordInLedger } from '@/lib/messaging/ledger';
 import { readerForChat, recordFeedback, type FeedbackOutcome } from '@/lib/feedback/store';
 import { generationFromMarkup, nextStep, NOTE_REPLY, parseFeedbackData } from '@/lib/feedback/telegram-feedback';
 import { completeTelegramPairing, disconnectChat, pairedUserForChat } from '@/lib/notifications/telegram-pairing';
@@ -410,8 +412,11 @@ async function noteReply(
 
 // --- the circle -----------------------------------------------------------------
 
-function circleIo(): CircleIo {
+function circleIo(base: string): CircleIo {
   return {
+    appUrl: `${base}/updates`,
+    setMenu: (chatId, menu) => setChatCommands(chatId, menu ? menuFor(menu) : []),
+    count: (readId, metric) => recordInLedger({ type: readId.startsWith('m') ? 'circle_morning' : 'circle_evening', channel: 'telegram', metric }),
     store: new CircleStore(),
     send: sendTelegramMessage,
     answerTap: answerCallbackQuery,
@@ -480,7 +485,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
             messageId: query.message?.message_id ?? null,
             data: query.data,
           },
-          circleIo(),
+          circleIo(appBaseUrl(request)),
         );
         return NextResponse.json({ ok: true });
       }
@@ -530,7 +535,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         replyTo: repliesToBot ? replyTargetOf(message.reply_to_message?.reply_markup) : null,
         repliesToBot,
       },
-      circleIo(),
+      circleIo(appBaseUrl(request)),
     );
     if (outcome.handled) return NextResponse.json({ ok: true });
     circleStop = outcome.stop?.note ?? null;
