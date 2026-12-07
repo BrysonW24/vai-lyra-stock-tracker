@@ -29,6 +29,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import type { DeliveryRecord } from '@/lib/notifications/types';
 import type { SendTelegramOptions, TelegramCallResult } from '@/lib/notifications/telegram';
 import { describeHoldings, getWorldSnapshot } from '@/lib/world/fetch';
+import { forgetChatPerson, linkIdentity } from '@/lib/people/link';
 import { CAP_TIERS } from '@/lib/preferences/profile';
 import { MAX_SYMBOLS_PER_DAY, parseTickerRequest, REQUEST_LOGGED, tally, type StoredRequest, type TickerRequest } from '@/lib/preferences/requests';
 import type { WorldSnapshot } from '@/lib/world/compute';
@@ -301,6 +302,7 @@ async function join(message: InboundMessage, flow: 'invite' | 'owner', code: str
   // An upgrade to owner is not a new sign-up.
   if (!existing) member.setup = { awaitingNames: false, at: nowOf(io).toISOString() };
   await store.saveMember(member);
+  if (!existing) await linkIdentity('telegram', message.chatId);
   console.info(JSON.stringify({ at: 'circle', event: 'joined', role: member.role, upgraded: Boolean(existing) }));
   await io.setMenu?.(message.chatId, member.role);
   await reply(welcomeText(member, await ownerNames(store)), { replyMarkup: topicKeyboard(member.topics) });
@@ -485,6 +487,7 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
     case 'leave': {
       const lastOwner = owner && (await store.ownerIds()).every((id) => id === member.chatId);
       await store.removeMember(member.chatId);
+      await forgetChatPerson(member.chatId);
       await countEnding(io, member, 'stopped');
       await io.setMenu?.(member.chatId, null);
       await reply(
@@ -554,6 +557,7 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
       const name = plainName(target.name, 'that member');
       if (verb === 'kick') {
         await store.removeMember(target.chatId);
+        await forgetChatPerson(target.chatId);
         await io.setMenu?.(target.chatId, null);
         await io.send(target.chatId, "You've been removed from Lyra's circle by one of its owners, and Lyra has forgotten your record and our chat.", `circle:kicked:${message.updateId}`);
         await reply(`Removed ${name}. The same invite link would let them back in - change CIRCLE_INVITE_CODE on the app to keep them out (that removes nobody else).`);

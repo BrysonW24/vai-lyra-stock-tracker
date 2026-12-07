@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { safeInternalPath } from '@/lib/auth/safe-redirect';
+import { linkIdentity } from '@/lib/people/link';
 
 /**
  * Exchanges the email-confirmation / OAuth code for a session, then redirects in.
@@ -26,6 +27,10 @@ export async function GET(request: Request) {
   if (error) {
     return NextResponse.redirect(`${origin}/auth/login?error=confirm_failed`);
   }
+
+  // A confirmed sign-in address is proof it belongs to this account.
+  const user = (await supabase.auth.getUser?.())?.data.user;
+  if (user?.email && user.email_confirmed_at) await linkIdentity('email', user.email, user.id);
 
   return NextResponse.redirect(`${origin}${next}`);
 }
