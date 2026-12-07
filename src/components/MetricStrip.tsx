@@ -1,6 +1,6 @@
 'use client';
 
-import { bookTotals, weightText, isPriced, noGainWords } from '@/lib/portfolio-totals';
+import { bookTotals, weightText, isPriced, noGainWords, splitsUnchecked } from '@/lib/portfolio-totals';
 import { Activity, BellRing, BriefcaseBusiness, Radar, TrendingDown, TrendingUp, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { DashboardData } from '@/types/scanner';
@@ -73,6 +73,8 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
 
   const book = bookTotals(data.portfolio);
   const topHolding = [...book.holdings].sort((a, b) => b.marketValue - a.marketValue)[0];
+  // An old share count can put the wrong holding on top.
+  const unchecked = splitsUnchecked(book.holdings);
   // An unpriced holding has no gain to rank: left in, it was named the winner. Nor has one saved with
   // no cost, which Solo carries as 0%.
   const bestPerformer = data.portfolio.filter((h) => Number.isFinite(h.unrealisedPnlPercent) && h.averagePrice > 0 && !h.splitCheck).sort((a, b) => b.unrealisedPnlPercent - a.unrealisedPnlPercent)[0];
@@ -113,7 +115,11 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
       icon: BriefcaseBusiness,
       faces: [
         { label: book.note ? `${book.currency} priced only` : 'Portfolio', value: formatCurrency(book.value, book.currency), detail: doubted ? 'Splits unchecked' : Number.isFinite(book.pnl) ? `${formatCurrency(book.pnl, book.currency)} ${formatSignedPercent(book.pnlPct)}` : book.noGain, tone: !doubted && Number.isFinite(book.pnl) ? pnlTone : 'text-ink-title', detailTone: pnlTone },
-        topHolding
+        unchecked === 'pending'
+          ? { label: 'Largest', value: '-', detail: 'Checking splits', tone: 'text-ink-3' }
+          : topHolding && unchecked
+          ? { label: 'Largest', value: topHolding.symbol, detail: 'Split unchecked', tone: 'text-ink-title' }
+          : topHolding
           ? { label: 'Largest', value: topHolding.symbol, detail: `${weightText(topHolding)} · ${formatCurrency(topHolding.marketValue, topHolding.currency)}`, tone: 'text-ink-title' }
           : { label: 'Largest', value: '-', detail: noName(false), tone: 'text-ink-3' },
         bestPerformer

@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.192.8] - 2026-12-07
+
+The largest holding is not named from an unchecked share count.
+
+### Changed
+
+- While share splits are loading, the Largest tile and the portfolio shares say Checking splits. If they cannot be read, both say the split is unchecked.
+
 ## [0.192.7] - 2026-12-07
 
 No position size notice from an unchecked share count.
@@ -3526,7 +3534,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.7...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.8...HEAD
+[0.192.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.7...v0.192.8
 [0.192.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.6...v0.192.7
 [0.192.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.3...v0.192.6
 [0.192.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.2...v0.192.3

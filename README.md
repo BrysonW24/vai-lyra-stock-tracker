@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.192.8  2026-12-07  The largest holding is not named from an unchecked share count
 0.192.7  2026-12-07  No position size notice from an unchecked share count
 0.192.6  2026-12-07  No false loss while share splits are loading
 0.192.3  2026-12-07  A holding with no cost saved shows no gain
@@ -774,7 +775,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(338 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(339 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
