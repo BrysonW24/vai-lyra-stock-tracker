@@ -49,7 +49,8 @@ function holdingLine(holding: CardHolding, currency: string, owns: boolean): str
   if (holding.stop !== null) parts.push(`their stop ${level(holding.symbol, holding.stop)}`);
   if (holding.target !== null) parts.push(`their target ${level(holding.symbol, holding.target)}`);
   if (holding.split === 'converted') {
-    return `- ${holding.symbol}: ${parts.join(', ')}, counted in shares after a split. Their stop and target were not checked against it, so give neither.`;
+    const why = holding.levelsLeftOut ? ' Their stop or target is left out because Lyra cannot tell whether it was written before or after the split: if asked, say so and give no figure for it.' : '';
+    return `- ${holding.symbol}: ${parts.join(', ')}, counted in shares after a split.${why}`;
   }
   // A plan checked against a close the card is not quoting would be a second price.
   parts.push(owns || holding.plan === 'no_plan' ? PLAN_WORDS[holding.plan] : 'check the plan against the price in CONTEXT');
@@ -76,7 +77,9 @@ export function withoutSplitDoubt(data: DashboardData, card: ContextCard | null)
     portfolio: data.portfolio.map((holding) => ({
       ...holding,
       portfolioWeight: none,
-      ...(doubted.has(holding.symbol) ? { marketValue: none, unrealisedPnl: none, unrealisedPnlPercent: none } : {}),
+      ...(doubted.has(holding.symbol)
+        ? { marketValue: none, unrealisedPnl: none, unrealisedPnlPercent: none, splitNote: holding.splitNote ?? `${holding.symbol} may not account for a share split.` }
+        : {}),
     })),
   };
 }

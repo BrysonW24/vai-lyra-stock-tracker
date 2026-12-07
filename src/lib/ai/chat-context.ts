@@ -4,7 +4,7 @@
  * into a compact CONTEXT block for the copilot, and derives a response tone from the user's
  * onboarding profile. The model phrases; it never invents a number or gives advice.
  */
-import { totalsByCurrency } from '@/lib/portfolio-totals';
+import { isPriced, totalsByCurrency } from '@/lib/portfolio-totals';
 import { tradingCurrency } from '@/lib/fx';
 import type { DashboardData } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
@@ -321,7 +321,10 @@ export function buildGrounding(
     const book = totalsByCurrency(data.portfolio)
       .map((t) => `${cardOwnsBook ? '' : `book ${formatCurrency(t.value, t.currency)}, `}P/L ${formatCurrency(t.pnl, t.currency)}`)
       .join('; ');
-    lines.push(`HOLDINGS (${book}):`);
+    // A total that misses a split holding is not the book: say which name it leaves out.
+    const splitOut = data.portfolio.filter((h) => h.splitNote && !isPriced(h)).map((h) => h.symbol);
+    const leftOut = splitOut.length ? `Not in this total, because it may not account for a share split: ${splitOut.join(', ')}` : '';
+    lines.push(`HOLDINGS (${[book, leftOut].filter(Boolean).join('. ')}):`);
     for (const h of data.portfolio.slice(0, 12)) {
       const sig = sigBy.get(h.symbol);
       const weight = !cardOwnsBook && Number.isFinite(h.portfolioWeight) ? `, weight ${Math.round(h.portfolioWeight)}%` : '';

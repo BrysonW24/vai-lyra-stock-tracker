@@ -45,6 +45,8 @@ export interface CardHolding {
   target: number | null;
   /** Set when a share split touches this holding. Its stop and target are then not given. */
   split?: SplitDoubt;
+  /** They wrote a stop or target that is not given because of the split. */
+  levelsLeftOut?: boolean;
 }
 
 export interface CardRule {
@@ -222,6 +224,7 @@ export async function buildContextCard(client: SupabaseClient, userId: string, d
         stop,
         target,
         ...(split ? { split } : {}),
+        ...(split && (lot.stop !== null || lot.target !== null) ? { levelsLeftOut: true } : {}),
       };
     }),
   );
