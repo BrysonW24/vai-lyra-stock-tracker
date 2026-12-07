@@ -193,32 +193,39 @@ export function buildSoloDeviceGrounding(context: SoloDeviceContext, data: Dashb
   } else {
     const rows = context.holdings.map((holding) => {
       const signal = sigBy.get(holding.symbol);
-      const price = signal && signal.close > 0 ? signal.close : holding.averageBuyPrice;
-      return { holding, signal, price, marketValue: price * holding.quantity, currency: tradingCurrency(holding.symbol) };
+      // Only a scanned price is a price. What the reader paid is never put in its place.
+      const price = signal && signal.close > 0 ? signal.close : null;
+      return { holding, signal, price, value: price === null ? null : price * holding.quantity, currency: tradingCurrency(holding.symbol) };
     });
     // One total per currency: Australian and US dollars are never added together.
     const totals = new Map<string, number>();
-    for (const { currency, marketValue } of rows) {
-      if (currency) totals.set(currency, (totals.get(currency) ?? 0) + marketValue);
+    for (const { currency, value } of rows) {
+      if (currency && value !== null) totals.set(currency, (totals.get(currency) ?? 0) + value);
     }
-    const unnamed = rows.filter((row) => !row.currency).length;
-    const wholeBook = totals.size === 1 && unnamed === 0;
+    const unpriced = rows.filter((row) => row.price === null).map((row) => row.holding.symbol);
+    const unnamed = rows.filter((row) => !row.currency && row.price !== null).length;
+    const wholeBook = totals.size === 1 && unnamed === 0 && unpriced.length === 0;
     if (wholeBook) {
       const [[currency, total]] = [...totals];
-      lines.push(`HOLDINGS (device-local book ${formatCurrency(total, currency)}):`);
+      lines.push(`HOLDINGS (device-local book ${formatCurrency(total, currency)} at last scanned prices):`);
     } else {
       lines.push(
-        'HOLDINGS (device-local, totalled per currency. No exchange rate is applied here: never add these totals together, and never state one total for the whole book):',
-        ...[...totals].map(([currency, total]) => `${currency} holdings total ${formatCurrency(total, currency)}.`),
+        'HOLDINGS (device-local, totalled per currency at last scanned prices. No exchange rate is applied here: never add totals together, and never state one total for the whole book unless it is given):',
+        ...[...totals].map(([currency, total]) => `${currency} holdings with a price total ${formatCurrency(total, currency)}.`),
       );
+      if (unpriced.length) lines.push(`No current price is available for ${unpriced.join(', ')}: left out of every total and weight above and below. Say so when you state a total.`);
       if (unnamed) lines.push(`${unnamed} holding${unnamed === 1 ? ' is' : 's are'} in a currency Lyra cannot name and in no total.`);
     }
-    for (const { holding, signal, price, marketValue, currency } of rows.slice(0, 30)) {
+    lines.push('A last scanned price may be hours or days old: never call it the current or live price.');
+    for (const { holding, signal, price, value, currency } of rows.slice(0, 30)) {
       const total = currency ? (totals.get(currency) ?? 0) : 0;
-      const weight = total > 0 ? `weight ${Math.round((marketValue / total) * 100)}%${wholeBook ? '' : ` of the ${currency} holdings only`}, ` : '';
+      const weight = value !== null && total > 0 ? `weight ${Math.round((value / total) * 100)}%${wholeBook ? '' : ` of the priced ${currency} holdings only`}, ` : '';
+      const priced = price === null || value === null
+        ? 'no current price available, '
+        : `last scanned price ${inListingCurrency(holding.symbol, price)}, value ${inListingCurrency(holding.symbol, value)}, `;
       lines.push(
         `- ${holding.symbol}: ${holding.quantity.toLocaleString('en-US', { maximumFractionDigits: 4 })} shares, ` +
-          `average ${inListingCurrency(holding.symbol, holding.averageBuyPrice)}, current ${inListingCurrency(holding.symbol, price)}, value ${inListingCurrency(holding.symbol, marketValue)}, ` +
+          `average ${inListingCurrency(holding.symbol, holding.averageBuyPrice)}, ${priced}` +
           `${weight}${signal ? `score ${signal.score} ${formatSignedNumber(signal.scoreDelta, 0)}, ${signal.status}` : 'no scan signal available'}.`,
       );
     }

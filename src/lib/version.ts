@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.196.2',
+    date: '2026-12-07',
+    title: 'Chat never calls your buy price a current price',
+    highlights: [
+      'Without an account, where Lyra has no scanned price for a holding, Ask Lyra now says none is available instead of showing what you paid as the current price.',
+      'That holding is left out of every total and weight, and the answer is told to say so.',
+    ],
+  },
+  {
     version: '0.196.1',
     date: '2026-12-07',
     title: 'Chat no longer adds Australian and US dollars together',

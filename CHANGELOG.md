@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.196.2] - 2026-12-07
+
+Chat never calls your buy price a current price.
+
+### Changed
+
+- Without an account, where Lyra has no scanned price for a holding, Ask Lyra now says none is available instead of showing what you paid as the current price.
+- That holding is left out of every total and weight, and the answer is told to say so.
+
 ## [0.196.1] - 2026-12-07
 
 Chat no longer adds Australian and US dollars together.
@@ -2714,7 +2723,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.1...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.2...HEAD
+[0.196.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.1...v0.196.2
 [0.196.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.9...v0.196.1
 [0.163.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.8...v0.163.9
 [0.163.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.7...v0.163.8
