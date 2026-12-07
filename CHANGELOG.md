@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.196.9] - 2026-12-07
+
+Chat keeps your logged trades from the AI unless you choose.
+
+### Changed
+
+- Without an account or your own key, the messages that log a trade are no longer sent to the AI model with later questions, unless Include my book is on.
+- They still show in the chat as before.
+
 ## [0.172.9] - 2026-12-07
 
 The scanned dot follows the real scan.
@@ -3743,7 +3752,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.9...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.9...HEAD
+[0.196.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.9...v0.196.9
 [0.172.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.8...v0.172.9
 [0.172.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.7...v0.172.8
 [0.172.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.6...v0.172.7

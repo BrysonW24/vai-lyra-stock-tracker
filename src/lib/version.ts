@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.196.9',
+    date: '2026-12-07',
+    title: 'Chat keeps your logged trades from the AI unless you choose',
+    highlights: [
+      'Without an account or your own key, the messages that log a trade are no longer sent to the AI model with later questions, unless Include my book is on.',
+      'They still show in the chat as before.',
+    ],
+  },
+  {
     version: '0.172.9',
     date: '2026-12-07',
     title: 'The scanned dot follows the real scan',

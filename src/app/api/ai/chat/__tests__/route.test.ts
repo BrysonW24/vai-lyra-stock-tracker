@@ -128,6 +128,36 @@ describe('POST /api/ai/chat with the free pool', () => {
     expect(shown()).not.toContain('has NOT shared');
   });
 
+  it('leaves trade turns out of what a model is shown unless the reader chose to share', async () => {
+    const messages = [
+      { role: 'user', content: 'I bought $731 of ZZZQ' },
+      { role: 'assistant', content: 'I can log a $731 buy in ZZZQ.', action: { type: 'log_trade', symbol: 'ZZZQ' } },
+      { role: 'user', content: 'I sold $412 of ZZZW' },
+      { role: 'assistant', content: "I can't log a sell yet." },
+      // Wording the code does not read: the card the reply carried marks it.
+      { role: 'user', content: 'record 9 ZZZX for me' },
+      { role: 'assistant', content: 'Confirm below.', action: { type: 'log_trade', symbol: 'ZZZX' } },
+      { role: 'user', content: 'What is the market doing?' },
+      { role: 'user', content: 'And the top signals?' },
+    ];
+    const sent = (): string => (mocks.answerWith.mock.calls.at(-1)?.[2] as { prompt: string }).prompt;
+    const post = async (extra: Record<string, unknown>) => ask('', { messages, ...extra });
+    const withheld = { soloContext: { holdings: [], watchlist: [], withheld: true } };
+
+    for (const extra of [{}, withheld]) {
+      await post(extra);
+      expect(sent()).not.toMatch(/ZZZ|731|412|log a/);
+      expect(sent()).toContain('What is the market doing?');
+      expect(sent()).toContain('And the top signals?');
+    }
+
+    for (const extra of [{ soloContext: { holdings: [], watchlist: [] } }, { ai: { ...AI, apiKey: 'sk-theirs' } }]) {
+      await post(extra);
+      expect(sent()).toContain('I bought $731 of ZZZQ');
+      expect(sent()).toContain('I sold $412 of ZZZW');
+    }
+  });
+
   it('never shows the model, or prints, a sample row kept because its live recompute failed', async () => {
     const sample = { ...other, symbol: 'ZZZQ', score: 99, sample: true } as SignalRow;
     mocks.data = { ...demoDashboardData, mode: 'solo', portfolio: [], watchlist: [], signals: [live, sample] } as DashboardData;
