@@ -71,7 +71,8 @@ export default async function WatchlistPage() {
             <WatchTriggers rows={watchlist} signals={data.signals} soloMode={soloMode} />
           </div>
 
-          <aside className="space-y-3">
+          {/* On a phone, adding a name comes before an empty list of them. */}
+          <aside className="space-y-3 max-xl:order-first">
             <section className="terminal-panel rounded-panel p-3">
               <div className="flex items-center gap-2">
                 <BellPlus className="text-accent" size={16} />
