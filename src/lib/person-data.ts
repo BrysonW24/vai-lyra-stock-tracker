@@ -87,7 +87,7 @@ function redact(table: string, row: Row): Row {
  * The Telegram chats this account connected by the app's own link. A chat id typed into settings is
  * not proof it is theirs, so it never reaches anyone's circle record.
  */
-async function pairedChats(admin: SupabaseClient, userId: string): Promise<string[]> {
+export async function pairedChats(admin: SupabaseClient, userId: string): Promise<string[]> {
   const { data, error } = await admin
     .from('notification_channels')
     .select('destination')
@@ -100,7 +100,7 @@ async function pairedChats(admin: SupabaseClient, userId: string): Promise<strin
 }
 
 /** Subscriptions made without signing in, matched by the paired chat or the confirmed email. */
-async function otherSubscriberIds(admin: SupabaseClient, person: Person, chats: string[]): Promise<string[]> {
+export async function otherSubscriberIds(admin: SupabaseClient, person: Person, chats: string[]): Promise<string[]> {
   const matches: Array<[string, string[]]> = [
     ['user_id', [person.userId]],
     ['telegram_chat_id', chats],
@@ -126,6 +126,20 @@ async function circleNotes(redis: RedisCommand, chatId: string): Promise<string[
       return false;
     }
   });
+}
+
+/** What the Telegram circle holds for these chats. The download and the "what Lyra knows" page both read it here. */
+export async function circleRecords(redis: RedisCommand, chats: string[]) {
+  const store = new CircleStore(redis);
+  const records = [];
+  for (const chatId of chats) {
+    const member = await store.getMember(chatId);
+    const turns = await store.turns(chatId);
+    const requests = await store.requestsFrom(chatId);
+    const feedback = (await circleNotes(redis, chatId)).map((note) => JSON.parse(note) as Row);
+    if (member || turns.length || requests.length || feedback.length) records.push({ chatId, member, turns, requests, feedback });
+  }
+  return records;
 }
 
 export interface PersonDeps {
@@ -158,17 +172,7 @@ export async function exportPerson(admin: SupabaseClient, person: Person, deps: 
     tables.briefing_subscribers = (data ?? []).map((row) => redact('briefing_subscribers', row));
   }
 
-  const circle: Row[] = [];
-  if (deps.sharedStore ?? circleStoreConfigured()) {
-    const store = new CircleStore(redis);
-    for (const chatId of chats) {
-      const member = await store.getMember(chatId);
-      const turns = await store.turns(chatId);
-      const requests = await store.requestsFrom(chatId);
-      const feedback = (await circleNotes(redis, chatId)).map((note) => JSON.parse(note) as Row);
-      if (member || turns.length || requests.length || feedback.length) circle.push({ chatId, member, turns, requests, feedback });
-    }
-  }
+  const circle = (deps.sharedStore ?? circleStoreConfigured()) ? await circleRecords(redis, chats) : [];
   return { tables, circle, incomplete, onYourDevice: ON_YOUR_DEVICE };
 }
 
