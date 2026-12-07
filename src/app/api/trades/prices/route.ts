@@ -12,10 +12,20 @@ export const dynamic = 'force-dynamic';
 const SYMBOL_RE = /^[A-Z0-9.-]{1,12}$/;
 const KEEP_SECONDS = 6 * 3600;
 
+/** The app asks by POST, so a ticker is not kept in host logs as part of a web address. */
+export async function POST(request: NextRequest) {
+  const body = (await request.json().catch(() => null)) as { symbol?: unknown } | null;
+  return closes(request, typeof body?.symbol === 'string' ? body.symbol : '');
+}
+
 export async function GET(request: NextRequest) {
+  return closes(request, request.nextUrl.searchParams.get('symbol') ?? '');
+}
+
+async function closes(request: NextRequest, asked: string) {
   const limited = await rateLimitShared(`ip:${clientIp(request)}`, { scope: 'trade-prices', capacity: 60, windowMs: 60_000 });
   if (!limited.allowed) return NextResponse.json({ ok: false }, { status: 429 });
-  const symbol = (request.nextUrl.searchParams.get('symbol') ?? '').toUpperCase().trim();
+  const symbol = asked.toUpperCase().trim();
   if (!SYMBOL_RE.test(symbol)) return NextResponse.json({ ok: false }, { status: 400 });
 
   const key = `trades:closes:${symbol}`;

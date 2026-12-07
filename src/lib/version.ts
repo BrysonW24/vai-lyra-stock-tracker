@@ -23,6 +23,12 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.180.8',
+    date: '2026-12-07',
+    title: 'The trade journal keeps tickers out of web addresses',
+    highlights: ['The trade journal and the signal panel now send a ticker inside the request, so it is not kept in server logs as part of a web address.'],
+  },
+  {
     version: '0.166.32',
     date: '2026-12-07',
     title: 'A tidier message schedule screen',

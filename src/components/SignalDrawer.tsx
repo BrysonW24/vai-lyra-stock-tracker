@@ -14,6 +14,7 @@ import { TickerLogo } from '@/components/TickerLogo';
 import { loadAi } from '@/lib/account';
 import { buildScoreBreakdown } from '@/lib/score-breakdown';
 import { formatNumber, formatSignedNumber, toneClass, trendArrow } from '@/lib/format';
+import { postSymbol } from '@/lib/request-signal';
 
 // Plain-English "what is this" for the metrics that drive the score.
 const HELP = {
@@ -134,7 +135,7 @@ function SignalAiNarration({ symbol }: { symbol: string }) {
  * actually mean for this stock, the component breakdown, the plain-English read, why the
  * setup fired, and what is still missing. Built on the reusable DetailDrawer.
  *
- * On open it refetches its ONE symbol from /api/signals/[symbol] so a drawer opened
+ * On open it refetches its ONE symbol from /api/signals (ticker in the body) so a drawer opened
  * minutes after page load shows current engine numbers, plus how similar past setups
  * actually resolved - falling back silently to the page-load snapshot.
  */
@@ -146,7 +147,7 @@ export function SignalDrawer({ signal: snapshot, onClose }: { signal: SignalRow 
     setFresh(null);
     if (!symbol) return;
     let cancelled = false;
-    fetch(`/api/signals/${symbol}`)
+    postSymbol('/api/signals', symbol)
       .then((res) => res.json())
       .then((data: { ok?: boolean } & Partial<FreshSignal>) => {
         if (!cancelled && data?.ok && data.signal && data.asOf) {
