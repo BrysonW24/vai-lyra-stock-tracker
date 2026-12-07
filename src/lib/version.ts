@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.160.6',
+    date: '2026-12-07',
+    title: 'Lyra opens in light, with dark one tap away',
+    highlights: [
+      'Light is now the default. If you chose dark in Settings, you keep dark.',
+      'In light, red and green figures, status labels and the price chart are readable instead of staying dark, and the chart changes with the theme while it is open.',
+      'Fixed: on the watchlist at desktop width, the signal score field ran past the edge of its panel.',
+    ],
+  },
+  {
     version: '0.160.5',
     date: '2026-12-07',
     title: 'On a phone, your five daily screens are one tap away',
