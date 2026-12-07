@@ -434,6 +434,11 @@ BUILD    DATE        FEATURE THEME
 0.188.0  2026-12-07  A test account that checks scheduled messages arrive
 0.186.0  2026-12-07  A short update morning and evening, with one fact about how markets work
 0.185.0  2026-12-07  A morning guide for your own holdings, and tonight's events for your names
+0.161.4  2026-12-07  The weekly message report is off until switched on
+0.161.3  2026-12-07  Your portfolio total comes first
+0.161.2  2026-12-07  Emerging winners loads without a page error
+0.161.1  2026-12-07  The track record says how old it is
+0.161.0  2026-12-07  Your portfolio as a whole
 0.160.9  2026-12-07  Readable chart labels and a taller switch on phones
 0.160.8  2026-12-07  Settings and trade log read as cards on a phone
 0.160.6  2026-12-07  Lyra opens in light, with dark one tap away
@@ -656,7 +661,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(225 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(230 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

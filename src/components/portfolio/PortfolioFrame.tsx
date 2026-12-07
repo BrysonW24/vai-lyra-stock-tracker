@@ -1,0 +1,87 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { formatCurrency, formatPercent } from '@/lib/format';
+import { compareWithIndex, spread, type IndexSeries, type Share } from '@/lib/portfolio-frame';
+import type { PortfolioHolding } from '@/types/scanner';
+
+interface Market {
+  audPerUsd: number | null;
+  rateSession: string | null;
+  indices: { USD: IndexSeries | null; AUD: IndexSeries | null };
+}
+
+const TOP = 5;
+const share = (value: number) => `${value.toFixed(0)}%`;
+
+function Shares({ title, rows }: { title: string; rows: Share[] }) {
+  return (
+    <div>
+      <p className="text-[10px] uppercase tracking-[0.12em] text-ink-3">{title}</p>
+      <ul className="mt-1 space-y-0.5 font-mono text-xs text-ink-2">
+        {rows.slice(0, TOP).map((row) => (
+          <li className="flex justify-between gap-3" key={row.name}>
+            <span className="truncate">{row.name}</span>
+            <span className="text-ink">{share(row.percent)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** The book as a whole: spread by name, theme and currency, and the same money in an index. */
+export function PortfolioFrame({ holdings }: { holdings: PortfolioHolding[] }) {
+  const [market, setMarket] = useState<Market | 'unreadable' | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    fetch('/api/portfolio/frame')
+      .then(async (res) => (await res.json()) as Market)
+      .then((body) => live && setMarket(body?.indices ? body : 'unreadable'))
+      .catch(() => live && setMarket('unreadable'));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  if (market === null) return null;
+  const known = market === 'unreadable' ? null : market;
+  const { totalAud, byName, byTheme, byCurrency, leftOut } = spread(holdings, known?.audPerUsd ?? null);
+  const compared = known ? compareWithIndex(holdings, known.indices) : [];
+
+  return (
+    <section className="terminal-panel rounded-panel p-3" aria-label="Your portfolio as a whole">
+      <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Your portfolio as a whole</h2>
+      {!known?.audPerUsd && <p className="mt-2 text-xs text-accent">The Australian dollar rate could not be read, so US dollar holdings are left out.</p>}
+      {totalAud > 0 && (
+        <>
+          <p className="mt-2 font-mono text-xs text-ink-2">
+            About {formatCurrency(totalAud, 'AUD')}
+            {known?.audPerUsd && byCurrency.some((c) => c.name === 'USD') ? ` at ${known.audPerUsd} AUD per USD (${known.rateSession})` : ''}
+          </p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <Shares title="By name" rows={byName} />
+            <Shares title="By theme" rows={byTheme} />
+            <Shares title="By currency" rows={byCurrency} />
+          </div>
+          <p className="mt-2 text-[11px] text-ink-3">A company can sit in more than one theme.</p>
+        </>
+      )}
+      {leftOut.length > 0 && <p className="mt-1 text-[11px] text-ink-3">Not counted: {leftOut.join(', ')}</p>}
+      {compared.map((row) => (
+        <p className="mt-2 text-xs leading-5 text-ink-2" key={row.currency}>
+          Your {row.currency} holdings: {formatPercent(row.yoursPct)} since you bought. The same money in the {row.index} on the same dates:{' '}
+          {formatPercent(row.indexPct)}.
+          {row.skipped > 0 ? <span className="text-ink-3"> {row.skipped} without a price or a usable purchase date left out.</span> : null}
+        </p>
+      ))}
+      {compared.length > 0 && (
+        <p className="mt-1 text-[11px] leading-4 text-ink-3">
+          US dollar holdings are set against the S&amp;P 500 and Australian dollar holdings against the ASX 200. Both are price only, with no
+          dividends, so this is not a like-for-like return.
+        </p>
+      )}
+    </section>
+  );
+}

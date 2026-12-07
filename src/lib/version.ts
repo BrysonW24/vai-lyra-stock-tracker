@@ -62,6 +62,48 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.161.4',
+    date: '2026-12-07',
+    title: 'The weekly message report is off until switched on',
+    highlights: [
+      'The Friday report to the circle owners now sends only when it has been switched on.',
+    ],
+  },
+  {
+    version: '0.161.3',
+    date: '2026-12-07',
+    title: 'Your portfolio total comes first',
+    highlights: [
+      'The portfolio page now opens on what your holdings are worth, with the change since you bought them directly under it.',
+    ],
+  },
+  {
+    version: '0.161.2',
+    date: '2026-12-07',
+    title: 'Emerging winners loads without a page error',
+    highlights: [
+      'Fixed: the Emerging Winners page raised an error as it loaded, because the run time was written differently by the server and your browser. It now shows Sydney time.',
+    ],
+  },
+  {
+    version: '0.161.1',
+    date: '2026-12-07',
+    title: 'The track record says how old it is',
+    highlights: [
+      'Each set of measured figures now shows the date of its newest signal and how many days ago that was.',
+      'The past-setups line in a signal\'s panel carries the same date.',
+    ],
+  },
+  {
+    version: '0.161.0',
+    date: '2026-12-07',
+    title: 'Your portfolio as a whole',
+    highlights: [
+      'The portfolio page shows how your book is spread by name, theme and currency, in Australian dollars.',
+      'It also sets the same money, on the same dates, against the S&P 500 or ASX 200. Price only, so not a like-for-like return.',
+    ],
+  },
+  {
     version: '0.160.9',
     date: '2026-12-07',
     title: 'Readable chart labels and a taller switch on phones',
