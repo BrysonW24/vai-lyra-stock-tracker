@@ -4,7 +4,7 @@
     "HARNESS.md"
   ],
   "stats": {
-    "sections": 38,
+    "sections": 39,
     "chains": 16,
     "gates": 10,
     "layers": 5
@@ -178,7 +178,7 @@
       ]
     },
     {
-      "section": "Free updates (the app serves the session facts, an open model writes, the app checks and stores the read, the Updates page shows it - no database, no paid key)",
+      "section": "Free updates (the app serves the session facts, an open model writes the read and the evening briefing, the app checks and stores both, the Updates page shows them - no database, no paid key)",
       "paths": [
         "src/lib/updates/",
         "src/app/updates/",
@@ -189,8 +189,26 @@
         "workers/stock_scanner/free_daily_read.py",
         "workers/stock_scanner/free_read.py",
         "workers/stock_scanner/open_model.py",
+        "workers/stock_scanner/free_evening_briefing.py",
+        "workers/stock_scanner/page_text.py",
         ".github/workflows/free-daily-read.yml",
+        ".github/workflows/free-briefing.yml",
         ".github/actions/local-model/"
+      ],
+      "chains": [
+        "ai-quality",
+        "notification-health"
+      ]
+    },
+    {
+      "section": "Messaging preferences and harness (one profile, ranking by code, schedules, fun facts, pilot requests, the messaging exam and ledger)",
+      "paths": [
+        "src/lib/preferences/",
+        "src/lib/messaging/",
+        "contracts/preferences/",
+        "contracts/telegram/",
+        "src/app/api/preferences/",
+        "src/components/preferences/"
       ],
       "chains": [
         "ai-quality",
@@ -313,6 +331,7 @@
         "src/lib/onboarding-beat.ts",
         "src/lib/onboarding-progress.ts",
         "src/lib/onboarding-summary.ts",
+        "src/lib/saved-profile.ts",
         "src/lib/sync-onboarding.ts",
         "src/lib/setup-status.ts",
         "src/lib/install-platform.ts",
@@ -321,6 +340,7 @@
         "src/lib/local-dashboard.ts",
         "src/lib/local-watchlist.ts",
         "src/lib/local-portfolio.ts",
+        "src/lib/holding-plans.ts",
         "src/lib/local-trades.ts",
         "src/lib/demo-carryover.ts",
         "src/lib/activation/"
@@ -384,6 +404,7 @@
         "src/lib/fx.ts",
         "src/lib/retired-symbols.ts",
         "src/lib/portfolio-totals.ts",
+        "src/lib/portfolio-import/",
         "src/lib/ipos-demo-rows.ts",
         "src/lib/use-solo-quotes.ts"
       ],
@@ -656,6 +677,7 @@
       "paths": [
         "src/components/",
         "src/lib/brand.ts",
+        "src/lib/chunk-reload.ts",
         "src/lib/calculators.ts",
         "src/lib/chart-pack.ts",
         "src/lib/command-layout.ts",
@@ -675,7 +697,8 @@
         "src/lib/usage.ts",
         "src/lib/usage-store.ts",
         "src/lib/native/",
-        "public/"
+        "public/",
+        "src/lib/launcher-events.ts"
       ],
       "chains": [
         "ux-surface"

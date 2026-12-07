@@ -88,6 +88,36 @@ def fetch_facts(base_url: str, *, get: Any = requests.get, sleep: Any = time.sle
         )
 
 
+@dataclass(frozen=True)
+class RecentBriefings:
+    """What the app already holds for the evening briefing: whether tonight's is published, the
+    source URLs recent briefings cited (the guard's repeat check) and their headlines."""
+
+    published: bool
+    covered: tuple[str, ...]
+    headlines: tuple[str, ...]
+    latest: str | None  # the newest briefing's date, YYYY-MM-DD
+
+
+def fetch_briefing_recent(base_url: str, day: str, *, get: Any = requests.get) -> RecentBriefings:
+    """`GET /api/updates/briefing?date=<day>` - never raises on an empty store, only on a refusal."""
+    url = f"{base_url.rstrip('/')}/api/updates/briefing"
+    try:
+        response = get(url, params={"date": day}, timeout=TIMEOUT_SECONDS)
+    except requests.RequestException as exc:
+        raise AppError("connection") from exc
+    try:
+        payload = response.json()
+    except ValueError as exc:
+        raise AppError("unparsable", response.status_code) from exc
+    if response.status_code != 200 or not payload.get("ok"):
+        raise AppError(str(payload.get("reason") or f"status_{response.status_code}"), response.status_code)
+    covered = tuple(str(item) for item in (payload.get("covered") or []) if isinstance(item, str))
+    headlines = tuple(str(item) for item in (payload.get("headlines") or []) if isinstance(item, str))
+    latest = payload.get("latest")
+    return RecentBriefings(published=bool(payload.get("published")), covered=covered, headlines=headlines, latest=str(latest) if isinstance(latest, str) and latest else None)
+
+
 def publish(base_url: str, secret: str, read: dict[str, Any], *, post: Any = requests.post, now: Any = time.time) -> dict[str, Any]:
     """Send one read. Returns the app's answer; raises AppError when it refused or did not answer."""
     body = json.dumps(read, ensure_ascii=False, separators=(",", ":"))

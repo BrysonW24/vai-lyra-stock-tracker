@@ -52,6 +52,7 @@ from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.open_model import PROVIDERS
 from workers.stock_scanner.read_meaning import ReadMeaning, names_for, status_word
 from workers.stock_scanner.supabase_repo import _NO_ECHO, SupabaseRepository
+from workers.stock_scanner.message_ledger import count_send
 from workers.stock_scanner.telegram import send_telegram_message
 
 LOGGER = get_logger("stock_scanner.daily_read")
@@ -1372,6 +1373,7 @@ def run(now: datetime | None = None) -> int:
         reply_markup=vote_keyboard(generation.id) if recorded and buttons_live(bot_token, settings.telegram_bot_token) else None,
     )
     delivered = delivery.sent_status == "sent"
+    count_send("daily_read", "telegram", delivery.sent_status)
     _record(
         client,
         run_id,

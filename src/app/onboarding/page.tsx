@@ -11,6 +11,7 @@ import {
   calculateSetupCompleteness,
   effectiveStepsFor,
 } from '@/lib/onboarding';
+import { loadSavedProfile } from '@/lib/saved-profile';
 import { syncOperatorProfile } from '@/lib/sync-onboarding';
 import { saveLocalHoldings, loadLocalHoldings } from '@/lib/local-portfolio';
 import { saveLocalWatchlist, loadLocalWatchlist } from '@/lib/local-watchlist';
@@ -24,6 +25,8 @@ import { OnboardingShell } from '@/components/onboarding/OnboardingShell';
 import { WelcomeHero } from '@/components/onboarding/WelcomeHero';
 import { OperatorProfileForm } from '@/components/onboarding/OperatorProfileForm';
 import { MarketUniverseSelector } from '@/components/onboarding/MarketUniverseSelector';
+import { InterestChecklist } from '@/components/preferences/InterestChecklist';
+import { saveDeviceProfile } from '@/lib/preferences/device';
 import { WatchlistBuilder } from '@/components/onboarding/WatchlistBuilder';
 import { PortfolioBuilderTable } from '@/components/onboarding/PortfolioBuilderTable';
 import { CapitalContextForm } from '@/components/onboarding/CapitalContextForm';
@@ -111,11 +114,20 @@ export default function OnboardingPage() {
     const beatStep = beat ? BEAT_STEPS[beat as Beat] : undefined;
     if (beatStep !== undefined) {
       const resumed = loadOnboardingProgress();
-      setState(resumed?.state ?? createInitialOnboardingState('full_setup'));
-      setCurrentStep(beatStep);
-      setPhase('questionnaire');
-      setSingleBeat(beat as Beat);
-      setHydrated(true);
+      const base = resumed?.state ?? createInitialOnboardingState('full_setup');
+      const show = (loaded: OnboardingState) => {
+        setState(loaded);
+        setCurrentStep(beatStep);
+        setPhase('questionnaire');
+        setSingleBeat(beat as Beat);
+        setHydrated(true);
+      };
+      // The profile question opens on the saved answers, so Next cannot replace them unseen.
+      if (beat === 'profile') {
+        void loadSavedProfile().then((saved) => show(saved ? { ...base, profile: saved } : base));
+      } else {
+        show(base);
+      }
       return;
     }
 
@@ -465,6 +477,19 @@ export default function OnboardingPage() {
         if (localMode && !alertPrefsSaved) realFailures.push('your alert preferences on this device');
       }
 
+      // Company sizes, last and never blocking: optional, kept on this device, and with the account
+      // once there is somewhere to put them.
+      if (state.capTiers) {
+        saveDeviceProfile({ capTiers: state.capTiers });
+        if (isSupabaseConfigured() && !demoTour) {
+          await fetch('/api/preferences', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ capTiers: state.capTiers }),
+          }).catch((error) => console.warn('[onboarding] company sizes did not save to the account:', error));
+        }
+      }
+
       // Any real save failure: do NOT advance to the success beat and do NOT clear the resumable
       // checkpoint. Surface an inline retry message so the user can press Finish again - their
       // entered data is still in state and still checkpointed.
@@ -490,6 +515,7 @@ export default function OnboardingPage() {
         ]).size,
         experienceLevel: state.profile?.experienceLevel,
         riskComfort: state.profile?.riskComfort,
+        profile: state.profile,
         capital: state.capital,
       });
       if (localMode && !summarySaved) {
@@ -561,16 +587,20 @@ export default function OnboardingPage() {
             profile={state.profile!}
             onChange={(profile) => setState({ ...state, profile })}
             onNext={handleNext}
+            nextLabel={singleBeat ? 'Save answers' : undefined}
           />
         );
 
       case 3: // Market Universe
         return (
-          <MarketUniverseSelector
-            selection={state.marketUniverse!}
-            onChange={(selection) => setState({ ...state, marketUniverse: selection })}
-            onNext={handleNext}
-          />
+          <>
+            <InterestChecklist value={state.capTiers ?? []} onChange={(capTiers) => setState({ ...state, capTiers })} />
+            <MarketUniverseSelector
+              selection={state.marketUniverse!}
+              onChange={(selection) => setState({ ...state, marketUniverse: selection })}
+              onNext={handleNext}
+            />
+          </>
         );
 
       case 10: // Trading Strategy
