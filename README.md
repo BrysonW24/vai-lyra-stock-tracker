@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.168.15  2026-12-07  Your download and account deletion use confirmed details only
 0.168.14  2026-12-07  Setup sector tiles add up to the names scanned
 0.168.13  2026-12-07  An empty wire no longer says Live
 0.168.12  2026-12-07  The empty wire in Solo says what is true
@@ -450,7 +451,6 @@ BUILD    DATE        FEATURE THEME
 0.168.2  2026-12-07  The Models page is readable in the light theme
 0.168.1  2026-12-07  No instructions to trade outside your own account
 0.168.0  2026-12-07  Action cards state facts
-0.167.11  2026-12-07  Your download and account deletion use confirmed details only
 0.167.10  2026-12-07  What Lyra knows now lists everything kept
 0.167.9  2026-12-07  The privacy page describes the linked record
 0.167.8  2026-12-07  A made-up count written in words is dropped too

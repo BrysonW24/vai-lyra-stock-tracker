@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.168.15',
+    date: '2026-12-07',
+    title: 'Your download and account deletion use confirmed details only',
+    highlights: [
+      'Account download and delete match other records by confirmed details only',
+      'What is held under a Telegram chat is not part of either: /leave and STOP in that chat remove the circle record and end the briefings',
+    ],
+  },
+  {
     version: '0.168.14',
     date: '2026-12-07',
     title: 'Setup sector tiles add up to the names scanned',
@@ -135,15 +144,6 @@ export const RELEASES: Release[] = [
       'The home screen\'s cards, holding labels and chips now say what Lyra measured: risk state, move, score and the line crossed, with no instruction to trim, exit or take profit.',
       'The direct wording shows only on the operator\'s own signed-in account, and never in Solo.',
       'The words risk-free are gone.',
-    ],
-  },
-  {
-    version: '0.167.11',
-    date: '2026-12-07',
-    title: 'Your download and account deletion use confirmed details only',
-    highlights: [
-      'Account download and delete match other records by confirmed details only',
-      'What is held under a Telegram chat is not part of either: /leave and STOP in that chat remove the circle record and end the briefings',
     ],
   },
   {

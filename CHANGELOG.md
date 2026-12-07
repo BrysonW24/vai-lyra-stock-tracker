@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.168.15] - 2026-12-07
+
+Your download and account deletion use confirmed details only.
+
+### Changed
+
+- Account download and delete match other records by confirmed details only
+- What is held under a Telegram chat is not part of either: /leave and STOP in that chat remove the circle record and end the briefings
+
 ## [0.168.14] - 2026-12-07
 
 Setup sector tiles add up to the names scanned.
@@ -21,6 +30,14 @@ An empty wire no longer says Live.
 ### Changed
 
 - The Live Wire shows its Live badge only when it holds a live row. When it is empty it says nothing has been recorded yet, or that it could not be read if a read failed.
+
+## [0.168.12] - 2026-12-07
+
+The empty wire in Solo says what is true.
+
+### Changed
+
+- In Solo the Live Wire is no longer badged as a sample or promises rows that never arrive.
 
 ## [0.168.11] - 2026-12-07
 
@@ -122,15 +139,6 @@ Action cards state facts.
 - The home screen's cards, holding labels and chips now say what Lyra measured: risk state, move, score and the line crossed, with no instruction to trim, exit or take profit.
 - The direct wording shows only on the operator's own signed-in account, and never in Solo.
 - The words risk-free are gone.
-
-## [0.167.11] - 2026-12-07
-
-Your download and account deletion use confirmed details only.
-
-### Changed
-
-- Account download and delete match other records by confirmed details only
-- What is held under a Telegram chat is not part of either: /leave and STOP in that chat remove the circle record and end the briefings
 
 ## [0.167.10] - 2026-12-07
 
@@ -3468,9 +3476,11 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.14...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.15...HEAD
+[0.168.15]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.14...v0.168.15
 [0.168.14]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.13...v0.168.14
 [0.168.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.12...v0.168.13
+[0.168.12]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.11...v0.168.12
 [0.168.11]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.10...v0.168.11
 [0.168.10]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.9...v0.168.10
 [0.168.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.8...v0.168.9
@@ -3482,8 +3492,7 @@ technology stocks. Runs on built-in demo data with zero setup.
 [0.168.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.2...v0.168.3
 [0.168.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.1...v0.168.2
 [0.168.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.0...v0.168.1
-[0.168.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.11...v0.168.0
-[0.167.11]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.10...v0.167.11
+[0.168.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.10...v0.168.0
 [0.167.10]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.9...v0.167.10
 [0.167.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.8...v0.167.9
 [0.167.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.7...v0.167.8
