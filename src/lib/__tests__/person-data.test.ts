@@ -1,0 +1,121 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { erasePerson, exportPerson, PERSON_TABLES } from '@/lib/person-data';
+import { PAIRING_CHANNEL_LABEL } from '@/lib/notifications/telegram-pairing';
+
+/** Every table a migration gives a user id, or a link to a person. */
+function tablesNamingAPerson(): string[] {
+  const found = new Set<string>();
+  const names = /(^|\n)\s*(add column (if not exists )?)?user_id\b|references\s+(public\.profiles|auth\.users)/i;
+  for (const file of readdirSync('supabase/migrations').filter((name) => name.endsWith('.sql'))) {
+    const sql = readFileSync(`supabase/migrations/${file}`, 'utf8').replace(/--[^\n]*/g, '');
+    for (const [, table, body] of sql.matchAll(/create table (?:if not exists )?(?:public\.)?(\w+)\s*\(([\s\S]*?)\n\s*\);/gi)) {
+      if (names.test(body!)) found.add(table!);
+    }
+    for (const [, table, column] of sql.matchAll(/alter table (?:if exists )?(?:public\.)?(\w+)\s+(add column [^;]*);/gi)) {
+      if (names.test(column!)) found.add(table!);
+    }
+  }
+  return [...found].sort();
+}
+
+describe('the list of what is held about a person', () => {
+  it('has every table a migration links to a person', () => {
+    const listed = new Set(PERSON_TABLES.map((entry) => entry.table));
+    const missing = tablesNamingAPerson().filter((table) => !listed.has(table));
+    expect(missing, 'add these to PERSON_TABLES in src/lib/person-data.ts').toEqual([]);
+    expect(tablesNamingAPerson().length).toBeGreaterThan(40);
+  });
+});
+
+type Rows = Record<string, Array<Record<string, unknown>>>;
+
+/** A database that records what it was asked to delete, with some tables not applied. */
+function fakeAdmin(rows: Rows, log: string[], fail?: string) {
+  const missing = new Set(['holding_plans', 'trade_reasons', 'person_facts']);
+  const from = (table: string) => {
+    const filters: Array<(row: Record<string, unknown>) => boolean> = [];
+    let deleting = false;
+    const result = () => {
+      if (missing.has(table)) return { data: null, error: { code: 'PGRST205', message: 'no such table' } };
+      if (table === fail && deleting) return { data: null, error: { code: '23503', message: 'blocked' } };
+      const data = (rows[table] ?? []).filter((row) => filters.every((keep) => keep(row)));
+      if (deleting) log.push(`delete ${table}`);
+      return { data, error: null };
+    };
+    const query: Record<string, unknown> = {
+      select: () => query,
+      delete: () => ((deleting = true), query),
+      eq: (column: string, value: unknown) => (filters.push((row) => row[column] === value), query),
+      in: (column: string, values: unknown[]) => (filters.push((row) => values.includes(row[column])), query),
+      not: (column: string) => (filters.push((row) => row[column] != null), query),
+      order: () => query,
+      limit: () => query,
+      range: () => query,
+      then: (resolve: (value: unknown) => unknown) => Promise.resolve(result()).then(resolve),
+    };
+    return query;
+  };
+  const auth = { admin: { deleteUser: async () => (log.push('delete account'), { error: null }) } };
+  return { from, auth } as unknown as SupabaseClient;
+}
+
+const rows: Rows = {
+  notification_channels: [
+    { user_id: 'me', channel_type: 'telegram', channel_label: PAIRING_CHANNEL_LABEL, destination: '111', verified_at: 'x' },
+    { user_id: 'me', channel_type: 'telegram', channel_label: null, destination: '999', verified_at: 'x' },
+    { user_id: 'me', channel_type: 'slack', destination: 'https://hooks.slack.com/services/T/B/secret' },
+  ],
+  briefing_subscribers: [
+    { id: 's1', user_id: null, email: 'me@example.com', token: 'abc' },
+    { id: 's2', user_id: null, email: 'someone@example.com', token: 'def' },
+  ],
+  notification_deliveries: [{ id: 'd1', user_id: 'me' }],
+};
+
+function fakeRedis(commands: string[][]) {
+  return async (command: (string | number)[]) => {
+    commands.push(command.map(String));
+    if (command[0] === 'LRANGE' && command[1] === 'lyra:circle:feedback') {
+      return [JSON.stringify({ chatId: '111', text: 'mine' }), JSON.stringify({ chatId: '222', text: 'theirs' })];
+    }
+    return command[0] === 'GET' ? null : [];
+  };
+}
+
+const me = { userId: 'me', email: 'me@example.com' };
+
+describe('erasing an account', () => {
+  it('clears what the database would keep, only the linked chat, then the account last', async () => {
+    const log: string[] = [];
+    const commands: string[][] = [];
+    await erasePerson(fakeAdmin(rows, log), me, { redis: fakeRedis(commands), sharedStore: true });
+    for (const table of ['api_usage_logs', 'community_ideas', 'notification_engagements', 'briefing_subscribers', 'content_feedback']) {
+      expect(log).toContain(`delete ${table}`);
+    }
+    expect(log.at(-1)).toBe('delete account');
+    const sent = JSON.stringify(commands);
+    expect(sent).toContain('lyra:circle:member:111');
+    expect(sent).toContain('lyra:msg:once:traded:d1');
+    expect(commands.filter((c) => c[0] === 'LREM').map((c) => c[3])).toEqual([JSON.stringify({ chatId: '111', text: 'mine' })]);
+    expect(sent).not.toContain('999');
+  });
+
+  it('keeps the account when a step fails, so asking again can finish', async () => {
+    const log: string[] = [];
+    await expect(erasePerson(fakeAdmin(rows, log, 'community_ideas'), me, { redis: fakeRedis([]), sharedStore: true })).rejects.toThrow('community_ideas');
+    expect(log).not.toContain('delete account');
+  });
+});
+
+describe('exporting an account', () => {
+  it('gives their records with secrets blanked and skips tables that do not exist', async () => {
+    const result = await exportPerson(fakeAdmin(rows, []), me, { redis: fakeRedis([]), sharedStore: true });
+    expect(result.tables.briefing_subscribers).toEqual([{ id: 's1', user_id: null, email: 'me@example.com', token: '(kept secret)' }]);
+    expect(JSON.stringify(result.tables)).not.toContain('hooks.slack.com');
+    expect(result.tables).not.toHaveProperty('holding_plans');
+    expect(result.incomplete).toEqual([]);
+    expect(result.circle).toEqual([expect.objectContaining({ chatId: '111', feedback: [{ chatId: '111', text: 'mine' }] })]);
+  });
+});

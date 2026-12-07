@@ -14,11 +14,11 @@ only: Tailwind names (preferred) or CSS variables (plain-CSS contexts like the g
 classes). **Ad-hoc hex in a component is a defect.** Missing value? Add it to all three files in
 one change with a version bump and a changelog line below.
 
-## Theming (v1.1.0) - Lyra is dark by nature, light is opt-in
+## Theming - light by default, dark by choice
 
-Dark is the `:root` default. A light theme is applied **app-wide** by setting
-`data-theme="light"` on `<html>` (Settings > Appearance; persisted in `localStorage`; a no-FOUC
-script in `layout.tsx` sets it before paint). Every palette token carries two forms in
+The server renders `data-theme="light"` on `<html>`. Someone who chose dark (Settings > Appearance;
+persisted in `localStorage`) has it removed before paint by the script in `layout.tsx`; the dark
+values are the `:root` block. Every palette token carries two forms in
 `lyra-tokens.css`: the hex (`--lyra-x`, for direct `var()` consumers) and the `"R G B"` channel
 triplet (`--lyra-x-rgb`), so Tailwind's `rgb(var(--lyra-x-rgb) / <alpha-value>)` colours keep
 opacity modifiers (`bg-panel/60`) working **and** re-theme. The light column below is the light

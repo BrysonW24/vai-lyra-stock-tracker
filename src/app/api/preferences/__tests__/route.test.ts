@@ -47,4 +47,15 @@ describe('/api/preferences', () => {
     db.user = null;
     expect((await put({ capTiers: [] })).status).toBe(401);
   });
+
+  it('saves a schedule without touching the sizes, and says whether a row exists', async () => {
+    db.read = { data: { profile: { capTiers: ['mega'] } } };
+    const schedule = { morning: '07:30', evening: null, days: [1, 3], timezone: 'Australia/Perth', quietStart: '22:00', quietEnd: '07:00' };
+    expect((await put({ schedule })).ok).toBe(true);
+    expect(db.written[0].profile).toMatchObject({ capTiers: ['mega'], schedule });
+    expect(await (await GET()).json()).toMatchObject({ stored: true });
+    db.read = {};
+    expect(await (await GET()).json()).toMatchObject({ stored: false });
+    expect((await put({})).status).toBe(400);
+  });
 });

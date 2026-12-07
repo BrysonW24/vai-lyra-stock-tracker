@@ -1,0 +1,12 @@
+{
+  "version": "2026-12-07",
+  "description": "Which step of the recommendation ladder a reader is on (lyra-ai/2026-12-07-recommendation-mode.md). 0 facts, 1 context, 2 'take a look' cues. There is no level 3 here: calls are not built. A Python twin, when the workers need one, reads this same table.",
+  "table": [
+    { "why": "nothing chosen", "subjects": 0, "names": 0, "cues": true, "level": 0, "ask": "Which themes or names do you want to follow?" },
+    { "why": "themes only", "subjects": 1, "names": 0, "cues": true, "level": 1, "ask": "Which names do you hold or watch?" },
+    { "why": "themes only, cues off", "subjects": 1, "names": 0, "cues": false, "level": 1, "ask": null },
+    { "why": "a name, cues off", "subjects": 0, "names": 1, "cues": false, "level": 1, "ask": null },
+    { "why": "a name, cues on", "subjects": 0, "names": 1, "cues": true, "level": 2, "ask": null },
+    { "why": "everything, still no calls", "subjects": 3, "names": 40, "cues": true, "level": 2, "ask": null }
+  ]
+}

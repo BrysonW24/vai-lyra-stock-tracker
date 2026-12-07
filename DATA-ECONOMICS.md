@@ -59,6 +59,7 @@ One row per external dependency. "Headroom" is how far current usage sits from t
 | **Finnhub** | events, fundamentals, intelligence workers | **0 calls/mo - key unset in Actions env** (measured from run logs) | 30 calls/sec (verified; see COSTS.md) | infinite while unset; ~100-300 calls/night when enabled - trivially inside the gate | n/a at our scale |
 | **USASpending API** | gov-awards Vercel cron | 30 calls/mo | public API, no key | effectively unlimited | n/a |
 | **RBA website** | rate-decision alert | ~44 fetches/mo, seasonal | none (public pages) | fetch from GHA runner works; Vercel datacenter IPs are blocked (known gotcha) | fetch fails -> degraded no-number alert path |
+| **SEC EDGAR** | `/fundamentals` (web server) | on demand: at most 63 company files and 1 ticker list a day, 0 with no views (design bound, not measured) | free, no key; 10 requests/sec | vast; each file is a few MB and only the kept figures (~20 KB in all) reach the cache | n/a |
 | **Telegram Bot API** | alert delivery | 162 deliveries lifetime (measured, all channels combined) | free; ~1 msg/sec per chat | vast | n/a at our scale |
 | **Slack** (incoming webhook) | alert delivery | trivial | free; ~1 msg/sec per webhook | vast | n/a |
 | **Web Push (VAPID)** | alert delivery | 2 subscriptions (measured) | free by W3C design | n/a | n/a |
@@ -148,7 +149,7 @@ adversarially verified by an independent agent hunting for longer readers). Resu
 | `stock_candles` | **Yearly portfolio review baseline** (`first_close_at_or_after`, `review_job.py` - Jan 1 close read up to 5 grace days into the next year ~371d). Indicators/charts NEVER read this table (scanner fetches yfinance live; frontend synthesizes candles) | **380 days** | 0 rows (oldest bar is ~295d; first prunable ~Oct 2026) | **~66 MB** (~181k bars at 467 bars/day) |
 | `stock_alerts` | 30-day price-move threshold dedupe (`recently_alerted` cooldown 24*30h) - prune younger and sent alerts re-fire | **31 days** | ~400 rows (~0.9 MB) | ~7 MB |
 | `stock_signals` | `outcome_job` LOOKBACK_DAYS=90. Caveat: any prune must keep each symbol's newest row (lifecycle continuity) | **120 days** (90 + margin) | 0 rows | ~20 MB |
-| `stock_indicators` | **Nothing. Zero readers anywhere - write-only archive** | 30 days (debug grace) | ~400 rows (~0.2 MB) | ~1 MB |
+| `stock_indicators` | The reader context card (`src/lib/ai/context-card.ts`, used by chat): newest close per holding, 5 days old at most | 30 days | ~400 rows (~0.2 MB) | ~1 MB |
 | `stock_signal_scores` | Nightly `component_efficacy` rebuild reads FULL history by design (caps exist only to be raised) | **keep** | - | grows ~27 MB/yr |
 | `signal_outcomes` | Public track record = ALL-TIME aggregate from raw rows; no persisted stand-in exists | **keep** | - | grows ~30 MB/yr |
 | `notification_events` / `deliveries` / `engagements` | Verifier REFUTED a finite horizon: findings/graph project events age-unbounded; portfolio/watchlist dedupe keys are holding-lifetime; held deliveries must live until released; engagements are the behavioral ledger | **keep** (tiny - 0.4 MB) | - | ~2-4 MB/yr |
@@ -177,13 +178,13 @@ surfaces) so weight is always read next to worth. Manifest drift (ghost table/co
 The manifest lives in [`scripts/check-data-economics.mjs`](./scripts/check-data-economics.mjs)
 and mirrors this section - change horizons HERE first, then the manifest.
 
-**Pruning is not shipped yet - deliberately.** The gate only measures. Actual deletion jobs ship
-per-table once these horizons are founder-ratified, and must honour three audited hazards:
-never delete a symbol's newest `stock_signals` row; never delete `held` deliveries or their
-events; and never tighten candles below ~372d - the yearly-review baseline query silently
-returns a later bar instead of erroring (wrong number, no alarm). Sunk mass today is ~1 MB
-across ~800 rows: there is nothing worth deleting yet. The gate exists so we act on measurement,
-not memory, when there is.
+**Pruning.** [`scripts/prune-old-rows.sql`](./scripts/prune-old-rows.sql) runs nightly after a
+successful outcome job. It is off until the repository variable `PRUNE_OLD_ROWS` is set (`dry-run`
+prints counts, `on` deletes), because deleting cannot be undone. It refuses to delete anything while
+a setup past the cut-off has no measured outcome. It honours the audited hazards: each symbol's
+newest `stock_signals` row stays, notification
+tables are never touched, and candles are kept 380 days (below ~372 the yearly-review query
+silently returns a later bar).
 
 ## 7. Method - where each number came from
 
@@ -271,7 +272,9 @@ sections 3, 4 and 6, which predate it.
   `stock_signal_scores` 47 MB.
 - Past their audited horizons: `stock_alerts` older than 31 days (about 58 MB, 93% of rows),
   `stock_indicators` older than 30 days (about 23 MB), `stock_signals` older than 120 days
-  (about 28 MB). **No pruning job exists.** The commands are in
+  (about 28 MB). A pruning job now exists (section 6); it is off until
+  `PRUNE_OLD_ROWS` is set. Deleted space is reused rather than returned, so the figure stops growing
+  more than it falls. The one-off commands are in
   [`lyra-operations/2026-12-07-ci-data-intake-audit.md`](lyra-operations/2026-12-07-ci-data-intake-audit.md).
 - Actions (12 days of runs): the hourly scanner fired 567 times, median 4.0 minutes (233 s of it the
   scan itself), about 5,700 minutes a month. Free while the repository is public.

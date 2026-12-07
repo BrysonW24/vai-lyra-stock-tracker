@@ -4,6 +4,7 @@ import { getOutcomeDistribution, formatOutcomeSummary } from '@/lib/outcomes';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchAllRows } from '@/lib/supabase/paging';
 import { rateLimitShared } from '@/lib/ratelimit';
+import { dateWithAge, newestSignalDate } from '@/lib/track-record';
 import { clientIp } from '@/lib/api/ai-guard';
 
 /**
@@ -26,6 +27,7 @@ const WIN_THRESHOLD_PCT = 0.3;
 interface OutcomeRow {
   return_20d: number | null;
   return_5d: number | null;
+  signal_candle_time: string | null;
 }
 
 function median(values: number[]): number | null {
@@ -45,7 +47,7 @@ async function liveOutcomeSummary(status: string): Promise<{ summary: string; sa
     const { rows: all, complete } = await fetchAllRows<OutcomeRow>((from, to) =>
       supabase
         .from('signal_outcomes')
-        .select('return_20d, return_5d')
+        .select('return_20d, return_5d, signal_candle_time')
         .eq('signal_status', status)
         .order('id', { ascending: true })
         .range(from, to),
@@ -60,7 +62,9 @@ async function liveOutcomeSummary(status: string): Promise<{ summary: string; sa
     if (med === null) return null;
     const winRate = Math.round((returns.filter((r) => r > WIN_THRESHOLD_PCT).length / returns.length) * 100);
     const caveat = rows.length < LOW_CONFIDENCE_BELOW ? ' Small sample - low confidence.' : '';
-    const summary = `${rows.length} past signal${rows.length !== 1 ? 's' : ''} returned ${med > 0 ? '+' : ''}${med.toFixed(1)}% over 20 days (${winRate}% win rate).${caveat}`;
+    const newest = newestSignalDate(rows);
+    const age = newest ? ` Newest of them: ${dateWithAge(newest)}.` : '';
+    const summary = `${rows.length} past signal${rows.length !== 1 ? 's' : ''} returned ${med > 0 ? '+' : ''}${med.toFixed(1)}% over 20 days (${winRate}% win rate).${age}${caveat}`;
     return { summary, sampleSize: rows.length };
   } catch {
     return null;

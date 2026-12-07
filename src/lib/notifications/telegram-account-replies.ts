@@ -4,6 +4,7 @@
  * here is scoped to the paired user id.
  */
 import type { SupabaseLike } from '@/lib/subscribe-store';
+import { DEFAULT_NOTIFICATION_PREFERENCES } from './types';
 
 export type AccountQuestion = 'why' | 'level' | 'goal' | 'week' | 'when';
 
@@ -82,7 +83,8 @@ async function week(ctx: AccountContext): Promise<string> {
 
 async function when(ctx: AccountContext): Promise<string> {
   const prefs = await preferences(ctx);
-  const quiet = prefs.quiet_hours_enabled === false ? 'Quiet hours are off.' : `Quiet hours: ${String(prefs.quiet_hours_start ?? '22:00').slice(0, 5)} to ${String(prefs.quiet_hours_end ?? '07:00').slice(0, 5)}.`;
+  const { quietStart, quietEnd } = DEFAULT_NOTIFICATION_PREFERENCES;
+  const quiet = prefs.quiet_hours_enabled === false ? 'Quiet hours are off.' : `Quiet hours: ${String(prefs.quiet_start ?? quietStart).slice(0, 5)} to ${String(prefs.quiet_end ?? quietEnd).slice(0, 5)}.`;
   return `A level you set is checked hourly while the US market is scanned. Scheduled summaries follow the US close, at most two in a day. ${quiet}`;
 }
 
