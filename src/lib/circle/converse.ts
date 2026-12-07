@@ -30,7 +30,7 @@ import type { InstrumentMove, WorldSnapshot } from '@/lib/world/compute';
 import { describeHoldings, getWorldSnapshot, YAHOO_SUFFIXES } from '@/lib/world/fetch';
 import { instrumentsMentioned } from '@/lib/world/instruments';
 import { ipoCalendar, marketHeadlines, newsFactsText, type Headline, type IpoListing } from '@/lib/world/news';
-import { formatChange, formatLevel, PULSE_WORDS, worldFactsText } from '@/lib/world/text';
+import { formatChange, formatLevel, PULSE_WORDS, themeFactsText, worldFactsText } from '@/lib/world/text';
 import { parseSymbols } from './commands';
 import type { CircleMember, Turn } from './store';
 import { NOT_ADVICE, topicsLine } from './ui';
@@ -253,7 +253,7 @@ export async function converse(
   // Headlines are what outlets wrote, not figures Lyra computed - they sit apart, under their own label.
   const reported = newsFactsText(headlines, ipos);
   const theirs = holdingLines.length ? `THEIR HOLDINGS AND NAMES THEY ASKED ABOUT (daily closes, computed just now):\n${holdingLines.map((entry) => entry.line).join('\n')}` : '';
-  const computedParts = [LYRA_IDENTITY, CIRCLE_ROLE, LYRA_GUARDRAILS, CIRCLE_FORMAT, `CONTEXT (computed by code just now):\n${computed}`, memberBlock(member), theirs];
+  const computedParts = [LYRA_IDENTITY, CIRCLE_ROLE, LYRA_GUARDRAILS, CIRCLE_FORMAT, `CONTEXT (computed by code just now):\n${computed}`, memberBlock(member), theirs, snapshot ? themeFactsText(snapshot, question) : ''];
   const system = composeSystem([
     ...computedParts.slice(0, 5),
     // Fenced as untrusted data, with known injection patterns stripped (the same trust boundary the

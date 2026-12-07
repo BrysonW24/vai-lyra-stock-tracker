@@ -15,15 +15,12 @@ export interface StoredSeries {
   bars: DailyBars;
   /** The newest recorded trading day, YYYY-MM-DD in the market's own time zone. */
   latest: string;
-  /** When that day was read from the source (ISO). */
-  readAt: string;
 }
 
 interface Row {
   symbol: string;
   session_date: string;
   close: number | string;
-  read_at: string;
 }
 
 interface Market {
@@ -34,10 +31,13 @@ interface Market {
 
 const MARKETS = contract.markets as Record<string, Market>;
 /** Enough calendar days for the sixty sessions the three-month high looks at. */
-const WINDOW_DAYS = 100;
+const WINDOW_DAYS = 90;
 /** PostgREST returns at most this many rows however many are asked for. */
 const PAGE = 1000;
-const MAX_PAGES = 12;
+/** Room for ~170 instruments x ~64 sessions, with as much again to grow. */
+const MAX_PAGES = 24;
+/** Pages asked for together, so a dozen of them fit inside the timeout. */
+const PARALLEL = 6;
 const TIMEOUT_MS = 3_000;
 /** The table changes four times a day, so one server instance asks at most this often. */
 const MEMO_MS = 15 * 60_000;
@@ -59,12 +59,10 @@ export function toSeries(rows: readonly Row[]): Map<string, StoredSeries> {
   for (const [symbol, list] of bySymbol) {
     list.sort((a, b) => a.session_date.localeCompare(b.session_date));
     if (list.length < 2) continue;
-    const newest = list[list.length - 1]!;
     series.set(symbol, {
       // Midday UTC and a UTC zone: the bar's day reads back as the recorded session date.
       bars: { closes: list.map((r) => Number(r.close)), times: list.map((r) => Date.parse(`${r.session_date}T12:00:00Z`) / 1000), timezone: 'UTC', period: null },
-      latest: newest.session_date,
-      readAt: newest.read_at,
+      latest: list[list.length - 1]!.session_date,
     });
   }
   return series;
@@ -82,13 +80,19 @@ export async function readStoredSessions(
   const rows: Row[] = [];
   try {
     const signal = AbortSignal.timeout(TIMEOUT_MS);
-    for (let page = 0; page < MAX_PAGES; page++) {
-      const query = `select=symbol,session_date,close,read_at&session_date=gte.${since}&order=symbol,session_date&limit=${PAGE}&offset=${page * PAGE}`;
+    const page = async (index: number): Promise<Row[]> => {
+      const query = `select=symbol,session_date,close&session_date=gte.${since}&order=symbol,session_date&limit=${PAGE}&offset=${index * PAGE}`;
       const res = await fetchImpl(`${url}/rest/v1/world_sessions?${query}`, { headers: { apikey: key, Authorization: `Bearer ${key}` }, cache: 'no-store', signal });
-      if (!res.ok) return new Map();
-      const batch = (await res.json()) as Row[];
-      rows.push(...batch);
-      if (batch.length < PAGE) break;
+      if (!res.ok) throw new Error('world_sessions not readable');
+      return (await res.json()) as Row[];
+    };
+    // The first page alone: a missing table or a short one costs a single request.
+    const first = await page(0);
+    rows.push(...first);
+    for (let from = 1, more = first.length === PAGE; more && from < MAX_PAGES; from += PARALLEL) {
+      const batch = await Promise.all(Array.from({ length: PARALLEL }, (_, i) => page(from + i)));
+      for (const part of batch) rows.push(...part);
+      more = batch.every((part) => part.length === PAGE);
     }
   } catch {
     return new Map();

@@ -56,9 +56,9 @@ const DB_FAIL_MB = 300; // DATA-ECONOMICS.md "act now" tripwire
 // window, then adversarially verified. The binding reader is named per table - tighten a horizon
 // past its binding reader and that feature silently corrupts or degrades, it does not error.
 const MONITORED = [
-  // ~67 instruments x 260 sessions a year. The app reads the newest 100 days; older rows are history.
+  // ~172 instruments x 260 sessions a year (about 45,000 rows). The app reads the newest 100 days; older rows are history.
   // `awaitingApply`: migration 063 is applied by hand, so a missing table is not drift yet.
-  { table: 'world_sessions', ageColumn: 'session_date', horizonDays: 730, budgetMb: 15, prunedBy: 'none', awaitingApply: true, feeds: 'world board + circle reads (100d)' },
+  { table: 'world_sessions', ageColumn: 'session_date', horizonDays: 730, budgetMb: 40, prunedBy: 'none', awaitingApply: true, feeds: 'world board + circle reads (100d)' },
   // Binding reader: yearly portfolio review baseline (first_close_at_or_after Jan 1 + 5 grace
   // days ~ 371d; review_job.py). gte+asc+limit-1 returns a LATER surviving bar if pruned tighter
   // - a wrong performance %, not an error. Indicators/charts never read this table (scanner

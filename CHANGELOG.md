@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.153.1] - 2026-12-07
+
+Robotics, quantum, AI, cybersecurity and chips, worldwide.
+
+### Changed
+
+- Lyra now follows 105 more companies and funds across those themes and the AI supply chain, in the US, Europe, Asia and Australia.
+- Ask the Telegram bot about a theme or one of these companies and it answers from the last saved closing prices, with their dates.
+- These figures start once the daily closing prices are being saved.
+
 ## [0.153.0] - 2026-12-07
 
 More of Europe and Asia on the world board.
@@ -2148,7 +2158,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.1...HEAD
+[0.153.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.0...v0.153.1
 [0.153.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.8...v0.153.0
 [0.149.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.7...v0.149.8
 [0.149.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.6...v0.149.7
