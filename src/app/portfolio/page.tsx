@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { AppShell } from '@/components/AppShell';
+import { DividendsPanel } from '@/components/portfolio/DividendsPanel';
 import { PortfolioView } from '@/components/portfolio/PortfolioView';
 import { getDashboardData } from '@/lib/data';
 
@@ -17,6 +18,7 @@ export default async function PortfolioPage() {
         Add, change or import holdings
       </Link>
       <PortfolioView data={data} />
+      {data.unavailable ? null : <DividendsPanel data={data} />}
     </AppShell>
   );
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { requestTickerLookup } from '@/lib/request-quote';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, Loader2, TrendingUp, TrendingDown, Minus, AlertCircle, Zap } from 'lucide-react';
 import { searchUniverse } from '@/lib/universe';
@@ -61,7 +62,7 @@ export function PaperTickerInput({
       setQuoteLoading(true);
       setQuoteError(null);
       try {
-        const res = await fetch(`/api/ticker-lookup?symbol=${encodeURIComponent(query)}`);
+        const res = await requestTickerLookup(query);
         const data = (await res.json()) as MarketQuote;
         if (data.valid) {
           setQuote(data);

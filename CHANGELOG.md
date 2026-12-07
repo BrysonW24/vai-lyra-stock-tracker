@@ -4,6 +4,16 @@ All notable changes to Lyra are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project aims to follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.192.0] - 2026-12-07
+
+Dividends for your holdings, and splits no longer read as losses.
+
+### Changed
+
+- The portfolio page lists each holding's dividends with their ex-date and amount, and recent share splits, from Yahoo's price history. Upcoming dividend dates are not available from this source, and the page says so.
+- A holding with a purchase date, recorded in old shares before a split, is counted in new shares once the split history has been read, so the split no longer shows as a large loss or sends a loss alert.
+- When a dated record fits neither the old shares nor the new, Lyra shows no value or gain and says why. A holding with no purchase date is checked only against splits from the last year.
+
 ## [Unreleased]
 
 ## [0.180.8] - 2026-12-07

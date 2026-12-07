@@ -21,6 +21,7 @@ from workers.stock_scanner.market_data import create_provider
 from workers.stock_scanner.models import IndicatorSnapshot, SignalResult, Ticker
 from workers.stock_scanner.notification_dispatch import dispatch_notification
 from workers.stock_scanner.portfolio_engine import calculate_portfolio_overlays
+from workers.stock_scanner.splits import YahooSplits, adjust_positions_for_splits
 from workers.stock_scanner.scheduler_guard import should_run_now
 from workers.stock_scanner.signal_engine import calculate_signal
 from workers.stock_scanner.supabase_repo import SupabaseRepository
@@ -356,6 +357,9 @@ def main() -> None:
         all_watchlist_overlays: list = []
         account_errors = 0
 
+        # Only the live source has a split history to read; the other sources run records as written.
+        split_history = YahooSplits() if "yfinance" in str(getattr(provider, "source", "")) else None
+
         active_user_ids = repository.load_active_user_ids()
         if active_user_ids:
             LOGGER.info("Multi-user mode: processing %s active users", len(active_user_ids))
@@ -390,6 +394,9 @@ def main() -> None:
                     positions = repository.load_portfolio_positions(user_id=user_id)
                     items = repository.load_watchlist_items(user_id=user_id)
 
+                if split_history:
+                    prices = {symbol: snapshot.close for symbol, snapshot in latest_by_symbol.items()}
+                    positions = adjust_positions_for_splits(positions, prices, split_history, datetime.now(timezone.utc).date())
                 portfolio_overlays = with_readings(calculate_portfolio_overlays(positions, latest_by_symbol, overlay_signals), added)
                 watchlist_overlays = with_readings(calculate_watchlist_overlays(items, latest_by_symbol, overlay_signals), added)
 

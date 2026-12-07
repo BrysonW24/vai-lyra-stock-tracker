@@ -29,6 +29,16 @@ export const RELEASES: Release[] = [
     highlights: ['The trade journal and the signal panel now send a ticker inside the request, so it is not kept in server logs as part of a web address.'],
   },
   {
+    version: '0.192.0',
+    date: '2026-12-07',
+    title: 'Dividends for your holdings, and splits no longer read as losses',
+    highlights: [
+      'The portfolio page lists each holding\'s dividends with their ex-date and amount, and recent share splits, from Yahoo\'s price history. Upcoming dividend dates are not available from this source, and the page says so.',
+      'A holding with a purchase date, recorded in old shares before a split, is counted in new shares once the split history has been read, so the split no longer shows as a large loss or sends a loss alert.',
+      'When a dated record fits neither the old shares nor the new, Lyra shows no value or gain and says why. A holding with no purchase date is checked only against splits from the last year.',
+    ],
+  },
+  {
     version: '0.166.32',
     date: '2026-12-07',
     title: 'A tidier message schedule screen',
