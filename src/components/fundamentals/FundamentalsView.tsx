@@ -94,7 +94,7 @@ export function FundamentalsView({ reports, source = 'sample', updatedAt = null 
         source={source}
         updatedAt={updatedAt}
         sampleLabel="the company financials below are representative example figures for these tickers."
-        liveLabel="company financials from the nightly fundamentals sync."
+        liveLabel="company financials as last synced."
       />
       <section className="grid gap-3 xl:grid-cols-[1fr_360px]">
         {/* Main table */}
