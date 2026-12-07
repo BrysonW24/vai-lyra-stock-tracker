@@ -51,7 +51,7 @@ export async function completeTelegramPairing(
   now: Date = new Date(),
 ): Promise<{ outcome: PairingOutcome; userId?: string }> {
   if (!code.trim()) return { outcome: 'invalid' };
-  const { data, error } = await client
+  const { data, error: unread } = await client
     .from('channel_pairing_codes')
     .select('id, user_id, expires_at, used_at')
     .eq('code_hash', hashPairingCode(code))
@@ -60,7 +60,7 @@ export async function completeTelegramPairing(
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (error) return { outcome: 'error' };
+  if (unread) return { outcome: 'error' };
   const row = data as PairingRow | null;
   if (!row) return { outcome: 'invalid' };
   if (new Date(row.expires_at).getTime() < now.getTime()) return { outcome: 'expired' };
