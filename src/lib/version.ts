@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.170.3',
+    date: '2026-12-07',
+    title: 'Red, violet and the sign-in button are easier to read',
+    highlights: [
+      'In the light theme, red and violet text is a shade deeper, so it reads clearly on tinted cards and badges.',
+      'The blue end of the sign-in and subscribe button is a shade lighter, so its dark lettering can be read.',
+    ],
+  },
+  {
     version: '0.170.2',
     date: '2026-12-07',
     title: 'The linked record can be downloaded, and ends when a subscription does',

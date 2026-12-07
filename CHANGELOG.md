@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.170.3] - 2026-12-07
+
+Red, violet and the sign-in button are easier to read.
+
+### Changed
+
+- In the light theme, red and violet text is a shade deeper, so it reads clearly on tinted cards and badges.
+- The blue end of the sign-in and subscribe button is a shade lighter, so its dark lettering can be read.
+
 ## [0.170.2] - 2026-12-07
 
 The linked record can be downloaded, and ends when a subscription does.
@@ -3558,7 +3567,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.2...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.3...HEAD
+[0.170.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.2...v0.170.3
 [0.170.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.1...v0.170.2
 [0.170.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.0...v0.170.1
 [0.170.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.8...v0.170.0
