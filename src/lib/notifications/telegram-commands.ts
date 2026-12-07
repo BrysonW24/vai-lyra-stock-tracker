@@ -5,23 +5,10 @@
  * Every string here is untrusted user input: it is matched against a fixed table, and a /start
  * argument is bounded data handed to a lookup - never interpreted, never logged.
  */
+import { commandMap } from './telegram-menu';
 import type { InboundCommand } from './types';
 
-const COMMAND_MAP: Record<string, InboundCommand> = {
-  status: 'status',
-  portfolio: 'portfolio',
-  watchlist: 'watchlist',
-  today: 'today',
-  mute: 'mute',
-  unmute: 'unmute',
-  stop: 'stop',
-  unsubscribe: 'stop',
-  paper: 'paper',
-  approve: 'approve',
-  reject: 'reject',
-  killswitch: 'killswitch',
-  help: 'help',
-};
+const COMMAND_MAP = commandMap('account') as ReadonlyMap<string, InboundCommand>;
 
 /** The bare words that end a subscription - the convention every list sender honours. */
 const STOP_WORDS = new Set(['STOP', 'UNSUBSCRIBE', 'CANCEL']);
@@ -45,5 +32,5 @@ export function parseMessage(text: string): ParsedMessage {
   const name = (head.split('@')[0] ?? '').toLowerCase();
   const args = rest.join(' ').slice(0, MAX_ARGS_CHARS); // args are data only - bounded, never instructions
   if (name === 'start') return { kind: 'start', args };
-  return { kind: 'command', command: COMMAND_MAP[name] ?? 'unknown', args };
+  return { kind: 'command', command: COMMAND_MAP.get(name) ?? 'unknown', args };
 }

@@ -45,7 +45,7 @@ class DispatchResult:
 
 
 def alert_type_to_notification_type(alert_type: str) -> str:
-    if alert_type.startswith("watchlist_price_move"):
+    if alert_type.startswith(("watchlist_price_move", "reader_level_")):
         return "watchlist_price_move"
     if alert_type.startswith("portfolio_price_move"):
         return "portfolio_price_move"

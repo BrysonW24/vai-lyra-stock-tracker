@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { DEFAULT_NOTIFICATION_PREFERENCES, isVoiceId, type NotificationPreferences } from '@/lib/notifications/types';
+import { record } from '@/lib/messaging/ledger';
 import { sendTelegramMessage } from '@/lib/notifications/telegram';
 import { sendWhatsAppMessage } from '@/lib/notifications/whatsapp';
 import { isValidSlackWebhook, sendSlackMessage } from '@/lib/notifications/slack';
@@ -297,6 +298,7 @@ export async function PATCH(request: NextRequest) {
 
     const { error } = await supabase.from('user_alert_preferences').upsert(patch, { onConflict: 'user_id' });
     if (error) return NextResponse.json({ ok: false, error: error.message || 'Failed to save preferences' }, { status: 400 });
+    if (patch.mute_all === true || (typeof patch.muted_until === 'string' && Date.parse(patch.muted_until) > Date.now())) await record({ type: 'alert', channel: 'app', metric: 'paused' });
 
     return NextResponse.json({ ok: true });
   } catch (err) {
