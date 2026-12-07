@@ -238,7 +238,13 @@ export function buildSoloDeviceGrounding(context: SoloDeviceContext, data: Dashb
 }
 
 /** Compact, structured snapshot of the user's world for grounding. Numbers come from the scan. */
-export function buildGrounding(data: DashboardData, now: Date, market?: MarketContextSnapshot): string {
+export function buildGrounding(
+  data: DashboardData,
+  now: Date,
+  market?: MarketContextSnapshot,
+  /** The reader's context card gives each holding's value and weight, so this block does not. */
+  { cardOwnsBook = false }: { cardOwnsBook?: boolean } = {},
+): string {
   const sigBy = new Map(data.signals.map((s) => [s.symbol, s]));
   const lines: string[] = [];
 
@@ -266,14 +272,15 @@ export function buildGrounding(data: DashboardData, now: Date, market?: MarketCo
 
   if (data.portfolio.length > 0) {
     const book = totalsByCurrency(data.portfolio)
-      .map((t) => `book ${formatCurrency(t.value, t.currency)}, P/L ${formatCurrency(t.pnl, t.currency)}`)
+      .map((t) => `${cardOwnsBook ? '' : `book ${formatCurrency(t.value, t.currency)}, `}P/L ${formatCurrency(t.pnl, t.currency)}`)
       .join('; ');
     lines.push(`HOLDINGS (${book}):`);
     for (const h of data.portfolio.slice(0, 12)) {
       const sig = sigBy.get(h.symbol);
-      const weight = Number.isFinite(h.portfolioWeight) ? `, weight ${Math.round(h.portfolioWeight)}%` : '';
+      const weight = !cardOwnsBook && Number.isFinite(h.portfolioWeight) ? `, weight ${Math.round(h.portfolioWeight)}%` : '';
       const unscanned = h.scanned === false ? ', not scanned (price only)' : '';
-      lines.push(`- ${h.symbol}: ${formatCurrency(h.marketValue, h.currency)} (${formatSignedPercent(h.unrealisedPnlPercent)})${weight}${unscanned}${sig ? `, score ${sig.score} ${formatSignedNumber(sig.scoreDelta, 0)}, ${sig.status}` : ''}`);
+      const value = cardOwnsBook ? `P/L ${formatSignedPercent(h.unrealisedPnlPercent)}` : `${formatCurrency(h.marketValue, h.currency)} (${formatSignedPercent(h.unrealisedPnlPercent)})`;
+      lines.push(`- ${h.symbol}: ${value}${weight}${unscanned}${sig ? `, score ${sig.score} ${formatSignedNumber(sig.scoreDelta, 0)}, ${sig.status}` : ''}`);
     }
   } else {
     lines.push('HOLDINGS: none added.');
