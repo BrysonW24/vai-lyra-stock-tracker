@@ -607,6 +607,8 @@ nightly (in digest_job): market_calendar_events seeded + maintained   macro_cale
 four weekday crons:      world_sessions (each market's completed daily close)  world-sessions.yml
                            -> world board + circle reads take these first, live when the market
                               has moved on                                  src/lib/world/stored.ts
+                           then, if MARKET_EVENTS_ENABLED=1: index and chip moves -> market_events
+                              (no reader yet)                               workers/market_events
 
 Vercel cron 13:00 UTC:   /api/ingestion/gov-awards - daily federal-award pull (6h-cached,
                            live/mixed/sample provenance) -> ingestion proof surfaces
@@ -864,7 +866,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `model-bakeoff.yml` | 3f, 8 | hand-started; its scorecards are read by a person |
 | `morning-guide.yml` | 3e |  |
 | `rba-decision-alert.yml` | 6 |  |
-| `world-sessions.yml` | 6 | records each world market's completed session |
+| `world-sessions.yml` | 6 | records each world market's completed session; then market moves, when switched on |
 | `vercel:/api/ingestion/gov-awards` | 6 |  |
 | `ci.yml` | 11 |  |
 | `deploy-smoke.yml` | 11 |  |
@@ -915,6 +917,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `market_calendar_events` | 6 |  |
 | `market_context_snapshots` | 6 |  |
 | `world_sessions` | 6 | the world board and circle reads take these first |
+| `market_events` | 6 | open half-loop: written when switched on, no message job reads it yet |
 | `company_events` | 7 |  |
 | `event_risks` | 7 | written, never read |
 | `fundamental_snapshots` | 7 |  |

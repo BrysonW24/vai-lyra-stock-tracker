@@ -85,7 +85,7 @@ multiple owning chains per row are allowed; a parent path claims everything unde
 | Data API routes | `src/app/api/portfolio/` `src/app/api/trades/` `src/app/api/trading/` `src/app/api/watchlist/` `src/app/api/small-caps/` `src/app/api/ticker-lookup/` `src/app/api/ingestion/` `src/app/api/interaction/` | data-integrity |
 | Signal engine route | `src/app/api/signals/` | signal-quality |
 | Track record (measured outcomes) | `src/app/track-record/` `src/app/api/track-record/` | signal-quality |
-| World markets (the shared instrument list, the recorded sessions job and the store-first board read) | `workers/world_sessions/` `contracts/world/` `.github/workflows/world-sessions.yml` `supabase/migrations/063_world_sessions.sql` | data-integrity |
+| World markets (the shared instrument list, the recorded sessions job and the store-first board read) | `workers/world_sessions/` `contracts/world/` `.github/workflows/world-sessions.yml` `supabase/migrations/063_world_sessions.sql` `workers/market_events/` `contracts/market-events.json` `supabase/migrations/080_market_events.sql` | data-integrity |
 | Ingest workers (horizon 2) | `workers/events_worker/` `workers/fundamentals_worker/` `workers/intelligence_worker/` | data-integrity |
 | Scout worker (broad signal -> ideas board) | `workers/scout/` | scout-intel |
 | Scout feed surface (what the scout saw + its proposal cards) | `src/app/api/scout/` `src/components/community/ScoutFeed.tsx` `src/components/community/ScoutProposals.tsx` | scout-intel |
