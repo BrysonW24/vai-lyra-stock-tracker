@@ -27,7 +27,7 @@ describe('what Lyra knows, in words', () => {
 
   it('names channels but no address, and says when quiet hours are off', () => {
     const section = messageSection(
-      { quietHoursEnabled: false, quietStart: '22:00', quietEnd: '07:00', channels: ['telegram'], schedule: { morning: '07:00', evening: null, days: [5, 1] } },
+      { quietHoursEnabled: false, quietStart: '22:00', quietEnd: '07:00', channels: ['telegram'], schedule: { morning: '07:00', evening: null, days: [5, 1], morningDays: [6, 2] } },
       'account',
     );
     expect(section.facts).toEqual(
@@ -35,7 +35,8 @@ describe('what Lyra knows, in words', () => {
         { label: 'Channels', value: 'telegram' },
         { label: 'Quiet hours', value: 'off' },
         { label: 'Evening time', value: 'off' },
-        { label: 'Days', value: 'Mon, Fri' },
+        { label: 'Morning days', value: 'Tue, Sat' },
+        { label: 'Evening days', value: 'Mon, Fri' },
       ]),
     );
   });
