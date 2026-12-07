@@ -140,7 +140,7 @@ export function SignalEventsPanel({ signals }: { signals: SignalRow[] }) {
                     <span className={story.priceMovePct >= 0 ? 'text-positive' : 'text-negative'}>
                       {formatSignedPercent(story.priceMovePct)}
                     </span>{' '}
-                    price · score {formatSignedNumber(story.scoreMove, 0)} · {ageLabel(story.ageHours)} ago · {Math.ceil(story.hoursRemaining)}h left
+                    price · score {formatSignedNumber(story.scoreMove, 0)} · {ageLabel(story.ageHours)} · {Math.ceil(story.hoursRemaining)}h left
                   </p>
                 </button>
               </div>

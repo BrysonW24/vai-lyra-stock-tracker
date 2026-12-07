@@ -83,7 +83,7 @@ invite-only circle, and briefings signed up for on Telegram without signing in) 
 for a private chat connected with the Connect Telegram button in the app: Lyra keeps a record
 that the chat opened your link, until you send STOP there or delete your account. After STOP the chat is no longer covered: its circle record stays until you send /leave there. Once the linked record described above is in the database, deleting your account also deletes what is filed there under your record, including for a chat joined to it; STOP in that chat takes it off your record. For any other
 chat, including one where you sent STOP, /leave there deletes your circle record (feedback notes you sent stay) and STOP ends the
-briefings.
+briefings, after which /forget there deletes the ended sign-up.
 
 ## Changes
 

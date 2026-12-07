@@ -435,6 +435,16 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.172.9  2026-12-07  The scanned dot follows the real scan
+0.172.8  2026-12-07  Solo setup no longer mentions scanning
+0.172.7  2026-12-07  Setup welcome says what is scanned
+0.172.6  2026-12-07  Setup names the sectors it scans
+0.172.5  2026-12-07  The Live Bot summary labels show in full on a phone
+0.172.4  2026-12-07  Warnings on the Live Bot page are easier to read
+0.172.3  2026-12-07  The Signals list says ago once
+0.172.2  2026-12-07  Times that read as ago no longer break the first load
+0.172.1  2026-12-07  /forget says all that it does
+0.172.0  2026-12-07  /forget deletes an ended briefing sign-up
 0.171.8  2026-12-07  Long market names show in full
 0.171.7  2026-12-07  Clearer rank numbers on the Models page
 0.171.6  2026-12-07  The setup summary states real coverage
@@ -789,7 +799,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(353 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(363 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

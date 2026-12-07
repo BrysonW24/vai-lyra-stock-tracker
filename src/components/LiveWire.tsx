@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Activity, CalendarDays, Newspaper } from 'lucide-react';
-import { relativeTime } from '@/lib/format';
+import { useRelativeTime } from '@/lib/use-relative-time';
 import type { FeedItem, FeedKind, FeedTone } from '@/lib/feed';
 
 const TONE: Record<FeedTone, string> = {
@@ -49,6 +49,7 @@ export function LiveWire({
   /** The kinds whose read failed, so a gap here may not be a real one. */
   unread?: FeedKind[];
 }) {
+  const ago = useRelativeTime();
   const [filter, setFilter] = useState<'all' | FeedKind>('all');
   const shown = filter === 'all' ? items : items.filter((i) => i.kind === filter);
   // The badge asserts only what the stream actually contains: a pulsing Live needs at
@@ -137,9 +138,8 @@ export function LiveWire({
                   {item.ticker && <span className="font-mono font-semibold text-ink">{item.ticker} </span>}
                   {item.text}
                 </p>
-                {/* relative time is computed at render, so server and browser can differ by a second */}
-                <p className="mt-0.5 font-mono text-[10px] text-ink-3" suppressHydrationWarning>
-                  {relativeTime(item.time)} · {item.source}
+                <p className="mt-0.5 font-mono text-[10px] text-ink-3">
+                  {ago(item.time)} · {item.source}
                   {item.sample ? ' · sample' : ''}
                 </p>
               </div>

@@ -23,6 +23,89 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.172.9',
+    date: '2026-12-07',
+    title: 'The scanned dot follows the real scan',
+    highlights: [
+      'In setup, only suggestions that are really in the hourly scan carry the dot. Solo holdings no longer mention alerts.',
+    ],
+  },
+  {
+    version: '0.172.8',
+    date: '2026-12-07',
+    title: 'Solo setup no longer mentions scanning',
+    highlights: [
+      'On Solo, ticker suggestions carry no hourly-scan dot, and the last setup step says what is scored next: a few US tech names from daily prices.',
+    ],
+  },
+  {
+    version: '0.172.7',
+    date: '2026-12-07',
+    title: 'Setup welcome says what is scanned',
+    highlights: [
+      'The first setup screen now matches your mode: Solo names a few US tech names from daily prices, accounts name the US names scanned hourly.',
+    ],
+  },
+  {
+    version: '0.172.6',
+    date: '2026-12-07',
+    title: 'Setup names the sectors it scans',
+    highlights: [
+      'On accounts, the market step no longer calls every scanned name tech: it states how many sectors the scanned names span.',
+    ],
+  },
+  {
+    version: '0.172.5',
+    date: '2026-12-07',
+    title: 'The Live Bot summary labels show in full on a phone',
+    highlights: [
+      'Gates met, Kill switches and Demo intent no longer cut off on a narrow screen.',
+    ],
+  },
+  {
+    version: '0.172.4',
+    date: '2026-12-07',
+    title: 'Warnings on the Live Bot page are easier to read',
+    highlights: [
+      'In the light theme, the amber detail line and WARN badge under a pre-trade warning now read clearly.',
+    ],
+  },
+  {
+    version: '0.172.3',
+    date: '2026-12-07',
+    title: 'The Signals list says ago once',
+    highlights: [
+      'On the home screen, the age of a pinned signal no longer reads ago twice.',
+    ],
+  },
+  {
+    version: '0.172.2',
+    date: '2026-12-07',
+    title: 'Times that read as ago no longer break the first load',
+    highlights: [
+      'The home scan tile, the top bar, the news wire and the news and filings lists now show their time ago once the page has loaded, so the server and the browser no longer disagree on first load.',
+    ],
+  },
+  {
+    version: '0.172.1',
+    date: '2026-12-07',
+    title: '/forget says all that it does',
+    highlights: [
+      'The /forget replies now say that the ratings and written replies on an ended sign-up go with it, and the Telegram menu names the conversation and the sign-up.',
+    ],
+  },
+  {
+    version: '0.172.0',
+    date: '2026-12-07',
+    title: '/forget deletes an ended briefing sign-up',
+    highlights: [
+      'After STOP, send /forget in the same Telegram chat to delete the briefing sign-up that chat ended, with the ratings kept against it',
+      'The STOP reply, the delete prompt, the download and the privacy page name the command',
+      'The delete prompt says again that deleting the account does not end Telegram briefings signed up for without signing in',
+      'STOP mentions a circle record only when Lyra could tell that the chat is a member',
+    ],
+  },
+  {
     version: '0.171.8',
     date: '2026-12-07',
     title: 'Long market names show in full',

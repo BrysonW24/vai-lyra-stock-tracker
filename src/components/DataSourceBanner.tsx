@@ -1,5 +1,7 @@
+'use client';
+
 import { FlaskConical, Radio } from 'lucide-react';
-import { relativeTime } from '@/lib/format';
+import { useRelativeTime } from '@/lib/use-relative-time';
 
 /**
  * Honest source disclosure for surfaces that render live-worker data with a bundled demo
@@ -22,6 +24,7 @@ export function DataSourceBanner({
   sampleLabel: string;
   liveLabel: string;
 }) {
+  const ago = useRelativeTime();
   if (source === 'sample') {
     return (
       <div
@@ -43,7 +46,7 @@ export function DataSourceBanner({
       <Radio size={13} className="shrink-0 animate-pulse text-positive" />
       <p className="text-xs text-positive">
         <span className="font-semibold">Live</span> - {liveLabel}
-        {updatedAt ? <span className="text-positive/60"> · synced {relativeTime(updatedAt)}</span> : null}
+        {updatedAt ? <span className="text-positive/60"> · synced {ago(updatedAt)}</span> : null}
       </p>
     </div>
   );

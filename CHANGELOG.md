@@ -6,6 +6,89 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.172.9] - 2026-12-07
+
+The scanned dot follows the real scan.
+
+### Changed
+
+- In setup, only suggestions that are really in the hourly scan carry the dot. Solo holdings no longer mention alerts.
+
+## [0.172.8] - 2026-12-07
+
+Solo setup no longer mentions scanning.
+
+### Changed
+
+- On Solo, ticker suggestions carry no hourly-scan dot, and the last setup step says what is scored next: a few US tech names from daily prices.
+
+## [0.172.7] - 2026-12-07
+
+Setup welcome says what is scanned.
+
+### Changed
+
+- The first setup screen now matches your mode: Solo names a few US tech names from daily prices, accounts name the US names scanned hourly.
+
+## [0.172.6] - 2026-12-07
+
+Setup names the sectors it scans.
+
+### Changed
+
+- On accounts, the market step no longer calls every scanned name tech: it states how many sectors the scanned names span.
+
+## [0.172.5] - 2026-12-07
+
+The Live Bot summary labels show in full on a phone.
+
+### Changed
+
+- Gates met, Kill switches and Demo intent no longer cut off on a narrow screen.
+
+## [0.172.4] - 2026-12-07
+
+Warnings on the Live Bot page are easier to read.
+
+### Changed
+
+- In the light theme, the amber detail line and WARN badge under a pre-trade warning now read clearly.
+
+## [0.172.3] - 2026-12-07
+
+The Signals list says ago once.
+
+### Changed
+
+- On the home screen, the age of a pinned signal no longer reads ago twice.
+
+## [0.172.2] - 2026-12-07
+
+Times that read as ago no longer break the first load.
+
+### Changed
+
+- The home scan tile, the top bar, the news wire and the news and filings lists now show their time ago once the page has loaded, so the server and the browser no longer disagree on first load.
+
+## [0.172.1] - 2026-12-07
+
+/forget says all that it does.
+
+### Changed
+
+- The /forget replies now say that the ratings and written replies on an ended sign-up go with it, and the Telegram menu names the conversation and the sign-up.
+
+## [0.172.0] - 2026-12-07
+
+/forget deletes an ended briefing sign-up.
+
+### Changed
+
+- After STOP, send /forget in the same Telegram chat to delete the briefing sign-up that chat ended, with the ratings kept against it
+- The STOP reply, the delete prompt, the download and the privacy page name the command
+- The delete prompt says again that deleting the account does not end Telegram briefings signed up for without signing in
+- STOP mentions a circle record only when Lyra could tell that the chat is a member
+
 ## [0.171.8] - 2026-12-07
 
 Long market names show in full.
@@ -3660,7 +3743,17 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.8...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.9...HEAD
+[0.172.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.8...v0.172.9
+[0.172.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.7...v0.172.8
+[0.172.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.6...v0.172.7
+[0.172.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.5...v0.172.6
+[0.172.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.4...v0.172.5
+[0.172.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.3...v0.172.4
+[0.172.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.2...v0.172.3
+[0.172.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.1...v0.172.2
+[0.172.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.0...v0.172.1
+[0.172.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.8...v0.172.0
 [0.171.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.7...v0.171.8
 [0.171.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.6...v0.171.7
 [0.171.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.5...v0.171.6

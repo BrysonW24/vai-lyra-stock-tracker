@@ -58,7 +58,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { DashboardData } from '@/types/scanner';
-import { relativeTime } from '@/lib/format';
+import { useRelativeTime } from '@/lib/use-relative-time';
 import { scanFreshness, STALE_AFTER_HOURS } from '@/lib/scan-freshness';
 import { APP_VERSION } from '@/lib/version';
 import { BrandLogo } from '@/components/BrandLogo';
@@ -192,6 +192,7 @@ export interface AppShellProps {
  * resolves the view mode; import this directly only where there is no request to read (tests).
  */
 export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, shortNav = false }: AppShellProps) {
+  const ago = useRelativeTime();
   const pathname = usePathname();
   const isSimple = viewMode === 'simple';
   const soloMode = !isSupabaseConfigured();
@@ -409,8 +410,8 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                   <span
                     title={
                       failed
-                        ? `Last scan ${data.latestRun.status} - data may be incomplete (${relativeTime(data.latestRun.finishedAt)})`
-                        : `Stale - last scan ${relativeTime(data.latestRun.finishedAt)}, older than the ${STALE_AFTER_HOURS}h freshness window`
+                        ? `Last scan ${data.latestRun.status} - data may be incomplete (${ago(data.latestRun.finishedAt)})`
+                        : `Stale - last scan ${ago(data.latestRun.finishedAt)}, older than the ${STALE_AFTER_HOURS}h freshness window`
                     }
                     className={`hidden items-center gap-1.5 rounded-cell border px-2 py-1.5 text-[11px] font-medium sm:flex ${
                       failed
@@ -429,14 +430,15 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               }
               return (
                 <span
-                  title={`Live · Last scan ${relativeTime(data.latestRun.finishedAt)} · ${data.latestRun.timeframe.toUpperCase()} timeframe`}
+                  title={`Live · Last scan ${ago(data.latestRun.finishedAt)} · ${data.latestRun.timeframe.toUpperCase()} timeframe`}
                   className="hidden items-center gap-1.5 rounded-cell border border-positive/40 bg-positive-tint px-2 py-1.5 text-[11px] font-medium text-positive sm:flex"
                 >
                   <span className="relative flex h-2 w-2">
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-positive opacity-60" />
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-positive" />
                   </span>
-                  {data.latestRun.timeframe.toUpperCase()} · {relativeTime(data.latestRun.finishedAt)}
+                  {data.latestRun.timeframe.toUpperCase()} · {/* Held width: the time arrives after load and must not push the header along. */}
+                  <span className="inline-block min-w-[5.25rem] whitespace-nowrap">{ago(data.latestRun.finishedAt)}</span>
                 </span>
               );
             })()}
