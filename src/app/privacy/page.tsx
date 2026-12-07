@@ -36,7 +36,7 @@ export default function PrivacyPage() {
         <p className="mt-1 text-xs text-ink-dim">Last updated {POLICY.updated}</p>
 
         <p className="mt-4 text-sm leading-relaxed text-ink-2">
-          {BRAND_NAME} is research software for tracking US technology-stock momentum. It is not a broker, does not hold funds, and never places trades. This policy explains what we collect, why, and the control you have over it.
+          {BRAND_NAME} is research software for tracking stock momentum. It is not a broker, does not hold funds, and never places trades. This policy explains what we collect, why, and the control you have over it.
         </p>
 
         <Section title="What we collect">
