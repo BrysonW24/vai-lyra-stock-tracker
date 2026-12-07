@@ -6,6 +6,7 @@ import { Check, ArrowRight } from 'lucide-react';
 import type { SetupStatus } from '@/lib/setup-status';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
 
 /**
  * Progressive setup - onboarding AFTER the look around, not before it.
@@ -22,6 +23,8 @@ import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchli
  */
 
 export function SimpleSetup({ status }: { status: SetupStatus }) {
+  // Solo has no backend to send anything from, so it must not offer alerts.
+  const soloMode = !isSupabaseConfigured();
   const [local, setLocal] = useState<{ holdings: number; watch: number } | null>(null);
   useEffect(() => {
     const sync = () =>
@@ -46,7 +49,7 @@ export function SimpleSetup({ status }: { status: SetupStatus }) {
     {
       id: 'watchlist',
       label: 'Add names to watch',
-      why: 'You get told when one of them sets up.',
+      why: soloMode ? 'Lyra scores them next to what you own.' : 'You get told when one of them sets up.',
       href: '/onboarding?beat=watchlist',
       done: status.hasWatchlist || (local?.watch ?? 0) > 0,
     },
@@ -64,7 +67,7 @@ export function SimpleSetup({ status }: { status: SetupStatus }) {
       href: '/account/notifications',
       done: status.hasNotifications,
     },
-  ];
+  ].filter((i) => !soloMode || i.id !== 'alerts');
 
   const doneCount = items.filter((i) => i.done).length;
   // Fully set up: the block disappears rather than lingering as a green wall.
