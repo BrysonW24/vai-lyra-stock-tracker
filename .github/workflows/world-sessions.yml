@@ -34,6 +34,13 @@ jobs:
       - name: Record completed sessions
         run: python -m workers.world_sessions.main
 
+      # Off unless the repository variable MARKET_EVENTS_ENABLED is 1. Records moves, sends nothing.
+      - name: Record market moves worth a look
+        if: ${{ vars.MARKET_EVENTS_ENABLED == '1' }}
+        env:
+          MARKET_EVENTS_ENABLED: ${{ vars.MARKET_EVENTS_ENABLED }}
+        run: python -m workers.market_events.main
+
   notify:
     needs: [record]
     if: ${{ failure() }}
@@ -44,7 +51,7 @@ jobs:
       - uses: ./.github/actions/notify-failure
         with:
           title: Lyra world sessions FAILED
-          detail: record=${{ needs.record.result }} - more than a quarter of the world list was unread, or the write failed.
+          detail: record=${{ needs.record.result }} - more than a quarter of the world list was unread, or a write (sessions or market events) failed.
           telegram-bot-token: ${{ secrets.OPS_TELEGRAM_BOT_TOKEN }}
           telegram-chat-id: ${{ secrets.OPS_TELEGRAM_CHAT_ID }}
           slack-webhook: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}
