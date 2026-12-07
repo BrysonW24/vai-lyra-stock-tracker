@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { ArrowLeft } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { BRAND_NAME } from '@/lib/brand';
+import { POLICY } from './policy-date';
 
 export const metadata: Metadata = {
   title: `Privacy Policy - ${BRAND_NAME}`,
@@ -21,8 +22,6 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 export default function PrivacyPage() {
-  const updated = new Date().toLocaleDateString('en-AU', { year: 'numeric', month: 'long', day: 'numeric' });
-
   return (
     <main className="min-h-screen bg-ground text-ink">
       <div className="mx-auto max-w-2xl px-5 py-8">
@@ -34,7 +33,7 @@ export default function PrivacyPage() {
         </div>
 
         <h1 className="mt-8 text-2xl font-semibold tracking-tight text-ink-title">Privacy Policy</h1>
-        <p className="mt-1 text-xs text-ink-dim">Last updated {updated}</p>
+        <p className="mt-1 text-xs text-ink-dim">Last updated {POLICY.updated}</p>
 
         <p className="mt-4 text-sm leading-relaxed text-ink-2">
           {BRAND_NAME} is research software for tracking US technology-stock momentum. It is not a broker, does not hold funds, and never places trades. This policy explains what we collect, why, and the control you have over it.
@@ -43,11 +42,13 @@ export default function PrivacyPage() {
         <Section title="What we collect">
           <p>Account details you provide at sign-up: email address and display name.</p>
           <p>Preferences you set: profile/onboarding answers, base currency, dashboard settings, and any optional community membership flag.</p>
-          <p>Company sizes you tick at setup (optional), to shape what Lyra tells you about. Kept with your account and in your data export; without an account, only in your browser.</p>
-          <p>Data you enter: your portfolio holdings and watchlist items.</p>
-          <p>Delivery destination, only if you set up alerts: a Telegram chat ID or WhatsApp number. This is where alerts are sent and is visible only to you.</p>
+          <p>Company sizes you tick at setup and your ticks at the one-time check-in (both optional), to shape what Lyra tells you about. Kept with your account and in your data export; without an account, only in your browser.</p>
+          <p>Data you enter: your portfolio holdings and watchlist items, including the date you set a price level on one, and, if you write them, your plan for a holding (reason, price level, review date) and your reason for a trade. Those notes are kept in your account where that is switched on, and otherwise only on your device. Other users cannot read them. The people who run Lyra can read the ones kept in your account, to run the service.</p>
+          <p>Things you ask Lyra to remember, if you use it: short notes only you can add and forget. Lyra stops reading each one after a year. Other users cannot see them; the people who run Lyra can, to run the service. They are in your data export.</p>
+          <p>Delivery destination, only if you set up alerts: a Telegram chat ID or WhatsApp number. This is where alerts are sent. Other users cannot see it; the people who run Lyra can, to run the service.</p>
           <p>Anonymous, aggregate usage analytics (via Vercel Web Analytics) - page views and interaction counts. No cookies, and no profiling of individuals.</p>
-          <p>To see whether messages are working, Lyra counts how many were sent, failed, rated, paused or stopped, and how many were followed within a day by a trade logged in Lyra, by day, kind of message and channel. The counts hold no name, address, chat id or words, and are deleted after 120 days.</p>
+          <p>To see whether messages are working, Lyra counts how many were sent, failed, rated, paused or stopped, and how many were followed within a day by a trade logged in Lyra, by day, kind of message and channel. It also counts taps on Why?, taps on mute, and the reason picked after rating a message, never which share or who tapped. Each count has room for a company size and for which model and prompt wrote the message; today every count is filed as all sizes and as written by code. So that one message is not counted twice when a trade follows it, a marker with that delivery&apos;s reference number is kept for two days. The counts hold no name, address, chat id or words, and are deleted after 120 days.</p>
+          <p>Where it is switched on, Lyra also keeps a log in your account of the messages a channel accepted for you: when, what kind, which channel, which rule or schedule sent it and why in a few words, which can name a share you hold or watch. It never holds the message itself. Other users cannot read it; the people who run Lyra can, to run the service. It is kept until you delete your account.</p>
         </Section>
 
         <Section title="What we do not collect">
@@ -68,7 +69,7 @@ export default function PrivacyPage() {
         </Section>
 
         <Section title="Lyra on Telegram (the invite-only circle)">
-          <p>If someone invites you to Lyra&apos;s circle on Telegram, Lyra keeps your Telegram first name, the topics and company sizes you follow, the tickers you add, the names you mute, which reads you chose and, until you finish signing up, which step you are on, and what you ask it to cover with /tickers (until you send /leave), the last 12 messages of your private chat so it can follow a conversation (each used for 7 days at most, and wiped by /forget), and your 👍/👎 on each read (for 90 days). Nothing is kept in a database - it sits in Lyra&apos;s server-side store. /leave deletes your record, your chat, your /tickers requests and your 👍/👎.</p>
+          <p>If someone invites you to Lyra&apos;s circle on Telegram, Lyra keeps your Telegram first name, the topics and company sizes you follow, the tickers you add, the names you mute, which reads you chose and, until you finish signing up, which step you are on, what you tick at the one-time check-in (once it is switched on), which &quot;take a look&quot; notes you were sent (for 14 days, once those are switched on), and what you ask it to cover with /tickers (until you send /leave), the last 12 messages of your private chat so it can follow a conversation (each used for 7 days at most, and wiped by /forget), your 👍/👎 on each read (for 90 days), and, only if noticing is switched on, which tickers you ask about (for 14 days), so one you ask about often can show in your reads for 30 days - /me shows that, clears it or switches it off. Nothing is kept in a database - it sits in Lyra&apos;s server-side store. /leave deletes your record, your chat, your /tickers requests and your 👍/👎.</p>
           <p>Other members never see your chat, your tickers or your feedback. The people who run the circle see the names of the people in it, how many 👍 and 👎 each read got (never who gave them), how many people asked for each ticker or company size with /tickers (never who), and the feedback you send in your own words: what you send with /feedback, /bug, /idea or /praise, and a reason you tap under a read (a reason reaches them with your first name). A reply to a read is a question for Lyra, and only you see the answer. Feedback notes stay with them after you leave. No model ever writes or chooses feedback for you, and nothing else you write is shown to anyone.</p>
           <p>Your question, the earlier turns of your chat and the market figures it needs - including the tickers you added, but not your name - are sent to the free open-source model that writes the answer, hosted by Groq or Cloudflare, on the terms above. Questions are only ever answered in your private chat, never in a group.</p>
         </Section>

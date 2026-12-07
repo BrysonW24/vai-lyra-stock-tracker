@@ -70,6 +70,9 @@ alert engine: setups, portfolio risk,            alert_engine.py
 watchlist + price-move thresholds   (one ticker or account failing is counted, not fatal;
   |                                  alert routing fails CLOSED: an account-owned alert never
   |                                  falls back to the operator's chat)
+  |   held or watched names outside the universe are scored here into the owner's overlay
+  |   rows only - no shared table, no symbol in a log          added_names.py
+  |   (off unless ADDED_NAMES_SCORING_ENABLED; what is already true at first score is not sent)
   v
 cooldown dedupe (6h/12h/30d by type)             recently_alerted() on stock_alerts
   |
@@ -932,12 +935,17 @@ means no code reads it back. A pull request opened before this check is covered 
 | `ai_runs` | 3d, 8 |  |
 | `send_queue` | 3k | written and read by the scheduled workers |
 | `briefing_subscribers` | 3c |  |
+| `people` | none | one record per person; written when a chat, address or account is proven, and not yet read by any send |
+| `identities` | none | the proven ways of reaching a person; read only to join records |
+| `circle_members` | none | copy of the circle's member records; read by the circle only when CIRCLE_STORE is postgres |
 | `content_feedback` | 3d | written, never read |
 | `channel_pairing_codes` | 4 |  |
 | `notification_channels` | 4 |  |
 | `notification_deliveries` | 4 |  |
 | `notification_engagements` | 4 | written, never read |
 | `notification_events` | 4 |  |
+| `message_log` | 4 | open half-loop: written at each send, no screen reads it yet (`readMessageLog` is ready) |
+| `message_events` | 4 | only `delivered` is written; rated, muted and stopped have no writer yet |
 | `outbound_messages` | 4 | audit rows from the app; nothing reads them |
 | `push_subscriptions` | 4 |  |
 | `ticker_alert_preferences` | 4 | read by the worker, nothing writes it |

@@ -6,6 +6,7 @@
  * file reads the migrations and fails until it is.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { CLEAR_LOCAL_LABEL } from '@/lib/account';
 import { CircleStore, circleStoreConfigured, upstashRedis, type RedisCommand } from '@/lib/circle/store';
 import { chatRef } from '@/lib/feedback/store';
 import { PAIRING_CHANNEL_LABEL } from '@/lib/notifications/telegram-pairing';
@@ -38,15 +39,17 @@ export const PERSON_TABLES: readonly PersonTable[] = [
     'trade_day_snapshots', 'trade_journal_entries', 'trading_settings', 'user_alert_preferences',
     'user_education_progress', 'user_research_notes', 'user_settings', 'user_strategies', 'user_trade_logs',
     'watchlist_items', 'watchlist_signal_overlay',
-    // Written before their migrations are on main or applied (067, 068, 077, 083); a missing table is skipped.
-    'holding_plans', 'trade_reasons', 'person_facts', 'send_queue',
+    // Written before their migrations are on main or applied (067, 068, 077, 081 to 083); a missing table is skipped.
+    'holding_plans', 'trade_reasons', 'person_facts', 'send_queue', 'message_log', 'message_events',
   ),
+  // Migration 069, not applied yet; a missing table is skipped.
+  { table: 'people', column: 'auth_user_id', erase: 'cascade' },
   ...explicit('api_usage_logs', 'briefing_subscribers', 'community_ideas', 'notification_engagements'),
 ];
 
 /** What only the reader can clear, said plainly in the export and by the delete. */
 export const ON_YOUR_DEVICE =
-  "This browser keeps its own copy of some things (holdings, watchlist, notes, settings and any AI key you entered) under names starting with 'lyra'. Lyra's server cannot reach them: use \"Clear all data in this browser\" in Account on each device you used.";
+  `This browser keeps its own copy of some things (holdings, watchlist, notes, settings and any AI key you entered) under names starting with 'lyra'. Lyra's server cannot reach them: use \"${CLEAR_LOCAL_LABEL}\" in Account on each device you used.`;
 
 export interface Person {
   userId: string;
@@ -54,7 +57,16 @@ export interface Person {
   email: string | null;
 }
 
-const MISSING = new Set(['PGRST205', '42P01', '42703']);
+/** Only an absent table is skipped. A wrong column or any other failure is never read as "no table". */
+const NO_TABLE = new Set(['PGRST205', '42P01']);
+
+/** What each table is paged by: 'id', except where there is none - then columns that tell its rows apart. */
+const ORDER_COLUMNS: Record<string, string[]> = {
+  preference_profiles: ['user_id'],
+  holding_plans: ['symbol'],
+  trade_reasons: ['trade_log_id'],
+  send_queue: ['kind', 'slot', 'slot_date'],
+};
 const SECRET_COLUMNS = new Set(['verification_code', 'code_hash', 'token', 'p256dh', 'auth', 'endpoint_secret']);
 
 type Row = Record<string, unknown>;
@@ -83,7 +95,7 @@ async function pairedChats(admin: SupabaseClient, userId: string): Promise<strin
     .eq('channel_type', 'telegram')
     .eq('channel_label', PAIRING_CHANNEL_LABEL)
     .not('verified_at', 'is', null);
-  if (error && !MISSING.has(error.code)) throw new Error(`notification_channels: ${error.message}`);
+  if (error && !NO_TABLE.has(error.code)) throw new Error(`notification_channels: ${error.message}`);
   return [...new Set((data ?? []).map((row) => String(row.destination ?? '')).filter(Boolean))];
 }
 
@@ -98,7 +110,7 @@ async function otherSubscriberIds(admin: SupabaseClient, person: Person, chats: 
   for (const [column, values] of matches) {
     if (values.length === 0) continue;
     const { data, error } = await admin.from('briefing_subscribers').select('id').in(column, values);
-    if (error && !MISSING.has(error.code)) throw new Error(`briefing_subscribers: ${error.message}`);
+    if (error && !NO_TABLE.has(error.code)) throw new Error(`briefing_subscribers: ${error.message}`);
     for (const row of data ?? []) ids.add(String(row.id));
   }
   return [...ids];
@@ -126,11 +138,12 @@ export async function exportPerson(admin: SupabaseClient, person: Person, deps: 
   const tables: Record<string, Row[]> = {};
   const incomplete: string[] = [];
   for (const { table, column } of PERSON_TABLES) {
-    const order = table === 'preference_profiles' ? 'user_id' : 'id';
     let missing = false;
     const { rows, complete } = await fetchAllRows<Row>(async (from, to) => {
-      const page = await admin.from(table).select('*').eq(column, person.userId).order(order, { ascending: true }).range(from, to);
-      if (page.error && MISSING.has(page.error.code)) missing = true;
+      let query = admin.from(table).select('*').eq(column, person.userId);
+      for (const by of ORDER_COLUMNS[table] ?? ['id']) query = query.order(by, { ascending: true });
+      const page = await query.range(from, to);
+      if (page.error && NO_TABLE.has(page.error.code)) missing = true;
       return page;
     });
     if (missing) continue;
@@ -167,7 +180,7 @@ export async function erasePerson(admin: SupabaseClient, person: Person, deps: P
   const redis = deps.redis ?? upstashRedis;
   const gone = async (what: string, query: PromiseLike<{ error: { code: string; message: string } | null }>) => {
     const { error } = await query;
-    if (error && !MISSING.has(error.code)) throw new Error(`${what}: ${error.message}`);
+    if (error && !NO_TABLE.has(error.code)) throw new Error(`${what}: ${error.message}`);
   };
 
   const chats = await pairedChats(admin, person.userId);

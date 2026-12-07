@@ -34,14 +34,22 @@ function returnColour(value: number | null): string {
   return 'text-ink';
 }
 
+/** Under 640px each horizon is its own card, so the cell carries the label the header held. */
+const horizonCard = 'max-sm:rounded-cell max-sm:border max-sm:border-line max-sm:px-2';
+
 function HorizonCell({ stat }: { stat: HorizonStat }) {
+  const label = <div className="text-[11px] text-ink-3 sm:hidden">{stat.horizon.replace('d', '')} day{stat.horizon === '1d' ? '' : 's'}</div>;
   if (stat.n === 0) {
     return (
-      <td className="px-3 py-2 text-center font-mono text-[12px] text-ink-dim">n/a</td>
+      <td className={`px-3 py-2 text-center font-mono text-[12px] text-ink-dim ${horizonCard}`}>
+        {label}
+        n/a
+      </td>
     );
   }
   return (
-    <td className="px-3 py-2 text-center">
+    <td className={`px-3 py-2 text-center ${horizonCard}`}>
+      {label}
       {/* The win rate stays neutral - the old code tinted it by the SIGN OF AVG RETURN,
           so a sub-50% win rate could render green (2026-08-11 audit). The sign colour
           belongs on the avg figure it actually measures. */}
@@ -149,7 +157,7 @@ export function TrackRecordView() {
                   </span>
                 </div>
                 {group.newest && (
-                  <p className="-mt-2 mb-3 text-[11px] text-ink-3">Newest signal counted here: {dateWithAge(group.newest)}.</p>
+                  <p className="-mt-2 mb-3 text-[12px] text-ink-3">Newest signal counted here: {dateWithAge(group.newest)}.</p>
                 )}
                 {thin ? (
                   <p className="text-[12px] text-accent">
@@ -158,8 +166,8 @@ export function TrackRecordView() {
                   </p>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[420px] border-collapse">
-                      <thead>
+                    <table className="w-full border-collapse max-sm:block sm:min-w-[420px]">
+                      <thead className="max-sm:hidden">
                         <tr className="text-[10px] uppercase tracking-[0.12em] text-ink-dim">
                           <th className="px-3 py-1 text-left font-medium">Horizon</th>
                           <th className="px-3 py-1 text-center font-medium">1 day</th>
@@ -168,9 +176,9 @@ export function TrackRecordView() {
                           <th className="px-3 py-1 text-center font-medium">60 days</th>
                         </tr>
                       </thead>
-                      <tbody>
-                        <tr className="border-t border-line">
-                          <td className="px-3 py-2 text-left text-[11px] text-ink-2">Win rate</td>
+                      <tbody className="max-sm:block">
+                        <tr className="border-t border-line max-sm:grid max-sm:grid-cols-2 max-sm:gap-1.5 max-sm:pt-1">
+                          <td className="px-3 py-2 text-left text-[11px] text-ink-2 max-sm:col-span-2 max-sm:px-0 max-sm:py-1">Win rate</td>
                           {group.horizons.map((h) => (
                             <HorizonCell key={h.horizon} stat={h} />
                           ))}

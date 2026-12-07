@@ -332,6 +332,25 @@ function latestPerSymbol<T extends { symbol: string }>(records: T[]): Map<string
   return map;
 }
 
+/** Scored within the same window a shared signal stays current. */
+function isRecent(overlay: { candle_time: string } | null): boolean {
+  return overlay != null && Date.now() - Date.parse(overlay.candle_time) <= STALE_SIGNAL_DAYS * 86_400_000;
+}
+
+/** The indicator readings the worker keeps in the overlay of a name added by hand. */
+function readingsFrom(overlay: { explanation: Record<string, unknown> | null } | null) {
+  const raw = overlay?.explanation?.readings as Record<string, unknown> | undefined;
+  if (!raw) return null;
+  const num = (value: unknown) => (typeof value === 'number' ? value : undefined);
+  return {
+    rsi: num(raw.rsi_14),
+    macdState: typeof raw.macd_state === 'string' ? raw.macd_state : undefined,
+    macdHistogram: num(raw.macd_histogram),
+    volumeRatio: num(raw.volume_ratio),
+    scoreDelta: num(raw.score_delta),
+  };
+}
+
 function mapPortfolio(
   positions: PortfolioPositionRecord[],
   overlays: PortfolioOverlayRecord[],
@@ -345,10 +364,13 @@ function mapPortfolio(
     .filter((position) => position.is_active !== false)
     .map((position) => {
       const signal = signalsBySymbol.get(position.symbol);
-      const scanned = signal != null;
-      // An overlay for a name with no current signal is left over from when it was scanned -
-      // its price and verdict are stale, so the row is price-only.
-      const overlay = scanned ? (overlayBySymbol.get(position.symbol) ?? null) : null;
+      // A name added by hand has no shared signal: the worker scores it into the owner's own
+      // overlay. An old overlay with no signal is left over from when the name was scanned - its
+      // price and verdict are stale, so that row is price-only.
+      const latest = overlayBySymbol.get(position.symbol) ?? null;
+      const overlay = signal || isRecent(latest) ? latest : null;
+      const scanned = signal != null || overlay != null;
+      const readings = signal ? null : readingsFrom(overlay);
       const quote = quotes.get(position.symbol);
       const action = (overlay?.action_state ?? 'hold') as ActionState;
       const riskState = (overlay?.risk_state ?? 'neutral') as PortfolioHolding['riskState'];
@@ -356,7 +378,7 @@ function mapPortfolio(
 
       // No price is NaN (renders '-'), never the user's own buy price - that read as a
       // measured 0% P/L.
-      const measured = overlay?.current_price ?? (scanned ? signal.close : (quote?.price ?? 0));
+      const measured = overlay?.current_price ?? signal?.close ?? quote?.price ?? 0;
       const currentPrice = measured > 0 ? measured : Number.NaN;
       // Fee-inclusive, matching the worker overlay and the Solo builder - the fee-free
       // fallback overstated P/L until the overlay landed (2026-08-14 audit).
@@ -376,11 +398,11 @@ function mapPortfolio(
         unrealisedPnlPercent,
         portfolioWeight: overlay?.portfolio_weight_pct ?? 0,
         signalScore: Math.round(overlay?.signal_score ?? signal?.score ?? 0),
-        scoreDelta: signal?.scoreDelta ?? 0,
+        scoreDelta: signal?.scoreDelta ?? readings?.scoreDelta ?? 0,
         signalStatus: (overlay?.signal_status ?? signal?.status ?? 'no_signal') as SignalStatus,
         actionState: action,
-        rsi: signal?.rsi ?? 0,
-        macdState: signal?.macdState ?? 'Not scanned',
+        rsi: signal?.rsi ?? readings?.rsi ?? 0,
+        macdState: signal?.macdState ?? readings?.macdState ?? 'Not scanned',
         riskState,
         suggestedAction: scanned ? suggestion : 'Price only',
         scanned,
@@ -408,8 +430,10 @@ function mapWatchlist(
   return items
     .filter((item) => item.is_active !== false)
     .map((item) => {
-      const overlay = overlayBySymbol.get(item.symbol) ?? null;
       const signal = signalsBySymbol.get(item.symbol);
+      const latest = overlayBySymbol.get(item.symbol) ?? null;
+      const overlay = signal || isRecent(latest) ? latest : null;
+      const readings = signal ? null : readingsFrom(overlay);
       const ticker = tickerBySymbol.get(item.symbol);
       const triggerState = (overlay?.watchlist_trigger_state ?? 'not_ready') as WatchlistRow['triggerState'];
 
@@ -429,7 +453,7 @@ function mapWatchlist(
         currentPrice,
         distanceToTarget: overlay?.distance_to_target_price_pct ?? quotedDistance,
         signalScore: Math.round(overlay?.signal_score ?? signal?.score ?? 0),
-        scoreDelta: signal?.scoreDelta ?? 0,
+        scoreDelta: signal?.scoreDelta ?? readings?.scoreDelta ?? 0,
         signalStatus: (overlay?.signal_status ?? signal?.status ?? 'watchlist_setup') as SignalStatus,
         triggerState,
         // NULL target -> the stated default (60), matching the Solo builder. 0 means
@@ -437,9 +461,9 @@ function mapWatchlist(
         // never set (2026-08-14 audit).
         targetSignalScore: item.target_signal_score ?? DEFAULT_TARGET_SIGNAL_SCORE,
         scanned,
-        rsi: signal?.rsi ?? Number.NaN,
-        macdHistogram: signal?.macdHistogram ?? Number.NaN,
-        volumeRatio: signal?.volumeRatio ?? Number.NaN,
+        rsi: signal?.rsi ?? readings?.rsi ?? Number.NaN,
+        macdHistogram: signal?.macdHistogram ?? readings?.macdHistogram ?? Number.NaN,
+        volumeRatio: signal?.volumeRatio ?? readings?.volumeRatio ?? Number.NaN,
         alertStatus: TRIGGER_ALERT_STATUS[triggerState] ?? 'Dormant',
         notes: item.notes ?? '',
         explanation: explanationFromPayload(overlay?.explanation ?? null, 'watch'),
@@ -718,7 +742,7 @@ export async function getDashboardData(): Promise<DashboardData> {
     // and an anonymous visitor's honest book is empty (2026-08-14 audit).
     const portfolio = mapPortfolio(
       (positionsResult.data ?? []) as PortfolioPositionRecord[],
-      (portfolioOverlayResult.data ?? []) as PortfolioOverlayRecord[],
+      ((portfolioOverlayResult.data ?? []) as PortfolioOverlayRecord[]).filter((row) => !retired.has(row.symbol)),
       signalsBySymbol,
       quotes,
       directCallsAllowed({ email: userData.user?.email, solo: false }),

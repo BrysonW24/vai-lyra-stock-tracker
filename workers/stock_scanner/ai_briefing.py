@@ -86,6 +86,7 @@ from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.notification_dispatch import dispatch_notification
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 from workers.stock_scanner.message_ledger import count_send
+from workers.stock_scanner.message_log import log_send
 from workers.stock_scanner.telegram import send_telegram_message
 
 LOGGER = get_logger("stock_scanner.ai_briefing")
@@ -851,7 +852,7 @@ def run(now: datetime | None = None) -> int:
         for index, message in enumerate(messages):
             operator_keyboard = keyboard_id if taps_reach_the_webhook(bot_token, settings.telegram_bot_token) else None
             delivery = send_telegram_message(
-                message, send_settings, chat_id=chat_id, silent=silent, parse_mode="HTML", reply_markup=last_part_markup(index, len(messages), operator_keyboard)
+                message, send_settings, chat_id=chat_id, silent=silent, parse_mode="HTML", reply_markup=last_part_markup(index, len(messages), operator_keyboard, settings.app_base_url)
             )
             if delivery.sent_status == "sent":
                 delivered_parts += 1
@@ -860,6 +861,7 @@ def run(now: datetime | None = None) -> int:
                 break
         operator_delivered = delivered_parts == len(messages)
         count_send("briefing", "telegram", "sent" if operator_delivered else "failed")
+        log_send(client, settings.default_user_id, "ai_briefing", "telegram", "sent" if operator_delivered else "failed")
 
     users_attempted = users_reached = 0
     if kept and settings.notification_dispatch_enabled:

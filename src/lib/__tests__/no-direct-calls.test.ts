@@ -13,7 +13,7 @@ const DIRECTIVE =
 /** A string that opens on the order: 'Sell NVDA', `Trim ${symbol} now`, 'NVDA: sell'. */
 const ORDER = /^[`'">]\s*(?:(?:Trim|Sell|Exit|Bank)\s+\S|(?:[A-Z.]{2,6}|\$\{[^}]+\}):\s*(?:trim|sell|exit)\b)/;
 /** Four lines judged to read as instructions. Checked everywhere, lessons included. */
-const JUDGED = /\bdo not add\b|paper-test .{0,60}before risking|trimming into strength/i;
+const JUDGED = /\bdo not add\b|paper-test .{0,60}before risking|trimming into strength|review (?:exposure|position sizing) before adding/i;
 /** 'Hold' as a label. Case matters: 'hold' is the engine's stored value. */
 const HOLD = /^[`'">]\s*Hold\s*[`'"<]$/;
 /** A bare label: 'Trim', 'SELL', >Exit review<. Lower-case enum values are not labels. */
@@ -63,7 +63,7 @@ describe('no direct calls outside the gate', () => {
   });
 
   it('catches each of the four judged lines', () => {
-    for (const bad of ["'Do not add'", "'Hold'", '`Paper-test ${s.symbol} before risking real money`']) {
+    for (const bad of ["'Do not add'", "'Hold'", '`Paper-test ${s.symbol} before risking real money`', "'flagged - review exposure before adding.'"]) {
       expect(directStrings('x.ts', bad), bad).toHaveLength(1);
     }
     const lesson = "'Trimming into strength locks in real profit instead of hoping for more.'";

@@ -1,4 +1,4 @@
-import { bookTotals } from '@/lib/portfolio-totals';
+import { bookTotals, weightText } from '@/lib/portfolio-totals';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { Suspense } from 'react';
@@ -266,7 +266,7 @@ export default async function OverviewPage() {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="font-mono text-sm font-semibold text-ink">{holding.symbol}</p>
-                      <p className="font-mono text-[10px] text-ink-3">Weight {formatPercent(holding.portfolioWeight)}</p>
+                      <p className="font-mono text-[10px] text-ink-3">Weight {weightText(holding)}</p>
                     </div>
                     <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[10px] text-accent">
                       {holding.suggestedAction}

@@ -21,11 +21,17 @@
  *   rated:<chatId>       the reads that reader rated, so /leave can take their thumbs out too
  *   requests:<chatId>    what they asked for with /tickers, newest first                  kept until they leave
  *   last-read            the last scheduled read, in parts, for /read                   kept 3 days
+ *   (With CIRCLE_STORE=copy member records are also copied to Postgres, and with postgres read from
+ *   there too - see members-db.ts. A record marked dbBehind missed that copy and is read from here.)
  *   once:<key>           a "this already happened" marker (a read sent to one member, an update
  *                        answered, a tap handled)
  * A chat id is Telegram's own number for the private chat with that person.
  */
+import type { CueSent } from './cues';
+import { normaliseCheckIn, type CheckIn } from '@/lib/preferences/check-in';
+import type { Learned, Seen } from './learning';
 import { sharedStoreConfigured, upstashCommand } from '@/lib/cache';
+import { circleDb, type CircleDb } from '@/lib/circle/members-db';
 import { CAP_TIERS, type CapTier } from '@/lib/preferences/profile';
 import type { FeedbackKind, StoredRequest } from '@/lib/preferences/requests';
 
@@ -70,7 +76,7 @@ export function isCircleTopic(value: string): value is CircleTopic {
 
 export type ReadKind = 'morning' | 'evening';
 
-export interface CircleMember {
+export interface CircleMember extends Learned {
   chatId: string;
   /** Telegram first name as they set it, bounded - for a greeting and the owner's member list. */
   name: string;
@@ -91,6 +97,12 @@ export interface CircleMember {
   pausedBy?: 'blocked' | null;
   /** Set from joining until they tap Looks right: while `awaitingNames`, a bare list of tickers is their names. */
   setup?: { awaitingNames: boolean; at: string } | null;
+  /** The one-time check-in, once it has been sent. */
+  checkIn?: CheckIn | null;
+  /** The cues sent to them in the last 14 days: so one is never repeated and the next can refer back. */
+  cuesSent?: CueSent[];
+  /** They tapped Fewer of these: at most one cue message a week. */
+  fewerCues?: boolean;
 }
 
 export interface Turn {
@@ -141,6 +153,10 @@ function asStrings(raw: unknown): string[] {
 }
 
 /** A member's record as stored, cleaned of anything a hand edit or an old shape could have left. */
+function seen(raw: unknown): Seen[] {
+  return Array.isArray(raw) ? raw.filter((entry): entry is Seen => typeof entry?.symbol === 'string' && typeof entry?.at === 'string').slice(-40) : [];
+}
+
 function normaliseMember(raw: CircleMember | null): CircleMember | null {
   if (!raw || typeof raw.chatId !== 'string') return null;
   return {
@@ -155,6 +171,13 @@ function normaliseMember(raw: CircleMember | null): CircleMember | null {
     reads: { morning: raw.reads?.morning !== false, evening: raw.reads?.evening !== false },
     paused: raw.paused === true,
     pausedBy: raw.pausedBy === 'blocked' ? 'blocked' : null,
+    checkIn: normaliseCheckIn(raw.checkIn),
+    cuesSent: Array.isArray(raw.cuesSent) ? raw.cuesSent.filter((cue) => typeof cue?.symbol === 'string' && typeof cue.url === 'string' && typeof cue.date === 'string').slice(-45) : [],
+    fewerCues: raw.fewerCues === true,
+    asked: seen(raw.asked),
+    noticed: seen(raw.noticed),
+    learning: raw.learning !== false,
+    questionAt: typeof raw.questionAt === 'string' ? raw.questionAt : null,
     setup: raw.setup && typeof raw.setup.at === 'string' ? { awaitingNames: raw.setup.awaitingNames === true, at: raw.setup.at } : null,
   };
 }
@@ -167,12 +190,29 @@ function ratingsExpireAt(readId: string, nowMs: number): number {
 }
 
 export class CircleStore {
-  constructor(private readonly redis: RedisCommand = upstashRedis) {}
+  constructor(
+    private readonly redis: RedisCommand = upstashRedis,
+    private readonly db: CircleDb | null = circleDb(),
+  ) {}
 
   // --- members ---------------------------------------------------------------------------------
 
   async getMember(chatId: string): Promise<CircleMember | null> {
-    return normaliseMember(parseJson<CircleMember>(await this.redis(['GET', `${PREFIX}member:${chatId}`])));
+    return (await this.records([chatId]))[0] ?? null;
+  }
+
+  /**
+   * Redis says whether someone is in: with no record there they have left, whatever the database
+   * holds. With CIRCLE_STORE=postgres the record itself comes from the database, unless that copy is
+   * missing, behind or unreadable.
+   */
+  private async records(chatIds: readonly string[]): Promise<CircleMember[]> {
+    const raw = await Promise.all(chatIds.map(async (id) => parseJson<CircleMember & { dbBehind?: boolean }>(await this.redis(['GET', `${PREFIX}member:${id}`]))));
+    const present = raw.filter((record) => record !== null);
+    const rows = this.db && process.env.CIRCLE_STORE === 'postgres' && present.length ? await this.db.read(present.map((record) => record.chatId)) : null;
+    return present
+      .map((record) => normaliseMember((record.dbBehind ? null : rows?.get(record.chatId)) ?? record))
+      .filter((member): member is CircleMember => member !== null);
   }
 
   /**
@@ -185,6 +225,11 @@ export class CircleStore {
     await this.redis(['SET', `${PREFIX}member:${member.chatId}`, JSON.stringify(normaliseMember(member))]);
     await this.redis(['SADD', `${PREFIX}members`, member.chatId]);
     if (member.role === 'owner') await this.redis(['SADD', `${PREFIX}owners`, member.chatId]);
+    const copy = normaliseMember(member);
+    const copying = process.env.CIRCLE_STORE === 'copy' || process.env.CIRCLE_STORE === 'postgres';
+    if (copying && this.db && copy && !(await this.db.save(copy))) {
+      await this.redis(['SET', `${PREFIX}member:${member.chatId}`, JSON.stringify({ ...copy, dbBehind: true })]);
+    }
   }
 
   async memberCount(): Promise<number> {
@@ -199,14 +244,12 @@ export class CircleStore {
   /** The owners: in the owners set AND an owner on their own record - the two are written separately. */
   async ownerIds(): Promise<string[]> {
     const ids = asStrings(await this.redis(['SMEMBERS', `${PREFIX}owners`])).sort();
-    const records = await Promise.all(ids.map((id) => this.getMember(id)));
-    return ids.filter((_, index) => records[index]?.role === 'owner');
+    const owners = new Set((await this.records(ids)).filter((member) => member.role === 'owner').map((member) => member.chatId));
+    return ids.filter((id) => owners.has(id));
   }
 
   async members(): Promise<CircleMember[]> {
-    const ids = await this.memberIds();
-    const found = await Promise.all(ids.map((id) => this.getMember(id)));
-    return found.filter((member): member is CircleMember => member !== null);
+    return this.records(await this.memberIds());
   }
 
   /**
@@ -222,6 +265,7 @@ export class CircleStore {
     const rated = asStrings(await this.redis(['SMEMBERS', `${PREFIX}rated:${chatId}`]));
     for (const readId of rated) await this.redis(['HDEL', `${PREFIX}ratings:${readId}`, chatId]);
     await this.redis(['DEL', `${PREFIX}member:${chatId}`, `${PREFIX}turns:${chatId}`, `${PREFIX}rated:${chatId}`, `${PREFIX}requests:${chatId}`]);
+    await this.db?.remove(chatId);
   }
 
   /** Bumped whenever the conversation is wiped; an answer compares it before saving its turns. */

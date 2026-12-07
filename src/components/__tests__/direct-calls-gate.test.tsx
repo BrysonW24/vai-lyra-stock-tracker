@@ -5,7 +5,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { DirectCallsProvider } from '@/components/DirectCalls';
 import { EducationCarousel } from '@/components/education/EducationCarousel';
 import { HoldingSetupSlide } from '@/components/HoldingSetupSlide';
+import { buildDailyBrief } from '@/lib/daily-brief';
 import { demoDashboardData } from '@/lib/demo-data';
+import type { MarketContextSnapshot } from '@/lib/market-context';
 
 afterEach(cleanup);
 
@@ -57,5 +59,26 @@ describe('the profit-taking lesson', () => {
     expect(plain).not.toContain('Trimming into strength');
     cleanup();
     expect(lesson(true)).toContain('Trimming into strength');
+  });
+});
+
+describe('the daily brief risk line', () => {
+  const [first, second] = demoDashboardData.portfolio;
+  const data = {
+    ...demoDashboardData,
+    portfolio: [
+      { ...first, riskState: 'invalidated' as const },
+      { ...second, riskState: 'overextended' as const },
+    ],
+  };
+  const line = (direct?: boolean) =>
+    buildDailyBrief(data, { source: 'unavailable' } as MarketContextSnapshot, direct).lines.find((l) => l.label === 'Risk watch')?.text;
+
+  it('states each name with its own state, and nothing to do', () => {
+    expect(line()).toBe(`${first.symbol} flagged invalidated, ${second.symbol} flagged overextended.`);
+  });
+
+  it('adds the step only where a direct call is allowed', () => {
+    expect(line(true)).toContain('review exposure before adding');
   });
 });

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { TrackRecordLink } from '@/components/track-record/TrackRecordLink';
 import { bumpAiUsage } from '@/lib/usage-store';
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowUpRight, LineChart, Sparkles } from 'lucide-react';
@@ -293,6 +294,9 @@ export function SignalDrawer({ signal: snapshot, onClose }: { signal: SignalRow 
           <p className="mt-1 text-[10px] leading-snug text-ink-dim">Past resolution is not a prediction. Research, not advice.</p>
         </div>
       )}
+
+      {/* The age is already in the sentence above when there is one. */}
+      <TrackRecordLink age={false} />
 
       {/* The chart itself, embedded - the essentials (candles + BB / RSI / MACD), the same
           full-setup studies the ?view=setup page opens with. So you can inspect the setup

@@ -116,7 +116,7 @@ async function sendWhatsApp() {
   if (!has('WHATSAPP_ACCESS_TOKEN') || !has('WHATSAPP_PHONE_NUMBER_ID') || !has('WHATSAPP_UPDATES_TO')) return;
   if (DRY) return record('whatsapp', true, 'dry-run (would send)');
   try {
-    const apiVersion = env.WHATSAPP_API_VERSION || 'v21.0';
+    const apiVersion = env.WHATSAPP_API_VERSION || 'v27.0';
     const res = await fetch(
       `https://graph.facebook.com/${apiVersion}/${env.WHATSAPP_PHONE_NUMBER_ID}/messages`,
       {

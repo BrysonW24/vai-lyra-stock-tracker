@@ -46,7 +46,8 @@ const REGIME_TONE: Record<MarketContextSnapshot['regime'], BriefTone> = {
 
 const RISK_FLAGS: ReadonlyArray<string> = ['overextended', 'elevated_risk', 'invalidated'];
 
-export function buildDailyBrief(data: DashboardData, market: MarketContextSnapshot): DailyBrief {
+/** `direct` is `directCallsAllowed`'s answer: only then may the risk line say what to do. */
+export function buildDailyBrief(data: DashboardData, market: MarketContextSnapshot, direct = false): DailyBrief {
   const lines: BriefLine[] = [];
 
   // A row the no-account screen kept from the authored sample (its live recompute failed) is not
@@ -111,7 +112,8 @@ export function buildDailyBrief(data: DashboardData, market: MarketContextSnapsh
     if (flagged.length > 0) {
       lines.push({
         label: 'Risk watch',
-        text: `${flagged.map((h) => h.symbol).join(', ')} flagged ${flagged[0].riskState.replaceAll('_', ' ')} - review exposure before adding.`,
+        // Each name carries its own state: the first one's was once given to all of them.
+        text: `${flagged.map((h) => `${h.symbol} flagged ${h.riskState.replaceAll('_', ' ')}`).join(', ')}${direct ? ' - review exposure before adding' : ''}.`,
         tone: 'warn',
         symbol: flagged[0].symbol,
       });

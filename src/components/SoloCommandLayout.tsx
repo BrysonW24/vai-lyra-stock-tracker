@@ -29,7 +29,7 @@ import {
   buildLocalWatchlistRows,
 } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
-import { bookTotals } from '@/lib/portfolio-totals';
+import { bookTotals, weightText } from '@/lib/portfolio-totals';
 import {
   loadOnboardingSummary,
   ONBOARDING_SUMMARY_CHANGED_EVENT,
@@ -40,7 +40,6 @@ import { computePortfolioActions } from '@/lib/portfolio-actions';
 import { computeOrientation } from '@/lib/orientation';
 import {
   formatCurrency,
-  formatPercent,
   formatSignedNumber,
   toneClass,
 } from '@/lib/format';
@@ -194,7 +193,7 @@ function SoloPortfolioExposure({
                     {holding.symbol}
                   </p>
                   <p className="font-mono text-[10px] text-ink-3">
-                    Weight {formatPercent(holding.portfolioWeight)}
+                    Weight {weightText(holding)}
                   </p>
                 </div>
                 <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[10px] text-accent">

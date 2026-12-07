@@ -30,7 +30,7 @@ class ValuationMetrics:
     rule_of_40: float | None  # revenue growth % + fcf margin %
     valuation_flag: str  # 'rich' | 'fair' | 'cheap'
     growth_durability_flag: str  # 'growth_durable' | 'challenged' | 'unsustainable'
-    quality_score: float  # 0-100
+    quality_score: float | None  # 0-80, the same blend as src/lib/fundamentals.ts; None when a part is missing
 
 
 def compute_valuation(fundamentals: Fundamentals) -> ValuationMetrics:
@@ -104,17 +104,17 @@ def compute_valuation(fundamentals: Fundamentals) -> ValuationMetrics:
     rule_of_40 = rev_growth + fcf_m
 
     # === Quality Score ===
-    # Components: revenue growth (capped 50), gross margin, fcf margin
-    rev_growth_component = min(fundamentals.revenue_growth_yoy or 0, 50)
-    gross_margin_component = fundamentals.gross_margin or 0
-    fcf_margin_component = min(max(fcf_margin or 0, 0), 100)
-
-    quality_score = (
-        rev_growth_component * 0.4
-        + gross_margin_component * 0.3
-        + fcf_margin_component * 0.3
-    )
-    quality_score = min(max(quality_score, 0), 100)
+    # Components: revenue growth (capped 50), gross margin (capped 100), fcf margin (0-100). The growth
+    # cap is why the top is 80: 20 from growth, 30 and 30 from the margins.
+    # A missing part is not a zero: with one missing there is no score, as on the page.
+    quality_score = None
+    if fundamentals.revenue_growth_yoy is not None and fundamentals.gross_margin is not None and fcf_margin is not None:
+        blend = (
+            min(fundamentals.revenue_growth_yoy, 50) * 0.4
+            + min(fundamentals.gross_margin, 100) * 0.3
+            + min(max(fcf_margin, 0), 100) * 0.3
+        )
+        quality_score = min(max(blend, 0), 100)
 
     # === Valuation Flag (3-way: rich|fair|cheap) ===
     valuation_flag = "fair"
