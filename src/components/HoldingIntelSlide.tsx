@@ -20,7 +20,7 @@ const HYPE_TONE: Record<'rising' | 'steady' | 'cooling', { label: string; cls: s
 export interface HoldingIntel {
   feed: IntelligenceItem[];
   hypeMap: Record<string, TickerHype>;
-  source: 'live' | 'sample';
+  source: 'live' | 'sample' | 'unavailable';
 }
 
 /**
