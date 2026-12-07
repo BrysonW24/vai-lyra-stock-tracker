@@ -19,7 +19,8 @@ import type { NotificationEvent } from './types';
 
 export type WhatsAppTemplateName =
   | 'lyra_signal_alert'
-  | 'lyra_daily_digest'
+  | 'lyra_summary_ready'
+  | 'lyra_price_note'
   | 'lyra_portfolio_risk'
   | 'lyra_order_approval_required';
 
@@ -56,8 +57,12 @@ export type WhatsAppOutboundMessage = WhatsAppTemplateMessage | WhatsAppTextMess
 export const WHATSAPP_TEMPLATE_BODIES: Record<WhatsAppTemplateName, string> = {
   lyra_signal_alert:
     'Lyra signal: {{1}} score {{2}} ({{3}} vs last scan). Action state: {{4}}. Trigger: {{5}}. Review the evidence in the web app: {{6}}. Research, not advice.',
-  lyra_daily_digest:
-    'Lyra daily digest for {{1}}. Top movers: {{2}}. Watchlist triggers: {{3}}. Portfolio: {{4}}. Full digest: {{5}}. Research, not advice.',
+  // One template covers every scheduled summary: it names which one and links to it, so no figure has to
+  // fit a slot (a WhatsApp parameter cannot hold the line breaks of a written read).
+  lyra_summary_ready:
+    'Lyra: your {{1}} for {{2}} is ready. Read it here: {{3}} . Research, not advice.',
+  lyra_price_note:
+    'Lyra price note on a name you watch. {{1}} Detail: {{2}} . Research, not advice.',
   lyra_portfolio_risk:
     'Lyra portfolio risk: {{1}} is {{2}}. {{3}}. Review in the web app: {{4}}. Research, not advice.',
   lyra_order_approval_required:
@@ -124,34 +129,30 @@ export function buildSignalAlertTemplate(input: SignalAlertTemplateInput): Whats
   ]);
 }
 
-// --- daily_digest ---------------------------------------------------------------
+// --- scheduled summaries ---------------------------------------------------------
 
-export interface DailyDigestTemplateInput {
-  /** Human date label, e.g. "Wed 11 Jun". */
+export interface SummaryReadyTemplateInput {
+  /** What it is, in the reader's words, e.g. "daily digest". */
+  summaryName: string;
+  /** Human or ISO date label. */
   dateLabel: string;
-  /** Deterministic top movers, already ranked by the engine. */
-  topMovers: Array<{ symbol: string; signalScore: number; scoreDelta: number }>;
-  watchlistTriggerCount: number;
-  /** One-line deterministic portfolio summary, e.g. "2 holdings flagged, none critical". */
-  portfolioSummary: string;
-  digestUrl: string;
+  url: string;
 }
 
-export function buildDailyDigestTemplate(input: DailyDigestTemplateInput): WhatsAppTemplateMessage {
-  const movers =
-    input.topMovers.length === 0
-      ? 'no significant movers'
-      : input.topMovers
-          .slice(0, 3)
-          .map((m) => `${m.symbol} ${m.signalScore} (${m.scoreDelta >= 0 ? '+' : ''}${m.scoreDelta})`)
-          .join(', ');
-  return buildTemplate('lyra_daily_digest', [
-    input.dateLabel,
-    movers,
-    String(input.watchlistTriggerCount),
-    input.portfolioSummary,
-    input.digestUrl,
-  ]);
+export function buildSummaryReadyTemplate(input: SummaryReadyTemplateInput): WhatsAppTemplateMessage {
+  return buildTemplate('lyra_summary_ready', [input.summaryName, input.dateLabel, input.url]);
+}
+
+// --- price move or the reader's own level ----------------------------------------
+
+export interface PriceNoteTemplateInput {
+  /** The sentence the engine wrote, e.g. "NVDA closed above your level of $120.00." */
+  sentence: string;
+  url: string;
+}
+
+export function buildPriceNoteTemplate(input: PriceNoteTemplateInput): WhatsAppTemplateMessage {
+  return buildTemplate('lyra_price_note', [input.sentence, input.url]);
 }
 
 // --- portfolio_risk -------------------------------------------------------------
@@ -234,10 +235,10 @@ const PORTFOLIO_RISK_EVENT_TYPES: ReadonlySet<NotificationEvent['type']> = new S
   'risk_blocked',
 ]);
 
-const DIGEST_EVENT_TYPES: ReadonlySet<NotificationEvent['type']> = new Set([
-  'daily_digest',
-  'weekly_report',
-]);
+const SUMMARY_NAMES: Partial<Record<NotificationEvent['type'], string>> = {
+  daily_digest: 'daily digest',
+  weekly_report: 'weekly report',
+};
 
 /**
  * Account-activity / order-lifecycle types. Their meaningful template (order-approval) needs
@@ -310,15 +311,14 @@ export function buildWhatsAppMessageForEvent(event: NotificationEvent): WhatsApp
       return eventTextMessage(event);
     }
 
-    if (DIGEST_EVENT_TYPES.has(event.type)) {
-      return buildDailyDigestTemplate({
-        dateLabel: eventDateLabel(event),
-        // No fabricated movers - the digest body is the deterministic summary the engine produced.
-        topMovers: [],
-        watchlistTriggerCount: 0,
-        portfolioSummary: event.body || event.triggerReason,
-        digestUrl: eventEvidenceUrl(event),
-      });
+    const summaryName = SUMMARY_NAMES[event.type];
+    if (summaryName) {
+      return buildSummaryReadyTemplate({ summaryName, dateLabel: eventDateLabel(event), url: eventEvidenceUrl(event) });
+    }
+
+    // A price move or a crossed level has no score: the signal template would invent one.
+    if (event.type === 'watchlist_price_move') {
+      return buildPriceNoteTemplate({ sentence: event.body || event.triggerReason, url: eventEvidenceUrl(event) });
     }
 
     if (PORTFOLIO_RISK_EVENT_TYPES.has(event.type)) {

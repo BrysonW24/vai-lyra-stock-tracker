@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.176.13',
+    date: '2026-12-07',
+    title: 'WhatsApp templates made ready, not switched on',
+    highlights: [
+      'A price move or crossed level would go out as its own sentence, not as a signal score.',
+      'Digest and weekly report say they are ready and link to them, claiming nothing about their contents.',
+    ],
+  },
+  {
     version: '0.163.9',
     date: '2026-12-07',
     title: 'A decision journal on the Trade Log',
