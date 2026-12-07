@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.177.0',
+    date: '2026-12-07',
+    title: 'Wider world feed',
+    highlights: [
+      'The world feed reads 72 more companies across AI, chips, power, robotics, cybersecurity and quantum, and several theme tags are corrected.',
+      'Everyday words such as \'on\', \'be\' and \'net\' are no longer read as company tickers in chat.',
+      'Search suggestions use current symbols for Block and ABB, and no longer suggest Wish.',
+    ],
+  },
+  {
     version: '0.153.1',
     date: '2026-12-07',
     title: 'Robotics, quantum, AI, cybersecurity and chips, worldwide',

@@ -167,7 +167,7 @@ export async function readWorldSnapshot(
       if (!instrument.themeOnly) recorded++;
       return kept.bars;
     }
-    // Theme-only names are never read live here: 170 requests do not fit the board's eight seconds.
+    // Theme-only names are never read live here: a couple of hundred requests do not fit the board's eight seconds.
     // They are as recent as the last recorded close, and each carries its date.
     if (instrument.themeOnly) return kept?.bars ?? null;
     const left = stopAt - Date.now();

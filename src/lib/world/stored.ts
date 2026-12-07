@@ -34,7 +34,7 @@ const MARKETS = contract.markets as Record<string, Market>;
 const WINDOW_DAYS = 90;
 /** PostgREST returns at most this many rows however many are asked for. */
 const PAGE = 1000;
-/** Room for ~170 instruments x ~64 sessions, with as much again to grow. */
+/** Room for ~244 instruments x ~64 sessions (about 16 pages), with half as much again to grow. */
 const MAX_PAGES = 24;
 /** Pages asked for together, so a dozen of them fit inside the timeout. */
 const PARALLEL = 6;
