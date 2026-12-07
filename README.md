@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.167.7  2026-12-07  The portfolio page no longer scrolls sideways
 0.167.6  2026-12-07  Choosing an alert mode keeps your snooze
 0.167.4  2026-12-07  STOP tells the truth, and quiet hours cover the last direct alert
 0.167.3  2026-12-07  Telegram commands say when your account could not be read
@@ -748,7 +749,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(312 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(313 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
