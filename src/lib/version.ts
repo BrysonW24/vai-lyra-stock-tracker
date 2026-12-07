@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.163.4',
+    date: '2026-12-07',
+    title: 'Ready to score a local model',
+    highlights: [
+      'The eval runner can be pointed at a model on the same machine, off unless set, and only on that machine.',
+      'The messaging exam is the first job to score. No model has been run.',
+    ],
+  },
+  {
     version: '0.163.3',
     date: '2026-12-07',
     title: 'Fundamentals are real company filings',
