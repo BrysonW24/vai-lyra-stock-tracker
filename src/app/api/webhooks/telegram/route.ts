@@ -61,7 +61,7 @@ import { menuFor } from '@/lib/notifications/telegram-menu';
 import { record as recordInLedger, typeForGenerator, METRICS, type Metric } from '@/lib/messaging/ledger';
 import { readerForChat, recordFeedback, type FeedbackOutcome } from '@/lib/feedback/store';
 import { generationFromMarkup, nextStep, NOTE_REPLY, parseFeedbackData } from '@/lib/feedback/telegram-feedback';
-import { completeTelegramPairing, disconnectChat, pairedUserForChat } from '@/lib/notifications/telegram-pairing';
+import { completeTelegramPairing, disconnectChat, pairedAccountForChat } from '@/lib/notifications/telegram-pairing';
 import { SUBSCRIBE_TOPICS, TELEGRAM_START_PREFIX } from '@/lib/subscribe';
 import { appBaseUrl } from '@/lib/subscribe-server';
 import { activateTelegramSubscriber, activeChatSubscription, unsubscribeChat, type SupabaseLike } from '@/lib/subscribe-store';
@@ -271,7 +271,8 @@ async function buildReply(parsed: ParsedMessage, ctx: ReplyContext): Promise<str
   if (parsed.kind === 'start') return startReply(parsed.args, ctx);
   if (parsed.command === 'stop') return stopReply(ctx);
 
-  const userId = ctx.client ? await pairedUserForChat(ctx.client, ctx.chatId) : null;
+  const account = ctx.client ? await pairedAccountForChat(ctx.client, ctx.chatId) : null;
+  const userId = account?.userId ?? null;
   const paired = Boolean(userId);
   switch (parsed.command) {
     case 'why':
@@ -280,7 +281,7 @@ async function buildReply(parsed: ParsedMessage, ctx: ReplyContext): Promise<str
     case 'week':
     case 'when':
       if (!userId || !ctx.client) return `That needs a connected account. ${pairingPrompt(ctx.base)}`;
-      return accountAnswer(parsed.command, parsed.args, { client: ctx.client, userId, base: ctx.base, now: ctx.now });
+      return [await accountAnswer(parsed.command, parsed.args, { client: ctx.client, userId, base: ctx.base, now: ctx.now }), account?.note].filter(Boolean).join('\n\n');
     case 'status':
       return statusReply(ctx, paired);
     case 'portfolio':
