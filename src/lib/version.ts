@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.161.3',
+    date: '2026-12-07',
+    title: 'Your portfolio total comes first',
+    highlights: [
+      'The portfolio page now opens on what your holdings are worth, with the change since you bought them directly under it.',
+    ],
+  },
+  {
     version: '0.161.2',
     date: '2026-12-07',
     title: 'Emerging winners loads without a page error',

@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.161.3] - 2026-12-07
+
+Your portfolio total comes first.
+
+### Changed
+
+- The portfolio page now opens on what your holdings are worth, with the change since you bought them directly under it.
+
 ## [0.161.2] - 2026-12-07
 
 Emerging winners loads without a page error.
@@ -2530,7 +2538,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.2...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.3...HEAD
+[0.161.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.2...v0.161.3
 [0.161.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.1...v0.161.2
 [0.161.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.0...v0.161.1
 [0.161.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.9...v0.161.0
