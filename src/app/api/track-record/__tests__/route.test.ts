@@ -18,6 +18,7 @@ vi.mock('@/lib/ratelimit', () => ({
   rateLimitShared: async () => ({ allowed: true, remaining: 100, retryAfterSec: 0 }),
 }));
 
+import { resetCacheForTests } from '@/lib/cache';
 import { GET } from '../route';
 
 function request(): NextRequest {
@@ -40,6 +41,33 @@ function clientWithRows(rows: unknown[], cap = 1000) {
 describe('GET /api/track-record', () => {
   afterEach(() => {
     hoisted.client = null;
+    resetCacheForTests();
+  });
+
+  it('reads the table once, then answers from the cache', async () => {
+    const client = clientWithRows([
+      { signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', return_20d: 5, signal_candle_time: '2026-07-10T00:00:00Z' },
+    ]);
+    const from = vi.spyOn(client, 'from');
+    hoisted.client = client;
+    const first = await (await GET(request())).json();
+    const second = await (await GET(request())).json();
+    expect(second).toEqual(first);
+    expect(from).toHaveBeenCalledTimes(1);
+  });
+
+  it('never caches a failed read', async () => {
+    const chain = {
+      select: () => chain,
+      order: () => chain,
+      range: () => Promise.resolve({ data: null, error: { message: 'boom' } }),
+    };
+    hoisted.client = { from: () => chain };
+    expect(((await (await GET(request())).json()) as { provenance: string }).provenance).toBe('empty');
+    hoisted.client = clientWithRows([
+      { signal_type: 'momentum_recovery_v1', signal_status: 'strong_setup', return_20d: 5, signal_candle_time: '2026-07-10T00:00:00Z' },
+    ]);
+    expect(((await (await GET(request())).json()) as { provenance: string }).provenance).toBe('measured');
   });
 
   it('serves an honest EMPTY record when Supabase is not configured', async () => {
