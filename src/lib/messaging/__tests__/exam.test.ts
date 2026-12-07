@@ -5,7 +5,7 @@ import { codeMessage, grade, modelPrompt, type ExamCase } from '../exam';
 const exam = cases as unknown as ExamCase[];
 const byId = (id: string) => exam.find((testCase) => testCase.id === id)!;
 
-describe('the messaging exam', (): string => {
+describe('the messaging exam', () => {
   it.each(exam.map((testCase) => [testCase.id, testCase] as const))("the code's own message passes %s", (_id, testCase) => {
     expect(grade(testCase, codeMessage(testCase))).toEqual([]);
   });
