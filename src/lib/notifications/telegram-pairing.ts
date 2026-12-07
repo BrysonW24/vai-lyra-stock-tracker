@@ -51,7 +51,7 @@ export async function completeTelegramPairing(
   now: Date = new Date(),
 ): Promise<{ outcome: PairingOutcome; userId?: string }> {
   if (!code.trim()) return { outcome: 'invalid' };
-  const { data } = await client
+  const { data, error } = await client
     .from('channel_pairing_codes')
     .select('id, user_id, expires_at, used_at')
     .eq('code_hash', hashPairingCode(code))
@@ -60,6 +60,7 @@ export async function completeTelegramPairing(
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle();
+  if (error) return { outcome: 'error' };
   const row = data as PairingRow | null;
   if (!row) return { outcome: 'invalid' };
   if (new Date(row.expires_at).getTime() < now.getTime()) return { outcome: 'expired' };
@@ -112,8 +113,8 @@ export async function pairedAccountForChat(client: SupabaseLike, chatId: string,
 }
 
 /** STOP from a paired chat: retire the channel and switch the preference off, so nothing else is sent there. */
-export async function disconnectChat(client: SupabaseLike, chatId: string, now: Date = new Date()): Promise<string | null> {
-  const userId = await pairedUserForChat(client, chatId);
+export async function disconnectChat(client: SupabaseLike, chatId: string, now: Date = new Date(), onUnreadable?: () => void): Promise<string | null> {
+  const userId = await pairedUserForChat(client, chatId, onUnreadable);
   if (!userId) return null;
   const stamp = now.toISOString();
   await client.from('notification_channels').update({ is_active: false, updated_at: stamp }).eq('channel_type', 'telegram').eq('destination', chatId);
