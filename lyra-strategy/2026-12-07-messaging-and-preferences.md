@@ -1,10 +1,31 @@
 # Messaging and preferences - design for the founder's reaction
 
-7 December 2026. Lane F. Status: **proposed**. Section 7 is the part that needs you.
+7 December 2026. Lane F. Status: **proposed**. Section 10 is the part that needs you. Rules that need
+more room (WhatsApp, the scheduler, the request store) are in
+[the detail note](2026-12-07-messaging-detail.md). The wording of items you asked for in a sentence is my
+reading of it: correct anything that is not what you meant.
 
 **Today, plainly:** people on `/subscribe` receive nothing. Their briefing is the paid AI Briefing, and
-that job is switched off. The free evening briefing (v0.145.0) puts a briefing in the app but sends it
+that job is switched off. The free evening briefing (v0.150.0) puts a briefing in the app but sends it
 to nobody. Sending it to subscribers is part of this work.
+
+## 0. Signing up is a chat
+
+You liked this, so it is the main path (Telegram first). One tap on `/subscribe`, in account settings or
+on the circle invite opens the person's own private chat with the bot, using the links Lyra already
+uses. The bot asks, they tap: sizes, subjects, names they hold (typed, read by code only), which updates
+and when, their time zone, fun facts. About a minute. It then shows **what it understood** with "Looks
+right" and "Change", and sends a **first sample built from their answers** out of the latest published
+update, with its date. If nothing has been published yet it says so and when the first will come: no
+made-up sample. Stopping half way keeps what was ticked and sends no chasers; STOP works at any step.
+
+The web checklist stays for people with no chat app, and both write the same profile.
+
+**Pilot line**, shown where sizes are picked (web and chat), in `/start` and `/help`, and whenever
+coverage falls short:
+
+> Lyra is in pilot. It follows about 60 US tech names closely, plus news it can source. A size with
+> nothing behind it sends nothing yet. Ask for more with /tickers.
 
 ## 1. One profile, every channel
 
@@ -14,7 +35,8 @@ to nobody. Sending it to subscribers is part of this work.
 | Subjects | the 11 themes and 4 desks `/subscribe` has today, plus rates/FX/oil and crypto | every subject |
 | Regions | US, Australia, Asia, Europe | every region |
 | Names | up to 20 tickers they hold or watch | none |
-| When | morning, evening, or Friday only; quiet hours; time zone | morning and evening, quiet 10pm-7am Sydney |
+| Schedule | which updates, which days, what time, time zone, quiet hours (section 4) | morning and evening on weekdays, quiet 10pm-7am Sydney |
+| Fun facts | off, one or two a day | two |
 | Detail | short (my matches, then a count of the rest) or full (my matches first, then the rest) | full |
 | Learning | on or off | on |
 
@@ -82,7 +104,24 @@ hours; after two left unanswered for three days, no more until they open `/me`. 
 Example: "Lately your reads led with chips and power. Want more on small caps too? [Yes] [No] [Stop
 asking]"
 
-## 4. Curating
+## 4. Scheduled updates and fun facts
+
+Each person has two slots, **morning** and **evening** (circle members get the circle's reads in them),
+plus alerts for accounts. They choose which, on which days, at what local time and in which zone. Change
+it any time with `/schedule` or `/facts`, a button, or account settings.
+
+One scheduler serves every channel: a job fires every 30 minutes and the app works out who is due, as
+the circle already ignores a firing before its Sydney time. So **the smallest step is 30 minutes**. The
+promise is "from 7:30", not "at 7:30": GitHub's timers run late and have skipped hours before. A time
+earlier than the writing is finished (about 9am and 9pm Sydney in summer) sends when it is ready. A time
+inside quiet hours waits for them to end. Nothing is sent twice.
+
+**Fun facts** are their own short message just after each slot, from Lyra's checked list: never written
+by a model, always with the source, never a tip, matched to the person's picks where one fits, and not
+repeated until they have had them all. Only **48 of the 180 facts have a source** today, which is about
+five weeks at two a weekday. I will add more, each checked against its page.
+
+## 5. Curating
 
 The facts and the writing are shared. Code scores each item for each person: one of their names, then a
 chosen subject or size, then a noticed interest, then everything else, keeping the original order within
@@ -95,7 +134,19 @@ people, and every extra call is another chance for a wrong sentence. I recommend
 Research only: a preference decides what Lyra reports on, never what to do about it. Every existing
 guard stays on every message.
 
-## 5. How we know it works
+## 6. Requests and feedback (the pilot's ears)
+
+- `/tickers BHP.AX, SOFI` (or a button when something is not covered): saved, answered "logged for the
+  pilot", no date promised. Symbols are checked, 10 per message and 20 a day.
+- `/feedback` is the one door for notes, for every member and chat sign-up, with one tap for bug, idea,
+  praise or other. It is the circle's existing path, widened, not a second one.
+- **One store, in your database** (Supabase), because lane A can query it and it survives longer than the
+  cache. Until you apply the migration, entries wait in Redis and are moved over; none are lost.
+- **Distribution:** a weekly digest to the owners and `/requests` any time: names and sizes ranked by how
+  many different people asked (what decides the scanner's next names), then bugs and ideas. Code counts;
+  a model may summarise notes but never changes a number. Nothing is added to the scanner automatically.
+
+## 7. How we know it works
 
 - **Ledger:** daily counts only, no names or chat ids, by message type, channel and size: accepted by
   Telegram or the email service (neither proves it was read), failed, 👍, 👎, reasons, questions asked,
@@ -103,18 +154,30 @@ guard stays on every message.
 - **Relevance score:** the share of a message's items that match the reader's profile. Not scored for
   someone with an empty profile.
 - **Report:** one command prints the week.
-- **Offline exam** (`lyra-evals/messaging/`): made-up people and made-up days. The update must lead with
-  the matches, invent no figure or name, pass every guard and admit an empty size. It runs on the code
-  in CI, and any open model can sit the same exam through lane E's one door for model calls.
+- **Offline** (before anything ships): the exam in `lyra-evals/messaging/`, made-up people and days. The
+  update must lead with the matches, invent no figure or name, pass every guard and admit an empty size.
+  The code sits it in CI; any model, hosted or on our own machine, sits it through lane E's eval runner.
+  Requests are examined too: saved once, an uncovered size gets the pilot line, injected instructions are
+  stored as text, and the tally matches the store.
+- **Online** (what real readers do): accepted, failed, taps, 👍/👎, answers, pauses, STOPs, fun facts
+  switched off. Telegram gives no delivery or read receipt, so "opened" means they tapped something.
+- **Side by side:** each count carries which model and prompt wrote the message, so the report puts the
+  exam score beside how readers responded. A winner offline that readers rate worse does not stay.
 
-## 6. Order of work
+## 8. WhatsApp
 
-1. v0.145.0 - the free evening briefing (in progress now).
+Not built until you say yes. It needs your Meta business verification, message templates approved by
+Meta and a token; it charges per message; and outside 24 hours of the person's last message only an
+approved template may be sent. The detail note lists each step.
+
+## 9. Order of work
+
+1. v0.150.0 - the free evening briefing (built and green, waiting to be merged).
 2. The harness and the offline exam (does not wait for you).
-3. v0.150.0 - the checklist and the profile on all four channels.
-4. Curated sending, including subscribers, then the weekly question.
+3. The next version - the profile, the chat sign-up, the web checklist, `/tickers` and `/feedback`.
+4. The scheduler, curated sending (including subscribers), fun facts, then the weekly question.
 
-## 7. Your call
+## 10. Your call
 
 | # | Choice | I recommend |
 | --- | --- | --- |
@@ -122,3 +185,5 @@ guard stays on every message.
 | 2 | A size with little or nothing behind it: tickable with an honest line, or greyed out | tickable, so we learn what people want |
 | 3 | Noticed interests: may reorder on their own (shown in `/me`), or do nothing until the person says yes | reorder on their own |
 | 4 | One shared text reordered per person, or a model call per person | one shared text |
+| 5 | "Online vs offline": did you mean tests against real readers (as section 7 has it), hosted models against our own machine, or what happens when a person or the app is offline? | the first; the second is covered anyway |
+| 6 | WhatsApp: start Meta's verification now, or after Telegram has run for a few weeks | after |
