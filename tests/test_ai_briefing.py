@@ -13,6 +13,7 @@ import workers.stock_scanner.ai_briefing as ab
 import workers.stock_scanner.briefing_guard as bg
 from tests.test_daily_read import SYDNEY, UTC, _FakeClient, _FakeQuery, _settings
 import workers.stock_scanner.briefing_subscribers as bs
+from workers.stock_scanner.feedback import vote_keyboard
 from workers.stock_scanner.notification_dispatch import DispatchResult
 from workers.stock_scanner.telegram import TelegramResult
 
@@ -622,7 +623,8 @@ def test_run_serves_subscribers_their_own_copy_and_resends_only_to_those_missed(
 
 
 def _vote(generation_id):
-    return {"inline_keyboard": [[{"text": "👍 Useful", "callback_data": f"fb:{generation_id}:u"}, {"text": "👎 Not for me", "callback_data": f"fb:{generation_id}:d"}]]}
+    # The shape is pinned in test_generation_record; here it matters which generation it points at.
+    return vote_keyboard(generation_id, "https://lyra.example")
 
 
 def test_run_records_the_briefing_once_and_every_reader_rates_the_same_generation(harness, monkeypatch):

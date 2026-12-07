@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { checkInOn } from '@/lib/preferences/check-in';
+import { recordAnswer } from '@/lib/preferences/floor';
 import { z } from 'zod';
 import { EMPTY_PROFILE, normaliseProfile } from '@/lib/preferences/profile';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -24,8 +26,9 @@ const Change = z
         quietEnd: z.string().max(5),
       })
       .optional(),
+    checkIn: z.object({ ticks: z.array(z.string().max(16)).max(8) }).optional(),
   })
-  .refine((change) => change.capTiers !== undefined || change.schedule !== undefined);
+  .refine((change) => change.capTiers !== undefined || change.schedule !== undefined || change.checkIn !== undefined);
 
 const unavailable = () => NextResponse.json({ ok: false, unavailable: true });
 /** Postgres and PostgREST's two ways of saying the table is not there. */
@@ -58,7 +61,18 @@ export async function PUT(request: NextRequest) {
   // What is already kept stays; only what was sent changes.
   const current = await supabase.from('preference_profiles').select('profile').eq('user_id', userId).maybeSingle();
   if (current.error) return missingTable(current.error.code) ? unavailable() : NextResponse.json({ ok: false }, { status: 500 });
-  const profile = normaliseProfile({ ...(current.data?.profile as object | undefined), ...change.data });
+  const kept = normaliseProfile(current.data?.profile);
+  const now = Date.now();
+  const { checkIn: sent, ...rest } = change.data;
+  const checkIn = checkInOn() ? sent : undefined;
+  const profile = normaliseProfile({
+    ...(current.data?.profile as object | undefined),
+    ...rest,
+    // Dated here, never by the browser. A tick on "things to look into" is the tapped yes.
+    ...(checkIn
+      ? { checkIn: { ticks: checkIn.ticks, at: new Date(now).toISOString() }, answers: checkIn.ticks.includes('look') ? recordAnswer(kept.answers, 'cues', 'yes', now) : kept.answers }
+      : {}),
+  });
 
   const { error } = await supabase
     .from('preference_profiles')

@@ -249,4 +249,5 @@ export type InboundCommand =
   | 'goal'
   | 'week'
   | 'when'
+  | 'muted'
   | 'unknown';

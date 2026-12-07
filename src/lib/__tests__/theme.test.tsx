@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import RootLayout from '@/app/layout';
-import { THEME_INIT_SCRIPT, THEME_KEY, getStoredTheme, setTheme } from '@/lib/theme';
+import RootLayout, { viewport } from '@/app/layout';
+import { THEME_COLOR, THEME_INIT_SCRIPT, THEME_KEY, getStoredTheme, setTheme } from '@/lib/theme';
 
 vi.mock('@/app/globals.css', () => ({}));
 vi.mock('@/components/PinGate', () => ({ PinGate: () => null }));
@@ -34,6 +34,7 @@ function firstPaint() {
 afterEach(() => {
   window.localStorage.clear();
   root().removeAttribute('data-theme');
+  document.head.innerHTML = '';
 });
 
 describe('theme default', () => {
@@ -60,5 +61,39 @@ describe('theme default', () => {
     setTheme('light');
     expect(root().getAttribute('data-theme')).toBe('light');
     expect(window.localStorage.getItem(THEME_KEY)).toBe('light');
+  });
+});
+
+/** The colour a phone browser paints its bar: the first theme-color meta in the page. */
+const barColour = () => document.head.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content;
+
+describe('the phone browser bar', () => {
+  const served = () => {
+    document.head.innerHTML = `<meta name="theme-color" content="${viewport.themeColor}">`;
+  };
+
+  it('is light on a first visit', () => {
+    served();
+    firstPaint();
+    expect(viewport.themeColor).toBe(THEME_COLOR.light);
+    expect(barColour()).toBe(THEME_COLOR.light);
+  });
+
+  it('is dark before paint for someone who chose dark', () => {
+    served();
+    window.localStorage.setItem(THEME_KEY, 'dark');
+    firstPaint();
+    expect(barColour()).toBe(THEME_COLOR.dark);
+  });
+
+  it('follows the switch both ways without piling up tags', () => {
+    served();
+    setTheme('dark');
+    setTheme('dark');
+    expect(barColour()).toBe(THEME_COLOR.dark);
+    expect(document.head.querySelectorAll('meta[name="theme-color"]')).toHaveLength(2);
+    setTheme('light');
+    expect(barColour()).toBe(THEME_COLOR.light);
+    expect(document.head.querySelectorAll('meta[name="theme-color"]')).toHaveLength(1);
   });
 });

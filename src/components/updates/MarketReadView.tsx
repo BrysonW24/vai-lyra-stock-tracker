@@ -1,3 +1,4 @@
+import { PILOT_OPENING } from '@/lib/pilot';
 import { AiGeneratedLabel } from '@/components/AiGeneratedLabel';
 import type { PublishedRead } from '@/lib/updates/store';
 import { paragraphs, sessionLabel, writerLabel } from '@/lib/updates/view';
@@ -14,7 +15,7 @@ export function MarketReadView({ read, available }: { read: PublishedRead | null
       <header className="space-y-1">
         <h1 className={pageTitleClass}>Updates</h1>
         <p className="text-xs text-ink-muted">
-          A read of the last US session across the names Lyra scans: what moved, and what it did to the setups. The figures come from the engine;
+          {PILOT_OPENING} A read of the last US session across the names it scans: what moved, and what it did to the setups. The figures come from the engine;
           the commentary is written by an open-source model and checked against them. Research, not advice.
         </p>
       </header>

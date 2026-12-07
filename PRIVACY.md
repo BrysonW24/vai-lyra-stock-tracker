@@ -17,19 +17,23 @@ page at `/privacy`.
 - **Account details** you provide at sign-up: email address and display name.
 - **Preferences** you set: profile/onboarding answers, base currency, dashboard settings,
   and any optional community membership flag.
-- **Company sizes you tick at setup** (optional), to shape what Lyra tells you about. Kept
+- **Company sizes you tick at setup, and your ticks at the one-time check-in** (optional), to shape what Lyra tells you about. Kept
   with your account and in your data export; without an account, only in your browser.
-- **Data you enter:** your portfolio holdings and watchlist items and, if you write them, your plan
+- **Data you enter:** your portfolio holdings and watchlist items, including the date you set a price level on one,
+  and, if you write them, your plan
   for a holding (reason, price level, review date) and your reason for a trade. Those notes are kept
-  in your account where that is switched on, and otherwise only on your device. Other users
-  cannot read them.
-- **Things you ask Lyra to remember** (optional): short notes only you can add, see and
-  forget. Lyra stops reading each one after a year. They are in your data export.
+  in your account where that is switched on, and otherwise only on your device. Other users cannot read them.
+  The people who run Lyra can read the ones kept in your account, to run the service.
+- **Things you ask Lyra to remember** (optional): short notes only you can add and
+  forget. Lyra stops reading each one after a year. Other users cannot see them; the people
+  who run Lyra can, to run the service. They are in your data export.
 - **Delivery destination, only if you set up alerts:** a Telegram chat ID or WhatsApp
-  number. This is where alerts are sent and is visible only to you.
+  number. This is where alerts are sent. Other users cannot see it;
+  the people who run Lyra can, to run the service.
 - **Lyra's invite-only Telegram circle, if someone invites you:** your Telegram first name,
   the topics and company sizes you follow, the tickers you add and the ones you mute, which reads you chose and, until you finish signing up,
-  which step you are on, what you ask Lyra to cover with /tickers, your feedback notes and your thumbs on reads. It is kept in Lyra's
+  which step you are on, what you tick at the one-time check-in, which take-a-look notes you were sent (14 days, once those are switched on), only if noticing is switched on, which tickers you ask about (14 days; one asked about often can show in
+  your reads for 30 days, and /me shows, clears or switches that off), what you ask Lyra to cover with /tickers, your feedback notes and your thumbs on reads. It is kept in Lyra's
   server-side store, not the database. /leave deletes it, except feedback notes you sent.
 - **Anonymous, aggregate usage analytics** (via Vercel Web Analytics): page views and
   interaction counts. No cookies, and no profiling of individuals.
@@ -38,6 +42,7 @@ page at `/privacy`.
   size and for which model and prompt wrote the message; today every count is filed as all sizes and
   as written by code. So that one message is not counted twice when a trade follows it, a marker with
   that delivery's reference number is kept for two days. The counts hold no name, address, chat id or words, and are deleted after 120 days.
+- **Message log.** Where it is switched on, Lyra also keeps a log in your account of the messages a channel accepted for you: when, what kind, which channel, which rule or schedule sent it and why in a few words, which can name a share you hold or watch. It never holds the message itself. Other users cannot read it; the people who run Lyra can, to run the service. It is kept until you delete your account.
 - **Community board participation, if you use it:** ideas you post are public by design
   (title and description only - never your identity). Voting without an account stores a
   random participant key (issued by the server, kept in your browser) purely to count
