@@ -337,3 +337,29 @@ def test_earnings_notices_stay_unless_the_evening_calendar_carries_them(app, mon
         assert left_to_the_calendar() == set() and notified() == ["BHP.AX", "NVDA"], schedule
     schedules[:] = [{"user_id": "u1", "profile": {"schedule": {"morning": None, "days": [1, 2, 3, 4, 5]}}}]
     assert left_to_the_calendar() == {"NVDA"}
+
+
+def test_one_readers_failed_read_does_not_stop_the_next_readers_notices(app, monkeypatch, caplog):
+    sent: list[str] = []
+    monkeypatch.setattr(event_radar, "dispatch_notification", lambda settings, **kw: sent.append(kw["user_id"]) or DispatchResult(attempted=True, ok=True, delivered=True))
+
+    def preferences(user):
+        if user == "u1":
+            raise RuntimeError("read timed out")
+        return {"digest_enabled": False}
+
+    repo = SimpleNamespace(
+        client=app.client,
+        load_user_alert_preferences=preferences,
+        load_company_events_window=lambda *_: [{"event_type": "earnings", "ticker": "AMD", "event_date": "2026-10-08"}],
+        load_upcoming_ipos=lambda *_: [],
+        load_active_user_ids=lambda: ["u1", "u2"],
+        load_portfolio_positions=lambda user: [SimpleNamespace(symbol="AMD")],
+        load_watchlist_items=lambda user: [],
+    )
+    settings = _settings(notification_dispatch_url="https://app.test/d", notification_dispatch_secret="s")
+    with pytest.raises(RuntimeError, match="failed for 1 of 2 readers"):
+        event_radar.send_event_notices(repo, settings, now=EVENING)
+    assert sent == ["u2"]
+    assert "Event notices skipped for one reader: RuntimeError: read timed out" in caplog.text
+    assert "u1" not in caplog.text and "AMD" not in caplog.text

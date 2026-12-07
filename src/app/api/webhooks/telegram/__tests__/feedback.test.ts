@@ -94,7 +94,7 @@ describe('telegram webhook feedback', () => {
     hoisted.calls = [];
     await tap(`fb:${ID}:c`);
     expect(feedbackWrites()).toEqual([]);
-    expect(hoisted.edits.at(-1)?.[2]).toEqual(voteKeyboard(ID));
+    expect(hoisted.edits.at(-1)?.[2]).toEqual(voteKeyboard(ID, 'https://lyra.example/updates'));
   });
 
   it('says honestly when feedback cannot be saved yet, and keeps the buttons so the reader can retry', async () => {

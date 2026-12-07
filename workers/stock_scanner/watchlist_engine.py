@@ -56,6 +56,7 @@ def calculate_watchlist_overlays(
                 watchlist_trigger_state=trigger_state,
                 explanation={
                     "target_price": item.target_price,
+                    "target_price_set_at": item.target_price_set_at,
                     "target_signal_score": item.target_signal_score,
                     "rsi_range": [item.rsi_min, item.rsi_max],
                     "requires_macd_histogram_rising": item.require_macd_histogram_rising,

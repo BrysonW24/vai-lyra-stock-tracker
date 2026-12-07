@@ -35,7 +35,6 @@ function linesFor(card: ContextCard, symbol: string | null): string[] {
     past('at_or_above_target').length ? `at or above your target: ${past('at_or_above_target').join(', ')}` : '',
   ].filter(Boolean);
   if (levels.length) lines.push(`In your book, ${levels.join('; ')}.`);
-  if (card.goal && card.goal.progressPct !== null) lines.push(`You are ${card.goal.progressPct}% of the way to your goal.`);
   return lines;
 }
 

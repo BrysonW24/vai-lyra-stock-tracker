@@ -1,0 +1,47 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { dateWithAge } from '@/lib/track-record';
+
+/** One read per page load, however many surfaces show the link. A failed read is tried again. */
+let newestRead: Promise<string | null> | null = null;
+
+function readNewest(): Promise<string | null> {
+  newestRead ??= fetch('/api/track-record')
+    .then((res) => res.json())
+    .then((body: { ok?: boolean; window?: { to: string } | null }) => {
+      if (!body.ok) throw new Error('unavailable');
+      return body.window?.to ?? null;
+    })
+    .catch(() => {
+      newestRead = null;
+      return null;
+    });
+  return newestRead;
+}
+
+/**
+ * The way from a signal or score to the record of how earlier ones resolved. It states how old the
+ * record is and nothing about how good it was. `age={false}` where the age is already on screen.
+ */
+export function TrackRecordLink({ age = true, className = '' }: { age?: boolean; className?: string }) {
+  const [newest, setNewest] = useState<string | null>(null);
+  useEffect(() => {
+    if (!age) return;
+    let live = true;
+    void readNewest().then((day) => live && setNewest(day));
+    return () => {
+      live = false;
+    };
+  }, [age]);
+
+  return (
+    <p className={`flex flex-wrap items-center gap-x-2 text-[12px] text-ink-3 ${className}`}>
+      <Link href="/track-record" className="inline-flex min-h-[44px] items-center text-blue-info underline underline-offset-2 sm:min-h-[28px]">
+        How past signals turned out
+      </Link>
+      {newest && <span>Newest signal in the record: {dateWithAge(newest)}</span>}
+    </p>
+  );
+}

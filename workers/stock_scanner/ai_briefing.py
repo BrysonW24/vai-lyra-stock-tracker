@@ -852,7 +852,7 @@ def run(now: datetime | None = None) -> int:
         for index, message in enumerate(messages):
             operator_keyboard = keyboard_id if taps_reach_the_webhook(bot_token, settings.telegram_bot_token) else None
             delivery = send_telegram_message(
-                message, send_settings, chat_id=chat_id, silent=silent, parse_mode="HTML", reply_markup=last_part_markup(index, len(messages), operator_keyboard)
+                message, send_settings, chat_id=chat_id, silent=silent, parse_mode="HTML", reply_markup=last_part_markup(index, len(messages), operator_keyboard, settings.app_base_url)
             )
             if delivery.sent_status == "sent":
                 delivered_parts += 1

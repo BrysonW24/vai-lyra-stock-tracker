@@ -1,0 +1,52 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { CHECK_IN_ITEMS, checkInDue, type CheckInItem } from '@/lib/preferences/check-in';
+import { loadDeviceProfile, saveDeviceProfile } from '@/lib/preferences/device';
+import { recordAnswer } from '@/lib/preferences/floor';
+import { ghostButtonClass, panelClass, primaryButtonClass } from '@/lib/ui';
+import { getUsage } from '@/lib/usage-store';
+
+/** The one-time check-in. Shown when due, gone for good once answered or put aside. */
+export function CheckInCard() {
+  const [show, setShow] = useState(false);
+  const [ticks, setTicks] = useState<CheckInItem[]>([]);
+
+  useEffect(() => {
+    const usage = getUsage();
+    setShow(checkInDue({ asked: Boolean(loadDeviceProfile().checkIn), since: usage.firstSeen, visits: usage.sessions }, Date.now()));
+  }, []);
+
+  const finish = (chosen: CheckInItem[]) => {
+    const now = Date.now();
+    const profile = loadDeviceProfile();
+    saveDeviceProfile({
+      checkIn: { at: new Date(now).toISOString(), ticks: chosen },
+      answers: chosen.includes('look') ? recordAnswer(profile.answers, 'cues', 'yes', now) : profile.answers,
+    });
+    setShow(false);
+    // With an account it is kept there too; without one the device copy is the record.
+    void fetch('/api/preferences', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ checkIn: { ticks: chosen } }) }).catch(() => undefined);
+  };
+
+  if (!show) return null;
+  const toggle = (id: CheckInItem) => setTicks((now) => (now.includes(id) ? now.filter((one) => one !== id) : [...now, id]));
+  return (
+    <section className={`${panelClass} space-y-3 p-4`} aria-label="Check-in">
+      <h2 className="text-sm font-semibold text-ink">What would be useful from Lyra?</h2>
+      <div className="grid gap-1.5 sm:grid-cols-2">
+        {CHECK_IN_ITEMS.map((item) => (
+          <label key={item.id} className={`flex min-h-[44px] cursor-pointer items-center gap-2 rounded-cell border px-2.5 py-2 text-[12px] text-ink ${ticks.includes(item.id) ? 'border-accent' : 'border-line'}`}>
+            <input type="checkbox" checked={ticks.includes(item.id)} onChange={() => toggle(item.id)} />
+            {item.label}
+          </label>
+        ))}
+      </div>
+      <p className="text-[11px] leading-snug text-ink-3">Asked once. Your ticks decide what Lyra reports on, never what to buy or sell.</p>
+      <div className="flex gap-2">
+        <button type="button" className={primaryButtonClass} onClick={() => finish(ticks)}>Done</button>
+        <button type="button" className={ghostButtonClass} onClick={() => finish([])}>Not now</button>
+      </div>
+    </section>
+  );
+}
