@@ -327,7 +327,7 @@ export function IntelligenceFeed({ feed, hypeMap, source = 'sample', updatedAt =
 
                     {/* Relative time */}
                     <div className="hidden gap-2 sm:flex sm:items-center">
-                      <span className="text-xs text-ink-3">{ago(item.publishedAt)}</span>
+                      <span className="min-w-24 whitespace-nowrap text-right text-xs text-ink-3">{ago(item.publishedAt)}</span>
                     </div>
 
                     {/* Expand toggle */}
