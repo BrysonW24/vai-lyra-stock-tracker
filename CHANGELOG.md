@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.176.19] - 2026-12-07
+
+Quiet hours cover the last direct alert.
+
+### Changed
+
+- A signal alert the scanner sends straight to its operator now arrives without a sound during quiet hours.
+
 ## [0.176.18] - 2026-12-07
 
 Telegram commands say when your account could not be read.
@@ -2981,7 +2989,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.18...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.19...HEAD
+[0.176.19]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.18...v0.176.19
 [0.176.18]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.17...v0.176.18
 [0.165.21]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.20...v0.165.21
 [0.165.20]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.19...v0.165.20
