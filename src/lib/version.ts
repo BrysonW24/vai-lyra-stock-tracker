@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.159.7',
+    date: '2026-12-07',
+    title: 'Ask Lyra in Telegram about your levels, your goal and your week',
+    highlights: [
+      'New commands: /why, /level, /goal, /week and /when.',
+      'Send /level NVDA 120 to set a price level on a name you watch, or /level to list them.',
+      'Each answer is read from your own account. None of them suggests what to do.',
+    ],
+  },
+  {
     version: '0.159.6',
     date: '2026-12-07',
     title: 'Pick when you hear from Lyra',
