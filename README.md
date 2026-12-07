@@ -5,7 +5,7 @@
 Lyra watches the market on an hourly cadence and scores each stock on momentum recovery: RSI lift, MACD histogram turning up, price location, trend context, and volume participation. A deterministic engine owns every number; an optional AI layer just phrases it for you. Runs on **built-in demo data with zero setup**, and scales up to a live, alerting, AI-explained console when you want it.
 
 > ### 🌐 Real-universe scan (Emerging Winner engine)
-> Beyond the hourly momentum radar, Lyra's **Emerging Winner engine** is built to scan the **real SEC-listed universe** - every US company that files with the SEC (**~10,400 tickers, small-caps included**), fetched **live so new listings are picked up automatically** - using **free public data** (the SEC's `company_tickers.json` + market data via the same provider the scanner uses). The six-model stack (domain scorecard → classifier → analogue → ranker → risk gates → timing) is written to run over that universe, and is not switched on yet.
+> Beyond the hourly momentum radar, Lyra's **Emerging Winner engine** scans the **real SEC-listed universe** - every US company that files with the SEC (**~10,400 tickers, small-caps included**), fetched **live so new listings are picked up automatically** - using **free public data** (the SEC's `company_tickers.json` + market data via the same provider the scanner uses). It runs the full six-model stack (domain scorecard → classifier → analogue → ranker → risk gates → timing) over that universe.
 >
 > It is **coverage-honest**: it populates the domains real market data can support (technical, liquidity, theme) and marks the deep domains it cannot yet source (SEC filings, insider Form-4/13F flow, government contracts, and **delisted history** - the survivorship-safe training gate) as `unavailable` rather than guessing. Enable a live run with `EW_REAL_UNIVERSE=1` (bound the slice with `EW_UNIVERSE_LIMIT`). Full assessment: [`lyra-audits/2026-08-01-model-analysis-harness-audit.md`](./lyra-audits/2026-08-01-model-analysis-harness-audit.md).
 
@@ -119,19 +119,14 @@ grain: the trigger reason, the symbol, a relevance score, and a link back into L
 
 Lyra's predictive layer: the **Emerging Winner Engine**, a six-model pipeline that scores small caps
 against the structural shape of history's winners - then risk-gates every finding before it reaches
-the research queue. It is **built, not switched on**: the nightly job has not scored a real company, so the prediction ledger
-is empty and the queue in the app is an illustrative set. One part is a trained model (the classifier),
-one is a stand-in with invented reference profiles (the analogues) and four are rules.
+the research queue. It runs **shadow-live**: all six models execute end to end, every prediction lands
+in an immutable append-only ledger, and a model is promoted only after its track record earns it.
 Research only - the engine never says what to trade, never prints a price target, and what's missing
 is always on the card. The honest catalogue of every model (its stage and where its numbers come from)
 lives in-app at **/models**; the code lives in [`workers/emerging_winner/`](./workers/emerging_winner/)
 and the full design docs in [`lyra-modelling/`](./lyra-modelling/).
 
 ### The six-model deck
-
-<p align="center">
-  <img src="lyra-modelling/architecture-today-and-next.svg" width="92%" alt="Lyra predictive modelling: what is built today and what comes next" />
-</p>
 
 <p align="center">
   <img src="lyra-modelling/deck-1of7-emerging-winner-engine-overview.png" width="30%" alt="Emerging Winner Engine overview - data sources, 10-domain summary, core model stack, user output" />
@@ -435,6 +430,20 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.161.4  2026-12-07  The prediction engine says it is not switched on
+0.162.8  2026-12-07  Chat shows your money in your currency
+0.162.7  2026-12-07  Finish signing up inside Telegram
+0.162.6  2026-12-07  Where you stand against your goal, in the weekly and monthly review
+0.162.5  2026-12-07  Solo has its own market read
+0.162.4  2026-12-07  The world board groups names by theme
+0.162.2  2026-12-07  Groundwork: your account summary for messages
+0.162.1  2026-12-07  A weekend move says which days it covers
+0.162.0  2026-12-07  One loop report a Friday
+0.161.4  2026-12-07  The weekly message report is off until switched on
+0.161.3  2026-12-07  Your portfolio total comes first
+0.161.2  2026-12-07  Emerging winners loads without a page error
+0.161.1  2026-12-07  The track record says how old it is
+0.161.0  2026-12-07  Your portfolio as a whole
 0.160.9  2026-12-07  Readable chart labels and a taller switch on phones
 0.160.8  2026-12-07  Settings and trade log read as cards on a phone
 0.160.6  2026-12-07  Lyra opens in light, with dark one tap away
@@ -657,7 +666,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(221 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(235 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

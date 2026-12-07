@@ -10,6 +10,10 @@ import type {
   EWGate,
 } from '@/lib/emerging-winner/types';
 
+/** Named zone and locale: the server and the reader's browser must print the same text. */
+const runTime = (iso: string) =>
+  `${new Date(iso).toLocaleString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Sydney' })} Sydney`;
+
 /**
  * Emerging Winner Engine research surface (shadow-live). List-first + progressive disclosure:
  * every candidate is a scannable collapsed row that expands into plain-English sections. The rules
@@ -539,7 +543,7 @@ export function EmergingWinnerView({ queue }: { queue: EmergingWinnerQueue }) {
         /* The server and the browser format the date in their own time zones. */
         <p className="mt-6 text-center text-[10px] text-ink-dim" suppressHydrationWarning>
           {queue.engine_version}
-          {queue.generated_at ? ` · ${new Date(queue.generated_at).toLocaleString()}` : ''}
+          {queue.generated_at ? ` · ${runTime(queue.generated_at)}` : ''}
         </p>
       )}
     </div>
