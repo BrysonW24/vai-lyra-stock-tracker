@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.166.17] - 2026-12-07
+
+Sign-up no longer saves everyday words as holdings.
+
+### Changed
+
+- Replying later, maybe or cheers when asked for your names moves on and saves nothing.
+- A word Lyra does not recognise is asked about, never saved as a ticker.
+
 ## [0.166.16] - 2026-12-07
 
 Signals link to how past ones turned out.
@@ -3117,7 +3126,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.16...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.17...HEAD
+[0.166.17]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.16...v0.166.17
 [0.166.16]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.15...v0.166.16
 [0.166.15]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.14...v0.166.15
 [0.166.14]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.13...v0.166.14

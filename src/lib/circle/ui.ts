@@ -118,6 +118,10 @@ export function namesQuestion(holdings: readonly string[]): string {
   return `Which names do you hold? Type the tickers, the way Yahoo writes them: NVDA CBA.AX 005930.KS. They come first in your reads.${now}`;
 }
 
+export function unknownNames(words: readonly string[]): string {
+  return `I did not recognise ${words.join(', ')}, so nothing is saved. Which tickers do you hold? Put a $ in front of one I do not know ($SOFI), or add its exchange (CBA.AX).`;
+}
+
 export function skipNamesKeyboard(holdings: readonly string[]) {
   return { inline_keyboard: [[{ text: holdings.length ? 'Keep these' : 'Skip', callback_data: 'cl:sn' }]] };
 }
