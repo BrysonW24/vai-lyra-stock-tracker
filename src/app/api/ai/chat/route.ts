@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { type AiProvider } from '@/lib/ai/gateway';
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
-import { guardProse } from '@/lib/ai/guardrails/prose';
-import { answerWith } from '@/lib/ai/answer';
+import { askModel } from '@/lib/ai/model';
+import { CHAT_ANSWER, type ChatTurn } from '@/lib/ai/prompts/chat';
 import { figuresOnlyAnswer } from '@/lib/ai/figures-answer';
 import { explicitlyAsked, isOfferable, offerText } from '@/lib/ai/action-offer';
 import { buildDailyBrief } from '@/lib/daily-brief';
@@ -16,7 +16,7 @@ import {
 } from '@/lib/ai/chat-context';
 import { buildHybridKnowledgeBlock } from '@/lib/knowledge/hybrid';
 import { getUserConstraints, buildConstraintsBlock } from '@/lib/ai/user-context';
-import { LYRA_IDENTITY, LYRA_GUARDRAILS, LYRA_CHAT_FORMAT, composeSystem, toneFor } from '@/lib/ai/system-prompt';
+import { toneFor } from '@/lib/ai/system-prompt';
 import { recordAiRun, hashInput } from '@/lib/ai/audit';
 import { recordQuestionSignal } from '@/lib/ai/question-signals';
 import { resolveAiCredentials } from '@/lib/ai/credentials';
@@ -25,10 +25,7 @@ import { parseTradeLogIntent, detectSellLogIntent } from '@/lib/trading/trade-in
 import { lookupMarketQuote } from '@/lib/market/quote';
 import { loadRecentChatTurns, appendChatTurns } from '@/lib/twin/chat-memory';
 
-interface ChatMessage {
-  role: 'user' | 'assistant';
-  content: string;
-}
+type ChatMessage = ChatTurn;
 
 interface ChatRequest {
   messages: ChatMessage[];
@@ -37,23 +34,6 @@ interface ChatRequest {
   agentActions?: boolean;
   soloContext?: unknown;
 }
-
-interface ProposedAction {
-  type: 'add_watchlist' | 'add_portfolio' | 'log_trade';
-  symbol: string;
-  side?: 'buy';
-  notional?: number;
-  /** Preview shown on the confirm card so the user approves a concrete fill, not a blind amount. */
-  estPrice?: number;
-  estShares?: number;
-  estCashAfter?: number;
-}
-
-const ACTION_VERBS: Record<string, ProposedAction['type']> = {
-  add_watchlist: 'add_watchlist',
-  add_portfolio: 'add_portfolio',
-  log_trade: 'log_trade',
-};
 
 const money = (n: number, currency = 'USD') =>
   currency === 'USD'
@@ -168,7 +148,7 @@ export async function POST(request: NextRequest) {
     const creds = resolveAiCredentials(ai, { authenticated, aiIncluded, allowFreePool: true });
     if (creds.source === 'none') return NextResponse.json({ ok: false, reason: 'no_key' });
     // The house budget (a hosted key) and the free caps (the pool) are charged where the model is
-    // actually called - answerWith() below - so a refused or deterministic reply costs nothing.
+    // actually called - askModel() below - so a refused or deterministic reply costs nothing.
 
     const last = messages[messages.length - 1];
     const inputHash = hashInput({ messages, profile, soloContext });
@@ -181,6 +161,8 @@ export async function POST(request: NextRequest) {
       await recordAiRun({
         userId: guard.identity,
         agentName: 'portfolio_assistant',
+        feature: 'chat',
+        promptVersion: CHAT_ANSWER.promptVersion,
         provider: creds.provider,
         model: creds.model || 'n/a',
         inputHash,
@@ -295,25 +277,6 @@ export async function POST(request: NextRequest) {
     // '' for ordinary market/portfolio questions.
     const knowledgeBlock = last?.role === 'user' ? buildHybridKnowledgeBlock(last.content) : '';
     const soloGrounding = soloContext ? buildSoloDeviceGrounding(soloContext, data) : '';
-    const system = composeSystem([
-      LYRA_IDENTITY,
-      'The user is chatting with you. Answer their question directly.',
-      LYRA_GUARDRAILS,
-      LYRA_CHAT_FORMAT,
-      // Action proposals are opt-in. Even when enabled, Lyra only PROPOSES; the user confirms and
-      // deterministic code performs the (reversible) action. Lyra never acts on its own.
-      agentActions
-        ? 'ACTIONS (enabled): ONLY when the user EXPLICITLY asks to add, track, watch, save, or log a specific stock/trade, you may PROPOSE one action by adding a line BEFORE the FOLLOW_UPS line. Forms: "ACTION: add_watchlist || SYMBOL", "ACTION: add_portfolio || SYMBOL", or "ACTION: log_trade || BUY || SYMBOL || AMOUNT". Use the real ticker and numeric dollar amount. Propose at most ONE action, and only the one they asked for. CRITICAL: you do NOT perform the action - the user confirms it via a button. So phrase your reply as an OFFER awaiting their confirmation. NEVER claim you have already added, saved, logged, or processed it. NEVER propose selling, ordering, money movement, or anything they did not explicitly request.'
-        : 'You cannot take actions or change the user data; you explain and answer only.',
-      'NEXT STEPS: After your answer, add one final line in exactly this form: "FOLLOW_UPS: question one || question two || question three". Give 2-3 short, natural questions THIS user would most likely want to ask next, each fully answerable from the same dashboard data and specific (name the tickers or sections). Phrase them as the user would ask ("Why is...", "Compare...", "What about..."). Put nothing after that line.',
-      toneFor(profileForTone),
-      constraintsBlock
-        ? 'PERSONALISATION: Read everything against YOUR PROFILE & CONSTRAINTS below and tie what you say to the stated goal, horizon and risk comfort. CHECK ideas against the constraints - flag when a name sits outside their risk comfort, when a setup would breach the max position size, or when something does not fit the available cash - but do NOT prescribe a trade: never state how many shares to buy or a dollar amount to put in, and never tell them to buy, sell, hold or size a position (that is the NOT ADVICE rule, and it wins). Describe the fit and let them decide.'
-        : false,
-      constraintsBlock || false,
-      `CONTEXT (deterministic, from the latest scan):\n${buildGrounding(data, new Date(), market)}${soloGrounding ? `\n\n${soloGrounding}` : ''}`,
-      knowledgeBlock || false,
-    ]);
     // Cross-session memory: on a fresh session (short in-session history) seed context from the user's
     // OWN prior turns (opt-in, RLS-scoped). Recalled user turns are injection-screened exactly like
     // live ones, so a poisoned memory cannot smuggle in instructions.
@@ -322,35 +285,21 @@ export async function POST(request: NextRequest) {
       const prior = await loadRecentChatTurns(HISTORY_TURNS).catch(() => [] as ChatMessage[]);
       recalled = prior.filter((m) => !(m.role === 'user' && detectInjectionAttempt(m.content)));
     }
-    const historyTurns = [...recalled, ...screenedTurns];
-    const history = historyTurns.map((m) => `${m.role === 'user' ? 'User' : 'Lyra'}: ${m.content}`).join('\n');
-    const prompt = `${history}\nLyra:`;
-
-    const startedAt = Date.now();
-    const completion = await answerWith(creds, guard.identity, {
-      system,
-      prompt,
-      maxTokens: 600,
-      budgetTokens: 600,
-      deadlineMs: ROUTE_BUDGET_MS - (Date.now() - routeStartedAt),
-    });
-    if (!completion.ok) {
+    const completion = await askModel(
+      CHAT_ANSWER,
+      {
+        conversation: [...recalled, ...screenedTurns],
+        actionsEnabled: Boolean(agentActions),
+        tone: toneFor(profileForTone),
+        limits: constraintsBlock,
+        dashboard: buildGrounding(data, new Date(), market),
+        deviceBook: soloGrounding,
+        docs: knowledgeBlock,
+      },
+      { creds, identity: guard.identity, deadlineMs: ROUTE_BUDGET_MS - (Date.now() - routeStartedAt), hashOf: { messages, profile, soloContext } },
+    );
+    if (!completion.ok && completion.failed === 'model') {
       const reason = completion.reason;
-      await recordAiRun({
-        userId: guard.identity,
-        agentName: 'portfolio_assistant',
-        provider: completion.provider,
-        model: completion.model,
-        inputHash,
-        outputHash: null,
-        toolsUsed: [],
-        injectionFlags: [],
-        validationErrors: reason === 'empty_response' ? ['empty_response'] : [],
-        citationCount: 0,
-        status: reason === 'empty_response' ? 'validation_failed' : 'error',
-        refusalReason: reason === 'empty_response' ? 'empty_response' : `provider:${reason}`,
-        latencyMs: Date.now() - startedAt,
-      });
       // The free pool ran out or stumbled: answer with the engine's own figures. A caller over
       // their own share (`free_limit`) gets the plain message instead - figures on tap would make
       // the cap meaningless as a brake on one person's use.
@@ -376,65 +325,9 @@ export async function POST(request: NextRequest) {
       }
       return NextResponse.json({ ok: false, reason });
     }
-    const { text, provider: usedProvider, model: usedModel, usage, costUsd } = completion;
-    const latencyMs = Date.now() - startedAt;
-    // Strip an echoed "Lyra:" turn label, then split off the FOLLOW_UPS line into suggestion chips.
-    let cleaned = text.replace(/^\s*(?:Lyra|Assistant)\s*:\s*/i, '').trim();
 
-    // Parse an optional ACTION line (only honoured when actions are enabled) into a confirm-to-act
-    // proposal, and strip it from the visible answer. The user confirms; Lyra never executes.
-    let action: ProposedAction | null = null;
-    if (agentActions) {
-      const trade = cleaned.match(/\n?\s*ACTION\s*:\s*log_trade\s*\|\|\s*BUY\s*\|\|\s*([A-Za-z0-9.\-]{1,12})\s*\|\|\s*\$?\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*$/im);
-      if (trade) {
-        const symbol = trade[1].toUpperCase().trim();
-        const notional = Number(trade[2].replace(/,/g, ''));
-        if (symbol && Number.isFinite(notional) && notional > 0) action = { type: 'log_trade', symbol, side: 'buy', notional };
-        cleaned = cleaned.replace(trade[0], '').trim();
-      }
-      const am = cleaned.match(/\n?\s*ACTION\s*:\s*(add_watchlist|add_portfolio)\s*\|\|\s*([A-Za-z.\-]{1,8})\s*$/im);
-      if (am) {
-        const type = ACTION_VERBS[am[1].toLowerCase()];
-        const symbol = am[2].toUpperCase().trim();
-        if (type && symbol) action = { type, symbol };
-        cleaned = cleaned.replace(am[0], '').trim();
-      }
-    }
-
-    let answer = cleaned;
-    let suggestions: string[] = [];
-    const m = cleaned.match(/^([\s\S]*?)\n+\s*FOLLOW[_ ]?UPS\s*:\s*([\s\S]*)$/i);
-    if (m) {
-      answer = m[1].trim();
-      suggestions = m[2]
-        .split(/\s*\|\|\s*|\n+/)
-        .map((s) => s.replace(/^[-*\d.)\s]+/, '').trim())
-        .filter(Boolean)
-        .slice(0, 3);
-    }
-
-    // Output-side guardrails - the same doctrine the agent/GenUI paths already enforce
-    // mechanically. The allow-set is every numeral in the grounding the model actually saw
-    // (system context + the screened history, so the user's own figures are echoable).
-    // Fabricated-figure sentences are stripped; advice / injection-echo still blocks.
-    // Suggestion chips are user-voice questions, not factual claims - they stay unguarded.
-    const guarded = guardProse(answer || cleaned, [system, history]);
-    if (!guarded.ok) {
-      await recordAiRun({
-        userId: guard.identity,
-        agentName: 'portfolio_assistant',
-        provider: usedProvider,
-        model: usedModel,
-        inputHash,
-        outputHash: hashInput(answer),
-        toolsUsed: [],
-        injectionFlags: guarded.verdict.blockedReasons,
-        validationErrors: [],
-        citationCount: 0,
-        status: 'refused',
-        refusalReason: `guardrail_block: ${guarded.verdict.blockedReasons.join('; ') || 'empty after strip'}`,
-        latencyMs,
-      });
+    if (!completion.ok) {
+      const { action, suggestions } = completion.value ?? { action: null, suggestions: [] };
       // The model's wording was stopped, but the reader asked for this action in so many words:
       // offer it in the app's own words rather than leave them with a refusal. Only ever a
       // watchlist or portfolio entry - a buy the model proposed, with an amount the model chose,
@@ -448,31 +341,9 @@ export async function POST(request: NextRequest) {
         suggestions,
       });
     }
-    const finalText = guarded.text;
+    const { text: finalText, suggestions, action } = completion.value;
 
-    // Durable-by-design audit (hash-only) + the Listening layer (captures the question on purpose).
-    await recordAiRun({
-      userId: guard.identity,
-      agentName: 'portfolio_assistant',
-      provider: usedProvider,
-      model: usedModel,
-      inputHash,
-      outputHash: hashInput(finalText),
-      toolsUsed: [],
-      injectionFlags: [
-        ...guarded.verdict.warnings,
-        ...guarded.strippedFigures.map((f) => `stripped:${f}`),
-        ...guarded.removedPredictions.map((why) => `prediction:${why}`),
-      ],
-      validationErrors: [],
-      citationCount: 0,
-      status: 'ok',
-      refusalReason: null,
-      latencyMs,
-      inputTokens: usage?.inputTokens ?? null,
-      outputTokens: usage?.outputTokens ?? null,
-      costUsd,
-    });
+    // The Listening layer captures the question on purpose; the run itself is already on record.
     if (authenticated && last?.role === 'user') recordQuestionSignal(last.content);
 
     // Persist this exchange for cross-session recall (opt-in + RLS enforced inside; best-effort).

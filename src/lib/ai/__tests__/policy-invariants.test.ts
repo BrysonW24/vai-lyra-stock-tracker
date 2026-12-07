@@ -23,14 +23,13 @@ function walkRoutes(dir: string): string[] {
 const ROUTE_FILES = walkRoutes(API_ROOT);
 const src = (f: string) => readFileSync(f, 'utf8');
 
-// A route reaches the model if it calls the gateway directly or delegates to a model-calling helper.
+// A route reaches the model if it goes through the door or delegates to a helper that does.
 function reachesModel(code: string): boolean {
-  return /\bcomplete\s*\(/.test(code) || /\brun(?:ResearchAnalyst|TradeReadiness|PaperBotCommand|Structured)\b/.test(code);
+  return /\baskModel\s*\(/.test(code) || /\brun(?:ResearchAnalyst|TradeReadiness|PaperBotCommand)\b|\bproposeBotRun\b/.test(code);
 }
-const callsGatewayDirectly = (code: string) => /\bcomplete\s*\(/.test(code) && /@\/lib\/ai\/gateway/.test(code);
-
+// Anything that gets an answer without the door skips the prompt's output check.
+const goesRoundTheDoor = (code: string) => /\b(?:complete|completeFromPool|answerWith)\s*\(/.test(code);
 const AUTH_GATES = /\bguardAiRoute\b|\bresolveAiCredentials\b|\bgetSessionUser\b/;
-const OUTPUT_GUARDS = /\bguardProse\b|\bevaluateGuardrails\b|\bvalidateGenUIView\b|\bvalidateAgentOutput\b/;
 
 describe('AI policy invariants · routes', () => {
   it('found the AI route surface', () => {
@@ -42,9 +41,13 @@ describe('AI policy invariants · routes', () => {
     expect(offenders, `ungated model routes: ${offenders.join(', ')}`).toEqual([]);
   });
 
-  it('every route that calls the gateway directly guards its output', () => {
-    const offenders = ROUTE_FILES.filter((f) => callsGatewayDirectly(src(f)) && !OUTPUT_GUARDS.test(src(f)));
-    expect(offenders, `unguarded-output gateway routes: ${offenders.join(', ')}`).toEqual([]);
+  it('sees the routes that reach a model, so the checks above are not passing on nothing', () => {
+    expect(ROUTE_FILES.filter((f) => reachesModel(src(f))).length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('no route gets an answer without the door, which runs the output check', () => {
+    const offenders = ROUTE_FILES.filter((f) => goesRoundTheDoor(src(f)));
+    expect(offenders, `routes going round the door: ${offenders.join(', ')}`).toEqual([]);
   });
 
   it('no route imports a forbidden tool as an executable path', () => {

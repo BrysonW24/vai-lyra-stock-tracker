@@ -21,6 +21,16 @@ Money totals that add up, live prices for every name you hold without an account
 - Searching a company name opens that company, and the paper bot explains in words why it could not run.
 - Companies that have stopped trading under their old symbol are gone from the lists, and Pure Storage shows as P (Everpure).
 
+## [0.149.0] - 2026-12-07
+
+One door for every AI call: each one versioned, checked before you see it and recorded.
+
+### Changed
+
+- Every AI answer in the app now goes through the same path: a versioned prompt, a check against the figures Lyra computed, and one usage record. An answer that fails its check never reaches the screen.
+- Smart money only lists a company that its news headlines actually name, and one reading now serves everyone for an hour instead of a new model call on every visit.
+- AI requests made on an OpenAI key now ask OpenAI not to store them, and a Google key is no longer sent in the web address.
+
 ## [0.148.1] - 2026-12-07
 
 A backend you can rely on: a scan that sees nothing says so, your alerts only ever go to you, and the rate-decision dates run into 2028.
@@ -2069,7 +2079,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.0...HEAD
-[0.153.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.148.1...v0.153.0
+[0.153.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.0...v0.153.0
+[0.149.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.148.1...v0.149.0
 [0.148.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.148.0...v0.148.1
 [0.148.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.146.0...v0.148.0
 [0.146.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.144.0...v0.146.0

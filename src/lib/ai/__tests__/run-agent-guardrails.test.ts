@@ -70,10 +70,10 @@ describe('run-agent · guardrails engine at the run boundary', () => {
     expect(r.error).toMatch(/guardrail_block/);
   });
 
-  it('still returns a model_error when the gateway throws (fallback path intact)', async () => {
+  it('names the failure when the gateway throws, without passing on what the provider said', async () => {
     completeMock.mockRejectedValue(new Error('anthropic 503: service unavailable'));
     const r = await runResearchAnalyst({ symbol: 'NVDA', creds });
     expect(r.ok).toBe(false);
-    expect(r.error).toMatch(/503/);
+    expect(r.error).toBe('provider_unavailable');
   });
 });

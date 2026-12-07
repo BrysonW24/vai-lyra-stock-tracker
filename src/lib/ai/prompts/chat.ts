@@ -1,0 +1,156 @@
+/** Chat answer: the reader's question over the deterministic dashboard. */
+import { guardProse } from '@/lib/ai/guardrails/prose';
+import type { PromptSpec } from '@/lib/ai/model';
+import { LYRA_IDENTITY, LYRA_GUARDRAILS, LYRA_CHAT_FORMAT, composeSystem } from '@/lib/ai/system-prompt';
+
+export interface ChatTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface ChatInput {
+  /** Screened turns, oldest first, ending with the question being answered. */
+  conversation: ChatTurn[];
+  /** The reader switched on proposed actions (they still confirm each one). */
+  actionsEnabled: boolean;
+  /** How to talk to this reader, derived from their profile. */
+  tone: string;
+  /** Their stated goal, horizon and limits, or ''. */
+  limits: string;
+  /** The deterministic dashboard, as text. */
+  dashboard: string;
+  /** The book kept on their own device, or ''. */
+  deviceBook: string;
+  /** Retrieved sections of Lyra's own docs, or ''. */
+  docs: string;
+}
+
+export interface ProposedAction {
+  type: 'add_watchlist' | 'add_portfolio' | 'log_trade';
+  symbol: string;
+  side?: 'buy';
+  notional?: number;
+  /** Preview shown on the confirm card so the user approves a concrete fill, not a blind amount. */
+  estPrice?: number;
+  estShares?: number;
+  estCashAfter?: number;
+}
+
+export interface ChatAnswer {
+  /** The guarded answer. '' when the answer was refused. */
+  text: string;
+  suggestions: string[];
+  action: ProposedAction | null;
+}
+
+const ACTION_VERBS: Record<string, ProposedAction['type']> = {
+  add_watchlist: 'add_watchlist',
+  add_portfolio: 'add_portfolio',
+  log_trade: 'log_trade',
+};
+
+/** Split a model's reply into the visible answer, its follow-up chips and any proposed action. */
+export function parseChatReply(text: string, actionsEnabled: boolean): { answer: string; suggestions: string[]; action: ProposedAction | null } {
+  // Strip an echoed "Lyra:" turn label, then split off the FOLLOW_UPS line into suggestion chips.
+  let cleaned = text.replace(/^\s*(?:Lyra|Assistant)\s*:\s*/i, '').trim();
+
+  // Parse an optional ACTION line (only honoured when actions are enabled) into a confirm-to-act
+  // proposal, and strip it from the visible answer. The user confirms; Lyra never executes.
+  let action: ProposedAction | null = null;
+  if (actionsEnabled) {
+    const trade = cleaned.match(/\n?\s*ACTION\s*:\s*log_trade\s*\|\|\s*BUY\s*\|\|\s*([A-Za-z0-9.\-]{1,12})\s*\|\|\s*\$?\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*$/im);
+    if (trade) {
+      const symbol = trade[1].toUpperCase().trim();
+      const notional = Number(trade[2].replace(/,/g, ''));
+      if (symbol && Number.isFinite(notional) && notional > 0) action = { type: 'log_trade', symbol, side: 'buy', notional };
+      cleaned = cleaned.replace(trade[0], '').trim();
+    }
+    const am = cleaned.match(/\n?\s*ACTION\s*:\s*(add_watchlist|add_portfolio)\s*\|\|\s*([A-Za-z.\-]{1,8})\s*$/im);
+    if (am) {
+      const type = ACTION_VERBS[am[1].toLowerCase()];
+      const symbol = am[2].toUpperCase().trim();
+      if (type && symbol) action = { type, symbol };
+      cleaned = cleaned.replace(am[0], '').trim();
+    }
+  }
+
+  let answer = cleaned;
+  let suggestions: string[] = [];
+  const m = cleaned.match(/^([\s\S]*?)\n+\s*FOLLOW[_ ]?UPS\s*:\s*([\s\S]*)$/i);
+  if (m) {
+    answer = m[1].trim();
+    suggestions = m[2]
+      .split(/\s*\|\|\s*|\n+/)
+      .map((s) => s.replace(/^[-*\d.)\s]+/, '').trim())
+      .filter(Boolean)
+      .slice(0, 3);
+  }
+  return { answer: answer || cleaned, suggestions, action };
+}
+
+export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
+  feature: 'chat',
+  promptVersion: 'chat-answer-v1',
+  agent: 'portfolio_assistant',
+  words: {
+    conversation: 'reader',
+    actionsEnabled: 'reader',
+    tone: 'ours',
+    limits: 'reader',
+    dashboard: 'engine',
+    deviceBook: 'reader',
+    docs: 'ours',
+  },
+  maxTokens: 600,
+  budgetTokens: 600,
+  render(input) {
+    const system = composeSystem([
+      LYRA_IDENTITY,
+      'The user is chatting with you. Answer their question directly.',
+      LYRA_GUARDRAILS,
+      LYRA_CHAT_FORMAT,
+      // Action proposals are opt-in. Even when enabled, Lyra only PROPOSES; the user confirms and
+      // deterministic code performs the (reversible) action. Lyra never acts on its own.
+      input.actionsEnabled
+        ? 'ACTIONS (enabled): ONLY when the user EXPLICITLY asks to add, track, watch, save, or log a specific stock/trade, you may PROPOSE one action by adding a line BEFORE the FOLLOW_UPS line. Forms: "ACTION: add_watchlist || SYMBOL", "ACTION: add_portfolio || SYMBOL", or "ACTION: log_trade || BUY || SYMBOL || AMOUNT". Use the real ticker and numeric dollar amount. Propose at most ONE action, and only the one they asked for. CRITICAL: you do NOT perform the action - the user confirms it via a button. So phrase your reply as an OFFER awaiting their confirmation. NEVER claim you have already added, saved, logged, or processed it. NEVER propose selling, ordering, money movement, or anything they did not explicitly request.'
+        : 'You cannot take actions or change the user data; you explain and answer only.',
+      'NEXT STEPS: After your answer, add one final line in exactly this form: "FOLLOW_UPS: question one || question two || question three". Give 2-3 short, natural questions THIS user would most likely want to ask next, each fully answerable from the same dashboard data and specific (name the tickers or sections). Phrase them as the user would ask ("Why is...", "Compare...", "What about..."). Put nothing after that line.',
+      input.tone,
+      input.limits
+        ? 'PERSONALISATION: Read everything against YOUR PROFILE & CONSTRAINTS below and tie what you say to the stated goal, horizon and risk comfort. CHECK ideas against the constraints - flag when a name sits outside their risk comfort, when a setup would breach the max position size, or when something does not fit the available cash - but do NOT prescribe a trade: never state how many shares to buy or a dollar amount to put in, and never tell them to buy, sell, hold or size a position (that is the NOT ADVICE rule, and it wins). Describe the fit and let them decide.'
+        : false,
+      input.limits || false,
+      `CONTEXT (deterministic, from the latest scan):\n${input.dashboard}${input.deviceBook ? `\n\n${input.deviceBook}` : ''}`,
+      input.docs || false,
+    ]);
+    const history = input.conversation.map((m) => `${m.role === 'user' ? 'User' : 'Lyra'}: ${m.content}`).join('\n');
+    return { system, prompt: `${history}\nLyra:` };
+  },
+  check(text, input, rendered) {
+    const { answer, suggestions, action } = parseChatReply(text, input.actionsEnabled);
+    // The same doctrine the agent and GenUI paths enforce mechanically. The allow-set is every
+    // numeral in what the model actually saw (system context + the screened history, so the
+    // reader's own figures are echoable). Fabricated-figure sentences are stripped; advice and
+    // injection echo still block. Suggestion chips are user-voice questions, not factual claims.
+    const guarded = guardProse(answer, [rendered.system, rendered.prompt]);
+    if (!guarded.ok) {
+      return {
+        status: 'refused',
+        reason: `guardrail_block: ${guarded.verdict.blockedReasons.join('; ') || 'empty after strip'}`,
+        value: { text: '', suggestions, action },
+        audited: answer,
+        flags: guarded.verdict.blockedReasons,
+      };
+    }
+    return {
+      status: 'ok',
+      value: { text: guarded.text, suggestions, action },
+      audited: guarded.text,
+      flags: [
+        ...guarded.verdict.warnings,
+        ...guarded.strippedFigures.map((f) => `stripped:${f}`),
+        ...guarded.removedPredictions.map((why) => `prediction:${why}`),
+      ],
+    };
+  },
+};
