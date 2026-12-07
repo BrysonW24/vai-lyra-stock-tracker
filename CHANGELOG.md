@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.162.0] - 2026-12-07
+
+Solo ticker pages say what they know.
+
+### Changed
+
+- Fixed: without an account, the page for a company Lyra no longer covers now says so instead of saying it was not in the latest run.
+- Without an account, a ticker page shows the daily move only, because there are no hourly prices.
+
 ## [0.149.13] - 2026-12-07
 
 Plan sizes in your currency, no advice to rebalance, no prices for retired tickers.
@@ -2159,7 +2168,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.13...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.0...HEAD
+[0.162.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.13...v0.162.0
 [0.149.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.9...v0.149.13
 [0.149.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.8...v0.149.9
 [0.149.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.7...v0.149.8

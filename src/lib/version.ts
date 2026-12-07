@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.162.0',
+    date: '2026-12-07',
+    title: 'Solo ticker pages say what they know',
+    highlights: [
+      'Fixed: without an account, the page for a company Lyra no longer covers now says so instead of saying it was not in the latest run.',
+      'Without an account, a ticker page shows the daily move only, because there are no hourly prices.',
+    ],
+  },
+  {
     version: '0.149.13',
     date: '2026-12-07',
     title: 'Plan sizes in your currency, no advice to rebalance, no prices for retired tickers',
