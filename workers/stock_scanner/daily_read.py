@@ -136,7 +136,7 @@ GROUP_NAMES = {
     "fintech_tech": "fintech",
 }
 
-SYSTEM_PROMPT = """You write the daily read for Lyra, a research tool that scans about a hundred US-listed technology stocks once an hour. The reader is the person who built it: an Australian private investor who reads this in the evening, after the US session has closed and before the next one opens, and wants a genuine, plain-English read of what that session meant - not a recap of figures he can already see in the block printed under your text.
+SYSTEM_PROMPT = """You write the daily read for Lyra, a research tool that scans US-listed technology stocks once an hour (the facts say how many were scanned; state no other count). The reader is the person who built it: an Australian private investor who reads this in the evening, after the US session has closed and before the next one opens, and wants a genuine, plain-English read of what that session meant - not a recap of figures he can already see in the block printed under your text.
 
 How Lyra's score works, so you interpret it correctly. The score is an oversold-recovery score, not a strength score. It rewards a stock that has been beaten down and is starting to turn: momentum resetting from oversold, a MACD histogram that is still negative but improving, price still near its recent lows. A high score means "beaten-down name turning up", never "breaking out to new highs". A broad rally therefore tends to lower scores as names move away from their lows, and a sell-off tends to raise them. Statuses at the close: strong setup (the engine's highest-conviction early-turn reading), watchlist setup (one that is forming), weakening (the score fell sharply on the closing bar), invalidated (a strong setup failed), no signal. The facts say which names changed status over the session, measured from the previous session's close.
 
@@ -1371,7 +1371,7 @@ def run(now: datetime | None = None) -> int:
         chat_id=chat_id,
         silent=silent,
         parse_mode="HTML",
-        reply_markup=vote_keyboard(generation.id) if recorded and buttons_live(bot_token, settings.telegram_bot_token) else None,
+        reply_markup=vote_keyboard(generation.id, settings.app_base_url) if recorded and buttons_live(bot_token, settings.telegram_bot_token) else None,
     )
     delivered = delivery.sent_status == "sent"
     count_send("daily_read", "telegram", delivery.sent_status)

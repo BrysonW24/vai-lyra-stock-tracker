@@ -27,6 +27,9 @@
  *                        answered, a tap handled)
  * A chat id is Telegram's own number for the private chat with that person.
  */
+import type { CueSent } from './cues';
+import { normaliseCheckIn, type CheckIn } from '@/lib/preferences/check-in';
+import type { Learned, Seen } from './learning';
 import { sharedStoreConfigured, upstashCommand } from '@/lib/cache';
 import { circleDb, type CircleDb } from '@/lib/circle/members-db';
 import { CAP_TIERS, type CapTier } from '@/lib/preferences/profile';
@@ -73,7 +76,7 @@ export function isCircleTopic(value: string): value is CircleTopic {
 
 export type ReadKind = 'morning' | 'evening';
 
-export interface CircleMember {
+export interface CircleMember extends Learned {
   chatId: string;
   /** Telegram first name as they set it, bounded - for a greeting and the owner's member list. */
   name: string;
@@ -94,6 +97,12 @@ export interface CircleMember {
   pausedBy?: 'blocked' | null;
   /** Set from joining until they tap Looks right: while `awaitingNames`, a bare list of tickers is their names. */
   setup?: { awaitingNames: boolean; at: string } | null;
+  /** The one-time check-in, once it has been sent. */
+  checkIn?: CheckIn | null;
+  /** The cues sent to them in the last 14 days: so one is never repeated and the next can refer back. */
+  cuesSent?: CueSent[];
+  /** They tapped Fewer of these: at most one cue message a week. */
+  fewerCues?: boolean;
 }
 
 export interface Turn {
@@ -144,6 +153,10 @@ function asStrings(raw: unknown): string[] {
 }
 
 /** A member's record as stored, cleaned of anything a hand edit or an old shape could have left. */
+function seen(raw: unknown): Seen[] {
+  return Array.isArray(raw) ? raw.filter((entry): entry is Seen => typeof entry?.symbol === 'string' && typeof entry?.at === 'string').slice(-40) : [];
+}
+
 function normaliseMember(raw: CircleMember | null): CircleMember | null {
   if (!raw || typeof raw.chatId !== 'string') return null;
   return {
@@ -158,6 +171,13 @@ function normaliseMember(raw: CircleMember | null): CircleMember | null {
     reads: { morning: raw.reads?.morning !== false, evening: raw.reads?.evening !== false },
     paused: raw.paused === true,
     pausedBy: raw.pausedBy === 'blocked' ? 'blocked' : null,
+    checkIn: normaliseCheckIn(raw.checkIn),
+    cuesSent: Array.isArray(raw.cuesSent) ? raw.cuesSent.filter((cue) => typeof cue?.symbol === 'string' && typeof cue.url === 'string' && typeof cue.date === 'string').slice(-45) : [],
+    fewerCues: raw.fewerCues === true,
+    asked: seen(raw.asked),
+    noticed: seen(raw.noticed),
+    learning: raw.learning !== false,
+    questionAt: typeof raw.questionAt === 'string' ? raw.questionAt : null,
     setup: raw.setup && typeof raw.setup.at === 'string' ? { awaitingNames: raw.setup.awaitingNames === true, at: raw.setup.at } : null,
   };
 }

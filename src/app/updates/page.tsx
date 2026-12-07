@@ -1,11 +1,13 @@
 import { Suspense } from 'react';
 import { AppShell } from '@/components/AppShell';
 import { LatestBriefing } from '@/components/briefing/LatestBriefing';
+import { CheckInCard } from '@/components/preferences/CheckInCard';
 import { MarketReadView } from '@/components/updates/MarketReadView';
 import { SoloMarketRead, SoloMarketReadView } from '@/components/updates/SoloMarketRead';
 import { WorldBoardLoader } from '@/components/updates/WorldBoardView';
 import { getBriefings } from '@/lib/briefing-live';
 import { getDashboardData } from '@/lib/data';
+import { checkInOn } from '@/lib/preferences/check-in';
 import { bookFor } from '@/lib/updates/book';
 import { loadLatestRead, updatesAvailable, type PublishedRead } from '@/lib/updates/store';
 
@@ -42,6 +44,7 @@ export default async function UpdatesPage() {
         ) : (
           <MarketReadView read={read} available={available} />
         )}
+        {checkInOn() && <CheckInCard />}
         <LatestBriefing briefing={briefings.briefings[0]} book={bookFor(data)} />
         <Suspense fallback={null}>
           <WorldBoardLoader />

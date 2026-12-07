@@ -25,9 +25,9 @@ describe('the context card as a message reads it', () => {
     expect(await lines('MSFT')).toEqual([]);
   });
 
-  it('with no name, says what is past a level and how far the goal is, with no money amounts and no advice', async () => {
+  it('with no name, says what is past a level and nothing about the goal, with no money amounts and no advice', async () => {
     const said = await lines();
-    expect(said).toEqual(['In your book, at or below your stop: AMD.', 'You are 28.8% of the way to your goal.']);
+    expect(said).toEqual(['In your book, at or below your stop: AMD.']);
     const all = [...said, ...(await lines('AMD'))].join(' ');
     expect(all).not.toContain('$');
     expect(guardProse(all, [all]).ok).toBe(true);
