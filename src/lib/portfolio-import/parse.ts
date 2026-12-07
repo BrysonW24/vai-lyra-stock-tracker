@@ -270,7 +270,9 @@ export function parseBrokerCsv(text: string): ParseResult {
       issues.push({
         line,
         symbol: trade.symbol,
-        reason: `The file sells more ${trade.symbol} than it shows bought. Export a longer date range.`,
+        reason: undated
+          ? `This file has no dates, so the order of your ${trade.symbol} trades cannot be worked out. Export a file with a date column.`
+          : `The file sells more ${trade.symbol} than it shows bought. Export a longer date range.`,
       });
     }
   }

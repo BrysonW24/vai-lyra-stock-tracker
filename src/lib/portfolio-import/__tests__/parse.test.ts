@@ -41,6 +41,14 @@ describe('parseBrokerCsv', () => {
     expect(result.notes).toContain('Sales are taken off your buys in the order the file lists them.');
   });
 
+  it('without dates, a name sold beyond what is shown asks for a date column, not a longer range', () => {
+    const result = read(['Symbol,Side,Units,Price,Currency', 'NVDA,Sell,12,130,USD', 'NVDA,Buy,5,120,USD'].join('\n'));
+    expect(result.rows).toEqual([]);
+    expect(result.issues.map((issue) => issue.reason)).toEqual([
+      'This file has no dates, so the order of your NVDA trades cannot be worked out. Export a file with a date column.',
+    ]);
+  });
+
   it('Stake: the currency column decides the listing', () => {
     const result = read(
       [

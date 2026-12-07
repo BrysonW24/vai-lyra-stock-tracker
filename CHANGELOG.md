@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.166.1] - 2026-12-07
+
+Your data export holds everything again.
+
+### Changed
+
+- The account export now holds your plan for each holding, your reason for each trade and your queued sends; they were left out without a word.
+- Delete and export name the real button for clearing this browser, and a gain in the decision journal shows its plus sign.
+- A broker file with no dates that cannot be worked out now asks for a date column.
+
 ## [0.166.0] - 2026-12-07
 
 A broker file with no dates still imports.
@@ -2980,7 +2990,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.1...HEAD
+[0.166.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.0...v0.166.1
 [0.166.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.21...v0.166.0
 [0.165.21]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.20...v0.165.21
 [0.165.20]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.19...v0.165.20

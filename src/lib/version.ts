@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.166.1',
+    date: '2026-12-07',
+    title: 'Your data export holds everything again',
+    highlights: [
+      'The account export now holds your plan for each holding, your reason for each trade and your queued sends; they were left out without a word.',
+      'Delete and export name the real button for clearing this browser, and a gain in the decision journal shows its plus sign.',
+      'A broker file with no dates that cannot be worked out now asks for a date column.',
+    ],
+  },
+  {
     version: '0.166.0',
     date: '2026-12-07',
     title: 'A broker file with no dates still imports',
