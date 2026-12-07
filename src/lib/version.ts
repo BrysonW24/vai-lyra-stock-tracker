@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.156.0',
+    date: '2026-12-07',
+    title: 'A command menu in Telegram, and the same buttons under every circle read',
+    highlights: [
+      'Telegram now shows a command menu beside the text box. Owner tools appear only for owners.',
+      'Circle reads carry Why?, Mute a name, Less like this and Open in Lyra, beside the thumbs-up.',
+      'A muted name stays in your holdings and is left out of your reads until you add it again.',
+    ],
+  },
+  {
     version: '0.152.0',
     date: '2026-12-07',
     title: 'Tick the company sizes you care about when you set up',
