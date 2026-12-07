@@ -16,6 +16,16 @@ Answering one setup question no longer overwrites the rest of your setup.
 - Fixed: without an account, the same action could empty the holdings and watchlist kept on your device.
 - Holdings added this way are added to your book rather than replacing it, and a save that fails now says so.
 
+## [0.149.4] - 2026-12-07
+
+The free AI pool says when it runs out.
+
+### Changed
+
+- Lyra now keeps a daily count of free AI answers and of requests no free provider could answer, shown on the operator page.
+- The first failure of a day can be sent to the operator, so a silent run of figures-only answers is noticed.
+- Every database table and scheduled job is now mapped to the loop that reads it, with a check that keeps the map true.
+
 ## [0.149.3] - 2026-12-07
 
 Money totals that add up, live prices for every name you hold without an account, and no demo listings.
@@ -2108,7 +2118,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.5...HEAD
-[0.149.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.3...v0.149.5
+[0.149.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.4...v0.149.5
+[0.149.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.3...v0.149.4
 [0.149.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.2...v0.149.3
 [0.149.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.1...v0.149.2
 [0.149.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.0...v0.149.1
