@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.151.0] - 2026-12-07
+## [0.153.0] - 2026-12-07
 
 Money totals that add up, live prices for every name you hold without an account, and no demo listings.
 
@@ -19,6 +19,7 @@ Money totals that add up, live prices for every name you hold without an account
 - The IPO list drops sample companies that had been showing as real listings, and says when the calendar has not synced.
 - A government contract is tagged to a company only when the recipient is that company.
 - Searching a company name opens that company, and the paper bot explains in words why it could not run.
+- Companies that have stopped trading under their old symbol are gone from the lists, and Pure Storage shows as P (Everpure).
 
 ## [0.148.1] - 2026-12-07
 
@@ -2067,8 +2068,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.151.0...HEAD
-[0.151.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.148.1...v0.151.0
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.0...HEAD
+[0.153.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.148.1...v0.153.0
 [0.148.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.148.0...v0.148.1
 [0.148.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.146.0...v0.148.0
 [0.146.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.144.0...v0.146.0
