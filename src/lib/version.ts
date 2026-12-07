@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.176.3',
+    date: '2026-12-07',
+    title: 'Your messages know your book',
+    highlights: [
+      'A message about a name says whether it is in your book or on your watchlist, and scheduled summaries say where holdings stand against your own stop and target.',
+      'No money amounts, written by code, and a message is never held back if it cannot be read.',
+    ],
+  },
+  {
     version: '0.168.1',
     date: '2026-12-07',
     title: 'Groundwork: your account summary for messages',

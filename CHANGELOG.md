@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.176.3] - 2026-12-07
+
+Your messages know your book.
+
+### Changed
+
+- A message about a name says whether it is in your book or on your watchlist, and scheduled summaries say where holdings stand against your own stop and target.
+- No money amounts, written by code, and a message is never held back if it cannot be read.
+
 ## [0.168.1] - 2026-12-07
 
 Groundwork: your account summary for messages.
@@ -2512,7 +2521,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.1...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.3...HEAD
+[0.176.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.1...v0.176.3
 [0.168.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.9...v0.168.1
 [0.160.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.8...v0.160.9
 [0.160.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.6...v0.160.8
