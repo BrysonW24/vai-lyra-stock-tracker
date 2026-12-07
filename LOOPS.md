@@ -852,12 +852,11 @@ means no code reads it back. A pull request opened before this check is covered 
 <!-- loops-jobs:start -->
 | Job | Loop | Note |
 | --- | --- | --- |
-| `free-briefing.yml` | 3h |  |
+| `free-briefing.yml` | 3h | scheduled runs are off until the variable FREE_BRIEFING_ENABLED is 1 |
 | `hourly-stock-scanner.yml` | 1 |  |
 | `nightly-maintenance.yml` | 2, 3, 5, 7, 10, 13 |  |
 | `outcome-backfill.yml` | 2 | hand-started; labels setups older than the nightly window, sends nothing |
 | `ai-briefing.yml` | 3c |  |
-| `free-briefing.yml` | 3c | the free briefing, written by an open model. Scheduled runs are off until the variable FREE_BRIEFING_ENABLED is 1 |
 | `circle-reads.yml` | 3g |  |
 | `content-review.yml` | 3d |  |
 | `daily-read.yml` | 3b |  |
