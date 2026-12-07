@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { type AiProvider } from '@/lib/ai/gateway';
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
 import { askModel } from '@/lib/ai/model';
+import { cardOwnsBook, loadReaderCard, renderContextCard } from '@/lib/ai/card-grounding';
 import { asksAboutHistory, loadReaderHistory } from '@/lib/ai/reader-history';
 import { CHAT_ANSWER, type ChatTurn } from '@/lib/ai/prompts/chat';
 import { figuresOnlyAnswer } from '@/lib/ai/figures-answer';
@@ -259,7 +260,6 @@ export async function POST(request: NextRequest) {
     const data = { ...loaded, signals: loaded.signals.filter((signal) => !signal.sample) };
     const market = await getMarketContextLive();
     const constraints = await getUserConstraints();
-    const constraintsBlock = constraints ? buildConstraintsBlock(constraints) : '';
     // Tone is derived from the authoritative server-side profile when signed in: it carries the
     // beginner learning-style onboarding captured (brief vs step-by-step), which the client-sent
     // profile does not. Falls back to the client profile for demo/unauthenticated sessions.
@@ -288,6 +288,9 @@ export async function POST(request: NextRequest) {
     }
     // "What did you alert me to?" is only answerable from their own rows.
     const history = authenticated && last?.role === 'user' && asksAboutHistory(last.content) ? await loadReaderHistory() : '';
+    // Signed in: the same card a message is written from. A device-held book is its own authority.
+    const card = authenticated && !soloContext ? await loadReaderCard() : null;
+    const constraintsBlock = constraints ? buildConstraintsBlock(constraints, { cardStatesGoal: Boolean(card?.goal) }) : '';
     const completion = await askModel(
       CHAT_ANSWER,
       {
@@ -295,7 +298,8 @@ export async function POST(request: NextRequest) {
         actionsEnabled: Boolean(agentActions),
         tone: toneFor(profileForTone),
         limits: constraintsBlock,
-        dashboard: buildGrounding(data, new Date(), market),
+        dashboard: buildGrounding(data, new Date(), market, { cardOwnsBook: cardOwnsBook(card) }),
+        card: card ? renderContextCard(card) : '',
         deviceBook: soloGrounding,
         history,
         docs: knowledgeBlock,

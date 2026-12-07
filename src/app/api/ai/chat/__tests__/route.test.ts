@@ -6,7 +6,7 @@
  * and that an authored sample row never reaches the model or the figures-only answer as if it
  * were today's.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NextRequest } from 'next/server';
 import type { DashboardData, SignalRow } from '@/types/scanner';
 
@@ -15,11 +15,15 @@ const mocks = vi.hoisted(() => ({
   data: null as unknown,
   answerWith: vi.fn(),
   recordAiRun: vi.fn(),
+  authenticated: false,
+  loadReaderCard: vi.fn(),
 }));
 
 vi.mock('@/lib/api/ai-guard', () => ({
-  guardAiRoute: async () => ({ ok: true, body: mocks.body, authenticated: false, aiIncluded: false, identity: 'ip:203.0.113.7' }),
+  guardAiRoute: async () => ({ ok: true, body: mocks.body, authenticated: mocks.authenticated, aiIncluded: false, identity: 'ip:203.0.113.7' }),
 }));
+vi.mock('@/lib/ai/card-grounding', async (original) => ({ ...(await original<object>()), loadReaderCard: mocks.loadReaderCard }));
+vi.mock('@/lib/ai/question-signals', async (original) => ({ ...(await original<object>()), recordQuestionSignal: () => {} }));
 vi.mock('@/lib/ai/free-pool', () => ({
   freePoolAvailable: () => true,
   poolTargets: () => [{ provider: 'groq', model: 'openai/gpt-oss-120b' }],
@@ -36,6 +40,7 @@ vi.mock('@/lib/twin/chat-memory', () => ({ loadRecentChatTurns: async () => [], 
 vi.mock('@/lib/market/quote', () => ({ lookupMarketQuote: async () => null }));
 
 import { demoDashboardData } from '@/lib/demo-data';
+import { madeUpCard } from '@/lib/ai/__tests__/fixtures/context-card';
 import { FIGURES_ONLY_LEADS } from '@/lib/ai/figures-answer';
 import { POST } from '../route';
 
@@ -180,5 +185,42 @@ describe('POST /api/ai/chat with the free pool', () => {
     mocks.data = { ...demoDashboardData, mode: 'demo' } as DashboardData;
     expect(await ask('How is my book?')).toEqual({ ok: false, reason: 'provider_unavailable' });
     expect(mocks.answerWith).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/ai/chat and the reader's card", () => {
+  beforeEach(() => {
+    mocks.data = { ...demoDashboardData, mode: 'live' } as DashboardData;
+    mocks.authenticated = true;
+    mocks.loadReaderCard.mockReset();
+    mocks.loadReaderCard.mockResolvedValue(madeUpCard);
+    mocks.answerWith.mockReset();
+    mocks.answerWith.mockResolvedValue({ ok: true, text: 'AMD is 33.06% of your book.', provider: 'groq', model: 'openai/gpt-oss-120b', usage: null, costUsd: 0, via: 'free_pool' });
+  });
+  afterEach(() => {
+    mocks.authenticated = false;
+  });
+
+  it("shows a signed-in reader's card to the model, with one source for each value", async () => {
+    const reply = await ask('How much of my book is AMD?');
+    expect(reply.text).toBe('AMD is 33.06% of your book.');
+    expect(shown()).toContain('33.06% of the book');
+    const holding = (mocks.data as DashboardData).portfolio[0];
+    expect(shown()).not.toContain(`- ${holding.symbol}: $`);
+  });
+
+  it('strips a figure that is neither on the card nor in the scan', async () => {
+    mocks.answerWith.mockResolvedValue({ ok: true, text: 'AMD is 33.06% of your book. It is worth A$987,654.32.', provider: 'groq', model: 'openai/gpt-oss-120b', usage: null, costUsd: 0, via: 'free_pool' });
+    const reply = await ask('How much of my book is AMD?');
+    expect(reply.text).toContain('33.06%');
+    expect(reply.text).not.toContain('987,654');
+  });
+
+  it('reads no card for a reader who is signed out or sends a device book', async () => {
+    await ask('How is my book?', { soloContext: { holdings: [], watchlist: [] } });
+    mocks.authenticated = false;
+    await ask('How is my book?');
+    expect(mocks.loadReaderCard).not.toHaveBeenCalled();
+    expect(shown()).not.toContain('THEIR CARD');
   });
 });
