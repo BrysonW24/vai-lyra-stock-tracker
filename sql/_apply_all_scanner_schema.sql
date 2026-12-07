@@ -880,7 +880,7 @@ create table if not exists valuation_metrics (
   rule_of_40 numeric, -- revenue growth % + fcf margin %
   valuation_flag text, -- 'rich' | 'fair' | 'cheap'
   growth_durability_flag text, -- 'growth_durable' | 'challenged' | 'unsustainable'
-  quality_score numeric, -- 0-100: (revGrowth*0.4) + (grossMargin*0.3) + (fcfMargin*0.3)
+  quality_score numeric, -- 0-80: (revGrowth*0.4, up to 50) + (grossMargin*0.3, up to 100) + (fcfMargin*0.3, 0-100)
   computed_at timestamptz not null,
   created_at timestamptz default now(),
   updated_at timestamptz default now(),

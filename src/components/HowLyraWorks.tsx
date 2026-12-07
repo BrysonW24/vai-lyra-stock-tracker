@@ -113,15 +113,15 @@ export function HowLyraWorks() {
         </p>
         <p>
           The track record shows the measured win rate or says &quot;not yet measured&quot; - it
-          never shows a decorative number. A nightly ledger tracks which score components actually
-          predicted good outcomes, and a human retunes the weights against that evidence. You are
+          never shows a decorative number. A ledger compares which score components went with good
+          outcomes, and the weights are only changed by a person, against that evidence. You are
           never asked to trust the weights - you are shown whether they predicted reality.
         </p>
       </Section>
 
       <Section icon={Radar} title="5. The scout (news, gov spending, partnerships)">
         <p>
-          A nightly worker reads ~100 sources and attaches each item to a theme by plain keyword
+          The scout reads ~100 sources and attaches each item to a theme by plain keyword
           matching. Something is promoted to an idea only when it recurs in{' '}
           <strong className="text-ink">3+ items from 2+ independent sources</strong> inside a
           14-day window - one outlet repeating a story is marketing; several independently is

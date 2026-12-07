@@ -151,7 +151,7 @@ export function ScoutFeed() {
         <p className="flex items-center gap-2 px-3 py-4 text-[12px] text-ink-3"><Loader2 size={13} className="animate-spin" /> Reading the scout ledger...</p>
       ) : !run && items.length === 0 ? (
         <p className="px-3 py-4 text-[12px] text-ink-3">
-          The scout&apos;s first nightly run has not landed yet - it reads its sources after the US close and its ledger will appear here.
+          The scout has not recorded a run yet.
         </p>
       ) : (
         <div className="space-y-2.5 px-3 py-2.5">

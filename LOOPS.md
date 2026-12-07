@@ -70,6 +70,9 @@ alert engine: setups, portfolio risk,            alert_engine.py
 watchlist + price-move thresholds   (one ticker or account failing is counted, not fatal;
   |                                  alert routing fails CLOSED: an account-owned alert never
   |                                  falls back to the operator's chat)
+  |   held or watched names outside the universe are scored here into the owner's overlay
+  |   rows only - no shared table, no symbol in a log          added_names.py
+  |   (off unless ADDED_NAMES_SCORING_ENABLED; what is already true at first score is not sent)
   v
 cooldown dedupe (6h/12h/30d by type)             recently_alerted() on stock_alerts
   |

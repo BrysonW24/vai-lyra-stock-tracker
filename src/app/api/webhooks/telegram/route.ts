@@ -58,6 +58,7 @@ import { parseMessage, type ParsedMessage } from '@/lib/notifications/telegram-c
 import { answerCallbackQuery, editMessageReplyMarkup, sendChatAction, sendTelegramMessage, setChatCommands } from '@/lib/notifications/telegram';
 import { accountAnswer } from '@/lib/notifications/telegram-account-replies';
 import { menuFor } from '@/lib/notifications/telegram-menu';
+import { parseActionData, runAction } from '@/lib/notifications/telegram-actions';
 import { record as recordInLedger, typeForGenerator, METRICS, type Metric } from '@/lib/messaging/ledger';
 import { readerForChat, recordFeedback, type FeedbackOutcome } from '@/lib/feedback/store';
 import { generationFromMarkup, nextStep, NOTE_REPLY, parseFeedbackData } from '@/lib/feedback/telegram-feedback';
@@ -283,6 +284,7 @@ async function buildReply(parsed: ParsedMessage, ctx: ReplyContext): Promise<str
     case 'goal':
     case 'week':
     case 'when':
+    case 'muted':
       if (!userId || !ctx.client) return `That needs a connected account. ${pairingPrompt(ctx.base)}`;
       return [await accountAnswer(parsed.command, parsed.args, { client: ctx.client, userId, base: ctx.base, now: ctx.now }), account?.note].filter(Boolean).join('\n\n');
     case 'status':
@@ -301,6 +303,11 @@ async function buildReply(parsed: ParsedMessage, ctx: ReplyContext): Promise<str
       mutedChats.add(ctx.chatId);
       return 'Muted alert replies for this chat. This is best-effort and in-memory - it resets on redeploy. Durable mute preferences live in the web app notification settings.';
     case 'unmute':
+      // With a name it takes the mute off that name; bare, it is this chat's reply mute as before.
+      if (parsed.args.trim()) {
+        if (!userId || !ctx.client) return `That needs a connected account. ${pairingPrompt(ctx.base)}`;
+        return accountAnswer('unmute', parsed.args, { client: ctx.client, userId, base: ctx.base, now: ctx.now });
+      }
       mutedChats.delete(ctx.chatId);
       return 'Unmuted alert replies for this chat. Durable preferences live in the web app notification settings.';
     case 'paper':
@@ -351,7 +358,7 @@ const NOT_SAVED_YET = 'Thanks - but feedback is not being saved yet, so this one
 const SAVE_FAILED = 'That could not be saved - try again in a minute.';
 
 /** A tap on 👍 / 👎, a reason or "change". Always answers the tap so the spinner stops. */
-async function handleFeedbackTap(query: CallbackQuery, nowMs: number): Promise<void> {
+async function handleFeedbackTap(query: CallbackQuery, nowMs: number, base: string): Promise<void> {
   const chatId = query.message ? String(query.message.chat.id) : String(query.from.id);
   const action = parseFeedbackData(query.data);
   if (!action || !allowMessage(chatId, nowMs)) {
@@ -385,7 +392,7 @@ async function handleFeedbackTap(query: CallbackQuery, nowMs: number): Promise<v
     }
   }
 
-  const step = nextStep(action);
+  const step = nextStep(action, `${base}/updates`);
   const failed = outcome === 'error' || outcome === 'table_missing' || outcome === 'no_database';
   if (outcome === 'table_missing') {
     // The operator learns from the logs (and check:app-columns), not from the reader's toast.
@@ -524,7 +531,17 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         );
         return NextResponse.json({ ok: true });
       }
-      await handleFeedbackTap(update.callback_query, Date.now());
+      // The buttons under a scheduled message. Only in the reader's own private chat.
+      const action = parseActionData(query.data);
+      if (action) {
+        const chatId = query.message ? String(query.message.chat.id) : String(query.from.id);
+        await answerCallbackQuery(query.id);
+        if (chatId !== String(query.from.id) || !allowMessage(chatId, Date.now())) return NextResponse.json({ ok: true });
+        const reply = await runAction(action, { client: createSupabaseServiceClient(), chatId, base: appBaseUrl(request), now: new Date() });
+        await sendTelegramMessage(chatId, reply.text, `action:${query.id}`, reply.keyboard ? { replyMarkup: reply.keyboard } : undefined);
+        return NextResponse.json({ ok: true });
+      }
+      await handleFeedbackTap(update.callback_query, Date.now(), appBaseUrl(request));
     } catch (err) {
       console.warn(JSON.stringify({ at: 'telegram.webhook', event: 'callback_error', error: err instanceof Error ? err.name : 'unknown' }));
     }

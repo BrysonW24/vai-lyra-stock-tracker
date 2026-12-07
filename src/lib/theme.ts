@@ -8,10 +8,21 @@ export type Theme = 'dark' | 'light';
 export const THEME_KEY = 'lyra-theme';
 export const DEFAULT_THEME: Theme = 'light';
 
+/** The phone browser's bar, per theme: the light chrome token, and the dark Lyra has always sent. */
+export const THEME_COLOR: Record<Theme, string> = { light: '#eef2f7', dark: '#0d141c' };
+
+/**
+ * The page is served with the light bar colour. Dark adds its own meta ahead of that one (a browser
+ * takes the first), which survives navigation because React never manages it.
+ */
+const DARK_BAR = 'data-lyra-dark-bar';
+
 /** The inline script string run before paint in layout.tsx. Takes light off before the body renders
  * so someone who chose dark never sees a light flash. Kept tiny and dependency-free by design. */
 export const THEME_INIT_SCRIPT =
-  "(function(){try{if(localStorage.getItem('lyra-theme')==='dark'){document.documentElement.removeAttribute('data-theme');}}catch(e){}})();";
+  "(function(){try{if(localStorage.getItem('lyra-theme')==='dark'){var d=document;d.documentElement.removeAttribute('data-theme');" +
+  `var m=d.createElement('meta');m.name='theme-color';m.content='${THEME_COLOR.dark}';m.setAttribute('${DARK_BAR}','');` +
+  "d.head.insertBefore(m,d.head.firstChild);}}catch(e){}})();";
 
 export function getStoredTheme(): Theme {
   if (typeof window === 'undefined') return DEFAULT_THEME;
@@ -29,6 +40,16 @@ export function applyTheme(theme: Theme): void {
   const root = document.documentElement;
   if (theme === 'light') root.setAttribute('data-theme', 'light');
   else root.removeAttribute('data-theme');
+
+  const bar = document.head.querySelector(`meta[${DARK_BAR}]`);
+  if (theme === 'light') bar?.remove();
+  else if (!bar) {
+    const meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    meta.content = THEME_COLOR.dark;
+    meta.setAttribute(DARK_BAR, '');
+    document.head.prepend(meta);
+  }
 }
 
 /** Persist + apply. */
