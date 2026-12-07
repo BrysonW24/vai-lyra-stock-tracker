@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.192.5] - 2026-12-07
+
+Editing a holding with no cost no longer fills in a zero.
+
+### Changed
+
+- The paid price box now opens empty for a holding with no cost saved, and you can save your other changes without adding one.
+
 ## [0.192.3] - 2026-12-07
 
 A holding with no cost saved shows no gain.
@@ -3510,7 +3518,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.3...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.5...HEAD
+[0.192.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.3...v0.192.5
 [0.192.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.2...v0.192.3
 [0.192.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.1...v0.192.2
 [0.192.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.15...v0.192.0

@@ -23,6 +23,12 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.192.5',
+    date: '2026-12-07',
+    title: 'Editing a holding with no cost no longer fills in a zero',
+    highlights: ['The paid price box now opens empty for a holding with no cost saved, and you can save your other changes without adding one.'],
+  },
+  {
     version: '0.192.3',
     date: '2026-12-07',
     title: 'A holding with no cost saved shows no gain',
