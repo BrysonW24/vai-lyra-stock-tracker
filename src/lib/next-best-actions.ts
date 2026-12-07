@@ -78,10 +78,11 @@ export function computeNextBestActions(
         tone: 'urgent',
         priority: 100 + Math.min(40, Math.abs(pct)),
         symbol: h.symbol,
-        title: `Review ${h.symbol} - down ${Math.abs(round1(pct))}%`,
-        detail: `${
-          profile.riskComfort ? `Past your ${profile.riskComfort} comfort zone` : `Past the ${Math.abs(stopPct)}% review line`
-        }. Check whether the thesis still holds, or trim the risk.`,
+        title: `${h.symbol} is down ${Math.abs(round1(pct))}%`,
+        detail:
+          pct <= stopPct
+            ? `Past the ${Math.abs(stopPct)}% line ${profile.riskComfort ? `for your ${profile.riskComfort} setting` : "by Lyra's default"}.`
+            : 'The engine has its risk raised.',
         cta: { label: 'Open', href: `/tickers/${h.symbol}` },
       });
     }
@@ -117,7 +118,7 @@ export function computeNextBestActions(
         symbol: w.symbol,
         title: `${w.symbol} is ${triggered ? 'at' : 'approaching'} its target buy zone`,
         detail: triggered
-          ? 'This is the trigger you set - review the entry.'
+          ? 'This is the trigger you set.'
           : `Distance ${w.distanceToTarget != null ? round1(Math.abs(w.distanceToTarget)) + '%' : 'closing'} - the setup you were waiting for is near.`,
         cta: { label: 'Open', href: `/tickers/${w.symbol}` },
       });
@@ -133,8 +134,8 @@ export function computeNextBestActions(
       tone: 'info',
       priority: 50,
       symbol: s.symbol,
-      title: `Paper-test ${s.symbol} before risking real money`,
-      detail: 'Run it through the Paper Bot to see how the setup plays out, risk-free.',
+      title: `${s.symbol} can be followed in the Paper Bot`,
+      detail: 'The Paper Bot tracks how a setup plays out with no real money.',
       cta: { label: 'Paper Bot', href: '/paper-bot' },
     });
   }

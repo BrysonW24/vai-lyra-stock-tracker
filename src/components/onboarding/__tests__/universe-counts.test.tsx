@@ -1,0 +1,63 @@
+// @vitest-environment jsdom
+/** The setup screen states one total: the sector tiles are the same names, so they add up to it. */
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MarketUniverseSelector } from '../MarketUniverseSelector';
+
+const configured = vi.fn(() => true);
+vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => configured() }));
+
+const show = (body: unknown) => {
+  vi.stubGlobal('fetch', vi.fn(async () => ({ json: async () => body })));
+  return render(<MarketUniverseSelector selection={{} as never} onChange={() => {}} onNext={() => {}} />);
+};
+const tileFigures = (view: HTMLElement) => [...view.querySelectorAll('[title] > span:nth-child(2)')].map((node) => Number(node.textContent));
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  configured.mockReturnValue(true);
+});
+
+describe('the sector tiles', () => {
+  it('add up to the total stated above them', async () => {
+    const categories = { semiconductor: 40, software: 30, ai_infrastructure: 12, something_new: 10, unknown: 7 };
+    const { container } = show({ count: 99, categories });
+    await waitFor(() => expect(screen.getByText(/continuously scans 99 top/)).toBeTruthy());
+    expect(tileFigures(container).reduce((sum, n) => sum + n, 0)).toBe(99);
+    expect(screen.getByTitle('Other · 17 names')).toBeTruthy();
+    // Other is a tile, not a sector.
+    expect(screen.getByText('3 sectors · always on')).toBeTruthy();
+  });
+
+  it('use theme ink for their lettering in the light theme, and the sweep colour in the dark', () => {
+    configured.mockReturnValue(false);
+    show({});
+    const tile = screen.getByTitle('Semiconductors');
+    expect(tile.className).toContain('[[data-theme=light]_&]:text-ink');
+    expect(tile.className).toContain('text-[rgb(var(--tile))]');
+    expect(tile.style.color).toBe('');
+  });
+
+  it('draw their figures stronger in the dark theme, and as before in the light', async () => {
+    show({ count: 3, categories: { semiconductor: 3 } });
+    await waitFor(() => expect(screen.getByTitle('Semiconductors · 3 names')).toBeTruthy());
+    const figure = screen.getByTitle('Semiconductors · 3 names').lastElementChild as HTMLElement;
+    expect(figure.className.split(' ')).toContain('opacity-80');
+    expect(figure.className.split(' ')).toContain('[[data-theme=light]_&]:opacity-70');
+  });
+
+  it('carry no figure when the count cannot be read', async () => {
+    const { container } = show({ count: null, categories: null });
+    await waitFor(() => expect(screen.getByText(/How many cannot be read right now/)).toBeTruthy());
+    expect(tileFigures(container)).toEqual([]);
+    expect(screen.getByTitle('Semiconductors')).toBeTruthy();
+  });
+
+  it('carry no figure without an account', () => {
+    configured.mockReturnValue(false);
+    const { container } = show({});
+    expect(tileFigures(container)).toEqual([]);
+    expect(container.textContent).not.toMatch(/\d/);
+  });
+});

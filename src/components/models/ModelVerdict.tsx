@@ -53,7 +53,7 @@ function statusColour(status: string): string {
 function gradeColour(grade: string): string {
   const l = grade.charAt(0).toUpperCase();
   if (l === 'A') return 'var(--lyra-positive)';
-  if (l === 'B') return 'var(--lyra-blue)';
+  if (l === 'B') return 'var(--lyra-blue-info)';
   if (l === 'C') return 'var(--lyra-accent)';
   return 'var(--lyra-negative)';
 }
@@ -75,7 +75,7 @@ function Chip({ colour, rgb, children }: { colour: string; rgb: string; children
   return (
     <span
       className="inline-flex items-center gap-1.5 rounded-chip px-2.5 py-1 font-mono text-[11px]"
-      style={{ color: colour, background: alpha(rgb, 0.1), border: `1px solid ${alpha(rgb, 0.32)}` }}
+      style={{ color: colour, border: `1px solid ${alpha(rgb, 0.32)}` }}
     >
       <span className="inline-block h-2 w-2 rounded-[2px]" style={{ background: colour }} />
       {children}
@@ -414,10 +414,10 @@ export function ModelVerdict({ evidence = loadModelEvidence() }: { evidence?: Ev
               <Eyebrow>Deployed champion {'·'} holdout lift</Eyebrow>
               <div
                 className="font-mono font-semibold tabular-nums"
-                style={{ fontSize: 'clamp(44px,11vw,76px)', lineHeight: 0.92, letterSpacing: '-0.03em', background: 'var(--lyra-cta-gradient)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}
+                style={{ fontSize: 'clamp(44px,11vw,76px)', lineHeight: 0.92, letterSpacing: '-0.03em', background: 'var(--lyra-text-gradient)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}
               >
                 {ch.lift.toFixed(2)}
-                <span style={{ fontSize: '0.42em', color: 'var(--lyra-blue)' }}>{'×'}</span>
+                <span style={{ fontSize: '0.42em', color: 'var(--lyra-blue-info)' }}>{'×'}</span>
               </div>
               <p className="mt-2 font-mono text-[12px] tabular-nums text-ink-2">
                 90% CI [{ch.ci90[0].toFixed(2)} {'–'} {ch.ci90[1].toFixed(2)}]{holdoutN != null ? ` · n = ${nf(holdoutN)}` : ''}

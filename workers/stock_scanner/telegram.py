@@ -17,6 +17,16 @@ class TelegramResult:
     message_id: int | None = None
 
 
+# The engine's state names are never sent as they are: "do not add" and "hold" read as steps to
+# take. The same words as the web's stateLabel.
+_STATE_FACT = {"do_not_add": "weakening", "hold": "no signal", "trim_review": "extended", "sell_review": "setup broken"}
+
+
+def measured_state(action_state: str | None) -> str:
+    state = action_state or ""
+    return _STATE_FACT.get(state, state.replace("_", " "))
+
+
 def build_telegram_message(signal: SignalResult, ticker: Ticker, previous_score: float | None = None) -> str:
     title = "Tech Momentum Signal"
     if signal.signal_status == "watchlist_setup":
@@ -32,7 +42,7 @@ def build_telegram_message(signal: SignalResult, ticker: Ticker, previous_score:
         f"{signal.symbol} - {ticker.company_name or signal.symbol}\n"
         f"Score: {signal.signal_score:.0f}/100\n"
         f"Status: {signal.signal_status.replace('_', ' ')}\n"
-        f"Action: {signal.action_state.replace('_', ' ')}\n"
+        f"State: {measured_state(signal.action_state)}\n"
         f"Timeframe: {signal.timeframe}\n"
         f"{previous_line}\n"
         "Metrics:\n"
@@ -42,8 +52,8 @@ def build_telegram_message(signal: SignalResult, ticker: Ticker, previous_score:
         f"Distance from 60-period low: {float(metrics.get('distance_from_60_period_low') or 0):.2f}%\n\n"
         "Triggered because:\n"
         f"{triggered_lines}\n\n"
-        "Suggested action:\n"
-        "Review chart, earnings date, broader market trend, and position risk before acting.\n\n"
+        "Not covered by this alert:\n"
+        "The chart, the earnings date, the broader market trend and your own position risk.\n\n"
         "Not financial advice."
     )
 
@@ -57,8 +67,8 @@ def build_invalidation_message(signal: SignalResult, ticker: Ticker, previous_sc
         f"Current score: {signal.signal_score:.0f}/100\n\n"
         "Reason:\n"
         "Momentum recovery failed or the score fell below the watchlist threshold.\n\n"
-        "Action:\n"
-        f"{signal.action_state.replace('_', ' ')}.\n\n"
+        "State:\n"
+        f"{measured_state(signal.action_state)}.\n\n"
         "Not financial advice."
     )
 

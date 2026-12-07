@@ -2,15 +2,16 @@
 
 import type { ActionState, PortfolioHolding, SignalRow, TickerSetting } from '@/types/scanner';
 import { formatSignedNumber, toneClass } from '@/lib/format';
+import { useDirectCalls } from '@/components/DirectCalls';
 
 /** Human label + tone for the backend-owned action state. */
 const ACTION_META: Record<ActionState, { label: string; tone: 'good' | 'warn' | 'bad' | 'neutral' }> = {
   buy_review: { label: 'Buy · review', tone: 'good' },
   watch: { label: 'Watch', tone: 'neutral' },
-  hold: { label: 'Hold', tone: 'neutral' },
-  do_not_add: { label: 'Do not add', tone: 'warn' },
-  trim_review: { label: 'Trim · review', tone: 'warn' },
-  sell_review: { label: 'Sell · review', tone: 'bad' },
+  hold: { label: 'No signal', tone: 'neutral' },
+  do_not_add: { label: 'Weakening', tone: 'warn' },
+  trim_review: { label: 'Extended', tone: 'warn' },
+  sell_review: { label: 'Setup broken', tone: 'bad' },
   invalidated: { label: 'Invalidated', tone: 'bad' },
 };
 
@@ -41,7 +42,9 @@ interface HoldingSetupSlideProps {
 }
 
 export function HoldingSetupSlide({ signal, ticker }: HoldingSetupSlideProps) {
+  const direct = useDirectCalls();
   const action = ACTION_META[signal.actionState] ?? ACTION_META.watch;
+  const label = direct ? ({ do_not_add: 'Do not add', hold: 'Hold' }[signal.actionState as 'hold'] ?? action.label) : action.label;
   const breakdown = signal.scoreBreakdown;
   const triggered = signal.explanation?.triggeredBecause?.slice(0, 3) ?? [];
 
@@ -64,7 +67,7 @@ export function HoldingSetupSlide({ signal, ticker }: HoldingSetupSlideProps) {
       {/* Action + score header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className={`rounded border px-2 py-0.5 font-mono text-[11px] font-semibold ${TONE_CLASS[action.tone]}`}>
-          {action.label}
+          {label}
         </span>
         <span className="font-mono text-[11px] text-ink-3">
           Setup <span className="text-sm font-semibold text-ink">{signal.score}</span>/100{' '}

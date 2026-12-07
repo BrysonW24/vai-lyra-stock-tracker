@@ -61,8 +61,10 @@
   --lyra-blue-focus: #60a5fa;    --lyra-blue-focus-rgb: 96 165 250;
   --lyra-blue-tint: #0e1e3a;     --lyra-blue-tint-rgb: 14 30 58;
 
-  /* The one gradient: primary CTA only (one per view). */
-  --lyra-cta-gradient: linear-gradient(90deg, #43d18b 0%, #1e63ff 100%);
+  /* The one gradient: primary CTA only (one per view). Deep enough for white text at 4.5:1 end to end. */
+  --lyra-cta-gradient: linear-gradient(90deg, #22764d 0%, #1c5ff8 100%);
+  /* The same hues at full brightness, for large gradient lettering on the dark ground. Never behind text. */
+  --lyra-text-gradient: linear-gradient(90deg, #43d18b 0%, #1e63ff 100%);
 
   /* Shape */
   --lyra-radius-panel: 0.75rem;   /* rounded-xl - panel cards */
@@ -119,4 +121,5 @@
 
   /* The one gradient - emerald->teal on light (the light-glass CTA) */
   --lyra-cta-gradient: linear-gradient(90deg, #047857 0%, #0e7490 100%);
+  --lyra-text-gradient: linear-gradient(90deg, #047857 0%, #0e7490 100%);
 }

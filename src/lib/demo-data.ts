@@ -180,7 +180,7 @@ export const demoDashboardData: DashboardData = {
         'buy_review',
         ['RSI is recovering below 50', 'MACD histogram is compressing toward zero', 'Price remains near the 60-period low', 'Volume is slightly above baseline'],
         ['Volume confirmation is not broad yet'],
-        ['Review position sizing before adding exposure'],
+        ['This signal does not look at position size'],
       ),
       summary: {
         rsi: 'RSI is recovering but still below neutral.',
@@ -502,7 +502,7 @@ export const demoDashboardData: DashboardData = {
       rsi: 55.1,
       macdState: 'Weakening',
       riskState: 'overextended',
-      suggestedAction: 'Hold / avoid adding',
+      suggestedAction: 'Risk raised',
       explanation: explanation(
         'do_not_add',
         ['Position is profitable', 'Long trend remains intact'],
@@ -526,7 +526,7 @@ export const demoDashboardData: DashboardData = {
       rsi: 46.4,
       macdState: 'Recovering',
       riskState: 'opportunity',
-      suggestedAction: 'Add Review',
+      suggestedAction: 'Setup open',
       explanation: explanation(
         'buy_review',
         ['Backend signal status upgraded to Strong Setup', 'RSI is recovering below 50', 'MACD histogram is improving'],
@@ -550,7 +550,7 @@ export const demoDashboardData: DashboardData = {
       rsi: 47.2,
       macdState: 'Recovering',
       riskState: 'neutral',
-      suggestedAction: 'Hold / Buy Review',
+      suggestedAction: 'Setup open',
       explanation: explanation(
         'buy_review',
         ['Backend signal status is Strong Setup', 'Position is profitable', 'RSI remains in recovery range'],

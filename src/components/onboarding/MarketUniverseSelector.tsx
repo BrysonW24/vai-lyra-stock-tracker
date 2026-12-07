@@ -1,8 +1,22 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { MarketUniverseSelection, MARKET_CATEGORIES, MarketCategory } from '@/lib/onboarding';
+import { useEffect, useState, type CSSProperties } from 'react';
+import { MarketUniverseSelection } from '@/lib/onboarding';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
+
+/** The stored categories of the scanned names (stock_tickers.category), as a reader sees them. */
+const CATEGORY_LABELS: Record<string, string> = {
+  mega_cap_platform: 'Mega-cap platforms',
+  semiconductor: 'Semiconductors',
+  ai_infrastructure: 'AI infrastructure',
+  cloud_data: 'Cloud & data',
+  enterprise_software: 'Enterprise software',
+  software: 'Software',
+  cybersecurity: 'Cybersecurity',
+  consumer_internet: 'Consumer internet',
+  fintech_tech: 'Fintech technology',
+  small_cap_emergence: 'Emerging small caps',
+};
 
 // Lyra brand gradient sampled across the sector grid: blue -> cyan -> green ->
 // yellow -> orange, so the coverage reads as one gradient sweep. Artistic gradient
@@ -48,23 +62,39 @@ interface MarketUniverseSelectorProps {
  * are captured in the portfolio + watchlist steps (any ticker, fetched live on demand).
  */
 export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) {
-  const categories = Object.entries(MARKET_CATEGORIES) as [MarketCategory, (typeof MARKET_CATEGORIES)[MarketCategory]][];
   // The hourly scan belongs to account deployments; Solo scores a handful of names from daily bars.
   const solo = !isSupabaseConfigured();
   // The count the ticker page states. No figure is shown until it arrives; null means it cannot be read.
   const [count, setCount] = useState<number | null | undefined>(undefined);
+  const [byCategory, setByCategory] = useState<Record<string, number> | null>(null);
   useEffect(() => {
     if (solo) return;
     let live = true;
     fetch('/api/names-scored')
       .then((res) => res.json())
-      .then((body: { count?: number | null }) => live && setCount(body.count ?? null))
+      .then((body: { count?: number | null; categories?: Record<string, number> | null }) => {
+        if (!live) return;
+        setCount(body.count ?? null);
+        setByCategory(body.categories ?? null);
+      })
       .catch(() => live && setCount(null));
     return () => {
       live = false;
     };
   }, [solo]);
   const unread = count === null ? ' How many cannot be read right now.' : '';
+  // Read with the total, so the tiles add up to it. A category with no label is counted under Other.
+  // Without a read the tiles name the sectors and carry no figure.
+  const counted = new Map<string, number>();
+  for (const [category, names] of Object.entries(byCategory ?? {})) {
+    const label = CATEGORY_LABELS[category] ?? 'Other';
+    counted.set(label, (counted.get(label) ?? 0) + names);
+  }
+  const tiles = byCategory
+    ? [...Object.values(CATEGORY_LABELS), 'Other'].filter((label) => counted.has(label))
+    : Object.values(CATEGORY_LABELS);
+  // Other holds names with no sector label, so it is a tile but not a sector.
+  const sectors = tiles.filter((label) => label !== 'Other').length;
 
   return (
     <div className="space-y-4">
@@ -78,24 +108,27 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
       <div>
         <div className="mb-2 flex items-baseline justify-between">
           <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">{solo ? 'Sectors in the full scan' : 'Sectors covered'}</h3>
-          <span className="font-mono text-[10px] text-ink-3">{categories.length} sectors · {solo ? 'needs an account' : 'always on'}</span>
+          <span className="font-mono text-[10px] text-ink-3">{byCategory ? `${sectors} sectors · ` : ''}{solo ? 'needs an account' : 'always on'}</span>
         </div>
         <div className="grid grid-cols-2 gap-1.5">
-          {categories.map(([key, data], i) => {
-            const [r, g, b] = gradientRGB(categories.length > 1 ? i / (categories.length - 1) : 0);
+          {tiles.map((label, i) => {
+            const names = counted.get(label);
+            const [r, g, b] = gradientRGB(tiles.length > 1 ? i / (tiles.length - 1) : 0);
             return (
               <div
-                key={key}
-                title={`${data.label} · ${data.tickers.length} names`}
-                className="flex items-center justify-between gap-2 rounded-cell border px-2.5 py-1.5"
+                key={label}
+                title={names ? `${label} · ${names} names` : label}
+                // The sweep colour is the lettering in the dark theme only: on the light ground it is
+                // too pale to read, so there the border and tint carry it and the text is theme ink.
+                className="flex items-center justify-between gap-2 rounded-cell border px-2.5 py-1.5 text-[rgb(var(--tile))] [[data-theme=light]_&]:text-ink"
                 style={{
+                  ...({ '--tile': `${r} ${g} ${b}` } as CSSProperties),
                   borderColor: `rgba(${r}, ${g}, ${b}, 0.4)`,
-                  color: `rgb(${r}, ${g}, ${b})`,
                   backgroundColor: `rgba(${r}, ${g}, ${b}, 0.08)`,
                 }}
               >
-                <span className="truncate text-[12px] font-medium leading-tight">{data.label}</span>
-                <span className="shrink-0 font-mono text-[10px] opacity-70">{data.tickers.length}</span>
+                <span className="truncate text-[12px] font-medium leading-tight">{label}</span>
+                {names ? <span className="shrink-0 font-mono text-[11px] opacity-80 [[data-theme=light]_&]:opacity-70">{names}</span> : null}
               </div>
             );
           })}

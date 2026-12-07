@@ -19,6 +19,8 @@ import {
   loadLocalWatchlist,
   WATCHLIST_CHANGED_EVENT,
 } from '@/lib/local-watchlist';
+import { stateLabel } from '@/lib/portfolio-actions';
+import { useDirectCalls } from '@/components/DirectCalls';
 
 // Per-column plain-English help + the academy module it deep-links to. Native title=
 // tooltips read this on hover; the header "?" drawer renders the same set so the two
@@ -27,7 +29,7 @@ const COLUMN_HELP: Array<HelpTerm & { tip: string }> = [
   { term: 'Score', tip: '0-100 oversold-recovery score. Higher = a more beaten-down name showing an early turn.', what: '0-100 oversold-recovery score built from RSI, MACD, price location, trend and volume. Higher = a more beaten-down name showing an early turn - a dip catch, not buying strength.', moduleId: 'momentum-recovery' },
   { term: 'Delta', tip: 'Change in score since the last scan. Positive = the setup is firming up.', what: 'How much the score moved since the previous scan. A rising delta means the composite picture is improving scan-over-scan.', moduleId: 'momentum-recovery' },
   { term: 'Signal Status', tip: 'Lifecycle tag the engine assigns: strong / watchlist / weakening / overextended.', what: 'The setup tag the deterministic engine assigns - strong, watchlist, weakening, invalidated or overextended - based on where structure and momentum stand right now.', moduleId: 'momentum-recovery' },
-  { term: 'Action', tip: 'Suggested review state, e.g. trim_review. Research only - never advice.', what: 'The review state the engine flags for a holding, e.g. trim_review when a position looks overextended. It is a prompt to look, never a buy or sell instruction.', moduleId: 'overextension' },
+  { term: 'Action', tip: 'Suggested review state, e.g. weakening. Research only - never advice.', what: 'The review state the engine flags for a holding, e.g. weakening when a score has fallen. It is a prompt to look, never a buy or sell instruction.', moduleId: 'overextension' },
   { term: 'RSI', tip: 'Relative Strength Index (0-100). Low and turning up can mean recovery; very high can mean overbought.', what: 'How hard the stock has been bought or sold lately, 0-100. Low and turning up can mean it is recovering; very high can mean it has run hot.', moduleId: 'rsi' },
   { term: 'RSI Delta', tip: 'Change in RSI since the last scan. Up = momentum accelerating.', what: 'The change in RSI scan-over-scan. A rising RSI off a low reading is an early sign momentum is turning back up.', moduleId: 'rsi' },
   { term: 'MACD Hist', tip: 'MACD histogram: recent momentum vs the longer trend. Negative-but-rising is an early turn.', what: 'The gap between the MACD line and its signal line. Shrinking toward zero or turning up means selling pressure is easing - an early turn signal.', moduleId: 'macd-histogram' },
@@ -88,6 +90,7 @@ export function SignalTable({
   title = 'Signal Radar',
   soloPersonalize = false,
 }: SignalTableProps) {
+  const direct = useDirectCalls();
   const searchParams = useSearchParams();
   const [search, setSearch] = useState(searchParams.get('search') ?? '');
   const [filter, setFilter] = useState<FilterMode>(compact ? 'all' : 'all');
@@ -330,7 +333,7 @@ export function SignalTable({
                 <td className={`${rowPadding} text-lg font-semibold text-ink`}>{signal.score}</td>
                 <td className={`${rowPadding} ${toneClass(signal.scoreDelta)}`}>{formatSignedNumber(signal.scoreDelta, 0)}</td>
                 <td className={rowPadding}><StatusBadge status={signal.status} /></td>
-                <td className={`${rowPadding} text-accent`}>{signal.actionState.replaceAll('_', ' ')}</td>
+                <td className={`${rowPadding} text-accent`}>{stateLabel(signal.actionState, direct)}</td>
                 <td className={rowPadding}>{formatNumber(signal.rsi)}</td>
                 <td className={`${rowPadding} ${toneClass(signal.rsiDelta)}`}>{trendArrow(signal.rsiDelta)} {formatSignedNumber(signal.rsiDelta)}</td>
                 <td className={rowPadding}>{formatNumber(signal.macdHistogram, 2)}</td>
@@ -379,7 +382,7 @@ export function SignalTable({
                   <TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={16} />
                   <span className="font-mono text-sm font-semibold text-ink">{signal.symbol}</span>
                   <StatusBadge status={signal.status} />
-                  <span className="ml-auto truncate text-[10px] text-accent">{signal.actionState.replaceAll('_', ' ')}</span>
+                  <span className="ml-auto truncate text-[10px] text-accent">{stateLabel(signal.actionState, direct)}</span>
                 </div>
                 <p className="mt-0.5 truncate font-mono text-[10px] text-ink-2">
                   {formatCurrency(signal.close)} | RSI {formatNumber(signal.rsi)}{trendArrow(signal.rsiDelta)} | Hist {formatNumber(signal.macdHistogram, 2)}{trendArrow(signal.histDelta)} | Vol {formatNumber(signal.volumeRatio, 2)}x
