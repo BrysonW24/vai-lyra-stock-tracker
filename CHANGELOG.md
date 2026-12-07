@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.169.2] - 2026-12-07
+
+Setup sector tiles can be read in the light theme.
+
+### Changed
+
+- The sector names and figures on the setup screen now use the dark text colour in the light theme. The coloured borders and tints stay, and the dark theme is as it was.
+- The sector count no longer counts the "Other" tile as a sector.
+
 ## [0.169.1] - 2026-12-07
 
 The news wire says when part of it could not be read.
@@ -3492,7 +3501,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.1...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.2...HEAD
+[0.169.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.1...v0.169.2
 [0.169.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.0...v0.169.1
 [0.169.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.15...v0.169.0
 [0.168.15]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.14...v0.168.15

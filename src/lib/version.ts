@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.169.2',
+    date: '2026-12-07',
+    title: 'Setup sector tiles can be read in the light theme',
+    highlights: [
+      'The sector names and figures on the setup screen now use the dark text colour in the light theme. The coloured borders and tints stay, and the dark theme is as it was.',
+      'The sector count no longer counts the "Other" tile as a sector.',
+    ],
+  },
+  {
     version: '0.169.1',
     date: '2026-12-07',
     title: 'The news wire says when part of it could not be read',
