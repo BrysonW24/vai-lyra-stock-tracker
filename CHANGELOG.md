@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.171.1] - 2026-12-07
+
+The trade journal keeps tickers out of web addresses.
+
+### Changed
+
+- The trade journal and the signal panel now send a ticker inside the request, so it is not kept in server logs as part of a web address. The privacy page now says a watchlist name added in the chat is sent too.
+
 ## [0.171.0] - 2026-12-07
 
 Dividends for your holdings, and splits no longer read as losses.
@@ -3594,7 +3602,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.1...HEAD
+[0.171.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.0...v0.171.1
 [0.171.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.5...v0.171.0
 [0.170.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.4...v0.170.5
 [0.170.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.3...v0.170.4

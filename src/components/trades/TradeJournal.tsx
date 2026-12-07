@@ -15,6 +15,7 @@ import {
 } from '@/lib/trade-journal';
 import { LOCAL_TRADE_ID_PREFIX } from '@/lib/local-trades';
 import { formatSignedPercent } from '@/lib/format';
+import { postSymbol } from '@/lib/request-signal';
 
 interface Trade {
   id: string;
@@ -35,7 +36,7 @@ const shortDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { 
 
 async function readingNow(symbol: string): Promise<{ score: number | null; status: string | null }> {
   try {
-    const data = (await (await fetch(`/api/signals/${encodeURIComponent(symbol)}`)).json()) as {
+    const data = (await (await postSymbol('/api/signals', symbol)).json()) as {
       ok?: boolean;
       signal?: { score?: number; status?: string };
     };
@@ -55,7 +56,7 @@ function Entry({ trade, saved, onSave, onRemove }: { trade: Trade; saved?: Trade
   useEffect(() => {
     if (!due) return;
     let alive = true;
-    fetch(`/api/trades/prices?symbol=${encodeURIComponent(trade.symbol)}`)
+    postSymbol('/api/trades/prices', trade.symbol)
       .then((res) => res.json())
       .then((data: { series?: PriceSeries | null }) => alive && setSeries(data.series ?? null))
       .catch(() => alive && setSeries(null));
