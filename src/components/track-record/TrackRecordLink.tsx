@@ -37,7 +37,7 @@ export function TrackRecordLink({ age = true, className = '' }: { age?: boolean;
   }, [age]);
 
   return (
-    <p className={`flex flex-wrap items-center gap-x-2 text-[11px] text-ink-3 ${className}`}>
+    <p className={`flex flex-wrap items-center gap-x-2 text-[12px] text-ink-3 ${className}`}>
       <Link href="/track-record" className="inline-flex min-h-7 items-center text-blue-info underline underline-offset-2">
         How past signals turned out
       </Link>
