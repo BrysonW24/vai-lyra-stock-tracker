@@ -2,7 +2,7 @@
 Provider abstraction for company fundamentals fetching.
 
 Supports Finnhub (live) and DemoFundamentalsProvider (no API key required).
-Guarded: failures are caught and logged, never crash the worker.
+A live provider raises on a failed call; the worker decides what that means for the run.
 """
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ class FundamentalsProvider(Protocol):
     is_live: bool
 
     def fetch_fundamentals(self, symbol: str) -> Fundamentals | None:
-        """Fetch fundamentals for a symbol. Returns None on failure."""
+        """Fetch fundamentals for a symbol. Raises on a failed call."""
         ...
 
 
@@ -66,55 +66,51 @@ class FinnhubFundamentalsProvider:
         self.base_url = "https://finnhub.io/api/v1"
 
     def fetch_fundamentals(self, symbol: str) -> Fundamentals | None:
-        """Fetch fundamentals from Finnhub. Returns None on error."""
-        try:
-            from workers.finnhub_http import finnhub_get
+        """Fetch fundamentals from Finnhub. A failed call raises; None means it had no data."""
+        from workers.finnhub_http import finnhub_get
 
-            data = finnhub_get("company-basic-financials", {"symbol": symbol}, self.api_key)
+        data = finnhub_get("company-basic-financials", {"symbol": symbol}, self.api_key)
 
-            if "series" not in data:
-                logger.warning(f"No financial series data for {symbol}")
-                return None
-
-            series = data.get("series", {})
-            annual = series.get("annual", {})
-
-            # Extract latest annual data
-            def get_latest(key: str) -> float | None:
-                if key not in annual:
-                    return None
-                vals = annual[key]
-                if isinstance(vals, list) and vals:
-                    latest = vals[0]
-                    return float(latest.get("v")) if latest.get("v") is not None else None
-                return None
-
-            return Fundamentals(
-                symbol=symbol,
-                company_name=data.get("companyName", symbol),
-                sector=data.get("finnhubIndustry", "Technology"),
-                industry=data.get("finnhubIndustry", ""),
-                market_cap=get_latest("marketCapitalization"),
-                enterprise_value=get_latest("enterpriseValue"),
-                revenue=get_latest("revenue"),
-                revenue_growth_yoy=get_latest("revenueGrowth"),
-                gross_margin=get_latest("grossMargin"),
-                operating_margin=get_latest("operatingMargin"),
-                net_income=get_latest("netIncome"),
-                free_cash_flow=get_latest("freeCashFlow"),
-                ebitda=get_latest("ebitda"),
-                cash=get_latest("cash"),
-                debt=get_latest("debt"),
-                pe=get_latest("peRatio"),
-                forward_pe=get_latest("forwardPeRatio"),
-                price_to_sales=get_latest("priceToSalesTrailing12Months"),
-                ev_to_ebitda=get_latest("enterpriseValueOverEbitda"),
-                ev_to_revenue=get_latest("enterpriseValueOverRevenue"),
-                eps_growth=get_latest("epsGrowth"),
-            )
-        except Exception as e:
-            logger.warning(f"Failed to fetch Finnhub fundamentals for {symbol}: {e}")
+        if "series" not in data:
+            logger.warning(f"No financial series data for {symbol}")
             return None
+
+        series = data.get("series", {})
+        annual = series.get("annual", {})
+
+        # Extract latest annual data
+        def get_latest(key: str) -> float | None:
+            if key not in annual:
+                return None
+            vals = annual[key]
+            if isinstance(vals, list) and vals:
+                latest = vals[0]
+                return float(latest.get("v")) if latest.get("v") is not None else None
+            return None
+
+        return Fundamentals(
+            symbol=symbol,
+            company_name=data.get("companyName", symbol),
+            sector=data.get("finnhubIndustry", "Technology"),
+            industry=data.get("finnhubIndustry", ""),
+            market_cap=get_latest("marketCapitalization"),
+            enterprise_value=get_latest("enterpriseValue"),
+            revenue=get_latest("revenue"),
+            revenue_growth_yoy=get_latest("revenueGrowth"),
+            gross_margin=get_latest("grossMargin"),
+            operating_margin=get_latest("operatingMargin"),
+            net_income=get_latest("netIncome"),
+            free_cash_flow=get_latest("freeCashFlow"),
+            ebitda=get_latest("ebitda"),
+            cash=get_latest("cash"),
+            debt=get_latest("debt"),
+            pe=get_latest("peRatio"),
+            forward_pe=get_latest("forwardPeRatio"),
+            price_to_sales=get_latest("priceToSalesTrailing12Months"),
+            ev_to_ebitda=get_latest("enterpriseValueOverEbitda"),
+            ev_to_revenue=get_latest("enterpriseValueOverRevenue"),
+            eps_growth=get_latest("epsGrowth"),
+        )
 
 
 class DemoFundamentalsProvider:

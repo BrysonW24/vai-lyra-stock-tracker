@@ -123,7 +123,7 @@ def record_generation(client: Any, generation: Generation) -> bool:
     try:
         row = generation.row()
     except ValueError as exc:
-        LOGGER.warning("generation not recorded: %s", exc)
+        LOGGER.warning("generation not recorded: %s", type(exc).__name__)
         return False
     last: Exception | None = None
     for attempt in range(3):

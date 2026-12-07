@@ -17,7 +17,6 @@ values
 ('NBIS','NBIS','Nebius Group','Technology','Cloud GPU','ai_infrastructure','NASDAQ','US','USD','1h',true,true),
 ('VRT','VRT','Vertiv Holdings','Technology','Data Center Infrastructure','ai_infrastructure','NYSE','US','USD','1h',true,true),
 -- Semiconductors / equipment
-('QRVO','QRVO','Qorvo','Technology','Semiconductors','semiconductor','NASDAQ','US','USD','1h',true,true),
 ('SWKS','SWKS','Skyworks Solutions','Technology','Semiconductors','semiconductor','NASDAQ','US','USD','1h',true,true),
 ('GFS','GFS','GlobalFoundries','Technology','Semiconductors','semiconductor','NASDAQ','US','USD','1h',true,true),
 ('WOLF','WOLF','Wolfspeed','Technology','Semiconductors','semiconductor','NYSE','US','USD','1h',true,true),
@@ -27,7 +26,6 @@ values
 -- Enterprise / design / application software
 ('IBM','IBM','IBM','Technology','IT Services','software','NYSE','US','USD','1h',true,true),
 ('ADSK','ADSK','Autodesk','Technology','Design Software','software','NASDAQ','US','USD','1h',true,true),
-('ANSS','ANSS','Ansys','Technology','Simulation Software','software','NASDAQ','US','USD','1h',true,true),
 ('PTC','PTC','PTC','Technology','Industrial Software','software','NASDAQ','US','USD','1h',true,true),
 ('HUBS','HUBS','HubSpot','Technology','Software','software','NYSE','US','USD','1h',true,true),
 ('DOCU','DOCU','DocuSign','Technology','Software','software','NASDAQ','US','USD','1h',true,true),
@@ -40,14 +38,12 @@ values
 -- Cloud / data infrastructure
 ('NET','NET','Cloudflare','Technology','Cloud Infrastructure','cloud_data','NYSE','US','USD','1h',true,true),
 ('ESTC','ESTC','Elastic','Technology','Search & Data','cloud_data','NYSE','US','USD','1h',true,true),
-('PSTG','PSTG','Pure Storage','Technology','Data Storage','cloud_data','NYSE','US','USD','1h',true,true),
+('P','P','Everpure','Technology','Data Storage','cloud_data','NYSE','US','USD','1h',true,true),
 ('NTAP','NTAP','NetApp','Technology','Data Storage','cloud_data','NASDAQ','US','USD','1h',true,true),
 ('DOCN','DOCN','DigitalOcean','Technology','Cloud Infrastructure','cloud_data','NYSE','US','USD','1h',true,true),
-('CFLT','CFLT','Confluent','Technology','Data Streaming','cloud_data','NASDAQ','US','USD','1h',true,true),
 -- Cybersecurity
 ('S','S','SentinelOne','Technology','Cybersecurity','cybersecurity','NYSE','US','USD','1h',true,true),
 ('OKTA','OKTA','Okta','Technology','Identity Security','cybersecurity','NASDAQ','US','USD','1h',true,true),
-('CYBR','CYBR','CyberArk Software','Technology','Cybersecurity','cybersecurity','NASDAQ','US','USD','1h',true,true),
 ('QLYS','QLYS','Qualys','Technology','Cybersecurity','cybersecurity','NASDAQ','US','USD','1h',true,true),
 ('TENB','TENB','Tenable Holdings','Technology','Cybersecurity','cybersecurity','NASDAQ','US','USD','1h',true,true),
 ('RPD','RPD','Rapid7','Technology','Cybersecurity','cybersecurity','NASDAQ','US','USD','1h',true,true),

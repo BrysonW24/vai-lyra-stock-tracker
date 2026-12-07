@@ -46,6 +46,10 @@ append a row whenever an incident earns a new gate. The highlights, before you a
 - **`|| echo "(non-fatal)"` in the nightly** swallowed the exit code, so the events and fundamentals
   workers failed EVERY night for months under a green tick. Best-effort must never mean invisible:
   record the failure, keep going, fail the run at the end.
+- **A scanner that scored nothing finished "success".** A run now fails when under half the
+  universe was scored, and when any account or alert errored (`tests/test_scanner_safety.py`).
+- **A hand-kept calendar runs out quietly.** `tests/test_macro_calendar_runway.py` goes red
+  while there are still 60 days of FOMC and RBA dates to replace.
 - **A check that silently skips is the same lie as a check that always passes.** `check:schema-drift`
   takes `--require-db` so a missing secret fails instead of skipping quietly.
 - **The version guard read `version.ts` off disk**, so an unrelated uncommitted bump satisfied the
@@ -83,7 +87,10 @@ first in every session.
   `VD_SKIP_VERSION=1` exists; normal flow never uses it.
 - **CI** (`.github/workflows/ci.yml`) on every push/PR: version-guard (server-side, so
   the local hook cannot be dodged), type-check (strict TS, no `any`), lint, Vitest,
-  production build, pytest, and the parity/coverage gates.
+  production build, pytest, and the parity/coverage gates. A change that touches only notes
+  folders (the `paths-ignore` list in that file) skips the run; root docs and `docs/` do not.
+- **Actions are pinned to commit SHAs** with the release in a comment (Dependabot moves
+  both). `circle-reads.yml`, `free-daily-read.yml` and `model-bakeoff.yml` still use tags.
 
 ## Layer 3 - The test harness
 
@@ -131,7 +138,8 @@ first in every session.
 - `hourly-stock-scanner.yml` - the scan, plus failure alerts (Telegram/Slack) and a cron
   keepalive (GitHub disables idle schedules after 60 days).
 - `nightly-maintenance.yml` - horizon-2 workers, outcome labeling + coaching follow-ups,
-  digest/weekly report, notification sweep.
+  digest/weekly report, notification sweep. Its schema-drift job first asks whether the
+  database is reachable, so a stale `SUPABASE_POOLER_URL` or a paused project says so in words.
 
 A worker or job that exists but is not scheduled here is "built-but-not-wired" - the
 top systemic failure of the 2026-07-16 audit. Do not add one without wiring it.
