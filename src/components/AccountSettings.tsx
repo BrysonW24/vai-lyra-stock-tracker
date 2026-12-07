@@ -24,6 +24,7 @@ import {
   saveProfile,
   withoutAiKey,
 } from '@/lib/account';
+import { DELETE_ACCOUNT_PROMPT } from '@/lib/account-delete-prompt';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { syncAccountProfile } from '@/lib/sync-onboarding';
 import { loadInterest, saveInterest, registerInterest } from '@/lib/interest';
@@ -320,7 +321,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
   // DELETE /api/account (lib/person-data: every store, then the account). Honest backing for the
   // privacy promise, distinct from the local-only wipe above.
   async function deleteServerAccount() {
-    if (!window.confirm('Permanently delete your Lyra account and what it holds (profile, settings, watchlist, paper-trade history)? This cannot be undone. What is held under a Telegram chat goes too only if that chat was connected with Connect Telegram and you have not sent STOP there since. Otherwise your circle record stays until you send /leave in that chat.')) return;
+    if (!window.confirm(DELETE_ACCOUNT_PROMPT)) return;
     setServerDeleteBusy(true);
     setPrivacyNote(null);
     try {

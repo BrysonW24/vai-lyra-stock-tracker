@@ -69,7 +69,7 @@ export const HELP_TEXT = [
   '/feedback your note - straight to the owners (/bug, /idea and /praise work too, or tap a reason under a read)',
   '/pause and /resume - the twice-daily reads',
   'STOP - pause the reads and end any other Lyra messages to this chat',
-  '/forget - wipe our conversation',
+  '/forget - wipe our conversation, and a briefing sign-up you have ended',
   '/privacy - what is kept and who sees it',
   '/leave - leave the circle and forget me',
   '',

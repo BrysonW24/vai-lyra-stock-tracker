@@ -68,7 +68,7 @@ import { BRIEFING_NOT_YET, BRIEFING_WHEN, briefingIsOn } from '@/lib/briefing-sc
 import { linkIdentity, unlinkChat } from '@/lib/people/link';
 import { SUBSCRIBE_TOPICS, TELEGRAM_START_PREFIX } from '@/lib/subscribe';
 import { appBaseUrl } from '@/lib/subscribe-server';
-import { activateTelegramSubscriber, activeChatSubscription, unsubscribeChat, type SupabaseLike } from '@/lib/subscribe-store';
+import { activateTelegramSubscriber, activeChatSubscription, unsubscribeChat, type SupabaseLike, forgetEndedSignups } from '@/lib/subscribe-store';
 import { createSupabaseServiceClient } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
@@ -239,8 +239,8 @@ function base(ctx: ReplyContext): string {
  * circle's own part when a circle member sent it (their reads are already paused) - the reply then
  * says that too, and never claims nothing changed or that Lyra will not message them again.
  */
-async function stopReply(ctx: ReplyContext, circleNote: string | null = null): Promise<string> {
-  const reply = await endForChat(ctx, circleNote);
+async function stopReply(ctx: ReplyContext, circleNote: string | null = null, member = false): Promise<string> {
+  const reply = await endForChat(ctx, circleNote, member);
   return isOperatorChat(ctx.chatId) ? `${reply} ${OPERATOR_STILL}` : reply;
 }
 
@@ -261,13 +261,15 @@ function isOperatorChat(chatId: string): boolean {
 const OPERATOR_STILL =
   "This is one of Lyra's operator chats: STOP does not turn off what the server is set up to send it. Job failure alerts, scanner alerts, the daily read, morning guide and AI briefing, paper-trade notices, release notes and AI usage notices can still arrive here.";
 
+const FORGET_SIGNUP = 'Send /forget here to delete the ended sign-up.';
+
 /** For a circle member whose chat an account had confirmed: STOP ends that, so only /leave removes the record. */
 const CIRCLE_STAYS = 'Your circle record stays until you send /leave here';
 
-async function endForChat(ctx: ReplyContext, circleNote: string | null): Promise<string> {
+async function endForChat(ctx: ReplyContext, circleNote: string | null, member: boolean): Promise<string> {
   if (!ctx.client) return circleNote ?? NO_DATABASE;
   // Asked before anything is withdrawn.
-  const covered = circleNote !== null && (await proofOwner(ctx.client, ctx.chatId)).userId !== null;
+  const covered = member && (await proofOwner(ctx.client, ctx.chatId)).userId !== null;
   const staying = covered ? `${CIRCLE_STAYS}: deleting or downloading your Lyra account no longer includes it.` : null;
   let incomplete = false;
   const failed = () => (incomplete = true);
@@ -280,13 +282,13 @@ async function endForChat(ctx: ReplyContext, circleNote: string | null): Promise
   console.info(JSON.stringify({ at: 'telegram.webhook', event: 'stop', ended, disconnected: Boolean(disconnected), circle: circleNote !== null }));
   // A STOP that could not be read or saved never claims it worked, nor that there was nothing to end.
   if (incomplete) {
-    return [circleNote, ended ? 'Your evening briefing subscription has ended.' : null, disconnected || unlinked ? 'This chat is no longer connected to your Lyra account.' : null, 'Your STOP did not go through completely, so something may still be on. Send STOP again in a minute.', covered ? `${CIRCLE_STAYS}.` : null]
+    return [circleNote, ended ? `Your evening briefing subscription has ended. ${FORGET_SIGNUP}` : null, disconnected || unlinked ? 'This chat is no longer connected to your Lyra account.' : null, 'Your STOP did not go through completely, so something may still be on. Send STOP again in a minute.', covered ? `${CIRCLE_STAYS}.` : null]
       .filter(Boolean)
       .join(' ');
   }
   if (!ended && !disconnected && !unlinked) return [circleNote, staying].filter(Boolean).join(' ') || 'This chat had no Lyra subscription or connection to end - nothing was changed.';
   const parts = circleNote ? [circleNote] : [];
-  if (ended) parts.push('Your evening briefing subscription has ended.');
+  if (ended) parts.push(`Your evening briefing subscription has ended. ${FORGET_SIGNUP}`);
   if (disconnected || unlinked) parts.push('This chat is no longer connected to your Lyra account.');
   if (staying) parts.push(staying);
   const silence = isOperatorChat(ctx.chatId) ? '' : 'Lyra will not message this chat again. ';
@@ -325,6 +327,11 @@ const ACCOUNT_COMMANDS: ReadonlySet<string> = new Set(['why', 'level', 'goal', '
 async function buildReply(parsed: ParsedMessage, ctx: ReplyContext): Promise<string> {
   if (parsed.kind === 'start') return startReply(parsed.args, ctx);
   if (parsed.command === 'stop') return stopReply(ctx);
+  // Only the chat that sent it; whatever follows the command is ignored.
+  if (parsed.command === 'forget') {
+    if (!ctx.client) return NO_DATABASE;
+    return (await forgetEndedSignups(ctx.client, ctx.chatId)) ?? 'Lyra holds no ended briefing sign-up for this chat - nothing was deleted.';
+  }
 
   let unreadable = false;
   const account = ctx.client ? await pairedAccountForChat(ctx.client, ctx.chatId, () => (unreadable = true)) : null;
@@ -385,6 +392,7 @@ async function buildReply(parsed: ParsedMessage, ctx: ReplyContext): Promise<str
         '/level NVDA 120 - set a price level on a watched name; /level lists them',
         '/goal and /week - your goal, and your levels crossed this week',
         '/stop (or STOP) - end the evening briefing for this chat and disconnect it from an account',
+        '/forget - after STOP, delete the briefing sign-up this chat ended',
         '/portfolio - portfolio summary (requires a connected account)',
         '/watchlist - watchlist summary (requires a connected account)',
         '/today - where the daily digest and briefing come from',
@@ -628,6 +636,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   //    to the guarded chat (src/lib/circle/converse.ts). Anything that is not the circle's falls
   //    through, unchanged, to the closed command set below.
   let circleStop: string | null = null;
+  let circleMember = false;
   try {
     const repliesToBot = message.reply_to_message?.from?.is_bot === true;
     const outcome = await handleCircleMessage(
@@ -645,6 +654,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
     if (outcome.handled) return NextResponse.json({ ok: true });
     circleStop = outcome.stop?.note ?? null;
+    circleMember = Boolean(outcome.stop && !outcome.stop.membershipUnknown);
   } catch (err) {
     // A circle failure must never stop the route's own commands, nor become a non-2xx.
     console.warn(JSON.stringify({ at: 'telegram.webhook', event: 'circle_error', error: err instanceof Error ? err.name : 'unknown' }));
@@ -675,7 +685,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const repliedTo = message.reply_to_message;
     const isFreeText = parsed.kind === 'command' && parsed.command === 'unknown' && !text.trim().startsWith('/');
     // A circle member's STOP (their circle reads already paused): this route's stop, with the circle's line in it.
-    if (circleStop !== null) reply = await stopReply(ctx, circleStop);
+    if (circleStop !== null) reply = await stopReply(ctx, circleStop, circleMember);
     else reply = isFreeText && repliedTo?.from?.is_bot ? await noteReply(text, repliedTo, ctx) : await buildReply(parsed, ctx);
   } catch (err) {
     console.warn(JSON.stringify({ at: 'telegram.webhook', event: 'reply_error', error: err instanceof Error ? err.name : 'unknown' }));

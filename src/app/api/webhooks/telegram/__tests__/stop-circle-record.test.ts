@@ -89,6 +89,24 @@ describe('STOP from a circle member', () => {
     expect(reply).not.toContain(NO_LONGER);
   });
 
+  it('does not say it when the circle store cannot say whether the chat is a member', async () => {
+    const read = vi.spyOn(CircleStore.prototype, 'getMember').mockRejectedValue(new Error('timeout'));
+    const reply = await stop(false);
+    read.mockRestore();
+    expect(reply).toContain("couldn't pause your circle reads");
+    expect(reply).not.toContain(STAYS);
+  });
+
+  it('still says it for a known member whose pause could not be saved', async () => {
+    const connectedMember = String(id + 1);
+    await new CircleStore().saveMember({ chatId: connectedMember, name: 'Sam', role: 'member', joinedAt: '2026-12-01T00:00:00.000Z', topics: [], holdings: [], reads: { morning: true, evening: true }, paused: false });
+    const save = vi.spyOn(CircleStore.prototype, 'saveMember').mockRejectedValue(new Error('timeout'));
+    const reply = await stop(false);
+    save.mockRestore();
+    expect(reply).toContain("couldn't pause your circle reads");
+    expect(reply).toContain(STAYS);
+  });
+
   it('adds nothing for a chat no account confirmed, or for someone not in the circle', async () => {
     hoisted.answer = () => ({ data: null });
     expect(await stop(true)).not.toContain(STAYS);

@@ -25,7 +25,7 @@
     {"name": "unmute", "description": "Unmute alert replies", "account": "unmute"},
     {"name": "status", "description": "Your connection and subscription", "account": "status", "menus": ["default"]},
     {"name": "checkin", "description": "Choose what is useful to you", "circle": "checkin", "menus": ["member", "owner"]},
-    {"name": "forget", "description": "Wipe our conversation", "circle": "forget", "menus": ["member", "owner"]},
+    {"name": "forget", "description": "Wipe our conversation", "circle": "forget", "account": "forget", "menus": ["member", "owner"]},
     {"name": "privacy", "description": "What is kept and who sees it", "circle": "privacy", "menus": ["member", "owner"]},
     {"name": "leave", "description": "Leave the circle and be forgotten", "circle": "leave"},
     {"name": "stop", "description": "End Lyra messages to this chat", "circle": "stop", "account": "stop", "menus": ["default", "member", "owner"], "aliases": ["unsubscribe"]},

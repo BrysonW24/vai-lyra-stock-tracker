@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.199.1',
+    date: '2026-12-07',
+    title: '/forget deletes an ended briefing sign-up',
+    highlights: [
+      'After STOP, send /forget in the same Telegram chat to delete the briefing sign-up that chat ended, with the ratings kept against it',
+      'The STOP reply, the delete prompt, the download and the privacy page name the command',
+      'The delete prompt says again that deleting the account does not end Telegram briefings signed up for without signing in',
+      'STOP mentions a circle record only when Lyra could tell that the chat is a member',
+    ],
+  },
+  {
     version: '0.199.0',
     date: '2026-12-07',
     title: 'STOP says what stays in the circle',
