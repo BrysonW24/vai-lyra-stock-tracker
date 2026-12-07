@@ -192,13 +192,22 @@ describe('POST /api/ai/chat with the free pool', () => {
   });
 
   it.each([
-    ['I bought 10 shares of NVDA at $180', 'I can log a $1,800 buy in NVDA.'],
+    ['I bought 10 shares of NVDA at $180', 'I can log 10 shares of NVDA at $180, your price, for $1,800 in all.'],
+    ['I bought NVDA at $180', 'How much did you buy?'],
     ['log a $500 buy of NVDA', 'I can log a $500 buy in NVDA.'],
     ['log a $500 sale of NVDA', "I can't log a sell yet"],
   ])('answers "%s" in code, with no model call', async (sentence, said) => {
     const reply = await ask(sentence);
     expect(reply.text).toContain(said);
     expect(mocks.answerWith).not.toHaveBeenCalled();
+  });
+
+  it('puts the typed share count and price on the card, whatever the quote says', async () => {
+    mocks.quote = { valid: true, price: 200, currency: 'USD', symbol: 'NVDA' };
+    const reply = await ask('I bought 10 shares of NVDA at $180');
+    mocks.quote = null;
+    expect(reply.action).toMatchObject({ type: 'log_trade', notional: 1800, typedShares: 10, typedPrice: 180, estShares: 10 });
+    expect(reply.text).not.toContain('live quote');
   });
 
   it('offers no trade card for a retired name, and says why', async () => {

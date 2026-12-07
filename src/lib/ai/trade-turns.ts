@@ -6,7 +6,7 @@
  * switched "Include my book" on. The chat on screen keeps every turn; only the request changes.
  * The browser and the route both apply it, so one function decides.
  */
-import { detectSellLogIntent, parseTradeLogIntent } from '@/lib/trading/trade-intent';
+import { detectPriceWithoutAmount, detectSellLogIntent, parseTradeLogIntent } from '@/lib/trading/trade-intent';
 
 interface Turn {
   role: 'user' | 'assistant';
@@ -22,7 +22,7 @@ interface Turn {
 export function withoutTradeTurns<T extends Turn>(messages: readonly T[]): T[] {
   const dropped = new Set<number>();
   messages.forEach((turn, i) => {
-    if (turn.role === 'user' && (parseTradeLogIntent(turn.content) || detectSellLogIntent(turn.content))) {
+    if (turn.role === 'user' && (parseTradeLogIntent(turn.content) || detectSellLogIntent(turn.content) || detectPriceWithoutAmount(turn.content))) {
       dropped.add(i);
       if (messages[i + 1]?.role === 'assistant') dropped.add(i + 1);
     }

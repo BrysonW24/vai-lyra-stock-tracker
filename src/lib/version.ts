@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.196.10',
+    date: '2026-12-07',
+    title: 'A question or a price is no longer logged as a trade',
+    highlights: [
+      'A question about a trade now goes to the chat, and is no longer offered as a buy to log.',
+      'A price with no amount, such as bought NVDA at $180, makes Lyra ask how much instead of logging $180.',
+      'When you type a share count and a price, those are what gets recorded.',
+    ],
+  },
+  {
     version: '0.196.9',
     date: '2026-12-07',
     title: 'Chat keeps your logged trades from the AI unless you choose',

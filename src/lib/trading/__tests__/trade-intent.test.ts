@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectSellLogIntent, parseTradeLogIntent } from '../trade-intent';
+import { detectPriceWithoutAmount, detectSellLogIntent, parseTradeLogIntent } from '../trade-intent';
 
 describe('trade intent parser', () => {
   it('parses a trade amount directed to a ticker', () => {
@@ -46,7 +46,41 @@ describe('trade intent parser', () => {
     ['log a $500 buy of NVDA', 'NVDA', 500],
     ['Please record a 2k purchase in MSFT.', 'MSFT', 2000],
   ])('reads "%s" in code', (text, symbol, notional) => {
-    expect(parseTradeLogIntent(text)).toEqual({ side: 'buy', symbol, notional });
+    expect(parseTradeLogIntent(text)).toMatchObject({ side: 'buy', symbol, notional });
+  });
+
+  it('keeps the typed share count and price', () => {
+    expect(parseTradeLogIntent('I bought 10 shares of NVDA at $180')).toEqual({ side: 'buy', symbol: 'NVDA', notional: 1800, shares: 10, price: 180 });
+    expect(parseTradeLogIntent('log a $500 buy of NVDA')).toEqual({ side: 'buy', symbol: 'NVDA', notional: 500 });
+  });
+
+  it.each([
+    'Should I have bought NVDA at 100?',
+    'should I have bought NVDA for $100',
+    'I bought $500 of NVDA, is that too much?',
+    'What if I bought $500 of NVDA',
+    'if I put 2k into MSFT',
+    'did I buy $500 of NVDA',
+    'Have I added NVDA for $500',
+  ])('never reads the question "%s" as a trade', (text) => {
+    expect(parseTradeLogIntent(text)).toBeNull();
+    expect(detectPriceWithoutAmount(text)).toBeNull();
+  });
+
+  it.each(['I bought NVDA at $180', 'bought NVDA @ 180.', 'I just purchased NVDA at $180 a share today', 'I bought NVDA for $180 each'])(
+    'takes the figure in "%s" as a price, not an amount',
+    (text) => {
+      expect(parseTradeLogIntent(text)).toBeNull();
+      expect(detectPriceWithoutAmount(text)).toBe('NVDA');
+    },
+  );
+
+  it('asks how much only for that plain wording', () => {
+    for (const text of ['I bought NVDA for $500', 'I bought $500 of NVDA', 'I bought Apple at $180', 'I added NVDA at $180', 'I bought NVDA at the open']) {
+      expect(detectPriceWithoutAmount(text)).toBeNull();
+    }
+    expect(parseTradeLogIntent('log a trade: bought NVDA $500')).toMatchObject({ symbol: 'NVDA', notional: 500 });
+    expect(parseTradeLogIntent('I bought NVDA 180')).toBeNull();
   });
 
   it.each([

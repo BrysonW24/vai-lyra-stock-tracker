@@ -2,6 +2,19 @@ export interface ParsedTradeIntent {
   side: 'buy';
   symbol: string;
   notional: number;
+  /** The share count and price the reader typed. Set together, and only for that wording. */
+  shares?: number;
+  price?: number;
+}
+
+/** A question or a "what if" is a message to the chat, never a trade. */
+function isQuestion(text: string): boolean {
+  return (
+    text.includes('?') ||
+    /^\s*(should|shall|when|why|how|what|which|where|who|if|suppose|imagine|is\s+it)\b/i.test(text) ||
+    /^\s*(do|did|does|can|could|would|will|may|might|have|has|had|am|was)\s+(i|we|it|my)\b/i.test(text) ||
+    /\b(should\s+(i|we)|what\s+if)\b/i.test(text)
+  );
 }
 
 function parseAmount(raw: string, suffix?: string): number {
@@ -31,16 +44,32 @@ function parseStrictBuy(input: string): ParsedTradeIntent | null {
   const logged = shares ? null : input.match(LOG_BUY);
   const symbol = shares?.[2] ?? logged?.[3];
   if (!symbol || !isTicker(symbol)) return null;
-  const notional = shares
-    ? Math.round(parseAmount(shares[1]) * parseAmount(shares[3]) * 100) / 100
-    : parseAmount(logged![1], logged![2]);
+  if (shares) {
+    const count = parseAmount(shares[1]);
+    const price = parseAmount(shares[3]);
+    const notional = Math.round(count * price * 10_000) / 10_000;
+    return notional > 0 ? { side: 'buy', symbol, notional, shares: count, price } : null;
+  }
+  const notional = parseAmount(logged![1], logged![2]);
   return notional > 0 ? { side: 'buy', symbol, notional } : null;
+}
+
+// "at $180" and "$180 a share" are prices. With no share count there is no amount to log.
+const PER_SHARE = String.raw`(?:each|a\s+share|per\s+share)`;
+const PRICE_ONLY = new RegExp(String.raw`^(?:i\s+)?(?:just\s+)?(?:bought|purchased)\s+${TICKER}\s+(?:(?:at|@)\s*\$?\s*${NUMBER}(?:\s+${PER_SHARE})?|for\s*\$?\s*${NUMBER}\s+${PER_SHARE})${END}`, 'i');
+
+/** The ticker, when the reader typed a buy with a price and no amount ("I bought NVDA at $180"). */
+export function detectPriceWithoutAmount(text: string): string | null {
+  const input = text.trim();
+  if (isQuestion(input)) return null;
+  const symbol = input.match(PRICE_ONLY)?.[1];
+  return symbol && isTicker(symbol) ? symbol : null;
 }
 
 const BUY_PATTERNS: RegExp[] = [
   new RegExp(String.raw`\b(?:i\s+)?(?:made|placed|logged|recorded)?\s*(?:a\s+)?(?:trade|buy|purchase|position|investment)\s+(?:of|for)?\s*${AMOUNT}\s+(?:to|into|in|of)\s+${SYMBOL}\b`, 'i'),
   new RegExp(String.raw`\b(?:i\s+)?(?:bought|purchased|added|invested|allocated|put)\s+${AMOUNT}\s+(?:to|into|in|of)?\s+${SYMBOL}\b`, 'i'),
-  new RegExp(String.raw`\b(?:i\s+)?(?:bought|purchased|added)\s+${SYMBOL}\s+(?:for|with|at)?\s*${AMOUNT}\b`, 'i'),
+  new RegExp(String.raw`\b(?:i\s+)?(?:bought|purchased|added)\s+${SYMBOL}\s+(?:(?:for|with)\s*|(?=\$))${AMOUNT}\b(?!\s*(?:each|a\s+share|per\s+share|\/\s*share))`, 'i'),
 ];
 
 const SELL_LOG_PATTERNS: RegExp[] = [
@@ -57,14 +86,13 @@ const SELL_LOG_PATTERNS: RegExp[] = [
  */
 export function detectSellLogIntent(text: string): boolean {
   const input = text.trim();
-  if (!input) return false;
-  if (/\?\s*$/.test(input) || /^\s*(should|when|is\s+it|do\s+i|can\s+i|would|could|why|how|what|will)\b/i.test(input)) return false;
+  if (!input || isQuestion(input)) return false;
   return SELL_LOG_PATTERNS.some((pattern) => pattern.test(input));
 }
 
 export function parseTradeLogIntent(text: string): ParsedTradeIntent | null {
   const input = text.trim();
-  if (!input || /\b(sell|sold|short|option|call|put option|live|margin)\b/i.test(input)) return null;
+  if (!input || isQuestion(input) || /\b(sell|sold|short|option|call|put option|live|margin)\b/i.test(input)) return null;
 
   const strict = parseStrictBuy(input);
   if (strict) return strict;

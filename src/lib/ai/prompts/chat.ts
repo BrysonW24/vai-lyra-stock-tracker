@@ -34,6 +34,9 @@ export interface ProposedAction {
   symbol: string;
   side?: 'buy';
   notional?: number;
+  /** The share count and price the reader typed, recorded as typed. Never set from a model reply. */
+  typedShares?: number;
+  typedPrice?: number;
   /** Preview shown on the confirm card so the user approves a concrete fill, not a blind amount. */
   estPrice?: number;
   estShares?: number;

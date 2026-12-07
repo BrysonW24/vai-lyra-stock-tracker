@@ -28,6 +28,8 @@ interface ProposedAction {
   symbol: string;
   side?: 'buy';
   notional?: number;
+  typedShares?: number;
+  typedPrice?: number;
 }
 
 interface ChatMessage {
@@ -414,7 +416,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
           ? { symbol }
           : type === 'add_portfolio'
             ? { symbol, quantity: msg.qty ?? 10, averageBuyPrice: msg.price ?? 0 }
-            : { side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, source: 'chat' };
+            : { side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: msg.action.typedShares, price: msg.action.typedPrice, source: 'chat' };
       const res = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const data = (await res.json()) as { ok?: boolean; demo?: boolean; data?: { id?: string }; error?: string };
       let outcome: Pick<ChatMessage, 'actionStatus' | 'undoId' | 'actionError'>;
@@ -434,7 +436,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
             : { actionStatus: 'failed' };
         } else {
           let refused: string | undefined;
-          const log = await addLocalTradeLog({ side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, source: 'chat', onRefused: (reason) => { refused = reason; } });
+          const log = await addLocalTradeLog({ side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: msg.action.typedShares, price: msg.action.typedPrice, source: 'chat', onRefused: (reason) => { refused = reason; } });
           // null = no notional or no live quote - refusing beats logging a made-up fill.
           outcome = log ? { actionStatus: 'done', undoId: log.id } : { actionStatus: 'failed', actionError: refused };
         }
@@ -660,7 +662,9 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                               <Plus size={12} className="text-pending" />
                               <span className="text-[11.5px] font-semibold text-ink-title">
                                 {ACTION_LABEL[m.action.type]}: {m.action.symbol}
-                                {m.action.type === 'log_trade' && m.action.notional ? ` - $${m.action.notional.toLocaleString()}` : ''}
+                                {m.action.type === 'log_trade' && m.action.typedShares && m.action.typedPrice
+                                  ? ` - ${m.action.typedShares.toLocaleString()} shares at $${m.action.typedPrice.toLocaleString()}`
+                                  : m.action.type === 'log_trade' && m.action.notional ? ` - $${m.action.notional.toLocaleString()}` : ''}
                               </span>
                             </div>
                             {m.action.type === 'add_portfolio' && (

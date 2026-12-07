@@ -136,12 +136,18 @@ export async function addLocalTradeLog(input: {
   side: string;
   symbol: string;
   notional: number;
+  /** The share count and price the reader typed: recorded as typed, in place of the quote's. */
+  shares?: number;
+  price?: number;
   source?: string;
   /** Told why, when the refusal has words of its own. */
   onRefused?: (reason: string) => void;
 }): Promise<LocalTradeLog | null> {
   const symbol = String(input.symbol).toUpperCase().trim();
-  const notional = Number(input.notional);
+  const typed = input.shares !== undefined && input.price !== undefined && input.shares > 0 && input.price > 0
+    ? { shares: input.shares, price: input.price }
+    : null;
+  const notional = typed ? Math.round(typed.shares * typed.price * 10_000) / 10_000 : Number(input.notional);
   if (!symbol || !Number.isFinite(notional) || notional <= 0) return null;
 
   let price = 0;
@@ -156,6 +162,8 @@ export async function addLocalTradeLog(input: {
   // No price means no honest quantity or fill - refuse rather than fabricate. The chat
   // surfaces this as a failed action, which is truer than a row claiming a $0 fill.
   if (price <= 0) return null;
+  const fillPrice = typed?.price ?? price;
+  const quantity = typed?.shares ?? notional / price;
 
   const side = input.side === 'sell' ? 'sell' : 'buy';
   const now = new Date().toISOString();
@@ -164,8 +172,8 @@ export async function addLocalTradeLog(input: {
     symbol,
     side,
     notional_value: notional,
-    quantity_delta: (side === 'buy' ? 1 : -1) * (notional / price),
-    fill_price: price,
+    quantity_delta: (side === 'buy' ? 1 : -1) * quantity,
+    fill_price: fillPrice,
     cash_delta: (side === 'buy' ? -1 : 1) * notional,
     status: 'applied',
     source: input.source ?? null,
