@@ -14,7 +14,7 @@ import {
   type TradeReason,
 } from '@/lib/trade-journal';
 import { LOCAL_TRADE_ID_PREFIX } from '@/lib/local-trades';
-import { formatPercent } from '@/lib/format';
+import { formatSignedPercent } from '@/lib/format';
 
 interface Trade {
   id: string;
@@ -121,7 +121,7 @@ function Entry({ trade, saved, onSave, onRemove }: { trade: Trade; saved?: Trade
           const outcome = outcomeAfter(series ?? null, trade.created_at, days);
           const value =
             outcome.state === 'measured'
-              ? formatPercent(outcome.changePct)
+              ? formatSignedPercent(outcome.changePct, 1)
               : outcome.state === 'not-yet'
                 ? 'not there yet'
                 : series === undefined

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { prefersReducedMotion } from '@/lib/activation/animationTiming';
 import { ACTIVATION_SCENES } from '@/lib/activation/activationSteps';
+import { ExampleNote } from './ExampleNote';
 
 interface ModelsAnimationProps {
   onComplete?: () => void;
@@ -69,6 +70,8 @@ export function ModelsAnimation({ onComplete }: ModelsAnimationProps) {
         <h2 className="mb-0.5 text-xl font-semibold text-ink md:text-2xl">{scene.title}</h2>
         <p className="text-xs text-ink-2 md:text-sm">{scene.description}</p>
       </div>
+
+      <ExampleNote />
 
       {/* Six-model pipeline strip */}
       <div

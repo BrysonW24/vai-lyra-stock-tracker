@@ -67,6 +67,7 @@ jobs:
           TICKER_SYMBOLS: ${{ vars.TICKER_SYMBOLS }}
           DEFAULT_TIMEFRAME: ${{ vars.DEFAULT_TIMEFRAME || '1h' }}
           ENABLE_TELEGRAM_ALERTS: ${{ vars.ENABLE_TELEGRAM_ALERTS || 'true' }}
+          ADDED_NAMES_SCORING_ENABLED: ${{ vars.ADDED_NAMES_SCORING_ENABLED || 'false' }}
           ENABLE_MARKET_HOURS_GUARD: ${{ vars.ENABLE_MARKET_HOURS_GUARD || 'true' }}
         run: python -m workers.stock_scanner.main
 

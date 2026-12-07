@@ -4,6 +4,7 @@ import { aggregateTrackRecord, type OutcomeRow, type TrackRecord } from '@/lib/t
 import { rateLimitShared } from '@/lib/ratelimit';
 import { clientIp } from '@/lib/api/ai-guard';
 import { fetchAllRows } from '@/lib/supabase/paging';
+import { cacheGet, cacheSet } from '@/lib/cache';
 
 /**
  * Public, read-only measured track record of Lyra's live signals, aggregated from real
@@ -16,6 +17,11 @@ import { fetchAllRows } from '@/lib/supabase/paging';
  */
 
 export const dynamic = 'force-dynamic';
+
+// Every signal list reads this on load and the record only moves when outcomes are labelled, so a
+// few minutes of the same answer beats reading the whole table each time.
+const CACHE_KEY = 'track-record:v1';
+const CACHE_TTL_SECONDS = 300;
 
 // The record is ALL-TIME, so it must be built from every row. One request cannot do that:
 // PostgREST returns at most 1000 rows whatever the limit says (see lib/supabase/paging). This
@@ -49,6 +55,9 @@ export async function GET(request: NextRequest) {
   const supabase = await createSupabaseServerClient();
   if (!supabase) return NextResponse.json({ ok: true, demo: true, ...empty });
 
+  const hit = await cacheGet<TrackRecord & { window: { from: string; to: string } | null }>(CACHE_KEY);
+  if (hit) return NextResponse.json({ ok: true, ...hit });
+
   try {
     // `id` breaks ties so a page boundary can never repeat or skip a row (many outcomes share a
     // candle time).
@@ -71,6 +80,8 @@ export async function GET(request: NextRequest) {
       ? { from: times[0].slice(0, 10), to: times[times.length - 1].slice(0, 10) }
       : null;
 
+    // Only a measured record is kept: a failed or empty read is asked again next time.
+    if (record.provenance === 'measured') await cacheSet(CACHE_KEY, { ...record, window }, CACHE_TTL_SECONDS);
     return NextResponse.json({ ok: true, ...record, window });
   } catch {
     return NextResponse.json({ ok: true, demo: true, ...empty });
