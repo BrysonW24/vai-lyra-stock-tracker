@@ -98,7 +98,7 @@ export function SetupSummaryCard({ state, onFinish, isSaving }: SetupSummaryCard
         </div>
         <p className="mt-2 text-[11px] leading-snug text-ink-2">
           {soloMode
-            ? 'Ready to scan. You can add holdings and trade snapshots anytime; Solo shows signal changes when you open the console.'
+            ? 'Ready. Next, Lyra scores a few US tech names from daily prices; others show price only. You can add holdings and trade snapshots anytime.'
             : 'Ready to scan. You can add holdings, trade snapshots and tune alerts anytime from the dashboard.'}
         </p>
       </div>
@@ -109,7 +109,7 @@ export function SetupSummaryCard({ state, onFinish, isSaving }: SetupSummaryCard
         className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-cell bg-[image:var(--lyra-cta-gradient)] px-4 py-2.5 text-sm font-semibold uppercase tracking-[0.12em] text-white shadow-[0_10px_24px_-10px_rgba(67,209,139,0.55)] transition hover:brightness-110 disabled:opacity-70 disabled:cursor-not-allowed"
       >
         {isSaving && <Loader2 size={16} className="animate-spin" />}
-        {isSaving ? 'Starting scanner...' : 'Open command centre'}
+        {isSaving ? (soloMode ? 'Opening...' : 'Starting scanner...') : 'Open command centre'}
       </button>
     </div>
   );
