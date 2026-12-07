@@ -50,13 +50,17 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
 
   const quotes = useSoloQuotes(signals, soloMode);
 
+  // Separate from the scenario seeding below, so a late quote never resets what is being typed.
   useEffect(() => {
     if (!soloMode) return;
-    const refresh = () => {
-      const local = loadLocalHoldings();
-      setActivePortfolio(buildLocalPortfolioHoldings(local, signals, quotes));
-    };
+    const refresh = () => setActivePortfolio(buildLocalPortfolioHoldings(loadLocalHoldings(), signals, quotes));
     refresh();
+    window.addEventListener(PORTFOLIO_CHANGED_EVENT, refresh);
+    return () => window.removeEventListener(PORTFOLIO_CHANGED_EVENT, refresh);
+  }, [signals, soloMode, quotes]);
+
+  useEffect(() => {
+    if (!soloMode) return;
     const refreshCash = () => {
       const capital = loadOnboardingSummary()?.capital;
       const savedCash = capital?.cashAvailable;
@@ -88,13 +92,11 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
       setTicker('');
       setEntryPrice(0);
     }
-    window.addEventListener(PORTFOLIO_CHANGED_EVENT, refresh);
     window.addEventListener(
       ONBOARDING_SUMMARY_CHANGED_EVENT,
       refreshCash,
     );
     return () => {
-      window.removeEventListener(PORTFOLIO_CHANGED_EVENT, refresh);
       window.removeEventListener(
         ONBOARDING_SUMMARY_CHANGED_EVENT,
         refreshCash,
