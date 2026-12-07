@@ -4,6 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
+const hoisted = vi.hoisted(() => ({ account: true }));
+vi.mock('@/lib/supabase/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/supabase/client')>()),
+  isSupabaseConfigured: () => hoisted.account,
+}));
 
 import { HoldingsEditor } from '@/components/portfolio/HoldingsEditor';
 import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
@@ -33,6 +38,7 @@ beforeEach(() => {
     },
   });
   calls = [];
+  hoisted.account = true;
   reply({ ok: false, demo: true });
 });
 afterEach(() => {
@@ -41,6 +47,21 @@ afterEach(() => {
 });
 
 describe('HoldingsEditor', () => {
+  it('adds a holding in Solo without a request', async () => {
+    hoisted.account = false;
+    render(<HoldingsEditor data={solo} />);
+    press('Add a holding');
+    type(/which share/i, 'zzz');
+    press('Next');
+    type(/how many/i, '2');
+    press('Next');
+    type(/average price/i, '3');
+    press('Next');
+    press('Save');
+    await waitFor(() => expect(loadLocalHoldings()).toHaveLength(1));
+    expect(calls).toEqual([]);
+  });
+
   it('adds a holding one question at a time', async () => {
     render(<HoldingsEditor data={solo} />);
     press('Add a holding');

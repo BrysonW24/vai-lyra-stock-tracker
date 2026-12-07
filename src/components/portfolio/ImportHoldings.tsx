@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Upload } from 'lucide-react';
+import { accountSave } from '@/lib/account-save';
 import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
 import { mergeImported, parseBrokerCsv, type Broker, type ImportRow, type ParseResult } from '@/lib/portfolio-import/parse';
 
@@ -72,7 +73,7 @@ export function ImportHoldings({ heldSymbols }: { heldSymbols: string[] }) {
     setError(null);
     const ifHeld = replace ? ('replace' as const) : ('skip' as const);
     try {
-      const response = await fetch('/api/portfolio/import', {
+      const response = await accountSave('/api/portfolio/import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ holdings: chosen, ifHeld }),

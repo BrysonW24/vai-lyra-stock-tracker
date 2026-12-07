@@ -3,6 +3,7 @@
  * saved setup, and the questionnaire behind a single question holds defaults, not their answers - so
  * only the answered section is written, and a book is added to, never replaced.
  */
+import { accountSave } from '@/lib/account-save';
 import { resolveOnboardingAlertMode, saveAlertPrefsWithStatus } from '@/lib/alert-prefs';
 import { loadDemoCarryover, saveDemoCarryover } from '@/lib/demo-carryover';
 import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
@@ -26,7 +27,7 @@ const upper = (symbol: string) => symbol.toUpperCase().trim();
 
 async function post(url: string, body: unknown, duplicatePattern?: RegExp): Promise<boolean> {
   try {
-    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const res = await accountSave(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const answer = await res.json().catch(() => ({}));
     return classifySaveResponse({ ok: res.ok, body: answer, duplicatePattern }) !== 'failed';
   } catch {

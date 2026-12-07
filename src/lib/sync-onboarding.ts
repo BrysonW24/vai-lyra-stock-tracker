@@ -1,5 +1,6 @@
 'use client';
 
+import { accountSave } from '@/lib/account-save';
 import { deviceTimezone } from './timezone';
 import type { OperatorProfile, CapitalContext, AlertPreferences, StrategySelection } from './onboarding';
 
@@ -20,7 +21,7 @@ export async function syncOperatorProfile(
   extras?: { capital?: CapitalContext; alerts?: AlertPreferences; strategy?: StrategySelection },
 ): Promise<OnboardingSyncResult> {
   try {
-    const response = await fetch('/api/onboarding', {
+    const response = await accountSave('/api/onboarding', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ profile, completionPct, capital: extras?.capital, alerts: extras?.alerts, strategy: extras?.strategy, timezone: deviceTimezone() }),

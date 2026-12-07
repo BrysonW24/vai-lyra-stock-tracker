@@ -4,6 +4,12 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { saveAlertPrefs } from '@/lib/alert-prefs';
 import { AlertModeChoice } from '../AlertModeChoice';
 
+const hoisted = vi.hoisted(() => ({ account: true }));
+vi.mock('@/lib/supabase/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/supabase/client')>()),
+  isSupabaseConfigured: () => hoisted.account,
+}));
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

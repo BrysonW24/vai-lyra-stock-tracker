@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { accountSave } from '@/lib/account-save';
 import { bumpAiUsage } from '@/lib/usage-store';
 import Link from 'next/link';
 import { X, Send, Loader2, Sparkles, ShieldCheck, KeyRound, SquarePen, ArrowUpRight, Star, Plus, Check, Undo2, RotateCcw } from 'lucide-react';
@@ -411,9 +412,8 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
           : type === 'add_portfolio'
             ? { symbol, quantity: msg.qty ?? 10, averageBuyPrice: msg.price ?? 0 }
             : { side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, source: 'chat' };
-      // Solo has no server store for a trade, so none is sent there: it goes straight to the browser's own log.
-      const res = soloMode && type === 'log_trade' ? null : await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      const data = (res ? await res.json() : { demo: true }) as { ok?: boolean; demo?: boolean; data?: { id?: string }; error?: string };
+      const res = await accountSave(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const data = (await res.json()) as { ok?: boolean; demo?: boolean; data?: { id?: string }; error?: string };
       let outcome: Pick<ChatMessage, 'actionStatus' | 'undoId' | 'actionError'>;
       if (data.ok) {
         outcome = { actionStatus: 'done', undoId: data.data?.id };
@@ -435,7 +435,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
           // null = no notional or no live quote - refusing beats logging a made-up fill.
           outcome = log ? { actionStatus: 'done', undoId: log.id } : { actionStatus: 'failed', actionError: refused };
         }
-      } else if (res?.status === 401) {
+      } else if (res.status === 401) {
         // Configured deploy, signed out: accounts DO exist here, so "sign in to save" is right.
         outcome = { actionStatus: 'demo' };
       } else {

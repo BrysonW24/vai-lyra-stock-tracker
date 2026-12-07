@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { accountSave } from '@/lib/account-save';
 import { CHECK_IN_ITEMS, checkInDue, type CheckInItem } from '@/lib/preferences/check-in';
 import { loadDeviceProfile, saveDeviceProfile } from '@/lib/preferences/device';
 import { recordAnswer } from '@/lib/preferences/floor';
@@ -26,7 +27,7 @@ export function CheckInCard() {
     });
     setShow(false);
     // With an account it is kept there too; without one the device copy is the record.
-    void fetch('/api/preferences', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ checkIn: { ticks: chosen } }) }).catch(() => undefined);
+    void accountSave('/api/preferences', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ checkIn: { ticks: chosen } }) }).catch(() => undefined);
   };
 
   if (!show) return null;

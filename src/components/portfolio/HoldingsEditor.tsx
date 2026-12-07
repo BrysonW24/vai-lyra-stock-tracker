@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
+import { accountSave } from '@/lib/account-save';
 import { ImportHoldings } from '@/components/portfolio/ImportHoldings';
 import { TickerLogo } from '@/components/TickerLogo';
 import { formatCurrency } from '@/lib/format';
@@ -106,7 +107,7 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
   };
 
   const send = async (url: string, method: string, body: unknown) => {
-    const response = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const response = await accountSave(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     return (await response.json()) as { ok: boolean; demo?: boolean; error?: string; failed?: { reason: string }[] };
   };
 
