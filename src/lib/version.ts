@@ -27,9 +27,9 @@ export const RELEASES: Release[] = [
     date: '2026-12-07',
     title: 'The linked record can be downloaded, and ends when a subscription does',
     highlights: [
-      'The account download now includes the linked person record and its identities, once the database change that creates it is applied.',
+      'The account download now includes the identities on your linked record, once the database change that creates it is applied.',
       'Ending a briefing subscription removes a linked record that is not joined to an account, once the database change that comes with it is applied.',
-      'The privacy page now says the download holds the whole linked record, and when that record is removed.',
+      'The privacy page now says which linked records the download holds, and when a record is removed.',
     ],
   },
   {

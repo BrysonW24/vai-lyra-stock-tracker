@@ -126,25 +126,19 @@ async function otherSubscriberIds(admin: SupabaseClient, person: Person, chats: 
 }
 
 /**
- * The reader's person records: the account's own, and any joined to no account that holds a chat they
- * paired or their confirmed address. Another account's record is never taken, whatever it holds.
+ * The reader's person records: the account's own, and any joined to no account that holds their
+ * confirmed sign-in address. Another account's record is never taken, whatever it holds.
  */
-async function personRecords(admin: SupabaseClient, person: Person, chats: string[]): Promise<{ own: string[]; unjoined: string[] }> {
+async function personRecords(admin: SupabaseClient, person: Person): Promise<{ own: string[]; unjoined: string[] }> {
   const rows = async (query: PromiseLike<{ data: unknown; error: { code: string; message: string } | null }>) => {
     const { data, error } = await query;
     if (error && !NO_TABLE.has(error.code)) throw new Error(`person record: ${error.message}`);
     return (data ?? []) as Row[];
   };
   const own = (await rows(admin.from('people').select('id').eq('auth_user_id', person.userId))).map((row) => String(row.id));
-  const found = new Set<string>();
-  const proofs: Array<[string, string[]]> = [
-    ['telegram', chats],
-    ['email', person.email ? [person.email.toLowerCase()] : []],
-  ];
-  for (const [kind, values] of proofs) {
-    if (values.length === 0) continue;
-    for (const row of await rows(admin.from('identities').select('person_id').eq('kind', kind).in('value', values))) found.add(String(row.person_id));
-  }
+  const email = person.email?.toLowerCase();
+  const held = email ? await rows(admin.from('identities').select('person_id').eq('kind', 'email').eq('value', email)) : [];
+  const found = new Set(held.map((row) => String(row.person_id)));
   const others = [...found].filter((id) => !own.includes(id));
   if (others.length === 0) return { own, unjoined: [] };
   const loose = await rows(admin.from('people').select('id, auth_user_id').in('id', others));
@@ -194,7 +188,7 @@ export async function exportPerson(admin: SupabaseClient, person: Person, deps: 
   }
 
   try {
-    const { own, unjoined } = await personRecords(admin, person, chats);
+    const { own, unjoined } = await personRecords(admin, person);
     if (unjoined.length > 0) {
       const { data } = await admin.from('people').select('*').in('id', unjoined);
       tables.people = [...(tables.people ?? []), ...((data ?? []) as Row[])];
@@ -237,7 +231,7 @@ export async function erasePerson(admin: SupabaseClient, person: Person, deps: P
   const chats = await pairedChats(admin, person.userId);
   const subscribers = await otherSubscriberIds(admin, person, chats);
   // Looked up before anything goes: the account's own record goes with the account, the others do not.
-  const { unjoined } = await personRecords(admin, person, chats);
+  const { unjoined } = await personRecords(admin, person);
 
   // The messaging counter's only per-person keys: a two-day marker named after a delivery.
   const { data: deliveries } = await admin

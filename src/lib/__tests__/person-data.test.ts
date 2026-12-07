@@ -125,28 +125,45 @@ describe('the linked person record', () => {
     ...rows,
     people: [
       { id: 'p-me', auth_user_id: 'me' },
+      { id: 'p-address', auth_user_id: null },
       { id: 'p-chat', auth_user_id: null },
       { id: 'p-other', auth_user_id: 'someone' },
     ],
     identities: [
       { id: 'i1', person_id: 'p-me', kind: 'account', value: 'me' },
-      { id: 'i2', person_id: 'p-chat', kind: 'telegram', value: '111' },
-      { id: 'i3', person_id: 'p-other', kind: 'email', value: 'me@example.com' },
+      { id: 'i2', person_id: 'p-address', kind: 'email', value: 'me@example.com' },
+      // Someone else's records, with and without an account.
+      { id: 'i3', person_id: 'p-chat', kind: 'telegram', value: '111' },
+      { id: 'i4', person_id: 'p-other', kind: 'email', value: 'someone@example.com' },
     ],
-    circle_members: [{ person_id: 'p-chat', chat_id: '111', name: 'Me' }],
+    circle_members: [{ person_id: 'p-chat', chat_id: '111', name: 'Stranger' }],
   };
+  const local = { redis: fakeRedis([]), sharedStore: false };
 
-  it('is in the download, with a record of a proven chat that no account holds, and nobody else\'s', async () => {
-    const result = await exportPerson(fakeAdmin(linked, []), me, { redis: fakeRedis([]), sharedStore: false });
-    expect(result.tables.people!.map((row) => row.id)).toEqual(['p-me', 'p-chat']);
+  it('is in the download: the account\'s own, and one holding the confirmed address', async () => {
+    const result = await exportPerson(fakeAdmin(linked, []), me, local);
+    expect(result.tables.people!.map((row) => row.id)).toEqual(['p-me', 'p-address']);
     expect(result.tables.identities!.map((row) => row.id)).toEqual(['i1', 'i2']);
-    expect(result.tables.circle_members).toHaveLength(1);
   });
 
-  it('takes the record no account holds when the account is deleted', async () => {
+  it('gets and deletes nothing of a record that only a chat id points at', async () => {
+    const theirs: Rows = { ...linked, people: linked.people!.filter((row) => row.id !== 'p-address'), identities: linked.identities!.filter((row) => row.id !== 'i2') };
+    const result = await exportPerson(fakeAdmin(theirs, []), me, local);
+    expect(result.tables.people!.map((row) => row.id)).toEqual(['p-me']);
+    expect(result.tables.identities!.map((row) => row.id)).toEqual(['i1']);
+    expect(result.tables.circle_members).toBeUndefined();
     const log: string[] = [];
-    await erasePerson(fakeAdmin(linked, log), me, { redis: fakeRedis([]), sharedStore: false });
-    expect(log).toContain('delete people');
+    await erasePerson(fakeAdmin(theirs, log), me, local);
+    expect(log).not.toContain('delete people');
     expect(log.at(-1)).toBe('delete account');
+  });
+
+  it('takes the record holding the confirmed address when the account is deleted, and only with a confirmed address', async () => {
+    const log: string[] = [];
+    await erasePerson(fakeAdmin(linked, log), me, local);
+    expect(log).toContain('delete people');
+    const unconfirmed: string[] = [];
+    await erasePerson(fakeAdmin(linked, unconfirmed), { userId: 'me', email: null }, local);
+    expect(unconfirmed).not.toContain('delete people');
   });
 });
