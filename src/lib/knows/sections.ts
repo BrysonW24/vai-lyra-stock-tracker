@@ -167,6 +167,8 @@ export interface MessageFacts {
   alertMode?: string | null;
   /** Channel names only, never an address. */
   channels?: string[];
+  /** A Telegram channel is saved but whether this account confirmed the chat cannot be read. */
+  telegramUnconfirmed?: boolean;
   mutedSymbols?: string[];
   mutedThemes?: string[];
   dailyDigest?: boolean;
@@ -194,7 +196,8 @@ export function messageSection(prefs: MessageFacts | null, home: Home): KnowsSec
     ...base,
     state: 'ok',
     facts: [
-      ...(home === 'account' ? [{ label: 'Channels', value: list(prefs.channels) ?? 'none connected' }] : []),
+      ...(home === 'account' ? [{ label: 'Channels', value: list(prefs.channels) ?? (prefs.telegramUnconfirmed ? 'none confirmed' : 'none connected') }] : []),
+      ...(prefs.telegramUnconfirmed ? [{ label: 'Telegram', value: 'the connection cannot be confirmed' }] : []),
       ...fact('Alert mode', prefs.alertMode),
       { label: 'Quiet hours', value: prefs.quietHoursEnabled ? `${prefs.quietStart} to ${prefs.quietEnd}` : 'off' },
       ...fact('Time zone', prefs.timezone),
@@ -260,7 +263,7 @@ export function noticedSection(noticed: NoticedFacts | null, home: Home): KnowsS
   };
 }
 
-/** What the download finds by a linked Telegram chat or a confirmed email. Null means that read failed. */
+/** What the download finds by a confirmed Telegram chat or a confirmed email. Null means that read failed. */
 export interface LinkedCounts {
   signups: number | null;
   circle: { members: number; messages: number; requests: number; notes: number } | null;

@@ -104,7 +104,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
     };
   }, [signals, soloMode]);
   const cur = (value: number) =>
-    Number.isFinite(value) ? formatCurrency(value, activeCurrency) : '—';
+    Number.isFinite(value) ? formatCurrency(value, activeCurrency) : '-';
   const scenarioReady =
     ticker.trim().length > 0 && entryPrice > 0 && tradeAmount > 0;
 

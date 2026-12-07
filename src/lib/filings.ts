@@ -55,7 +55,7 @@ export const FILINGS: Filing[] = [
   },
   {
     id: 'fil-openai-s1',
-    symbol: '—',
+    symbol: '-',
     companyName: 'OpenAI (rumoured)',
     form: 'S-1',
     filedAt: '2026-06-19',

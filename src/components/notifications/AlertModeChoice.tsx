@@ -1,6 +1,6 @@
 'use client';
 
-import type { AlertMode } from '@/lib/alert-prefs';
+import { snoozeEndLabel, type AlertMode } from '@/lib/alert-prefs';
 
 export type ChoosableMode = Exclude<AlertMode, 'muted'>;
 
@@ -19,27 +19,33 @@ export function AlertModeChoice({
   mode,
   chosen,
   muted,
+  snoozedUntil,
   busy,
   onChoose,
 }: {
   mode: AlertMode;
   chosen: boolean;
   muted: boolean;
+  /** When a running snooze ends. Choosing a mode leaves it running. */
+  snoozedUntil?: string | null;
   busy: boolean;
   onChoose: (mode: ChoosableMode) => void;
 }) {
-  const selected = chosen && !muted ? mode : null;
+  const selected = chosen && (!muted || snoozedUntil) ? mode : null;
+  const snoozeEnds = snoozedUntil ? snoozeEndLabel(snoozedUntil) : null;
   return (
     <section className="space-y-2 border-t border-line pt-3" aria-labelledby="alert-mode-heading">
       <h3 id="alert-mode-heading" className="text-sm font-semibold text-ink-title">
         Alerts about a single stock
       </h3>
       <p className="text-sm leading-relaxed text-ink-2">
-        {muted
-          ? 'Your alerts are muted. Choose a mode to turn them back on.'
-          : chosen
-            ? 'Your alert mode decides which of these reach you.'
-            : 'Alerts about a single stock are off unless you choose an alert mode. Levels you set yourself still arrive.'}
+        {snoozeEnds
+          ? `Your alerts are snoozed until ${snoozeEnds}. Choosing a mode keeps the snooze, and the mode applies after it.`
+          : muted
+            ? 'Your alerts are muted. Choose a mode to turn them back on.'
+            : chosen
+              ? 'Your alert mode decides which of these reach you.'
+              : 'Alerts about a single stock are off unless you choose an alert mode. Levels you set yourself still arrive.'}
       </p>
       <div className="grid gap-1.5 sm:grid-cols-3">
         {CHOICES.map((choice) => (

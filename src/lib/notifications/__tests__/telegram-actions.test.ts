@@ -7,7 +7,7 @@ const run = (action: Action, answer: (call: Call) => Answer) => {
   return { db, reply: runAction(action, { client: db.client as never, chatId: '77', base: 'https://lyra.example', now: new Date('2026-12-07T01:00:00Z') }) };
 };
 const paired = (call: Call): Answer =>
-  call.table === 'notification_channels'
+  call.table === 'notification_channels' || call.table === 'telegram_chat_proofs'
     ? { data: { user_id: 'u1' } }
     : call.table === 'watchlist_items'
       ? { data: [{ symbol: 'NVDA' }, { symbol: 'AMD' }] }
@@ -43,6 +43,28 @@ describe('the buttons under a scheduled message', () => {
     expect((await undo.reply).text).toBe('Alerts about TSLA are on again.');
     expect(undo.db.calls.find((call) => call.op === 'upsert')).toMatchObject({ payload: { user_id: 'u1', muted_symbols: [] } });
     expect((await run({ what: 'u', symbol: 'AMD' }, paired).reply).text).toContain('AMD is not muted');
+  });
+
+  it('writes nothing when the mutes already saved cannot be read', async () => {
+    const failing = run({ what: 'x', symbol: 'NVDA' }, (call) => (call.table === 'user_alert_preferences' && call.op === 'select' ? { data: null, error: { message: 'timeout' } } : paired(call)));
+    expect((await failing.reply).text).toBe('That could not be saved - try again in a minute.');
+    expect(failing.db.calls.some((call) => call.op === 'upsert')).toBe(false);
+  });
+
+  it('never reports a failed read as an empty answer', async () => {
+    const failOn = (table: string) => (call: Call) => (call.table === table ? { data: null, error: { message: 'timeout' } } : paired(call));
+    expect((await run({ what: 'mute' }, failOn('watchlist_items')).reply).text).toBe('Your watchlist could not be read - try again in a minute.');
+    expect((await run({ what: 'why' }, failOn('user_alert_preferences')).reply).text).toBe('Your settings could not be read - try again in a minute.');
+    for (const what of ['why', 'mute', 'less'] as const) {
+      const unreadable = run({ what }, failOn('notification_channels'));
+      expect((await unreadable.reply).text).toBe('Your account could not be read - try again in a minute.');
+      expect(unreadable.db.calls.some((call) => call.op === 'upsert')).toBe(false);
+    }
+  });
+
+  it('says that the daily summary takes the evening AI briefing with it', async () => {
+    expect((await run({ what: 'less' }, paired).reply).text).toContain('includes the evening AI briefing');
+    expect((await run({ what: 'nodaily' }, paired).reply).text).toBe('The daily summary and the evening AI briefing are off.');
   });
 
   it('turns off the summary the reader picks', async () => {

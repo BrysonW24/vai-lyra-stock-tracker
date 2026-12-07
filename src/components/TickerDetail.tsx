@@ -8,6 +8,7 @@ import { SaveButton } from '@/components/research/SaveButton';
 import { ShareButton } from '@/components/native/ShareButton';
 import { MetricHelp } from '@/components/education/MetricHelp';
 import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, relativeTime, toneClass, trendArrow } from '@/lib/format';
+import { stateLabel } from '@/lib/portfolio-actions';
 
 interface TickerDetailProps {
   signal: SignalRow;
@@ -64,7 +65,7 @@ export function TickerDetail({ signal, intel }: TickerDetailProps) {
               <h1 className="font-mono text-3xl font-semibold tracking-normal text-ink">{signal.symbol}</h1>
               <StatusBadge status={signal.status} />
               <span className="rounded border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-accent">
-                {signal.actionState.replaceAll('_', ' ')}
+                {stateLabel(signal.actionState)}
               </span>
               <span className="rounded border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-ink-2">
                 {signal.lifecycleState.replaceAll('_', ' ')}

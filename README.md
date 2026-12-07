@@ -436,7 +436,33 @@ Every shipped build and its headline feature, newest first. This table is **gene
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
 0.197.7  2026-12-07  What Lyra knows lists your Telegram circle and signed-out sign-ups
-0.195.10  2026-12-07  What Lyra knows now lists everything kept
+0.190.1  2026-12-07  Telegram connects with the Connect Telegram button only
+0.168.15  2026-12-07  Your download and account deletion use confirmed details only
+0.168.14  2026-12-07  Setup sector tiles add up to the names scanned
+0.168.13  2026-12-07  An empty wire no longer says Live
+0.168.12  2026-12-07  The empty wire in Solo says what is true
+0.168.11  2026-12-07  Buttons you tap are the full size
+0.168.10  2026-12-07  Long theme names show in full
+0.168.9  2026-12-07  By theme says what Solo can show
+0.168.8  2026-12-07  Fewer made-up counts get past the read check
+0.168.7  2026-12-07  STOP from an operator chat says what still arrives
+0.168.6  2026-12-07  A setting STOP could not save is now recorded
+0.168.5  2026-12-07  The circle database copy keeps your choices
+0.168.4  2026-12-07  A failed circle delete now says so
+0.168.3  2026-12-07  The account menu keeps your snooze too
+0.168.2  2026-12-07  The Models page is readable in the light theme
+0.168.1  2026-12-07  No instructions to trade outside your own account
+0.168.0  2026-12-07  Action cards state facts
+0.167.10  2026-12-07  What Lyra knows now lists everything kept
+0.167.9  2026-12-07  The privacy page describes the linked record
+0.167.8  2026-12-07  A made-up count written in words is dropped too
+0.167.7  2026-12-07  The portfolio page no longer scrolls sideways
+0.167.6  2026-12-07  Choosing an alert mode keeps your snooze
+0.167.4  2026-12-07  STOP tells the truth, and quiet hours cover the last direct alert
+0.167.3  2026-12-07  Telegram commands say when your account could not be read
+0.167.2  2026-12-07  A read that fails is said to have failed
+0.167.1  2026-12-07  Muting a name keeps your earlier mutes
+0.167.0  2026-12-07  Quiet hours and message buttons, tidied
 0.166.32  2026-12-07  A tidier message schedule screen
 0.166.31  2026-12-07  Chat says when a price was read
 0.166.30  2026-12-07  No stored Quality score when a figure is missing
@@ -744,7 +770,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(308 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(334 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

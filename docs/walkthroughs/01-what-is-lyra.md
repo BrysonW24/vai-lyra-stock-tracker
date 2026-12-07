@@ -156,7 +156,7 @@ All routes live under `src/app/`; the sidebar nav (`src/components/AppShell.tsx`
 | `/education` | Education (Learn) | Every metric explained in plain English. |
 | `/whats-new` | What's New | The in-product changelog, rendered from `RELEASES` in `src/lib/version.ts`. |
 | `/settings` | Strategy Rules | Shows the live thresholds (strong setup, watchlist, signal change) the worker is using. |
-| `/account` | Account | Profile plus notification preferences (Telegram chat ID, push). Alerts themselves are delivered by the worker via Telegram and web push. |
+| `/account` | Account | Profile plus notification preferences (Connect Telegram, push). Alerts themselves are delivered by the worker via Telegram and web push. |
 
 ## Troubleshooting
 
