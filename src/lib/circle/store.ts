@@ -27,6 +27,7 @@
  *                        answered, a tap handled)
  * A chat id is Telegram's own number for the private chat with that person.
  */
+import type { Learned, Seen } from './learning';
 import { sharedStoreConfigured, upstashCommand } from '@/lib/cache';
 import { circleDb, type CircleDb } from '@/lib/circle/members-db';
 import { CAP_TIERS, type CapTier } from '@/lib/preferences/profile';
@@ -73,7 +74,7 @@ export function isCircleTopic(value: string): value is CircleTopic {
 
 export type ReadKind = 'morning' | 'evening';
 
-export interface CircleMember {
+export interface CircleMember extends Learned {
   chatId: string;
   /** Telegram first name as they set it, bounded - for a greeting and the owner's member list. */
   name: string;
@@ -144,6 +145,10 @@ function asStrings(raw: unknown): string[] {
 }
 
 /** A member's record as stored, cleaned of anything a hand edit or an old shape could have left. */
+function seen(raw: unknown): Seen[] {
+  return Array.isArray(raw) ? raw.filter((entry): entry is Seen => typeof entry?.symbol === 'string' && typeof entry?.at === 'string').slice(-40) : [];
+}
+
 function normaliseMember(raw: CircleMember | null): CircleMember | null {
   if (!raw || typeof raw.chatId !== 'string') return null;
   return {
@@ -158,6 +163,10 @@ function normaliseMember(raw: CircleMember | null): CircleMember | null {
     reads: { morning: raw.reads?.morning !== false, evening: raw.reads?.evening !== false },
     paused: raw.paused === true,
     pausedBy: raw.pausedBy === 'blocked' ? 'blocked' : null,
+    asked: seen(raw.asked),
+    noticed: seen(raw.noticed),
+    learning: raw.learning !== false,
+    questionAt: typeof raw.questionAt === 'string' ? raw.questionAt : null,
     setup: raw.setup && typeof raw.setup.at === 'string' ? { awaitingNames: raw.setup.awaitingNames === true, at: raw.setup.at } : null,
   };
 }

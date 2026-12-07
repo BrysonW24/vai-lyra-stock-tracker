@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.166.6  2026-12-07  Your reads pick up what you keep asking about
 0.166.5  2026-12-07  Screens that state coverage say Lyra is in pilot
 0.166.4  2026-12-07  Names you add yourself are now scored
 0.166.3  2026-12-07  WhatsApp templates made ready, not switched on
@@ -715,7 +716,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(279 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(280 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

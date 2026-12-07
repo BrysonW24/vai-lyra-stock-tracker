@@ -4,6 +4,7 @@
  * Tone: a friend who follows markets closely - short, specific, never hype, never advice. The owner
  * is named by their own Telegram first name (from their circle record), never hard-coded here.
  */
+import { noticingOn } from './learning';
 import { escapeHtml } from '@/lib/notifications/telegram-templates';
 import { PILOT_OPENING } from '@/lib/pilot';
 import { CAP_TIERS, type CapTier } from '@/lib/preferences/profile';
@@ -80,6 +81,7 @@ export function privacyText(ownerNames: readonly string[]): string {
     '- Your first name, the topics and company sizes you follow, the tickers you added, which reads you chose and, until you finish signing up, which step you are on. Kept until you /leave.',
     '- Names you mute with the button under a read. Kept until you /leave.',
     '- What you ask for with /tickers. The owners see how many people asked for each, not who. Kept until you /leave.',
+    ...(noticingOn() ? ['- Which tickers you ask about (14 days), so one you ask about often can show in your reads (30 days). /me shows it, clears it or switches it off.'] : []),
     '- The last 12 messages of this chat, so I can follow a conversation. Each is used for 7 days at most, and /forget wipes them.',
     "- Your 👍/👎 on each read, kept 90 days. The owners see how many of each a read got, not who gave them - but a reason you tap after a 👎 reaches them with your first name.",
     `- Feedback: what you send with /feedback and a reason you tap under a read - your own words or the reason's label, with your first name. ${ownersLabel(ownerNames)} ${ownerNames.length > 1 ? 'see' : 'sees'} those, and nothing else you write here. A reply to a read is a question for me, and only you see the answer.`,
@@ -225,13 +227,33 @@ export function topicsLine(topics: readonly CircleTopic[]): string {
   return labels.length ? labels.join(', ') : 'everything (no topics chosen)';
 }
 
-export function meText(member: CircleMember): string {
+export function offerNoticedText(symbol: string): string {
+  return `You have asked about ${symbol} a few times lately, so your reads now show it under "You have been asking about" for 30 days. Add it to your names?`;
+}
+
+export function offerNoticedKeyboard(symbol: string) {
+  return {
+    inline_keyboard: [
+      [{ text: 'Yes, add it', callback_data: `cl:ly:${symbol}` }, { text: 'No', callback_data: `cl:ln:${symbol}` }],
+      [{ text: 'Stop noticing', callback_data: 'cl:lo' }],
+    ],
+  };
+}
+
+export function meKeyboard(member: CircleMember) {
+  if (member.learning === false) return { inline_keyboard: [[{ text: 'Notice what I ask about', callback_data: 'cl:li' }]] };
+  const clear = member.noticed?.length || member.asked?.length ? [[{ text: 'Clear what you noticed', callback_data: 'cl:lc' }]] : [];
+  return { inline_keyboard: [...clear, [{ text: 'Stop noticing', callback_data: 'cl:lo' }]] };
+}
+
+export function meText(member: CircleMember, noticed: readonly string[] = []): string {
   return [
     `Name: ${member.name || '(none)'}${member.role === 'owner' ? ' (owner)' : ''}`,
     `Following: ${topicsLine(member.topics)}`,
     `Company sizes: ${sizesLine(member.capTiers ?? [])}`,
     `Holdings: ${member.holdings.length ? member.holdings.join(', ') : 'none yet - add them with /hold NVDA CBA.AX'}`,
     `Twice-daily reads: ${member.paused ? 'paused (/resume)' : 'on (/pause to stop)'}`,
+    ...(noticingOn() ? [`Noticed from your questions: ${member.learning === false ? 'off' : noticed.length ? noticed.join(', ') : 'nothing yet'}`] : []),
   ].join('\n');
 }
 
