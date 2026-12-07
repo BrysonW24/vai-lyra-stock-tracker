@@ -19,6 +19,7 @@ Scoping doctrine:
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
@@ -27,6 +28,7 @@ from zoneinfo import ZoneInfo
 from workers.stock_scanner.config import Settings
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.notification_dispatch import dispatch_notification
+from workers.stock_scanner.reader_guide import guide_replaces_digest
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
 LOGGER = get_logger("stock_scanner.event_radar")
@@ -156,7 +158,9 @@ def send_event_notices(
     for user_id in user_ids:
         tracked = {p.symbol.upper() for p in repo.load_portfolio_positions(user_id)}
         tracked |= {w.symbol.upper() for w in repo.load_watchlist_items(user_id)}
-        notices = earnings_notices(events, tracked, sydney_today) + ipo_notices(
+        # With reader guides on, a holder's earnings dates arrive in their evening calendar.
+        guided = os.getenv("ENABLE_READER_GUIDE", "").lower() == "true" and guide_replaces_digest(repo.client, user_id)
+        notices = ([] if guided else earnings_notices(events, tracked, sydney_today)) + ipo_notices(
             upcoming_ipos, sydney_today
         )
         for notice in notices:

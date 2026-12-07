@@ -13,6 +13,7 @@ Demo-safe: no Supabase / no dispatch secret = clean no-op.
 
 from __future__ import annotations
 
+import os
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -23,6 +24,7 @@ from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.macro_calendar import seed_macro_calendar, send_macro_companions
 from workers.stock_scanner.notification_dispatch import dispatch_notification
+from workers.stock_scanner.reader_guide import guide_replaces_digest
 from workers.stock_scanner.review_job import (
     PortfolioPerformance,
     format_pct,
@@ -182,7 +184,9 @@ def send_digests(
                 raise
             continue
         jobs: list[tuple[str, str, list[dict[str, Any]], datetime]] = []
-        if _digest_enabled(prefs, "digest_enabled"):
+        # With reader guides on, a holder's morning message is their guide: one, not two.
+        guided = os.getenv("ENABLE_READER_GUIDE", "").lower() == "true" and guide_replaces_digest(repo.client, user_id)
+        if _digest_enabled(prefs, "digest_enabled") and not guided:
             jobs.append(("daily_digest", "today", daily_signals, daily_since))
         # weekly_digest_enabled is the REAL column (migration 024) and the same gate the JS
         # router reads (prefs.weeklyDigest) and review_job._reviews_enabled mirrors. This used
