@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.165.12] - 2026-12-07
+
+Holdings open on your plan.
+
+### Changed
+
+- Each holding now leads with where it stands against the level and review date you set, then its weight, with gain against cost last.
+
 ## [0.165.11] - 2026-12-07
 
 The morning slot covers Saturday.
@@ -2883,7 +2891,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.11...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.12...HEAD
+[0.165.12]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.11...v0.165.12
 [0.165.11]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.10...v0.165.11
 [0.165.10]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.9...v0.165.10
 [0.165.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.8...v0.165.9
