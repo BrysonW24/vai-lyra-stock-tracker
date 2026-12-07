@@ -57,4 +57,38 @@ describe('Solo device grounding', () => {
     expect(result).toContain('cash $10,000.00');
     expect(result).toContain('max position 10%');
   });
+
+  it('never adds Australian and US dollars into one total', () => {
+    const result = buildSoloDeviceGrounding(
+      {
+        holdings: [
+          { symbol: 'NVDA', quantity: 1, averageBuyPrice: 100 },
+          { symbol: 'BHP.AX', quantity: 10, averageBuyPrice: 40 },
+        ],
+        watchlist: [{ symbol: 'BHP.AX', targetBuyPrice: 38 }],
+      },
+      data,
+    );
+
+    expect(result).toContain('USD holdings total $208.76.');
+    expect(result).toContain('AUD holdings total A$400.00.');
+    expect(result).toContain('never add these totals together');
+    expect(result).toContain('average A$40.00, current A$40.00, value A$400.00, weight 100% of the AUD holdings only');
+    expect(result).toContain('target A$38.00');
+    // 208.76 + 400, the figure the old single total gave.
+    expect(result).not.toContain('608.76');
+  });
+
+  it('keeps an all-Australian book in Australian dollars, and a share of unknown currency out of any total', () => {
+    const aud = buildSoloDeviceGrounding({ holdings: [{ symbol: 'BHP.AX', quantity: 10, averageBuyPrice: 40 }], watchlist: [] }, data);
+    expect(aud).toContain('HOLDINGS (device-local book A$400.00):');
+    expect(aud).toContain('weight 100%,');
+
+    const unknown = buildSoloDeviceGrounding(
+      { holdings: [{ symbol: 'NVDA', quantity: 1, averageBuyPrice: 100 }, { symbol: 'VOD.L', quantity: 10, averageBuyPrice: 70 }], watchlist: [] },
+      data,
+    );
+    expect(unknown).toContain('1 holding is in a currency Lyra cannot name and in no total.');
+    expect(unknown).toContain('value 700 (exchange currency), no scan signal available.');
+  });
 });

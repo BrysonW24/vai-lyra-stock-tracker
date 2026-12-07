@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.166.18] - 2026-12-07
+
+Chat no longer adds Australian and US dollars together.
+
+### Changed
+
+- Without an account, Ask Lyra now gives a separate holdings total for each currency, and shows Australian shares in Australian dollars.
+- Where you hold more than one currency, each weight is a share of that currency only.
+
 ## [0.166.17] - 2026-12-07
 
 Sign-up no longer saves everyday words as holdings.
@@ -3126,7 +3135,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.17...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.18...HEAD
+[0.166.18]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.17...v0.166.18
 [0.166.17]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.16...v0.166.17
 [0.166.16]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.15...v0.166.16
 [0.166.15]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.14...v0.166.15

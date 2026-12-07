@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.166.18  2026-12-07  Chat no longer adds Australian and US dollars together
 0.166.17  2026-12-07  Sign-up no longer saves everyday words as holdings
 0.166.16  2026-12-07  Signals link to how past ones turned out
 0.166.15  2026-12-07  A short navigation you can turn on
@@ -727,7 +728,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(291 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(292 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

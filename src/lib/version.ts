@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.166.18',
+    date: '2026-12-07',
+    title: 'Chat no longer adds Australian and US dollars together',
+    highlights: [
+      'Without an account, Ask Lyra now gives a separate holdings total for each currency, and shows Australian shares in Australian dollars.',
+      'Where you hold more than one currency, each weight is a share of that currency only.',
+    ],
+  },
+  {
     version: '0.166.17',
     date: '2026-12-07',
     title: 'Sign-up no longer saves everyday words as holdings',
