@@ -82,7 +82,8 @@ function ProvenanceBadge({ source, fetchedAt, liveAwardCount }: { source: GovAwa
         <span className="inline-flex h-1.5 w-1.5 rounded-full bg-positive" />
         {label} · USAspending
       </span>
-      <span>{liveAwardCount} live federal award{liveAwardCount === 1 ? '' : 's'} · synced {relativeTime(fetchedAt)}.</span>
+      {/* The age is worked out on the server and again in the browser, so the two can differ. */}
+      <span suppressHydrationWarning>{liveAwardCount} live federal award{liveAwardCount === 1 ? '' : 's'} · synced {relativeTime(fetchedAt)}.</span>
       {source === 'mixed' && <span className="text-ink-dim">Australian awards remain curated until AusTender / GrantConnect wire in.</span>}
       <span className="text-ink-dim">Research context, never advice.</span>
     </p>

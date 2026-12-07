@@ -25,13 +25,15 @@ export const RELEASES: Release[] = [
   {
     version: '0.146.0',
     date: '2026-12-07',
-    title: 'Easier to read on every screen: bigger small print, brighter dim text, easier taps and clear sample labels',
+    title: 'Easier to read on every screen, and the calculators now show the right answer',
     highlights: [
+      'Fixed: every calculator showed the answer for your previous setting, and nothing until you moved a slider. The answer now matches what is on screen.',
       'No text is smaller than 12px on a phone (11px on a computer), and dim grey text is brighter, in both the dark and light themes.',
       'Buttons and links take a finger-sized tap without the screens getting any airier, and the demo banner is now one row.',
       'Filings, insider flow, government awards, investor positions and themes say at the top that they are written examples or research, not a live feed.',
       'No more sideways scroll on Watchlist, Simulation and Strategy Lab, and company names wrap on a phone instead of being cut off.',
       'Fixed: three Fusion Energy companies showed "NaN" for a score, two dead links on Your Activity, and a broken line on the welcome page.',
+      'The trade log no longer says both "sign in" and "no trades yet", and example filings and insider trades are not labelled as if they came from the SEC.',
     ],
   },
   {

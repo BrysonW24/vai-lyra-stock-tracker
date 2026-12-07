@@ -50,7 +50,7 @@ function InsiderSection() {
               <p className="mt-1 font-mono text-[10px] text-ink-3">{formatNumber(tx.shares, 0)} sh · {tx.pattern} · {tx.date}</p>
               <p className="mt-0.5 text-[10px] leading-snug text-ink-2">{tx.context}</p>
               <a href={tx.sourceUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 font-mono text-[9px] text-ink-dim transition hover:text-ink-title">
-                <SourceFavicon domain="sec.gov" sourceName="SEC EDGAR" /> SEC Form 4
+                <SourceFavicon domain="sec.gov" sourceName="SEC EDGAR" /> {INSIDER_FLOW_SAMPLE ? 'Sample - not a real filing. Search SEC EDGAR' : 'SEC Form 4'}
               </a>
             </div>
           );
