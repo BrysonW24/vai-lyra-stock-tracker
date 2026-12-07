@@ -2,7 +2,7 @@
 Provider abstraction for calendar events (earnings, macro, product, conference) and IPO data.
 
 Supports Finnhub (live) and demo providers (no API key required).
-Guarded: failures are caught and logged, never crash the worker.
+A live provider raises on a failed call; the worker decides what that means for the run.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 import os
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Protocol
 
 logger = logging.getLogger(__name__)
@@ -64,89 +64,94 @@ class EventsProvider(Protocol):
     is_live: bool
 
     def fetch_events(self, days: int = 30) -> list[CalendarEvent]:
-        """Fetch upcoming calendar events. Returns empty list on failure."""
+        """Fetch upcoming calendar events. Raises on a failed call."""
         ...
 
     def fetch_ipos(self) -> list[IpoCompany]:
-        """Fetch IPO calendar data. Returns empty list on failure."""
+        """Fetch IPO calendar data. Raises on a failed call."""
         ...
 
 
 class FinnhubEventsProvider:
-    """Live Finnhub events provider. Requires FINNHUB_API_KEY."""
+    """Live Finnhub events provider. Requires FINNHUB_API_KEY.
+
+    A failed call raises FinnhubError. It is never turned into an empty list: "Finnhub said no"
+    and "there is nothing coming up" have to look different to the worker.
+    """
 
     is_live = True
 
     def __init__(self, api_key: str) -> None:
         self.api_key = api_key
-        self.base_url = "https://finnhub.io/api/v1"
 
     def fetch_events(self, days: int = 30) -> list[CalendarEvent]:
-        """Fetch calendar events from Finnhub. Returns empty list on error."""
-        try:
-            from workers.finnhub_http import finnhub_get
+        """Fetch the upcoming earnings calendar."""
+        from workers.finnhub_http import finnhub_get
 
-            now = datetime.now(timezone.utc)
-            from_date = now.strftime("%Y-%m-%d")
-            to_date = (now + __import__("datetime").timedelta(days=days)).strftime("%Y-%m-%d")
+        now = datetime.now(timezone.utc)
+        data = finnhub_get(
+            "calendar/earnings",
+            {"from": now.strftime("%Y-%m-%d"), "to": (now + timedelta(days=days)).strftime("%Y-%m-%d")},
+            self.api_key,
+        ) or {}
 
-            # Fetch earnings calendar
-            data = finnhub_get("calendar/earnings", {"from": from_date, "to": to_date}, self.api_key) or {}
-
-            events = []
-            for item in data.get("earningsCalendar", []):
-                try:
-                    event = CalendarEvent(
-                        id=f"earnings-{item.get('symbol', '')}-{item.get('date', '')}",
-                        date=item.get("date", ""),
-                        type="earnings",
-                        ticker=item.get("symbol"),
-                        title=f"{item.get('symbol', '')} Earnings",
-                        importance=_infer_event_importance(item.get("symbol", "")),
-                    )
-                    events.append(event)
-                except Exception as e:
-                    logger.warning(f"Failed to parse Finnhub earnings event: {e}")
-                    continue
-
-            return events
-        except Exception as e:
-            logger.warning(f"Failed to fetch Finnhub events: {e}")
-            return []
+        # Keyed by id: one upsert batch may not name the same conflict key twice.
+        events: dict[str, CalendarEvent] = {}
+        for item in data.get("earningsCalendar") or []:
+            symbol, date = item.get("symbol"), item.get("date")
+            if not symbol or not date:
+                continue
+            event_id = f"earnings-{symbol}-{date}"
+            events[event_id] = CalendarEvent(
+                id=event_id,
+                date=date,
+                type="earnings",
+                ticker=symbol,
+                title=f"{symbol} Earnings",
+                importance=_infer_event_importance(symbol),
+            )
+        return list(events.values())
 
     def fetch_ipos(self) -> list[IpoCompany]:
-        """Fetch IPO calendar from Finnhub. Returns empty list on error."""
-        try:
-            from workers.finnhub_http import finnhub_get
+        """Fetch the IPO calendar, 30 days back to 90 days ahead (Finnhub requires both dates)."""
+        from workers.finnhub_http import finnhub_get
 
-            data = finnhub_get("calendar/ipo", {}, self.api_key) or {}
+        now = datetime.now(timezone.utc)
+        today = now.strftime("%Y-%m-%d")
+        data = finnhub_get(
+            "calendar/ipo",
+            {"from": (now - timedelta(days=30)).strftime("%Y-%m-%d"), "to": (now + timedelta(days=90)).strftime("%Y-%m-%d")},
+            self.api_key,
+        ) or {}
 
-            ipos = []
-            for item in data.get("ipoCalendar", []):
-                try:
-                    ipo = IpoCompany(
-                        symbol=item.get("symbol", ""),
-                        company_name=item.get("name", ""),
-                        ipo_date=item.get("date", ""),
-                        exchange=item.get("exchange", "NASDAQ"),
-                        category="pending",  # Finnhub doesn't categorize
-                        status="upcoming",
-                        offer_price=float(item.get("price", 0)) if item.get("price") else 0.0,
-                        shares_offered_m=float(item.get("shares", 0)) if item.get("shares") else 0.0,
-                        proceeds_usd_m=0.0,  # Calculated
-                        valuation_usd_m=0.0,  # Calculated
-                        description=item.get("name", ""),
-                        domain="",
-                    )
-                    ipos.append(ipo)
-                except Exception as e:
-                    logger.warning(f"Failed to parse Finnhub IPO event: {e}")
-                    continue
+        ipos: dict[str, IpoCompany] = {}
+        for item in data.get("ipoCalendar") or []:
+            symbol, date = item.get("symbol"), item.get("date")
+            if not symbol or not date or item.get("status") == "withdrawn":
+                continue
+            ipos[symbol] = IpoCompany(
+                symbol=symbol,
+                company_name=item.get("name") or symbol,
+                ipo_date=date,
+                exchange=item.get("exchange") or "unknown",
+                category="pending",  # Finnhub doesn't categorize
+                status="upcoming" if date >= today else "recent",
+                offer_price=_low_price(item.get("price")),
+                shares_offered_m=float(item.get("numberOfShares") or 0) / 1_000_000,
+                proceeds_usd_m=0.0,
+                valuation_usd_m=0.0,
+                description=item.get("name") or "",
+                domain="",
+            )
+        return list(ipos.values())
 
-            return ipos
-        except Exception as e:
-            logger.warning(f"Failed to fetch Finnhub IPOs: {e}")
-            return []
+
+def _low_price(raw: object) -> float:
+    """Finnhub sends a price as "15.00" or as a range, "14.00-16.00". Take the low end."""
+    try:
+        return float(str(raw).split("-")[0])
+    except ValueError:
+        return 0.0
 
 
 class DemoEventsProvider:

@@ -9,8 +9,12 @@ live on 2026-07-17:
 - RBA: rba.gov.au/schedules-events/board-meeting-schedules.html (2026 AND 2027 published).
   Decisions announce 2:30pm Sydney on meeting day 2; minutes follow 14 days later at
   11:30am; the Chart Pack is released 11:30am the day after the meeting.
-- Fed: federalreserve.gov/monetarypolicy/fomccalendars.htm (2026 published). Decisions
-  announce 2:00pm ET on meeting day 2.
+- Fed: federalreserve.gov/monetarypolicy/fomccalendars.htm (2026, 2027 and January 2028,
+  read 2026-12-07, page updated 2026-11-18). Decisions announce 2:00pm ET on meeting day 2.
+  2027 has SEVEN decisions: 26-27 October is a strategy meeting with no rate decision, and the
+  last meeting moved to 16-17 November. The Fed calls each date tentative until the meeting
+  before it confirms it.
+Both lists run out: tests/test_macro_calendar_runway.py fails CI with under 60 days left.
 US CPI dates are deliberately ABSENT: the BLS schedule page blocked automated
 verification, and this codebase does not seed dates it could not verify.
 
@@ -45,6 +49,9 @@ LOGGER = get_logger("stock_scanner.macro_calendar")
 FOMC_DECISION_DATES: tuple[str, ...] = (
     "2026-01-28", "2026-03-18", "2026-04-29", "2026-06-17",
     "2026-07-29", "2026-09-16", "2026-10-28", "2026-12-09",
+    "2027-01-27", "2027-03-17", "2027-04-28", "2027-06-09",
+    "2027-07-28", "2027-09-15", "2027-11-17",
+    "2028-01-26",
 )
 
 RBA_MINUTES_DELAY_DAYS = 14
