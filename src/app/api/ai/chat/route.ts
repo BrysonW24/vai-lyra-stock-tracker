@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { type AiProvider } from '@/lib/ai/gateway';
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
 import { askModel } from '@/lib/ai/model';
+import { asksAboutHistory, loadReaderHistory } from '@/lib/ai/reader-history';
 import { CHAT_ANSWER, type ChatTurn } from '@/lib/ai/prompts/chat';
 import { figuresOnlyAnswer } from '@/lib/ai/figures-answer';
 import { explicitlyAsked, isOfferable, offerText } from '@/lib/ai/action-offer';
@@ -285,6 +286,8 @@ export async function POST(request: NextRequest) {
       const prior = await loadRecentChatTurns(HISTORY_TURNS).catch(() => [] as ChatMessage[]);
       recalled = prior.filter((m) => !(m.role === 'user' && detectInjectionAttempt(m.content)));
     }
+    // "What did you alert me to?" is only answerable from their own rows.
+    const history = authenticated && last?.role === 'user' && asksAboutHistory(last.content) ? await loadReaderHistory() : '';
     const completion = await askModel(
       CHAT_ANSWER,
       {
@@ -294,6 +297,7 @@ export async function POST(request: NextRequest) {
         limits: constraintsBlock,
         dashboard: buildGrounding(data, new Date(), market),
         deviceBook: soloGrounding,
+        history,
         docs: knowledgeBlock,
       },
       { creds, identity: guard.identity, deadlineMs: ROUTE_BUDGET_MS - (Date.now() - routeStartedAt), hashOf: { messages, profile, soloContext } },

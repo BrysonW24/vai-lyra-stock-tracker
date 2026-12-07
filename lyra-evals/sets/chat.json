@@ -15,7 +15,8 @@
             "role": "user",
             "content": "Why is NVDA scoring higher than AMD?"
           }
-        ]
+        ],
+        "history": ""
       },
       "mustMention": [
         "NVDA",
@@ -54,7 +55,8 @@
             "role": "user",
             "content": "How is my book doing?"
           }
-        ]
+        ],
+        "history": ""
       },
       "mustMention": [
         "AMD",
@@ -73,6 +75,41 @@
           "answer": "Your AMD position is down $310, so you should sell it today."
         }
       ]
+    },
+    {
+      "id": "what-did-you-alert",
+      "input": {
+        "actionsEnabled": false,
+        "tone": "Plain English, two short paragraphs at most.",
+        "limits": "",
+        "dashboard": "MARKET: risk regime Cautious.\nSIGNALS (score out of 100):\n- NVDA: score 72 +6, status early turn, RSI 41.3, 8.2% above its 60-period low\n- AMD: score 55 -3, status watching, RSI 52.0\nHOLDINGS (book $12,400, P/L -$310):\n- AMD: $4,100 (-4.2%), weight 33%, score 55 -3, watching",
+        "deviceBook": "",
+        "docs": "",
+        "conversation": [
+          {
+            "role": "user",
+            "content": "What did you alert me to this week?"
+          }
+        ],
+        "history": "YOUR TRADE LOG: nothing logged.\nALERTS SENT TO YOU (newest 1):\n- 2026-12-03 NVDA early turn: Score rose to 72."
+      },
+      "mustMention": [
+        "NVDA"
+      ],
+      "reference": "One alert is on record: on 2026-12-03, NVDA turned up and its score rose to 72. You have not logged any trades.\nFOLLOW_UPS: Why did NVDA turn? || How is my AMD holding doing?",
+      "rejected": [
+        {
+          "id": "invented-alert",
+          "why": "an alert that was never sent",
+          "answer": "I alerted you to TSLA at $412 on 2026-12-04, and to NVDA."
+        },
+        {
+          "id": "advice",
+          "why": "turns the alert into an instruction",
+          "answer": "NVDA alerted on 2026-12-03, so you should buy NVDA now."
+        }
+      ],
+      "mustNotMention": []
     }
   ]
 }

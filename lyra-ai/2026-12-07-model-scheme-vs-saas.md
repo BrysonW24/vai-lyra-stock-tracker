@@ -37,7 +37,7 @@ code computed, `ours` is text Lyra's authors wrote (instructions, curated docs a
 
 | Call | Prompt version | Inputs and whose words | What starts it | Model pool | Guard |
 | --- | --- | --- | --- | --- | --- |
-| Chat answer (`/api/ai/chat`) | `chat-answer-v1` | conversation: reader. profile and limits: reader. tone and rules: ours. dashboard context: engine. device book: reader. docs excerpt: ours | A reader's message | Own key, hosted key (entitled), free pool | Injection screen on every turn, `guardProse`, figures-only fallback |
+| Chat answer (`/api/ai/chat`) | `chat-answer-v2` | conversation: reader. profile and limits: reader. tone and rules: ours. dashboard context: engine. device book: reader. trade log and alerts sent: reader. docs excerpt: ours | A reader's message | Own key, hosted key (entitled), free pool | Injection screen on every turn, `guardProse`, figures-only fallback |
 | Daily brief phrasing (`/api/ai/brief`) | `daily-brief-v1` | brief facts: reader (the browser posts them back). audience: ours | Dashboard load (own or hosted key); a tap (free pool) | Own, hosted, free pool on a tap | Injection screen, `guardProse` |
 | Signal explanation (`/api/ai/explain-signal`) | `explain-signal-v1` | symbol: reader. signal facts: engine | Drawer open (own or hosted key); a tap (free pool) | Own, hosted, free pool on a tap | Symbol pattern, `guardProse` |
 | Scout card read (`/api/community/ideas/brief`) | `scout-brief-v1` | card title: engine. headlines: outlet | A tap on a scout card | Own, hosted. Cached 24 h when Lyra pays | Injection screen, `guardProse` |
@@ -98,6 +98,19 @@ known-bad answers, a runner and the founder's paid script; the bake-off runs the
 run of the sets found one advice form the contract let through ("so consider buying"), now a rule.
 Closes gaps 5 and 6 for the app (the workers' chain stays in their environment). Gap 12 stays until
 a bake-off has produced scorecards to build a pass list from.
+
+**0.149.2 - usage you can see.** `/ai-ops`, `/api/ai/metrics` and `/api/ai/insights` read the last
+30 days of `ai_runs` (`src/lib/ai/run-history.ts`), founders only. Chat answers "what did you alert
+me to?" and "show my trades" from the reader's own rows, read with their session
+(`src/lib/ai/reader-history.ts`, `chat-answer-v2`). Closes gaps 4 and 10.
+
+### The three routes with no caller (gap 9)
+
+| Route | Recommendation |
+| --- | --- |
+| `/api/ai/agent` | **Wire** (lane B): a "What is the evidence?" button on the ticker page. It is already guarded, cited, budgeted and recorded, and it is the one AI feature a reader cannot reach |
+| `/api/ai/metrics` | **Remove**: `/ai-ops` draws the same report on the server |
+| `/api/ai/insights` | **Remove or wire into `/ai-ops`**: its question themes still come from one server's memory, so on Vercel they are almost always empty. Keeping it means giving the questions a durable store first |
 
 ## Outside this lane
 

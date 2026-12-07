@@ -4,7 +4,7 @@
 #   ANTHROPIC_API_KEY=... bash lyra-evals/founder-live-evals.sh anthropic:<model>
 #   OPENAI_API_KEY=...    bash lyra-evals/founder-live-evals.sh openai:<model> chat,daily_brief
 #
-# It spends real money on your key: 9 calls for every set, once each.
+# It spends real money on your key: 10 calls in all, one for every case.
 set -euo pipefail
 target="${1:?usage: founder-live-evals.sh provider:model [sets]}"
 cd "$(dirname "$0")/.."
