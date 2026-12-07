@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.15',
+    date: '2026-12-07',
+    title: 'Times that read as ago no longer break the first load',
+    highlights: [
+      'The home scan tile, the top bar, the news wire and the news and filings lists now show their time ago once the page has loaded, so the server and the browser no longer disagree on first load.',
+    ],
+  },
+  {
     version: '0.168.15',
     date: '2026-12-07',
     title: 'Your download and account deletion use confirmed details only',

@@ -6,7 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { DashboardData } from '@/types/scanner';
 import { RotatingFaces } from '@/components/RotatingFaces';
 import { useAlertPrefs, ALERT_MODES } from '@/lib/alert-prefs';
-import { formatCurrency, formatNumber, formatSignedNumber, formatSignedPercent, relativeTime, scanTimeframe } from '@/lib/format';
+import { formatCurrency, formatNumber, formatSignedNumber, formatSignedPercent, scanTimeframe } from '@/lib/format';
+import { useRelativeTime } from '@/lib/use-relative-time';
 import { stateLabel } from '@/lib/portfolio-actions';
 
 interface MetricStripProps {
@@ -55,6 +56,7 @@ function FaceBlock({ face, icon: Icon }: { face: Face; icon: LucideIcon }) {
  * if a long-press never activates, the tiles just render and rotate as normal.
  */
 export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
+  const ago = useRelativeTime();
   const { activeMode, statusLabel } = useAlertPrefs();
   const modeMeta = ALERT_MODES.find((m) => m.value === activeMode) ?? ALERT_MODES[0];
 
@@ -153,13 +155,13 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
         ? [
             {
               label: 'Prices read',
-              value: data.latestRun.finishedAt ? relativeTime(data.latestRun.finishedAt) : 'Not read',
+              value: data.latestRun.finishedAt ? ago(data.latestRun.finishedAt) : 'Not read',
               detail: `${formatNumber(data.latestRun.tickersScanned, 0)} names · daily`,
               tone: 'text-ink-2',
             },
           ]
         : [
-            { label: scanStale ? (runFailed ? 'Scan failed' : 'Scan stale') : 'Scan', value: relativeTime(data.latestRun.finishedAt), detail: scanDetail, tone: scanTone, detailTone: scanStale ? scanTone : undefined },
+            { label: scanStale ? (runFailed ? 'Scan failed' : 'Scan stale') : 'Scan', value: ago(data.latestRun.finishedAt), detail: scanDetail, tone: scanTone, detailTone: scanStale ? scanTone : undefined },
             { label: 'Cadence', value: scanTimeframe(data), detail: 'Hourly · market hrs', tone: 'text-blue-info' },
             { label: 'Coverage', value: formatNumber(data.latestRun.tickersScanned, 0), detail: 'US tech universe', tone: 'text-ink-title' },
           ],

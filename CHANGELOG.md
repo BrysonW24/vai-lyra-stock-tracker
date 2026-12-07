@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.195.15] - 2026-12-07
+
+Times that read as ago no longer break the first load.
+
+### Changed
+
+- The home scan tile, the top bar, the news wire and the news and filings lists now show their time ago once the page has loaded, so the server and the browser no longer disagree on first load.
+
 ## [0.168.15] - 2026-12-07
 
 Your download and account deletion use confirmed details only.
@@ -3476,7 +3484,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.15...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.15...HEAD
+[0.195.15]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.15...v0.195.15
 [0.168.15]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.14...v0.168.15
 [0.168.14]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.13...v0.168.14
 [0.168.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.12...v0.168.13

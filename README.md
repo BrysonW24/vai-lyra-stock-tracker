@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.195.15  2026-12-07  Times that read as ago no longer break the first load
 0.168.15  2026-12-07  Your download and account deletion use confirmed details only
 0.168.14  2026-12-07  Setup sector tiles add up to the names scanned
 0.168.13  2026-12-07  An empty wire no longer says Live
@@ -768,7 +769,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(332 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(333 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

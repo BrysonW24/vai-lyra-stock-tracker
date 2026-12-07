@@ -6,7 +6,8 @@ import type { IntelligenceItem, IntelligenceCategory, Sentiment, Relevance, Tick
 import { filterIntelligenceFeed, sortIntelligenceFeed } from '@/lib/intelligence';
 import { SourceFavicon } from '@/components/SourceFavicon';
 import { DataSourceBanner } from '@/components/DataSourceBanner';
-import { relativeTime, trendArrow } from '@/lib/format';
+import { trendArrow } from '@/lib/format';
+import { useRelativeTime } from '@/lib/use-relative-time';
 import { pageTitleClass } from '@/lib/ui';
 
 interface IntelligenceFeedProps {
@@ -23,6 +24,7 @@ type FilterKey = 'ticker' | 'category' | 'sentiment' | 'relevance';
  * IntelligenceFeed - dense client-side filterable market intelligence feed.
  */
 export function IntelligenceFeed({ feed, hypeMap, source = 'sample', updatedAt = null }: IntelligenceFeedProps) {
+  const ago = useRelativeTime();
   const [expandedId, setExpandedId] = useState<string | null>(null);
   // Mobile: the four filter groups folded a full screen of chips above the feed -
   // collapsed by default behind a "Filters (n)" toggle; sm+ always shows them.
@@ -293,7 +295,7 @@ export function IntelligenceFeed({ feed, hypeMap, source = 'sample', updatedAt =
                         right-side timestamp is hidden) so it's never undated. */}
                     <div className="min-w-0 flex-1">
                       <p className="text-[13px] leading-snug text-ink">{item.headline}</p>
-                      <p className="mt-0.5 font-mono text-[10px] text-ink-3 sm:hidden">{relativeTime(item.publishedAt)}</p>
+                      <p className="mt-0.5 font-mono text-[10px] text-ink-3 sm:hidden">{ago(item.publishedAt)}</p>
                     </div>
 
                     {/* Sentiment dot (xs: was a dead breakpoint - no xs screen exists
@@ -325,7 +327,7 @@ export function IntelligenceFeed({ feed, hypeMap, source = 'sample', updatedAt =
 
                     {/* Relative time */}
                     <div className="hidden gap-2 sm:flex sm:items-center">
-                      <span className="text-xs text-ink-3">{relativeTime(item.publishedAt)}</span>
+                      <span className="text-xs text-ink-3">{ago(item.publishedAt)}</span>
                     </div>
 
                     {/* Expand toggle */}

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
 import { DetailDrawer } from '@/components/DetailDrawer';
-import { relativeTime } from '@/lib/format';
+import { useRelativeTime } from '@/lib/use-relative-time';
 import { SMART_MONEY, type Backer, type SmartMoneyItem } from '@/lib/smart-money';
 
 const BACKER_STYLE: Record<Backer, string> = {
@@ -21,6 +21,7 @@ const BACKER_KIND: Record<Backer, string> = { government: 'Gov', 'big-tech': 'Bi
  * shape until the live Finnhub-news -> AI-extraction pipeline lands (see lib/smart-money.ts).
  */
 export function SmartMoneyCard({ items = SMART_MONEY, live = false }: { items?: SmartMoneyItem[]; live?: boolean }) {
+  const ago = useRelativeTime();
   const [selected, setSelected] = useState<SmartMoneyItem | null>(null);
 
   return (
@@ -55,7 +56,7 @@ export function SmartMoneyCard({ items = SMART_MONEY, live = false }: { items?: 
               </span>
             </div>
             <p className="mt-1 text-[11px] leading-snug text-ink-title">{item.catalyst}</p>
-            <p className="mt-0.5 font-mono text-[10px] text-ink-3">{relativeTime(item.date)}</p>
+            <p className="mt-0.5 font-mono text-[10px] text-ink-3">{ago(item.date)}</p>
           </button>
         ))}
       </div>
@@ -93,7 +94,7 @@ export function SmartMoneyCard({ items = SMART_MONEY, live = false }: { items?: 
               <span className="text-ink-3">Type</span>
               <span className="text-right text-ink-title">{BACKER_KIND[selected.backer]}</span>
               <span className="text-ink-3">Surfaced</span>
-              <span className="text-right text-ink-title">{relativeTime(selected.date)}</span>
+              <span className="text-right text-ink-title">{ago(selected.date)}</span>
               <span className="text-ink-3">Source</span>
               <span className="text-right text-ink-title">{selected.source}</span>
             </div>
