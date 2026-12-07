@@ -38,7 +38,8 @@ export async function POST(request: NextRequest) {
     const wanted = new Map<string, ImportRow[]>();
     for (const sent of body.holdings) {
       const row: ImportRow = { ...sent, symbol: normaliseSymbol(sent?.symbol ?? ''), brokerageFee: sent?.brokerageFee ?? 0 };
-      const problem = rowProblem(row);
+      // A null price keeps a holding that has no cost saved; checked against the book below.
+      const problem = rowProblem(replace && row.averageBuyPrice === null ? { ...row, averageBuyPrice: 1 } : row);
       if (problem) failed.push({ symbol: row.symbol, reason: problem });
       else wanted.set(row.symbol, [...(wanted.get(row.symbol) ?? []), row]);
     }
@@ -70,11 +71,17 @@ export async function POST(request: NextRequest) {
         held.push(symbol);
         if (!replace) continue;
       }
+      // Never a way to add a holding without a cost, or to wipe one that is saved.
+      if (rows.some((row) => row.averageBuyPrice === null) && (!active.length || active.some((lot) => Number(lot.average_buy_price) > 0))) {
+        failed.push({ symbol, reason: 'The buy price must be more than zero.' });
+        continue;
+      }
 
       const byKey = new Map(lots.map((lot) => [lotKey(symbol, lot.purchase_date, Number(lot.average_buy_price)), lot]));
       const values = (row: ImportRow) => ({
         quantity: row.quantity,
-        average_buy_price: row.averageBuyPrice,
+        // No cost: keep what is stored (null, or 0 where the older column takes no null).
+        average_buy_price: row.averageBuyPrice ?? active[0]!.average_buy_price,
         brokerage_fee: row.brokerageFee,
         purchase_date: row.purchaseDate ?? null,
         is_active: true,

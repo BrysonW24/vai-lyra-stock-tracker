@@ -23,6 +23,43 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.174.4',
+    date: '2026-12-07',
+    title: 'Two small readability fixes on a phone',
+    highlights: [
+      'In the light theme, the Start your first trade button on the home screen is easier to read.',
+      'On a phone, the Resemblance and Confidence labels on an Emerging Winner result no longer run into each other.',
+    ],
+  },
+  {
+    version: '0.174.3',
+    date: '2026-12-07',
+    title: 'Chat keeps your logged trades from the AI unless you choose',
+    highlights: [
+      'Without an account or your own key, the messages that log a trade are no longer sent to the AI model with later questions, unless Include my book is on.',
+      'They still show in the chat as before.',
+      'Lyra now reads two more ways of logging a trade without an AI model, such as 10 shares of NVDA at $180, or log a $500 buy of NVDA.',
+    ],
+  },
+  {
+    version: '0.174.2',
+    date: '2026-12-07',
+    title: 'Editing a holding with no cost no longer fills in a zero',
+    highlights: ['The paid price box now opens empty for a holding with no cost saved, and you can save your other changes without adding one.'],
+  },
+  {
+    version: '0.174.1',
+    date: '2026-12-07',
+    title: 'Messages no longer show a gain for a holding with no cost saved',
+    highlights: ['Alerts, reviews, the weekly report and tax date notices now give no gain or percentage for a holding saved without what you paid. Where other lots of the same name have a cost, the figure says it covers only those.'],
+  },
+  {
+    version: '0.174.0',
+    date: '2026-12-07',
+    title: 'A holding with no cost saved shows no gain',
+    highlights: ['A holding saved without what you paid now shows its value and the words No cost saved, with no gain or percentage. It is left out of total gain, and Lyra says which holdings are left out.'],
+  },
+  {
     version: '0.173.3',
     date: '2026-12-07',
     title: 'One Solo sentence across setup',

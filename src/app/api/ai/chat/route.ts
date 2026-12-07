@@ -5,6 +5,7 @@ import { askModel } from '@/lib/ai/model';
 import { cardOwnsBook, loadReaderCard, renderContextCard } from '@/lib/ai/card-grounding';
 import { asksAboutHistory, loadReaderHistory } from '@/lib/ai/reader-history';
 import { CHAT_ANSWER, type ChatTurn } from '@/lib/ai/prompts/chat';
+import { withoutTradeTurns } from '@/lib/ai/trade-turns';
 import { figuresOnlyAnswer } from '@/lib/ai/figures-answer';
 import { explicitlyAsked, isOfferable, offerText } from '@/lib/ai/action-offer';
 import { buildDailyBrief } from '@/lib/daily-brief';
@@ -154,10 +155,13 @@ export async function POST(request: NextRequest) {
 
     const last = messages[messages.length - 1];
     const inputHash = hashInput({ messages, profile, soloContext });
+    // Without an account and without their own key, a model sees the reader's trades only when they
+    // sent their device book ("Include my book"). Decided here as well as in the browser.
+    const tradesShared = authenticated || creds.source === 'user' || Boolean(soloContext && !soloContext.withheld);
     // Screen EVERY turn that will enter the prompt, not just the final message - an attacker
     // can otherwise bury injected instructions in an earlier or forged 'assistant' turn (only
     // the user's own text is trusted; assistant turns are model output being replayed).
-    const screenedTurns = messages.slice(-HISTORY_TURNS);
+    const screenedTurns = (tradesShared ? messages : withoutTradeTurns(messages)).slice(-HISTORY_TURNS);
     const injectionInHistory = screenedTurns.some((m) => detectInjectionAttempt(m.content));
     if (injectionInHistory || (last?.role === 'user' && detectInjectionAttempt(last.content))) {
       await recordAiRun({

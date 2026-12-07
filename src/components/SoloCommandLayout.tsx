@@ -29,7 +29,7 @@ import {
   buildLocalWatchlistRows,
 } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
-import { bookTotals, weightText } from '@/lib/portfolio-totals';
+import { bookTotals, weightText, NO_COST, hasCost } from '@/lib/portfolio-totals';
 import {
   loadOnboardingSummary,
   ONBOARDING_SUMMARY_CHANGED_EVENT,
@@ -210,7 +210,7 @@ function SoloPortfolioExposure({
                 <span
                   className={`text-right ${toneClass(holding.unrealisedPnl)}`}
                 >
-                  {formatCurrency(holding.unrealisedPnl, holding.currency)}
+                  {hasCost(holding) ? formatCurrency(holding.unrealisedPnl, holding.currency) : NO_COST}
                 </span>
                 <span className="text-ink-3">Signal</span>
                 <span className="text-right text-ink-title">
@@ -291,6 +291,7 @@ export function SoloCommandLayout({
   const goal = computeGoalProgress({
     equity,
     investedBasis: book.cost,
+    uncostedValue: book.uncostedValue,
     cashAvailable,
     monthlyContribution: inBase ? (capital?.monthlyContribution ?? null) : null,
     targetAmount: null,
@@ -327,7 +328,7 @@ export function SoloCommandLayout({
         actions={portfolioActions}
         orientation={orientation}
         baseCurrency={book.currency}
-        totalsNote={book.note}
+        totalsNote={[book.note, book.gainNote].filter(Boolean).join('. ') || null}
         currentTarget={null}
         canSetTarget={false}
         isEmptyState={holdings.length === 0 && cashAvailable <= 0}

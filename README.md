@@ -435,6 +435,11 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.174.4  2026-12-07  Two small readability fixes on a phone
+0.174.3  2026-12-07  Chat keeps your logged trades from the AI unless you choose
+0.174.2  2026-12-07  Editing a holding with no cost no longer fills in a zero
+0.174.1  2026-12-07  Messages no longer show a gain for a holding with no cost saved
+0.174.0  2026-12-07  A holding with no cost saved shows no gain
 0.173.3  2026-12-07  One Solo sentence across setup
 0.173.2  2026-12-07  Solo setup lists no sectors
 0.173.1  2026-12-07  Setup names sectors only once read
@@ -803,7 +808,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(367 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(372 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

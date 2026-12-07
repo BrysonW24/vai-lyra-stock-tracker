@@ -21,6 +21,7 @@ import {
 } from '@/lib/ai/failures';
 import { loadShareBook, saveShareBook } from '@/lib/ai/share-book';
 import { whoAnswers } from '@/lib/ai/who-answers';
+import { withoutTradeTurns } from '@/lib/ai/trade-turns';
 
 interface ProposedAction {
   type: 'add_watchlist' | 'add_portfolio' | 'log_trade';
@@ -353,11 +354,14 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
               capital: summary?.capital,
             }
         : undefined;
+      // Turns that logged a trade stay on screen but are not sent, unless the reader has their own
+      // key, an account, or has switched on "Include my book". The route applies the same rule.
+      const tradesShared = Boolean(ai.apiKey?.trim()) || runtime?.authenticated === true || (soloMode && !bookWithheld);
       bumpAiUsage();
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: next, ai, profile, agentActions, soloContext }),
+        body: JSON.stringify({ messages: tradesShared ? next : withoutTradeTurns(next), ai, profile, agentActions, soloContext }),
       });
       const data = (await res.json()) as {
         ok?: boolean;

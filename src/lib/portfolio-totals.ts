@@ -12,8 +12,9 @@ export function finiteSum(values: number[]): number {
 export interface CurrencyTotal {
   currency: string;
   value: number;
+  /** Over the holdings with a cost saved only; NaN when none has one. */
   pnl: number;
-  /** Fee-inclusive cost of the same holdings `value` covers. */
+  /** Fee-inclusive cost of the same holdings `pnl` covers. */
   cost: number;
 }
 
@@ -25,17 +26,35 @@ export function isPriced(holding: PortfolioHolding): boolean {
   return Number.isFinite(holding.marketValue);
 }
 
+/** The words for a holding saved without what was paid for it. */
+export const NO_COST = 'No cost saved';
+
+/** Without a cost there is no gain: the whole value would read as one. */
+export function hasCost(holding: Pick<PortfolioHolding, 'averagePrice'>): boolean {
+  return holding.averagePrice > 0;
+}
+
+/** "1 holding has no cost saved: BHP - left out of gain.", or null. Value still counts them. */
+export function noCostNote(holdings: PortfolioHolding[]): string | null {
+  const names = holdings.filter((holding) => isPriced(holding) && !hasCost(holding)).map((holding) => holding.symbol);
+  if (names.length === 0) return null;
+  return `${names.length} holding${names.length === 1 ? ' has' : 's have'} no cost saved: ${names.join(', ')} - left out of gain.`;
+}
+
 export function totalsByCurrency(holdings: PortfolioHolding[]): CurrencyTotal[] {
   const groups = new Map<string, PortfolioHolding[]>();
   for (const holding of holdings.filter(isPriced)) {
     groups.set(currencyOf(holding), [...(groups.get(currencyOf(holding)) ?? []), holding]);
   }
-  return [...groups].map(([currency, rows]) => ({
-    currency,
-    value: finiteSum(rows.map((row) => row.marketValue)),
-    pnl: finiteSum(rows.map((row) => row.unrealisedPnl)),
-    cost: finiteSum(rows.map(costOf)),
-  }));
+  return [...groups].map(([currency, rows]) => {
+    const costed = rows.filter(hasCost);
+    return {
+      currency,
+      value: finiteSum(rows.map((row) => row.marketValue)),
+      pnl: costed.length > 0 ? finiteSum(costed.map((row) => row.unrealisedPnl)) : Number.NaN,
+      cost: finiteSum(costed.map(costOf)),
+    };
+  });
 }
 
 /** "1 holding not priced: BHP.AX", or null when everything has a price. */
@@ -51,6 +70,10 @@ export interface Book extends CurrencyTotal {
   holdings: PortfolioHolding[];
   /** What the figures leave out, in plain words; null when they cover the whole book. */
   note: string | null;
+  /** Worth of the holdings in `value` that have no cost saved, so are in no gain. */
+  uncostedValue: number;
+  /** Which holdings `pnl` leaves out; null when it covers all of them. */
+  gainNote: string | null;
 }
 
 /**
@@ -67,10 +90,13 @@ export function bookTotals(holdings: PortfolioHolding[], preferred = 'USD', cash
     .filter((total) => total.currency !== currency)
     .map((total) => `${formatCurrency(total.value, total.currency)} in ${total.currency} (no exchange rate applied)`);
   const left = [...others, unpricedNote(holdings)].filter(Boolean);
+  const covered = holdings.filter((holding) => isPriced(holding) && currencyOf(holding) === currency);
   return {
     ...own,
     pnlPct: own.cost > 0 ? (own.pnl / own.cost) * 100 : Number.NaN,
-    holdings: holdings.filter((holding) => isPriced(holding) && currencyOf(holding) === currency),
+    holdings: covered,
+    uncostedValue: finiteSum(covered.filter((holding) => !hasCost(holding)).map((holding) => holding.marketValue)),
+    gainNote: noCostNote(covered),
     note: left.length > 0 ? `Not in this total: ${left.join('; ')}` : null,
   };
 }

@@ -26,7 +26,7 @@ export function PaperBotStrip({ account }: { account: PaperAccountSummary }) {
           </div>
           <Link
             href="/paper-bot?tour=true"
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-cell border border-pending/40 bg-blue-deep/30 px-3 py-1.5 text-xs font-semibold text-pending transition hover:bg-blue-deep/40 sm:min-h-0"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-cell border border-pending/40 bg-blue-deep/30 px-3 py-1.5 text-xs font-semibold text-pending transition hover:bg-blue-deep/40 sm:min-h-0 [[data-theme=light]_&]:bg-blue-deep/10 [[data-theme=light]_&]:hover:bg-blue-deep/[0.13]"
           >
             Start your first trade <ArrowRight size={13} />
           </Link>

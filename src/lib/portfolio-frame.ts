@@ -3,7 +3,7 @@
  * priced in each currency (in Australian dollars), and how the same money would have gone in a
  * market index. Figures only - it says what is, never what to do.
  */
-import { isPriced } from '@/lib/portfolio-totals';
+import { hasCost, isPriced } from '@/lib/portfolio-totals';
 import { WORLD_INSTRUMENTS, WORLD_THEMES } from '@/lib/world/instruments';
 import type { PortfolioHolding } from '@/types/scanner';
 
@@ -100,7 +100,7 @@ export function compareWithIndex(holdings: PortfolioHolding[], indices: Partial<
     for (const holding of rows) {
       const paid = holding.averagePrice * holding.quantity + (holding.brokerageFee ?? 0);
       const then = holding.purchaseDate ? closeAt(series, holding.purchaseDate) : null;
-      if (!isPriced(holding) || !then || !(paid > 0)) continue;
+      if (!isPriced(holding) || !then || !hasCost(holding)) continue;
       cost += paid;
       value += holding.marketValue;
       indexValue += paid * (latest / then);
