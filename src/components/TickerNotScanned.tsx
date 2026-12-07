@@ -1,3 +1,4 @@
+import { PILOT_OPENING } from '@/lib/pilot';
 import Link from 'next/link';
 import { Radar, SearchX } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -39,7 +40,7 @@ export function TickerNotScanned({
             </>
           ) : (
             <>
-              Lyra scans a focused universe of {scannedCount} name{scannedCount === 1 ? '' : 's'} for
+              {PILOT_OPENING} It scans a focused universe of {scannedCount} name{scannedCount === 1 ? '' : 's'} for
               oversold-recovery setups. {clean} is not one of them in the latest run, so there is no
               score, RSI, or history to show yet - and Lyra will not fabricate one for a name it did
               not measure.

@@ -60,7 +60,7 @@ Anything prefixed `NEXT_PUBLIC_` is compiled into the browser bundle and is visi
 | `WHATSAPP_BUSINESS_ACCOUNT_ID` | WABA id | Reserved (Meta admin) | identifier | n/a |
 | `WHATSAPP_APP_SECRET` | HMAC key verifying `X-Hub-Signature-256` on inbound webhooks + `appsecret_proof` on sends | `src/lib/notifications/whatsapp-signature.ts`, `whatsapp.ts` | **secret-critical** | Meta App Dashboard > App settings > Basic > reset app secret; update env immediately (inbound goes 401 until they match) |
 | `WHATSAPP_VERIFY_TOKEN` | One-time GET subscription handshake value | `src/app/api/webhooks/whatsapp/route.ts` | secret (low) | Pick a new random string, update env + Meta webhook config together |
-| `WHATSAPP_API_VERSION` | Graph API version (default v21.0) | `whatsapp.ts` | config | n/a |
+| `WHATSAPP_API_VERSION` | Graph API version (default v27.0) | `whatsapp.ts` | config | n/a |
 
 ### Not in `.env.example` but in scope
 

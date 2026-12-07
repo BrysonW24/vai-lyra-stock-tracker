@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { MarketUniverseSelection, MARKET_CATEGORIES, MarketCategory } from '@/lib/onboarding';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 
@@ -50,13 +51,27 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
   const categories = Object.entries(MARKET_CATEGORIES) as [MarketCategory, (typeof MARKET_CATEGORIES)[MarketCategory]][];
   // The hourly scan belongs to account deployments; Solo scores a handful of names from daily bars.
   const solo = !isSupabaseConfigured();
+  // The count the ticker page states. No figure is shown until it arrives; null means it cannot be read.
+  const [count, setCount] = useState<number | null | undefined>(undefined);
+  useEffect(() => {
+    if (solo) return;
+    let live = true;
+    fetch('/api/names-scored')
+      .then((res) => res.json())
+      .then((body: { count?: number | null }) => live && setCount(body.count ?? null))
+      .catch(() => live && setCount(null));
+    return () => {
+      live = false;
+    };
+  }, [solo]);
+  const unread = count === null ? ' How many cannot be read right now.' : '';
 
   return (
     <div className="space-y-4">
       <p className="text-[12px] leading-snug text-ink-2">
         {solo
           ? 'Without an account, Lyra scores a handful of US tech names from daily prices.'
-          : 'Lyra continuously scans ~100 top US (NASDAQ/NYSE) tech names - hourly.'}{' '}
+          : `Lyra continuously scans ${count ? `${count} ` : ''}top US (NASDAQ/NYSE) tech names - hourly.${unread}`}{' '}
         Next you&apos;ll add the names that are actually yours - any ticker, US or ASX, priced live on demand.
       </p>
 
@@ -91,7 +106,7 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
         <span className="font-semibold text-ink-3">How it works:</span>{' '}
         {solo
           ? 'Names outside the handful Solo scores - your holdings or watchlist, US or ASX - get a live price only, with no signal or alert.'
-          : '~100 of the top US (NASDAQ/NYSE) tech names are scanned hourly out of the box. Anything else you add - your holdings or watchlist, US or ASX - is priced live on demand, not scanned hourly.'}
+          : `${count ? `${count} of the top` : 'The top'} US (NASDAQ/NYSE) tech names are scanned hourly out of the box. Anything else you add - your holdings or watchlist, US or ASX - is priced live on demand, not scanned hourly.`}
       </p>
 
       <button

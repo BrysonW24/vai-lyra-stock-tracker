@@ -17,8 +17,12 @@ const contract = JSON.parse(readFileSync(new URL('../../../../contracts/feedback
 
 describe('telegram feedback buttons', () => {
   it('builds the first row exactly as the workers do (workers/stock_scanner/feedback.py)', () => {
-    expect(voteKeyboard(ID)).toEqual({
-      inline_keyboard: [[{ text: '👍 Useful', callback_data: `fb:${ID}:u` }, { text: '👎 Not for me', callback_data: `fb:${ID}:d` }]],
+    expect(voteKeyboard(ID, 'https://lyra.example/updates')).toEqual({
+      inline_keyboard: [
+        [{ text: '👍 Useful', callback_data: `fb:${ID}:u` }, { text: '👎 Not for me', callback_data: `fb:${ID}:d` }],
+        [{ text: 'Why?', callback_data: 'act:why' }, { text: 'Mute a name', callback_data: 'act:mute' }],
+        [{ text: 'Less like this', callback_data: `fb:${ID}:d` }, { text: 'Open in Lyra', url: 'https://lyra.example/updates' }],
+      ],
     });
     expect(FEEDBACK_PREFIX).toBe('fb');
     expect(TELEGRAM_ALLOWED_UPDATES).toEqual(['message', 'callback_query']);
@@ -49,6 +53,8 @@ describe('telegram feedback buttons', () => {
     expect(nextStep({ kind: 'rate', generationId: ID, rating: 'down' })).toEqual({ toast: 'Thanks. What fell short?', keyboard: reasonKeyboard(ID, 'down') });
     expect(nextStep({ kind: 'reason', generationId: ID, rating: 'down', pillar: 'insight' })).toEqual({ toast: 'Thanks - noted.', keyboard: notedKeyboard(ID) });
     expect(nextStep({ kind: 'change', generationId: ID })).toEqual({ toast: '', keyboard: voteKeyboard(ID) });
+    // The buttons that come back carry Open in Lyra again.
+    expect(JSON.stringify(nextStep({ kind: 'change', generationId: ID }, 'https://lyra.example/updates').keyboard)).toContain('https://lyra.example/updates');
   });
 
   it('finds the generation a replied-to message came from, whatever step its buttons are at', () => {

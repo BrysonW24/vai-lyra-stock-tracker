@@ -59,6 +59,7 @@ jobs:
           # The app bot's token: the feedback buttons go on only when the message is sent through it,
           # because only its webhook receives the taps (workers/stock_scanner/feedback.py).
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          APP_BASE_URL: ${{ vars.APP_BASE_URL || secrets.APP_BASE_URL }}
           ENABLE_MORNING_GUIDE: ${{ vars.ENABLE_MORNING_GUIDE || 'true' }}
           SUMMARY_TIMEZONE: ${{ vars.SUMMARY_TIMEZONE || 'Australia/Sydney' }}
           MORNING_SEND_AT: ${{ vars.MORNING_SEND_AT || '08:30' }}

@@ -48,6 +48,8 @@ describe('cgtStatusFor', () => {
   it('badge classes cover every state', () => {
     for (const state of ['eligible', 'approaching', 'building'] as const) {
       expect(cgtBadgeClass(state)).toMatch(/border-/);
+      // Theme tokens only: a hard-coded dark fill stays dark on the light theme.
+      expect(cgtBadgeClass(state)).not.toContain('[#');
     }
   });
 });

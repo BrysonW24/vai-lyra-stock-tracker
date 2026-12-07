@@ -22,7 +22,8 @@ type Step = 'u' | 'd';
 
 export interface InlineButton {
   text: string;
-  callback_data: string;
+  callback_data?: string;
+  url?: string;
 }
 export interface InlineKeyboard {
   inline_keyboard: InlineButton[][];
@@ -63,8 +64,17 @@ export function parseFeedbackData(data: string | undefined | null): FeedbackActi
 const data = (...parts: string[]) => [FEEDBACK_PREFIX, ...parts].join(':');
 
 /** The first row - identical to what the workers attach (pinned by a test on both sides). */
-export function voteKeyboard(generationId: string): InlineKeyboard {
-  return { inline_keyboard: [contract.vote.map((button) => ({ text: button.text, callback_data: data(generationId, button.step) }))] };
+export function voteKeyboard(generationId: string, openUrl: string | null = null): InlineKeyboard {
+  const { why, mute, less, open } = contract.actions;
+  const last: InlineButton[] = [{ text: less, callback_data: data(generationId, 'd') }];
+  if (openUrl?.startsWith('https://')) last.push({ text: open, url: openUrl });
+  return {
+    inline_keyboard: [
+      contract.vote.map((button) => ({ text: button.text, callback_data: data(generationId, button.step) })),
+      [{ text: why, callback_data: `${contract.action_prefix}:why` }, { text: mute, callback_data: `${contract.action_prefix}:mute` }],
+      last,
+    ],
+  };
 }
 
 /** Six reasons in two rows of three, then Skip. */
@@ -80,14 +90,14 @@ export function notedKeyboard(generationId: string): InlineKeyboard {
 }
 
 /** The toast Telegram shows for a tap, and the keyboard the message should carry next. */
-export function nextStep(action: FeedbackAction): { toast: string; keyboard: InlineKeyboard } {
+export function nextStep(action: FeedbackAction, openUrl: string | null = null): { toast: string; keyboard: InlineKeyboard } {
   switch (action.kind) {
     case 'rate':
       return { toast: contract.reasons[STEP_OF[action.rating]].toast, keyboard: reasonKeyboard(action.generationId, action.rating) };
     case 'reason':
       return { toast: contract.done_toast, keyboard: notedKeyboard(action.generationId) };
     case 'change':
-      return { toast: '', keyboard: voteKeyboard(action.generationId) };
+      return { toast: '', keyboard: voteKeyboard(action.generationId, openUrl) };
   }
 }
 
