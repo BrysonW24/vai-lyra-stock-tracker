@@ -10,9 +10,10 @@
   ],
   "src/lib/ai/__tests__/policy-invariants.test.ts": [
     "every model-reaching route is auth/credential gated",
-    "every route that calls the gateway directly guards its output",
+    "no route gets an answer without the door, which runs the output check",
     "no route imports a forbidden tool as an executable path",
     "run-agent enforces the guardrails verdict + schema validation",
+    "sees the routes that reach a model, so the checks above are not passing on nothing",
     "the free-text prose guard runs the full guardrails engine"
   ],
   "src/lib/circle/__tests__/circle-policy.test.ts": [
