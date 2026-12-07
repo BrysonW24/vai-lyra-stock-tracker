@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.171.6',
+    date: '2026-12-07',
+    title: 'The setup summary states real coverage',
+    highlights: [
+      'The last setup step now says what is scored in the mode you are in: Solo names daily prices and promises no hourly scan, accounts show the scored count.',
+    ],
+  },
+  {
     version: '0.171.5',
     date: '2026-12-07',
     title: 'A STOP that failed no longer says you were disconnected',

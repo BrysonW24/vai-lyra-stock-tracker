@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.171.6  2026-12-07  The setup summary states real coverage
 0.171.5  2026-12-07  A STOP that failed no longer says you were disconnected
 0.171.4  2026-12-07  STOP says what stays in the circle
 0.171.3  2026-12-07  No price for a name Lyra no longer covers
@@ -786,7 +787,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(350 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(351 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { Loader2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 import { OnboardingState, calculateSetupCompleteness } from '@/lib/onboarding';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
@@ -13,6 +14,23 @@ interface SetupSummaryCardProps {
 
 export function SetupSummaryCard({ state, onFinish, isSaving }: SetupSummaryCardProps) {
   const soloMode = !isSupabaseConfigured();
+  // The count the universe step states. Undefined until it arrives; null means it cannot be read.
+  const [scored, setScored] = useState<number | null | undefined>(undefined);
+  useEffect(() => {
+    if (soloMode) return;
+    let live = true;
+    fetch('/api/names-scored')
+      .then((res) => res.json())
+      .then((body: { count?: number | null }) => live && setScored(body.count ?? null))
+      .catch(() => live && setScored(null));
+    return () => {
+      live = false;
+    };
+  }, [soloMode]);
+  // Solo has no hourly scan: it scores a few names from daily prices when they can be read.
+  const coverage = soloMode
+    ? 'a few US tech names from daily prices · others price only'
+    : `${scored ? `${scored} ` : ''}US names hourly${scored === null ? ' (count: data unavailable)' : ''} · yours priced on demand`;
   const completeness = calculateSetupCompleteness(state);
   const profile = state.profile;
   const beginnerLearningLabel = {
@@ -40,9 +58,7 @@ export function SetupSummaryCard({ state, onFinish, isSaving }: SetupSummaryCard
 
   const rows: { label: string; value: string }[] = [
     { label: 'Profile', value: profileStr },
-    // The hourly universe is US-only tech; ASX (or any other) symbols are fetched live
-    // on demand - "US + ASX equities · hourly" overclaimed coverage (2026-08-14 audit).
-    { label: 'Coverage', value: 'US tech hourly · your tickers live on demand' },
+    { label: 'Coverage', value: coverage },
     {
       label: 'Watchlist',
       value: state.watchlist.length ? `${state.watchlist.length} ticker${state.watchlist.length === 1 ? '' : 's'}` : 'none yet',
@@ -66,7 +82,7 @@ export function SetupSummaryCard({ state, onFinish, isSaving }: SetupSummaryCard
           {rows.map((r) => (
             <div key={r.label} className="flex items-center justify-between gap-3 px-3 py-2">
               <span className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">{r.label}</span>
-              <span className="truncate font-mono text-[12px] tabular-nums text-ink-title">{r.value}</span>
+              <span className="min-w-0 text-right font-mono text-[12px] tabular-nums text-ink-title">{r.value}</span>
             </div>
           ))}
         </div>
