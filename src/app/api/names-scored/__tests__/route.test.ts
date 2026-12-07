@@ -2,6 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getDashboardData = vi.fn();
 vi.mock('@/lib/data', () => ({ getDashboardData: () => getDashboardData() }));
+const kept = new Map<string, number>();
+vi.mock('@/lib/cache', () => ({
+  cacheGet: async (key: string) => kept.get(key) ?? null,
+  cacheSet: async (key: string, value: number) => void kept.set(key, value),
+}));
 
 import { GET } from '@/app/api/names-scored/route';
 
@@ -10,11 +15,19 @@ const count = async () => ((await (await GET()).json()) as { count: number | nul
 describe('how many names are scored', () => {
   beforeEach(() => {
     getDashboardData.mockReset();
+    kept.clear();
   });
 
   it('counts the live signals', async () => {
     getDashboardData.mockResolvedValue({ mode: 'supabase', signals: [{}, {}, {}] });
     expect(await count()).toBe(3);
+  });
+
+  it('reads once and then serves the kept count', async () => {
+    getDashboardData.mockResolvedValue({ mode: 'supabase', signals: [{}, {}] });
+    expect(await count()).toBe(2);
+    expect(await count()).toBe(2);
+    expect(getDashboardData).toHaveBeenCalledTimes(1);
   });
 
   it.each([
