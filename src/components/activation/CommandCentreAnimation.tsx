@@ -10,6 +10,7 @@ import {
   SIGNAL_TABLE_ROWS,
   SAMPLE_ALERT,
 } from '@/lib/activation/activationSteps';
+import { ExampleNote } from './ExampleNote';
 import { TickerLogo } from '@/components/TickerLogo';
 import { IntelligenceTicker } from '@/components/IntelligenceTicker';
 import { demoIntelligenceFeed } from '@/lib/intelligence';
@@ -68,6 +69,8 @@ export function CommandCentreAnimation({
         <h2 className="mb-0.5 text-xl font-semibold text-ink md:text-2xl">{scene.title}</h2>
         <p className="text-xs text-ink-2 md:text-sm">{scene.description}</p>
       </div>
+
+      <ExampleNote />
 
       {/* KPI tiles - one compact row */}
       <div className="mb-2 grid grid-cols-3 gap-2">

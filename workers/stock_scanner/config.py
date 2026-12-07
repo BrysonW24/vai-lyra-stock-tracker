@@ -53,6 +53,7 @@ class Settings:
     resend_api_key: str = ""
     briefing_from_email: str = ""
     subscribe_link_secret: str = ""
+    added_names_scoring_enabled: bool = False
 
     @property
     def supabase_enabled(self) -> bool:
@@ -91,6 +92,7 @@ def load_settings() -> Settings:
         signal_change_threshold=_int_env("SIGNAL_CHANGE_THRESHOLD", 8),
         enable_telegram_alerts=_bool_env("ENABLE_TELEGRAM_ALERTS", True),
         enable_watchlist_alerts=_bool_env("ENABLE_WATCHLIST_ALERTS", False),
+        added_names_scoring_enabled=_bool_env("ADDED_NAMES_SCORING_ENABLED", False),
         enable_hourly_digest=_bool_env("ENABLE_HOURLY_DIGEST", False),
         enable_market_hours_guard=_bool_env("ENABLE_MARKET_HOURS_GUARD", True),
         force_scan=_bool_env("FORCE_SCAN", False),

@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import { AppShellClient, type AppShellProps } from '@/components/AppShellClient';
-import { parseViewMode, VIEW_MODE_COOKIE } from '@/lib/view-mode';
+import { parseShortNav, parseViewMode, SHORT_NAV_COOKIE, VIEW_MODE_COOKIE } from '@/lib/view-mode';
 
 /**
  * The app shell every signed-in page renders.
@@ -15,6 +15,8 @@ import { parseViewMode, VIEW_MODE_COOKIE } from '@/lib/view-mode';
  * for it. `npm run check:static-routes` (CI) fails the build if a public page stops being static.
  */
 export async function AppShell({ viewMode, ...props }: AppShellProps) {
-  const resolved = viewMode ?? parseViewMode((await cookies()).get(VIEW_MODE_COOKIE)?.value);
-  return <AppShellClient {...props} viewMode={resolved} />;
+  const jar = await cookies();
+  const resolved = viewMode ?? parseViewMode(jar.get(VIEW_MODE_COOKIE)?.value);
+  const shortNav = props.shortNav ?? parseShortNav(jar.get(SHORT_NAV_COOKIE)?.value);
+  return <AppShellClient {...props} viewMode={resolved} shortNav={shortNav} />;
 }
