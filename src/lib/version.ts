@@ -23,13 +23,23 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.149.5',
+    version: '0.149.6',
     date: '2026-12-07',
     title: 'No alert offers without an account, old records say how old they are, and two phone pages fit',
     highlights: [
       'Without an account Lyra no longer offers alerts it cannot send, and it says its scores come from daily bars.',
       'The track record and the scout now say when what they show is old.',
       'Small caps fits a phone screen, and the sample-data banner is shorter there.',
+    ],
+  },
+  {
+    version: '0.149.4',
+    date: '2026-12-07',
+    title: 'The free AI pool says when it runs out',
+    highlights: [
+      'Lyra now keeps a daily count of free AI answers and of requests no free provider could answer, shown on the operator page.',
+      'The first failure of a day can be sent to the operator, so a silent run of figures-only answers is noticed.',
+      'Every database table and scheduled job is now mapped to the loop that reads it, with a check that keeps the map true.',
     ],
   },
   {

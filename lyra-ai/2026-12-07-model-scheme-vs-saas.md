@@ -82,6 +82,41 @@ The morning guide uses no model.
     would close it.
 12. **No model pass list.** Nothing stops `LYRA_FREE_POOL` naming a model that was never scored.
 
+## What Lyra reuses from the SaaS's local-model work (their briefing of 7 December)
+
+Sources: the SaaS lanes' `LOCAL-MODELS-REPORT.md`, `OPEN-MODEL-PLAN-2026-11-29.md` and
+`AI-CHOICE-AND-GATEWAY-2026-11-30.md` (read only). Their numbers are theirs, on their sets: small
+samples of made-up cases.
+
+| From the SaaS | In Lyra |
+| --- | --- |
+| The harness shape: the app's own cases, prompts, checks and scorer against any OpenAI-compatible endpoint, a scorecard per label | Reused: `lyra-evals/run.mjs` |
+| The rules: made-up or public cases only; "free" means the licence, so state machine, power and upkeep; a model is offered for a job only after passing that job's bar three times; a rented card, a new account or a paid run is the founder's yes each time | Adopted as written (`lyra-evals/README.md`). Lyra's bar for an app feature: every case passes, with `--repeats 3` |
+| "No model run on this Mac" | Followed: nothing was run. Real scoring happens in the Model bake-off on GitHub's runner |
+| Their cost table (per 1,000 drafts: cheapest cloud about US$0.33-0.37, a local machine about A$0.04 of power plus A$2,699) | Usable as a guide only: Lyra's prompts differ in size. Lyra's runner floor costs nothing in money (a public repository's free runner) and one to four minutes a read |
+| `claude-shim.mjs` (a Claude baseline through the signed-in CLI) | Not ported. It should work with `--endpoint` unchanged; not tried |
+| The two models on this Mac | Not used. Qwen3.5-9B is already in Lyra's bake-off matrix, downloaded on the runner |
+| A level per business, a money cap, tuning per customer | Not applicable yet: Lyra has no per-customer model setting |
+
+### The first Lyra job worth scoring on a local model
+
+The principal's suggestion was the free daily read and the circle's note, because nobody waits on
+them. Checked against the code:
+
+- **Free daily read: already there.** It is written by Gemma 4 E4B on the runner today
+  (`free-daily-read.yml`), and the bake-off scores it on three real sessions through the production
+  guard. Its first runs found factual slips in most models' reads, Qwen3.5-9B included (4 of 6 with
+  thinking off). So the next step is not a new run but the three-passes bar on the writer in use.
+- **"Fails safe" is only partly true.** Code removes a figure that was not given and removes advice.
+  A true figure given the wrong meaning is caught only by the specific checks in `read_meaning.py`,
+  and a wrong claim in words with no figure can pass. A weaker model needs scoring even here.
+- **Circle note: second, and it needs a change first.** It is written inside the app on Vercel from
+  the free pool, which cannot reach a model on a runner. It would have to be written in
+  `circle-reads.yml` and posted in, as the free read is, and it has no eval set (lane F).
+- **Live chat: last.** It needs seconds, and the runner models take minutes.
+- **Best candidate inside the app, for a hosted open model:** the signal explanation. Short, its
+  facts are all engine figures, and a failure only means no commentary.
+
 ## Landed
 
 **0.149.0 - one door.** `askModel()` in `src/lib/ai/model.ts` is the only way the app asks a model.

@@ -1,15 +1,16 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import MODEL_POOL from '@/lib/ai/model-pool.json';
-import { scoreAnswer, type EvalSet } from '@/lib/ai/eval/features';
+import { scoreAnswer } from '@/lib/ai/eval/features';
+import { loadEvalSets } from '@/lib/ai/eval/load-sets';
 import type { PromptSpec } from '@/lib/ai/model';
 import { PROMPTS } from '@/lib/ai/prompts';
 import { parsePool } from '@/lib/ai/free-pool';
 
 const root = join(process.cwd(), 'lyra-evals');
-const sets = readdirSync(join(root, 'sets')).map((file) => JSON.parse(readFileSync(join(root, 'sets', file), 'utf8')) as EvalSet);
+const sets = loadEvalSets(root);
 const pins = JSON.parse(readFileSync(join(root, 'prompt-pins.json'), 'utf8')) as Record<string, { version: string; sha: string }>;
 const specFor = (feature: string) => PROMPTS[feature as keyof typeof PROMPTS] as unknown as PromptSpec<unknown, unknown>;
 

@@ -50,7 +50,8 @@ test('a newcomer can finish onboarding and the book is saved', async ({ page, pr
   await button('Continue').click();
 
   await heading(/Choose your trading strategy/);
-  await button(/^Next:/).click();
+  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toHaveCount(1);
+  await button('Continue').click();
   await heading(/trade snapshots/);
   await button('Continue').click();
   await heading(/operating context/);
@@ -81,10 +82,10 @@ test.describe('someone already set up', () => {
     await page.getByPlaceholder('Start typing - e.g. AMD').fill('AMD');
     await page.getByPlaceholder('optional').fill('460');
     await page.getByRole('button', { name: 'Add watch rule' }).click();
-    await expect(page.getByText('target $460.00')).toBeVisible();
+    await expect(page.getByText('target $460.00', { exact: true })).toBeVisible();
 
     await page.reload();
-    await expect(page.getByText('target $460.00')).toBeVisible();
+    await expect(page.getByText('target $460.00', { exact: true })).toBeVisible();
     expect(await readLocal<Watch[]>(page, 'lyra.watchlist.items')).toEqual([
       expect.objectContaining({ symbol: 'AMD', targetBuyPrice: 460 }),
     ]);
@@ -170,8 +171,7 @@ test.describe('someone already set up', () => {
     await expect(page.getByText('200.0000')).toBeVisible();
   });
 
-  // Open bug from the 7 Dec 2026 walk. Turn it into a live test when its fix lands.
-  test.fixme('a Solo watch rule appears in the watchlist triggers table', async ({ page }) => {
+  test('a Solo watch rule appears in the watchlist triggers table', async ({ page }) => {
     await page.goto('/watchlist');
     await page.getByPlaceholder('Start typing - e.g. AMD').fill('AMD');
     await page.getByPlaceholder('optional').fill('460');
