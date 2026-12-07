@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.162.4] - 2026-12-07
+
+The world board groups names by theme.
+
+### Changed
+
+- Updates now has a By theme section: robotics, quantum, AI, cybersecurity, chips and the AI supply chain, each name with its last recorded close and the day it belongs to.
+
 ## [0.162.2] - 2026-12-07
 
 Groundwork: your account summary for messages.
@@ -2571,7 +2579,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.2...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.4...HEAD
+[0.162.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.2...v0.162.4
 [0.162.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.1...v0.162.2
 [0.162.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.0...v0.162.1
 [0.162.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.4...v0.162.0

@@ -2,6 +2,7 @@ import { dayChangeSince, type InstrumentMove, type RegionMoves, type WorldSnapsh
 import { getWorldSnapshot } from '@/lib/world/fetch';
 import { dayPeriod, formatChange, formatLevel, PULSE_WORDS, regionParts, sessionLabel } from '@/lib/world/text';
 import { panelClass, panelSoftClass } from '@/lib/ui';
+import { WorldThemes } from './WorldThemes';
 
 /**
  * The world board on the Updates page - how every market Lyra reads stands right now: Asia, Europe,
@@ -147,6 +148,8 @@ export function WorldBoardView({ snapshot }: { snapshot: WorldSnapshot | null })
           </ul>
         </div>
       ) : null}
+
+      <WorldThemes snapshot={snapshot} />
 
       {snapshot.missing.length ? <p className="text-[11px] text-ink-3">Not read this time: {snapshot.missing.join(', ')}.</p> : null}
     </section>
