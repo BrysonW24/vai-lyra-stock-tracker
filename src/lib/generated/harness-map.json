@@ -133,7 +133,8 @@
         "src/lib/trade-snapshots.ts",
         "src/lib/universe.ts",
         "src/lib/watchlist-rule.ts",
-        "src/lib/twin/"
+        "src/lib/twin/",
+        "src/lib/request-signal.ts"
       ],
       "chains": [
         "signal-quality"

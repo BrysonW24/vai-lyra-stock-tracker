@@ -76,7 +76,7 @@ export function WatchTriggers(props: Props) {
             {watchlist.map((item) => (
               <tr className="font-mono text-ink-title hover:bg-line/30" key={item.symbol}>
                 <td className="px-3 py-2 font-semibold text-ink">
-                  <Link href={`/tickers/${item.symbol}`} className="inline-flex items-center gap-1.5">
+                  <Link prefetch={false} href={`/tickers/${item.symbol}`} className="inline-flex items-center gap-1.5">
                     <TickerLogo symbol={item.symbol} companyName={item.companyName} size={16} />
                     {item.symbol} <ArrowUpRight size={11} />
                   </Link>
@@ -109,7 +109,7 @@ export function WatchTriggers(props: Props) {
 
       <div className="divide-y divide-line md:hidden">
         {watchlist.map((item) => (
-          <Link href={`/tickers/${item.symbol}`} className="block px-3 py-3" key={item.symbol}>
+          <Link prefetch={false} href={`/tickers/${item.symbol}`} className="block px-3 py-3" key={item.symbol}>
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2">
                 <TickerLogo symbol={item.symbol} companyName={item.companyName} size={22} />

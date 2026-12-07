@@ -80,6 +80,7 @@ function LiveLine({ line }: { line: LiveLineData }) {
   const hot = line.chip === 'HOT';
   return (
     <Link
+      prefetch={false}
       href={`/tickers/${line.symbol}?view=setup`}
       className={`flex items-start gap-2 px-3 py-1.5 transition-colors duration-[1500ms] hover:bg-line/30 ${
         settled ? 'bg-transparent' : hot ? 'bg-accent-tint' : 'bg-positive-tint'
@@ -193,7 +194,7 @@ export function DailyBriefCard({ data, market }: DailyBriefCardProps) {
             </>
           );
           return line.symbol ? (
-            <Link key={key} href={`/tickers/${line.symbol}?view=setup`} className="flex items-start gap-2 px-3 py-1.5 transition hover:bg-line/30">
+            <Link prefetch={false} key={key} href={`/tickers/${line.symbol}?view=setup`} className="flex items-start gap-2 px-3 py-1.5 transition hover:bg-line/30">
               {inner}
             </Link>
           ) : (

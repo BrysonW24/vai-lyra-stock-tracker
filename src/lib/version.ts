@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.198.5',
+    date: '2026-12-07',
+    title: 'Your own lists no longer load ticker pages in advance',
+    highlights: [
+      'Links in lists built from your holdings and watchlist now load a ticker page only when you open it, so the names are not sent ahead of that.',
+      'The privacy page now says that opening a ticker page puts the ticker in the page address.',
+    ],
+  },
+  {
     version: '0.180.8',
     date: '2026-12-07',
     title: 'The trade journal keeps tickers out of web addresses',

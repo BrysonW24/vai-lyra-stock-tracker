@@ -16,6 +16,15 @@ Dividends for your holdings, and splits no longer read as losses.
 
 ## [Unreleased]
 
+## [0.198.5] - 2026-12-07
+
+Your own lists no longer load ticker pages in advance.
+
+### Changed
+
+- Links in lists built from your holdings and watchlist now load a ticker page only when you open it, so the names are not sent ahead of that.
+- The privacy page now says that opening a ticker page puts the ticker in the page address.
+
 ## [0.180.8] - 2026-12-07
 
 The trade journal keeps tickers out of web addresses.
@@ -3272,7 +3281,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.8...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.5...HEAD
+[0.198.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.8...v0.198.5
 [0.180.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.32...v0.180.8
 [0.166.32]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.31...v0.166.32
 [0.166.31]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.30...v0.166.31
