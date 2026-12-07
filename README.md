@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.165.8  2026-12-07  Choose your alert mode where you set up messages
 0.165.7  2026-12-07  Groundwork: circle members can live in the database
 0.165.6  2026-12-07  Groundwork: one record for each person
 0.165.4  2026-12-07  The privacy page shows when it really changed
@@ -696,7 +697,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(260 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(261 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
