@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.175.6] - 2026-12-07
+
+Without an account, a save stays on your device.
+
+### Changed
+
+- Holdings, watchlist names, setup answers, alert settings and the check-in are no longer sent to a server that had nowhere to keep them
+- A finding status says it is not saved without an account
+
 ## [0.175.5] - 2026-12-07
 
 No position size notice from an unchecked share count.
@@ -3873,7 +3882,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.5...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.6...HEAD
+[0.175.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.5...v0.175.6
 [0.175.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.4...v0.175.5
 [0.175.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.3...v0.175.4
 [0.175.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.2...v0.175.3

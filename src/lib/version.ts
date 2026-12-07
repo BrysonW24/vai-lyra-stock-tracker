@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.175.6',
+    date: '2026-12-07',
+    title: 'Without an account, a save stays on your device',
+    highlights: [
+      'Holdings, watchlist names, setup answers, alert settings and the check-in are no longer sent to a server that had nowhere to keep them',
+      'A finding status says it is not saved without an account',
+    ],
+  },
+  {
     version: '0.175.5',
     date: '2026-12-07',
     title: 'No position size notice from an unchecked share count',

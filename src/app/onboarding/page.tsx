@@ -11,6 +11,7 @@ import {
   calculateSetupCompleteness,
   effectiveStepsFor,
 } from '@/lib/onboarding';
+import { accountSave } from '@/lib/account-save';
 import { loadSavedProfile } from '@/lib/saved-profile';
 import { syncOperatorProfile } from '@/lib/sync-onboarding';
 import { saveLocalHoldings, loadLocalHoldings } from '@/lib/local-portfolio';
@@ -348,7 +349,7 @@ export default function OnboardingPage() {
     const postWatchlist = async (item: WatchlistItem): Promise<'ok' | 'demo' | 'failed'> => {
       if (demoTour) return 'demo'; // session-less tour: the local watchlist below is the truth
       try {
-        const res = await fetch('/api/watchlist', {
+        const res = await accountSave('/api/watchlist', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -420,7 +421,7 @@ export default function OnboardingPage() {
       // Skipped on the session-less demo tour (would 401); saveLocalHoldings below is its truth.
       if (state.portfolio.length > 0 && !demoTour) {
         try {
-          const res = await fetch('/api/portfolio', {
+          const res = await accountSave('/api/portfolio', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({

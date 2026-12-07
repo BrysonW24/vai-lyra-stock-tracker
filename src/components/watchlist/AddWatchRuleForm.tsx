@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { accountSave } from '@/lib/account-save';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { Search } from 'lucide-react';
 import { searchUniverse } from '@/lib/universe';
@@ -53,7 +54,7 @@ export function AddWatchRuleForm() {
     setStatus({ type: 'loading' });
 
     try {
-      const response = await fetch('/api/watchlist', {
+      const response = await accountSave('/api/watchlist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData),

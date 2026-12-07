@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { accountSave } from '@/lib/account-save';
 import { addLocalHolding } from '@/lib/local-portfolio';
 import { Search } from 'lucide-react';
 import { searchUniverse } from '@/lib/universe';
@@ -45,7 +46,7 @@ export function AddHoldingForm() {
     setStatus({ type: 'loading' });
 
     try {
-      const response = await fetch('/api/portfolio', {
+      const response = await accountSave('/api/portfolio', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData),
