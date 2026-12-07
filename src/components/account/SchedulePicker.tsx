@@ -115,7 +115,7 @@ export function SchedulePicker() {
               <fieldset key={key}>
                 <legend className="mb-1 text-sm font-medium text-ink">{legend}</legend>
                 {key === 'morningDays' && (
-                  <p className="mb-1 text-sm text-ink-3">Saturday is included because Saturday morning in Sydney is when Friday&apos;s US session is reported.</p>
+                  <p className="mb-1 text-sm text-ink-3">Saturday is on by default because Saturday morning in Sydney is when Friday&apos;s US session is reported.</p>
                 )}
                 <div className="grid grid-cols-7 gap-1">
                   {WEEK.map((day) => {
