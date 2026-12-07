@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.165.0] - 2026-12-07
+
+Lyra opens in light, with dark one tap away.
+
+### Changed
+
+- Light is now the default. If you chose dark in Settings, you keep dark.
+- In light, red and green figures, status labels and the price chart are readable instead of staying dark, and the chart changes with the theme while it is open.
+- Fixed: on the watchlist at desktop width, the signal score field ran past the edge of its panel.
+
 ## [0.149.9] - 2026-12-07
 
 Retired companies show no price, and Solo says when prices were read.
@@ -2149,7 +2159,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.9...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.0...HEAD
+[0.165.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.9...v0.165.0
 [0.149.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.8...v0.149.9
 [0.149.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.7...v0.149.8
 [0.149.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.6...v0.149.7
