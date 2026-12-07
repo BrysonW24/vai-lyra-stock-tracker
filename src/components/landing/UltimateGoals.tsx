@@ -104,13 +104,14 @@ function SoloAlertsViz() {
   return (
     <div className="ug-flowbox">
       <div className="ug-notifs">
+        {/* The shorter line goes first: the card's "more" tag sits over the top right corner. */}
         <div className="ug-notif">
-          <span aria-hidden>◉</span>
-          <span>Signal change · visible in console</span>
-        </div>
-        <div className="ug-notif" style={{ marginLeft: 24 }}>
           <span aria-hidden>⌁</span>
           <span>Watchlist · stored on device</span>
+        </div>
+        <div className="ug-notif" style={{ marginLeft: 12 }}>
+          <span aria-hidden>◉</span>
+          <span>Signal change · visible in console</span>
         </div>
       </div>
       <p className="ug-cap">NO BACKGROUND DELIVERY · NO DESTINATION DATA</p>
