@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/' }));
 
 import { SimpleBook } from '@/components/simple/SimpleBook';
+import { buildSoloDeviceGrounding } from '@/lib/ai/chat-context';
 import { computeGoalProgress } from '@/lib/goal';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
@@ -59,6 +60,15 @@ describe('no cost saved', () => {
     const goal = computeGoalProgress({ equity: book.value, investedBasis: book.cost, uncostedValue: book.uncostedValue });
     expect(goal.totalReturnDollars).toBe(100);
     expect(goal.totalReturnPct).toBe(10);
+  });
+
+  it('tells the copilot there is no cost, never an average of zero', () => {
+    const text = buildSoloDeviceGrounding(
+      { holdings: [{ symbol: 'ZZZZ', quantity: 10, averageBuyPrice: 0 }], watchlist: [] },
+      { signals: [] } as unknown as DashboardData,
+    );
+    expect(text).toContain('no cost saved');
+    expect(text).not.toContain('average ');
   });
 
   it('builds a device holding with no gain and no percentage', () => {

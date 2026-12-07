@@ -236,7 +236,7 @@ export function buildSoloDeviceGrounding(context: SoloDeviceContext, data: Dashb
         : `last scanned price ${inListingCurrency(holding.symbol, price)} (${priceReadAt(signal?.lastUpdated)}), value ${inListingCurrency(holding.symbol, value)}, `;
       lines.push(
         `- ${holding.symbol}: ${holding.quantity.toLocaleString('en-US', { maximumFractionDigits: 4 })} shares, ` +
-          `average ${inListingCurrency(holding.symbol, holding.averageBuyPrice)}, ${priced}` +
+          `${holding.averageBuyPrice > 0 ? `average ${inListingCurrency(holding.symbol, holding.averageBuyPrice)}` : 'no cost saved (so no gain or return is known)'}, ${priced}` +
           `${weight}${signal ? `score ${signal.score} ${formatSignedNumber(signal.scoreDelta, 0)}, ${signal.status}` : 'no scan signal available'}.`,
       );
     }

@@ -237,7 +237,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                         <td className={`min-w-[12rem] px-3 py-2 ${statusFor(holding).due ? 'text-accent' : 'text-ink-2'}`}>{statusFor(holding).text}</td>
                         <td className="px-3 py-2">{weightText(holding)}</td>
                         <td className="px-3 py-2">{formatQuantity(holding.quantity)}</td>
-                        <td className="px-3 py-2">{formatCurrency(holding.averagePrice, holding.currency)}</td>
+                        <td className="px-3 py-2">{hasCost(holding) ? formatCurrency(holding.averagePrice, holding.currency) : '-'}</td>
                         <td className="px-3 py-2">{formatCurrency(holding.currentPrice, holding.currency)}</td>
                         <td className="px-3 py-2">{formatCurrency(holding.marketValue, holding.currency)}</td>
                         <td className="px-3 py-2">
