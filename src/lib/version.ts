@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.198.2',
+    date: '2026-12-07',
+    title: 'Warnings on the Live Bot page are easier to read',
+    highlights: [
+      'In the light theme, the amber detail line and WARN badge under a pre-trade warning now read clearly.',
+    ],
+  },
+  {
     version: '0.198.1',
     date: '2026-12-07',
     title: 'Red, violet and the sign-in button are easier to read',

@@ -98,7 +98,7 @@ function CheckRow({ check }: { check: PreTradeCheck }) {
         </p>
         <p
           className={`text-[10px] leading-relaxed ${
-            failedBlocking ? 'text-negative-soft/75 [[data-theme=light]_&]:text-negative-soft' : failedWarning ? 'text-accent/75' : 'text-ink-3'
+            failedBlocking ? 'text-negative-soft/75 [[data-theme=light]_&]:text-negative-soft' : failedWarning ? 'text-accent/75 [[data-theme=light]_&]:text-accent' : 'text-ink-3'
           }`}
         >
           {check.detail}
@@ -110,7 +110,7 @@ function CheckRow({ check }: { check: PreTradeCheck }) {
             ? 'border-positive/30 bg-positive/10 text-positive'
             : failedBlocking
               ? 'border-negative-soft/40 bg-negative-soft/10 text-negative-soft'
-              : 'border-accent/40 bg-accent/10 text-accent'
+              : 'border-accent/40 bg-accent/10 text-accent [[data-theme=light]_&]:bg-accent-tint'
         }`}
       >
         {check.passed ? 'PASS' : failedBlocking ? 'BLOCKED' : 'WARN'}

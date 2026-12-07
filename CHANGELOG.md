@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.198.2] - 2026-12-07
+
+Warnings on the Live Bot page are easier to read.
+
+### Changed
+
+- In the light theme, the amber detail line and WARN badge under a pre-trade warning now read clearly.
+
 ## [0.198.1] - 2026-12-07
 
 Red, violet and the sign-in button are easier to read.
@@ -3538,7 +3546,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.1...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.2...HEAD
+[0.198.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.1...v0.198.2
 [0.198.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.8...v0.198.1
 [0.169.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.7...v0.169.8
 [0.169.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.6...v0.169.7
