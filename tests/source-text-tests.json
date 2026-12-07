@@ -4,6 +4,9 @@
     "skill chains: a new code section nobody owns",
     "skill chains: the map names a path that does not exist"
   ],
+  "src/components/__tests__/readability-floor.test.ts": [
+    "keeps Tailwind xs at the floor"
+  ],
   "src/lib/ai/__tests__/model-door.test.ts": [
     "only the door and the circle reach the gateway or the free pool",
     "only the door uses answerWith"
