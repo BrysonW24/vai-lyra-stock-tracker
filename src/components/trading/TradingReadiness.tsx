@@ -98,7 +98,7 @@ function CheckRow({ check }: { check: PreTradeCheck }) {
         </p>
         <p
           className={`text-[10px] leading-relaxed ${
-            failedBlocking ? 'text-negative-soft/75' : failedWarning ? 'text-accent/75' : 'text-ink-3'
+            failedBlocking ? 'text-negative-soft/75 [[data-theme=light]_&]:text-negative-soft' : failedWarning ? 'text-accent/75' : 'text-ink-3'
           }`}
         >
           {check.detail}
