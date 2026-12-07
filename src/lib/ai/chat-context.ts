@@ -5,6 +5,7 @@
  * onboarding profile. The model phrases; it never invents a number or gives advice.
  */
 import { totalsByCurrency } from '@/lib/portfolio-totals';
+import { tradingCurrency } from '@/lib/fx';
 import type { DashboardData } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import { derivePrimeSetups } from '@/lib/prime-setups';
@@ -144,6 +145,12 @@ export function deriveTone(profile?: ChatProfile): string {
   return 'TONE: clear, calm and balanced.';
 }
 
+/** A price in the share's own currency, from its listing. A bare figure when Lyra cannot name it. */
+function inListingCurrency(symbol: string, value: number): string {
+  const currency = tradingCurrency(symbol);
+  return currency ? formatCurrency(value, currency) : `${value.toLocaleString('en-US', { maximumFractionDigits: 2 })} (exchange currency)`;
+}
+
 export interface SoloDeviceContext {
   /**
    * The reader chose NOT to send their book with this question (the default when a free model
@@ -187,16 +194,32 @@ export function buildSoloDeviceGrounding(context: SoloDeviceContext, data: Dashb
     const rows = context.holdings.map((holding) => {
       const signal = sigBy.get(holding.symbol);
       const price = signal && signal.close > 0 ? signal.close : holding.averageBuyPrice;
-      return { holding, signal, price, marketValue: price * holding.quantity };
+      return { holding, signal, price, marketValue: price * holding.quantity, currency: tradingCurrency(holding.symbol) };
     });
-    const total = rows.reduce((sum, row) => sum + row.marketValue, 0);
-    lines.push(`HOLDINGS (device-local book ${formatCurrency(total)}):`);
-    for (const { holding, signal, price, marketValue } of rows.slice(0, 30)) {
-      const weight = total > 0 ? (marketValue / total) * 100 : 0;
+    // One total per currency: Australian and US dollars are never added together.
+    const totals = new Map<string, number>();
+    for (const { currency, marketValue } of rows) {
+      if (currency) totals.set(currency, (totals.get(currency) ?? 0) + marketValue);
+    }
+    const unnamed = rows.filter((row) => !row.currency).length;
+    const wholeBook = totals.size === 1 && unnamed === 0;
+    if (wholeBook) {
+      const [[currency, total]] = [...totals];
+      lines.push(`HOLDINGS (device-local book ${formatCurrency(total, currency)}):`);
+    } else {
+      lines.push(
+        'HOLDINGS (device-local, totalled per currency. No exchange rate is applied here: never add these totals together, and never state one total for the whole book):',
+        ...[...totals].map(([currency, total]) => `${currency} holdings total ${formatCurrency(total, currency)}.`),
+      );
+      if (unnamed) lines.push(`${unnamed} holding${unnamed === 1 ? ' is' : 's are'} in a currency Lyra cannot name and in no total.`);
+    }
+    for (const { holding, signal, price, marketValue, currency } of rows.slice(0, 30)) {
+      const total = currency ? (totals.get(currency) ?? 0) : 0;
+      const weight = total > 0 ? `weight ${Math.round((marketValue / total) * 100)}%${wholeBook ? '' : ` of the ${currency} holdings only`}, ` : '';
       lines.push(
         `- ${holding.symbol}: ${holding.quantity.toLocaleString('en-US', { maximumFractionDigits: 4 })} shares, ` +
-          `average ${formatCurrency(holding.averageBuyPrice)}, current ${formatCurrency(price)}, value ${formatCurrency(marketValue)}, ` +
-          `weight ${Math.round(weight)}%${signal ? `, score ${signal.score} ${formatSignedNumber(signal.scoreDelta, 0)}, ${signal.status}` : ', no scan signal available'}.`,
+          `average ${inListingCurrency(holding.symbol, holding.averageBuyPrice)}, current ${inListingCurrency(holding.symbol, price)}, value ${inListingCurrency(holding.symbol, marketValue)}, ` +
+          `${weight}${signal ? `score ${signal.score} ${formatSignedNumber(signal.scoreDelta, 0)}, ${signal.status}` : 'no scan signal available'}.`,
       );
     }
   }
@@ -209,7 +232,7 @@ export function buildSoloDeviceGrounding(context: SoloDeviceContext, data: Dashb
       const signal = sigBy.get(item.symbol);
       const target =
         typeof item.targetBuyPrice === 'number' && item.targetBuyPrice > 0
-          ? `, target ${formatCurrency(item.targetBuyPrice)}`
+          ? `, target ${inListingCurrency(item.symbol, item.targetBuyPrice)}`
           : '';
       lines.push(
         `- ${item.symbol}${target}${signal ? `, score ${signal.score} ${formatSignedNumber(signal.scoreDelta, 0)}, RSI ${Math.round(signal.rsi)}, ${signal.status}` : ', no scan signal available'}.`,
