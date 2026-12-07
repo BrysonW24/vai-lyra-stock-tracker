@@ -23,6 +23,92 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.167.10',
+    date: '2026-12-07',
+    title: 'What Lyra knows now lists everything kept',
+    highlights: [
+      'The page now shows your holding plans and trade reasons, and counts every other record kept on your account. Signed out, it asks you to sign in and offers no download.',
+    ],
+  },
+  {
+    version: '0.167.9',
+    date: '2026-12-07',
+    title: 'The privacy page describes the linked record',
+    highlights: [
+      'It now says what the one-record-per-person feature would hold, when records are created, who could read them and how they are deleted. Nothing is in the database today.',
+      'It also says where circle members would be kept if the database is switched on for the circle.',
+    ],
+  },
+  {
+    version: '0.167.8',
+    date: '2026-12-07',
+    title: 'A made-up count written in words is dropped too',
+    highlights: [
+      'The check on AI-written reads now treats a count written in words, such as a hundred or sixty, like one written in digits: if it is not in the facts, the sentence is removed.',
+    ],
+  },
+  {
+    version: '0.167.7',
+    date: '2026-12-07',
+    title: 'The portfolio page no longer scrolls sideways',
+    highlights: [
+      'On tablet and laptop screens the holdings table scrolls in its own box, not the whole page.',
+      'Three long dashes in setup, Simulation and Filings are now plain hyphens.',
+      'The small labels on the portfolio boxes are larger and show in full on a phone.',
+    ],
+  },
+  {
+    version: '0.167.6',
+    date: '2026-12-07',
+    title: 'Choosing an alert mode keeps your snooze',
+    highlights: ['Picking a mode while alerts are snoozed no longer ends the snooze. The screen says when it ends.'],
+  },
+  {
+    version: '0.167.4',
+    date: '2026-12-07',
+    title: 'STOP tells the truth, and quiet hours cover the last direct alert',
+    highlights: [
+      'If STOP cannot be saved, Lyra says it did not go through and asks you to send it again, instead of saying you are disconnected.',
+      'A signal alert the scanner sends straight to its operator now arrives without a sound during quiet hours.',
+    ],
+  },
+  {
+    version: '0.167.3',
+    date: '2026-12-07',
+    title: 'Telegram commands say when your account could not be read',
+    highlights: [
+      'A command no longer asks a connected reader to connect again, or answers as though nothing is saved, when Lyra only failed to read it.',
+      'STOP that could not be read asks you to send it again instead of saying there was nothing to end.',
+    ],
+  },
+  {
+    version: '0.167.2',
+    date: '2026-12-07',
+    title: 'A read that fails is said to have failed',
+    highlights: [
+      'The Telegram message buttons no longer answer that you have no names, no settings or no account when Lyra only failed to read them.',
+    ],
+  },
+  {
+    version: '0.167.1',
+    date: '2026-12-07',
+    title: 'Muting a name keeps your earlier mutes',
+    highlights: [
+      'If your muted names cannot be read, a mute is not saved and Lyra asks you to try again.',
+      'Switching the daily summary off now says it also stops the evening AI briefing.',
+    ],
+  },
+  {
+    version: '0.167.0',
+    date: '2026-12-07',
+    title: 'Quiet hours and message buttons, tidied',
+    highlights: [
+      'Alerts the scanner sends itself during quiet hours now arrive without a sound instead of being dropped - 10pm to 7am Sydney if you have set nothing.',
+      'Changing your rating brings the Open in Lyra button back with the others.',
+      'Telegram no longer states a fixed number of names followed, and a word beside a number is not saved as a ticker.',
+    ],
+  },
+  {
     version: '0.166.32',
     date: '2026-12-07',
     title: 'A tidier message schedule screen',
