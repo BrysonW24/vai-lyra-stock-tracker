@@ -7,11 +7,12 @@
  * risk-downs, concentration) always outranks chasing new upside. Exits and downside are first-class,
  * not an afterthought: a broken thesis or a position through its loss line is the loudest item.
  *
- * Pure and deterministic. It never invents a number and never issues a licensed buy/sell
- * recommendation. It flags what the engine sees on YOUR positions and prompts you to DECIDE - the
- * decision, and any trade, stays yours and happens at your broker. Thresholds tune with risk comfort.
+ * Pure and deterministic, and it never invents a number. Every card has two forms. The default says
+ * only what was measured (risk state, move, score, the line it crossed). The direct form, which says
+ * what to do, is for the founder's own account (`directCallsAllowed` in ai/recommend/levels) and is
+ * never given to Solo. Thresholds tune with risk comfort.
  */
-import type { PortfolioHolding } from '@/types/scanner';
+import type { ActionState, PortfolioHolding } from '@/types/scanner';
 
 export type PortfolioActionKind =
   | 'exit_invalidated'
@@ -34,7 +35,7 @@ export interface PortfolioAction {
   /** Higher = surfaced first. */
   priority: number;
   symbol?: string;
-  /** Imperative, action-first title. */
+  /** What was measured; imperative only in the direct form. */
   title: string;
   /** The plain-English, number-grounded reason - what the engine sees. */
   detail: string;
@@ -74,9 +75,41 @@ export interface PortfolioActionsInput {
   maxPositionPct?: number | null;
   /** True when the goal pace is behind - surfaces a (gentle) contribution nudge. */
   goalBehind?: boolean;
+  /** Say what to do. Only ever from `directCallsAllowed`; left out, cards state facts. */
+  direct?: boolean;
+}
+
+/** A holding's risk state as a reading, with no instruction in it. */
+export const RISK_READ: Record<PortfolioHolding['riskState'], string> = {
+  invalidated: 'Setup broken',
+  elevated_risk: 'Risk raised',
+  overextended: 'Extended',
+  opportunity: 'Setup open',
+  watch: 'Watch zone',
+  neutral: 'No flag',
+  low_risk: 'Low risk',
+};
+
+/**
+ * The engine's state on a name, as a label. The engine never writes `trim_review` or `sell_review`;
+ * if a stored row carries one, it reads as what was measured, never as "trim" or "sell".
+ */
+export function stateLabel(state: ActionState): string {
+  if (state === 'trim_review') return 'extended';
+  if (state === 'sell_review') return 'setup broken';
+  return state.replaceAll('_', ' ');
 }
 
 const pct = (n: number) => `${n >= 0 ? '+' : ''}${Math.round(n * 10) / 10}%`;
+
+type Words = Pick<PortfolioAction, 'title' | 'detail'>;
+
+/** "Score 62 (-8)." - nothing for a name Lyra does not score. */
+function scoreRead(h: PortfolioHolding): string {
+  if (h.scanned === false) return `Lyra does not score ${h.symbol}.`;
+  const delta = h.scoreDelta ? ` (${h.scoreDelta > 0 ? '+' : ''}${h.scoreDelta})` : '';
+  return `Score ${h.signalScore}${delta}.`;
+}
 
 /**
  * Rank the moves your portfolio needs. Protect-capital items (exit, cut, reduce, trim) are scored
@@ -87,6 +120,10 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
   const holdings = input.holdings ?? [];
   const t = thresholdsForRisk(input.riskComfort, input.maxPositionPct);
   const actions: PortfolioAction[] = [];
+  const words = (fact: Words, call: Words): Words => (input.direct ? call : fact);
+  const lineOwner = input.riskComfort ? 'for your risk setting' : "by Lyra's default";
+  const capLine =
+    input.maxPositionPct && input.maxPositionPct > 0 ? `the ${t.maxPositionPct}% single-position cap you set` : `Lyra's default ${t.maxPositionPct}% single-position mark`;
 
   for (const h of holdings) {
     const sym = h.symbol;
@@ -101,8 +138,13 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
         urgency: 'exit',
         priority: 100 + Math.abs(h.unrealisedPnlPercent),
         symbol: sym,
-        title: `Exit plan on ${sym}: the setup has broken`,
-        detail: `The signal that put ${sym} in your book is invalidated (${move}, score ${h.signalScore}). This is the classic "get out, the reason is gone" moment - review closing it at your broker before it costs more.`,
+        ...words(
+          { title: `${sym}: the setup has broken`, detail: `Lyra's signal on ${sym} is invalidated. Move on what you paid: ${move}. ${scoreRead(h)}` },
+          {
+            title: `Exit plan on ${sym}: the setup has broken`,
+            detail: `The signal that put ${sym} in your book is invalidated (${move}, score ${h.signalScore}). This is the classic "get out, the reason is gone" moment - review closing it at your broker before it costs more.`,
+          },
+        ),
         href,
       });
       continue;
@@ -116,8 +158,13 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
         urgency: 'urgent',
         priority: 80 + Math.abs(h.unrealisedPnlPercent),
         symbol: sym,
-        title: `${sym} is ${move} - past your loss line`,
-        detail: `${sym} is down beyond the ${t.cutLossPct}% line for your risk profile. Decide now, before it decides for you: exit, or where exactly is your stop? A small loss taken on plan beats a large one taken on hope.`,
+        ...words(
+          { title: `${sym} is ${move}, past the ${t.cutLossPct}% loss line`, detail: `The line is ${t.cutLossPct}% ${lineOwner}. ${scoreRead(h)}` },
+          {
+            title: `${sym} is ${move} - past your loss line`,
+            detail: `${sym} is down beyond the ${t.cutLossPct}% line for your risk profile. Decide now, before it decides for you: exit, or where exactly is your stop? A small loss taken on plan beats a large one taken on hope.`,
+          },
+        ),
         href,
       });
       continue;
@@ -131,8 +178,13 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
         urgency: 'urgent',
         priority: 70 + Math.max(0, -h.scoreDelta),
         symbol: sym,
-        title: `Risk rising on ${sym} - tighten or trim`,
-        detail: `The engine has ${sym} at elevated risk (${move}, score ${h.signalScore}${h.scoreDelta ? `, ${h.scoreDelta > 0 ? '+' : ''}${h.scoreDelta}` : ''}). Consider trimming back to a size you are comfortable holding through a shake-out, or tightening your exit.`,
+        ...words(
+          { title: `Risk has risen on ${sym}`, detail: `Risk state: elevated. Move on what you paid: ${move}. ${scoreRead(h)}` },
+          {
+            title: `Risk rising on ${sym} - tighten or trim`,
+            detail: `The engine has ${sym} at elevated risk (${move}, score ${h.signalScore}${h.scoreDelta ? `, ${h.scoreDelta > 0 ? '+' : ''}${h.scoreDelta}` : ''}). Consider trimming back to a size you are comfortable holding through a shake-out, or tightening your exit.`,
+          },
+        ),
         href,
       });
       continue;
@@ -147,8 +199,16 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
         priority: 55 + Math.min(30, h.unrealisedPnlPercent),
         symbol: sym,
         // An unscanned name has no signal, so nothing here may claim to know it is stretched.
-        title: h.scanned === false ? `${sym} is ${move} on what you paid - bank some?` : `${sym} is ${move} and extended - bank some?`,
-        detail: `${h.scanned === false ? `Lyra does not score ${sym}, so it has no read on where it goes next.` : `${sym} is up into extended territory.`} Taking a portion off locks in the win and lets the rest run risk-free - a way to be greedy and safe at once. Your call, at your broker.`,
+        ...words(
+          {
+            title: h.riskState === 'overextended' && h.scanned !== false ? `${sym} is ${move} and extended` : `${sym} is ${move} on what you paid`,
+            detail: `${h.unrealisedPnlPercent >= t.takeProfitPct ? `At or past the +${t.takeProfitPct}% mark ${lineOwner}. ` : ''}${scoreRead(h)}`,
+          },
+          {
+            title: h.scanned === false ? `${sym} is ${move} on what you paid - bank some?` : `${sym} is ${move} and extended - bank some?`,
+            detail: `${h.scanned === false ? `Lyra does not score ${sym}, so it has no read on where it goes next.` : `${sym} is up into extended territory.`} Taking a portion off locks in the gain on that portion. Your call, at your broker.`,
+          },
+        ),
         href,
       });
       continue;
@@ -162,8 +222,13 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
         urgency: 'urgent',
         priority: 60 + (h.portfolioWeight - t.maxPositionPct),
         symbol: sym,
-        title: `${sym} is ${Math.round(h.portfolioWeight)}% of your book - concentrated`,
-        detail: `${sym} is over your ${t.maxPositionPct}% single-position cap. One bad day in one name should not sink the whole plan - trimming back spreads the risk.`,
+        ...words(
+          { title: `${sym} is ${Math.round(h.portfolioWeight)}% of your book`, detail: `Over ${capLine}. ${scoreRead(h)}` },
+          {
+            title: `${sym} is ${Math.round(h.portfolioWeight)}% of your book - concentrated`,
+            detail: `${sym} is over your ${t.maxPositionPct}% single-position cap. One bad day in one name should not sink the whole plan - trimming back spreads the risk.`,
+          },
+        ),
         href,
       });
       continue;
@@ -177,8 +242,13 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
         urgency: 'opportunity',
         priority: 40 + Math.max(0, h.scoreDelta),
         symbol: sym,
-        title: `${sym} is setting up again (${move})`,
-        detail: `The engine flags ${sym} - a name you already hold - as an opportunity (score ${h.signalScore}${h.scoreDelta ? `, ${h.scoreDelta > 0 ? '+' : ''}${h.scoreDelta}` : ''}). Size any add against your plan and concentration cap first.`,
+        ...words(
+          { title: `${sym} has a setup open (${move})`, detail: `A name you already hold. ${scoreRead(h)}` },
+          {
+            title: `${sym} is setting up again (${move})`,
+            detail: `The engine flags ${sym} - a name you already hold - as an opportunity (score ${h.signalScore}${h.scoreDelta ? `, ${h.scoreDelta > 0 ? '+' : ''}${h.scoreDelta}` : ''}). Size any add against your plan and concentration cap first.`,
+          },
+        ),
         href,
       });
     }
@@ -195,8 +265,13 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
       kind: 'deploy_cash',
       urgency: 'info',
       priority: 30,
-      title: `${Math.round(idleShare)}% of your account is idle cash`,
-      detail: `Cash at rest earns nothing toward your goal. When a setup on your watchlist or the radar fits your plan, put some of it to work - sized in the Trade Plan.`,
+      ...words(
+        { title: `${Math.round(idleShare)}% of your account is cash`, detail: 'From the cash figure in your settings and the priced value of your holdings.' },
+        {
+          title: `${Math.round(idleShare)}% of your account is idle cash`,
+          detail: `Cash at rest earns nothing toward your goal. When a setup on your watchlist or the radar fits your plan, put some of it to work - sized in the Trade Plan.`,
+        },
+      ),
       href: '/plan',
     });
   }
@@ -208,8 +283,13 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
       kind: 'goal_behind',
       urgency: 'info',
       priority: 20,
-      title: 'Behind pace on your goal',
-      detail: 'At your current top-up the target is a long way off. Increasing the monthly contribution moves the goal closer far more reliably than reaching for risk.',
+      ...words(
+        { title: 'Behind pace on your goal', detail: 'At your current top-up the target is a long way off.' },
+        {
+          title: 'Behind pace on your goal',
+          detail: 'At your current top-up the target is a long way off. Increasing the monthly contribution moves the goal closer far more reliably than reaching for risk.',
+        },
+      ),
       href: '/settings',
     });
   }
@@ -224,10 +304,18 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
         kind: 'all_clear',
         urgency: 'info',
         priority: 0,
-        title: 'Nothing needs action - your book is within plan',
-        detail: holdings.length
-          ? 'No position is through a loss line, over-concentrated, or flagged for risk. Hold your plan and let the winners work.'
-          : 'No open positions yet. When a setup fits your plan, size it in the Trade Plan and act at your broker.',
+        ...words(
+          {
+            title: 'Nothing flagged on your book',
+            detail: holdings.length ? 'No position is past a loss line, over the single-position mark, or flagged for risk.' : 'No open positions yet.',
+          },
+          {
+            title: 'Nothing needs action - your book is within plan',
+            detail: holdings.length
+              ? 'No position is through a loss line, over-concentrated, or flagged for risk. Hold your plan and let the winners work.'
+              : 'No open positions yet. When a setup fits your plan, size it in the Trade Plan and act at your broker.',
+          },
+        ),
         href: holdings.length ? '/portfolio' : '/plan',
       },
     ];

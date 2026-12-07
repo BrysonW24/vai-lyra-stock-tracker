@@ -8,6 +8,7 @@ import { RotatingFaces } from '@/components/RotatingFaces';
 import { PILOT_OPENING } from '@/lib/pilot';
 import { useAlertPrefs, ALERT_MODES } from '@/lib/alert-prefs';
 import { formatCurrency, formatNumber, formatSignedNumber, formatSignedPercent, relativeTime, scanTimeframe } from '@/lib/format';
+import { stateLabel } from '@/lib/portfolio-actions';
 
 interface MetricStripProps {
   data: DashboardData;
@@ -121,13 +122,13 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
       icon: Radar,
       faces: [
         bestSetup
-          ? { label: 'Setup', value: `${bestSetup.symbol} ${bestSetup.score}`, detail: `${bestSetup.actionState.replaceAll('_', ' ')} ${formatSignedNumber(bestSetup.scoreDelta, 0)}`, tone: 'text-accent' }
+          ? { label: 'Setup', value: `${bestSetup.symbol} ${bestSetup.score}`, detail: `${stateLabel(bestSetup.actionState)} ${formatSignedNumber(bestSetup.scoreDelta, 0)}`, tone: 'text-accent' }
           : { label: 'Setup', value: 'N/A', detail: 'No signal', tone: 'text-ink-3' },
         bestSetup
           ? { label: 'Read', value: `RSI ${formatNumber(bestSetup.rsi, 0)}`, detail: `hist ${formatSignedNumber(bestSetup.macdHistogram, 2)}`, tone: 'text-blue-info' }
           : { label: 'Read', value: '-', detail: 'No signal', tone: 'text-ink-3' },
         runnerUp
-          ? { label: 'Runner-up', value: `${runnerUp.symbol} ${runnerUp.score}`, detail: runnerUp.actionState.replaceAll('_', ' '), tone: 'text-ink-2' }
+          ? { label: 'Runner-up', value: `${runnerUp.symbol} ${runnerUp.score}`, detail: stateLabel(runnerUp.actionState), tone: 'text-ink-2' }
           : { label: 'Runner-up', value: '-', detail: 'One name', tone: 'text-ink-3' },
       ],
     },
