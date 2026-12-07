@@ -7,6 +7,10 @@ of the split it was written on: the price paid beside that day's restated close 
 split ratio (old shares: converted here, never written back) or about one (new shares). When it is
 neither, the holding gets no overlay rather than a wrong one.
 
+A price the reader typed (a watch level, a stop, the price when a name was added) carries no such
+evidence, so it goes by date: divided by every split that took effect after it was set, never written
+back. With no date and a split in the past year it is left unchecked: no alert, no trigger.
+
 The same rules run in the web app: src/lib/holding-splits.ts.
 """
 from __future__ import annotations
@@ -16,9 +20,10 @@ import logging
 import math
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
-from workers.stock_scanner.models import PortfolioPosition
+from workers.stock_scanner.models import PortfolioPosition, WatchlistItem
 
 LOGGER = logging.getLogger(__name__)
 
@@ -81,8 +86,94 @@ def split_state(
     return ("after" if _near(ratio, 1.0, factor) else "unknown"), factor
 
 
+def set_day(set_at: str | None) -> str | None:
+    """The New York date of a stored stamp or date: a split takes effect on a New York day."""
+    text = str(set_at or "").strip()
+    try:
+        if len(text) == 10:
+            return date.fromisoformat(text).isoformat()
+        stamp = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return (stamp.astimezone(ZoneInfo("America/New_York")) if stamp.tzinfo else stamp).date().isoformat()
+
+
+def level_factor(splits: list[tuple[str, float]], set_at: str | None, today: date) -> float | None:
+    """What to divide a typed price by; None when there is no date and a split in the past year."""
+    day = set_day(set_at)
+    if day is None:
+        year_ago = (today - timedelta(days=365)).isoformat()
+        return None if any(year_ago <= when <= today.isoformat() and ratio != 1 for when, ratio in splits) else 1.0
+    return math.prod(ratio for when, ratio in splits if day < when <= today.isoformat())
+
+
+def unchecked_line(symbol: str) -> str:
+    return f"Your {symbol} level was set before a share split and needs setting again."
+
+
+def split_note(level: float, factor: float) -> str:
+    """" ($1,000.00 before the share split)" beside an adjusted level, or nothing."""
+    return "" if factor == 1 else f" (${level * factor:,.2f} before the share split)"
+
+
+def _divided(price: float | None, factor: float | None) -> float | None:
+    return price / factor if price and factor else (None if factor is None else price)
+
+
+def adjust_watchlist_for_splits(items: list[WatchlistItem], history, today: date, symbols=None) -> list[WatchlistItem]:
+    """Watch levels and add-time prices in today's shares. `symbols` limits the history reads to names
+    that will be checked. A history that cannot be read leaves the record as it is."""
+    adjusted: list[WatchlistItem] = []
+    converted = unchecked = unread = 0
+    for item in items:
+        if not (item.target_price or item.reference_price) or (symbols is not None and item.symbol not in symbols):
+            adjusted.append(item)
+            continue
+        try:
+            with quiet_source():
+                splits = history.splits(item.symbol)
+        except Exception:  # noqa: BLE001 - counted below; the record is left as written
+            unread += 1
+            adjusted.append(item)
+            continue
+        # The set date of a level is migration 086's column; before it, the day the name was added.
+        level_by = level_factor(splits, item.target_price_set_at or item.created_at, today)
+        price_by = level_factor(splits, item.created_at, today)
+        lost = bool(item.target_price) and level_by is None
+        if lost:
+            unchecked += 1
+        elif item.target_price and level_by != 1:
+            converted += 1
+        adjusted.append(
+            replace(
+                item,
+                target_price=_divided(item.target_price, level_by),
+                reference_price=_divided(item.reference_price, price_by),
+                target_split_factor=(level_by or 1.0) if item.target_price else 1.0,
+                target_unchecked=lost,
+            )
+        )
+    if converted or unchecked or unread:
+        LOGGER.info("Share splits on watch levels: converted=%s unchecked=%s history_unread=%s", converted, unchecked, unread)
+    return adjusted
+
+
+def position_levels(position: PortfolioPosition, history, today: date) -> tuple[float | None, float | None, float] | None:
+    """(stop, take-profit, factor) in today's shares, or None when they cannot be placed. A price paid
+    with its date says which shares the record is written in; without both, the day the row was made."""
+    splits = history.splits(position.symbol)
+    if position.average_buy_price and position.average_buy_price > 0 and position.purchase_date:
+        state, ratio = split_state(position, splits, history.close_on, today, None)
+        factor = None if state == "unknown" else (ratio if state == "before" else 1.0)
+    else:
+        factor = level_factor(splits, position.created_at, today)
+    if factor is None:
+        return None
+    return _divided(position.stop_loss_price, factor), _divided(position.take_profit_price, factor), factor
+
+
 @contextmanager
-def _silent():
+def quiet_source():
     """The source names the symbol in its own errors, a held name can be private, and these logs are public."""
     muted = logging.root.manager.disable
     logging.disable(logging.CRITICAL)
@@ -106,8 +197,24 @@ def adjust_positions_for_splits(
         if position.symbol not in current_prices:
             adjusted.append(position)
             continue
+        uncosted = not (position.average_buy_price and position.average_buy_price > 0)
+        if uncosted and (position.stop_loss_price or position.take_profit_price):
+            try:
+                with quiet_source():
+                    levels = position_levels(position, history, today)
+            except Exception:  # noqa: BLE001 - counted below
+                unread += 1
+                adjusted.append(position)
+                continue
+            if levels is None:
+                withheld += 1
+                adjusted.append(replace(position, stop_loss_price=None, take_profit_price=None))
+            else:
+                converted += levels[2] != 1
+                adjusted.append(replace(position, stop_loss_price=levels[0], take_profit_price=levels[1]))
+            continue
         try:
-            with _silent():
+            with quiet_source():
                 state, factor = split_state(position, history.splits(position.symbol), history.close_on, today, current_prices[position.symbol])
         except Exception:  # noqa: BLE001 - counted below; no history is not a reason to drop a holding
             unread += 1

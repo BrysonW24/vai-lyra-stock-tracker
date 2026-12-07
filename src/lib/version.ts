@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.192.9',
+    date: '2026-12-07',
+    title: 'Price levels you set before a share split',
+    highlights: [
+      'After a share split, Lyra\'s messages divide a watch level, a stop, a take-profit level and the price when you added a name by the split, and show what you typed beside the new figure.',
+      'Where Lyra cannot tell whether a level was set before the split, it sends no alert for it and says the level needs setting again.',
+    ],
+  },
+  {
     version: '0.174.4',
     date: '2026-12-07',
     title: 'Two small readability fixes on a phone',

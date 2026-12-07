@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.192.9] - 2026-12-07
+
+Price levels you set before a share split.
+
+### Changed
+
+- After a share split, Lyra's messages divide a watch level, a stop, a take-profit level and the price when you added a name by the split, and show what you typed beside the new figure.
+- Where Lyra cannot tell whether a level was set before the split, it sends no alert for it and says the level needs setting again.
+
 ## [0.174.4] - 2026-12-07
 
 Two small readability fixes on a phone.
@@ -3818,7 +3827,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.174.4...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.9...HEAD
+[0.192.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.174.4...v0.192.9
 [0.174.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.174.3...v0.174.4
 [0.174.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.174.2...v0.174.3
 [0.174.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.174.1...v0.174.2

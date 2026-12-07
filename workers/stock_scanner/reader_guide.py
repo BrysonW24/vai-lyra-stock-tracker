@@ -47,6 +47,7 @@ from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.notification_dispatch import dispatch_notification
 from workers.stock_scanner.send_queue import open_queue
+from workers.stock_scanner.splits import YahooSplits, split_note, unchecked_line
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 from workers.stock_scanner.trading_facts import load_facts, next_fact
 
@@ -214,13 +215,13 @@ def dedupe_key(slot: str, user_id: str, opens: datetime) -> str:
 # The reader's book.
 
 
-def load_book(client: Any, user_id: str) -> tuple[list[mg.Holding], list[mg.WatchItem], int]:
+def load_book(client: Any, user_id: str, history: Any = None, today: date | None = None) -> tuple[list[mg.Holding], list[mg.WatchItem], int]:
     """US holdings (with the reader's levels), US watchlist, and how many holdings were left out for
     being priced in another currency - a $ figure under "USD" would be wrong for those."""
     rows = client.table("portfolio_positions").select("symbol,currency").eq("user_id", user_id).eq("is_active", True).limit(200).execute().data or []
     foreign = {str(r.get("symbol") or "").upper() for r in rows if str(r.get("currency") or "USD").upper() != "USD" or _NON_US.search(str(r.get("symbol") or "").upper())}
-    holdings = [h for h in mg.load_holdings(client, user_id) if h.symbol not in foreign]
-    watchlist = [w for w in mg.load_watchlist(client, user_id) if not _NON_US.search(w.symbol)]
+    holdings = [h for h in mg.load_holdings(client, user_id, history, today) if h.symbol not in foreign]
+    watchlist = [w for w in mg.load_watchlist(client, user_id, history, today) if not _NON_US.search(w.symbol)]
     return holdings, watchlist, len(foreign)
 
 
@@ -290,7 +291,7 @@ def _levels_line(holdings: list[mg.Holding], watchlist: list[mg.WatchItem], quot
         levels += [(h.symbol, h.stop, True)] if h.stop else []
         levels += [(h.symbol, h.target, False)] if h.target else []
     levels += [(w.symbol, w.target, True) for w in watchlist if w.target]
-    if not levels:
+    if not levels or any(item.unchecked for item in [*holdings, *watchlist]):
         return None
     for symbol, level, from_above in levels:
         quote = quotes.get(symbol)
@@ -372,7 +373,8 @@ def _opening(session: date, zone: ZoneInfo) -> str:
 
 
 def compose_update(slot: str, now: datetime, zone: ZoneInfo, names: list[str], quotes: dict[str, mg.Quote],
-                   levels: dict[str, float], calendar: list[mg.CalendarEvent], dated: int) -> Message:
+                   levels: dict[str, float], calendar: list[mg.CalendarEvent], dated: int,
+                   watched: dict[str, mg.WatchItem] | None = None) -> Message:
     """The short update: closing prices in the morning, what is scheduled in the evening. `levels` are
     the buy levels the reader set on names they watch."""
     today = now.astimezone(zone).date()
@@ -385,8 +387,11 @@ def compose_update(slot: str, now: datetime, zone: ZoneInfo, names: list[str], q
                 continue
             line = f"- {symbol} {mg.money(q.price)}, {fmt_pct(q.change_pct)} on {mg.short_day(q.session)}"
             level = levels.get(symbol)
-            if level and q.price <= level:
-                line += f" - at or below the {mg.money(level)} level you set"
+            item = (watched or {}).get(symbol)
+            if item and item.unchecked:
+                line += f" - {unchecked_line(symbol)}"
+            elif level and q.price <= level:
+                line += f" - at or below the {mg.money(level)} level you set{split_note(level, item.target_split if item else 1)}"
             found.append(line)
         lines = ["Latest US closing prices for your names", *found] if found else ["Lyra could not read closing prices for your names this time."]
         unlisted = len(names) - len(found)
@@ -418,8 +423,9 @@ def compose_update(slot: str, now: datetime, zone: ZoneInfo, names: list[str], q
 class _Market:
     """What every reader's message shares, fetched once and only when a message needs it."""
 
-    def __init__(self, client: Any, settings: Settings, now: datetime, quote_fn: Callable, earnings_fn: Callable) -> None:
+    def __init__(self, client: Any, settings: Settings, now: datetime, quote_fn: Callable, earnings_fn: Callable, history: Any = None) -> None:
         self.client, self.settings, self.now = client, settings, now
+        self.history = history or YahooSplits()
         self._quote_fn, self._earnings_fn = quote_fn, earnings_fn
         self._quotes: dict[str, mg.Quote | None] = {}
         self._earnings: dict[tuple[str, date], date | None] = {}
@@ -452,7 +458,7 @@ class _Market:
 def build_message(market: _Market, repo: SupabaseRepository, reader: Reader, slot: str, opens: datetime, force: bool, updates: bool) -> Message | None:
     now = market.now
     today = now.astimezone(reader.zone).date()
-    holdings, watchlist, other_currency = load_book(market.client, reader.user_id)
+    holdings, watchlist, other_currency = load_book(market.client, reader.user_id, market.history, now.date())
     if not holdings and not (updates and watchlist):
         return None
     levels = {w.symbol: w.target for w in watchlist if w.target}
@@ -473,7 +479,7 @@ def build_message(market: _Market, repo: SupabaseRepository, reader: Reader, slo
 
     def short() -> Message:
         listed = names[:UPDATE_NAMES]
-        return compose_update(MORNING, now, reader.zone, listed, market.quotes(listed), levels, [], 0)
+        return compose_update(MORNING, now, reader.zone, listed, market.quotes(listed), levels, [], 0, {w.symbol: w for w in watchlist})
 
     if not holdings:
         return short()
@@ -489,7 +495,7 @@ def build_message(market: _Market, repo: SupabaseRepository, reader: Reader, slo
             return None
     total = len(holdings)
     holdings = holdings[:MAX_NAMES]
-    watched = [w for w in watchlist if w.target][:MAX_NAMES]
+    watched = [w for w in watchlist if w.target or w.unchecked][:MAX_NAMES]
     inputs = mg.GuideInputs(
         today=today,
         first_name=mg.load_first_name(market.client, reader.user_id),
@@ -508,7 +514,7 @@ def build_message(market: _Market, repo: SupabaseRepository, reader: Reader, slo
     return compose_morning(inputs, other_currency)
 
 
-def run(now: datetime | None = None, *, quote_fn: Callable = mg.fetch_quote, earnings_fn: Callable = mg.fetch_earnings) -> int:
+def run(now: datetime | None = None, *, quote_fn: Callable = mg.fetch_quote, earnings_fn: Callable = mg.fetch_earnings, split_history: Any = None) -> int:
     now = now or datetime.now(timezone.utc)
     rehearsal = _truthy("LYRA_REHEARSAL")
     updates = _truthy("ENABLE_SCHEDULED_UPDATES")
@@ -561,7 +567,7 @@ def run(now: datetime | None = None, *, quote_fn: Callable = mg.fetch_quote, ear
                         counts["already"] += 1
                         continue
                 if market is None:
-                    market = _Market(client, settings, now, quote_fn, earnings_fn)
+                    market = _Market(client, settings, now, quote_fn, earnings_fn, split_history)
                 message = build_message(market, repo, reader, slot, opens, force=rehearsal, updates=updates)
                 if message is None:
                     if entry:

@@ -49,14 +49,19 @@
     "is_active",
     "stop_loss_price",
     "take_profit_price",
-    "currency"
+    "currency",
+    "quantity",
+    "average_buy_price",
+    "purchase_date",
+    "created_at"
   ],
   "watchlist_items": [
     "user_id",
     "symbol",
     "is_active",
     "target_price",
-    "reference_price"
+    "reference_price",
+    "created_at"
   ],
   "profiles": [
     "id",
