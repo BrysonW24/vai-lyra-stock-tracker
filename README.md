@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.172.7  2026-12-07  Setup welcome says what is scanned
 0.172.6  2026-12-07  Setup names the sectors it scans
 0.172.5  2026-12-07  The Live Bot summary labels show in full on a phone
 0.172.4  2026-12-07  Warnings on the Live Bot page are easier to read
@@ -796,7 +797,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(360 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(361 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

@@ -12,7 +12,7 @@ interface WelcomeHeroProps {
 // These four boxes are feature highlights, not a choice - everyone goes through full
 // setup. Each just gets an ambient pulsing glow so they read as live, not selectable.
 const FEATURES: { title: string; description: string; icon: LucideIcon }[] = [
-  { title: 'Scan the market', description: 'Start with the scanned US tech names and explore signals now.', icon: Radar },
+  { title: 'Scan the market', description: 'Start with the US names scanned hourly and explore signals now.', icon: Radar },
   { title: 'Build a watchlist', description: 'Track names you care about and get setup alerts.', icon: Star },
   { title: 'Add your portfolio', description: 'Bring in your holdings, P/L and risk.', icon: BriefcaseBusiness },
   { title: 'Full setup', description: 'Watchlist, portfolio, goals and alerts in one go.', icon: Sparkles },
@@ -22,6 +22,9 @@ export function WelcomeHero({ onChoosePath }: WelcomeHeroProps) {
   const soloMode = !isSupabaseConfigured();
   const features = FEATURES.map((feature) => {
     if (!soloMode) return feature;
+    if (feature.title === 'Scan the market') {
+      return { ...feature, description: 'Start with a few US tech names from daily prices and explore signals now.' };
+    }
     if (feature.title === 'Build a watchlist') {
       return {
         ...feature,
@@ -42,7 +45,7 @@ export function WelcomeHero({ onChoosePath }: WelcomeHeroProps) {
       <p className="text-[13px] leading-snug text-ink-2">
         {soloMode
           ? 'Track major US tech companies, your holdings and watchlist - with momentum changes visible whenever you open the console.'
-          : 'Track major US tech companies, your holdings and watchlists - with momentum signals and account-backed alerts in one console.'}
+          : 'Track US names scanned hourly, your holdings and watchlists - with momentum signals and account-backed alerts in one console.'}
       </p>
 
       <div className="grid grid-cols-2 gap-2.5">
