@@ -39,6 +39,14 @@ describe('the sector tiles', () => {
     expect(tile.style.color).toBe('');
   });
 
+  it('draw their figures stronger in the dark theme, and as before in the light', async () => {
+    show({ count: 3, categories: { semiconductor: 3 } });
+    await waitFor(() => expect(screen.getByTitle('Semiconductors · 3 names')).toBeTruthy());
+    const figure = screen.getByTitle('Semiconductors · 3 names').lastElementChild as HTMLElement;
+    expect(figure.className.split(' ')).toContain('opacity-80');
+    expect(figure.className.split(' ')).toContain('[[data-theme=light]_&]:opacity-70');
+  });
+
   it('carry no figure when the count cannot be read', async () => {
     const { container } = show({ count: null, categories: null });
     await waitFor(() => expect(screen.getByText(/How many cannot be read right now/)).toBeTruthy());
