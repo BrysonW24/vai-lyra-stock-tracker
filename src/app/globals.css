@@ -216,6 +216,39 @@ textarea {
   .glass-thumb { background: #3c2a10; }
 }
 
+/* Dark-console colours written as literals in components. In dark they are left exactly as written;
+ * in light each takes the matching token, so figures stay readable and chips are not black. */
+:root[data-theme='light'] .text-\[\#c8d3de\],
+:root[data-theme='light'] .text-\[\#dbe5ee\],
+:root[data-theme='light'] .text-\[\#eef3f8\] { color: rgb(var(--lyra-ink-title-rgb) / 1); }
+:root[data-theme='light'] .text-\[\#9AA6B6\],
+:root[data-theme='light'] .text-\[\#a8b5c2\] { color: rgb(var(--lyra-ink-2-rgb) / 1); }
+:root[data-theme='light'] .text-\[\#6f7d8a\],
+:root[data-theme='light'] .text-\[\#8190a0\] { color: rgb(var(--lyra-ink-3-rgb) / 1); }
+:root[data-theme='light'] .text-\[\#43d18b\],
+:root[data-theme='light'] .text-\[\#5fd08a\] { color: rgb(var(--lyra-positive-rgb) / 1); }
+:root[data-theme='light'] .text-\[\#ff6b6b\] { color: rgb(var(--lyra-negative-rgb) / 1); }
+:root[data-theme='light'] .text-\[\#f0758a\] { color: rgb(var(--lyra-negative-soft-rgb) / 1); }
+:root[data-theme='light'] .text-\[\#f3a33a\],
+:root[data-theme='light'] .text-\[\#f8c46b\] { color: rgb(var(--lyra-accent-rgb) / 1); }
+:root[data-theme='light'] .text-\[\#7fb0ff\],
+:root[data-theme='light'] .text-\[\#8aa2ff\] { color: rgb(var(--lyra-blue-info-rgb) / 1); }
+:root[data-theme='light'] .bg-\[\#0b1016\],
+:root[data-theme='light'] .bg-\[\#0d1117\],
+:root[data-theme='light'] .bg-\[\#0d141c\],
+:root[data-theme='light'] .bg-\[\#101720\],
+:root[data-theme='light'] .bg-\[\#121923\],
+:root[data-theme='light'] .bg-\[\#151c25\] { background-color: rgb(var(--lyra-panel-deep-rgb) / 1); }
+:root[data-theme='light'] .bg-\[\#2a1f0f\] { background-color: rgb(var(--lyra-accent-rgb) / 0.1); }
+:root[data-theme='light'] .bg-\[\#0d2115\],
+:root[data-theme='light'] .bg-\[\#0d251b\],
+:root[data-theme='light'] .bg-\[\#0f2417\] { background-color: rgb(var(--lyra-positive-rgb) / 0.1); }
+:root[data-theme='light'] .bg-\[\#260f12\],
+:root[data-theme='light'] .bg-\[\#2b1214\] { background-color: rgb(var(--lyra-negative-rgb) / 0.1); }
+:root[data-theme='light'] .bg-\[\#0d1530\],
+:root[data-theme='light'] .bg-\[\#0f1a2c\] { background-color: rgb(var(--lyra-blue-tint-rgb) / 1); }
+:root[data-theme='light'] .border-\[\#263241\] { border-color: rgb(var(--lyra-line-rgb) / 1); }
+
 /* ===================== LIGHT THEME surface overrides (data-theme="light") =====================
  * Tokens (lyra-tokens.css) re-theme every Tailwind utility and var() consumer automatically.
  * The glass primitives below hardcode translucent gradients, so they carry explicit light values:
@@ -539,5 +572,27 @@ textarea {
   input[type='radio'] {
     min-width: 24px;
     min-height: 24px;
+  }
+}
+
+/*
+ * Phone floors (lyra-ux/walk-mobile.mjs measures them; tests/e2e/phone.e2e.ts guards them).
+ * Appended at the end on purpose. Desktop is untouched.
+ */
+@media (max-width: 640px) {
+  /* Running copy reads at 14px. Labels and figures outside paragraphs keep the 12px floor. */
+  main :is(p, li):is(.text-sm, .text-xs, .text-\[9px\], .text-\[10px\], .text-\[11px\], .text-\[12px\], .text-\[13px\]),
+  main :is(p, li) > :is(.text-xs, .text-\[10px\], .text-\[11px\]):only-child,
+  main li :is(p):is(.text-xs, .text-\[10px\], .text-\[11px\]),
+  /* Pages that set the small size on a wrapper (privacy, terms, the AI card). */
+  main :is(.text-sm, .text-xs) :is(p, li):not([class*='text-']) {
+    font-size: 14px;
+  }
+  /* No control is drawn under 28px. Zero specificity, so a component can still say otherwise. */
+  :where(button:not([role='switch']), summary, [role='tab'], select, input:not([type='checkbox'], [type='radio'], [type='hidden'])) {
+    min-height: 28px;
+  }
+  :where(a[class*='flex'], a[class*='rounded'], a[class*='block']) {
+    min-height: 28px;
   }
 }
