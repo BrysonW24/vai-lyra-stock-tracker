@@ -23,7 +23,7 @@ query production, read Vercel's environment or start any workflow.
 | 5 | Scout | OFF | Runs inside Nightly Maintenance | As loop 2 |
 | 6 | Macro + calendar | CLOSED for the snapshot; OFF for the calendar and RBA | Snapshots come from the hourly scan. Calendar seeding is in the nightly. RBA alert last ran 27 October; next decision 8 December. Gov-awards cron warms a cache the awards page reads (code only) | Founder: RBA alert before 8 December |
 | 7 | Horizon-2 workers | OFF | In the nightly, and `FINNHUB_API_KEY` is not set. Lane A found only July's demo rows in these tables | Founder: key, then lane A's delete commands |
-| 8 | AI copilot | CLOSED on this branch stack | `chat_turns` seeds the next chat; `/ai-ops` reads 30 days of `ai_runs` (PR 16, not merged: on `main` it still reads one server's memory); the free pool now reports itself (below) | Merge PRs 11, 13, 16, 18 and this one |
+| 8 | AI copilot | CLOSED | `chat_turns` seeds the next chat; `/ai-ops` reads 30 days of `ai_runs` (merged in PR 16); the free pool now reports itself (below) | - |
 | 9 | Paper bot | CLOSED | Positions, trades and equity snapshots are read by the cockpit | `paper_orders` is written and never read; `order_intents` / `order_approvals` are unused (lane C) |
 | 10 | Data economics | OFF | Runs in the nightly. Database 402 of 500 MB (lane A) | Founder: lane A's prune commands |
 | 11 | Release | CLOSED | CI and deploy smoke run on push; `/whats-new` reads the same list | - |
@@ -37,7 +37,7 @@ query production, read Vercel's environment or start any workflow.
 | "Hourly digest" toggle | OPEN | `/api/onboarding` writes `hourly_digest_enabled`; nothing reads it. Lane C owns onboarding, lane F the sends: either remove the toggle or have the digest job honour it. I recommend removing it |
 | `news_items` with no reader | No longer true | `src/lib/intelligence-live.ts` reads it for `/wire`, `/intelligence`, ticker pages and the home page. Its writer is OFF (loop 7) |
 | Free-pool exhaustion tripwire | CLOSED here | `src/lib/ai/pool-tally.ts`: daily counts, shown on `/ai-ops`, one ops message on the first failure of a day. The message needs `OPS_TELEGRAM_BOT_TOKEN` and `OPS_TELEGRAM_CHAT_ID` on Vercel |
-| `/ai-ops` reading memory | CLOSED in PR 16 | Not on `main` until it merges |
+| `/ai-ops` reading memory | CLOSED | Merged in PR 16 |
 | Outcome labelling | OFF | Loop 2 |
 | `event_risks`, `valuation_metrics`, `stock_indicators` | OPEN | Written, never read. Lane A: show them or stop writing them. `stock_indicators` is also in the prune list |
 | `stock_signal_scores` | Read | `efficacy_job.py` reads it - but what it produces is not read (next row) |
@@ -52,5 +52,5 @@ schema with no code at all; they are listed in the `LOOPS.md` register as such.
 `scripts/check-loops.mjs` (`npm run check:loops`) holds the `LOOPS.md` register to the repository,
 both ways. Its self-test plants each defect and expects red; CI runs it with the other gate tests.
 
-**Pull requests that will need register rows when they meet it:** `free-briefing.yml` (PR 14),
-`e2e-smoke.yml` (PR 19), and migration 062's tables (lane F).
+**Pull requests that will need register rows when they meet it:** `free-briefing.yml` (PR 14) and
+migration 062's tables (lane F).

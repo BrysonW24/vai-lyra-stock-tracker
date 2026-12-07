@@ -5,6 +5,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { DetailDrawer } from '@/components/DetailDrawer';
 import { SourceFavicon } from '@/components/SourceFavicon';
 import { ipoCategoryLabel, ipoStatusClass, type IpoCompany } from '@/lib/ipos';
+import type { IpoSource } from '@/lib/ipos-live';
 import { formatCurrency, formatPercent, formatSignedPercent, formatNumber, toneClass } from '@/lib/format';
 
 interface IpoDrawerProps {
@@ -12,7 +13,7 @@ interface IpoDrawerProps {
   /** Provenance of the explorer's dataset - sample rows carry editorial/invented terms
    *  and the drawer must say so, not just the 9px toolbar footnote it covers
    *  (2026-08-14 audit; same defect class as the calendar drawer fix). */
-  source?: 'live' | 'sample';
+  source?: IpoSource;
   onClose: () => void;
 }
 

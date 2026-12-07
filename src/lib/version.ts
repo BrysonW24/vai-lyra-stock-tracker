@@ -23,13 +23,29 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.149.3',
+    version: '0.149.4',
     date: '2026-12-07',
     title: 'The free AI pool says when it runs out',
     highlights: [
       'Lyra now keeps a daily count of free AI answers and of requests no free provider could answer, shown on the operator page.',
       'The first failure of a day can be sent to the operator, so a silent run of figures-only answers is noticed.',
       'Every database table and scheduled job is now mapped to the loop that reads it, with a check that keeps the map true.',
+    ],
+  },
+  {
+    version: '0.149.3',
+    date: '2026-12-07',
+    title: 'Money totals that add up, live prices for every name you hold without an account, and no demo listings',
+    highlights: [
+      'Fixed: a holding with no price had its cost counted but not its value, so a portfolio that was up could read as a large loss. It is now left out of both, and named beside the total.',
+      'Australian and US dollars are never added together. A single total covers one currency and says what is not in it.',
+      'Without an account, any US or ASX name you hold or watch now shows a live price marked "price only", and your watch rules appear in the Watchlist triggers table.',
+      'Setup no longer claims an hourly scan of about 100 names when you have no account.',
+      'The IPO list drops sample companies that had been showing as real listings, and says when the calendar has not synced.',
+      'A government contract is tagged to a company only when the recipient is that company.',
+      'Searching a company name opens that company, and the paper bot explains in words why it could not run.',
+      'Pages with nothing synced (IPOs, Calendar, Fundamentals) say so, instead of showing example companies.',
+      'Companies that have stopped trading under their old symbol are gone from the lists, and Pure Storage shows as P (Everpure).',
     ],
   },
   {
@@ -58,6 +74,20 @@ export const RELEASES: Release[] = [
       'Every AI answer in the app now goes through the same path: a versioned prompt, a check against the figures Lyra computed, and one usage record. An answer that fails its check never reaches the screen.',
       'Smart money only lists a company that its news headlines actually name, and one reading now serves everyone for an hour instead of a new model call on every visit.',
       'AI requests made on an OpenAI key now ask OpenAI not to store them, and a Google key is no longer sent in the web address.',
+    ],
+  },
+  {
+    version: '0.148.1',
+    date: '2026-12-07',
+    title: 'A backend you can rely on: a scan that sees nothing says so, your alerts only ever go to you, and the rate-decision dates run into 2028',
+    highlights: [
+      'Your alerts only ever go to you. If Lyra cannot work out where to send one, or sending fails, it now sends nothing rather than falling back to the operator\'s chat.',
+      'The public record of each scan no longer lists the tickers anyone holds or watches.',
+      'A scan that scores less than half the market is reported as failed instead of success, and one bad ticker or account no longer stops everyone else.',
+      'US Federal Reserve decision dates for 2027 and early 2028 and Reserve Bank of Australia dates for 2028 are on the calendar, with an alarm while there are still 60 days to add more.',
+      'News, earnings and listing data: a refused request is now reported as a failure rather than read as a quiet day, and the faults that would have stopped those figures being stored are fixed.',
+      'A symbol that has stopped trading or now belongs to something else is no longer scored. Five were retired, and Pure Storage is now tracked as P (Everpure).',
+      'Under the hood: the nightly maintenance run explains why it failed in plain words, and the database setup now creates every table the app uses.',
     ],
   },
   {

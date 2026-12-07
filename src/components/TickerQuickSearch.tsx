@@ -24,6 +24,13 @@ export function TickerQuickSearch() {
   const suggestions = useMemo(() => searchUniverse(query, 6), [query]);
   const showSuggestions = focused && query.length > 0 && suggestions.length > 0;
 
+  /** Return on "PALO" means Palo Alto Networks, not a ticker called PALO. */
+  function typedPick(text: string): string {
+    const [first] = suggestions;
+    const named = first && text.length >= 3 && first.name.toUpperCase().startsWith(text.toUpperCase());
+    return named ? first.symbol : text;
+  }
+
   function go(symbol: string) {
     const clean = symbol
       .trim()
@@ -66,7 +73,7 @@ export function TickerQuickSearch() {
             } else if (e.key === 'Enter') {
               e.preventDefault();
               if (showSuggestions && activeIdx >= 0) go(suggestions[activeIdx].symbol);
-              else if (query.length > 0) go(query);
+              else if (query.length > 0) go(typedPick(query));
             } else if (e.key === 'Escape') {
               setFocused(false);
               inputRef.current?.blur();

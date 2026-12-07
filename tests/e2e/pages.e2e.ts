@@ -1,0 +1,62 @@
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
+import { asReturningVisitor, expect, expectNoCrash, test } from './support';
+
+/** Real values for the dynamic segments. A new dynamic route must be added here or the suite fails. */
+const DYNAMIC: Record<string, string> = {
+  '/ipos/[symbol]': '/ipos/SPCX',
+  '/themes/[slug]': '/themes/fusion-energy',
+  '/tickers/[symbol]': '/tickers/NVDA',
+};
+
+/**
+ * Bugs found on the 7 Dec 2026 feature walk that are still open. Each entry is narrow on purpose:
+ * delete it when the owning lane fixes the bug. See lyra-testing/2026-12-07-feature-walk.md.
+ */
+const KNOWN_ERRORS: Record<string, RegExp> = {
+  '/awards': /React error #418|Hydration|did not match/i,
+  '/emerging-winners': /React error #418|Hydration|did not match/i,
+};
+const KNOWN_SIDEWAYS_SCROLL = new Set(['/small-caps']);
+
+/** Read the page list from the app itself, so a new page is covered the day it lands. */
+function appRoutes(dir = path.join(process.cwd(), 'src', 'app'), prefix = ''): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.isDirectory()) {
+      if (entry.name === 'api') return [];
+      const segment = entry.name.startsWith('(') ? '' : `/${entry.name}`;
+      return appRoutes(path.join(dir, entry.name), prefix + segment);
+    }
+    return entry.name === 'page.tsx' ? [prefix || '/'] : [];
+  });
+}
+
+const routes = appRoutes().sort();
+
+test('every dynamic route has a sample value', () => {
+  expect(routes.filter((route) => route.includes('[') && !DYNAMIC[route])).toEqual([]);
+});
+
+for (const route of routes) {
+  test(`loads cleanly: ${route}`, async ({ page, problems, isMobile }) => {
+    // /onboarding must be visited as a newcomer; everything else as someone already set up.
+    if (!route.startsWith('/onboarding')) await asReturningVisitor(page);
+
+    const response = await page.goto(DYNAMIC[route] ?? route);
+    expect(response?.status()).toBeLessThan(400);
+    await expect(page.locator('body')).not.toBeEmpty();
+    // Let client components mount, fetch and hydrate before judging the console.
+    await page.waitForTimeout(1500);
+    await expectNoCrash(page);
+
+    const known = KNOWN_ERRORS[route];
+    expect(problems.filter((problem) => !known?.test(problem))).toEqual([]);
+
+    if (isMobile && !KNOWN_SIDEWAYS_SCROLL.has(route)) {
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow, 'page scrolls sideways on a phone').toBeLessThanOrEqual(1);
+    }
+  });
+}

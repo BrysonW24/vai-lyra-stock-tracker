@@ -16,6 +16,7 @@ from typing import Any
 
 from workers.events_worker.event_risk_engine import event_risk_for_ticker
 from workers.events_worker.events_provider import create_events_provider
+from workers.finnhub_http import skip_without_key
 from workers.stock_scanner.config import Settings
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
@@ -51,13 +52,16 @@ def run_events_worker(settings: Settings, repo: SupabaseRepository) -> dict[str,
         # Create provider (Finnhub or Demo)
         provider = create_events_provider()
 
-        # Fetch calendar events (30-day window)
+        # Fetch calendar events (30-day window). The two calendars fail independently: whatever
+        # arrived is still stored, and the run is marked failed at the end.
+        fetch_errors: list[str] = []
         try:
             events = provider.fetch_events(days=30)
             summary["events_fetched"] = len(events)
             logger.info(f"Fetched {len(events)} calendar events")
         except Exception as e:
             logger.error(f"Failed to fetch calendar events: {e}")
+            fetch_errors.append(f"earnings calendar: {e}")
             events = []
 
         # Fetch IPO calendar
@@ -67,6 +71,7 @@ def run_events_worker(settings: Settings, repo: SupabaseRepository) -> dict[str,
             logger.info(f"Fetched {len(ipos)} IPO records")
         except Exception as e:
             logger.error(f"Failed to fetch IPO calendar: {e}")
+            fetch_errors.append(f"IPO calendar: {e}")
             ipos = []
 
         # Persist to Supabase ONLY when the source is live. The demo provider (used when
@@ -81,10 +86,16 @@ def run_events_worker(settings: Settings, repo: SupabaseRepository) -> dict[str,
             _persist_events_to_supabase(repo, events)
             _persist_ipos_to_supabase(repo, ipos)
             # Event risk is derived from the events; only meaningful (and only persisted) for real ones.
-            risk_count = _compute_and_persist_event_risks(repo, tickers, events)
-            summary["event_risks_computed"] = risk_count
+            # With no earnings calendar every ticker would be written as "no event risk".
+            if events:
+                summary["event_risks_computed"] = _compute_and_persist_event_risks(repo, tickers, events)
         elif repo.enabled:
             logger.info("demo events provider (no FINNHUB_API_KEY) - fetched for shape, NOT persisted to live tables")
+
+        if fetch_errors:
+            summary["status"] = "failed"
+            summary["error"] = "; ".join(fetch_errors)
+            return summary
 
         summary["status"] = "success"
         logger.info(f"Events worker completed: {summary}")
@@ -291,6 +302,8 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     settings = load_settings()
     repo = SupabaseRepository(settings)
+    if skip_without_key("Events", repo):
+        return
     summary = run_events_worker(settings, repo)
     # Fail on anything that is not an explicit good outcome. Checking == "failed" left a
     # hole: an unexpected status (like the fatal handler's "error" in the fundamentals

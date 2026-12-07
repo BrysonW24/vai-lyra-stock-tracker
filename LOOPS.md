@@ -62,13 +62,22 @@ lifecycle vs previous signal (delta, states)     supabase_repo.get_previous_sign
   |
   v
 alert engine: setups, portfolio risk,            alert_engine.py
-watchlist + price-move thresholds
-  |
+watchlist + price-move thresholds   (one ticker or account failing is counted, not fatal;
+  |                                  alert routing fails CLOSED: an account-owned alert never
+  |                                  falls back to the operator's chat)
   v
 cooldown dedupe (6h/12h/30d by type)             recently_alerted() on stock_alerts
   |
   v
 HTTP POST -> /api/notifications/dispatch  ------------->  [loop 4 takes over]
+  |
+  v
+zero-output gate: under half the universe scored, or any account/alert error -> run row
+"failed", exit 1, the workflow pages
+
+before scoring, each ticker (ticker_health.py): no data, no bar for over 5 weekdays, or a
+listing name that is no longer ours -> not scored, nothing stored, listed in the run row's
+`symbols_not_scored` and a workflow warning. Open half-loop: nothing retires it automatically
 ```
 
 What closes it: the next hour's run reads `get_previous_signal` from this hour's write - score
@@ -553,6 +562,8 @@ seasonal weekday crons:  RBA decision alert (rba-decision-alert.yml; gated on Sy
                               alert DEGRADES to "decision out, read it here" - never invents
 
 nightly (in digest_job): market_calendar_events seeded + maintained   macro_calendar.py
+                           (FOMC + RBA dates are hand-kept from the published calendars; a test
+                            goes red when either has under 60 days of dates left)
                            -> calendar board; loop 3 sends the earnings/IPO T-1 notices
                               and the CGT radar built on these + portfolio dates
 
@@ -568,15 +579,17 @@ longest-memory read in the system, and the reason `market_context_snapshots` kee
 ```text
 nightly 22:05, before the digest so tonight's digest sees today's world:
   events_worker        -> company_events, ipos, event_risks     (earnings/IPO radar T-1)
-  fundamentals_worker  -> fundamental_snapshots, valuation_metrics
+  fundamentals_worker  -> NOTHING: the live Finnhub mapping is not built, and it says so
   intelligence_worker  -> news_items + hype_scores              (needs migration 049 applied)
 each: || echo >> worker-failures  ->  "Report worker failures" step fails the run at the END
                                       (best-effort must never mean invisible)
 ```
 
 What closes it: calendar + radar + detail surfaces read these tables next morning; failures
-page via Telegram/Slack. `FINNHUB_API_KEY` unset = these run against empty providers (free key,
-pure upside to set).
+page via Telegram/Slack. `FINNHUB_API_KEY` unset = the three skip with a notice and the step
+passes (free key, so setting it is upside). With a key, a refused call is an error, never an
+empty result. No live run with a key has happened yet: check the first one by hand.
+Open half-loop: `fundamental_snapshots` / `valuation_metrics` have no live writer.
 
 ## 8. The AI copilot loop - grounded, budgeted, remembered
 
@@ -810,6 +823,7 @@ means no code reads it back.
 | `vercel:/api/ingestion/gov-awards` | 6 |  |
 | `ci.yml` | 11 |  |
 | `deploy-smoke.yml` | 11 |  |
+| `e2e-smoke.yml` | 11 | browser smoke tests of the built app |
 | `sync-solo-branch.yml` | 11 |  |
 | `model-eval-cadence.yml` | 13 | monthly; results are run artifacts |
 | `ops-alert-test.yml` | none | hand-started test of the failure pager |
