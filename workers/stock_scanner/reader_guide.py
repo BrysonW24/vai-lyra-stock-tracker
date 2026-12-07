@@ -64,10 +64,11 @@ DEFAULT_MORNING = clock_time(8, 30)
 EVENING_AT = clock_time(18, 0)
 SEND_WINDOW = timedelta(minutes=180)  # LATE_LIMIT_MINUTES in src/lib/preferences/schedule.ts
 EVERY_DAY = frozenset(range(7))  # Sunday is 0, as on the schedule screen
+WEEKDAYS = frozenset(range(1, 6))  # the Sydney evenings that come before a US session
 _NO_TABLE = {"PGRST205", "42P01"}  # migration 062 not applied
 MAX_NAMES = 30  # keeps a message inside one Telegram bubble
 UPDATE_NAMES = 8  # a short update stays short
-PILOT_LINE = "Lyra is in pilot and covers about 100 US tech names."
+PILOT_LINE = "Lyra is in pilot and covers only the US tech names it scans."
 _NON_US = re.compile(r"\.(AX|NZ|L|TO|HK|T|PA|DE|AS)$")
 # What the live earnings calendar writes (workers/events_worker). Anything else in company_events is a
 # sample row and is never shown to a reader.
@@ -233,6 +234,25 @@ def guide_replaces_digest(client: Any, user_id: str) -> bool:
         return False
     holdings, watchlist, _ = load_book(client, user_id)
     return bool(holdings or (updates and watchlist))
+
+
+def evening_calendar_names(repo: SupabaseRepository, user_id: str, now: datetime) -> set[str]:
+    """The names whose earnings dates this reader gets in the evening calendar, so the event radar can
+    leave those to it. Empty when the calendar does not reach them: guides off, daily summaries or the
+    evening slot turned off, or a weekday left out. Names the calendar does not list (another currency
+    or market, or past MAX_NAMES) are not in the set either."""
+    client = getattr(repo, "client", None)
+    if not guide_replaces_digest(client, user_id):
+        return set()
+    reader = reader_from_prefs(user_id, repo.load_user_alert_preferences(user_id), now, load_schedule(client, user_id))
+    if reader is None or reader.evening_at is None or not WEEKDAYS <= reader.days:
+        return set()
+    holdings, watchlist, _ = load_book(client, user_id)
+    return set(_calendar_names(holdings, watchlist))
+
+
+def _calendar_names(holdings: list[mg.Holding], watchlist: list[mg.WatchItem]) -> list[str]:
+    return sorted({h.symbol for h in holdings} | {w.symbol for w in watchlist})[:MAX_NAMES]
 
 
 def facts_had(client: Any, user_id: str) -> list[str]:
@@ -436,7 +456,7 @@ def build_message(market: _Market, repo: SupabaseRepository, reader: Reader, slo
     if not holdings and not (updates and watchlist):
         return None
     levels = {w.symbol: w.target for w in watchlist if w.target}
-    names = sorted({h.symbol for h in holdings} | {w.symbol for w in watchlist})[:MAX_NAMES]
+    names = _calendar_names(holdings, watchlist)
     if slot == EVENING:
         session = mg._next_us_session(now)
         try:

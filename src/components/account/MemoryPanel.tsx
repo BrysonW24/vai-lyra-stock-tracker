@@ -1,0 +1,116 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { memoryLine, readMemory, writeMemory, type Memory } from '@/lib/knows/memory';
+
+const button = 'inline-flex min-h-11 items-center justify-center rounded-cell border px-3 text-sm font-semibold disabled:opacity-40';
+
+/** Facts the reader told Lyra, each of which can be forgotten. */
+export function MemoryPanel({ signedIn }: { signedIn: boolean }) {
+  const [memory, setMemory] = useState<Memory | null>(null);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [asking, setAsking] = useState(false);
+
+  const load = useCallback(async () => setMemory(await readMemory()), []);
+
+  useEffect(() => {
+    if (signedIn) void load();
+  }, [signedIn, load]);
+
+  const write = async (change: Parameters<typeof writeMemory>[0]) => {
+    setBusy(true);
+    const ok = await writeMemory(change);
+    setFailed(!ok);
+    if (ok && 'fact' in change) setDraft('');
+    await load();
+    setAsking(false);
+    setBusy(false);
+  };
+
+  return (
+    <section className="terminal-panel space-y-2 rounded-panel p-3" aria-labelledby="knows-memory">
+      <h2 id="knows-memory" className="text-sm font-semibold text-ink-title">
+        Facts you told Lyra
+      </h2>
+
+      {!signedIn ? (
+        <p className="text-sm text-ink-2">Memory needs an account. Solo keeps no facts about you.</p>
+      ) : memory === null ? (
+        <p className="text-sm text-ink-2">Loading...</p>
+      ) : memory.status === 'off' ? (
+        <p className="text-sm text-ink-2">Memory is not on yet, so Lyra is not keeping facts about you.</p>
+      ) : memory.status === 'unavailable' ? (
+        <p className="text-sm text-negative">Data unavailable.</p>
+      ) : (
+        <>
+          {memory.facts.length === 0 ? (
+            <p className="text-sm text-ink-2">Lyra remembers nothing yet.</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {memory.facts.map((fact) => (
+                <li key={fact.id} className="flex items-center justify-between gap-2 py-1.5">
+                  <span className="min-w-0">
+                    <span className="block break-words text-sm text-ink-title">{fact.fact}</span>
+                    <span className="block text-[11px] text-ink-3">{memoryLine(fact)}</span>
+                  </span>
+                  <button type="button" disabled={busy} onClick={() => void write({ id: fact.id })} aria-label={`Forget: ${fact.fact}`} className={`${button} shrink-0 border-line text-negative`}>
+                    Forget
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <form
+            className="flex gap-1.5"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (draft.trim()) void write({ fact: draft.trim() });
+            }}
+          >
+            <label htmlFor="memory-new" className="sr-only">
+              A fact to remember
+            </label>
+            <input
+              id="memory-new"
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              placeholder="Something to remember"
+              maxLength={280}
+              className="min-h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-2.5 text-sm text-ink-title outline-none focus:border-accent"
+            />
+            <button type="submit" disabled={busy || !draft.trim()} className={`${button} border-positive/40 bg-positive-tint text-positive`}>
+              Add
+            </button>
+          </form>
+
+          {asking ? (
+            <div className="space-y-2 rounded-cell border border-line-strong p-2.5">
+              <p className="text-sm text-ink">This forgets every fact and your saved chat. It cannot be undone.</p>
+              <div className="flex gap-1.5">
+                <button type="button" disabled={busy} onClick={() => void write({ all: true })} className={`${button} border-negative text-negative`}>
+                  Yes, forget all
+                </button>
+                <button type="button" disabled={busy} onClick={() => setAsking(false)} className={`${button} border-line text-ink-2`}>
+                  Keep
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" onClick={() => setAsking(true)} className={`${button} border-line text-negative`}>
+              Forget everything
+            </button>
+          )}
+
+          {failed && (
+            <p role="status" className="text-sm text-negative">
+              That did not save. Try again.
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

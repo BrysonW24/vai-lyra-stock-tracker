@@ -49,3 +49,13 @@ for (const route of routes()) {
     expect.soft(found.short, 'controls drawn under 28px').toEqual([]);
   });
 }
+
+test('phone fit: the rating prompt sits above the bottom bar', async ({ page }) => {
+  await asReturningVisitor(page);
+  await page.goto('/?rate=now');
+  const prompt = page.getByTestId('rating-prompt');
+  await expect(prompt).toBeVisible();
+  const card = (await prompt.boundingBox())!;
+  const bar = (await page.getByRole('navigation', { name: 'Primary' }).locator('visible=true').boundingBox())!;
+  expect(card.y + card.height).toBeLessThanOrEqual(bar.y);
+});

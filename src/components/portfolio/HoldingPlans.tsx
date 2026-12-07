@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { formatCurrency } from '@/lib/format';
-import { isBlank, loadDevicePlans, normalisePlan, PLAN_REASON_MAX, saveDevicePlan, type HoldingPlan } from '@/lib/holding-plans';
+import { isBlank, loadDevicePlans, normalisePlan, PLAN_REASON_MAX, saveDevicePlan, type HoldingPlan, type PlanRead } from '@/lib/holding-plans';
 
 interface Held {
   symbol: string;
@@ -21,7 +21,7 @@ interface Draft {
 const field = 'w-full rounded-cell border border-line bg-chrome px-2 py-1.5 text-xs text-ink';
 
 /** "Why you own it, your level, your review date" for each holding - the person's own words. */
-export function HoldingPlans({ holdings, solo, todayIso }: { holdings: Held[]; solo: boolean; todayIso: string }) {
+export function HoldingPlans({ holdings, solo, todayIso, onRead }: { holdings: Held[]; solo: boolean; todayIso: string; onRead?: (read: PlanRead) => void }) {
   const [plans, setPlans] = useState<Map<string, Stored>>(new Map());
   const [owner, setOwner] = useState<string | null>(null);
   const [deviceOnly, setDeviceOnly] = useState(solo);
@@ -56,6 +56,10 @@ export function HoldingPlans({ holdings, solo, todayIso }: { holdings: Held[]; s
       live = false;
     };
   }, [solo]);
+
+  useEffect(() => {
+    onRead?.({ state, plans });
+  }, [state, plans, onRead]);
 
   async function save(next: Draft) {
     const plan = normalisePlan(next);

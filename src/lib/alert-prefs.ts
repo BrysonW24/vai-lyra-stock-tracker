@@ -104,9 +104,9 @@ function commitAlertPrefs(patch: Partial<AlertPrefs>, sync = true): { prefs: Ale
     const preferences: Record<string, unknown> = {};
     if (touchesMute) {
       preferences.muteAll = next.mode === 'muted';
-      // The router enforces quiet/muted server-side (alert_mode column) - Live/Custom
-      // change nothing there, but syncing the mode keeps the account's truth current.
-      preferences.alertMode = next.mode;
+      // Only a mode the reader picked is sent. Single-stock alerts start once the account holds a
+      // chosen mode, so a snooze must not write the device's default as if it had been picked.
+      if ('mode' in patch) preferences.alertMode = next.mode;
       preferences.mutedUntil = next.mutedUntil !== null ? new Date(next.mutedUntil).toISOString() : null;
     }
     if (touchesQuiet) {
