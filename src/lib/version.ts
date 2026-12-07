@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.176.15',
+    date: '2026-12-07',
+    title: 'The written reads state no fixed number of names',
+    highlights: [
+      'The daily and market reads now take the number of names scanned from the figures of the day, not from a figure written into their instructions.',
+    ],
+  },
+  {
     version: '0.165.21',
     date: '2026-12-07',
     title: 'Fundamentals no longer calls a slow read a failed one',
