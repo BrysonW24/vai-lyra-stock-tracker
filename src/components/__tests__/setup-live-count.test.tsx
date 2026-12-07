@@ -20,10 +20,10 @@ describe('setup states how many names are scanned', () => {
     expect(container.textContent).not.toContain('~100');
   });
 
-  it('keeps the fixed wording when there is no count', async () => {
+  it('states no figure, and says why, when there is no count', async () => {
     vi.stubGlobal('fetch', async () => Promise.reject(new Error('offline')));
     const { container } = show();
-    await Promise.resolve();
-    expect(container.textContent).toContain('continuously scans ~100 top US');
+    expect(await screen.findByText(/How many cannot be read right now/)).toBeTruthy();
+    expect(container.textContent).not.toMatch(/100/);
   });
 });

@@ -12,7 +12,7 @@ Setup states the live number of names.
 
 ### Changed
 
-- The market step in setup now shows how many names are scored right now, and says about 100 when that cannot be read.
+- The market step in setup now shows how many names are scored right now, and states no figure when that cannot be read.
 
 ## [0.164.9] - 2026-12-07
 

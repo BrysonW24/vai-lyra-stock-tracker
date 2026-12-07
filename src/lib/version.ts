@@ -27,7 +27,7 @@ export const RELEASES: Release[] = [
     date: '2026-12-07',
     title: 'Setup states the live number of names',
     highlights: [
-      'The market step in setup now shows how many names are scored right now, and says about 100 when that cannot be read.',
+      'The market step in setup now shows how many names are scored right now, and states no figure when that cannot be read.',
     ],
   },
   {
