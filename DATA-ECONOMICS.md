@@ -59,6 +59,7 @@ One row per external dependency. "Headroom" is how far current usage sits from t
 | **Finnhub** | events, fundamentals, intelligence workers | **0 calls/mo - key unset in Actions env** (measured from run logs) | 30 calls/sec (verified; see COSTS.md) | infinite while unset; ~100-300 calls/night when enabled - trivially inside the gate | n/a at our scale |
 | **USASpending API** | gov-awards Vercel cron | 30 calls/mo | public API, no key | effectively unlimited | n/a |
 | **RBA website** | rate-decision alert | ~44 fetches/mo, seasonal | none (public pages) | fetch from GHA runner works; Vercel datacenter IPs are blocked (known gotcha) | fetch fails -> degraded no-number alert path |
+| **SEC EDGAR** | `/fundamentals` (web server) | on demand: at most 63 company files and 1 ticker list a day, 0 with no views (design bound, not measured) | free, no key; 10 requests/sec | vast; each file is a few MB and only the kept figures (~20 KB in all) reach the cache | n/a |
 | **Telegram Bot API** | alert delivery | 162 deliveries lifetime (measured, all channels combined) | free; ~1 msg/sec per chat | vast | n/a at our scale |
 | **Slack** (incoming webhook) | alert delivery | trivial | free; ~1 msg/sec per webhook | vast | n/a |
 | **Web Push (VAPID)** | alert delivery | 2 subscriptions (measured) | free by W3C design | n/a | n/a |
@@ -155,6 +156,7 @@ adversarially verified by an independent agent hunting for longer readers). Resu
 | `scout_items` | `/draft-vertical` chain reads the full retained window | **90 days** (already worker-enforced) | 0 (worker prunes nightly) | ~14 MB |
 | `market_context_snapshots` | Yearly review benchmark baseline (earliest snapshot at/after Jan 1) | **372 days** | 0 rows | ~20 MB |
 | `chat_turns` | Copilot cross-session memory reads newest-8 per user with NO age bound (a returning user must not be a cold start) | **keep** | - | small |
+| `person_facts` | The reader's own remembered facts, capped at 40 shown each; not read after a year, the row stays until the reader forgets it | **keep** | - | tiny |
 | `ai_runs` | The [AI-SEC-05] audit trail, and since v0.137.0 the content record the nightly review reads back (`content_judge.py`) - what a reader was sent is the evidence for their feedback | **keep** | - | ~12 MB/yr |
 | `content_feedback` | Readers' ratings, reasons and notes per message - the evidence the reviews are calibrated against | **keep** | - | small |
 | `ipos` | The /ipos explorer deliberately shows historical listings (full-table read) | keep | - | small |

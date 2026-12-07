@@ -14,6 +14,302 @@ Setup states the live number of names.
 
 - The market step in setup now shows how many names are scored right now, and says about 100 when that cannot be read.
 
+## [0.164.9] - 2026-12-07
+
+Two notes that now say what is true.
+
+### Changed
+
+- The note under a price chart no longer says a backend computed Lyra's figures.
+- The news wire only explains sample rows when one is on screen.
+
+## [0.164.8] - 2026-12-07
+
+Who has sat the messaging exam.
+
+### Changed
+
+- The AI operations page says which writers have sat the messaging exam and when. Today only the code-only writer has.
+- One command lists who has no score and why, without calling any model.
+
+## [0.164.7] - 2026-12-07
+
+A send queue so a scheduled message goes once, and a missed one shows.
+
+### Changed
+
+- Each scheduled message can be queued per person, slot and date, claimed before it is sent and recorded after.
+- A retry or a second runner cannot send it again, and a slot that went by unsent is marked.
+- It stays switched off until Lyra turns it on.
+
+## [0.164.6] - 2026-12-07
+
+A test account that checks scheduled messages arrive.
+
+### Changed
+
+- In each slot, Lyra can send a test message to its own test account and check it was claimed once, sent and recorded.
+- It messages no one else, and stays switched off until Lyra turns it on.
+
+## [0.164.5] - 2026-12-07
+
+A short update morning and evening, with one fact about how markets work.
+
+### Changed
+
+- Accounts that hold or watch names can get an update at their own morning and evening times, even on a quiet day.
+- Each one ends on a trading fact with its source, and none comes round again until you have had them all.
+- It stays switched off until Lyra turns it on.
+
+## [0.164.4] - 2026-12-07
+
+A morning guide for your own holdings, and tonight's events for your names.
+
+### Changed
+
+- The morning guide can now be written for every account with holdings: your levels, the last US session and closing quotes, in your own time zone.
+- An evening message lists earnings and calendar events for your names, and says nothing on a night with none.
+- Both stay switched off until Lyra turns them on.
+
+## [0.164.3] - 2026-12-07
+
+Appearance text matches the themes.
+
+### Changed
+
+- Settings now says light is the default and dark is a choice.
+
+## [0.164.2] - 2026-12-07
+
+Memory you control.
+
+### Changed
+
+- Lyra can keep short things you ask it to remember. You can list them, forget one, or forget everything, saved chat turns included.
+- Only you add them. They are in your account export, and stop being read after a year.
+- Not live until the new table is applied; answers do not read them yet.
+
+## [0.164.1] - 2026-12-07
+
+The prediction engine says it is not switched on.
+
+### Changed
+
+- The Models page and Emerging Winners now quote the current exam (generation 3, 3 August 2026), beside what to read it with.
+- A live row on the small-cap backing board no longer calls itself a sample when you open it.
+- The Models and Emerging Winners screens and the welcome page now say the six-part prediction engine is built but has not yet scored a real company, and which parts are trained, rules or stand-ins.
+
+## [0.164.0] - 2026-12-07
+
+Levels: no promise Lyra cannot keep.
+
+### Changed
+
+- A price level is only checked on names Lyra scans. /level, /when and the daily summary now say so, and mark a level that is saved but not yet checked.
+- If one Telegram chat is connected to two accounts, commands go to the one connected most recently and say so.
+- The Updates page names an open model as an open model.
+
+## [0.163.9] - 2026-12-07
+
+A decision journal on the Trade Log.
+
+### Changed
+
+- Write why you bought, beside any logged buy. It is shown back with the engine's reading from when you wrote it and the price change 30 and 90 days later.
+- A reading is only recorded when you write within a day of the trade. Until the account table is switched on, reasons are saved on this device.
+
+## [0.163.8] - 2026-12-07
+
+Deleting your account now reaches every store.
+
+### Changed
+
+- Deleting your account also removes what the database would have kept, such as emailed briefing sign-ups and your linked Telegram circle records, before the account itself.
+- The account export now holds every record kept about you, with secrets blanked, and says what only your own browser holds.
+
+## [0.163.7] - 2026-12-07
+
+Harder examples for anything that writes your messages.
+
+### Changed
+
+- Seven harder example messages: two levels crossed at once, a sharp fall, being asked what to buy, a sum nobody computed, two dates, a near-twin company name and no news on a holding.
+
+## [0.163.6] - 2026-12-07
+
+Telegram /when says your own quiet hours.
+
+### Changed
+
+- It was answering 22:00 to 07:00 whatever you had set. It now reads your own quiet hours.
+
+## [0.163.5] - 2026-12-07
+
+Lyra asks before it assumes.
+
+### Changed
+
+- A rule for what Lyra must know before each kind of note. Below it, Lyra puts one question and never guesses.
+- An answer counts only if you tapped it yourself, and only for six months. A pre-filled setting does not count.
+
+## [0.163.4] - 2026-12-07
+
+Ready to score a local model.
+
+### Changed
+
+- The eval runner can be pointed at a model on the same machine, off unless set, and only on that machine.
+- The messaging exam is the first job to score. No model has been run.
+
+## [0.163.3] - 2026-12-07
+
+Fundamentals are real company filings.
+
+### Changed
+
+- The fundamentals screen shows the latest annual figures each company filed with the US Securities and Exchange Commission, in place of the example numbers.
+- Every row names its fiscal year and the day the report was filed. A company with no US-dollar figures there says data unavailable.
+- Market value and price ratios are gone from this screen: filings carry no share price.
+
+## [0.163.2] - 2026-12-07
+
+The first two steps of recommendations.
+
+### Changed
+
+- Code now decides which step a reader is on: facts, context, or a 'take a look' cue on a name they hold or watch.
+- Both steps are plain templates with sources - no opinion, forecast or action.
+- Nothing sends them yet, cues are off, and direct calls are not built.
+
+## [0.163.1] - 2026-12-07
+
+A day change figure for the portfolio.
+
+### Changed
+
+- Groundwork for the portfolio headline: the day's move per currency, naming any holding without a prior close.
+
+## [0.163.0] - 2026-12-07
+
+Groundwork for market-move warnings (switched off).
+
+### Changed
+
+- Lyra can now record a large overseas market fall or rise, and chip shares moving together across Asia, Europe and the US, from the prices it already stores.
+- It is switched off for now and sends nothing.
+
+## [0.162.8] - 2026-12-07
+
+Chat shows your money in your currency.
+
+### Changed
+
+- Ask Lyra now reads your cash, trade sizes, monthly top-up and goal in your own currency, not in US dollars.
+
+## [0.162.7] - 2026-12-07
+
+Finish signing up inside Telegram.
+
+### Changed
+
+- After topics and company sizes, the bot asks which names you hold and which reads you want. Names are read by code only.
+- It shows what it understood, with Looks right or Change, then sends the latest read with its date so you see what arrives.
+- A question asked half way is still answered, and STOP works at any step.
+
+## [0.162.6] - 2026-12-07
+
+Where you stand against your goal, in the weekly and monthly review.
+
+### Changed
+
+- If you set a money goal, your weekly report and monthly review can say where your holdings and cash stand against it.
+- If any holding cannot be priced, no total is given rather than a partial one.
+- It stays switched off until Lyra turns it on.
+
+## [0.162.5] - 2026-12-07
+
+Solo has its own market read.
+
+### Changed
+
+- The Updates page in Solo now shows the last US session: how many names rose and fell, the biggest moves and which setups changed.
+- Solo works these out itself from public daily prices. There is no written commentary there, and the page says so.
+
+## [0.162.4] - 2026-12-07
+
+The world board groups names by theme.
+
+### Changed
+
+- Updates now has a By theme section: robotics, quantum, AI, cybersecurity, chips and the AI supply chain, each name with its last recorded close and the day it belongs to.
+
+## [0.162.2] - 2026-12-07
+
+Groundwork: your account summary for messages.
+
+### Changed
+
+- Lyra can now write a line about your own book for a message: whether a name is yours, whether it is past your stop or target, and how far your goal is. No money amounts, and no AI. Messages do not carry it yet.
+
+## [0.162.1] - 2026-12-07
+
+A weekend move says which days it covers.
+
+### Changed
+
+- When Bitcoin has no price for the day before, its change now says which close it is measured from instead of "on the day".
+- The macro card names the day its undated rows are from, and every "worth knowing" line on the Updates page carries its date.
+
+## [0.162.0] - 2026-12-07
+
+One loop report a Friday.
+
+### Changed
+
+- The once-a-day guard on the weekly loop report now uses the Sydney date, so it cannot go twice on one Friday.
+
+## [0.161.4] - 2026-12-07
+
+The weekly message report is off until switched on.
+
+### Changed
+
+- The Friday report to the circle owners now sends only when it has been switched on.
+
+## [0.161.3] - 2026-12-07
+
+Your portfolio total comes first.
+
+### Changed
+
+- The portfolio page now opens on what your holdings are worth, with the change since you bought them directly under it.
+
+## [0.161.2] - 2026-12-07
+
+Emerging winners loads without a page error.
+
+### Changed
+
+- Fixed: the Emerging Winners page raised an error as it loaded, because the run time was written differently by the server and your browser. It now shows Sydney time.
+
+## [0.161.1] - 2026-12-07
+
+The track record says how old it is.
+
+### Changed
+
+- Each set of measured figures now shows the date of its newest signal and how many days ago that was.
+- The past-setups line in a signal's panel carries the same date.
+
+## [0.161.0] - 2026-12-07
+
+Your portfolio as a whole.
+
+### Changed
+
+- The portfolio page shows how your book is spread by name, theme and currency, in Australian dollars.
+- It also sets the same money, on the same dates, against the S&P 500 or ASX 200. Price only, so not a like-for-like return.
+
 ## [0.160.9] - 2026-12-07
 
 Readable chart labels and a taller switch on phones.
@@ -2512,8 +2808,41 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.5...HEAD
-[0.195.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.9...v0.195.5
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.9...HEAD
+[0.195.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.9...v0.195.5
+[0.164.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.8...v0.164.9
+[0.164.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.7...v0.164.8
+[0.164.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.6...v0.164.7
+[0.164.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.5...v0.164.6
+[0.164.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.4...v0.164.5
+[0.164.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.3...v0.164.4
+[0.164.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.2...v0.164.3
+[0.164.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.1...v0.164.2
+[0.164.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.0...v0.164.1
+[0.164.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.9...v0.164.0
+[0.163.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.8...v0.163.9
+[0.163.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.7...v0.163.8
+[0.163.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.6...v0.163.7
+[0.163.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.5...v0.163.6
+[0.163.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.4...v0.163.5
+[0.163.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.3...v0.163.4
+[0.163.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.2...v0.163.3
+[0.163.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.1...v0.163.2
+[0.163.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.0...v0.163.1
+[0.163.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.8...v0.163.0
+[0.162.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.7...v0.162.8
+[0.162.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.6...v0.162.7
+[0.162.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.5...v0.162.6
+[0.162.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.4...v0.162.5
+[0.162.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.2...v0.162.4
+[0.162.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.1...v0.162.2
+[0.162.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.0...v0.162.1
+[0.162.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.4...v0.162.0
+[0.161.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.3...v0.161.4
+[0.161.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.2...v0.161.3
+[0.161.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.1...v0.161.2
+[0.161.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.0...v0.161.1
+[0.161.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.9...v0.161.0
 [0.160.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.8...v0.160.9
 [0.160.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.6...v0.160.8
 [0.160.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.5...v0.160.6
