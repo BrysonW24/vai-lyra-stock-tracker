@@ -1,15 +1,12 @@
-import Link from 'next/link';
-import { ArrowUpRight, BellPlus } from 'lucide-react';
+import { BellPlus } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
-import { StatusBadge } from '@/components/StatusBadge';
 import { AddWatchRuleForm } from '@/components/watchlist/AddWatchRuleForm';
 import {
   LocalWatchRules,
   SoloWatchlistMetrics,
 } from '@/components/watchlist/LocalWatchRules';
-import { TickerLogo } from '@/components/TickerLogo';
+import { TriggerExplanations, WatchTriggers } from '@/components/watchlist/WatchTriggers';
 import { getDashboardData } from '@/lib/data';
-import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, toneClass } from '@/lib/format';
 import { pageTitleClass } from '@/lib/ui';
 
 export const metadata = { title: 'Watchlist' };
@@ -20,8 +17,8 @@ export default async function WatchlistPage() {
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   );
-  // Static demo watchlist rows are a market showcase, not this Solo user's
-  // watchlist. Never present them as personal data in the accountless build.
+  // Static demo watchlist rows are a market showcase, not this Solo user's watchlist: Solo rows
+  // are built in the browser by WatchTriggers.
   const watchlist = soloMode ? [] : data.watchlist;
   const approaching = watchlist.filter((item) => item.triggerState === 'approaching').length;
   const triggered = watchlist.filter((item) => item.triggerState === 'triggered').length;
@@ -70,75 +67,7 @@ export default async function WatchlistPage() {
                 </p>
               </details>
             </div>
-            <div className="hidden overflow-x-auto md:block">
-              <table className="min-w-[1120px] text-left text-xs">
-                <thead className="bg-chrome font-mono uppercase text-ink-3">
-                  <tr>
-                    <th className="px-3 py-2">Ticker</th>
-                    <th className="px-3 py-2">Company</th>
-                    <th className="px-3 py-2">Category</th>
-                    <th className="px-3 py-2">Target Zone</th>
-                    <th className="px-3 py-2">Current</th>
-                    <th className="px-3 py-2">Distance</th>
-                    <th className="px-3 py-2" title="Setup score 0-100 (RSI reset + improving MACD histogram + price near 60-day low + trend + volume). 60+ watchlist, 75+ alert. A high score = a beaten-down name showing an early turn, not buying strength.">Setup</th>
-                    <th className="px-3 py-2">Status</th>
-                    <th className="px-3 py-2">Trigger</th>
-                    <th className="px-3 py-2">RSI</th>
-                    <th className="px-3 py-2">Hist</th>
-                    <th className="px-3 py-2">Vol</th>
-                    <th className="px-3 py-2">Note</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {watchlist.map((item) => (
-                    <tr className="font-mono text-ink-title hover:bg-line/30" key={item.symbol}>
-                      <td className="px-3 py-2 font-semibold text-ink">
-                        <Link href={`/tickers/${item.symbol}`} className="inline-flex items-center gap-1.5">
-                          <TickerLogo symbol={item.symbol} companyName={item.companyName} size={16} />
-                          {item.symbol} <ArrowUpRight size={11} />
-                        </Link>
-                      </td>
-                      <td className="px-3 py-2">{item.companyName}</td>
-                      <td className="px-3 py-2">{item.category}</td>
-                      <td className="px-3 py-2">{item.targetBuyZone === null ? `score ≥${item.targetSignalScore}` : formatCurrency(item.targetBuyZone)}</td>
-                      <td className="px-3 py-2">{formatCurrency(item.currentPrice)}</td>
-                      <td className="px-3 py-2">{formatPercent(item.distanceToTarget)}</td>
-                      <td className="px-3 py-2">{item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span></td>
-                      <td className="px-3 py-2"><StatusBadge status={item.signalStatus} /></td>
-                      <td className="px-3 py-2 text-accent">{item.triggerState.replaceAll('_', ' ')}</td>
-                      <td className="px-3 py-2">{formatNumber(item.rsi)}</td>
-                      <td className="px-3 py-2">{formatNumber(item.macdHistogram, 2)}</td>
-                      <td className="px-3 py-2">{formatNumber(item.volumeRatio, 2)}x</td>
-                      <td className="max-w-[260px] truncate px-3 py-2 text-ink-3">{item.notes}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="divide-y divide-line md:hidden">
-              {watchlist.map((item) => (
-                <Link href={`/tickers/${item.symbol}`} className="block px-3 py-3" key={item.symbol}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-2">
-                      <TickerLogo symbol={item.symbol} companyName={item.companyName} size={22} />
-                      <div>
-                        <p className="font-mono text-lg font-semibold">{item.symbol}</p>
-                        <p className="font-mono text-xs text-ink-3">{formatCurrency(item.currentPrice)} | target {item.targetBuyZone === null ? `score ≥${item.targetSignalScore}` : formatCurrency(item.targetBuyZone)}</p>
-                      </div>
-                    </div>
-                    <div className="text-right font-mono">
-                      <p className="text-[8px] uppercase tracking-[0.12em] text-ink-dim">Setup</p>
-                      <p>{item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span></p>
-                      <p className="text-xs text-accent">{item.triggerState.replaceAll('_', ' ')}</p>
-                    </div>
-                  </div>
-                  <p className="mt-2 font-mono text-xs text-ink-2">
-                    RSI {formatNumber(item.rsi)} | Hist {formatNumber(item.macdHistogram, 2)} | Vol {formatNumber(item.volumeRatio, 2)}x | {formatPercent(item.distanceToTarget)}
-                  </p>
-                </Link>
-              ))}
-            </div>
+            <WatchTriggers rows={watchlist} signals={data.signals} soloMode={soloMode} />
           </div>
 
           <aside className="space-y-3">
@@ -156,23 +85,7 @@ export default async function WatchlistPage() {
                 rules the form above saves - without this the demo-mode save was invisible. */}
             {!soloMode && <LocalWatchRules />}
 
-            {/* xl-only: on mobile this re-listed the ENTIRE watchlist directly under the
-                card list - the user scrolled every name twice. The cards already carry
-                trigger state; full explanations live on each ticker page. */}
-            <section className="terminal-panel hidden rounded-panel p-3 xl:block">
-              <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Trigger explanations</h2>
-              <div className="mt-3 space-y-3">
-                {watchlist.map((item) => (
-                  <div className="border-b border-line pb-3 last:border-b-0 last:pb-0" key={item.symbol}>
-                    <div className="flex justify-between font-mono text-xs">
-                      <span className="font-semibold text-ink">{item.symbol}</span>
-                      <span className="text-accent">{item.triggerState.replaceAll('_', ' ')}</span>
-                    </div>
-                    <p className="mt-1 text-xs leading-5 text-ink-2">{item.explanation.missingConfirmation[0] ?? item.notes}</p>
-                  </div>
-                ))}
-              </div>
-            </section>
+            <TriggerExplanations rows={watchlist} signals={data.signals} soloMode={soloMode} />
           </aside>
         </section>
       </div>

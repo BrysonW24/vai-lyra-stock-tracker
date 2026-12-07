@@ -22,6 +22,8 @@ import {
   buildLocalPortfolioHoldings,
   buildLocalWatchlistRows,
 } from '@/lib/local-dashboard';
+import { useSoloQuotes } from '@/lib/use-solo-quotes';
+import { bookTotals } from '@/lib/portfolio-totals';
 
 /**
  * Real factor card - replaces the fabricated 7-point score sparkline (2026-08-11 audit).
@@ -71,6 +73,8 @@ export function ChartsView({ data }: { data: DashboardData }) {
   const [personalData, setPersonalData] = useState(data);
   const [localWatchlist, setLocalWatchlist] = useState<LocalWatchItem[]>([]);
 
+  const quotes = useSoloQuotes(data.signals, soloMode);
+
   useEffect(() => {
     if (!soloMode) return;
     const refresh = () => {
@@ -81,10 +85,12 @@ export function ChartsView({ data }: { data: DashboardData }) {
         portfolio: buildLocalPortfolioHoldings(
           loadLocalHoldings(),
           data.signals,
+          quotes,
         ),
         watchlist: buildLocalWatchlistRows(
           localWatchItems,
           data.signals,
+          quotes,
         ),
       });
     };
@@ -95,7 +101,7 @@ export function ChartsView({ data }: { data: DashboardData }) {
       window.removeEventListener(PORTFOLIO_CHANGED_EVENT, refresh);
       window.removeEventListener(WATCHLIST_CHANGED_EVENT, refresh);
     };
-  }, [data, soloMode]);
+  }, [data, soloMode, quotes]);
 
   const activeData = soloMode ? personalData : data;
   const sigBySymbol = useMemo(
@@ -103,24 +109,17 @@ export function ChartsView({ data }: { data: DashboardData }) {
     [activeData.signals],
   );
 
-  // Finite guards: unscanned Solo rows carry NaN market fields (2026-08-14 audit).
-  const priced = activeData.portfolio.filter((h) => Number.isFinite(h.marketValue));
-  const bookValue = priced.reduce((sum, h) => sum + h.marketValue, 0);
-  const bookPnl = priced.reduce((sum, h) => sum + h.unrealisedPnl, 0);
-  // TRUE book return from cost basis - the old market-value-weighted average of
-  // per-holding percents overstated the book (winners gain weight as they rise; a flat
-  // book could read +50%), disagreeing with the $ figure beside it (2026-08-14 audit).
-  const bookCost = priced.reduce((sum, h) => sum + (Number.isFinite(h.unrealisedPnlPercent) && 1 + h.unrealisedPnlPercent / 100 !== 0 ? h.marketValue / (1 + h.unrealisedPnlPercent / 100) : 0), 0);
-  const bookPnlPct = bookCost > 0 ? (bookPnl / bookCost) * 100 : 0;
-  const pnlTone = bookPnl >= 0 ? 'text-positive' : 'text-negative';
+  // TRUE book return from cost basis, one currency, priced holdings only (see bookTotals).
+  const book = bookTotals(activeData.portfolio);
+  const priced = book.holdings;
+  const pnlTone = book.pnl >= 0 ? 'text-positive' : 'text-negative';
 
   const donutSlices = priced.map((h) => ({ label: h.symbol, value: h.marketValue }));
 
   const sectorOf = new Map(activeData.tickers.map((t) => [t.symbol, t.sector]));
   const sectorTotals = new Map<string, number>();
-  for (const h of activeData.portfolio) {
+  for (const h of priced) {
     const sector = sectorOf.get(h.symbol) ?? 'Other';
-    if (!Number.isFinite(h.marketValue)) continue;
     sectorTotals.set(sector, (sectorTotals.get(sector) ?? 0) + h.marketValue);
   }
   const sectors = [...sectorTotals.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
@@ -140,8 +139,9 @@ export function ChartsView({ data }: { data: DashboardData }) {
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Your picture</p>
           <p className="font-mono text-[11px] text-ink-3">
-            Book <span className="text-ink">{formatCurrency(bookValue)}</span> ·{' '}
-            <span className={pnlTone}>{formatCurrency(bookPnl)} {formatSignedPercent(bookPnlPct)}</span> · {activeData.portfolio.length} holdings · {watchedCount} watched
+            Book <span className="text-ink">{formatCurrency(book.value, book.currency)}</span> ·{' '}
+            <span className={pnlTone}>{formatCurrency(book.pnl, book.currency)} {formatSignedPercent(book.pnlPct)}</span> · {activeData.portfolio.length} holdings · {watchedCount} watched
+            {book.note && <span className="block text-accent">{book.note}</span>}
           </p>
         </div>
 

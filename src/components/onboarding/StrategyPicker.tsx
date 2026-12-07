@@ -285,7 +285,7 @@ export function StrategyPicker({ value, onChange, onNext }: StrategyPickerProps)
           type="button"
           className="min-h-[44px] w-full rounded-cell bg-[image:var(--lyra-cta-gradient)] px-4 py-2.5 text-sm font-semibold uppercase tracking-[0.12em] text-white shadow-[0_10px_24px_-10px_rgba(67,209,139,0.55)] transition hover:brightness-110"
         >
-          Next: Watchlist
+          Continue
         </button>
       )}
     </div>

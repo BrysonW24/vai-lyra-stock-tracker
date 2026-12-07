@@ -25,7 +25,7 @@ const CONTRACT_AWARD_TYPES = ['A', 'B', 'C', 'D'] as const;
 /** A watchlist recipient: the ticker, the recipient search term, and the theme it feeds. */
 export interface WatchlistRecipient {
   symbol: string;
-  /** Fuzzy recipient search text sent to USAspending (its legal name need not be exact). */
+  /** Company name: the search text, and what a row's recipient must match. */
   recipient: string;
   theme: string;
 }
@@ -85,6 +85,30 @@ function isoDate(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** Words that name a legal form, not a company. */
+const LEGAL_WORDS = new Set([
+  'THE', 'INC', 'INCORPORATED', 'CORP', 'CORPORATION', 'CO', 'COMPANY', 'LLC', 'LLP', 'LP', 'LTD', 'LIMITED', 'PLC',
+  'HOLDINGS', 'HOLDING', 'GROUP', 'USA', 'US',
+]);
+
+function companyName(name: string): string {
+  return name
+    .toUpperCase()
+    .replace(/[^A-Z0-9 ]+/g, ' ')
+    .split(' ')
+    .filter((word) => word && !LEGAL_WORDS.has(word))
+    .join(' ');
+}
+
+/**
+ * The search is fuzzy, so a row is kept only when its recipient IS the company: "APPLIED DIGITAL
+ * SOLUTIONS INC" is not Applied Digital. A subsidiary trading under a longer name is dropped too -
+ * a missing award is better than another company's.
+ */
+export function isSameRecipient(rowName: string, wanted: string): boolean {
+  return companyName(rowName) === companyName(wanted);
+}
+
 /**
  * Normalise one USAspending award row into a GovAward. Pure and total - a row missing fields yields
  * best-effort defaults, and the ticker is stamped from the watchlist entry that produced the query.
@@ -133,7 +157,8 @@ export async function fetchAwardsForRecipient(entry: WatchlistRecipient, options
     },
     fields: ['Award ID', 'Recipient Name', 'Awarding Agency', 'Award Amount', 'Start Date', 'Description', 'Award Type'],
     page: 1,
-    limit,
+    // Over-fetch: other companies' rows are filtered out afterwards.
+    limit: Math.max(limit * 5, 15),
     sort: 'Award Amount',
     order: 'desc',
   };
@@ -159,7 +184,10 @@ export async function fetchAwardsForRecipient(entry: WatchlistRecipient, options
       { policy: { maxAttempts: 3, baseDelayMs: 300, maxDelayMs: 2000 }, ...(options.retrySleep ? { sleep: options.retrySleep } : {}) },
     );
     const rows = Array.isArray(data.results) ? data.results : [];
-    return rows.filter((r) => (r['Award Amount'] ?? 0) > 0).map((r) => normaliseAward(r, entry));
+    return rows
+      .filter((r) => (r['Award Amount'] ?? 0) > 0 && isSameRecipient(r['Recipient Name'] ?? '', entry.recipient))
+      .slice(0, limit)
+      .map((r) => normaliseAward(r, entry));
   } catch {
     return [];
   }
@@ -212,7 +240,7 @@ export const GOV_AWARDS_CACHE_TTL_SECONDS = 6 * 60 * 60;
 export async function fetchLiveGovAwards(options: FetchAwardsOptions = {}): Promise<LiveGovAwards> {
   // With an injected fetchImpl (tests) skip the cache entirely for determinism.
   if (options.fetchImpl) return fetchLiveGovAwardsUncached(options);
-  return cached('ingestion:gov-awards:usaspending:v1', GOV_AWARDS_CACHE_TTL_SECONDS, () => fetchLiveGovAwardsUncached(options));
+  return cached('ingestion:gov-awards:usaspending:v2', GOV_AWARDS_CACHE_TTL_SECONDS, () => fetchLiveGovAwardsUncached(options));
 }
 
 /**

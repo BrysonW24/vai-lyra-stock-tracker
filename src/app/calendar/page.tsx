@@ -1,5 +1,6 @@
 import { AppShell } from '@/components/AppShell';
 import { CalendarView } from '@/components/calendar/CalendarView';
+import { DataUnavailable, NothingSyncedYet } from '@/components/DataUnavailable';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { getDashboardData } from '@/lib/data';
 
@@ -15,12 +16,18 @@ export default async function CalendarPage() {
 
   return (
     <AppShell data={data}>
-      <CalendarView
-        signals={data.signals}
-        events={calendar.events}
-        source={calendar.source}
-        todayIso={now.toISOString().slice(0, 10)}
-      />
+      {calendar.unavailable ? (
+        <DataUnavailable what="the calendar" />
+      ) : calendar.source === 'live' && calendar.events.length === 0 ? (
+        <NothingSyncedYet what="upcoming events" />
+      ) : (
+        <CalendarView
+          signals={data.signals}
+          events={calendar.events}
+          source={calendar.source}
+          todayIso={now.toISOString().slice(0, 10)}
+        />
+      )}
     </AppShell>
   );
 }
