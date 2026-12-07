@@ -35,7 +35,7 @@ import type { WorldSnapshot } from '@/lib/world/compute';
 import { notableHtml, regionHtml, regionsFor, techPulseHtml } from '@/lib/world/text';
 import { circleStartFlow, parseCircleMessage, parseCircleTap, readIdFor, type CircleCommand, namesFromText } from './commands';
 import { converse, liveConverseDeps, tickersAsked, type ConverseDeps } from './converse';
-import { learnFrom, noticedNames } from './learning';
+import { learnFrom, noticedNames, noticingOn } from './learning';
 import { personalise, sydneyDate, type ComposedRead, namesBlocks } from './reads';
 import { CircleStore, CircleStoreUnavailable, isCircleTopic, MAX_HOLDINGS, type CircleMember, type FeedbackNote } from './store';
 import { CIRCLE_STOPPED, feedbackForOwnerHtml, feedbacksHtml, HELP_TEXT, meText, membersInOrder, membersText, muteKeyboard, NOT_ADVICE, notedKeyboard, OWNER_TEXT, ownersLabel, privacyText, rateKeyboard, READ_TIMES, requestsText, sizeKeyboard, sizesLine, SIZES_QUESTION, topicKeyboard, topicsLine, welcomeText, whyKeyboard, whyThisText, WHY_REASONS, namesQuestion, skipNamesKeyboard, READS_QUESTION, READS_KEYBOARD, understoodText, UNDERSTOOD_KEYBOARD, meKeyboard, offerNoticedText, offerNoticedKeyboard } from './ui';
@@ -388,7 +388,7 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
       await reply(privacyText(await ownerNames(store)));
       return;
     case 'me':
-      await reply(meText(member, noticedNames(member, nowOf(io).getTime())), { replyMarkup: meKeyboard(member) });
+      await reply(meText(member, noticedNames(member, nowOf(io).getTime())), noticingOn() ? { replyMarkup: meKeyboard(member) } : undefined);
       return;
     case 'topics':
       await reply(`You follow: ${topicsLine(member.topics)}. Tap to change, then Done.`, { replyMarkup: topicKeyboard(member.topics) });
@@ -577,6 +577,7 @@ async function answer(member: CircleMember, message: InboundMessage, text: strin
 
 /** Count the tickers in a question they asked; offer to add one asked about often. Code only. */
 async function notice(message: InboundMessage, text: string, io: CircleIo): Promise<void> {
+  if (!noticingOn()) return;
   // Read again: a /hold or a button may have changed the record while the answer was written.
   const member = await io.store.getMember(message.chatId);
   if (!member) return;

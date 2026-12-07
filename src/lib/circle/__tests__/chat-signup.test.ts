@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SendTelegramOptions } from '@/lib/notifications/telegram';
 import type { DeliveryRecord } from '@/lib/notifications/types';
 import { buildWorldSnapshot } from '@/lib/world/compute';
@@ -159,7 +159,25 @@ describe('sign-up inside the chat', () => {
 });
 
 describe('noticing, through the chat', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('records and sends nothing while switched off', async () => {
+    vi.stubEnv('NOTICED_INTERESTS_ENABLED', '');
+    const h = harness({ complete: async () => ({ ok: true, text: 'It fell with chips.', model: 'm' }) });
+    await h.say('/start cinvite-code-123456');
+    for (let i = 0; i < 3; i += 1) {
+      await h.say('why is $AMD down?');
+      while (h.later.length) await h.later.shift()!();
+    }
+    expect(h.sent.map((message) => message.text).join()).not.toContain('Add it to your names?');
+    expect(await h.me()).toMatchObject({ asked: [], noticed: [] });
+    await h.say('/me');
+    expect(h.last()).not.toContain('Noticed');
+    expect(h.buttons()).not.toContain('cl:lo');
+  });
+
   it('offers after the third question about a ticker, adds it on yes, and /me can switch it off', async () => {
+    vi.stubEnv('NOTICED_INTERESTS_ENABLED', '1');
     const h = harness({ complete: async () => ({ ok: true, text: 'It fell with chips.', model: 'm' }) });
     await h.say('/start cinvite-code-123456');
     for (let i = 0; i < 3; i += 1) {

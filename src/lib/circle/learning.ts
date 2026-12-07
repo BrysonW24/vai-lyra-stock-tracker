@@ -18,6 +18,9 @@ export interface Learned {
   questionAt?: string | null;
 }
 
+/** Off until the owner switches it on: nothing is recorded, sent or added to a read before then. */
+export const noticingOn = (): boolean => process.env.NOTICED_INTERESTS_ENABLED?.trim() === '1';
+
 export const ASKS_TO_NOTICE = 3;
 export const ASK_DAYS = 14;
 export const NOTICE_DAYS = 30;
@@ -31,7 +34,7 @@ const within = (entries: readonly Seen[] | undefined, days: number, nowMs: numbe
 
 /** The noticed names still current, for a read: not ones already held, never ones they muted. */
 export function noticedNames(member: Learned & { holdings: readonly string[]; muted?: readonly string[] }, nowMs: number): string[] {
-  if (member.learning === false) return [];
+  if (!noticingOn() || member.learning === false) return [];
   return within(member.noticed, NOTICE_DAYS, nowMs)
     .map((entry) => entry.symbol)
     .filter((symbol) => !member.holdings.includes(symbol) && !member.muted?.includes(symbol));
