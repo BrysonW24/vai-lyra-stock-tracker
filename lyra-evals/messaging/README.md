@@ -24,3 +24,8 @@ self-test). Both run in CI as `src/lib/messaging/__tests__/exam.test.ts`.
 stay in `exam/`.)
 
 A model sits the same exam with `modelPrompt(case)` and is marked by `grade(case, answer)`.
+
+`lyra-evals/run.mjs` seats whichever model it is scoring at this exam too (every full run, so the
+bake-off does with no change; `--sets messaging_exam` for it alone). The scorecard sets the model
+beside the code-only message type by type (`src/lib/messaging/exam-score.ts`), and says "offer" only
+when the model passed every case of a type three times over.
