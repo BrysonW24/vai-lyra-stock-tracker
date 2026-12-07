@@ -176,6 +176,8 @@ desktop size (no console error, no crash screen, no sideways scroll on phones) a
 Allowed for now, each to be removed with its fix: React #418 on `/awards` and `/emerging-winners`, sideways scroll
 on `/small-caps`, and two `fixme` tests (empty watchlist triggers table, track record crash on an error answer).
 
+First green run on 7 December, on `main` at 0.149.0: 132 passed, 2 skipped (the two `fixme` tests).
+
 ```bash
 npm run build && npm run test:e2e
 ```
