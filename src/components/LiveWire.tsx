@@ -61,12 +61,12 @@ export function LiveWire({
             </span>
             Live
           </span>
-        ) : (
+        ) : shown.some((item) => item.sample) ? (
           <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-accent">
             <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />
             Sample
           </span>
-        )}
+        ) : null}
       </div>
 
       {/* Small minimal filters */}

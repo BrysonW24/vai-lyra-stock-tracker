@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.9',
+    date: '2026-12-07',
+    title: 'Screens stop promising a nightly job, and weights show again',
+    highlights: [
+      'The calendar says when its events were last synced, and no screen promises a nightly run.',
+      'With two currencies, each holding shows its weight within its own currency.',
+      'An empty news wire no longer carries a Sample badge.',
+    ],
+  },
+  {
     version: '0.162.8',
     date: '2026-12-07',
     title: 'Chat shows your money in your currency',

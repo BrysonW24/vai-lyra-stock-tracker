@@ -1,4 +1,4 @@
-import { formatCurrency } from '@/lib/format';
+import { formatCurrency, formatPercent } from '@/lib/format';
 import type { PortfolioHolding } from '@/types/scanner';
 
 /**
@@ -83,6 +83,13 @@ export function withPortfolioWeights(holdings: PortfolioHolding[]): PortfolioHol
     const total = totals.get(holding.currency ?? 'USD') ?? 0;
     const computed = total > 0 ? (holding.marketValue / total) * 100 : Number.NaN;
     // With two currencies a weight "of the book" is not knowable without FX.
-    return { ...holding, portfolioWeight: mixed ? Number.NaN : holding.portfolioWeight > 0 ? holding.portfolioWeight : computed };
+    if (mixed) return { ...holding, portfolioWeight: Number.NaN, currencyWeight: computed };
+    return { ...holding, portfolioWeight: holding.portfolioWeight > 0 ? holding.portfolioWeight : computed, currencyWeight: undefined };
   });
+}
+
+/** The weight as shown: "40.0%", or "62.0% of USD" when two currencies are held, or "-". */
+export function weightText(holding: Pick<PortfolioHolding, 'portfolioWeight' | 'currencyWeight' | 'currency'>): string {
+  const own = holding.currencyWeight;
+  return own !== undefined && Number.isFinite(own) ? `${formatPercent(own)} of ${holding.currency ?? 'USD'}` : formatPercent(holding.portfolioWeight);
 }

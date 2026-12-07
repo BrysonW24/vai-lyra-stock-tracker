@@ -1,6 +1,6 @@
 'use client';
 
-import { bookTotals, totalsByCurrency, unpricedNote, type CurrencyTotal } from '@/lib/portfolio-totals';
+import { bookTotals, totalsByCurrency, unpricedNote, weightText, type CurrencyTotal } from '@/lib/portfolio-totals';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -230,7 +230,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                         <td className={`px-3 py-2 ${toneClass(holding.unrealisedPnl)}`}>
                           {formatCurrency(holding.unrealisedPnl, holding.currency)} / {formatPercent(holding.unrealisedPnlPercent)}
                         </td>
-                        <td className="px-3 py-2">{formatPercent(holding.portfolioWeight)}</td>
+                        <td className="px-3 py-2">{weightText(holding)}</td>
                         <td className="px-3 py-2">
                           {(() => {
                             const cgt = cgtStatusFor(holding.purchaseDate, todayIso);
@@ -294,7 +294,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                           <TickerLogo symbol={holding.symbol} size={20} />
                           <div className="min-w-0">
                             <p className="font-mono text-sm font-semibold">{holding.symbol}</p>
-                            <p className="truncate font-mono text-[10px] text-ink-3">{formatCurrency(holding.marketValue, holding.currency)} | {formatPercent(holding.portfolioWeight)}{holding.scanned === false ? ' | not scanned, price only' : ''}</p>
+                            <p className="truncate font-mono text-[10px] text-ink-3">{formatCurrency(holding.marketValue, holding.currency)} | {weightText(holding)}{holding.scanned === false ? ' | not scanned, price only' : ''}</p>
                           </div>
                         </div>
                         <div className="shrink-0 text-right font-mono">

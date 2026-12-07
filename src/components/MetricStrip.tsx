@@ -1,6 +1,6 @@
 'use client';
 
-import { bookTotals } from '@/lib/portfolio-totals';
+import { bookTotals, weightText } from '@/lib/portfolio-totals';
 import { Activity, BellRing, BriefcaseBusiness, Radar, TrendingDown, TrendingUp, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { DashboardData } from '@/types/scanner';
@@ -108,7 +108,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
       faces: [
         { label: book.note ? `${book.currency} priced only` : 'Portfolio', value: formatCurrency(book.value, book.currency), detail: `${formatCurrency(book.pnl, book.currency)} ${formatSignedPercent(book.pnlPct)}`, tone: pnlTone, detailTone: pnlTone },
         topHolding
-          ? { label: 'Largest', value: topHolding.symbol, detail: `${formatNumber(topHolding.portfolioWeight, 1)}% · ${formatCurrency(topHolding.marketValue, topHolding.currency)}`, tone: 'text-ink-title' }
+          ? { label: 'Largest', value: topHolding.symbol, detail: `${weightText(topHolding)} · ${formatCurrency(topHolding.marketValue, topHolding.currency)}`, tone: 'text-ink-title' }
           : { label: 'Largest', value: '-', detail: 'No holdings', tone: 'text-ink-3' },
         bestPerformer
           ? { label: 'Winner', value: bestPerformer.symbol, detail: `${formatSignedPercent(bestPerformer.unrealisedPnlPercent)} P/L`, tone: bestPerformer.unrealisedPnlPercent >= 0 ? 'text-positive' : 'text-negative' }
