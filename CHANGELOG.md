@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.165.1] - 2026-12-07
+
+The feedback question no longer covers the phone menu.
+
+### Changed
+
+- On a phone the "Has Lyra helped you trade?" card now sits above the bottom buttons.
+
 ## [0.165.0] - 2026-12-07
 
 Subscribe says what is true today.
@@ -2809,7 +2817,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.1...HEAD
+[0.165.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.0...v0.165.1
 [0.165.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.9...v0.165.0
 [0.164.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.8...v0.164.9
 [0.164.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.7...v0.164.8
