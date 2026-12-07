@@ -7,11 +7,11 @@ import { upstashRedis, type RedisCommand } from '@/lib/circle/store';
 import type { CapTier } from '@/lib/preferences/profile';
 
 export const MESSAGE_TYPES = ['daily_read', 'briefing', 'morning_guide', 'circle_morning', 'circle_evening', 'alert', 'question', 'fun_fact'] as const;
-export const CHANNELS = ['telegram', 'email', 'app'] as const;
+export const CHANNELS = ['telegram', 'email', 'app', 'slack', 'whatsapp'] as const;
 /** `accepted` = Telegram or the email service took it. Neither can tell us it was read. */
 export const METRICS = [
-  'accepted', 'failed', 'rated_up', 'rated_down', 'why_correctness', 'why_relevance', 'why_breadth', 'why_insight', 'why_clarity', 'why_freshness',
-  'asked', 'answered', 'ignored', 'paused', 'stopped', 'switched_off', 'relevance_sum', 'relevance_count',
+  'accepted', 'failed', 'rated_up', 'rated_down', 'asked_why', 'muted_name', 'why_correctness', 'why_relevance', 'why_breadth', 'why_insight', 'why_clarity', 'why_freshness',
+  'asked', 'answered', 'ignored', 'paused', 'stopped', 'switched_off', 'relevance_sum', 'relevance_count', 'traded_after',
 ] as const;
 
 export type MessageType = (typeof MESSAGE_TYPES)[number];
@@ -46,6 +46,20 @@ export async function record(event: LedgerEvent, count = 1, redis: RedisCommand 
     return false;
   }
 }
+
+/** One send's outcome. Only a copy the service took or refused is counted: a demo log or a duplicate that was held back is neither. */
+export async function countSend(type: MessageType | null, channel: Channel, status: string): Promise<boolean> {
+  const metric = status === 'sent' ? 'accepted' : status === 'failed' ? 'failed' : null;
+  return type && metric ? record({ type, channel, metric }) : false;
+}
+
+const REPORTS = new Set(['ai_briefing', 'daily_digest', 'weekly_report', 'monthly_review', 'quarterly_review', 'yearly_review']);
+/** The account router's event types as ledger types; a test message is not counted. */
+export const typeForNotification = (type: string): MessageType | null => (type === 'test_notification' ? null : REPORTS.has(type) ? 'briefing' : 'alert');
+
+const GENERATORS: Record<string, MessageType> = { daily_read: 'daily_read', ai_briefing: 'briefing', morning_guide: 'morning_guide' };
+/** Which message a rated generation row (ai_runs.agent_name) was. */
+export const typeForGenerator = (agentName: string): MessageType | null => GENERATORS[agentName] ?? null;
 
 /** One message's relevance (0 to 1), kept as thousandths so the counts stay whole numbers. */
 export async function recordRelevance(event: Omit<LedgerEvent, 'metric'>, relevance: number | null, redis: RedisCommand = upstashRedis, nowMs: number = Date.now()): Promise<void> {

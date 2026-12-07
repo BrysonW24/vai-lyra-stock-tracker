@@ -1,0 +1,35 @@
+from datetime import datetime, timezone
+from types import SimpleNamespace
+
+from workers.stock_scanner.alert_engine import reader_level_decisions
+from workers.stock_scanner.digest_job import quiet_levels_line
+
+
+def overlay(price: float, level: float | None = 120.0):
+    return SimpleNamespace(
+        symbol="NVDA",
+        current_price=price,
+        candle_time=datetime(2026, 12, 7, 15, tzinfo=timezone.utc),
+        explanation={"target_price": level},
+        user_id="u1",
+    )
+
+
+def test_a_crossing_is_reported_once_in_the_readers_words():
+    [decision] = reader_level_decisions([overlay(118.4)], {"NVDA": 121.0})
+    assert decision.reason == "NVDA closed the hour at $118.40, below the $120.00 level you set."
+    assert decision.payload["dedupe_key"] == "reader_level:NVDA:below:120.00:2026-12-07"
+    assert reader_level_decisions([overlay(118.0)], {"NVDA": 118.4}) == []
+
+
+def test_above_and_no_level():
+    assert reader_level_decisions([overlay(121.0)], {"NVDA": 119.0})[0].alert_type == "reader_level_above"
+    assert reader_level_decisions([overlay(121.0, None)], {"NVDA": 119.0}) == []
+    assert reader_level_decisions([overlay(121.0)], {}) == []
+
+
+def test_the_quiet_day_line():
+    assert quiet_levels_line(2, []) == "None of the 2 levels you set was crossed today."
+    assert quiet_levels_line(1, [{"alert_type": "score_jump"}]) == "The level you set was not crossed today."
+    assert quiet_levels_line(2, [{"alert_type": "reader_level_below"}]) is None
+    assert quiet_levels_line(0, []) is None

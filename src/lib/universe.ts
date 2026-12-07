@@ -13,7 +13,7 @@ export interface UniverseTicker {
 
 export const UNIVERSE_TICKERS: UniverseTicker[] = [
   { symbol: 'AAPL', name: 'Apple' },
-  { symbol: 'ABB', name: 'ABB Ltd' },
+  { symbol: 'ABBN.SW', name: 'ABB Ltd' },
   { symbol: 'AMD', name: 'Advanced Micro Devices' },
   { symbol: 'AMZN', name: 'Amazon' },
   { symbol: 'ARM', name: 'Arm Holdings' },
@@ -53,12 +53,11 @@ export const UNIVERSE_TICKERS: UniverseTicker[] = [
   { symbol: 'SMCI', name: 'Super Micro Computer' },
   { symbol: 'SNOW', name: 'Snowflake' },
   { symbol: 'SOFI', name: 'SoFi Technologies' },
-  { symbol: 'SQ', name: 'Block' },
+  { symbol: 'XYZ', name: 'Block' },
   { symbol: 'TSLA', name: 'Tesla' },
   { symbol: 'TSM', name: 'Taiwan Semiconductor' },
   { symbol: 'UBER', name: 'Uber Technologies' },
   { symbol: 'UPST', name: 'Upstart' },
-  { symbol: 'WISH', name: 'ContextLogic (Wish)' },
   { symbol: 'ZS', name: 'Zscaler' },
 ];
 
@@ -66,7 +65,7 @@ export const UNIVERSE_TICKERS: UniverseTicker[] = [
  * Type-ahead search, relevance-ranked so the obvious pick is first:
  *   exact symbol > symbol prefix (shorter wins) > name starts > name word-start > symbol/name contains.
  * Strips a leading "$" and any exchange suffix (e.g. .AX) the user might type, and is case-insensitive.
- * E.g. "s" -> SQ/SE/SHOP..., "sales" -> Salesforce, "micro" -> Micron / Super Micro / Microsoft.
+ * E.g. "s" -> SE/SHOP/SNAP..., "sales" -> Salesforce, "micro" -> Micron / Super Micro / Microsoft.
  */
 export function searchUniverse(query: string, limit = 7): UniverseTicker[] {
   const q = query
