@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.171.4] - 2026-12-07
+
+STOP says what stays in the circle.
+
+### Changed
+
+- After STOP in a connected chat, your circle record is not part of your account download or deletion: the reply, the delete prompt, the download and the privacy page now say so
+- Send /leave in that chat to delete the circle record
+
 ## [0.171.3] - 2026-12-07
 
 No price for a name Lyra no longer covers.
@@ -3619,7 +3628,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.3...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.4...HEAD
+[0.171.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.3...v0.171.4
 [0.171.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.2...v0.171.3
 [0.171.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.1...v0.171.2
 [0.171.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.0...v0.171.1

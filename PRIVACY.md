@@ -81,8 +81,8 @@ The download and the deletion cover your account, and briefing subscriptions mad
 in or under your confirmed email address. What is held under a Telegram chat (the
 invite-only circle, and briefings signed up for on Telegram without signing in) is covered only
 for a private chat connected with the Connect Telegram button in the app: Lyra keeps a record
-that the chat opened your link, until you send STOP there or delete your account. Once the linked record described above is in the database, deleting your account also deletes what is filed there under your record, including for a chat joined to it; STOP in that chat takes it off your record. For any other
-chat, /leave there deletes your circle record (feedback notes you sent stay) and STOP ends the
+that the chat opened your link, until you send STOP there or delete your account. After STOP the chat is no longer covered: its circle record stays until you send /leave there. Once the linked record described above is in the database, deleting your account also deletes what is filed there under your record, including for a chat joined to it; STOP in that chat takes it off your record. For any other
+chat, including one where you sent STOP, /leave there deletes your circle record (feedback notes you sent stay) and STOP ends the
 briefings.
 
 ## Changes
