@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.149.18',
+    date: '2026-12-07',
+    title: 'A safe way to clear old scan data',
+    highlights: [
+      'Lyra can now clear old scan rows that nothing reads, so the database does not fill up. It is switched off and has deleted nothing.',
+      'It refuses to delete while any older setup has not had its result measured.',
+    ],
+  },
+  {
     version: '0.149.9',
     date: '2026-12-07',
     title: 'Retired companies show no price, and Solo says when prices were read',

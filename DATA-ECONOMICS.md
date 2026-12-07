@@ -178,9 +178,10 @@ The manifest lives in [`scripts/check-data-economics.mjs`](./scripts/check-data-
 and mirrors this section - change horizons HERE first, then the manifest.
 
 **Pruning.** [`scripts/prune-old-rows.sql`](./scripts/prune-old-rows.sql) runs nightly after a
-successful outcome job. It only counts until the repository variable `PRUNE_OLD_ROWS` is `on`,
-because deleting cannot be undone. It honours the audited hazards: each symbol's newest
-`stock_signals` row stays, so does any setup whose outcome is not yet measured, notification
+successful outcome job. It is off until the repository variable `PRUNE_OLD_ROWS` is set (`dry-run`
+prints counts, `on` deletes), because deleting cannot be undone. It refuses to delete anything while
+a setup past the cut-off has no measured outcome. It honours the audited hazards: each symbol's
+newest `stock_signals` row stays, notification
 tables are never touched, and candles are kept 380 days (below ~372 the yearly-review query
 silently returns a later bar).
 
@@ -270,8 +271,8 @@ sections 3, 4 and 6, which predate it.
   `stock_signal_scores` 47 MB.
 - Past their audited horizons: `stock_alerts` older than 31 days (about 58 MB, 93% of rows),
   `stock_indicators` older than 30 days (about 23 MB), `stock_signals` older than 120 days
-  (about 28 MB). A nightly pruning job now exists (section 6); it deletes only once
-  `PRUNE_OLD_ROWS` is `on`. Deleted space is reused rather than returned, so the figure stops growing
+  (about 28 MB). A pruning job now exists (section 6); it is off until
+  `PRUNE_OLD_ROWS` is set. Deleted space is reused rather than returned, so the figure stops growing
   more than it falls. The one-off commands are in
   [`lyra-operations/2026-12-07-ci-data-intake-audit.md`](lyra-operations/2026-12-07-ci-data-intake-audit.md).
 - Actions (12 days of runs): the hourly scanner fired 567 times, median 4.0 minutes (233 s of it the

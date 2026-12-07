@@ -20,8 +20,14 @@ def test_every_delete_sits_behind_the_apply_switch() -> None:
     assert "\\set apply 0" in before
 
 
-def test_it_runs_only_after_a_successful_outcome_job_and_counts_unless_switched_on() -> None:
+def test_it_refuses_to_delete_while_an_old_setup_is_unmeasured() -> None:
+    after = SQL.partition("\\if :apply\n")[2]
+    assert after.index("\\if :blocked") < after.index("raise exception") < after.index("delete from")
+
+
+def test_it_is_off_unless_switched_on_and_runs_only_after_a_successful_outcome_job() -> None:
     assert WORKFLOW.index("id: outcomes") < WORKFLOW.index("name: Prune rows past retention")
     step = WORKFLOW.split("name: Prune rows past retention", 1)[1].split("\n      #", 1)[0]
     assert "steps.outcomes.outcome == 'success'" in step
+    assert "(vars.PRUNE_OLD_ROWS == 'dry-run' || vars.PRUNE_OLD_ROWS == 'on')" in step
     assert "vars.PRUNE_OLD_ROWS == 'on' && '1' || '0'" in step

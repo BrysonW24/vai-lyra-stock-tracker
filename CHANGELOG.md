@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.149.18] - 2026-12-07
+
+A safe way to clear old scan data.
+
+### Changed
+
+- Lyra can now clear old scan rows that nothing reads, so the database does not fill up. It is switched off and has deleted nothing.
+- It refuses to delete while any older setup has not had its result measured.
+
 ## [0.149.9] - 2026-12-07
 
 Retired companies show no price, and Solo says when prices were read.
@@ -2149,7 +2158,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.9...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.18...HEAD
+[0.149.18]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.9...v0.149.18
 [0.149.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.8...v0.149.9
 [0.149.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.7...v0.149.8
 [0.149.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.6...v0.149.7

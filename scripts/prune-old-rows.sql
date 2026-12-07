@@ -1,8 +1,10 @@
 -- Nightly retention: delete rows older than every reader of their table (DATA-ECONOMICS.md, section 6).
 -- Run by nightly-maintenance.yml AFTER a successful outcome job, never before it.
 --
---   psql "$URL" -v apply=0 -f scripts/prune-old-rows.sql    # count only
+--   psql "$URL" -f scripts/prune-old-rows.sql               # dry run: counts only (the default)
 --   psql "$URL" -v apply=1 -f scripts/prune-old-rows.sql    # delete
+--
+-- It REFUSES to delete anything while a setup older than the signal cut-off has no measured outcome.
 --
 -- Output is counts only: this log is public. One transaction, so it all happens or none of it does.
 \set ON_ERROR_STOP on
@@ -25,16 +27,22 @@ create temp view prune_stock_candles as
 create temp view prune_stock_alerts as
   select id from public.stock_alerts where created_at < now() - interval '31 days';
 
--- 120 days: the outcome window plus margin. Kept regardless of age: each symbol's newest signal
--- (the next scan compares with it) and any setup whose outcome has not been measured.
+-- 120 days: the outcome window plus margin. Each symbol's newest signal stays whatever its age
+-- (the next scan compares with it).
 create temp view prune_stock_signals as
   select s.id from public.stock_signals s
    where s.created_at < now() - interval '120 days'
      and exists (select 1 from public.stock_signals n
-                  where n.symbol = s.symbol and n.timeframe = s.timeframe and n.candle_time > s.candle_time)
-     and (s.signal_status not in ('strong_setup', 'watchlist_setup')
-          or exists (select 1 from public.signal_outcomes o
-                      where o.symbol = s.symbol and o.signal_candle_time = s.candle_time));
+                  where n.symbol = s.symbol and n.timeframe = s.timeframe and n.candle_time > s.candle_time);
+
+-- Setups past that cut-off that were never measured. Any at all blocks every delete: their candles
+-- and signals are the only way to measure them. Only these two statuses are ever measured.
+create temp view unmeasured_setups as
+  select s.id from public.stock_signals s
+   where s.created_at < now() - interval '120 days'
+     and s.signal_status in ('strong_setup', 'watchlist_setup')
+     and not exists (select 1 from public.signal_outcomes o
+                      where o.symbol = s.symbol and o.signal_candle_time = s.candle_time);
 
 -- 30 days: nothing reads this table; a month for debugging.
 create temp view prune_stock_indicators as
@@ -50,7 +58,13 @@ union all select 'stock_signals', count(*) from prune_stock_signals
 union all select 'stock_indicators', count(*) from prune_stock_indicators
 union all select 'market_context_snapshots', count(*) from prune_market_context_snapshots;
 
+select count(*) as unmeasured, count(*) > 0 as blocked from unmeasured_setups \gset
+\echo 'setups past the cut-off with no measured outcome:' :unmeasured
+
 \if :apply
+  \if :blocked
+    do $$ begin raise exception 'refusing to delete: measure every old setup first (Outcome Backfill)'; end $$;
+  \endif
   delete from public.stock_alerts where id in (select id from prune_stock_alerts);
   delete from public.stock_candles where id in (select id from prune_stock_candles);
   delete from public.stock_signals where id in (select id from prune_stock_signals);
