@@ -377,6 +377,13 @@ export class CircleStore {
     await this.redis(['EXPIRE', `${PREFIX}rated:${chatId}`, RATING_TTL + 2 * 86_400]);
   }
 
+  /** One reader's own thumbs on the reads still kept. Asks for their field only, never the whole read's. */
+  async ratingsBy(chatId: string): Promise<Array<{ readId: string; rating: 'up' | 'down' }>> {
+    const reads = asStrings(await this.redis(['SMEMBERS', `${PREFIX}rated:${chatId}`])).sort();
+    const thumbs = await Promise.all(reads.map((readId) => this.redis(['HGET', `${PREFIX}ratings:${readId}`, chatId])));
+    return reads.flatMap((readId, i) => (thumbs[i] === 'u' || thumbs[i] === 'd' ? [{ readId, rating: thumbs[i] === 'u' ? ('up' as const) : ('down' as const) }] : []));
+  }
+
   /** How each of these reads was rated, for the owners: counts only, never who. */
   async ratingCounts(readIds: readonly string[]): Promise<Array<{ readId: string; up: number; down: number }>> {
     return Promise.all(
