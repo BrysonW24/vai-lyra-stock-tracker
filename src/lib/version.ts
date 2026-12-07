@@ -31,6 +31,55 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.169.8',
+    date: '2026-12-07',
+    title: 'Setup sector figures are clearer in the dark theme',
+    highlights: ['The figure on each sector tile of the setup screen is drawn a little stronger in the dark theme, so the first two can be read as easily as the rest.'],
+  },
+  {
+    version: '0.169.7',
+    date: '2026-12-07',
+    title: 'The Solo updates page says Lyra is in pilot',
+    highlights: [
+      'The Solo market read now opens with Lyra is in pilot, beside its count of names read.',
+    ],
+  },
+  {
+    version: '0.169.6',
+    date: '2026-12-07',
+    title: 'Alerts say what was measured',
+    highlights: [
+      'Signal alerts now read weakening or no signal where they carried the engine\'s do not add or hold.',
+      'The daily brief\'s risk line names each holding with its own state, where it gave every one the first one\'s.',
+      'It no longer says to review exposure before adding, except on the operator\'s own signed-in account.',
+      'Signal tables, the drawer, home tiles and the holding slide say weakening or no signal where they said do not add or hold.',
+      'The Paper Bot card and a lesson line no longer tell you what to do.',
+    ],
+  },
+  {
+    version: '0.169.2',
+    date: '2026-12-07',
+    title: 'Setup sector tiles can be read in the light theme',
+    highlights: [
+      'The sector names and figures on the setup screen now use the dark text colour in the light theme. The coloured borders and tints stay, and the dark theme is as it was.',
+      'The sector count no longer counts the "Other" tile as a sector.',
+    ],
+  },
+  {
+    version: '0.169.1',
+    date: '2026-12-07',
+    title: 'The news wire says when part of it could not be read',
+    highlights: [
+      'When the signal changes, the news or the calendar cannot be read and other rows are showing, the wire now says which part is missing and that the list may be incomplete.',
+    ],
+  },
+  {
+    version: '0.169.0',
+    date: '2026-12-07',
+    title: 'Main buttons are easier to read in the dark theme',
+    highlights: ['In the dark theme the colour behind the main buttons is a little deeper, so the white words stand out.'],
+  },
+  {
     version: '0.168.15',
     date: '2026-12-07',
     title: 'Your download and account deletion use confirmed details only',

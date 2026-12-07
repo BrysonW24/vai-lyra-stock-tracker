@@ -134,8 +134,8 @@ export function computeNextBestActions(
       tone: 'info',
       priority: 50,
       symbol: s.symbol,
-      title: `Paper-test ${s.symbol} before risking real money`,
-      detail: 'Run it through the Paper Bot to see how the setup plays out.',
+      title: `${s.symbol} can be followed in the Paper Bot`,
+      detail: 'The Paper Bot tracks how a setup plays out with no real money.',
       cta: { label: 'Paper Bot', href: '/paper-bot' },
     });
   }

@@ -9,6 +9,7 @@ import { useAlertPrefs, ALERT_MODES } from '@/lib/alert-prefs';
 import { formatCurrency, formatNumber, formatSignedNumber, formatSignedPercent, scanTimeframe } from '@/lib/format';
 import { useRelativeTime } from '@/lib/use-relative-time';
 import { stateLabel } from '@/lib/portfolio-actions';
+import { useDirectCalls } from '@/components/DirectCalls';
 
 interface MetricStripProps {
   data: DashboardData;
@@ -57,6 +58,7 @@ function FaceBlock({ face, icon: Icon }: { face: Face; icon: LucideIcon }) {
  */
 export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
   const ago = useRelativeTime();
+  const direct = useDirectCalls();
   const { activeMode, statusLabel } = useAlertPrefs();
   const modeMeta = ALERT_MODES.find((m) => m.value === activeMode) ?? ALERT_MODES[0];
 
@@ -123,13 +125,13 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
       icon: Radar,
       faces: [
         bestSetup
-          ? { label: 'Setup', value: `${bestSetup.symbol} ${bestSetup.score}`, detail: `${stateLabel(bestSetup.actionState)} ${formatSignedNumber(bestSetup.scoreDelta, 0)}`, tone: 'text-accent' }
+          ? { label: 'Setup', value: `${bestSetup.symbol} ${bestSetup.score}`, detail: `${stateLabel(bestSetup.actionState, direct)} ${formatSignedNumber(bestSetup.scoreDelta, 0)}`, tone: 'text-accent' }
           : { label: 'Setup', value: 'N/A', detail: 'No signal', tone: 'text-ink-3' },
         bestSetup
           ? { label: 'Read', value: `RSI ${formatNumber(bestSetup.rsi, 0)}`, detail: `hist ${formatSignedNumber(bestSetup.macdHistogram, 2)}`, tone: 'text-blue-info' }
           : { label: 'Read', value: '-', detail: 'No signal', tone: 'text-ink-3' },
         runnerUp
-          ? { label: 'Runner-up', value: `${runnerUp.symbol} ${runnerUp.score}`, detail: stateLabel(runnerUp.actionState), tone: 'text-ink-2' }
+          ? { label: 'Runner-up', value: `${runnerUp.symbol} ${runnerUp.score}`, detail: stateLabel(runnerUp.actionState, direct), tone: 'text-ink-2' }
           : { label: 'Runner-up', value: '-', detail: 'One name', tone: 'text-ink-3' },
       ],
     },

@@ -7,6 +7,7 @@ import type { DashboardData } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import { buildDailyBrief, type BriefTone } from '@/lib/daily-brief';
 import { BriefAiNarration } from '@/components/BriefAiNarration';
+import { useDirectCalls } from '@/components/DirectCalls';
 import { formatSignedNumber } from '@/lib/format';
 
 const TONE_DOT: Record<BriefTone, string> = {
@@ -118,7 +119,8 @@ interface DailyBriefCardProps {
  * scan; nothing here is AI-invented.
  */
 export function DailyBriefCard({ data, market }: DailyBriefCardProps) {
-  const brief = useMemo(() => buildDailyBrief(data, market), [data, market]);
+  const direct = useDirectCalls();
+  const brief = useMemo(() => buildDailyBrief(data, market, direct), [data, market, direct]);
   // The same brief with nobody's book in it: what a free model is shown for a no-account reader
   // who has not switched on "Include my book".
   const marketBrief = useMemo(() => buildDailyBrief({ ...data, portfolio: [], watchlist: [] }, market), [data, market]);

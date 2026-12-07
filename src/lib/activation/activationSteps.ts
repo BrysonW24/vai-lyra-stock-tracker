@@ -117,7 +117,7 @@ export const SIGNAL_TABLE_ROWS = [
     ticker: 'NVDA',
     score: 41,
     delta: -12,
-    status: 'Do Not Add',
+    status: 'Weakening',
     rsi: 35,
     macdHist: -0.12,
   },

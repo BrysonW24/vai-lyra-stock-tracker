@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InterestChecklist } from '@/components/preferences/InterestChecklist';
 import { TickerNotScanned } from '@/components/TickerNotScanned';
 import { MarketReadView } from '@/components/updates/MarketReadView';
+import { SoloMarketReadView } from '@/components/updates/SoloMarketRead';
 import { PILOT_LINE } from '@/lib/circle/ui';
 import { PILOT_OPENING } from '@/lib/pilot';
 
@@ -18,6 +19,7 @@ describe('the screens that state coverage', () => {
       <InterestChecklist key="setup" value={[]} onChange={() => {}} />,
       <TickerNotScanned key="ticker" symbol="ZZZZ" scannedCount={12} examples={[]} />,
       <MarketReadView key="updates" read={null} available />,
+      <SoloMarketReadView key="solo-updates" read={null} />,
     ]) {
       expect(render(screen).container.textContent).toContain(PILOT_OPENING);
       cleanup();
