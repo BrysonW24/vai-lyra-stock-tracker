@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.175.0] - 2026-12-07
+
+Setup and tour name real coverage.
+
+### Changed
+
+- The Solo welcome line and the Signal Radar tour card no longer claim every or major US tech stock: each mode says what it actually scores.
+
 ## [0.174.4] - 2026-12-07
 
 Two small readability fixes on a phone.
@@ -3818,7 +3826,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.174.4...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.0...HEAD
+[0.175.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.174.4...v0.175.0
 [0.174.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.174.3...v0.174.4
 [0.174.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.174.2...v0.174.3
 [0.174.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.174.1...v0.174.2
