@@ -407,7 +407,8 @@
         "src/lib/portfolio-totals.ts",
         "src/lib/portfolio-import/",
         "src/lib/ipos-demo-rows.ts",
-        "src/lib/use-solo-quotes.ts"
+        "src/lib/use-solo-quotes.ts",
+        "src/lib/portfolio-frame.ts"
       ],
       "chains": [
         "data-integrity"
