@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.170.1] - 2026-12-07
+
+Lyra is in pilot beside every count of names.
+
+### Changed
+
+- The home tiles, the radar table and the setup market step now say Lyra is in pilot beside their counts.
+
 ## [0.170.0] - 2026-12-07
 
 Telegram connects with the Connect Telegram button only.
@@ -3539,7 +3547,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.1...HEAD
+[0.170.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.0...v0.170.1
 [0.170.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.8...v0.170.0
 [0.169.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.7...v0.169.8
 [0.169.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.6...v0.169.7

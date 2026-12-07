@@ -8,6 +8,7 @@ import type { SignalRow } from '@/types/scanner';
 import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
 import { StatusBadge } from '@/components/StatusBadge';
 import { TickerLogo } from '@/components/TickerLogo';
+import { PILOT_OPENING } from '@/lib/pilot';
 import { SignalDrawer } from '@/components/SignalDrawer';
 import { TrackRecordLink } from '@/components/track-record/TrackRecordLink';
 import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
@@ -214,7 +215,7 @@ export function SignalTable({
               terms={COLUMN_HELP}
             />
           </div>
-          <p className="mt-1 font-mono text-xs text-ink-2">Showing {rows.length} of {signals.length} names</p>
+          <p className="mt-1 font-mono text-xs text-ink-2">{PILOT_OPENING} Showing {rows.length} of {signals.length} names</p>
           <TrackRecordLink />
         </div>
         {!compact && (

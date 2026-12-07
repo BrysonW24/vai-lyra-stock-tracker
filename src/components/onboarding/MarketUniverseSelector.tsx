@@ -3,6 +3,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { MarketUniverseSelection } from '@/lib/onboarding';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
+import { PILOT_OPENING } from '@/lib/pilot';
 
 /** The stored categories of the scanned names (stock_tickers.category), as a reader sees them. */
 const CATEGORY_LABELS: Record<string, string> = {
@@ -99,6 +100,7 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
   return (
     <div className="space-y-4">
       <p className="text-[12px] leading-snug text-ink-2">
+        {PILOT_OPENING}{' '}
         {solo
           ? 'Without an account, Lyra scores a handful of US tech names from daily prices.'
           : `Lyra continuously scans ${count ? `${count} ` : ''}top US (NASDAQ/NYSE) tech names - hourly.${unread}`}{' '}
