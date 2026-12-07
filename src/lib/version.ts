@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.162.1',
+    date: '2026-12-07',
+    title: 'A weekend move says which days it covers',
+    highlights: [
+      'When Bitcoin has no price for the day before, its change now says which close it is measured from instead of "on the day".',
+      'The macro card names the day its undated rows are from, and every "worth knowing" line on the Updates page carries its date.',
+    ],
+  },
+  {
     version: '0.162.0',
     date: '2026-12-07',
     title: 'One loop report a Friday',
