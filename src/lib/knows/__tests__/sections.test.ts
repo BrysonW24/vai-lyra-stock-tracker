@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { normaliseProfile } from '@/lib/preferences/profile';
+import { bookSection, messageSection, noticedSection, setupSection } from '../sections';
+
+describe('what Lyra knows, in words', () => {
+  it('lists only what was answered, in plain words, and offers to clear it', () => {
+    const section = setupSection({ baseCurrency: 'AUD', riskComfort: 'balanced', primaryGoal: 'long_term_growth', cashAvailable: 12000 }, 'account');
+    expect(section.facts).toEqual([
+      { label: 'Currency', value: 'AUD' },
+      { label: 'Comfort with risk', value: 'balanced' },
+      { label: 'Main goal', value: 'long term growth' },
+      { label: 'Cash available', value: 'AUD 12,000' },
+    ]);
+    expect(section.actions?.map((a) => a.item)).toEqual(['setup']);
+  });
+
+  it('offers no clear when only a name and currency are held', () => {
+    expect(setupSection({ displayName: 'Sam', baseCurrency: 'AUD' }, 'device').actions).toEqual([]);
+  });
+
+  it('keeps a failed read apart from an empty one', () => {
+    expect(bookSection(null, 'account')).toMatchObject({ state: 'unavailable', facts: [] });
+    expect(bookSection({ holdings: 0, watchlist: 0, levels: 0, trades: 0 }, 'account')).toMatchObject({ state: 'ok', facts: [] });
+    expect(messageSection(null, 'account').state).toBe('unavailable');
+    expect(noticedSection(null, 'account')).toMatchObject({ state: 'unavailable', actions: undefined });
+  });
+
+  it('names channels but no address, and says when quiet hours are off', () => {
+    const section = messageSection(
+      { quietHoursEnabled: false, quietStart: '22:00', quietEnd: '07:00', channels: ['telegram'], schedule: { morning: '07:00', evening: null, days: [5, 1] } },
+      'account',
+    );
+    expect(section.facts).toEqual(
+      expect.arrayContaining([
+        { label: 'Channels', value: 'telegram' },
+        { label: 'Quiet hours', value: 'off' },
+        { label: 'Evening time', value: 'off' },
+        { label: 'Days', value: 'Mon, Fri' },
+      ]),
+    );
+  });
+
+  it('says when a noticed interest lapses', () => {
+    const profile = normaliseProfile({ noticed: [{ symbol: 'NVDA', at: '2026-12-01T00:00:00Z' }] }, Date.parse('2026-12-07T00:00:00Z'));
+    const section = noticedSection({ profile }, 'device');
+    expect(section.facts).toEqual([{ label: 'You asked about NVDA', value: 'forgotten after 2026-12-31' }]);
+    expect(section.actions?.map((a) => a.item)).toEqual(['noticed']);
+    expect(noticedSection({ profile: null }, 'device')).toMatchObject({ facts: [], actions: [] });
+    const keeping = noticedSection({ profile: null, capture: { on: true, activity: 0, chat: 0 } }, 'account');
+    expect(keeping.actions?.map((a) => a.item)).toEqual(['capture']);
+  });
+});
+
+describe('clearing setup answers on this device', () => {
+  it('does not offer to clear the one answer the device keeps', () => {
+    const kept = setupSection({ tradedBefore: 'yes' }, 'device');
+    expect(kept.facts.map((f) => f.label)).toEqual(['Traded before']);
+    expect(kept.actions).toEqual([]);
+  });
+});

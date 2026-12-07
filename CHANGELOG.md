@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.165.18] - 2026-12-07
+
+See what Lyra knows about you, and correct or clear it.
+
+### Changed
+
+- A new screen under your account lists your setup answers, holdings and watchlist counts, message choices and what Lyra noticed, and says whether each is kept with your account or on this device.
+- Change any of it from the same screen, clear your setup answers or what was noticed, and download your account.
+- Facts you tell Lyra will be listed and can be forgotten once memory is switched on.
+
 ## [0.165.17] - 2026-12-07
 
 Quiet hours are read the way you set them.
@@ -2936,7 +2946,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.17...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.18...HEAD
+[0.165.18]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.17...v0.165.18
 [0.165.17]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.16...v0.165.17
 [0.165.16]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.15...v0.165.16
 [0.165.15]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.14...v0.165.15
