@@ -5,6 +5,8 @@ import {
   type TrackRecord,
   type HorizonStat,
   formatPct,
+  dateWithAge,
+  daysSince,
   MIN_SAMPLE_FOR_CONFIDENCE,
 } from '@/lib/track-record';
 import { ShareButton } from '@/components/native/ShareButton';
@@ -54,11 +56,6 @@ function HorizonCell({ stat }: { stat: HorizonStat }) {
 }
 
 const STALE_RECORD_DAYS = 14;
-
-function daysSince(date: string): number {
-  const ms = Date.now() - new Date(date).getTime();
-  return Number.isFinite(ms) ? Math.floor(ms / 86_400_000) : 0;
-}
 
 export function TrackRecordView() {
   const [data, setData] = useState<TrackRecordResponse | null>(null);
@@ -137,7 +134,7 @@ export function TrackRecordView() {
 
           {data.window && daysSince(data.window.to) >= STALE_RECORD_DAYS && (
             <p className="rounded-cell border border-accent-border/60 bg-accent-tint/60 px-3 py-2 text-[12px] text-accent">
-              The newest signal in this record is from {data.window.to}, {daysSince(data.window.to)} days ago. It is not current.
+              The newest signal in this record is from {dateWithAge(data.window.to)}. It is not current.
             </p>
           )}
 
@@ -151,6 +148,9 @@ export function TrackRecordView() {
                     {group.totalRows} signals{thin ? ' · still measuring' : ''}
                   </span>
                 </div>
+                {group.newest && (
+                  <p className="-mt-2 mb-3 text-[11px] text-ink-3">Newest signal counted here: {dateWithAge(group.newest)}.</p>
+                )}
                 {thin ? (
                   <p className="text-[12px] text-accent">
                     Below {MIN_SAMPLE_FOR_CONFIDENCE} resolved signals - too few to read as a rate yet. Shown for

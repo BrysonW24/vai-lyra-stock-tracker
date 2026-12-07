@@ -1,0 +1,74 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SoloMarketReadView } from '@/components/updates/SoloMarketRead';
+import { resetCacheForTests } from '@/lib/cache';
+import * as facts from '@/lib/updates/facts';
+import { composeSoloRead, loadSoloRead } from '@/lib/updates/solo-read';
+
+const row = (symbol: string, close: number, prior: number, status: string, priorStatus: string): facts.SessionRow => ({
+  symbol,
+  category: 'test',
+  stock_signals: [
+    { candle_time: '2026-12-04T21:00:00Z', signal_score: 70, signal_status: status, volume_ratio: 1 },
+    { candle_time: '2026-12-03T21:00:00Z', signal_score: 60, signal_status: priorStatus, volume_ratio: 1 },
+  ],
+  stock_candles: [
+    { candle_time: '2026-12-04T21:00:00Z', close },
+    { candle_time: '2026-12-03T21:00:00Z', close: prior },
+  ],
+});
+const session: facts.SessionFacts = {
+  session: '2026-12-04',
+  listed: 4,
+  hash: 'h',
+  computedAt: '2026-12-05T02:30:00Z',
+  rows: [row('AAA', 110, 100, 'strong_setup', 'watchlist_setup'), row('BBB', 95, 100, 'no_signal', 'strong_setup'), row('CCC', 101, 100, 'watchlist_setup', 'no_signal')],
+};
+
+beforeEach(() => resetCacheForTests());
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe('Solo market read', () => {
+  it('puts the session into figures, with no model prose', () => {
+    const read = composeSoloRead(session);
+    const lines = read.figures.flatMap((block) => block.lines);
+    expect(lines).toContain('3 of 4 listed names read.');
+    expect(lines).toContain('2 closed higher, 1 lower, 0 unchanged.');
+    expect(lines).toContain('Middle move +1.0%.');
+    expect(lines).toContain('New this session: 1 (AAA).');
+    expect(lines).toContain('No longer strong: 1 (BBB).');
+    expect(lines).toContain('BBB -5.0%');
+    expect(read.prose).toBeNull();
+    expect(lines.join(' ')).not.toMatch(/\b(buy|sell)\b/i);
+  });
+
+  it('works a session out once, however many readers ask', async () => {
+    vi.spyOn(facts, 'currentSession').mockResolvedValue('2026-12-04');
+    const compute = vi.spyOn(facts, 'computeSessionFacts').mockResolvedValue({ ok: true, facts: session });
+    const [a, b] = await Promise.all([loadSoloRead(), loadSoloRead()]);
+    const c = await loadSoloRead();
+    expect([a?.session, b?.session, c?.session]).toEqual(['2026-12-04', '2026-12-04', '2026-12-04']);
+    expect(compute).toHaveBeenCalledTimes(1);
+  });
+
+  it('says data unavailable rather than showing part of a market', async () => {
+    vi.spyOn(facts, 'currentSession').mockResolvedValue('2026-12-03');
+    const compute = vi.spyOn(facts, 'computeSessionFacts').mockResolvedValue({ ok: false, reason: 'thin', covered: 1, listed: 4 });
+    expect(await loadSoloRead()).toBeNull();
+    expect(await loadSoloRead()).toBeNull();
+    expect(compute).toHaveBeenCalledTimes(1);
+    render(<SoloMarketReadView read={null} />);
+    expect(screen.getByText(/data unavailable/)).toBeTruthy();
+  });
+
+  it('names its source and promises no writer', () => {
+    render(<SoloMarketReadView read={composeSoloRead(session)} />);
+    expect(screen.getByText(/Yahoo Finance daily prices, worked out 5 Dec/)).toBeTruthy();
+    expect(document.body.textContent).toContain('No model writes commentary here.');
+    expect(document.body.textContent).not.toContain('published');
+  });
+});
