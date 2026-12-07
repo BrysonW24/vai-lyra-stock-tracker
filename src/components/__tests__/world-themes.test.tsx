@@ -5,13 +5,14 @@ import { WorldThemes } from '@/components/updates/WorldThemes';
 import { buildWorldSnapshot, type DailyBars } from '@/lib/world/compute';
 import { BOARD_INSTRUMENTS, WORLD_INSTRUMENTS } from '@/lib/world/instruments';
 
-const site = vi.hoisted(() => ({ database: true }));
-vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => site.database }));
-
 beforeEach(() => {
-  site.database = true;
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'http://database.test');
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', 'test-key');
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+});
 
 const NOW = Date.parse('2026-11-18T03:00:00Z');
 const times = Array.from({ length: 70 }, (_, i) => Date.parse('2026-09-08T12:00:00Z') / 1000 + i * 86_400);
@@ -27,7 +28,7 @@ describe('world board by theme', () => {
   });
 
   it('promises no closes on Solo, which has no database to record them in', () => {
-    site.database = false;
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
     const { container } = render(<WorldThemes snapshot={snapshot(BOARD_INSTRUMENTS)} />);
     expect(container.textContent).toContain('Theme closes need an account site');
     expect(container.textContent).not.toMatch(/yet|appear|World Sessions/);

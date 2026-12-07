@@ -2,7 +2,6 @@ import type { InstrumentMove, WorldSnapshot } from '@/lib/world/compute';
 import { WORLD_THEMES } from '@/lib/world/instruments';
 import { formatChange, sessionLabel } from '@/lib/world/text';
 import { panelClass } from '@/lib/ui';
-import { isSupabaseConfigured } from '@/lib/supabase/client';
 
 /**
  * "By theme" on the world board: robotics, quantum, AI and the rest, each name with its last close
@@ -41,7 +40,7 @@ export function WorldThemes({ snapshot }: { snapshot: WorldSnapshot }) {
       </h3>
       {!stored ? (
         <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-          {isSupabaseConfigured()
+          {process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
             ? 'Nothing is stored for the themes yet. They appear once the World Sessions job has recorded closes: it runs on weekdays after each market shuts.'
             : 'Theme closes need an account site. Solo has no database, so none are recorded here.'}
         </p>
