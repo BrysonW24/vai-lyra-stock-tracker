@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.14',
+    date: '2026-12-07',
+    title: 'The news wire says when part of it could not be read',
+    highlights: [
+      'When the signal changes, the news or the calendar cannot be read and other rows are showing, the wire now says which part is missing and that the list may be incomplete.',
+    ],
+  },
+  {
     version: '0.180.7',
     date: '2026-12-07',
     title: 'An empty wire no longer says Live',

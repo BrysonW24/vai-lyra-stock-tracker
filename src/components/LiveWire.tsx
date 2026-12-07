@@ -25,6 +25,9 @@ const FILTERS: Array<{ key: 'all' | FeedKind; label: string }> = [
   { key: 'event', label: 'Events' },
 ];
 
+/** What each kind of row is read from, as the incomplete-list line names it. */
+const PART: Record<FeedKind, string> = { signal: 'signal changes', news: 'the news', event: 'the calendar' };
+
 /**
  * Live Wire feed - dense rolling stream of every signal change + market/policy headlines,
  * newest first, with small minimal kind filters.
@@ -34,7 +37,7 @@ export function LiveWire({
   intelligenceIsSample = true,
   hasLiveSignalChanges = false,
   solo = false,
-  readFailed = false,
+  unread = [],
 }: {
   items: FeedItem[];
   /** True when the ticker-news stream is the bundled illustrative sample (no live worker rows). */
@@ -43,8 +46,8 @@ export function LiveWire({
   hasLiveSignalChanges?: boolean;
   /** Solo records no signal changes and syncs no feeds, so its empty wire promises nothing. */
   solo?: boolean;
-  /** True when any of the wire's reads failed, so a gap here may not be a real one. */
-  readFailed?: boolean;
+  /** The kinds whose read failed, so a gap here may not be a real one. */
+  unread?: FeedKind[];
 }) {
   const [filter, setFilter] = useState<'all' | FeedKind>('all');
   const shown = filter === 'all' ? items : items.filter((i) => i.kind === filter);
@@ -54,6 +57,8 @@ export function LiveWire({
   const isLive = items.some((item) => !item.sample);
   const empty = items.length === 0;
   const soloEmpty = solo && items.length === 0;
+  const readFailed = unread.length > 0;
+  const missing = unread.filter((kind) => filter === 'all' || filter === kind).map((kind) => PART[kind]);
 
   return (
     <section className="terminal-panel overflow-hidden rounded-panel">
@@ -99,6 +104,12 @@ export function LiveWire({
       {shown.some((item) => item.sample) && (
         <p className="border-b border-line bg-accent-tint px-3 py-1.5 text-xs leading-snug text-accent">
           Rows tagged &quot;sample&quot; are examples, not real news.
+        </p>
+      )}
+
+      {shown.length > 0 && missing.length > 0 && (
+        <p className="border-b border-line px-3 py-1.5 text-[11px] leading-snug text-ink-dim">
+          Could not be read just now: {missing.join(', ')}. This list may be incomplete.
         </p>
       )}
 
