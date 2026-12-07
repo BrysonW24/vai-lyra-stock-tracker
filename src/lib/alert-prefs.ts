@@ -107,7 +107,8 @@ function commitAlertPrefs(patch: Partial<AlertPrefs>, sync = true): { prefs: Ale
       // Only a mode the reader picked is sent. Single-stock alerts start once the account holds a
       // chosen mode, so a snooze must not write the device's default as if it had been picked.
       if ('mode' in patch) preferences.alertMode = next.mode;
-      preferences.mutedUntil = next.mutedUntil !== null ? new Date(next.mutedUntil).toISOString() : null;
+      // The snooze likewise: a mode choice must not end one, including one set on another device.
+      if ('mutedUntil' in patch) preferences.mutedUntil = next.mutedUntil !== null ? new Date(next.mutedUntil).toISOString() : null;
     }
     if (touchesQuiet) {
       // Same columns the notifications page writes and the router reads - the AccountMenu quiet
@@ -141,6 +142,24 @@ export function saveAlertPrefsWithStatus(patch: Partial<AlertPrefs>): boolean {
 /** The device half only, for a caller that writes the account itself and reports what happened. */
 export function saveAlertPrefsOnDevice(patch: Partial<AlertPrefs>): boolean {
   return commitAlertPrefs(patch, false).storageOk;
+}
+
+/** When a snooze ends, as a reader reads it: "Tue 9:30 am". */
+export function snoozeEndLabel(until: number | string): string {
+  return new Date(until).toLocaleString('en-AU', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+}
+
+/** A snooze set on another device is only on the account. Bring it here so this one can say so. */
+export async function readAccountSnooze(): Promise<void> {
+  const before = loadAlertPrefs().mutedUntil;
+  try {
+    const state = (await (await fetch('/api/notifications', { cache: 'no-store' })).json()) as { snoozedUntil?: string | null };
+    const until = state.snoozedUntil ? Date.parse(state.snoozedUntil) : NaN;
+    // Left alone if the reader changed it here while the account was being read.
+    if (until > Date.now() && loadAlertPrefs().mutedUntil === before) saveAlertPrefsOnDevice({ mutedUntil: until });
+  } catch {
+    /* the device keeps what it has */
+  }
 }
 
 /** Shared alert-prefs state: read, update, and the derived status used by the header badge. */

@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.197.6] - 2026-12-07
+
+The account menu keeps your snooze too.
+
+### Changed
+
+- Picking an alert mode in the account menu no longer ends a snooze. The menu says when it ends.
+
 ## [0.197.5] - 2026-12-07
 
 Choosing an alert mode keeps your snooze.
@@ -2980,7 +2988,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.5...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.6...HEAD
+[0.197.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.5...v0.197.6
 [0.197.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.21...v0.197.5
 [0.165.21]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.20...v0.165.21
 [0.165.20]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.19...v0.165.20
