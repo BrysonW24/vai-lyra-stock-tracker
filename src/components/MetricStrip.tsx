@@ -1,5 +1,6 @@
 'use client';
 
+import { finiteSum } from '@/lib/portfolio-totals';
 import { Activity, BellRing, BriefcaseBusiness, Radar, TrendingDown, TrendingUp, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { DashboardData } from '@/types/scanner';
@@ -69,9 +70,9 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
 
   const nearTrigger = [...data.watchlist].sort((a, b) => b.scoreDelta - a.scoreDelta)[0];
 
-  const portfolioValue = data.portfolio.reduce((sum, h) => sum + h.marketValue, 0);
-  const portfolioPnl = data.portfolio.reduce((sum, h) => sum + h.unrealisedPnl, 0);
-  const portfolioPnlPct = data.portfolio.reduce((sum, h) => sum + h.unrealisedPnlPercent * (h.portfolioWeight / 100), 0);
+  const portfolioValue = finiteSum(data.portfolio.map((h) => h.marketValue));
+  const portfolioPnl = finiteSum(data.portfolio.map((h) => h.unrealisedPnl));
+  const portfolioPnlPct = finiteSum(data.portfolio.map((h) => h.unrealisedPnlPercent * (h.portfolioWeight / 100)));
   const topHolding = [...data.portfolio].sort((a, b) => b.marketValue - a.marketValue)[0];
   const bestPerformer = [...data.portfolio].sort((a, b) => b.unrealisedPnlPercent - a.unrealisedPnlPercent)[0];
 

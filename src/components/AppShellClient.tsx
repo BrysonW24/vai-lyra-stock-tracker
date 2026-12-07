@@ -62,6 +62,7 @@ import { relativeTime } from '@/lib/format';
 import { scanFreshness, STALE_AFTER_HOURS } from '@/lib/scan-freshness';
 import { APP_VERSION } from '@/lib/version';
 import { BrandLogo } from '@/components/BrandLogo';
+import { DataUnavailable, needsLiveData } from '@/components/DataUnavailable';
 import { AlertStatusBadge } from '@/components/AlertStatusBadge';
 import { AccountMenu } from '@/components/AccountMenu';
 import { TickerQuickSearch } from '@/components/TickerQuickSearch';
@@ -356,6 +357,14 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }:
                 <span className="inline-flex h-2 w-2 rounded-full bg-accent" />
                 {soloMode ? 'SOLO' : 'DEMO'}
               </span>
+            ) : data.unavailable ? (
+              <span
+                title="Live data could not be loaded"
+                className="hidden items-center gap-1.5 rounded-cell border border-negative/40 bg-negative/10 px-2 py-1.5 text-[11px] font-medium text-negative sm:flex"
+              >
+                <span className="inline-flex h-2 w-2 rounded-full bg-negative" />
+                Unavailable
+              </span>
             ) : (() => {
               const runFailed = data.latestRun.status === 'failed' || data.latestRun.status === 'skipped';
               const { stale, hoursAgo } = scanFreshness(data.latestRun.finishedAt);
@@ -375,7 +384,9 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }:
                     }`}
                   >
                     <span className={`inline-flex h-2 w-2 rounded-full ${failed ? 'bg-negative' : 'bg-accent'}`} />
-                    {failed
+                    {!data.latestRun.finishedAt
+                      ? 'No scan yet'
+                      : failed
                       ? `Scan ${data.latestRun.status.toUpperCase()}`
                       : `Stale · ${hoursAgo >= 24 ? `${Math.round(hoursAgo / 24)}d` : `${Math.round(hoursAgo)}h`} ago`}
                   </span>
@@ -456,9 +467,15 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }:
           </div>
         )}
 
+        {data.unavailable && (
+          <div className="border-b border-negative/40 bg-negative/10 px-3 py-1.5 text-center text-[11px] text-negative md:px-5">
+            Live data is unavailable right now. Anything missing here is not an empty book.
+          </div>
+        )}
+
         <main className="px-3 py-2.5 md:px-5 md:py-4">
           <DemoConversionCta />
-          {children}
+          {data.unavailable && needsLiveData(pathname) ? <DataUnavailable what="your book and the latest scan" /> : children}
         </main>
 
         <footer className="border-t border-line px-3 py-2 text-[10px] text-ink-dim md:px-5">

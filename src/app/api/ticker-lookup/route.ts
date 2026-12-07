@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { lookupMarketQuote } from '@/lib/market/quote';
+import { normaliseSymbol } from '@/lib/symbols';
 import { rateLimitShared } from '@/lib/ratelimit';
 import { clientIp } from '@/lib/api/ai-guard';
 
@@ -17,6 +18,6 @@ export async function GET(request: NextRequest) {
   if (!rl.allowed) {
     return NextResponse.json({ valid: false, error: 'Too many lookups - wait a moment.' }, { status: 429 });
   }
-  const raw = (request.nextUrl.searchParams.get('symbol') || '').toUpperCase().trim();
+  const raw = normaliseSymbol(request.nextUrl.searchParams.get('symbol') || '');
   return NextResponse.json(await lookupMarketQuote(raw));
 }

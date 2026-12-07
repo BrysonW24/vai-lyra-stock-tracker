@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { validTimezone } from '@/lib/timezone';
 import type { OperatorProfile, CapitalContext, AlertPreferences, StrategySelection } from '@/lib/onboarding';
 
 /**
@@ -14,6 +15,8 @@ interface OnboardingRequest {
   capital?: CapitalContext;
   alerts?: AlertPreferences;
   strategy?: StrategySelection;
+  /** The device's IANA zone - quiet hours are evaluated in it. */
+  timezone?: string;
 }
 
 const demoResponse = () =>
@@ -97,11 +100,13 @@ export async function POST(request: NextRequest) {
     }
 
     if (body.alerts) {
+      const timezone = validTimezone(body.timezone);
       const { error: alertsError } = await supabase
         .from('user_alert_preferences')
         .upsert(
           {
             user_id: user.id,
+            ...(timezone ? { timezone } : {}),
             strong_setup_enabled: body.alerts.strongSetupAlerts,
             portfolio_risk_enabled: body.alerts.portfolioRiskAlerts,
             watchlist_trigger_enabled: body.alerts.watchlistTriggerAlerts,
@@ -123,7 +128,12 @@ export async function POST(request: NextRequest) {
           },
           { onConflict: 'user_id' },
         );
-      if (alertsError) console.warn('Failed to save alert preferences:', alertsError.message);
+      if (alertsError) {
+        return NextResponse.json(
+          { ok: false, error: `Failed to save alert preferences: ${alertsError.message}` },
+          { status: 400 },
+        );
+      }
     }
 
     // Upsert into onboarding_progress table to track completion.

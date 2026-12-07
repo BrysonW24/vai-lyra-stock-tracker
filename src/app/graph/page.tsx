@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import { AppShell } from '@/components/AppShell';
+import { DataUnavailable } from '@/components/DataUnavailable';
 import { InvestigationGraph } from '@/components/findings/InvestigationGraph';
 import { getDashboardData } from '@/lib/data';
 import { getLiveFindings } from '@/lib/findings/server';
@@ -10,7 +11,7 @@ export const metadata = { title: 'Investigation Graph' };
 export const dynamic = 'force-dynamic';
 
 export default async function GraphPage() {
-  const [data, liveFindings] = await Promise.all([getDashboardData(), getLiveFindings()]);
+  const [data, live] = await Promise.all([getDashboardData(), getLiveFindings()]);
 
   return (
     <AppShell data={data}>
@@ -21,9 +22,13 @@ export default async function GraphPage() {
             Every finding&apos;s companies, themes, bottlenecks and buyers on one map. Shared nodes collapse, so you can see which names sit on the same supply-chain bottleneck or theme. Tap any node to investigate its evidence and connections. Research only, not advice.
           </p>
         </div>
-        <Suspense fallback={<p className="text-[11px] text-[#8190a0]">Loading graph...</p>}>
-          <InvestigationGraph findings={liveFindings} />
-        </Suspense>
+        {live.unavailable ? (
+          <DataUnavailable what="your findings" />
+        ) : (
+          <Suspense fallback={<p className="text-[11px] text-[#8190a0]">Loading graph...</p>}>
+            <InvestigationGraph findings={live.findings} />
+          </Suspense>
+        )}
       </div>
     </AppShell>
   );

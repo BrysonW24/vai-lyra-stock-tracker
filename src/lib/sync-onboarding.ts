@@ -1,5 +1,6 @@
 'use client';
 
+import { deviceTimezone } from './timezone';
 import type { OperatorProfile, CapitalContext, AlertPreferences, StrategySelection } from './onboarding';
 
 export interface OnboardingSyncResult {
@@ -21,7 +22,7 @@ export async function syncOperatorProfile(
     const response = await fetch('/api/onboarding', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ profile, completionPct, capital: extras?.capital, alerts: extras?.alerts, strategy: extras?.strategy }),
+      body: JSON.stringify({ profile, completionPct, capital: extras?.capital, alerts: extras?.alerts, strategy: extras?.strategy, timezone: deviceTimezone() }),
     });
 
     const data = await response.json().catch(() => ({ ok: false, error: `Bad response (HTTP ${response.status})` }));

@@ -4,6 +4,7 @@
  * into a compact CONTEXT block for the copilot, and derives a response tone from the user's
  * onboarding profile. The model phrases; it never invents a number or gives advice.
  */
+import { totalsByCurrency } from '@/lib/portfolio-totals';
 import type { DashboardData } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import { derivePrimeSetups } from '@/lib/prime-setups';
@@ -264,12 +265,15 @@ export function buildGrounding(data: DashboardData, now: Date, market?: MarketCo
   }
 
   if (data.portfolio.length > 0) {
-    const value = data.portfolio.reduce((sum, h) => sum + h.marketValue, 0);
-    const pnl = data.portfolio.reduce((sum, h) => sum + h.unrealisedPnl, 0);
-    lines.push(`HOLDINGS (book ${formatCurrency(value)}, P/L ${formatCurrency(pnl)}):`);
+    const book = totalsByCurrency(data.portfolio)
+      .map((t) => `book ${formatCurrency(t.value, t.currency)}, P/L ${formatCurrency(t.pnl, t.currency)}`)
+      .join('; ');
+    lines.push(`HOLDINGS (${book}):`);
     for (const h of data.portfolio.slice(0, 12)) {
       const sig = sigBy.get(h.symbol);
-      lines.push(`- ${h.symbol}: ${formatCurrency(h.marketValue)} (${formatSignedPercent(h.unrealisedPnlPercent)}), weight ${Math.round(h.portfolioWeight)}%${sig ? `, score ${sig.score} ${formatSignedNumber(sig.scoreDelta, 0)}, ${sig.status}` : ''}`);
+      const weight = Number.isFinite(h.portfolioWeight) ? `, weight ${Math.round(h.portfolioWeight)}%` : '';
+      const unscanned = h.scanned === false ? ', not scanned (price only)' : '';
+      lines.push(`- ${h.symbol}: ${formatCurrency(h.marketValue, h.currency)} (${formatSignedPercent(h.unrealisedPnlPercent)})${weight}${unscanned}${sig ? `, score ${sig.score} ${formatSignedNumber(sig.scoreDelta, 0)}, ${sig.status}` : ''}`);
     }
   } else {
     lines.push('HOLDINGS: none added.');
