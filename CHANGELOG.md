@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.162.7] - 2026-12-07
+
+Finish signing up inside Telegram.
+
+### Changed
+
+- After topics and company sizes, the bot asks which names you hold and which reads you want. Names are read by code only.
+- It shows what it understood, with Looks right or Change, then sends the latest read with its date so you see what arrives.
+- A question asked half way is still answered, and STOP works at any step.
+
 ## [0.162.6] - 2026-12-07
 
 Where you stand against your goal, in the weekly and monthly review.
@@ -2598,7 +2608,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.6...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.7...HEAD
+[0.162.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.6...v0.162.7
 [0.162.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.5...v0.162.6
 [0.162.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.4...v0.162.5
 [0.162.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.2...v0.162.4
