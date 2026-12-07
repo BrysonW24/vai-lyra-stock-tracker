@@ -7,12 +7,13 @@
  * phrases and cites; it never chooses to place an order, and its output is rejected if it does not
  * match the schema. This is the substrate the approval-gated paper-trading agent sits on.
  */
-import { complete, type AiProvider } from '@/lib/ai/gateway';
+import type { AiProvider } from '@/lib/ai/gateway';
+import { askModel, type PromptSpec, type Checked } from '@/lib/ai/model';
+import type { ResolvedAiCredentials } from '@/lib/ai/credentials';
 import { getAgentDefinition } from '@/lib/ai/agents/registry';
 import type { AiAgentName, AiToolName } from '@/lib/ai/policy';
 import { validateAgentOutput, assertNoFabricatedNumbers } from '@/lib/ai/guardrails/schema';
 import { evaluateGuardrails } from '@/lib/ai/guardrails/engine';
-import { recordAiRun, hashInput } from '@/lib/ai/audit';
 import { LYRA_IDENTITY, LYRA_GUARDRAILS, composeSystem } from '@/lib/ai/system-prompt';
 import { executeTool } from './tools/runtime';
 import type { EvidenceItem } from './tools';
@@ -38,6 +39,8 @@ export interface AiCreds {
   provider: AiProvider;
   apiKey: string;
   model?: string;
+  /** Where the key came from. Omitted = the caller has already settled who pays (no house charge). */
+  source?: ResolvedAiCredentials['source'];
 }
 
 export interface AgentRunResult {
@@ -96,39 +99,8 @@ function collectStrings(payload: unknown): string[] {
   return out;
 }
 
-/** Call the model for structured output, validate against the agent schema, and audit the run. */
-async function runStructured(opts: {
-  agent: AiAgentName;
-  system: string;
-  prompt: string;
-  creds: AiCreds;
-  toolsUsed: AiToolName[];
-  evidenceIds: string[];
-  inputForHash: unknown;
-  /** The grounding/evidence text the agent was given - numerals outside this set are fabricated. */
-  groundingText: string;
-}): Promise<AgentRunResult> {
-  const { agent, system, prompt, creds, toolsUsed, evidenceIds, inputForHash, groundingText } = opts;
-  const inputHash = hashInput(inputForHash);
-  const started = Date.now();
-  let text = '';
-  let model = creds.model ?? '';
-  let inputTokens: number | null = null;
-  let outputTokens: number | null = null;
-  let costUsd: number | null = null;
-  try {
-    const r = await complete({ provider: creds.provider, apiKey: creds.apiKey, model: creds.model, system, prompt, maxTokens: 700, temperature: 0.3 });
-    text = r.text;
-    model = r.model;
-    inputTokens = r.usage?.inputTokens ?? null;
-    outputTokens = r.usage?.outputTokens ?? null;
-    costUsd = r.costUsd;
-  } catch (err) {
-    await recordAiRun({ userId: 'local', agentName: agent, provider: creds.provider, model, inputHash, outputHash: null, toolsUsed, injectionFlags: [], validationErrors: [], citationCount: 0, status: 'error', refusalReason: null, latencyMs: Date.now() - started });
-    return { ok: false, agent, error: err instanceof Error ? err.message : 'model_error', evidenceIds, toolsUsed };
-  }
-  const latencyMs = Date.now() - started;
-
+/** Check a structured answer: no invented numeral, no advice or injection echo, the strict schema. */
+export function judgeAgentOutput(agent: AiAgentName, text: string, groundingText: string): Checked<unknown> {
   // Fabricated-number guard. The deterministic engine owns numbers; AI only explains. Numerals
   // allowed are exactly those present in the grounding the agent was given. On a violation we
   // strip the offending sentence(s) from the model's free-text fields. If that empties the
@@ -164,12 +136,93 @@ async function runStructured(opts: {
   const validation = validateAgentOutput(agent, parsed);
   const citations = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>).citations : undefined;
   const citationCount = Array.isArray(citations) ? citations.length : 0;
-  const blocked = guardrailBlock.length > 0;
-  const status = blocked || !validation.ok ? (refusalReason ? 'refused' : 'validation_failed') : 'ok';
-  await recordAiRun({ userId: 'local', agentName: agent, provider: creds.provider, model, inputHash, outputHash: hashInput(text), toolsUsed, injectionFlags: [...guardrailBlock, ...guardrailWarnings], validationErrors: validation.errors, citationCount, status, refusalReason: blocked || !validation.ok ? refusalReason : null, latencyMs, inputTokens, outputTokens, costUsd });
-  if (blocked) return { ok: false, agent, error: refusalReason ?? 'guardrail_block', evidenceIds, toolsUsed };
-  if (!validation.ok) return { ok: false, agent, error: refusalReason ?? validation.errors.join('; '), evidenceIds, toolsUsed };
-  return { ok: true, agent, result: parsed, evidenceIds, toolsUsed };
+  const flags = [...guardrailBlock, ...guardrailWarnings];
+  if (!guardrailBlock.length && validation.ok) return { status: 'ok', value: parsed, audited: text, flags, citations: citationCount };
+  return {
+    status: refusalReason ? 'refused' : 'validation_failed',
+    reason: refusalReason ?? validation.errors.join('; '),
+    audited: text,
+    flags,
+    errors: validation.errors,
+    citations: citationCount,
+  };
+}
+
+const evidenceBlock = (evidence: EvidenceItem[]) => evidence.map((e) => `[${e.id}] ${e.text}`).join('\n');
+
+export interface ResearchAnalystInput {
+  symbol: string;
+  question: string;
+  evidence: EvidenceItem[];
+}
+
+export const RESEARCH_ANALYST: PromptSpec<ResearchAnalystInput, unknown> = {
+  feature: 'research_analyst',
+  promptVersion: 'research-analyst-v1',
+  agent: 'research_analyst',
+  words: { symbol: 'reader', question: 'reader', evidence: 'ours' },
+  maxTokens: 700,
+  budgetTokens: 1500,
+  temperature: 0.3,
+  tools: ['search_evidence'],
+  render({ symbol, question, evidence }) {
+    const def = getAgentDefinition('research_analyst');
+    const system = composeSystem([
+      LYRA_IDENTITY,
+      def.purpose,
+      LYRA_GUARDRAILS,
+      `REFUSAL RULES:\n- ${def.refusalRules.join('\n- ')}`,
+      'Use ONLY the EVIDENCE below. In "citations" list the exact evidence ids you actually used (e.g. "theme:agi-infrastructure", "company:NVDA") - at least one. Set "confidence" between 0 and 1.',
+      'Respond with ONLY a JSON object - no prose, no markdown fences - matching exactly: {"summary": string, "keyPoints": string[], "citations": string[], "confidence": number}.',
+      `EVIDENCE:\n${evidenceBlock(evidence)}`,
+    ]);
+    return { system, prompt: `Symbol: ${symbol}\nQuestion: ${question}\n\nJSON:` };
+  },
+  // Allowed numerals: everything in the evidence the agent was given.
+  check: (text, input) => judgeAgentOutput('research_analyst', text, input.evidence.map((e) => e.text).join(' ')),
+};
+
+export interface TradeReadinessInput {
+  symbol: string;
+  signalSnapshot: Record<string, unknown>;
+  evidence: EvidenceItem[];
+}
+
+export const TRADE_READINESS: PromptSpec<TradeReadinessInput, unknown> = {
+  feature: 'trade_readiness',
+  promptVersion: 'trade-readiness-v1',
+  agent: 'trade_readiness',
+  words: { symbol: 'reader', signalSnapshot: 'engine', evidence: 'ours' },
+  maxTokens: 700,
+  budgetTokens: 800,
+  temperature: 0.3,
+  tools: ['search_evidence'],
+  render({ symbol, signalSnapshot, evidence }) {
+    const def = getAgentDefinition('trade_readiness');
+    const system = composeSystem([
+      LYRA_IDENTITY,
+      def.purpose,
+      LYRA_GUARDRAILS,
+      `REFUSAL RULES:\n- ${def.refusalRules.join('\n- ')}`,
+      'Decide ONE readiness verdict, exactly one of: "research_only", "paper_trade_eligible", "blocked_missing_evidence". You output a VERDICT ONLY - never an order, side, quantity, or price. Cite the evidence ids supporting the verdict; list any missing evidence that would strengthen it. Only mark "paper_trade_eligible" when the cited evidence genuinely supports it.',
+      'Respond with ONLY a JSON object - no prose, no markdown - matching exactly: {"readiness": string, "reasons": string[], "missingEvidence": string[], "citations": string[], "confidence": number}.',
+      `SIGNAL SNAPSHOT: ${JSON.stringify(signalSnapshot)}`,
+      `EVIDENCE:\n${evidenceBlock(evidence)}`,
+    ]);
+    return { system, prompt: `Symbol: ${symbol}\nIs there enough cited evidence for this to be a PAPER-trade candidate?\n\nJSON:` };
+  },
+  // Allowed numerals: the deterministic signal snapshot (score/RSI/volume/etc.) plus the evidence
+  // the agent was given. Anything else the model writes is invented.
+  check: (text, input) =>
+    judgeAgentOutput('trade_readiness', text, `${JSON.stringify(input.signalSnapshot)} ${input.evidence.map((e) => e.text).join(' ')}`),
+};
+
+async function runStructured<Input>(spec: PromptSpec<Input, unknown>, input: Input, creds: AiCreds, evidenceIds: string[]): Promise<AgentRunResult> {
+  const agent = spec.agent as AiAgentName;
+  const toolsUsed = spec.tools ?? [];
+  const reply = await askModel(spec, input, { creds: { ...creds, source: creds.source ?? 'user' }, identity: 'local' });
+  if (reply.ok) return { ok: true, agent, result: reply.value, evidenceIds, toolsUsed };
+  return { ok: false, agent, error: reply.reason, evidenceIds, toolsUsed };
 }
 
 /**
@@ -178,7 +231,6 @@ async function runStructured(opts: {
  */
 export async function runResearchAnalyst(params: { symbol: string; question?: string; creds: AiCreds }): Promise<AgentRunResult> {
   const agent: AiAgentName = 'research_analyst';
-  const def = getAgentDefinition(agent);
   const symbol = params.symbol.toUpperCase();
   const question = params.question?.trim() || `Summarise the momentum evidence for ${symbol}.`;
 
@@ -187,28 +239,7 @@ export async function runResearchAnalyst(params: { symbol: string; question?: st
     return { ok: false, agent, error: 'no_evidence', evidenceIds: [], toolsUsed: ['search_evidence'] };
   }
 
-  const system = composeSystem([
-    LYRA_IDENTITY,
-    def.purpose,
-    LYRA_GUARDRAILS,
-    `REFUSAL RULES:\n- ${def.refusalRules.join('\n- ')}`,
-    'Use ONLY the EVIDENCE below. In "citations" list the exact evidence ids you actually used (e.g. "theme:agi-infrastructure", "company:NVDA") - at least one. Set "confidence" between 0 and 1.',
-    'Respond with ONLY a JSON object - no prose, no markdown fences - matching exactly: {"summary": string, "keyPoints": string[], "citations": string[], "confidence": number}.',
-    `EVIDENCE:\n${evidence.map((e) => `[${e.id}] ${e.text}`).join('\n')}`,
-  ]);
-  const prompt = `Symbol: ${symbol}\nQuestion: ${question}\n\nJSON:`;
-
-  return runStructured({
-    agent,
-    system,
-    prompt,
-    creds: params.creds,
-    toolsUsed: ['search_evidence'],
-    evidenceIds: evidence.map((e) => e.id),
-    inputForHash: { symbol, question, evidence },
-    // Allowed numerals: everything in the evidence the agent was given.
-    groundingText: evidence.map((e) => e.text).join(' '),
-  });
+  return runStructured(RESEARCH_ANALYST, { symbol, question, evidence }, params.creds, evidence.map((e) => e.id));
 }
 
 /**
@@ -223,34 +254,9 @@ export async function runTradeReadiness(params: {
   creds: AiCreds;
 }): Promise<AgentRunResult> {
   const agent: AiAgentName = 'trade_readiness';
-  const def = getAgentDefinition(agent);
   const symbol = params.symbol.toUpperCase();
 
   const evidence = (await executeTool(agent, 'search_evidence', { query: `${symbol} momentum thesis risk bottleneck`, limit: 6 })) as EvidenceItem[];
-  const evidenceIds = evidence.map((e) => e.id);
 
-  const system = composeSystem([
-    LYRA_IDENTITY,
-    def.purpose,
-    LYRA_GUARDRAILS,
-    `REFUSAL RULES:\n- ${def.refusalRules.join('\n- ')}`,
-    'Decide ONE readiness verdict, exactly one of: "research_only", "paper_trade_eligible", "blocked_missing_evidence". You output a VERDICT ONLY - never an order, side, quantity, or price. Cite the evidence ids supporting the verdict; list any missing evidence that would strengthen it. Only mark "paper_trade_eligible" when the cited evidence genuinely supports it.',
-    'Respond with ONLY a JSON object - no prose, no markdown - matching exactly: {"readiness": string, "reasons": string[], "missingEvidence": string[], "citations": string[], "confidence": number}.',
-    `SIGNAL SNAPSHOT: ${JSON.stringify(params.signalSnapshot)}`,
-    `EVIDENCE:\n${evidence.map((e) => `[${e.id}] ${e.text}`).join('\n')}`,
-  ]);
-  const prompt = `Symbol: ${symbol}\nIs there enough cited evidence for this to be a PAPER-trade candidate?\n\nJSON:`;
-
-  return runStructured({
-    agent,
-    system,
-    prompt,
-    creds: params.creds,
-    toolsUsed: ['search_evidence'],
-    evidenceIds,
-    inputForHash: { symbol, signalSnapshot: params.signalSnapshot, evidenceRefs: evidenceIds },
-    // Allowed numerals: the deterministic signal snapshot (score/RSI/volume/etc.) plus the
-    // evidence the agent was given. Anything else the model writes is invented.
-    groundingText: `${JSON.stringify(params.signalSnapshot)} ${evidence.map((e) => e.text).join(' ')}`,
-  });
+  return runStructured(TRADE_READINESS, { symbol, signalSnapshot: params.signalSnapshot, evidence }, params.creds, evidence.map((e) => e.id));
 }

@@ -82,9 +82,22 @@ The morning guide uses no model.
     would close it.
 12. **No model pass list.** Nothing stops `LYRA_FREE_POOL` naming a model that was never scored.
 
+## Landed
+
+**0.149.0 - one door.** `askModel()` in `src/lib/ai/model.ts` is the only way the app asks a model.
+A call is a `PromptSpec`: prompt version, usage feature, a label for every input
+(`src/lib/ai/whose-words.ts`), a `render` and a `check`. The specs are in `src/lib/ai/prompts/`
+(the two agents in `run-agent.ts`), listed in `prompts/index.ts`. `model-door.test.ts` fails if
+anything else reaches a provider. Closes gaps 1, 2 and 3 for the app's eight calls (the circle's two
+are listed below), 7 and 8. The agent route's own budget charge moved into the door, and an agent run
+that fails now says which kind of failure rather than repeating the provider's message.
+
 ## Outside this lane
 
 - `src/lib/circle/converse.ts` and `reads.ts` (principal): move both calls to the door so they get
   a prompt version, labels and a usage row.
 - `workers/` (lane A): the paid Python calls have their own versions and ledger and are left as
   they are. Their prompts are scored only by the bake-off's two tasks.
+- `src/app/api/trading/paper-bot/route.ts` (lane C): the propose path runs trade readiness on a
+  hosted key with no budget charge. Passing `creds` whole (with its `source`) to `proposeBotRun`
+  charges it in the door; the command route must then drop its own charge or it is counted twice.

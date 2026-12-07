@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.149.0',
+    date: '2026-12-07',
+    title: 'One door for every AI call: each one versioned, checked before you see it and recorded',
+    highlights: [
+      'Every AI answer in the app now goes through the same path: a versioned prompt, a check against the figures Lyra computed, and one usage record. An answer that fails its check never reaches the screen.',
+      'Smart money only lists a company that its news headlines actually name, and one reading now serves everyone for an hour instead of a new model call on every visit.',
+      'AI requests made on an OpenAI key now ask OpenAI not to store them, and a Google key is no longer sent in the web address.',
+    ],
+  },
+  {
     version: '0.148.1',
     date: '2026-12-07',
     title: 'A backend you can rely on: a scan that sees nothing says so, your alerts only ever go to you, and the rate-decision dates run into 2028',

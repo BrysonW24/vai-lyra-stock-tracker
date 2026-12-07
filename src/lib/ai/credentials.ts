@@ -39,7 +39,7 @@ export interface ResolvedAiCredentials {
    * `free_pool` carries no key and no single provider: the caller hands the request to
    * completeFromPool(), which picks the provider. `provider` is then only a label for the audit row.
    */
-  source: 'user' | 'hosted_openai' | 'shared_google' | 'free_pool' | 'none';
+  source: 'user' | 'hosted_openai' | 'shared_google' | 'hosted_anthropic' | 'free_pool' | 'none';
   /**
    * Set on a HOSTED resolution when this route may also use the free pool: if the house key cannot
    * answer (its budget is spent, its credit has run out, the provider is refusing), the request

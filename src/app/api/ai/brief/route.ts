@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { DailyBrief } from '@/lib/daily-brief';
 import { type AiProvider } from '@/lib/ai/gateway';
-import { answerWith } from '@/lib/ai/answer';
-import { LYRA_IDENTITY, LYRA_GUARDRAILS, LYRA_BRIEF_FORMAT, composeSystem } from '@/lib/ai/system-prompt';
+import { askModel } from '@/lib/ai/model';
+import { DAILY_BRIEF } from '@/lib/ai/prompts/daily-brief';
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
-import { guardProse } from '@/lib/ai/guardrails/prose';
 import { resolveAiCredentials } from '@/lib/ai/credentials';
 import { freePoolAvailable } from '@/lib/ai/free-pool';
 import { guardAiRoute } from '@/lib/api/ai-guard';
@@ -15,8 +14,8 @@ import { guardAiRoute } from '@/lib/api/ai-guard';
  * or give advice. Any failure / disabled mode returns ok:false so the client falls back
  * to the deterministic brief (which always renders).
  *
- * Provider/model dispatch lives in the AI Gateway (src/lib/ai/gateway.ts) - this route
- * just grounds the prompt and delegates. Browser BYOK wins when present; otherwise hosted
+ * The prompt and its check live in src/lib/ai/prompts/daily-brief.ts and the call goes through the
+ * one door (src/lib/ai/model.ts). Browser BYOK wins when present; otherwise hosted
  * OpenAI can run from the server-side OPENAI_API_KEY. Keys are never logged or persisted.
  */
 
@@ -30,18 +29,6 @@ interface BriefRequest {
    * never the free pool - a daily allowance shared by everyone is not spent on page views.
    */
   asked?: boolean;
-}
-
-const SYSTEM = composeSystem([
-  LYRA_IDENTITY,
-  'You will be given a set of FACTS computed deterministically by the app. Write a brief that conveys those facts naturally.',
-  LYRA_GUARDRAILS,
-  LYRA_BRIEF_FORMAT,
-]);
-
-function factsBlock(brief: DailyBrief): string {
-  const lines = brief.lines.map((l) => `- ${l.label}: ${l.text}`).join('\n');
-  return `Headline: ${brief.headline}\nMarket regime: ${brief.regimeLabel}\nFacts:\n${lines}`;
 }
 
 /**
@@ -88,21 +75,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, reason: !asked && freePoolAvailable() ? 'on_request' : 'no_key' });
     }
 
-    // answerWith charges whichever fence applies before the model is called: the house budget for
-    // a hosted key (shared across instances), the per-caller and pool-wide caps for the free pool,
+    // The door charges whichever fence applies before the model is called: the house budget for a
+    // hosted key (shared across instances), the per-caller and pool-wide caps for the free pool,
     // nothing for the caller's own key. Any failure sends the client back to the deterministic
     // brief, which always renders.
-    const prompt = `${factsBlock(brief)}\n\nWrite the brief.${audience(profile)}`;
-    const answer = await answerWith(creds, guard.identity, { system: SYSTEM, prompt, maxTokens: 220, budgetTokens: 220 });
-    if (!answer.ok) return NextResponse.json({ ok: false, reason: answer.reason === 'empty_response' ? 'empty' : answer.reason });
-    const { text } = answer;
-
-    // Output-side guardrails: the allow-set is the facts block the model was given. A weak
-    // model inventing a figure or slipping into advice loses the sentence (or the whole
-    // phrasing); ok:false sends the client back to the deterministic brief, which always renders.
-    const guarded = guardProse(text, [prompt]);
-    if (!guarded.ok) return NextResponse.json({ ok: false, reason: 'guardrail' });
-    return NextResponse.json({ ok: true, text: guarded.text });
+    const reply = await askModel(
+      DAILY_BRIEF,
+      { headline: brief.headline, regimeLabel: brief.regimeLabel, lines: brief.lines, audience: audience(profile) },
+      { creds, identity: guard.identity },
+    );
+    if (reply.ok) return NextResponse.json({ ok: true, text: reply.value });
+    if (reply.failed === 'check') return NextResponse.json({ ok: false, reason: 'guardrail' });
+    return NextResponse.json({ ok: false, reason: reply.reason === 'empty_response' ? 'empty' : reply.reason });
   } catch {
     // Never surface provider errors to the UI - the client falls back to deterministic.
     return NextResponse.json({ ok: false, reason: 'error' });
