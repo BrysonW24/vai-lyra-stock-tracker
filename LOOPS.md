@@ -950,7 +950,6 @@ means no code reads it back. A pull request opened before this check is covered 
 | `inbound_messages` | none | in the schema; no code reads or writes it |
 | `onboarding_progress` | none | reader state: the app writes and reads it |
 | `operator_profiles` | none | reader state: the app writes and reads it |
-| `preference_profiles` | none | reader state: setup and the schedule screen write it, the app reads it; nothing sends on it yet |
 | `order_approvals` | none | in the schema; no code reads or writes it |
 | `order_intents` | none | in the schema; no code reads or writes it |
 | `paper_bot_research_candidates` | none | in the schema; no code reads or writes it |

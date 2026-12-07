@@ -204,6 +204,7 @@
       "section": "Messaging preferences and harness (one profile, ranking by code, schedules, fun facts, pilot requests, the messaging exam and ledger)",
       "paths": [
         "src/lib/preferences/",
+        "src/lib/knows/",
         "src/lib/messaging/",
         "contracts/preferences/",
         "contracts/telegram/",
