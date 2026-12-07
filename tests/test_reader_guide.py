@@ -1,4 +1,4 @@
-"""Reader guides: one per holder, from their own book, off by default, once per slot, at most two a day.
+"""Reader guides: one per holder, from their own book, off by default, once per slot.
 
 Every instant is absolute UTC and every zone explicit, so the results do not depend on the machine."""
 
@@ -52,7 +52,7 @@ class _Query:
         if self.table_name in self.db.get("missing", ()):
             raise RuntimeError("relation does not exist")
         rows = self.db.get(self.table_name, [])
-        if self.table_name in ("portfolio_positions", "watchlist_items", "profiles", "notification_events", "notification_deliveries"):
+        if self.table_name in ("portfolio_positions", "watchlist_items", "profiles", "notification_events"):
             rows = [r for r in rows if all(r.get(k) in v for k, v in self.filters.items())]
         return SimpleNamespace(data=rows)
 
@@ -92,7 +92,6 @@ def app(monkeypatch):
         event_id = f"e{len(sent)}"
         at = app_state.now.isoformat()
         db.setdefault("notification_events", []).append({"id": event_id, "user_id": kwargs["user_id"], "type": "daily_digest", "dedupe_key": key, "created_at": at})
-        db.setdefault("notification_deliveries", []).append({"event_id": event_id, "status": "sent", "channel": "telegram"})
         return DispatchResult(attempted=True, ok=True, delivered=True)
 
     monkeypatch.setattr(rg, "dispatch_notification", fake_dispatch)
@@ -162,13 +161,6 @@ def test_a_reader_who_turned_summaries_off_gets_nothing(app, prefs):
 def test_no_guide_on_a_morning_with_no_new_session(app):
     assert app.run(datetime(2026, 10, 10, 21, 35, tzinfo=timezone.utc)) == 0  # Sunday in Sydney
     assert app.sent == []
-
-
-def test_two_scheduled_messages_a_day_is_the_limit(app):
-    app.db["notification_events"] = [{"id": f"old{n}", "user_id": "u1", "type": kind, "dedupe_key": kind, "created_at": "2026-10-06T20:00:00+00:00"} for n, kind in enumerate(("ai_briefing", "weekly_report"))]
-    app.db["notification_deliveries"] = [{"event_id": f"old{n}", "status": "sent", "channel": "telegram"} for n in range(2)]
-    assert app.run(MORNING) == 0
-    assert [m["user_id"] for m in app.sent] == ["u2"]
 
 
 def test_when_the_sent_history_cannot_be_read_nothing_is_sent(app):

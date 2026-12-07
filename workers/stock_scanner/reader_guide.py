@@ -12,9 +12,10 @@ Two slots, in the reader's own time zone:
 - evening: scheduled events for their own names on the next US session, at 18:00. Nothing is sent on
   an evening with no event for a name of theirs, or when no earnings date could be read.
 
-Digest-type events are never deferred by the router, so quiet hours are honoured here: a morning slot
-moves to the end of the window, an evening slot inside it is dropped. A reader who already has two
-scheduled messages that day gets nothing more. Once per reader, slot and Sydney date.
+Both go out as daily_digest, so the router's limit of two scheduled messages a day counts them
+(src/lib/notifications/dispatch.ts). Digest-type events are never deferred by the router, so quiet
+hours are honoured here: a morning slot moves to the end of the window, an evening slot inside it is
+dropped. Once per reader, slot and Sydney date.
 
 OFF unless ENABLE_READER_GUIDE is true. LYRA_REHEARSAL builds every reader's messages, records them
 and sends none. Logs and the run ledger carry counts only - they are public.
@@ -55,10 +56,6 @@ DEFAULT_MORNING = clock_time(8, 30)
 EVENING_AT = clock_time(18, 0)
 SEND_WINDOW = timedelta(hours=4)  # an hourly cron that GitHub delays or drops still lands inside it
 MAX_NAMES = 30  # keeps a message inside one Telegram bubble
-SCHEDULED_PER_DAY = 2
-# The same set the router's own budget counts (src/lib/notifications/dispatch.ts).
-SCHEDULED_TYPES = ("daily_digest", "ai_briefing", "weekly_report", "monthly_review", "quarterly_review", "yearly_review")
-SENT_CHANNELS = ("push", "telegram", "whatsapp", "slack")
 PILOT_LINE = "Lyra is in pilot and covers about 100 US tech names."
 _NON_US = re.compile(r"\.(AX|NZ|L|TO|HK|T|PA|DE|AS)$")
 # What the live earnings calendar writes (workers/events_worker). Anything else in company_events is a
@@ -157,24 +154,18 @@ def guide_replaces_digest(client: Any, user_id: str) -> bool:
     return bool(load_book(client, user_id)[0])
 
 
-def scheduled_today(client: Any, user_id: str, reader: Reader, now: datetime) -> tuple[int, list[str]]:
-    """(scheduled messages already sent on the reader's day, dedupe keys of recent guide events)."""
+def recent_guide_keys(client: Any, user_id: str, now: datetime) -> list[str]:
+    """Dedupe keys of this reader's guide events from the last 20 hours."""
     rows = (
-        client.table("notification_events").select("id,type,dedupe_key,created_at").eq("user_id", user_id).in_("type", list(SCHEDULED_TYPES))
-        .gte("created_at", (now - timedelta(hours=26)).isoformat()).limit(50).execute().data
+        client.table("notification_events").select("dedupe_key,created_at").eq("user_id", user_id).eq("type", "daily_digest")
+        .gte("created_at", (now - timedelta(hours=20)).isoformat()).limit(50).execute().data
         or []
     )
-    today = now.astimezone(reader.zone).date()
-    ids = [r["id"] for r in rows if (at := _parse_time(r.get("created_at"))) and at.astimezone(reader.zone).date() == today]
-    keys = [
+    return [
         str(r.get("dedupe_key"))
         for r in rows
         if str(r.get("dedupe_key") or "").startswith("reader_guide:") and (at := _parse_time(r.get("created_at"))) and now - at < timedelta(hours=20)
     ]
-    if not ids:
-        return 0, keys
-    sent = client.table("notification_deliveries").select("event_id").in_("event_id", ids).eq("status", "sent").in_("channel", list(SENT_CHANNELS)).execute().data or []
-    return len({r.get("event_id") for r in sent}), keys
 
 
 # --------------------------------------------------------------------------------------------
@@ -368,7 +359,7 @@ def run(now: datetime | None = None, *, quote_fn: Callable = mg.fetch_quote, ear
 
     # The operator already gets their own guide from morning_guide.py; a second one would be a repeat.
     operator = settings.default_user_id if _truthy("ENABLE_MORNING_GUIDE") else ""
-    counts = {key: 0 for key in ("readers", "built", "sent", "not_delivered", "already", "over_budget", "nothing_to_say", "errors")}
+    counts = {key: 0 for key in ("readers", "built", "sent", "not_delivered", "already", "nothing_to_say", "errors")}
     market: _Market | None = None
     for user_id in repo.load_active_user_ids():
         try:
@@ -382,12 +373,8 @@ def run(now: datetime | None = None, *, quote_fn: Callable = mg.fetch_quote, ear
                 if not rehearsal:
                     if not slot_due(reader, slot, now):
                         continue
-                    sent_today, keys = scheduled_today(client, user_id, reader, now)
-                    if any(k.startswith(f"reader_guide:{slot}:") for k in keys):
+                    if any(k.startswith(f"reader_guide:{slot}:") for k in recent_guide_keys(client, user_id, now)):
                         counts["already"] += 1
-                        continue
-                    if sent_today >= SCHEDULED_PER_DAY:
-                        counts["over_budget"] += 1
                         continue
                 if market is None:
                     market = _Market(client, settings, now, quote_fn, earnings_fn)

@@ -103,10 +103,5 @@
     "type",
     "dedupe_key",
     "created_at"
-  ],
-  "notification_deliveries": [
-    "event_id",
-    "status",
-    "channel"
   ]
 }
