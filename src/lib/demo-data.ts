@@ -180,7 +180,7 @@ export const demoDashboardData: DashboardData = {
         'buy_review',
         ['RSI is recovering below 50', 'MACD histogram is compressing toward zero', 'Price remains near the 60-period low', 'Volume is slightly above baseline'],
         ['Volume confirmation is not broad yet'],
-        ['Review position sizing before adding exposure'],
+        ['This signal does not look at position size'],
       ),
       summary: {
         rsi: 'RSI is recovering but still below neutral.',

@@ -414,7 +414,7 @@ export function ModelVerdict({ evidence = loadModelEvidence() }: { evidence?: Ev
               <Eyebrow>Deployed champion {'·'} holdout lift</Eyebrow>
               <div
                 className="font-mono font-semibold tabular-nums"
-                style={{ fontSize: 'clamp(44px,11vw,76px)', lineHeight: 0.92, letterSpacing: '-0.03em', background: 'var(--lyra-cta-gradient)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}
+                style={{ fontSize: 'clamp(44px,11vw,76px)', lineHeight: 0.92, letterSpacing: '-0.03em', background: 'var(--lyra-text-gradient)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}
               >
                 {ch.lift.toFixed(2)}
                 <span style={{ fontSize: '0.42em', color: 'var(--lyra-blue-info)' }}>{'×'}</span>

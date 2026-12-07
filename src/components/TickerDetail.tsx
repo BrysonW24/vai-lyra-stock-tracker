@@ -65,7 +65,7 @@ export function TickerDetail({ signal, intel }: TickerDetailProps) {
               <h1 className="font-mono text-3xl font-semibold tracking-normal text-ink">{signal.symbol}</h1>
               <StatusBadge status={signal.status} />
               <span className="rounded border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-accent">
-                {stateLabel(signal.actionState)}
+                {stateLabel(signal.actionState, signal.actionState === 'do_not_add' || signal.actionState === 'hold')}
               </span>
               <span className="rounded border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-ink-2">
                 {signal.lifecycleState.replaceAll('_', ' ')}

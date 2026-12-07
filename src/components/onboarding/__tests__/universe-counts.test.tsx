@@ -26,7 +26,25 @@ describe('the sector tiles', () => {
     await waitFor(() => expect(screen.getByText(/continuously scans 99 top/)).toBeTruthy());
     expect(tileFigures(container).reduce((sum, n) => sum + n, 0)).toBe(99);
     expect(screen.getByTitle('Other · 17 names')).toBeTruthy();
-    expect(screen.getByText('4 sectors · always on')).toBeTruthy();
+    // Other is a tile, not a sector.
+    expect(screen.getByText('3 sectors · always on')).toBeTruthy();
+  });
+
+  it('use theme ink for their lettering in the light theme, and the sweep colour in the dark', () => {
+    configured.mockReturnValue(false);
+    show({});
+    const tile = screen.getByTitle('Semiconductors');
+    expect(tile.className).toContain('[[data-theme=light]_&]:text-ink');
+    expect(tile.className).toContain('text-[rgb(var(--tile))]');
+    expect(tile.style.color).toBe('');
+  });
+
+  it('draw their figures stronger in the dark theme, and as before in the light', async () => {
+    show({ count: 3, categories: { semiconductor: 3 } });
+    await waitFor(() => expect(screen.getByTitle('Semiconductors · 3 names')).toBeTruthy());
+    const figure = screen.getByTitle('Semiconductors · 3 names').lastElementChild as HTMLElement;
+    expect(figure.className.split(' ')).toContain('opacity-80');
+    expect(figure.className.split(' ')).toContain('[[data-theme=light]_&]:opacity-70');
   });
 
   it('carry no figure when the count cannot be read', async () => {

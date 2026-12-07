@@ -6,6 +6,59 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.169.8] - 2026-12-07
+
+Setup sector figures are clearer in the dark theme.
+
+### Changed
+
+- The figure on each sector tile of the setup screen is drawn a little stronger in the dark theme, so the first two can be read as easily as the rest.
+
+## [0.169.7] - 2026-12-07
+
+The Solo updates page says Lyra is in pilot.
+
+### Changed
+
+- The Solo market read now opens with Lyra is in pilot, beside its count of names read.
+
+## [0.169.6] - 2026-12-07
+
+Alerts say what was measured.
+
+### Changed
+
+- Signal alerts now read weakening or no signal where they carried the engine's do not add or hold.
+- The daily brief's risk line names each holding with its own state, where it gave every one the first one's.
+- It no longer says to review exposure before adding, except on the operator's own signed-in account.
+- Signal tables, the drawer, home tiles and the holding slide say weakening or no signal where they said do not add or hold.
+- The Paper Bot card and a lesson line no longer tell you what to do.
+
+## [0.169.2] - 2026-12-07
+
+Setup sector tiles can be read in the light theme.
+
+### Changed
+
+- The sector names and figures on the setup screen now use the dark text colour in the light theme. The coloured borders and tints stay, and the dark theme is as it was.
+- The sector count no longer counts the "Other" tile as a sector.
+
+## [0.169.1] - 2026-12-07
+
+The news wire says when part of it could not be read.
+
+### Changed
+
+- When the signal changes, the news or the calendar cannot be read and other rows are showing, the wire now says which part is missing and that the list may be incomplete.
+
+## [0.169.0] - 2026-12-07
+
+Main buttons are easier to read in the dark theme.
+
+### Changed
+
+- In the dark theme the colour behind the main buttons is a little deeper, so the white words stand out.
+
 ## [0.168.15] - 2026-12-07
 
 Your download and account deletion use confirmed details only.
@@ -3476,7 +3529,13 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.15...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.8...HEAD
+[0.169.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.7...v0.169.8
+[0.169.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.6...v0.169.7
+[0.169.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.2...v0.169.6
+[0.169.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.1...v0.169.2
+[0.169.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.0...v0.169.1
+[0.169.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.15...v0.169.0
 [0.168.15]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.14...v0.168.15
 [0.168.14]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.13...v0.168.14
 [0.168.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.12...v0.168.13

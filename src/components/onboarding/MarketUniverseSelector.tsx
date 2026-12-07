@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { MarketUniverseSelection } from '@/lib/onboarding';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 
@@ -93,6 +93,8 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
   const tiles = byCategory
     ? [...Object.values(CATEGORY_LABELS), 'Other'].filter((label) => counted.has(label))
     : Object.values(CATEGORY_LABELS);
+  // Other holds names with no sector label, so it is a tile but not a sector.
+  const sectors = tiles.filter((label) => label !== 'Other').length;
 
   return (
     <div className="space-y-4">
@@ -106,7 +108,7 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
       <div>
         <div className="mb-2 flex items-baseline justify-between">
           <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">{solo ? 'Sectors in the full scan' : 'Sectors covered'}</h3>
-          <span className="font-mono text-[10px] text-ink-3">{byCategory ? `${tiles.length} sectors · ` : ''}{solo ? 'needs an account' : 'always on'}</span>
+          <span className="font-mono text-[10px] text-ink-3">{byCategory ? `${sectors} sectors · ` : ''}{solo ? 'needs an account' : 'always on'}</span>
         </div>
         <div className="grid grid-cols-2 gap-1.5">
           {tiles.map((label, i) => {
@@ -116,15 +118,17 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
               <div
                 key={label}
                 title={names ? `${label} · ${names} names` : label}
-                className="flex items-center justify-between gap-2 rounded-cell border px-2.5 py-1.5"
+                // The sweep colour is the lettering in the dark theme only: on the light ground it is
+                // too pale to read, so there the border and tint carry it and the text is theme ink.
+                className="flex items-center justify-between gap-2 rounded-cell border px-2.5 py-1.5 text-[rgb(var(--tile))] [[data-theme=light]_&]:text-ink"
                 style={{
+                  ...({ '--tile': `${r} ${g} ${b}` } as CSSProperties),
                   borderColor: `rgba(${r}, ${g}, ${b}, 0.4)`,
-                  color: `rgb(${r}, ${g}, ${b})`,
                   backgroundColor: `rgba(${r}, ${g}, ${b}, 0.08)`,
                 }}
               >
                 <span className="truncate text-[12px] font-medium leading-tight">{label}</span>
-                {names ? <span className="shrink-0 font-mono text-[11px] opacity-70">{names}</span> : null}
+                {names ? <span className="shrink-0 font-mono text-[11px] opacity-80 [[data-theme=light]_&]:opacity-70">{names}</span> : null}
               </div>
             );
           })}
