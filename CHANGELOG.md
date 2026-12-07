@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.164.6] - 2026-12-07
+
+A test account that checks scheduled messages arrive.
+
+### Changed
+
+- In each slot, Lyra can send a test message to its own test account and check it was claimed once, sent and recorded.
+- It messages no one else, and stays switched off until Lyra turns it on.
+
 ## [0.164.5] - 2026-12-07
 
 A short update morning and evening, with one fact about how markets work.
@@ -2763,7 +2772,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.5...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.6...HEAD
+[0.164.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.5...v0.164.6
 [0.164.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.4...v0.164.5
 [0.164.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.3...v0.164.4
 [0.164.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.2...v0.164.3

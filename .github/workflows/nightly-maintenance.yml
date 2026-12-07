@@ -127,6 +127,8 @@ jobs:
       ENABLE_READER_GUIDE: ${{ vars.ENABLE_READER_GUIDE || 'false' }}
       ENABLE_GOAL_STANDING: ${{ vars.ENABLE_GOAL_STANDING || 'false' }}
       ENABLE_SCHEDULED_UPDATES: ${{ vars.ENABLE_SCHEDULED_UPDATES || 'false' }}
+      ENABLE_DELIVERY_CANARY: ${{ vars.ENABLE_DELIVERY_CANARY || 'false' }}
+      CANARY_USER_ID: ${{ secrets.CANARY_USER_ID }}
       # Lights up the news / fundamentals / events workers. Until this secret exists HERE (it has
       # only ever been set on the web host, which runs none of them) those three run on the demo
       # provider and persist nothing. Calls are paced to the free tier (workers/finnhub_http.py),

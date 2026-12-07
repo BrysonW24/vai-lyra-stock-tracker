@@ -175,7 +175,9 @@
         "workers/stock_scanner/reader_guide.py",
         ".github/workflows/reader-guide.yml",
         "workers/stock_scanner/trading_facts.py",
-        "content/trading-facts.jsonl"
+        "content/trading-facts.jsonl",
+        "workers/stock_scanner/delivery_canary.py",
+        ".github/workflows/delivery-canary.yml"
       ],
       "chains": [
         "ai-quality",
