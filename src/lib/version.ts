@@ -23,6 +23,12 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.174.1',
+    date: '2026-12-07',
+    title: 'Messages no longer show a gain for a holding with no cost saved',
+    highlights: ['Alerts, reviews, the weekly report and tax date notices now give no gain or percentage for a holding saved without what you paid. Where other lots of the same name have a cost, the figure says it covers only those.'],
+  },
+  {
     version: '0.174.0',
     date: '2026-12-07',
     title: 'A holding with no cost saved shows no gain',

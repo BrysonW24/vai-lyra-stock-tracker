@@ -306,6 +306,7 @@ class BookLine:
     status: str = ""
     position_pct: float | None = None  # unrealised P/L of the whole position, on cost
     trigger: str = ""  # watchlist trigger state
+    part_costed: bool = False  # position_pct leaves out lots with no cost saved
 
     def sheet_text(self) -> str:
         """The sentence the model reads (registered to the symbol by the sheet)."""
@@ -319,7 +320,8 @@ class BookLine:
         if self.score is not None:
             parts.append(f"score {round(self.score)} at the close ({STATUS_WORDS.get(self.status, self.status.replace('_', ' '))})")
         if self.position_pct is not None:
-            parts.append(f"position {move_words(self.position_pct)} overall")
+            where = "on the lots with a cost saved" if self.part_costed else "overall"
+            parts.append(f"position {move_words(self.position_pct)} {where}")
         return f"{self.symbol}: " + ", ".join(parts)
 
     def reader_text(self) -> str:
@@ -334,7 +336,8 @@ class BookLine:
         if self.score is not None:
             parts.append(f"score {round(self.score)} {STATUS_WORDS.get(self.status, self.status.replace('_', ' '))}")
         if self.position_pct is not None:
-            parts.append(f"position {fmt_pct(self.position_pct)}")
+            only = " (lots with a cost only)" if self.part_costed else ""
+            parts.append(f"position {fmt_pct(self.position_pct)}{only}")
         return f"{self.symbol} " + " · ".join(parts)
 
 
@@ -525,6 +528,14 @@ def group_name(category: str) -> str:
     return GROUP_NAMES.get(category, category.replace("_", " "))
 
 
+def _has_cost(row: dict[str, Any]) -> bool:
+    """An overlay with no P/L has no cost; one whose whole value is P/L was stored before that was true."""
+    pl, value = _number(row.get("unrealised_pl")), _number(row.get("market_value"))
+    if pl is None:
+        return _number(row.get("unrealised_pl_pct")) is not None
+    return value is None or value - pl > 0
+
+
 def holdings_facts(positions: list[dict[str, Any]], overlays: list[dict[str, Any]], facts: SessionFacts) -> list[BookLine]:
     """The reader's own positions against the session. Every active position is listed - one the
     scanner does not cover says so, rather than vanishing. Several lots of one symbol are combined
@@ -549,15 +560,16 @@ def holdings_facts(positions: list[dict[str, Any]], overlays: list[dict[str, Any
         if ticker is None:
             lines.append(BookLine(symbol, scanned=False))
             continue
-        rows = lots.get(symbol, [])
+        every = lots.get(symbol, [])
+        rows = [row for row in every if _has_cost(row)]
         position_pct: float | None = None
-        if len(rows) == 1:
+        if len(every) == 1 and rows:
             position_pct = _number(rows[0].get("unrealised_pl_pct"))
         elif rows:
             pl = sum(_number(r.get("unrealised_pl")) or 0.0 for r in rows)
             cost = sum((_number(r.get("market_value")) or 0.0) - (_number(r.get("unrealised_pl")) or 0.0) for r in rows)
             position_pct = (pl / cost) * 100 if cost > 0 else None
-        lines.append(BookLine(symbol, True, ticker.day_pct, ticker.score, ticker.status, position_pct))
+        lines.append(BookLine(symbol, True, ticker.day_pct, ticker.score, ticker.status, position_pct, part_costed=position_pct is not None and len(rows) < len(every)))
     return lines
 
 

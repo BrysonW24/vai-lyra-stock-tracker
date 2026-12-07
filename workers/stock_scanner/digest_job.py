@@ -27,6 +27,7 @@ from workers.stock_scanner.notification_dispatch import dispatch_notification
 from workers.stock_scanner.reader_guide import guide_replaces_digest
 from workers.stock_scanner.review_job import (
     PortfolioPerformance,
+    without_cost_words,
     format_pct,
     portfolio_performance_for_user,
     send_periodic_reviews,
@@ -123,14 +124,21 @@ def with_weekly_performance(
     """Fold the engine-measured weekly portfolio return into a composed weekly report.
     The line lands before the closing 'Research, not advice.' suffix; the pct also goes
     into the payload so the stored event carries the measured number."""
-    line = (
-        f"Portfolio this week: {format_pct(performance.performance_pct)} across "
-        f"{performance.positions_measured} measured position"
-        f"{'s' if performance.positions_measured != 1 else ''}."
-    )
+    left_out = without_cost_words(performance.positions_without_cost) if performance.positions_without_cost else ""
+    if performance.performance_pct is None:
+        line = f"Portfolio this week: no return to show, {left_out}."
+    else:
+        line = (
+            f"Portfolio this week: {format_pct(performance.performance_pct)} across "
+            f"{performance.positions_measured} measured position"
+            f"{'s' if performance.positions_measured != 1 else ''}."
+            + (f" {left_out}." if left_out else "")
+        )
     lines = body.split("\n")
     lines.insert(max(len(lines) - 1, 0), line)
-    return title, "\n".join(lines), {**payload, "performance_pct": performance.performance_pct}
+    if performance.performance_pct is not None:
+        payload = {**payload, "performance_pct": performance.performance_pct}
+    return title, "\n".join(lines), payload
 
 
 def aud_terms_line(
@@ -229,7 +237,7 @@ def send_digests(
                 performance = portfolio_performance_for_user(repo, settings, user_id, since)
                 if performance is not None:
                     title, body, payload = with_weekly_performance(title, body, payload, performance)
-                    aud_line = aud_terms_line(repo, since, performance.performance_pct)
+                    aud_line = None if performance.performance_pct is None else aud_terms_line(repo, since, performance.performance_pct)
                     if aud_line is not None:
                         lines = body.split("\n")
                         lines.insert(max(len(lines) - 1, 0), aud_line)

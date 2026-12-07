@@ -57,11 +57,12 @@ class ReviewTarget:
 class PortfolioPerformance:
     """Engine-measured portfolio return over a window, from stored candles."""
 
-    performance_pct: float
+    performance_pct: float | None  # None: nothing could be measured for want of a cost
     positions_measured: int
     positions_skipped: int
     positions_from_entry: int  # measured from cost base (bought inside the window)
     movers: tuple[tuple[str, float], ...]  # (symbol, pct) sorted best -> worst
+    positions_without_cost: int = 0
 
 
 def _next_weekday(day: date) -> date:
@@ -167,6 +168,7 @@ def compute_portfolio_performance(
     measured = 0
     skipped = 0
     from_entry = 0
+    without_cost = 0
     per_position: list[tuple[str, float]] = []
 
     for position in positions:
@@ -175,7 +177,7 @@ def compute_portfolio_performance(
             skipped += 1
             continue
 
-        cost_base = (position.quantity * position.average_buy_price) + position.brokerage_fee
+        cost_base = position.cost_base
         purchase = _parse_purchase_date(position.purchase_date)
         bought_in_window = purchase is not None and purchase >= window_start
 
@@ -191,6 +193,10 @@ def compute_portfolio_performance(
                 start_value = cost_base
                 bought_in_window = True
 
+        if start_value is None:
+            # Only the cost could say where this one started.
+            without_cost += 1
+            continue
         if start_value <= 0:
             skipped += 1
             continue
@@ -204,7 +210,7 @@ def compute_portfolio_performance(
         per_position.append((position.symbol, ((end_value - start_value) / start_value) * 100))
 
     if measured == 0 or total_start <= 0:
-        return None
+        return PortfolioPerformance(None, 0, skipped, 0, (), without_cost) if without_cost else None
 
     per_position.sort(key=lambda item: item[1], reverse=True)
     return PortfolioPerformance(
@@ -213,6 +219,7 @@ def compute_portfolio_performance(
         positions_skipped=skipped,
         positions_from_entry=from_entry,
         movers=tuple(per_position),
+        positions_without_cost=without_cost,
     )
 
 
@@ -232,6 +239,10 @@ def portfolio_performance_for_user(
         start_closes[symbol] = repo.first_close_at_or_after(symbol, settings.default_timeframe, window_start)
         latest_closes[symbol] = repo.latest_close(symbol, settings.default_timeframe)
     return compute_portfolio_performance(positions, start_closes, latest_closes, window_start.date())
+
+
+def without_cost_words(count: int) -> str:
+    return f"{count} position{'s' if count != 1 else ''} left out - no cost saved"
 
 
 def format_pct(value: float) -> str:
@@ -283,6 +294,15 @@ def compose_review(
             "Add your holdings in Lyra to see your return here."
         )
         title = f"{target.period_label} review: no positions tracked"
+    elif performance.performance_pct is None:
+        lines.append(f"No return to show this {cadence_word}: {without_cost_words(performance.positions_without_cost)}.")
+        if performance.positions_skipped:
+            lines.append(
+                f"{performance.positions_skipped} position"
+                f"{'s' if performance.positions_skipped != 1 else ''} skipped - no stored price data."
+            )
+        title = f"{target.period_label} review: no return to show"
+        payload.update({"positions_measured": 0, "positions_without_cost": performance.positions_without_cost})
     else:
         lines.append(
             f"Portfolio return: {format_pct(performance.performance_pct)} across "
@@ -307,6 +327,8 @@ def compose_review(
                 f"{performance.positions_skipped} position"
                 f"{'s' if performance.positions_skipped != 1 else ''} skipped - no stored price data."
             )
+        if performance.positions_without_cost:
+            lines.append(f"{without_cost_words(performance.positions_without_cost)}.")
         title = f"{target.period_label} review: portfolio {format_pct(performance.performance_pct)}"
         payload.update(
             {
@@ -369,7 +391,7 @@ def send_periodic_reviews(
         for target in targets:
             performance = portfolio_performance_for_user(repo, settings, user_id, target.window_start)
             title, body, payload = compose_review(target, performance)
-            if performance is not None:
+            if performance is not None and performance.performance_pct is not None:
                 versus = benchmark_line(repo, target.window_start, performance.performance_pct)
                 if versus is not None:
                     # Land before the closing research suffix, like the weekly fold.
