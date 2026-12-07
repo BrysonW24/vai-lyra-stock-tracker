@@ -214,8 +214,8 @@ export function TradingViewChart({
       <TvWidget config={config} height={frameHeight} />
       <div className="border-t border-line px-3 py-2">
         <p className="text-[10px] leading-4 text-ink-3">
-          Live chart by TradingView for visual analysis. The deterministic signal score, RSI/MACD states and action
-          state below are computed by the backend and remain the source of truth. Research only - not financial advice.
+          Live chart by TradingView for visual analysis. The signal score, RSI/MACD states and action state below come
+          from Lyra&apos;s own fixed rules, not from this chart, so the two can differ. Research only - not financial advice.
         </p>
       </div>
     </section>
