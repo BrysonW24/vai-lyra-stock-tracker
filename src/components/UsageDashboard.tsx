@@ -33,13 +33,16 @@ function StatCard({ icon: Icon, label, value, sub, tone }: { icon: typeof Clock;
   );
 }
 
+/** Usage records the first path segment; these two have no page of their own. */
+const SECTION_HOME: Record<string, string> = { '/auth': '/auth/login', '/tickers': '/radar' };
+
 /** Heatmap tile - amber intensity scales with how much you use the surface. */
 function HeatTile({ surface, label, visits, intensity }: { surface: string; label: string; visits: number; intensity: number }) {
   const alpha = 0.1 + intensity * 0.85;
   const strong = intensity >= 0.55;
   return (
     <Link
-      href={surface}
+      href={SECTION_HOME[surface] ?? surface}
       className="flex flex-col justify-between rounded-cell border p-2.5 transition hover:brightness-125"
       // Dynamic intensity fill: alpha varies per tile, so the accent token is mixed inline via
       // color-mix on the CSS variable - no raw hex, stays bound to --lyra-accent / --lyra-line.
@@ -135,7 +138,7 @@ export function UsageDashboard() {
             <div className="space-y-1.5">
               {summary.surfaces.slice(0, 8).map((s) => (
                 <div key={s.surface} className="flex items-center gap-2">
-                  <Link href={s.surface} className="w-32 shrink-0 truncate text-[12px] text-ink-2 hover:text-ink">
+                  <Link href={SECTION_HOME[s.surface] ?? s.surface} className="w-32 shrink-0 truncate text-[12px] text-ink-2 hover:text-ink">
                     {s.label}
                   </Link>
                   <div className="h-2 flex-1 overflow-hidden rounded-full bg-panel">
