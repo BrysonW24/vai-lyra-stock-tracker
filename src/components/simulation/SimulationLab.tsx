@@ -11,6 +11,7 @@ import {
 } from '@/lib/simulation';
 import { formatCurrency, formatNumber, formatPercent, formatSignedPercent, toneClass } from '@/lib/format';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
+import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import {
   loadLocalHoldings,
   PORTFOLIO_CHANGED_EVENT,
@@ -47,11 +48,13 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
   const [bullMovePercent, setBullMovePercent] = useState(20);
   const [bearMovePercent, setBearMovePercent] = useState(-15);
 
+  const quotes = useSoloQuotes(signals, soloMode);
+
   useEffect(() => {
     if (!soloMode) return;
     const refresh = () => {
       const local = loadLocalHoldings();
-      setActivePortfolio(buildLocalPortfolioHoldings(local, signals));
+      setActivePortfolio(buildLocalPortfolioHoldings(local, signals, quotes));
     };
     refresh();
     const refreshCash = () => {
@@ -115,8 +118,9 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
       holdingPeriodDays,
     };
 
-    return fullSimulationAnalysis(inputs, activePortfolio);
-  }, [availableCash, ticker, tradeAmount, entryPrice, stopPercent, targetPercent, holdingPeriodDays, activePortfolio]);
+    // Exposure is a share of cash in one currency, so only holdings in that currency count.
+    return fullSimulationAnalysis(inputs, activePortfolio?.filter((h) => (h.currency ?? 'USD') === activeCurrency) ?? null);
+  }, [availableCash, ticker, tradeAmount, entryPrice, stopPercent, targetPercent, holdingPeriodDays, activePortfolio, activeCurrency]);
 
   // Scenarios with custom bull/bear moves
   const scenarios = useMemo(() => {

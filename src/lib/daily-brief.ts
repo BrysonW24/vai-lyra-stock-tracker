@@ -1,4 +1,4 @@
-import { finiteSum } from '@/lib/portfolio-totals';
+import { bookTotals } from '@/lib/portfolio-totals';
 import type { DashboardData } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import { formatPercent, formatSignedNumber, formatSignedPercent, statusLabel } from '@/lib/format';
@@ -58,18 +58,15 @@ export function buildDailyBrief(data: DashboardData, market: MarketContextSnapsh
   const topSetup = strongSetups[0] ?? [...signals].sort((a, b) => b.score - a.score)[0];
 
   const holdings = data.portfolio;
-  const totalValue = finiteSum(holdings.map((holding) => holding.marketValue));
-  const totalPnl = finiteSum(holdings.map((holding) => holding.unrealisedPnl));
-  const cost = totalValue - totalPnl;
-  const pnlPct = cost > 0 ? (totalPnl / cost) * 100 : 0;
+  const book = bookTotals(holdings);
 
   // Headline
   const setupCount = strongSetups.length;
   const setupClause = setupCount > 0
     ? `${setupCount} strong setup${setupCount > 1 ? 's' : ''} on the radar`
     : 'No strong setups on the radar right now';
-  const bookClause = holdings.length > 0
-    ? ` · your book is ${formatSignedPercent(pnlPct)} unrealised`
+  const bookClause = Number.isFinite(book.pnlPct)
+    ? ` · your ${book.note ? `priced ${book.currency} holdings are` : 'book is'} ${formatSignedPercent(book.pnlPct)} unrealised`
     : '';
   const headline = `${setupClause}${bookClause}.`;
 
