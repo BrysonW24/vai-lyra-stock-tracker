@@ -40,7 +40,7 @@ describe('until the splits are known', () => {
     const goal = computeGoalProgress({ equity: book.value, investedBasis: book.cost, uncostedValue: book.uncostedValue, noReturn: book.noGain });
     expect(goal.returnKnown).toBe(false);
     expect(goal.subline).toContain('Checking splits');
-    expect(tiles(holdings)).toContain('Checking splits');
+    expect(tiles(holdings)).toContain('Reading splits');
     expect(tiles(holdings)).not.toMatch(/-\d+\.\d%/);
   });
 
@@ -56,7 +56,7 @@ describe('until the splits are known', () => {
     expect(holdings[0]!.splitCheck).toBe('failed');
     expect(bookTotals(holdings).gainNote).toBe('Share splits could not be read for NVDA: value, weights and gain may not account for a split.');
     expect(alerts(holdings)).not.toContain('cut_loss');
-    expect(tiles(holdings)).toContain('Splits unchecked');
+    expect(tiles(holdings)).toContain('Splits unread');
     expect(tiles(holdings)).not.toMatch(/-\d+\.\d%/);
 
     const book = bookTotals(holdings);
@@ -106,7 +106,7 @@ describe('largest holding and shares by name', () => {
   const largest = (holdings: PortfolioHolding[]) => tiles(holdings).split('Largest')[1]!.split('</p>').slice(0, 3).join(' ');
 
   it('names no largest and shows no shares while splits load', async () => {
-    expect(largest(book('pending'))).toContain('Checking splits');
+    expect(largest(book('pending'))).toContain('Reading splits');
     expect(largest(book('pending'))).not.toMatch(/MSFT|\d%/);
     const text = await frame(book('pending'));
     expect(text).toContain('Checking splits');
@@ -114,7 +114,7 @@ describe('largest holding and shares by name', () => {
   });
 
   it('marks both after a failed read', async () => {
-    expect(largest(book('failed'))).toContain('Split unchecked');
+    expect(largest(book('failed'))).toContain('Splits unread');
     expect(largest(book('failed'))).not.toMatch(/\d%/);
     expect(await frame(book('failed'))).toContain('split unchecked');
   });

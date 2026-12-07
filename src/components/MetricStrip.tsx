@@ -35,6 +35,10 @@ function scanHoursAgo(finishedAt: string): number {
   return (Date.now() - finished) / 3_600_000;
 }
 
+// A phone tile cuts off "Checking splits" and "Split unchecked", so the tiles say it shorter.
+const tileWords = (words: string) => (words === 'Checking splits' ? 'Reading splits' : words);
+const SPLITS_UNREAD = 'Splits unread';
+
 function FaceBlock({ face, icon: Icon }: { face: Face; icon: LucideIcon }) {
   return (
     <div>
@@ -82,7 +86,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
   const doubted = book.holdings.some((h) => h.splitCheck === 'failed');
   const pnlTone = doubted || !Number.isFinite(book.pnl) ? 'text-ink-3' : book.pnl >= 0 ? 'text-positive' : 'text-negative';
   // Why a holdings tile has no name: "No holdings" is only true of an empty book.
-  const noName = (priced: boolean) => (data.portfolio.length === 0 ? 'No holdings' : priced ? (data.portfolio.some((h) => h.splitCheck === 'failed') ? 'Splits unchecked' : noGainWords(data.portfolio)) : 'Not priced');
+  const noName = (priced: boolean) => (data.portfolio.length === 0 ? 'No holdings' : priced ? (data.portfolio.some((h) => h.splitCheck === 'failed') ? SPLITS_UNREAD : tileWords(noGainWords(data.portfolio))) : 'Not priced');
 
   // Scan health: demo data is always treated as fresh; a live run is stale once it
   // failed/skipped or has aged past the freshness window. Drives the scan tile colour
@@ -114,11 +118,11 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
       key: 'portfolio',
       icon: BriefcaseBusiness,
       faces: [
-        { label: book.note ? `${book.currency} priced only` : 'Portfolio', value: formatCurrency(book.value, book.currency), detail: doubted ? 'Splits unchecked' : Number.isFinite(book.pnl) ? `${formatCurrency(book.pnl, book.currency)} ${formatSignedPercent(book.pnlPct)}` : book.noGain, tone: !doubted && Number.isFinite(book.pnl) ? pnlTone : 'text-ink-title', detailTone: pnlTone },
+        { label: book.note ? `${book.currency} priced only` : 'Portfolio', value: formatCurrency(book.value, book.currency), detail: doubted ? SPLITS_UNREAD : Number.isFinite(book.pnl) ? `${formatCurrency(book.pnl, book.currency)} ${formatSignedPercent(book.pnlPct)}` : tileWords(book.noGain), tone: !doubted && Number.isFinite(book.pnl) ? pnlTone : 'text-ink-title', detailTone: pnlTone },
         unchecked === 'pending'
-          ? { label: 'Largest', value: '-', detail: 'Checking splits', tone: 'text-ink-3' }
+          ? { label: 'Largest', value: '-', detail: 'Reading splits', tone: 'text-ink-3' }
           : topHolding && unchecked
-          ? { label: 'Largest', value: topHolding.symbol, detail: 'Split unchecked', tone: 'text-ink-title' }
+          ? { label: 'Largest', value: topHolding.symbol, detail: SPLITS_UNREAD, tone: 'text-ink-title' }
           : topHolding
           ? { label: 'Largest', value: topHolding.symbol, detail: `${weightText(topHolding)} · ${formatCurrency(topHolding.marketValue, topHolding.currency)}`, tone: 'text-ink-title' }
           : { label: 'Largest', value: '-', detail: noName(false), tone: 'text-ink-3' },
