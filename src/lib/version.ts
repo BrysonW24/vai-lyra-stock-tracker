@@ -23,35 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.176.3',
-    date: '2026-12-07',
-    title: 'The largest holding is not named from an unchecked share count',
-    highlights: ['While share splits are loading, the Largest tile and the portfolio shares say Checking splits. If they cannot be read, both say the split is unchecked.'],
-  },
-  {
-    version: '0.176.2',
-    date: '2026-12-07',
-    title: 'Coverage tile states real sectors',
-    highlights: [
-      'The console Coverage tile now counts the sectors the scanned names span, and the privacy page no longer says only US tech stocks are tracked.',
-    ],
-  },
-  {
-    version: '0.176.1',
-    date: '2026-12-07',
-    title: 'Why a level is not being checked',
-    highlights: [
-      'When a share split means a stop or target of yours cannot be checked, the line under your alert now says so.',
-      'A level on a holding added after the split is still checked.',
-    ],
-  },
-  {
     version: '0.176.0',
     date: '2026-12-07',
-    title: 'Chat counts your shares after a split',
+    title: 'Share splits counted in chat and marked where unchecked',
     highlights: [
       'For a holding bought before a share split, Ask Lyra and the lines under your alerts now count it in new shares, as your portfolio screen does.',
       'Where Lyra cannot tell, it gives no value or weight for that holding and says a split may not be accounted for.',
+      'When a share split means a stop or target of yours cannot be checked, the line under your alert now says so.',
+      'A level on a holding added after the split is still checked.',
+      'The console Coverage tile now counts the sectors the scanned names span, and the privacy page no longer says only US tech stocks are tracked.',
+      'While share splits are loading, the Largest tile and the portfolio shares say Checking splits. If they cannot be read, both say the split is unchecked.',
     ],
   },
   {

@@ -6,39 +6,18 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.176.3] - 2026-12-07
-
-The largest holding is not named from an unchecked share count.
-
-### Changed
-
-- While share splits are loading, the Largest tile and the portfolio shares say Checking splits. If they cannot be read, both say the split is unchecked.
-
-## [0.176.2] - 2026-12-07
-
-Coverage tile states real sectors.
-
-### Changed
-
-- The console Coverage tile now counts the sectors the scanned names span, and the privacy page no longer says only US tech stocks are tracked.
-
-## [0.176.1] - 2026-12-07
-
-Why a level is not being checked.
-
-### Changed
-
-- When a share split means a stop or target of yours cannot be checked, the line under your alert now says so.
-- A level on a holding added after the split is still checked.
-
 ## [0.176.0] - 2026-12-07
 
-Chat counts your shares after a split.
+Share splits counted in chat and marked where unchecked.
 
 ### Changed
 
 - For a holding bought before a share split, Ask Lyra and the lines under your alerts now count it in new shares, as your portfolio screen does.
 - Where Lyra cannot tell, it gives no value or weight for that holding and says a split may not be accounted for.
+- When a share split means a stop or target of yours cannot be checked, the line under your alert now says so.
+- A level on a holding added after the split is still checked.
+- The console Coverage tile now counts the sectors the scanned names span, and the privacy page no longer says only US tech stocks are tracked.
+- While share splits are loading, the Largest tile and the portfolio shares say Checking splits. If they cannot be read, both say the split is unchecked.
 
 ## [0.175.6] - 2026-12-07
 
@@ -3916,10 +3895,7 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.3...HEAD
-[0.176.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.2...v0.176.3
-[0.176.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.1...v0.176.2
-[0.176.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.176.1
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...HEAD
 [0.176.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.6...v0.176.0
 [0.175.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.5...v0.175.6
 [0.175.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.4...v0.175.5
