@@ -14,7 +14,7 @@ export async function withSplits(portfolio: PortfolioHolding[], nowMs: number = 
   if (!portfolio.length) return portfolio;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const actions = await Promise.race([
-    readHoldingActions(portfolio, nowMs).catch(() => ({})),
+    readHoldingActions(portfolio.map((holding) => holding.symbol), nowMs).catch(() => ({})),
     new Promise<Record<string, never>>((resolve) => {
       timer = setTimeout(() => resolve({}), BUDGET_MS);
     }),

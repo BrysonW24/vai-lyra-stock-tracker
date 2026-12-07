@@ -2,14 +2,14 @@
 
 /**
  * Dividends and splits for the names in the reader's book, from Yahoo's price history. In Solo the
- * book is read from this browser; only symbols and purchase dates are asked about.
+ * book is read from this browser; only ticker symbols are asked about.
  */
 import { useEffect, useState } from 'react';
 import { relativeTime } from '@/lib/format';
 import { holdingSplit, splitNote } from '@/lib/holding-splits';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import type { Dividend } from '@/lib/market/corporate-actions';
-import { holdingsQuery, requestHoldingActions, type ActionsBySymbol } from '@/lib/request-holding-actions';
+import { holdingsKey, requestHoldingActions, type ActionsBySymbol } from '@/lib/request-holding-actions';
 import { panelClass } from '@/lib/ui';
 import type { DashboardData } from '@/types/scanner';
 
@@ -42,18 +42,18 @@ export function DividendsPanel({ data }: { data: Pick<DashboardData, 'mode' | 'p
     return () => window.removeEventListener(PORTFOLIO_CHANGED_EVENT, sync);
   }, [account, data.mode, data.portfolio]);
 
-  const query = holdingsQuery(held);
+  const key = holdingsKey(held);
   useEffect(() => {
-    if (!query) return;
+    if (!key) return;
     let live = true;
     setActions('loading');
-    void requestHoldingActions(query).then((result) => {
+    void requestHoldingActions(key).then((result) => {
       if (live) setActions(result);
     });
     return () => {
       live = false;
     };
-  }, [query]);
+  }, [key]);
 
   if (!held.length) return null;
 

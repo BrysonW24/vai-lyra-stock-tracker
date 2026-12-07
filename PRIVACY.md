@@ -12,6 +12,8 @@ page at `/privacy`.
 > own browser's local storage, on your own device. Everything below applies only to a
 > configured **live** deployment.
 
+**Solo, prices and corporate actions.** In Solo your book stays in your browser. To price it and show dividends and splits, your browser asks our server by ticker only, with no name, account, quantity, price or date. Our server does not store the request; it asks Yahoo Finance for the same ticker.
+
 ## What we collect (live mode)
 
 - **Account details** you provide at sign-up: email address and display name.

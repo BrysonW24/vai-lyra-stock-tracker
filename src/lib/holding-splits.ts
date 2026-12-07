@@ -20,7 +20,7 @@ export interface Split {
 
 export interface SplitActions {
   splits: Split[];
-  /** The restated close on or just before a day, for the days asked about. */
+  /** Restated closes by day. */
   closes: Record<string, number>;
 }
 
@@ -39,6 +39,17 @@ const TOLERANCE = Math.log(1.35);
 const YEAR_MS = 365 * 86_400_000;
 
 const near = (ratio: number, target: number, factor: number) => Math.abs(Math.log(ratio / target)) < Math.min(TOLERANCE, Math.abs(Math.log(factor)) / 2);
+
+/** The close on `day`, or of the last session before it. */
+function closeOn(closes: Record<string, number>, day: string): number | undefined {
+  const at = Date.parse(`${day}T00:00:00Z`);
+  if (!Number.isFinite(at)) return undefined;
+  for (let back = 0; back <= 10; back++) {
+    const close = closes[new Date(at - back * 86_400_000).toISOString().slice(0, 10)];
+    if (close) return close;
+  }
+  return undefined;
+}
 
 /** What splits mean for one holding, or null when none concerns it. `today` is YYYY-MM-DD. */
 export function holdingSplit(
@@ -59,7 +70,7 @@ export function holdingSplit(
     const looksOld = typeof currentPrice === 'number' && currentPrice > 0 && near(record.averagePrice / currentPrice, factor, factor);
     return looksOld ? { state: 'unknown', factor, splits } : null;
   }
-  const close = actions.closes[bought];
+  const close = closeOn(actions.closes, bought);
   const ratio = close && close > 0 ? record.averagePrice / close : null;
   const state = ratio === null ? 'unknown' : near(ratio, factor, factor) ? 'before' : near(ratio, 1, factor) ? 'after' : 'unknown';
   return { state, factor, splits };

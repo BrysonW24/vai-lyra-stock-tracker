@@ -94,48 +94,48 @@ export async function readActions(symbol: string, nowMs: number = Date.now(), fe
   }
 }
 
-/** The close on or just before `day`, restated for later splits, or null. */
-export async function readCloseOn(symbol: string, day: string, lastSplit: string, fetchImpl: typeof fetch = fetch): Promise<number | null> {
-  const at = Date.parse(`${day}T23:59:59Z`) / 1000;
-  if (!SYMBOL_RE.test(symbol) || !Number.isFinite(at)) return null;
-  // A later split restates the close again, so it is part of the key.
-  const key = `actions:close:${symbol}:${day}:${lastSplit}`;
-  const kept = await cacheGet<number>(key);
+/** Daily closes up to the last split, restated for it, by exchange day. Empty when the source failed. */
+async function readCloses(symbol: string, lastSplit: string, nowMs: number, fetchImpl: typeof fetch): Promise<Record<string, number>> {
+  // A later split restates every close again, so it is part of the key.
+  const key = `actions:closes:${symbol}:${lastSplit}`;
+  const kept = await cacheGet<Record<string, number>>(key);
   if (kept) return kept;
   try {
-    const json = (await chart(symbol, at - 10 * DAY_S, at, 'interval=1d', fetchImpl)) as Chart;
-    const closes = json.chart?.result?.[0]?.indicators?.quote?.[0]?.close ?? [];
-    const close = [...closes].reverse().find((value): value is number => typeof value === 'number' && value > 0) ?? null;
-    if (close !== null) await cacheSet(key, close, 30 * 86_400);
-    return close;
+    const to = Date.parse(`${lastSplit}T23:59:59Z`) / 1000;
+    const json = (await chart(symbol, nowMs / 1000 - BACK_DAYS * DAY_S, to, 'interval=1d', fetchImpl)) as Chart;
+    const result = json.chart?.result?.[0];
+    const closes: Record<string, number> = {};
+    result?.timestamp?.forEach((at, index) => {
+      const close = result.indicators?.quote?.[0]?.close?.[index];
+      if (typeof close === 'number' && close > 0) closes[dayIn(at, result.meta?.exchangeTimezoneName)] = Number(close.toFixed(4));
+    });
+    if (Object.keys(closes).length) await cacheSet(key, closes, TTL_SECONDS);
+    return closes;
   } catch {
-    return null;
+    return {};
   }
 }
 
 export interface HoldingActions extends CorporateActions {
+  /** For a symbol that has split: its daily closes, so a record can be read on the reader's device. */
   closes: Record<string, number>;
 }
 
-/** Actions for each symbol, with the closes needed to read records bought before a split. */
+/**
+ * Actions for each symbol over a fixed window. It is told symbols only: what a reader paid, and when,
+ * is compared against these where the record already is.
+ */
 export async function readHoldingActions(
-  holdings: ReadonlyArray<{ symbol: string; purchaseDate?: string | null }>,
+  symbols: ReadonlyArray<string>,
   nowMs: number = Date.now(),
   fetchImpl: typeof fetch = fetch,
 ): Promise<Record<string, HoldingActions | null>> {
-  const symbols = [...new Set(holdings.map((holding) => holding.symbol))];
   const entries = await Promise.all(
-    symbols.map(async (symbol) => {
+    [...new Set(symbols)].map(async (symbol) => {
       const actions = await readActions(symbol, nowMs, fetchImpl);
       if (!actions) return [symbol, null] as const;
       const lastSplit = actions.splits.at(-1)?.date;
-      const days = holdings.flatMap((h) => (h.symbol === symbol && h.purchaseDate && lastSplit && h.purchaseDate < lastSplit ? [h.purchaseDate] : []));
-      const closes: Record<string, number> = {};
-      for (const day of new Set(days)) {
-        const close = await readCloseOn(symbol, day, lastSplit!, fetchImpl);
-        if (close !== null) closes[day] = close;
-      }
-      return [symbol, { ...actions, closes }] as const;
+      return [symbol, { ...actions, closes: lastSplit ? await readCloses(symbol, lastSplit, nowMs, fetchImpl) : {} }] as const;
     }),
   );
   return Object.fromEntries(entries);

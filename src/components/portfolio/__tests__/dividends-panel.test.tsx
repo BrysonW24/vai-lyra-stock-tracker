@@ -3,7 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const request = vi.fn();
-vi.mock('@/lib/request-holding-actions', () => ({ holdingsQuery: () => 'MSFT', requestHoldingActions: () => request() }));
+vi.mock('@/lib/request-holding-actions', () => ({ holdingsKey: () => 'MSFT', requestHoldingActions: () => request() }));
 
 import { DividendsPanel } from '@/components/portfolio/DividendsPanel';
 import type { DashboardData } from '@/types/scanner';

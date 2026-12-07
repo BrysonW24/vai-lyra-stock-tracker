@@ -24,6 +24,7 @@ export interface LocalTradeLog {
   undone_at: string | null;
 }
 
+import { requestTickerLookup } from '@/lib/request-quote';
 import {
   addLocalHolding,
   loadLocalHoldings,
@@ -143,7 +144,7 @@ export async function addLocalTradeLog(input: {
 
   let price = 0;
   try {
-    const res = await fetch(`/api/ticker-lookup?symbol=${encodeURIComponent(symbol)}`);
+    const res = await requestTickerLookup(symbol);
     const quote = (await res.json()) as { valid?: boolean; price?: number | null };
     if (quote.valid && typeof quote.price === 'number' && quote.price > 0) price = quote.price;
   } catch {
