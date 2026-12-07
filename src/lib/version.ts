@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.196.3',
+    date: '2026-12-07',
+    title: 'The Models page is readable in the light theme',
+    highlights: [
+      'Text on the Models page now uses the app theme colours, so it can be read in light as well as dark.',
+      'The banner at the top now says the Emerging Winner engine is built and not switched on, in place of saying it scans the market.',
+    ],
+  },
+  {
     version: '0.166.32',
     date: '2026-12-07',
     title: 'A tidier message schedule screen',
