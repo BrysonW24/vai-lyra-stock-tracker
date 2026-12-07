@@ -10,13 +10,6 @@ import {
   calculateRule72,
   calculateDCA,
   calculateProfitTarget,
-  type CompoundInterestResult,
-  type DividendResult,
-  type PositionSizingResult,
-  type CAGRResult,
-  type Rule72Result,
-  type DCAResult,
-  type ProfitTargetResult,
 } from '@/lib/calculators';
 import { formatCurrency, formatNumber, formatPercent, formatSignedPercent } from '@/lib/format';
 
@@ -105,7 +98,6 @@ export function CalculatorsView() {
   const [ciRate, setCiRate] = useState(7);
   const [ciYears, setCiYears] = useState(10);
   const [ciCompounding, setCiCompounding] = useState(12);
-  const [ciResult, setCiResult] = useState<CompoundInterestResult | null>(null);
 
   // Dividend state
   const [divInvestment, setDivInvestment] = useState(10000);
@@ -114,83 +106,48 @@ export function CalculatorsView() {
   const [divYears, setDivYears] = useState(10);
   const [divDrip, setDivDrip] = useState(false);
   const [divGrowth, setDivGrowth] = useState(0);
-  const [divResult, setDivResult] = useState<DividendResult | null>(null);
 
   // Position Sizing state
   const [posAccount, setPosAccount] = useState(50000);
   const [posRisk, setPosRisk] = useState(1);
   const [posEntry, setPosEntry] = useState(100);
   const [posStop, setPosStop] = useState(95);
-  const [posResult, setPosResult] = useState<PositionSizingResult | null>(null);
 
   // CAGR state
   const [cagrStart, setCAGRStart] = useState(10000);
   const [cagrEnd, setCAGREnd] = useState(20000);
   const [cagrYears, setCAGRYears] = useState(5);
-  const [cagrResult, setCAGRResult] = useState<CAGRResult | null>(null);
-
-  // Rule of 72 state
-  const [r72Result, setR72Result] = useState<Rule72Result | null>(null);
 
   // DCA state
   const [dcaAmount, setDcaAmount] = useState(1000);
   const [dcaPeriods, setDcaPeriods] = useState(12);
   const [dcaCurrentPrice, setDcaCurrentPrice] = useState(50);
   const [dcaAveragePrice, setDcaAveragePrice] = useState(48);
-  const [dcaResult, setDcaResult] = useState<DCAResult | null>(null);
 
   // Profit Target state
   const [profitEntry, setProfitEntry] = useState(100);
   const [profitTarget, setProfitTarget] = useState(10);
   const [profitStop, setProfitStop] = useState(5);
   const [profitShares, setProfitShares] = useState(100);
-  const [profitResult, setProfitResult] = useState<ProfitTargetResult | null>(null);
 
-  // Handlers
-  const handleCompoundInterest = () => {
-    const result = calculateCompoundInterest(ciPrincipal, ciMonthly, ciRate, ciYears, ciCompounding);
-    setCiResult(result);
-  };
+  // Results are derived from the inputs on every render. Holding them in state meant each change
+  // handler read the value from before the change, so every answer was one input behind and the
+  // panels stayed empty until something moved.
+  const ciResult = calculateCompoundInterest(ciPrincipal, ciMonthly, ciRate, ciYears, ciCompounding);
+  const divResult = calculateDividends(divInvestment, divPrice, divYield, divYears, divDrip, divGrowth);
+  // A cleared number box reads as 0: show no answer rather than "Infinity shares".
+  const posResult = posEntry > 0 && posStop > 0 ? calculatePositionSizing(posAccount, posRisk, posEntry, posStop) : null;
+  const cagrResult = calculateCAGR(cagrStart, cagrEnd, cagrYears);
+  const r72Result = calculateRule72(cagrResult.annualGrowthRate * 100);
 
-  const handleDividends = () => {
-    const result = calculateDividends(divInvestment, divPrice, divYield, divYears, divDrip, divGrowth);
-    setDivResult(result);
-  };
-
-  const handlePositionSizing = () => {
-    const result = calculatePositionSizing(posAccount, posRisk, posEntry, posStop);
-    setPosResult(result);
-  };
-
-  const handleCAGR = () => {
-    const cagrRes = calculateCAGR(cagrStart, cagrEnd, cagrYears);
-    setCAGRResult(cagrRes);
-    const r72Res = calculateRule72(cagrRes.annualGrowthRate * 100);
-    setR72Result(r72Res);
-  };
-
-  const handleDCA = () => {
-    // Deterministic price path: straight interpolation from average to current price.
-    // (Previously each price carried Math.random() noise, so the SAME inputs produced a
-    // different result on every click - a calculator must be reproducible. 2026-08-11 audit.)
-    const prices: number[] = [];
-    for (let i = 0; i < dcaPeriods; i++) {
-      const t = dcaPeriods > 1 ? i / (dcaPeriods - 1) : 0;
-      prices.push(dcaAveragePrice + t * (dcaCurrentPrice - dcaAveragePrice));
-    }
-    const result = calculateDCA(dcaAmount, dcaPeriods, prices, dcaCurrentPrice);
-    setDcaResult(result);
-  };
-
-  const handleProfitTarget = () => {
-    const result = calculateProfitTarget(profitEntry, profitTarget, profitStop, profitShares);
-    setProfitResult(result);
-  };
-
-  // Recompute on input changes
-  const handleTabChange = (tab: Tab) => {
-    setActiveTab(tab);
-  };
+  // Deterministic price path: straight interpolation from average to current price, so the same
+  // inputs always give the same answer.
+  const dcaPrices = Array.from({ length: dcaPeriods }, (_, i) => {
+    const t = dcaPeriods > 1 ? i / (dcaPeriods - 1) : 0;
+    return dcaAveragePrice + t * (dcaCurrentPrice - dcaAveragePrice);
+  });
+  const dcaResult = calculateDCA(dcaAmount, dcaPeriods, dcaPrices, dcaCurrentPrice);
+  const profitResult = profitEntry > 0 ? calculateProfitTarget(profitEntry, profitTarget, profitStop, profitShares) : null;
 
   return (
     <div className="space-y-3 pb-20 md:pb-0">
@@ -200,7 +157,7 @@ export function CalculatorsView() {
           {(Object.keys(tabLabels) as Tab[]).map((tab) => (
             <button
               key={tab}
-              onClick={() => handleTabChange(tab)}
+              onClick={() => setActiveTab(tab)}
               className={`rounded-cell px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] transition ${
                 activeTab === tab
                   ? 'border border-accent-border bg-accent-tint text-accent'
@@ -232,7 +189,6 @@ export function CalculatorsView() {
                   value={ciPrincipal}
                   onChange={(e) => {
                     setCiPrincipal(Number(e.target.value));
-                    handleCompoundInterest();
                   }}
                   className="mt-1 w-full"
                 />
@@ -247,7 +203,6 @@ export function CalculatorsView() {
                   value={ciMonthly}
                   onChange={(e) => {
                     setCiMonthly(Number(e.target.value));
-                    handleCompoundInterest();
                   }}
                   className="mt-1 w-full"
                 />
@@ -262,7 +217,6 @@ export function CalculatorsView() {
                   value={ciRate}
                   onChange={(e) => {
                     setCiRate(Number(e.target.value));
-                    handleCompoundInterest();
                   }}
                   className="mt-1 w-full"
                 />
@@ -277,7 +231,6 @@ export function CalculatorsView() {
                   value={ciYears}
                   onChange={(e) => {
                     setCiYears(Number(e.target.value));
-                    handleCompoundInterest();
                   }}
                   className="mt-1 w-full"
                 />
@@ -288,7 +241,6 @@ export function CalculatorsView() {
                   value={ciCompounding}
                   onChange={(e) => {
                     setCiCompounding(Number(e.target.value));
-                    handleCompoundInterest();
                   }}
                   className="mt-1 w-full rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-ink"
                 >
@@ -301,35 +253,33 @@ export function CalculatorsView() {
             </div>
           </div>
 
-          {ciResult && (
-            <div className="terminal-panel overflow-hidden rounded-panel">
-              <div className="border-b border-line px-3 py-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-title">Projection</p>
-              </div>
-              <div className="space-y-3 p-3 font-mono text-sm">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <p className="text-xs text-ink-3">Final Balance</p>
-                    <p className="mt-1 text-lg font-semibold text-ink">{formatCurrency(ciResult.finalBalance)}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-ink-3">Total Interest</p>
-                    <p className="mt-1 text-lg font-semibold text-positive">{formatCurrency(ciResult.totalInterest)}</p>
-                  </div>
+          <div className="terminal-panel overflow-hidden rounded-panel">
+            <div className="border-b border-line px-3 py-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-title">Projection</p>
+            </div>
+            <div className="space-y-3 p-3 font-mono text-sm">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <p className="text-xs text-ink-3">Final Balance</p>
+                  <p className="mt-1 text-lg font-semibold text-ink">{formatCurrency(ciResult.finalBalance)}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-ink-3">Total Contributed</p>
-                  <p className="mt-1 font-semibold text-ink-title">{formatCurrency(ciResult.totalContributed)}</p>
+                  <p className="text-xs text-ink-3">Total Interest</p>
+                  <p className="mt-1 text-lg font-semibold text-positive">{formatCurrency(ciResult.totalInterest)}</p>
                 </div>
-                {ciResult.periodBalances.length > 1 && (
-                  <SimpleLineChart
-                    data={ciResult.periodBalances.map((p) => ({ x: p.period, y: p.balance }))}
-                    label="Balance over time"
-                  />
-                )}
               </div>
+              <div>
+                <p className="text-xs text-ink-3">Total Contributed</p>
+                <p className="mt-1 font-semibold text-ink-title">{formatCurrency(ciResult.totalContributed)}</p>
+              </div>
+              {ciResult.periodBalances.length > 1 && (
+                <SimpleLineChart
+                  data={ciResult.periodBalances.map((p) => ({ x: p.period, y: p.balance }))}
+                  label="Balance over time"
+                />
+              )}
             </div>
-          )}
+          </div>
         </section>
       )}
 
@@ -352,7 +302,6 @@ export function CalculatorsView() {
                   value={divInvestment}
                   onChange={(e) => {
                     setDivInvestment(Number(e.target.value));
-                    handleDividends();
                   }}
                   className="mt-1 w-full"
                 />
@@ -367,7 +316,6 @@ export function CalculatorsView() {
                   value={divPrice}
                   onChange={(e) => {
                     setDivPrice(Number(e.target.value));
-                    handleDividends();
                   }}
                   className="mt-1 w-full"
                 />
@@ -382,7 +330,6 @@ export function CalculatorsView() {
                   value={divYield}
                   onChange={(e) => {
                     setDivYield(Number(e.target.value));
-                    handleDividends();
                   }}
                   className="mt-1 w-full"
                 />
@@ -394,7 +341,6 @@ export function CalculatorsView() {
                     checked={divDrip}
                     onChange={(e) => {
                       setDivDrip(e.target.checked);
-                      handleDividends();
                     }}
                     className="rounded"
                   />
@@ -411,7 +357,6 @@ export function CalculatorsView() {
                   value={divGrowth}
                   onChange={(e) => {
                     setDivGrowth(Number(e.target.value));
-                    handleDividends();
                   }}
                   className="mt-1 w-full"
                 />
@@ -426,7 +371,6 @@ export function CalculatorsView() {
                   value={divYears}
                   onChange={(e) => {
                     setDivYears(Number(e.target.value));
-                    handleDividends();
                   }}
                   className="mt-1 w-full"
                 />
@@ -435,43 +379,41 @@ export function CalculatorsView() {
             </div>
           </div>
 
-          {divResult && (
-            <div className="terminal-panel overflow-hidden rounded-panel">
-              <div className="border-b border-line px-3 py-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-title">Income Projection</p>
-              </div>
-              <div className="space-y-3 p-3 font-mono text-sm">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <p className="text-xs text-ink-3">Year 1 Income</p>
-                    <p className="mt-1 text-lg font-semibold text-ink">{formatCurrency(divResult.year1Income)}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-ink-3">Yield on Cost</p>
-                    <p className="mt-1 text-lg font-semibold text-positive">{formatPercent(divResult.yieldOnCost, 2)}</p>
-                  </div>
-                </div>
-                <div>
-                  <p className="text-xs text-ink-3">Total Projected Income</p>
-                  <p className="mt-1 font-semibold text-ink-title">{formatCurrency(divResult.totalProjectedIncome)}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-ink-3">Final Portfolio Value</p>
-                  <p className="mt-1 font-semibold text-ink-title">{formatCurrency(divResult.finalPortfolioValue)}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-ink-3">Final Share Count</p>
-                  <p className="mt-1 font-semibold text-ink-title">{formatNumber(divResult.finalShareCount, 4)}</p>
-                </div>
-                {divResult.projectedIncome.length > 1 && (
-                  <SimpleLineChart
-                    data={divResult.projectedIncome.map((p) => ({ x: p.year, y: p.income }))}
-                    label="Annual income projection"
-                  />
-                )}
-              </div>
+          <div className="terminal-panel overflow-hidden rounded-panel">
+            <div className="border-b border-line px-3 py-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-title">Income Projection</p>
             </div>
-          )}
+            <div className="space-y-3 p-3 font-mono text-sm">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <p className="text-xs text-ink-3">Year 1 Income</p>
+                  <p className="mt-1 text-lg font-semibold text-ink">{formatCurrency(divResult.year1Income)}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-ink-3">Yield on Cost</p>
+                  <p className="mt-1 text-lg font-semibold text-positive">{formatPercent(divResult.yieldOnCost, 2)}</p>
+                </div>
+              </div>
+              <div>
+                <p className="text-xs text-ink-3">Total Projected Income</p>
+                <p className="mt-1 font-semibold text-ink-title">{formatCurrency(divResult.totalProjectedIncome)}</p>
+              </div>
+              <div>
+                <p className="text-xs text-ink-3">Final Portfolio Value</p>
+                <p className="mt-1 font-semibold text-ink-title">{formatCurrency(divResult.finalPortfolioValue)}</p>
+              </div>
+              <div>
+                <p className="text-xs text-ink-3">Final Share Count</p>
+                <p className="mt-1 font-semibold text-ink-title">{formatNumber(divResult.finalShareCount, 4)}</p>
+              </div>
+              {divResult.projectedIncome.length > 1 && (
+                <SimpleLineChart
+                  data={divResult.projectedIncome.map((p) => ({ x: p.year, y: p.income }))}
+                  label="Annual income projection"
+                />
+              )}
+            </div>
+          </div>
         </section>
       )}
 
@@ -494,7 +436,6 @@ export function CalculatorsView() {
                   value={posAccount}
                   onChange={(e) => {
                     setPosAccount(Number(e.target.value));
-                    handlePositionSizing();
                   }}
                   className="mt-1 w-full"
                 />
@@ -509,7 +450,6 @@ export function CalculatorsView() {
                   value={posRisk}
                   onChange={(e) => {
                     setPosRisk(Number(e.target.value));
-                    handlePositionSizing();
                   }}
                   className="mt-1 w-full"
                 />
@@ -523,7 +463,6 @@ export function CalculatorsView() {
                   value={posEntry}
                   onChange={(e) => {
                     setPosEntry(Number(e.target.value));
-                    handlePositionSizing();
                   }}
                   className="mt-1 w-full rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-sm text-ink"
                 />
@@ -537,7 +476,6 @@ export function CalculatorsView() {
                   value={posStop}
                   onChange={(e) => {
                     setPosStop(Number(e.target.value));
-                    handlePositionSizing();
                   }}
                   className="mt-1 w-full rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-sm text-ink"
                 />
@@ -610,7 +548,6 @@ export function CalculatorsView() {
                   value={cagrStart}
                   onChange={(e) => {
                     setCAGRStart(Number(e.target.value));
-                    handleCAGR();
                   }}
                   className="mt-1 w-full"
                 />
@@ -625,7 +562,6 @@ export function CalculatorsView() {
                   value={cagrEnd}
                   onChange={(e) => {
                     setCAGREnd(Number(e.target.value));
-                    handleCAGR();
                   }}
                   className="mt-1 w-full"
                 />
@@ -640,7 +576,6 @@ export function CalculatorsView() {
                   value={cagrYears}
                   onChange={(e) => {
                     setCAGRYears(Number(e.target.value));
-                    handleCAGR();
                   }}
                   className="mt-1 w-full"
                 />
@@ -649,32 +584,30 @@ export function CalculatorsView() {
             </div>
           </div>
 
-          {cagrResult && r72Result && (
-            <div className="terminal-panel overflow-hidden rounded-panel">
-              <div className="border-b border-line px-3 py-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-title">Results</p>
+          <div className="terminal-panel overflow-hidden rounded-panel">
+            <div className="border-b border-line px-3 py-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-title">Results</p>
+            </div>
+            <div className="space-y-3 p-3 font-mono text-sm">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <p className="text-xs text-ink-3">CAGR</p>
+                  <p className="mt-1 text-lg font-semibold text-ink">{formatPercent(cagrResult.cagr, 2)}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-ink-3">Doubling Time</p>
+                  <p className="mt-1 text-lg font-semibold text-positive">{r72Result.doublingTimeYears.toFixed(1)} years</p>
+                </div>
               </div>
-              <div className="space-y-3 p-3 font-mono text-sm">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <p className="text-xs text-ink-3">CAGR</p>
-                    <p className="mt-1 text-lg font-semibold text-ink">{formatPercent(cagrResult.cagr, 2)}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-ink-3">Doubling Time</p>
-                    <p className="mt-1 text-lg font-semibold text-positive">{r72Result.doublingTimeYears.toFixed(1)} years</p>
-                  </div>
-                </div>
-                <div className="border-t border-line pt-3">
-                  <p className="text-xs text-ink-3">Rule of 72 Explanation</p>
-                  <p className="mt-2 text-xs leading-relaxed text-ink-title">
-                    Dividing 72 by the annual growth rate gives an estimate of how many years it takes for an investment to double. At {formatPercent(cagrResult.cagr, 2)},
-                    money doubles roughly every {r72Result.doublingTimeYears.toFixed(1)} years.
-                  </p>
-                </div>
+              <div className="border-t border-line pt-3">
+                <p className="text-xs text-ink-3">Rule of 72 Explanation</p>
+                <p className="mt-2 text-xs leading-relaxed text-ink-title">
+                  Dividing 72 by the annual growth rate gives an estimate of how many years it takes for an investment to double. At {formatPercent(cagrResult.cagr, 2)},
+                  money doubles roughly every {r72Result.doublingTimeYears.toFixed(1)} years.
+                </p>
               </div>
             </div>
-          )}
+          </div>
         </section>
       )}
 
@@ -697,7 +630,6 @@ export function CalculatorsView() {
                   value={dcaAmount}
                   onChange={(e) => {
                     setDcaAmount(Number(e.target.value));
-                    handleDCA();
                   }}
                   className="mt-1 w-full"
                 />
@@ -712,7 +644,6 @@ export function CalculatorsView() {
                   value={dcaPeriods}
                   onChange={(e) => {
                     setDcaPeriods(Number(e.target.value));
-                    handleDCA();
                   }}
                   className="mt-1 w-full"
                 />
@@ -727,7 +658,6 @@ export function CalculatorsView() {
                   value={dcaCurrentPrice}
                   onChange={(e) => {
                     setDcaCurrentPrice(Number(e.target.value));
-                    handleDCA();
                   }}
                   className="mt-1 w-full"
                 />
@@ -742,7 +672,6 @@ export function CalculatorsView() {
                   value={dcaAveragePrice}
                   onChange={(e) => {
                     setDcaAveragePrice(Number(e.target.value));
-                    handleDCA();
                   }}
                   className="mt-1 w-full"
                 />
@@ -751,41 +680,39 @@ export function CalculatorsView() {
             </div>
           </div>
 
-          {dcaResult && (
-            <div className="terminal-panel overflow-hidden rounded-panel">
-              <div className="border-b border-line px-3 py-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-title">DCA Summary</p>
-              </div>
-              <div className="space-y-3 p-3 font-mono text-sm">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <p className="text-xs text-ink-3">Total Units</p>
-                    <p className="mt-1 text-lg font-semibold text-ink">{formatNumber(dcaResult.totalUnits, 4)}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-ink-3">Avg Cost/Unit</p>
-                    <p className="mt-1 text-lg font-semibold text-ink-title">${dcaResult.averageCostPerUnit.toFixed(2)}</p>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <p className="text-xs text-ink-3">Total Invested</p>
-                    <p className="mt-1 font-semibold text-ink-title">{formatCurrency(dcaResult.totalInvested)}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-ink-3">Current Value</p>
-                    <p className="mt-1 font-semibold text-ink-title">{formatCurrency(dcaResult.currentValue)}</p>
-                  </div>
+          <div className="terminal-panel overflow-hidden rounded-panel">
+            <div className="border-b border-line px-3 py-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-title">DCA Summary</p>
+            </div>
+            <div className="space-y-3 p-3 font-mono text-sm">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <p className="text-xs text-ink-3">Total Units</p>
+                  <p className="mt-1 text-lg font-semibold text-ink">{formatNumber(dcaResult.totalUnits, 4)}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-ink-3">Gain/Loss</p>
-                  <p className={`mt-1 text-lg font-semibold ${dcaResult.gainLoss >= 0 ? 'text-positive' : 'text-negative'}`}>
-                    {formatCurrency(dcaResult.gainLoss)} {formatSignedPercent(dcaResult.gainLossPercent, 2)}
-                  </p>
+                  <p className="text-xs text-ink-3">Avg Cost/Unit</p>
+                  <p className="mt-1 text-lg font-semibold text-ink-title">${dcaResult.averageCostPerUnit.toFixed(2)}</p>
                 </div>
               </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <p className="text-xs text-ink-3">Total Invested</p>
+                  <p className="mt-1 font-semibold text-ink-title">{formatCurrency(dcaResult.totalInvested)}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-ink-3">Current Value</p>
+                  <p className="mt-1 font-semibold text-ink-title">{formatCurrency(dcaResult.currentValue)}</p>
+                </div>
+              </div>
+              <div>
+                <p className="text-xs text-ink-3">Gain/Loss</p>
+                <p className={`mt-1 text-lg font-semibold ${dcaResult.gainLoss >= 0 ? 'text-positive' : 'text-negative'}`}>
+                  {formatCurrency(dcaResult.gainLoss)} {formatSignedPercent(dcaResult.gainLossPercent, 2)}
+                </p>
+              </div>
             </div>
-          )}
+          </div>
         </section>
       )}
 
@@ -807,7 +734,6 @@ export function CalculatorsView() {
                   value={profitEntry}
                   onChange={(e) => {
                     setProfitEntry(Number(e.target.value));
-                    handleProfitTarget();
                   }}
                   className="mt-1 w-full rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-sm text-ink"
                 />
@@ -822,7 +748,6 @@ export function CalculatorsView() {
                   value={profitTarget}
                   onChange={(e) => {
                     setProfitTarget(Number(e.target.value));
-                    handleProfitTarget();
                   }}
                   className="mt-1 w-full"
                 />
@@ -837,7 +762,6 @@ export function CalculatorsView() {
                   value={profitStop}
                   onChange={(e) => {
                     setProfitStop(Number(e.target.value));
-                    handleProfitTarget();
                   }}
                   className="mt-1 w-full"
                 />
@@ -852,7 +776,6 @@ export function CalculatorsView() {
                   value={profitShares}
                   onChange={(e) => {
                     setProfitShares(Number(e.target.value));
-                    handleProfitTarget();
                   }}
                   className="mt-1 w-full"
                 />
