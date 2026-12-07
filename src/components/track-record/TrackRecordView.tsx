@@ -157,7 +157,7 @@ export function TrackRecordView() {
                   </span>
                 </div>
                 {group.newest && (
-                  <p className="-mt-2 mb-3 text-[11px] text-ink-3">Newest signal counted here: {dateWithAge(group.newest)}.</p>
+                  <p className="-mt-2 mb-3 text-[12px] text-ink-3">Newest signal counted here: {dateWithAge(group.newest)}.</p>
                 )}
                 {thin ? (
                   <p className="text-[12px] text-accent">
