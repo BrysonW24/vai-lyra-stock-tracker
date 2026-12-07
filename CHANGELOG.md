@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.154.0] - 2026-12-07
+
+The welcome page, tidied.
+
+### Changed
+
+- The sign-up buttons line up on phones and desktops instead of wrapping unevenly.
+- Labels that sat on top of each other on the chart and engine pictures no longer do.
+- The small print inside the diagrams is large enough to read.
+
 ## [0.149.3] - 2026-12-07
 
 Money totals that add up, live prices for every name you hold without an account, and no demo listings.
@@ -2097,7 +2107,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.3...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.154.0...HEAD
+[0.154.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.3...v0.154.0
 [0.149.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.2...v0.149.3
 [0.149.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.1...v0.149.2
 [0.149.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.0...v0.149.1
