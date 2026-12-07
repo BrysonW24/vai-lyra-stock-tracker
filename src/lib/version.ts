@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.166.10',
+    date: '2026-12-07',
+    title: 'A level alert says when you set the level',
+    highlights: [
+      'When Lyra holds the date, the alert for your own price level includes it.',
+      'Levels set before the database update keep the earlier wording.',
+    ],
+  },
+  {
     version: '0.166.9',
     date: '2026-12-07',
     title: 'Setup moves on to the next question',

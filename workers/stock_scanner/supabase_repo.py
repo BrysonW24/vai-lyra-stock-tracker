@@ -376,6 +376,7 @@ class SupabaseRepository:
                 movement_alert_pcts=tuple(int(value) for value in (row.get("movement_alert_pcts") if row.get("movement_alert_pcts") is not None else [-10, -5, 5, 10])),
                 notes=row.get("notes"),
                 user_id=row.get("user_id"),
+                target_price_set_at=row.get("target_price_set_at"),
             )
             for row in result.data or []
         ]
