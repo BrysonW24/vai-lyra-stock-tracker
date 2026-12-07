@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.172.5',
+    date: '2026-12-07',
+    title: 'Readable chart labels and a taller switch on phones',
+    highlights: [
+      'The numbers on the example chart during setup are now readable on a phone.',
+      'On and off switches are a little taller.',
+    ],
+  },
+  {
     version: '0.153.12',
     date: '2026-12-07',
     title: 'Easier to tap on a phone: small caps, themes and the radar',
