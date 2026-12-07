@@ -69,4 +69,18 @@ describe('until the splits are known', () => {
     const [row] = await withSplits(build({ price: 139, currency: 'USD', splitsRead: 'ok' }), new Set());
     expect(row!.splitCheck).toBe('failed');
   });
+
+  it.each(['pending', 'failed'] as const)('draws no weight or cash-share notice while a split is %s', (splitCheck) => {
+    // NVDA is worth 10x what its old-share count says, so AMD is not really most of this book.
+    const [nvda] = build({ price: 139, currency: 'USD', splitsRead: 'ok' });
+    const amd = { ...nvda!, symbol: 'AMD', marketValue: 9000, portfolioWeight: 87, unrealisedPnl: 0, unrealisedPnlPercent: 0 };
+    const input = { holdings: [{ ...nvda!, portfolioWeight: 13, unrealisedPnlPercent: 0, splitCheck }, amd], cashAvailable: 50_000, equity: 60_390 };
+    for (const direct of [false, true]) {
+      const text = computePortfolioActions({ ...input, direct }).map((a) => `${a.kind} ${a.title} ${a.detail}`).join(' ');
+      expect(text).not.toMatch(/trim_concentration|deploy_cash|% of your|within plan|over the single/);
+      expect(text).toContain('Nothing flagged yet');
+    }
+    const checked = computePortfolioActions({ ...input, holdings: [{ ...nvda!, portfolioWeight: 13, unrealisedPnlPercent: 0 }, amd] });
+    expect(checked.map((a) => a.kind)).toContain('trim_concentration');
+  });
 });

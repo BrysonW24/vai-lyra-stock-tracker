@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.192.7] - 2026-12-07
+
+No position size notice from an unchecked share count.
+
+### Changed
+
+- While a holding has share splits still loading, or that could not be read, Lyra no longer flags how large another position is or how much of your account is cash.
+
 ## [0.192.6] - 2026-12-07
 
 No false loss while share splits are loading.
@@ -3518,7 +3526,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.6...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.7...HEAD
+[0.192.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.6...v0.192.7
 [0.192.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.3...v0.192.6
 [0.192.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.2...v0.192.3
 [0.192.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.1...v0.192.2

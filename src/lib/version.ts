@@ -23,6 +23,12 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.192.7',
+    date: '2026-12-07',
+    title: 'No position size notice from an unchecked share count',
+    highlights: ['While a holding has share splits still loading, or that could not be read, Lyra no longer flags how large another position is or how much of your account is cash.'],
+  },
+  {
     version: '0.192.6',
     date: '2026-12-07',
     title: 'No false loss while share splits are loading',
