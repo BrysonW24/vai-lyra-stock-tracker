@@ -1,3 +1,4 @@
+import { PILOT_OPENING } from '@/lib/pilot';
 import { loadSoloRead } from '@/lib/updates/solo-read';
 import type { PublishedRead } from '@/lib/updates/store';
 import { sessionLabel } from '@/lib/updates/view';
@@ -13,7 +14,7 @@ export function SoloMarketReadView({ read }: { read: PublishedRead | null | unde
       <header className="space-y-1">
         <h1 className={pageTitleClass}>Updates</h1>
         <p className="text-xs text-ink-muted">
-          The last US session across the names Lyra scans: what moved, and which setups it left. This copy works the figures out itself from public daily
+          {PILOT_OPENING} The last US session across the names it scans: what moved, and which setups it left. This copy works the figures out itself from public daily
           prices. No model writes commentary here. Research, not advice.
         </p>
       </header>
