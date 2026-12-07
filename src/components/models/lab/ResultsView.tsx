@@ -264,7 +264,7 @@ function ScopeChip({ k, v, tone }: { k: string; v: string; tone?: 'sky' }) {
 function RankChip({ n, size = 'md' }: { n: number; size?: 'sm' | 'md' }) {
   return (
     <span
-      className={`flex shrink-0 items-center justify-center rounded-lg bg-pending/15 font-mono font-semibold text-pending ring-1 ring-pending/25 ${
+      className={`flex shrink-0 items-center justify-center rounded-lg bg-pending/15 font-mono font-semibold text-pending ring-1 ring-pending/25 [[data-theme=light]_&]:ring-pending/10 ${
         size === 'md' ? 'h-7 w-7 text-[12px]' : 'h-6 w-6 text-[11px]'
       }`}
     >

@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.171.7',
+    date: '2026-12-07',
+    title: 'Clearer rank numbers on the Models page',
+    highlights: [
+      'In the light theme the outline around the rank numbers is softer, so the numbers stand out from it.',
+    ],
+  },
+  {
     version: '0.171.6',
     date: '2026-12-07',
     title: 'The setup summary states real coverage',

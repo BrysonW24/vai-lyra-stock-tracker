@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.171.7] - 2026-12-07
+
+Clearer rank numbers on the Models page.
+
+### Changed
+
+- In the light theme the outline around the rank numbers is softer, so the numbers stand out from it.
+
 ## [0.171.6] - 2026-12-07
 
 The setup summary states real coverage.
@@ -3644,7 +3652,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.6...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.7...HEAD
+[0.171.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.6...v0.171.7
 [0.171.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.5...v0.171.6
 [0.171.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.4...v0.171.5
 [0.171.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.3...v0.171.4
