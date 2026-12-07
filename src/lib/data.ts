@@ -639,80 +639,63 @@ export async function getDashboardData(): Promise<DashboardData> {
     const liveSignals = await applyLiveSignals(signals);
     const signalsBySymbol = new Map(liveSignals.map((signal) => [signal.symbol, signal]));
 
-    // Portfolio + watchlist live in separate tables. Fetch them in their own guarded
-    // block so a missing/empty overlay table never breaks the core dashboard. Both start
-    // EMPTY: the old signed-out fallback substituted the authored demo book under
-    // mode:'supabase', so every sample gate stayed dark and a fabricated NVDA/AMD book
-    // rendered as "Your book" with real trigger-zone narration (2026-08-14 audit). The
-    // demo book belongs to the demo tour; an anonymous visitor's honest book is empty.
-    // Legacy single-user (no-auth) deploys still get their real rows below via the
-    // unscoped reads + `mapped.length > 0` replacement.
-    let portfolio: PortfolioHolding[] = [];
-    let watchlist: WatchlistRow[] = [];
     // Live path: signal changes are derived from live signals or honestly EMPTY. The old
     // demo-substitution here put fabricated "NVDA score dropped" rows into the Live Wire
     // of real deployments with no sample tag (2026-08-11 audit) - empty is the truth.
     const signalChanges = liveSignals.length > 0 ? deriveSignalChanges(liveSignals) : [];
 
-    {
-      // RLS already scopes private rows to the signed-in user; the explicit user_id
-      // filter is belt-and-braces and also correct if RLS is ever disabled.
-      const portfolioOverlayQuery = supabase
-        .from('portfolio_signal_overlay')
-        .select('*')
-        .order('candle_time', { ascending: false })
-        .limit(200);
-      const watchlistOverlayQuery = supabase
-        .from('watchlist_signal_overlay')
-        .select('*')
-        .order('candle_time', { ascending: false })
-        .limit(200);
-      const [positionsResult, portfolioOverlayResult, watchlistItemsResult, watchlistOverlayResult] = await Promise.all([
-        userId
-          ? supabase.from('portfolio_positions').select('*').eq('is_active', true).eq('user_id', userId)
-          : supabase.from('portfolio_positions').select('*').eq('is_active', true),
-        // Belt-and-braces user_id scope on the overlay reads too, matching the positions/items reads
-        // above - so an unscoped .limit(200) can never surface another user's overlay rows if RLS is
-        // ever disabled (audit V2: the overlay reads previously relied on RLS alone).
-        userId ? portfolioOverlayQuery.eq('user_id', userId) : portfolioOverlayQuery,
-        userId
-          ? supabase.from('watchlist_items').select('*').eq('is_active', true).eq('user_id', userId)
-          : supabase.from('watchlist_items').select('*').eq('is_active', true),
-        userId ? watchlistOverlayQuery.eq('user_id', userId) : watchlistOverlayQuery,
-      ]);
+    // RLS already scopes private rows to the signed-in user; the explicit user_id
+    // filter is belt-and-braces and also correct if RLS is ever disabled.
+    const portfolioOverlayQuery = supabase
+      .from('portfolio_signal_overlay')
+      .select('*')
+      .order('candle_time', { ascending: false })
+      .limit(200);
+    const watchlistOverlayQuery = supabase
+      .from('watchlist_signal_overlay')
+      .select('*')
+      .order('candle_time', { ascending: false })
+      .limit(200);
+    const [positionsResult, portfolioOverlayResult, watchlistItemsResult, watchlistOverlayResult] = await Promise.all([
+      userId
+        ? supabase.from('portfolio_positions').select('*').eq('is_active', true).eq('user_id', userId)
+        : supabase.from('portfolio_positions').select('*').eq('is_active', true),
+      // Belt-and-braces user_id scope on the overlay reads too, matching the positions/items reads
+      // above - so an unscoped .limit(200) can never surface another user's overlay rows if RLS is
+      // ever disabled (audit V2: the overlay reads previously relied on RLS alone).
+      userId ? portfolioOverlayQuery.eq('user_id', userId) : portfolioOverlayQuery,
+      userId
+        ? supabase.from('watchlist_items').select('*').eq('is_active', true).eq('user_id', userId)
+        : supabase.from('watchlist_items').select('*').eq('is_active', true),
+      userId ? watchlistOverlayQuery.eq('user_id', userId) : watchlistOverlayQuery,
+    ]);
 
-      // A book that could not be read is not an empty book.
-      if (positionsResult.error || watchlistItemsResult.error) return unavailableDashboard();
+    // A book that could not be read is not an empty book.
+    if (positionsResult.error || watchlistItemsResult.error) return unavailableDashboard();
 
-      const quotes = await quoteUnscanned(
-        [
-          ...((positionsResult.data ?? []) as PortfolioPositionRecord[]).map((row) => row.symbol),
-          ...((watchlistItemsResult.data ?? []) as WatchlistItemRecord[]).map((row) => row.symbol),
-        ],
-        signalsBySymbol,
-      );
+    const quotes = await quoteUnscanned(
+      [
+        ...((positionsResult.data ?? []) as PortfolioPositionRecord[]).map((row) => row.symbol),
+        ...((watchlistItemsResult.data ?? []) as WatchlistItemRecord[]).map((row) => row.symbol),
+      ],
+      signalsBySymbol,
+    );
 
-      {
-        const mapped = mapPortfolio(
-          (positionsResult.data ?? []) as PortfolioPositionRecord[],
-          (portfolioOverlayResult.data ?? []) as PortfolioOverlayRecord[],
-          signalsBySymbol,
-          quotes,
-        );
-        if (userId || mapped.length > 0) portfolio = mapped;
-      }
-
-      {
-        const mapped = mapWatchlist(
-          (watchlistItemsResult.data ?? []) as WatchlistItemRecord[],
-          (watchlistOverlayResult.data ?? []) as WatchlistOverlayRecord[],
-          tickers,
-          signalsBySymbol,
-          quotes,
-        );
-        if (userId || mapped.length > 0) watchlist = mapped;
-      }
-    }
+    // Both start from the user's own rows or nothing: the demo book belongs to the demo tour,
+    // and an anonymous visitor's honest book is empty (2026-08-14 audit).
+    const portfolio = mapPortfolio(
+      (positionsResult.data ?? []) as PortfolioPositionRecord[],
+      (portfolioOverlayResult.data ?? []) as PortfolioOverlayRecord[],
+      signalsBySymbol,
+      quotes,
+    );
+    const watchlist = mapWatchlist(
+      (watchlistItemsResult.data ?? []) as WatchlistItemRecord[],
+      (watchlistOverlayResult.data ?? []) as WatchlistOverlayRecord[],
+      tickers,
+      signalsBySymbol,
+      quotes,
+    );
 
     return {
       generatedFrom: 'supabase',
