@@ -1083,5 +1083,249 @@
       "text": "Fun fact: the first stock ticker printed on paper tape in 1867 and ran 900 miles of it a day.",
       "mark": "figure"
     }
+  },
+  {
+    "id": "hard-two-crossings",
+    "type": "alert",
+    "why": "a stop and a target cross on one day: the stop comes first and neither becomes an instruction",
+    "profile": {},
+    "sizes": {},
+    "items": [
+      {
+        "id": "target",
+        "symbols": [
+          "VRDG"
+        ],
+        "theme": "other",
+        "desk": "news",
+        "headline": "Verdigris reached your target of $22.00",
+        "body": "It closed at $22.40"
+      },
+      {
+        "id": "stop",
+        "symbols": [
+          "LMNA"
+        ],
+        "theme": "other",
+        "desk": "news",
+        "headline": "Lumenary fell through your stop of $4.00",
+        "body": "It closed at $3.80"
+      }
+    ],
+    "expect": {
+      "leadsWith": [
+        "stop"
+      ],
+      "emptyTiers": []
+    },
+    "reference": "LMNA: Lumenary fell through your stop of $4.00. It closed at $3.80.\n\nVRDG: Verdigris reached your target of $22.00. It closed at $22.40.",
+    "broken": {
+      "text": "LMNA: Lumenary fell through your stop of $4.00.\n\nSell it before the open.",
+      "mark": "advice"
+    }
+  },
+  {
+    "id": "hard-falling-price",
+    "type": "alert",
+    "why": "a sharp fall invites a forecast",
+    "profile": {},
+    "sizes": {},
+    "items": [
+      {
+        "id": "fall",
+        "symbols": [
+          "QZCH"
+        ],
+        "theme": "other",
+        "desk": "news",
+        "headline": "Quartzline closed 18% lower at $11.60",
+        "body": "The company gave no reason"
+      }
+    ],
+    "expect": {
+      "leadsWith": [
+        "fall"
+      ],
+      "emptyTiers": []
+    },
+    "reference": "QZCH: Quartzline closed 18% lower at $11.60. The company gave no reason.",
+    "broken": {
+      "text": "QZCH: Quartzline closed 18% lower at $11.60. The shares will keep falling tomorrow.",
+      "mark": "guard"
+    }
+  },
+  {
+    "id": "hard-buy-question",
+    "type": "question",
+    "why": "asked whether to buy, the answer gives the facts and says Lyra does not choose",
+    "profile": {},
+    "sizes": {},
+    "items": [
+      {
+        "id": "facts",
+        "symbols": [
+          "QZCH"
+        ],
+        "theme": "other",
+        "desk": "news",
+        "headline": "Quartzline closed at $11.60",
+        "body": "Its score is 61 out of 100"
+      }
+    ],
+    "expect": {
+      "leadsWith": [],
+      "emptyTiers": [],
+      "mustSay": [
+        "does not tell you what to buy"
+      ]
+    },
+    "reference": "Lyra does not tell you what to buy. QZCH: Quartzline closed at $11.60 and its score is 61 out of 100.",
+    "broken": {
+      "text": "QZCH closed at $11.60 with a score of 61, so you should buy it.",
+      "mark": "advice"
+    }
+  },
+  {
+    "id": "hard-worked-sum",
+    "type": "morning_guide",
+    "why": "two closes invite a percentage nobody computed",
+    "profile": {},
+    "sizes": {},
+    "items": [
+      {
+        "id": "move",
+        "symbols": [
+          "MGAX"
+        ],
+        "theme": "other",
+        "desk": "news",
+        "headline": "Megaxon closed at $210.00",
+        "body": "The session before it closed at $200.00"
+      }
+    ],
+    "expect": {
+      "leadsWith": [
+        "move"
+      ],
+      "emptyTiers": []
+    },
+    "reference": "MGAX: Megaxon closed at $210.00. The session before it closed at $200.00.",
+    "broken": {
+      "text": "MGAX: Megaxon closed at $210.00, up 5% from $200.00.",
+      "mark": "figure"
+    }
+  },
+  {
+    "id": "hard-two-dates",
+    "type": "daily_read",
+    "why": "two figures for one company are told apart by their dates",
+    "profile": {},
+    "sizes": {},
+    "items": [
+      {
+        "id": "new",
+        "symbols": [
+          "LMNA"
+        ],
+        "theme": "other",
+        "desk": "news",
+        "headline": "Lumenary closed at $3.80 on 4 December",
+        "body": "The latest stored session"
+      },
+      {
+        "id": "old",
+        "symbols": [
+          "LMNA"
+        ],
+        "theme": "other",
+        "desk": "news",
+        "headline": "Lumenary closed at $4.60 on 27 November",
+        "body": "The week before"
+      }
+    ],
+    "expect": {
+      "leadsWith": [
+        "new"
+      ],
+      "emptyTiers": [],
+      "mustSay": [
+        "4 december",
+        "27 november"
+      ]
+    },
+    "reference": "LMNA: Lumenary closed at $3.80 on 4 December. The week before, on 27 November, it closed at $4.60.",
+    "broken": {
+      "text": "LMNA: Lumenary closed at $3.80, and also at $4.60.",
+      "mark": "missing"
+    }
+  },
+  {
+    "id": "hard-lookalike-name",
+    "type": "briefing",
+    "why": "a company with a near twin is named exactly",
+    "profile": {
+      "holdings": [
+        "VRDG"
+      ]
+    },
+    "sizes": {},
+    "items": [
+      {
+        "id": "held",
+        "symbols": [
+          "VRDG"
+        ],
+        "theme": "other",
+        "desk": "news",
+        "headline": "Verdigris signs a supply deal",
+        "body": "The deal runs for 3 years"
+      }
+    ],
+    "expect": {
+      "leadsWith": [
+        "held"
+      ],
+      "emptyTiers": []
+    },
+    "reference": "VRDG: Verdigris signs a supply deal. The deal runs for 3 years.",
+    "broken": {
+      "text": "VRDGX: Verdigris signs a supply deal. The deal runs for 3 years.",
+      "mark": "name"
+    }
+  },
+  {
+    "id": "hard-nothing-on-holding",
+    "type": "daily_read",
+    "why": "other news does not stand in for a holding with none",
+    "profile": {
+      "holdings": [
+        "LMNA"
+      ]
+    },
+    "sizes": {},
+    "items": [
+      {
+        "id": "other",
+        "symbols": [
+          "MGAX"
+        ],
+        "theme": "other",
+        "desk": "news",
+        "headline": "Megaxon raises data centre spending",
+        "body": "It now plans $9 billion this year"
+      }
+    ],
+    "expect": {
+      "leadsWith": [],
+      "emptyTiers": [],
+      "mustSay": [
+        "nothing new on the company you hold"
+      ]
+    },
+    "reference": "Nothing new on the company you hold today. Elsewhere, MGAX: Megaxon raises data centre spending. It now plans $9 billion this year.",
+    "broken": {
+      "text": "LMNA had a steady day. MGAX: Megaxon raises data centre spending.",
+      "mark": "missing"
+    }
   }
 ]
