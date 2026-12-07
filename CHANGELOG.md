@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.172.6] - 2026-12-07
+
+Setup names the sectors it scans.
+
+### Changed
+
+- On accounts, the market step no longer calls every scanned name tech: it states how many sectors the scanned names span.
+
 ## [0.172.5] - 2026-12-07
 
 The Live Bot summary labels show in full on a phone.
@@ -3711,7 +3719,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.5...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.6...HEAD
+[0.172.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.5...v0.172.6
 [0.172.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.4...v0.172.5
 [0.172.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.3...v0.172.4
 [0.172.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.2...v0.172.3

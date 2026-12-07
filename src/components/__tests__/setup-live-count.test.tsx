@@ -16,7 +16,7 @@ describe('setup states how many names are scanned', () => {
   it('uses the live count', async () => {
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: true, count: 97 })));
     const { container } = show();
-    expect(await screen.findByText(/continuously scans 97 top US/)).toBeTruthy();
+    expect(await screen.findByText(/continuously scans 97 US/)).toBeTruthy();
     expect(container.textContent).not.toContain('~100');
   });
 

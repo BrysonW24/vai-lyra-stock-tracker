@@ -57,7 +57,7 @@ interface MarketUniverseSelectorProps {
 
 /**
  * "Your market universe" - a read-only statement, not a choice. Lyra's hourly scan
- * covers a fixed ~100-name US (NASDAQ/NYSE) tech universe - no ASX rows, no ETFs
+ * covers a fixed ~100-name US (NASDAQ/NYSE) universe - no ASX rows, no ETFs
  * (workers/stock_scanner/universe.py; the old "US + ASX equities and ETFs" copy
  * overclaimed coverage, 2026-08-14 audit). The names the user actually cares about
  * are captured in the portfolio + watchlist steps (any ticker, fetched live on demand).
@@ -103,7 +103,7 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
         {PILOT_OPENING}{' '}
         {solo
           ? 'Without an account, Lyra scores a handful of US tech names from daily prices.'
-          : `Lyra continuously scans ${count ? `${count} ` : ''}top US (NASDAQ/NYSE) tech names - hourly.${unread}`}{' '}
+          : `Lyra continuously scans ${count ? `${count} ` : ''}US (NASDAQ/NYSE) names${sectors && byCategory ? ` across ${sectors} sector${sectors === 1 ? '' : 's'}` : ''} - hourly.${unread}`}{' '}
         Next you&apos;ll add the names that are actually yours - any ticker, US or ASX, priced live on demand.
       </p>
 
@@ -141,7 +141,7 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
         <span className="font-semibold text-ink-3">How it works:</span>{' '}
         {solo
           ? 'Names outside the handful Solo scores - your holdings or watchlist, US or ASX - get a live price only, with no signal or alert.'
-          : `${count ? `${count} of the top` : 'The top'} US (NASDAQ/NYSE) tech names are scanned hourly out of the box. Anything else you add - your holdings or watchlist, US or ASX - is priced live on demand, not scanned hourly.`}
+          : `The sectors above are scanned hourly out of the box. Anything else you add - your holdings or watchlist, US or ASX - is priced live on demand, not scanned hourly.`}
       </p>
 
       <button
