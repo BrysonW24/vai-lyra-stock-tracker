@@ -31,15 +31,6 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '0.178.0',
-    date: '2026-12-07',
-    title: 'A plan for each holding',
-    highlights: [
-      'On the portfolio page you can now note why you own each holding, your price level and a date to look again.',
-      'Without an account, or until account storage is switched on, plans are saved on that device only, and the page says so.',
-    ],
-  },
-  {
     version: '0.163.9',
     date: '2026-12-07',
     title: 'A decision journal on the Trade Log',

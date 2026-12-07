@@ -14,15 +14,6 @@ Holdings open on your plan.
 
 - Each holding now leads with where it stands against the level and review date you set, then its weight, with gain against cost last.
 
-## [0.178.0] - 2026-12-07
-
-A plan for each holding.
-
-### Changed
-
-- On the portfolio page you can now note why you own each holding, your price level and a date to look again.
-- Without an account, or until account storage is switched on, plans are saved on that device only, and the page says so.
-
 ## [0.163.9] - 2026-12-07
 
 A decision journal on the Trade Log.
@@ -2724,7 +2715,6 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.2...HEAD
 [0.195.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.195.2
-[0.178.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.1...v0.178.0
 [0.163.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.8...v0.163.9
 [0.163.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.7...v0.163.8
 [0.163.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.6...v0.163.7
