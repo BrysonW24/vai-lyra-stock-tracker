@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.172.14] - 2026-12-07
+
+The portfolio page no longer scrolls sideways.
+
+### Changed
+
+- On tablet and laptop screens the holdings table scrolls in its own box, not the whole page.
+- Three long dashes in setup, Simulation and Filings are now plain hyphens.
+
 ## [0.172.13] - 2026-12-07
 
 Portfolio box labels you can read.
@@ -2989,7 +2998,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.13...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.14...HEAD
+[0.172.14]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.13...v0.172.14
 [0.172.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.12...v0.172.13
 [0.172.12]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.21...v0.172.12
 [0.165.21]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.20...v0.165.21

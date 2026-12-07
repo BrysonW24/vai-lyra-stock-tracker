@@ -21,7 +21,7 @@ async function fits(page: Page) {
   expect.soft(clipped, 'cut off or scrolling sideways').toEqual([]);
 }
 
-test('phone fit: a portfolio in two currencies', async ({ page }) => {
+async function twoCurrencyPortfolio(page: Page) {
   await asReturningVisitor(page);
   await page.addInitScript(() => {
     localStorage.setItem(
@@ -39,7 +39,19 @@ test('phone fit: a portfolio in two currencies', async ({ page }) => {
   });
   await page.goto('/portfolio');
   await expect(page.getByText(/A\$243,000\.00/).first()).toBeVisible();
+}
+
+test('phone fit: a portfolio in two currencies', async ({ page }) => {
+  await twoCurrencyPortfolio(page);
   await fits(page);
+});
+
+test('the holdings table scrolls inside its box, never the page', async ({ page }) => {
+  await twoCurrencyPortfolio(page);
+  for (const width of [768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 812 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), { message: `at ${width}px` }).toBeLessThanOrEqual(0);
+  }
 });
 
 test('phone fit: a track record with measured rows', async ({ page }) => {

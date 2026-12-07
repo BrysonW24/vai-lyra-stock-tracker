@@ -199,7 +199,8 @@ export function PortfolioView({ data }: { data: DashboardData }) {
             </p>
           ) : (
             <>
-              <div className="hidden overflow-x-auto md:block">
+              {/* relative: keeps the header's screen-reader label inside this scroll box, not past the page edge */}
+              <div className="relative hidden overflow-x-auto md:block">
                 <table className="min-w-[1180px] text-left text-xs">
                   <thead className="bg-chrome font-mono uppercase text-ink-3">
                     <tr>

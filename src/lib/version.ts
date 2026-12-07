@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.172.14',
+    date: '2026-12-07',
+    title: 'The portfolio page no longer scrolls sideways',
+    highlights: [
+      'On tablet and laptop screens the holdings table scrolls in its own box, not the whole page.',
+      'Three long dashes in setup, Simulation and Filings are now plain hyphens.',
+    ],
+  },
+  {
     version: '0.172.13',
     date: '2026-12-07',
     title: 'Portfolio box labels you can read',
