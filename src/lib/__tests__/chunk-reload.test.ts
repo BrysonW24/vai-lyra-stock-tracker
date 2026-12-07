@@ -1,0 +1,53 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { claimReload, clearAfterGoodLoad, isChunkLoadError, MAX_RELOADS, resetChunkReloadForTests } from '../chunk-reload';
+
+const memory = () => {
+  const map = new Map<string, string>();
+  const store = { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v), removeItem: (k: string) => void map.delete(k) };
+  return () => store;
+};
+const missing = Object.assign(new Error('Loading chunk 4821 failed.'), { name: 'ChunkLoadError' });
+
+beforeEach(() => resetChunkReloadForTests());
+
+describe('reloading a page whose files are gone', () => {
+  it('knows a missing file from an ordinary error', () => {
+    expect(isChunkLoadError(missing)).toBe(true);
+    expect(isChunkLoadError(new TypeError('Failed to fetch dynamically imported module: https://x/y.js'))).toBe(true);
+    expect(isChunkLoadError(new Error('Cannot read properties of undefined'))).toBe(false);
+    expect(isChunkLoadError(null)).toBe(false);
+  });
+
+  it('reloads once, and not again while the page keeps failing', () => {
+    const store = memory();
+    expect(claimReload(missing, store)).toBe(true);
+    resetChunkReloadForTests(); // the reload: a fresh page, same tab
+    expect(claimReload(missing, store)).toBe(false);
+    clearAfterGoodLoad(store); // the timer fires on the page that failed: the marker stays
+    expect(claimReload(missing, store)).toBe(false);
+  });
+
+  it('may reload again after a good load, but never more than the cap in one tab', () => {
+    const store = memory();
+    let reloads = 0;
+    for (let i = 0; i < 10; i++) {
+      if (claimReload(missing, store)) reloads++;
+      resetChunkReloadForTests();
+      clearAfterGoodLoad(store);
+    }
+    expect(reloads).toBe(MAX_RELOADS);
+  });
+
+  it('never reloads when the tab cannot remember it did', () => {
+    const blocked = () => {
+      throw new Error('denied');
+    };
+    expect(claimReload(missing, blocked)).toBe(false);
+    const forgets = () => ({ getItem: () => null, setItem: () => undefined, removeItem: () => undefined });
+    expect(claimReload(missing, forgets)).toBe(false);
+  });
+
+  it('leaves other errors to the error page', () => {
+    expect(claimReload(new Error('boom'), memory())).toBe(false);
+  });
+});
