@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.195.16] - 2026-12-07
+
+The setup summary states real coverage.
+
+### Changed
+
+- The last setup step now says what is scored in the mode you are in: Solo names daily prices and promises no hourly scan, accounts show the scored count.
+
 ## [0.169.8] - 2026-12-07
 
 Setup sector figures are clearer in the dark theme.
@@ -3529,7 +3537,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.8...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.16...HEAD
+[0.195.16]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.8...v0.195.16
 [0.169.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.7...v0.169.8
 [0.169.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.6...v0.169.7
 [0.169.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.2...v0.169.6
