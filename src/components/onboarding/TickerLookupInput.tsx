@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Search, Loader2, X } from 'lucide-react';
 import { searchUniverse } from '@/lib/universe';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { TickerLogo } from '@/components/TickerLogo';
 
 export interface TickerLookup {
@@ -43,6 +44,8 @@ export function TickerLookupInput({
   const [error, setError] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
+  // Solo has no hourly scan, and these suggestions are the account list, so Solo marks none of them.
+  const hourly = isSupabaseConfigured();
 
   const query = input.trim();
   const suggestions = useMemo(() => searchUniverse(query), [query]);
@@ -134,7 +137,7 @@ export function TickerLookupInput({
                   <TickerLogo symbol={s.symbol} companyName={s.name} size={20} />
                   <span className="font-mono text-[13px] font-semibold text-ink">{s.symbol}</span>
                   <span className="truncate text-[11px] text-ink-3">{s.name}</span>
-                  <span className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-positive" title="Scanned hourly" />
+                  {hourly && <span className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-positive" title="Scanned hourly" />}
                 </button>
               ))}
             </div>
@@ -155,7 +158,7 @@ export function TickerLookupInput({
           <X size={12} className="shrink-0" /> {error}
         </p>
       ) : showFetchHint ? (
-        <p className="text-[11px] text-ink-dim">Not in our scanned list - press Add and we&apos;ll fetch it live by exact ticker.</p>
+        <p className="text-[11px] text-ink-dim">Not in our list - press Add and we&apos;ll fetch it live by exact ticker.</p>
       ) : null}
     </div>
   );
