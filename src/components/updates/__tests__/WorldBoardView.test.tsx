@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { buildWorldSnapshot, type DailyBars } from '@/lib/world/compute';
+import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
 import { sessionLabel } from '@/lib/world/text';
 import { WorldBoardLoader, WorldBoardView } from '../WorldBoardView';
 
@@ -34,6 +35,20 @@ function weekdayBars(tail: number[], lastDay: string, timezone: string, hourUtc:
 const card = (label: string) => screen.getByText(label).closest('div.p-3') as HTMLElement;
 
 describe('WorldBoardView', () => {
+  it('lets a long market name wrap, never cuts it', () => {
+    // The six the live walk found cut off at 375 wide (row 212).
+    const long = ['005930.KS', '^STOXX', 'ASM.AS', 'BESI.AS', 'STMPA.PA', '^SOX'];
+    const instruments = WORLD_INSTRUMENTS.filter((instrument) => long.includes(instrument.symbol));
+    expect(instruments).toHaveLength(long.length);
+    const snapshot = buildWorldSnapshot(new Map(long.map((symbol) => [symbol, bars(series([100, 101]), 'Europe/Paris')])), NOW);
+    render(<WorldBoardView snapshot={snapshot} />);
+    for (const { label } of instruments) {
+      const name = screen.getByTitle((title) => title.startsWith(`${label} (`));
+      expect(name.className).toContain('break-words');
+      expect(name.className).not.toContain('truncate');
+    }
+  });
+
   it('renders nothing when the board could not be read', () => {
     const { container } = render(<WorldBoardView snapshot={null} />);
     expect(container.innerHTML).toBe('');
