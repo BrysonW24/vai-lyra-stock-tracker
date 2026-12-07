@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.166.4',
+    date: '2026-12-07',
+    title: 'Names you add yourself are now scored',
+    highlights: [
+      'A holding or watched name outside the scanned list gets a score from the hourly scan, shown on your own portfolio and watchlist.',
+      'Only you see it. These names are not added to the shared radar, digest or track record.',
+      'Off until it is switched on. When it is, you are told only about what happens after a name is first scored.',
+    ],
+  },
+  {
     version: '0.166.3',
     date: '2026-12-07',
     title: 'WhatsApp templates made ready, not switched on',
