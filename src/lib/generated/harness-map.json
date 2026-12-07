@@ -6,7 +6,7 @@
   "stats": {
     "sections": 37,
     "chains": 16,
-    "gates": 9,
+    "gates": 10,
     "layers": 5
   },
   "chains": [
@@ -259,6 +259,7 @@
       "section": "AI layer",
       "paths": [
         "src/lib/ai/",
+        "lyra-evals/",
         "src/lib/knowledge/",
         "src/lib/api/",
         "src/lib/daily-brief.ts",
@@ -309,6 +310,7 @@
       "paths": [
         "src/lib/onboarding.ts",
         "src/lib/onboarding-save.ts",
+        "src/lib/onboarding-beat.ts",
         "src/lib/onboarding-progress.ts",
         "src/lib/onboarding-summary.ts",
         "src/lib/sync-onboarding.ts",
@@ -749,6 +751,12 @@
       "runsIn": "CI"
     },
     {
+      "name": "Loop map",
+      "command": "npm run check:loops",
+      "enforces": "every table and scheduled job has a row in the LOOPS.md register, and every row still exists",
+      "runsIn": "CI (through gates-go-red.test.mjs)"
+    },
+    {
       "name": "Data economics",
       "command": "npm run check:data-economics",
       "enforces": "the database stays on course to remain FREE - DB size vs the DATA-ECONOMICS.md tripwires (warn 250 MB / fail 300 MB of the 500 MB free tier), each table vs its budget, sunk rows past each benefit horizon (reporting only - a check never deletes). Needs a DB URL; --require-db in the nightly",
@@ -784,7 +792,13 @@
         "Frontend/unit: Vitest - npm run test (tests/*.test.ts + colocated src/**/__tests__/). Route handlers get direct-invocation tests; Supabase is faked with thenable query fakes (see dispatch-sweep.test.ts for the pattern).",
         "Worker: pytest - npm run worker:test (via scripts/py.mjs, venv-aware). Engine logic is tested against fixed candle fixtures; repos are faked (FakeRepo pattern in test_outcome_job.py).",
         "Evals as tests: AI groundedness/quality gates and knowledge retrieval evals run inside the Vitest suite - eval regressions fail CI like any other red test.",
-        "Contracts as tests: contracts/notifications/ is pinned by a test, so a template or type added without its counterparts fails immediately."
+        "Contracts as tests: contracts/notifications/ is pinned by a test, so a template or type added without its counterparts fails immediately.",
+        "Every gate has a red-proof. version, migrations and schema-drift are pinned on their logic (scripts/lib/__tests__/gate-logic.test.mjs); onboarding parity, onboarding contract, skill chains, ledgers and data economics are run for real on a clone of the repo, clean and with a defect planted (gates-go-red.test.mjs). A new gate lands with its red case.",
+        "A new check does not cover pull requests that are already open until they take in main. When a check lands, bring main into each open pull request before merging it (the browser smoke suite landed mid-queue and the next merge broke it unseen).",
+        "No new test that only matches source text. It can pass while the product is wrong. scripts/source-text-tests.mjs finds them; the ones that exist are listed in tests/source-text-tests.json and a new one fails CI. A deliberate structural guard is added with node scripts/source-text-tests.mjs --write, which makes it a visible line in the diff.",
+        "No test touches a hosted database. tests/setup/local-database-only.ts runs before every vitest file and refuses to start if a database or Redis address in the environment is not this machine.",
+        "No way round the model door. The app asks a model only through askModel() (src/lib/ai/model.ts); model-door.test.ts and policy-invariants.test.ts fail otherwise.",
+        "A prompt cannot change silently. Each AI feature has saved good and bad answers in lyra-evals/sets/ and a pinned fingerprint in lyra-evals/prompt-pins.json."
       ]
     },
     {
