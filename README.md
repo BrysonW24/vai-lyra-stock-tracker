@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.168.9  2026-12-07  By theme says what Solo can show
 0.168.8  2026-12-07  Fewer made-up counts get past the read check
 0.168.7  2026-12-07  STOP from an operator chat says what still arrives
 0.168.6  2026-12-07  A setting STOP could not save is now recorded
@@ -762,7 +763,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(326 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(327 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

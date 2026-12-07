@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.168.9',
+    date: '2026-12-07',
+    title: 'By theme says what Solo can show',
+    highlights: [
+      'On Solo, the By theme section now says theme closes need an account site instead of saying they are on the way.',
+      'Theme rows are a size larger on desktop.',
+    ],
+  },
+  {
     version: '0.168.8',
     date: '2026-12-07',
     title: 'Fewer made-up counts get past the read check',

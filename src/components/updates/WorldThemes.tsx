@@ -6,7 +6,8 @@ import { panelClass } from '@/lib/ui';
 /**
  * "By theme" on the world board: robotics, quantum, AI and the rest, each name with its last close
  * and the day that close belongs to. The theme list is read from recorded closes only, so before the
- * recording job has run there is nothing to show, and the section says so. No row is invented.
+ * recording job has run there is nothing to show, and the section says so. Solo has no database, so
+ * closes are never recorded there and it says that instead. No row is invented.
  */
 function Name({ move }: { move: InstrumentMove }) {
   const tone = move.change1d === null ? 'text-ink-2' : move.change1d >= 0 ? 'text-positive' : 'text-negative';
@@ -14,10 +15,10 @@ function Name({ move }: { move: InstrumentMove }) {
     <li className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-3 py-1 text-xs">
       <span className="min-w-0 truncate text-ink" title={`${move.label} (${move.market})`}>
         {move.label}
-        {move.kind === 'fund' ? <span className="ml-1.5 text-[11px] text-ink-3">fund</span> : null}
-        {move.trading ? <span className="ml-1.5 text-[11px] uppercase tracking-wide text-ink-3">live</span> : null}
+        {move.kind === 'fund' ? <span className="ml-1.5 text-xs text-ink-3">fund</span> : null}
+        {move.trading ? <span className="ml-1.5 text-xs uppercase tracking-wide text-ink-3">live</span> : null}
       </span>
-      <span className="text-right text-[11px] text-ink-3">{sessionLabel(move.session)}</span>
+      <span className="text-right text-xs text-ink-3">{sessionLabel(move.session)}</span>
       <span className={`w-14 text-right tabular-nums ${tone}`}>{formatChange(move.change1d, move.unit)}</span>
     </li>
   );
@@ -39,11 +40,13 @@ export function WorldThemes({ snapshot }: { snapshot: WorldSnapshot }) {
       </h3>
       {!stored ? (
         <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-          Nothing is stored for the themes yet. They appear once the World Sessions job has recorded closes: it runs on weekdays after each market shuts.
+          {process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+            ? 'Nothing is stored for the themes yet. They appear once the World Sessions job has recorded closes: it runs on weekdays after each market shuts.'
+            : 'Theme closes need an account site. Solo has no database, so none are recorded here.'}
         </p>
       ) : (
         <>
-          <p className="mt-0.5 text-[11px] text-ink-3">Each name&apos;s last recorded close, with its day. Tap a theme to open it.</p>
+          <p className="mt-0.5 text-xs text-ink-3">Each name&apos;s last recorded close, with its day. Tap a theme to open it.</p>
           <div className="mt-1 divide-y divide-line">
             {groups.map((group) => (
               <details key={group.id}>
@@ -52,7 +55,7 @@ export function WorldThemes({ snapshot }: { snapshot: WorldSnapshot }) {
                     {group.label} <span className="text-ink-3">({group.names.length})</span>
                   </span>
                   {group.summary ? (
-                    <span className="text-[11px] text-ink-3">
+                    <span className="text-xs text-ink-3">
                       5 days: {formatChange(group.summary.avg5d)} average, {group.summary.down5d} of {group.summary.count} down
                     </span>
                   ) : null}
