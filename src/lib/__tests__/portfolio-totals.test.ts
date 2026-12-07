@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeGoalProgress } from '@/lib/goal';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
+import { computePortfolioActions } from '@/lib/portfolio-actions';
 import { bookTotals, totalsByCurrency } from '@/lib/portfolio-totals';
 import type { SignalRow } from '@/types/scanner';
 
@@ -70,5 +71,15 @@ describe('a loss in the goal subline', () => {
   it('keeps its minus sign', () => {
     const goal = computeGoalProgress({ equity: 1388.1, investedBasis: 5000, cashAvailable: 0 });
     expect(goal.subline).toMatch(/^-\$4k \(-72\.24%\)/);
+  });
+});
+
+describe('an unscanned winner', () => {
+  it('is not told it is extended: there is no signal to say so', () => {
+    const holdings = buildLocalPortfolioHoldings([local[1]], [], { 'BHP.AX': { price: 60, currency: 'AUD' } });
+    const [action] = computePortfolioActions({ holdings, cashAvailable: 0, equity: 6000, riskComfort: null, maxPositionPct: 100, goalBehind: false });
+    expect(action.kind).toBe('take_profit');
+    expect(`${action.title} ${action.detail}`).not.toMatch(/extended/);
+    expect(action.detail).toContain('does not score');
   });
 });
