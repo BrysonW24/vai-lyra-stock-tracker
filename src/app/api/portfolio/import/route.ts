@@ -80,7 +80,8 @@ export async function POST(request: NextRequest) {
       const byKey = new Map(lots.map((lot) => [lotKey(symbol, lot.purchase_date, Number(lot.average_buy_price)), lot]));
       const values = (row: ImportRow) => ({
         quantity: row.quantity,
-        average_buy_price: row.averageBuyPrice,
+        // No cost: keep what is stored (null, or 0 where the older column takes no null).
+        average_buy_price: row.averageBuyPrice ?? active[0]!.average_buy_price,
         brokerage_fee: row.brokerageFee,
         purchase_date: row.purchaseDate ?? null,
         is_active: true,

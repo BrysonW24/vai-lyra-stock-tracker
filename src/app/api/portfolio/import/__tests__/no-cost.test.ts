@@ -38,6 +38,12 @@ describe('saving a holding with no cost', () => {
     expect(writes).toEqual([{ quantity: 12, average_buy_price: null, brokerage_fee: 0, purchase_date: null, is_active: true }]);
   });
 
+  it('writes a stored 0 back as 0, for a column that takes no null', async () => {
+    lots = [lot(0)];
+    expect((await save()).ok).toBe(true);
+    expect(writes).toEqual([expect.objectContaining({ quantity: 12, average_buy_price: 0 })]);
+  });
+
   it('never wipes a saved cost or adds a holding without one', async () => {
     lots = [lot(100)];
     expect((await save()).ok).toBe(false);
