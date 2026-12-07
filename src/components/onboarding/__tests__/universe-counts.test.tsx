@@ -65,6 +65,17 @@ describe('the sector tiles', () => {
     expect(container.textContent).not.toMatch(/sectors|Semiconductors|Emerging small caps/i);
   });
 
+  it('hold their space while loading and say so when the read fails', async () => {
+    vi.stubGlobal('fetch', () => new Promise(() => {}));
+    const loading = render(<MarketUniverseSelector selection={{} as never} onChange={() => {}} onNext={() => {}} />);
+    expect(loading.container.querySelectorAll('[data-holds-tiles] .grid > div')).toHaveLength(10);
+    expect(screen.queryByText('Data unavailable')).toBeNull();
+    cleanup();
+    const failed = show({ count: null, categories: null });
+    await waitFor(() => expect(screen.getByText('Data unavailable')).toBeTruthy());
+    expect(failed.container.querySelector('[data-holds-tiles]')).toBeTruthy();
+  });
+
   it('name only the sectors the read returns', async () => {
     show({ count: 3, categories: { semiconductor: 3 } });
     await waitFor(() => expect(screen.getByTitle('Semiconductors · 3 names')).toBeTruthy());
