@@ -19,7 +19,7 @@ import { pageTitleClass } from '@/lib/ui';
 
 const control =
   'min-h-11 w-full rounded-cell border border-line-strong bg-panel px-2.5 text-sm text-ink-title outline-none focus:border-accent';
-const heading = 'text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3';
+const heading = 'text-[12px] font-semibold uppercase tracking-[0.14em] text-ink-3';
 const panel = 'terminal-panel space-y-3 rounded-panel p-3';
 const note = 'text-sm leading-relaxed text-ink-2';
 

@@ -151,7 +151,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
     <div className="space-y-3 pb-28 xl:pb-6">
       <div className="space-y-2">
         <section className="terminal-panel rounded-cell p-3" aria-label="Portfolio total">
-          <p className="text-[11px] uppercase tracking-[0.12em] text-ink-3">Total value</p>
+          <p className="text-[12px] uppercase tracking-[0.12em] text-ink-3">Total value</p>
           <p className="numeric mt-0.5 break-words font-mono text-2xl font-semibold text-ink">{money((t) => t.value)}</p>
           {sinceBought.map((line) => (
             <p key={line.currency} className="mt-0.5 text-[13px] text-ink-3">
