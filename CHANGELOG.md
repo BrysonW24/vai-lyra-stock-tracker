@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.160.5] - 2026-12-07
+
+On a phone, your five daily screens are one tap away.
+
+### Changed
+
+- The bottom bar is now Home, Watchlist, Portfolio, Updates, Ask and Explore.
+- Ask Lyra moved into the bar, so nothing floats over what you are reading. Feedback is at the top of Explore.
+- The Solo notice is one line.
+- Desktop is unchanged.
+
 ## [0.160.4] - 2026-12-07
 
 Adding a name or a holding is shorter on a phone.
@@ -2464,7 +2475,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.4...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.5...HEAD
+[0.160.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.4...v0.160.5
 [0.160.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.3...v0.160.4
 [0.160.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.2...v0.160.3
 [0.160.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.1...v0.160.2

@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.160.5',
+    date: '2026-12-07',
+    title: 'On a phone, your five daily screens are one tap away',
+    highlights: [
+      'The bottom bar is now Home, Watchlist, Portfolio, Updates, Ask and Explore.',
+      'Ask Lyra moved into the bar, so nothing floats over what you are reading. Feedback is at the top of Explore.',
+      'The Solo notice is one line.',
+      'Desktop is unchanged.',
+    ],
+  },
+  {
     version: '0.160.4',
     date: '2026-12-07',
     title: 'Adding a name or a holding is shorter on a phone',
