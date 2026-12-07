@@ -5,10 +5,11 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { askEndpoint } from '@/lib/ai/eval/endpoint';
 import { scoreAnswer } from '@/lib/ai/eval/features';
 import { loadEvalSets } from '@/lib/ai/eval/load-sets';
 import { isReasoningModel, REASONING_HEADROOM_TOKENS, type PoolTarget } from '@/lib/ai/free-pool';
-import { complete, stripThinking, type AiProvider } from '@/lib/ai/gateway';
+import { complete, type AiProvider } from '@/lib/ai/gateway';
 import type { PromptSpec } from '@/lib/ai/model';
 import { PROMPTS } from '@/lib/ai/prompts';
 import { modelPrompt, type ExamCase } from '@/lib/messaging/exam';
@@ -30,22 +31,7 @@ const sets = loadEvalSets(__dirname).filter((set) => wanted.length === 0 || want
 const exam = wanted.length === 0 || wanted.includes('messaging_exam') ? (examCases as unknown as ExamCase[]) : [];
 
 async function ask(system: string, prompt: string, maxTokens: number, temperature: number | undefined): Promise<string> {
-  if (endpoint) {
-    const key = env[env.LYRA_EVAL_KEY_ENV ?? ''] ?? 'local';
-    const response = await fetch(`${endpoint.replace(/\/$/, '')}/chat/completions`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-      body: JSON.stringify({
-        model,
-        messages: [{ role: 'system', content: system }, { role: 'user', content: prompt }],
-        max_tokens: maxTokens + REASONING_HEADROOM_TOKENS,
-        temperature: temperature ?? 0.3,
-      }),
-    });
-    if (!response.ok) throw new Error(`endpoint ${response.status}`);
-    const body = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
-    return stripThinking(body.choices?.[0]?.message?.content ?? '');
-  }
+  if (endpoint) return askEndpoint({ endpoint, model, key: env[env.LYRA_EVAL_KEY_ENV ?? ''], system, prompt, maxTokens, temperature });
   // A hosted target goes through the gateway, so the request is the one production sends.
   const cut = target.indexOf(':');
   const provider = target.slice(0, cut) as AiProvider;

@@ -71,6 +71,23 @@ export function parseSymbols(text: string): { symbols: string[]; rejected: strin
   return { symbols: symbols.slice(0, MAX_HOLDINGS), rejected };
 }
 
+/** Short words people type that are shaped like tickers. A message holding one is a sentence, not a list. */
+const NOT_NAMES = new Set(
+  'A AM AN AND ANY ARE AT BE BOTH BUT BY CAN COOL DID DO DONE FOR GO GOT GREAT HAS HAVE HELLO HELP HEY HI HOLD HOW I IF IN IS IT ME MY NAH NICE NO NONE NOPE NOT NOW OF OK OKAY ON OR OWN PLS SEND SKIP SO SOON SURE TA THANKS THAT THE THEM THIS THX TO UP US WE WHAT WHEN WHERE WHICH WHO WHY WILL YEAH YEP YES YET YOU YOUR'.split(' '),
+);
+
+/**
+ * A reply to "which names do you hold?", read by code only: a bare list of tickers, or null when it
+ * is anything else, so a question asked half way through sign-up is still answered as a question.
+ */
+export function namesFromText(text: string): string[] | null {
+  if (text.includes('?')) return null;
+  const { symbols, rejected } = parseSymbols(text);
+  if (!symbols.length || rejected.length) return null;
+  const tickerShaped = symbols.every((symbol) => !NOT_NAMES.has(symbol) && symbol.replace(/\.[A-Z]{1,3}$/, '').length <= 6);
+  return tickerShaped ? symbols : null;
+}
+
 /** The bare words people use to stop messages - the same `stop` as /stop. */
 const STOP_WORDS = new Set(['STOP', 'UNSUBSCRIBE', 'CANCEL']);
 
@@ -129,6 +146,10 @@ export type CircleTap =
   | { kind: 'topics_done' }
   | { kind: 'size'; tier: string }
   | { kind: 'sizes_done' }
+  | { kind: 'setup_skip_names' }
+  | { kind: 'setup_reads'; which: 'b' | 'm' | 'e' }
+  | { kind: 'setup_ok' }
+  | { kind: 'setup_change' }
   | { kind: 'why_this'; readId: string }
   | { kind: 'mute_menu'; readId: string }
   | { kind: 'mute_name'; readId: string; symbol: string }
@@ -146,6 +167,10 @@ export function parseCircleTap(data: string | undefined): CircleTap | null {
   if (parts[1] === 'td' && parts.length === 2) return { kind: 'topics_done' };
   if (parts[1] === 'c' && parts[2] && /^[a-z]{2,8}$/.test(parts[2])) return { kind: 'size', tier: parts[2] };
   if (parts[1] === 'cd' && parts.length === 2) return { kind: 'sizes_done' };
+  if (parts[1] === 'sn' && parts.length === 2) return { kind: 'setup_skip_names' };
+  if (parts[1] === 'sr' && (parts[2] === 'b' || parts[2] === 'm' || parts[2] === 'e')) return { kind: 'setup_reads', which: parts[2] };
+  if (parts[1] === 'ok' && parts.length === 2) return { kind: 'setup_ok' };
+  if (parts[1] === 'ch' && parts.length === 2) return { kind: 'setup_change' };
   if ((parts[1] === 'w' || parts[1] === 'm') && parts[2] && READ_ID_RE.test(parts[2])) return { kind: parts[1] === 'w' ? 'why_this' : 'mute_menu', readId: parts[2] };
   if (parts[1] === 'x' && parts[2] && READ_ID_RE.test(parts[2]) && parts[3] && QUOTE_SYMBOL_RE.test(parts[3])) return { kind: 'mute_name', readId: parts[2], symbol: parts[3] };
   if (parts[1] === 'r' && parts[2] && READ_ID_RE.test(parts[2]) && (parts[3] === 'u' || parts[3] === 'd')) return { kind: 'rate', readId: parts[2], rating: parts[3] };
