@@ -143,7 +143,7 @@ Shipped (v0.134.0) - nobody types a code; the deep link carries it:
 - The webhook's `/start p<code>` (`completeTelegramPairing`): hash lookup for an unused, unexpired row -> other Telegram channels for that user retired -> `notification_channels` upserted with the chat id as a VERIFIED channel (`channel_label` "Telegram (connected from the app)") -> `user_alert_preferences.telegram_enabled = true` -> `used_at` stamped. The chat id is never typed and never trusted from text: Telegram delivered the update from that chat.
 - `/stop` or the bare word STOP from a paired chat retires the channel (`disconnectChat`) and switches the preference off.
 
-The typed chat-ID path (save a chat ID, then a probe message verifies it) remains as the fallback for a deployment without the webhook, folded under "Or paste a chat ID".
+A typed chat ID is not accepted. The webhook records that the private chat opened the account's link (`telegram_chat_proofs`, migration 071, service role only), and account commands and account sends require that record as well as the channel row. Until 071 is applied, connecting is unavailable and the settings screen says so.
 
 ### 8b. The subscribe-by-link audience (no account)
 

@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.170.0',
+    date: '2026-12-07',
+    title: 'Telegram connects with the Connect Telegram button only',
+    highlights: [
+      'Account messages and chat commands work only for a chat confirmed by that button; typing a chat ID is no longer offered',
+      'A confirmed chat is part of your download and deletion again, and STOP in the chat takes it out',
+      'Connecting stays unavailable until the new database change is applied, and the screen says so',
+    ],
+  },
+  {
     version: '0.169.8',
     date: '2026-12-07',
     title: 'Setup sector figures are clearer in the dark theme',

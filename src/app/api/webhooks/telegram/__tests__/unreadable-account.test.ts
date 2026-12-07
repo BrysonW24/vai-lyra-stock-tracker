@@ -41,7 +41,7 @@ const failed = { data: null, error: { message: 'timeout' } };
 const connected = (failing: string) => (call: unknown) => {
   const table = (call as Call).table;
   if (table === failing) return failed;
-  return table === 'notification_channels' ? { data: { user_id: 'u1' } } : { data: null };
+  return table === 'notification_channels' || table === 'telegram_chat_proofs' ? { data: { user_id: 'u1' } } : { data: null };
 };
 
 describe('typed commands when a read fails', () => {
@@ -77,8 +77,12 @@ describe('typed commands when a read fails', () => {
     expect(await say('/status')).toContain('Evening briefing: could not be read right now');
   });
 
-  it.each(['notification_channels', 'briefing_subscribers'])('/stop does not claim there was nothing to end when %s cannot be read', async (table) => {
-    hoisted.answer = (call) => ((call as Call).table === table ? failed : { data: null });
+  it.each(['notification_channels', 'briefing_subscribers', 'telegram_chat_proofs'])('/stop does not claim there was nothing to end when %s cannot be read', async (table) => {
+    hoisted.answer = (call) => {
+      const asked = (call as Call).table;
+      if (asked === table) return failed;
+      return table === 'notification_channels' && asked === 'telegram_chat_proofs' ? { data: { user_id: 'u1' } } : { data: null };
+    };
     const reply = await say('/stop');
     expect(reply).toContain('Send STOP again in a minute.');
     expect(reply).not.toContain('nothing was changed');
@@ -87,6 +91,7 @@ describe('typed commands when a read fails', () => {
   it.each(['STOP', '/stop', '/unsubscribe', 'unsubscribe'])('%s never says it disconnected when the disconnect could not be saved', async (typed) => {
     hoisted.answer = (call) => {
       const { table, op } = call as Call;
+      if (table === 'telegram_chat_proofs') return { data: { user_id: 'u1' } };
       if (table === 'notification_channels') return op === 'update' ? failed : { data: { user_id: 'u1' } };
       return { data: null };
     };

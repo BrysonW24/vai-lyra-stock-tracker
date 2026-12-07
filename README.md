@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.170.0  2026-12-07  Telegram connects with the Connect Telegram button only
 0.169.8  2026-12-07  Setup sector figures are clearer in the dark theme
 0.169.7  2026-12-07  The Solo updates page says Lyra is in pilot
 0.169.6  2026-12-07  Alerts say what was measured
@@ -774,7 +775,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(338 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(339 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

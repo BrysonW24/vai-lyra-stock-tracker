@@ -97,7 +97,7 @@ This layer owns every decision. **Current:**
 **Current:**
 
 - Live outbound: `workers/stock_scanner/telegram.py` sends Telegram alerts from the worker only, with duplicate-cooldown suppression and every attempt (sent/skipped/failed) persisted via `supabase_repo.save_alert` (`workers/stock_scanner/main.py`).
-- Channel registration: `src/app/api/notifications/route.ts` saves a user's Telegram chat id / WhatsApp number into `notification_channels` under RLS. Bot tokens never touch this route.
+- Channel registration: `src/app/api/notifications/route.ts` saves a user's WhatsApp number or Slack webhook into `notification_channels` under RLS. A Telegram chat is connected by the app's link only, and is used only with the server-written record in `telegram_chat_proofs`. Bot tokens never touch this route.
 - Contracts: `src/lib/notifications/types.ts` (`NotificationEvent`, `NotificationPreferences`, `RouteDecision`, `DeliveryRecord`, `InboundCommand`) and `contracts/notifications/{notification-contracts.schema.json,message-templates.json,test-register.json}`.
 
 **Target (not built):** the unified notification router that consumes `NotificationEvent`s and emits `DeliveryRecord`s per channel adapter; WhatsApp sends (env var names reserved in `.env.example`, no send path exists); inbound Telegram command handling (`TELEGRAM_WEBHOOK_SECRET` is reserved; no webhook route exists in `src/app/api/` today).

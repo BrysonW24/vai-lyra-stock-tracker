@@ -76,10 +76,12 @@ account, which cascades to remove your associated data (portfolio, watchlist, al
 settings, and analytics references).
 
 The download and the deletion cover your account, and briefing subscriptions made while signed
-in or under your confirmed email address. They do not reach what is held under a Telegram chat
-rather than your account: the invite-only circle, and briefings signed up for on Telegram
-without signing in. In that chat, /leave deletes your circle record (feedback notes you sent
-stay) and STOP ends the briefings.
+in or under your confirmed email address. What is held under a Telegram chat (the
+invite-only circle, and briefings signed up for on Telegram without signing in) is covered only
+for a private chat connected with the Connect Telegram button in the app: Lyra keeps a record
+that the chat opened your link, until you send STOP there or delete your account. For any other
+chat, /leave there deletes your circle record (feedback notes you sent stay) and STOP ends the
+briefings.
 
 ## Changes
 

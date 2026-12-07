@@ -1,3 +1,5 @@
+import { createSupabaseServiceClient } from '@/lib/supabase/server';
+import { withProvenTelegram } from './chat-proof';
 import { cardMessageLines } from '@/lib/ai/card-lines';
 import { randomUUID } from 'node:crypto';
 import { countSend, typeForNotification } from '@/lib/messaging/ledger';
@@ -117,9 +119,12 @@ async function loadActiveChannels(supabase: SupabaseLike, userId: string): Promi
   // to it would silently black-hole. A null is_verified (legacy rows from before the column
   // existed) is treated as verified so existing working channels are not regressed. This gate
   // is chat-only; web push lives in push_subscriptions and is never loaded here.
-  return (data || []).filter(
+  const rows = (data || []).filter(
     (row: ChannelRow) => row.destination && row.is_verified !== false,
   ) as ChannelRow[];
+  // Telegram chats must also be confirmed (chat-proof.ts). Some callers pass the reader's own client,
+  // which has no right to that table, so it is read with the service key.
+  return withProvenTelegram(createSupabaseServiceClient() ?? supabase, userId, rows);
 }
 
 async function loadPreferences(

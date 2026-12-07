@@ -36,7 +36,7 @@ async function stop(): Promise<string> {
   return hoisted.sent.at(-1)!;
 }
 
-const paired = (call: unknown) => ((call as Call).table === 'notification_channels' ? { data: { user_id: 'u1' } } : { data: null });
+const paired = (call: unknown) => (['notification_channels', 'telegram_chat_proofs'].includes((call as Call).table) ? { data: { user_id: 'u1' } } : { data: null });
 
 describe('STOP from an operator chat', () => {
   beforeEach(() => {

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { createSupabaseServerClient, createSupabaseServiceClient } from '@/lib/supabase/server';
+import { chatProofAvailable, withProvenTelegram } from '@/lib/notifications/chat-proof';
 import { DEFAULT_NOTIFICATION_PREFERENCES, isVoiceId, type NotificationPreferences } from '@/lib/notifications/types';
 import { record } from '@/lib/messaging/ledger';
 import { sendTelegramMessage } from '@/lib/notifications/telegram';
@@ -215,12 +216,17 @@ export async function GET() {
         .eq('is_active', true),
     ]);
 
+    // The proof is server-only, so it is read with the service key.
+    const server = createSupabaseServiceClient();
+    const connected = await withProvenTelegram(server, user.id, channels || []);
+
     return NextResponse.json({
       ok: true,
-      preferences: coercePrefs(prefRow as PreferenceRow | null, channels || [], activePushCount || 0),
+      preferences: coercePrefs(prefRow as PreferenceRow | null, connected, activePushCount || 0),
       // Kept apart from the preferences, so a screen that saves them all back never writes it.
       snoozedUntil: runningSnooze(prefRow as PreferenceRow | null),
-      channels: channels || [],
+      channels: connected,
+      telegramConnect: server ? await chatProofAvailable(server) : false,
       push: {
         activeSubscriptions: activePushCount || 0,
         vapidPublicKey: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || '',
@@ -327,6 +333,11 @@ export async function POST(request: NextRequest) {
     const channelType = body.channelType;
     if (!isChannelType(channelType)) {
       return NextResponse.json({ ok: false, error: 'channelType must be telegram, whatsapp, or slack' }, { status: 400 });
+    }
+
+    // Telegram connects by link only (telegram/pair).
+    if (channelType === 'telegram') {
+      return NextResponse.json({ ok: false, error: 'Telegram connects with the Connect Telegram button, not a typed chat ID.' }, { status: 400 });
     }
 
     const destination = (body.destination || '').trim();

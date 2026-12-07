@@ -34,7 +34,7 @@ export const PERSON_TABLES: readonly PersonTable[] = [
     'operator_profiles', 'order_approvals', 'order_intents', 'outbound_messages', 'paper_accounts',
     'paper_bot_research_candidates', 'paper_equity_snapshots', 'paper_orders', 'paper_positions',
     'paper_trade_journal', 'paper_trades', 'portfolio_positions', 'portfolio_signal_overlay', 'preference_profiles',
-    'push_subscriptions', 'research_tasks', 'simulation_runs', 'stock_alerts', 'ticker_alert_preferences',
+    'push_subscriptions', 'research_tasks', 'simulation_runs', 'stock_alerts', 'telegram_chat_proofs', 'ticker_alert_preferences',
     'trade_day_snapshots', 'trade_journal_entries', 'trading_settings', 'user_alert_preferences',
     'user_education_progress', 'user_research_notes', 'user_settings', 'user_strategies', 'user_trade_logs',
     'watchlist_items', 'watchlist_signal_overlay',
@@ -52,7 +52,7 @@ export const ON_YOUR_DEVICE =
 
 /** What the download and the deletion do not reach, said in the download itself. */
 export const HELD_BY_CHAT =
-  'Not included: what Lyra holds under a Telegram chat rather than under your account (the invite-only circle, and briefings you signed up for on Telegram without signing in). In that chat, /leave deletes your circle record and STOP ends the briefings.';
+  'What Lyra holds under a Telegram chat (the invite-only circle, and briefings you signed up for on Telegram without signing in) is included only for a chat connected with the Connect Telegram button in the app. For any other chat, /leave there deletes your circle record and STOP ends the briefings.';
 
 export interface Person {
   userId: string;
@@ -69,6 +69,7 @@ const ORDER_COLUMNS: Record<string, string[]> = {
   holding_plans: ['symbol'],
   trade_reasons: ['trade_log_id'],
   send_queue: ['kind', 'slot', 'slot_date'],
+  telegram_chat_proofs: ['chat_id'],
 };
 const SECRET_COLUMNS = new Set(['verification_code', 'code_hash', 'token', 'p256dh', 'auth', 'endpoint_secret']);
 
@@ -87,15 +88,17 @@ function redact(table: string, row: Row): Row {
 }
 
 /**
- * Records kept under a Telegram chat are included only for a chat confirmed as this person's, and
- * nothing the server holds confirms one yet. Records with no account are matched by confirmed email.
+ * The chats this account confirmed, from the server's own record (migration 071). No table, or no
+ * right to read it, means no chats.
  */
-async function provenChats(): Promise<string[]> {
-  return [];
+export async function pairedChats(admin: SupabaseClient, userId: string): Promise<string[]> {
+  const { data, error } = await admin.from('telegram_chat_proofs').select('chat_id').eq('user_id', userId);
+  if (error && !NO_TABLE.has(error.code) && error.code !== '42501') throw new Error(`telegram_chat_proofs: ${error.message}`);
+  return [...new Set((data ?? []).map((row) => String(row.chat_id ?? '')).filter(Boolean))];
 }
 
 /** Subscriptions made without signing in, matched by confirmed details. */
-async function otherSubscriberIds(admin: SupabaseClient, person: Person, chats: string[]): Promise<string[]> {
+export async function otherSubscriberIds(admin: SupabaseClient, person: Person, chats: string[]): Promise<string[]> {
   const matches: Array<[string, string[]]> = [
     ['user_id', [person.userId]],
     ['telegram_chat_id', chats],
@@ -146,7 +149,7 @@ export async function exportPerson(admin: SupabaseClient, person: Person, deps: 
     if (rows.length > 0) tables[table] = rows.map((row) => redact(table, row));
   }
 
-  const chats = await provenChats();
+  const chats = await pairedChats(admin, person.userId);
   const subscribers = await otherSubscriberIds(admin, person, chats);
   if (subscribers.length > 0) {
     const { data } = await admin.from('briefing_subscribers').select('*').in('id', subscribers);
@@ -178,7 +181,7 @@ export async function erasePerson(admin: SupabaseClient, person: Person, deps: P
     if (error && !NO_TABLE.has(error.code)) throw new Error(`${what}: ${error.message}`);
   };
 
-  const chats = await provenChats();
+  const chats = await pairedChats(admin, person.userId);
   const subscribers = await otherSubscriberIds(admin, person, chats);
 
   // The messaging counter's only per-person keys: a two-day marker named after a delivery.

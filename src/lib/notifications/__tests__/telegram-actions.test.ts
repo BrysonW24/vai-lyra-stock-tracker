@@ -7,7 +7,7 @@ const run = (action: Action, answer: (call: Call) => Answer) => {
   return { db, reply: runAction(action, { client: db.client as never, chatId: '77', base: 'https://lyra.example', now: new Date('2026-12-07T01:00:00Z') }) };
 };
 const paired = (call: Call): Answer =>
-  call.table === 'notification_channels'
+  call.table === 'notification_channels' || call.table === 'telegram_chat_proofs'
     ? { data: { user_id: 'u1' } }
     : call.table === 'watchlist_items'
       ? { data: [{ symbol: 'NVDA' }, { symbol: 'AMD' }] }

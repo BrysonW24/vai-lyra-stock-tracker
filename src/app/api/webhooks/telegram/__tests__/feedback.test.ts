@@ -163,7 +163,7 @@ describe('telegram webhook feedback', () => {
 
 describe('telegram webhook: the buttons under a scheduled message', () => {
   const writes = () => (hoisted.calls as Call[]).filter((call) => call.op === 'upsert');
-  const account = (call: unknown) => ((call as Call).table === 'notification_channels' ? { data: { user_id: 'u1' } } : { data: { muted_symbols: ['TSLA'] } });
+  const account = (call: unknown) => (['notification_channels', 'telegram_chat_proofs'].includes((call as Call).table) ? { data: { user_id: 'u1' } } : { data: { muted_symbols: ['TSLA'] } });
 
   beforeEach(() => {
     process.env.TELEGRAM_WEBHOOK_SECRET = SECRET;
