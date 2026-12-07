@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { loopByType, loopReport, sendWeeklyLoopReport, worstType } from '../loop-report';
 import { countTradeAfterMessage } from '../next-step';
@@ -27,7 +27,23 @@ describe('the weekly loop report', () => {
     expect(loopReport({}, 7)).toContain('nothing recorded');
   });
 
-  it('goes to the owners once, on a Sydney Friday only', async () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('sends nothing and claims nothing unless LOOP_REPORT_ENABLED is exactly 1', async () => {
+    const send = vi.fn(async () => ({}));
+    const redis = vi.fn(async () => 'OK');
+    const ownerIds = vi.fn(async () => ['1']);
+    for (const value of ['', '0', 'true', ' 1']) {
+      vi.stubEnv('LOOP_REPORT_ENABLED', value);
+      expect(await sendWeeklyLoopReport({ ownerIds, send, redis }, Date.parse('2026-12-11T08:15:00Z'))).toBe(0);
+    }
+    expect([ownerIds.mock.calls.length, redis.mock.calls.length, send.mock.calls.length]).toEqual([0, 0, 0]);
+  });
+
+  it('goes to the owners once, on a Sydney Friday only, when switched on', async () => {
+    vi.stubEnv('LOOP_REPORT_ENABLED', '1');
     const seen = new Set<string>();
     const redis = async (command: (string | number)[]) => {
       if (command[0] !== 'SET') return [];
