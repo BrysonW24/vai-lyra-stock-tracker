@@ -1,6 +1,6 @@
 /**
  * The circle's member records in Postgres (board row 102, migration 070). Redis is still written and
- * still decides who is in; this is the copy that CIRCLE_STORE=postgres reads from. Nothing here
+ * still decides who is in; this is the copy that CIRCLE_STORE=copy writes and postgres also reads. Nothing here
  * throws: a failed write says so, and the caller keeps using Redis for that member.
  */
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';

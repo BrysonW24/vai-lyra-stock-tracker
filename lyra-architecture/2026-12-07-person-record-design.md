@@ -32,7 +32,9 @@ The first two tables are built (migration 069). Drafts still to build, in `2026-
 Built as `supabase/migrations/069_people_and_identities.sql`, which replaces draft 064. Apply it in
 the Supabase SQL editor; it is safe to run twice. Two things changed from the draft: a Telegram
 channel marked verified is not proof (a signed-in person can verify any chat that accepts a message),
-so only chats paired by code are linked; and a subscriber's account is not used to join their address.
+so only chats paired by code are linked, as they pair (the app
+links only with `ENABLE_PEOPLE_LINKING=true`, and existing channel rows are not backfilled because
+their owner can write them); and a subscriber's account is not used to join their address.
 
 Two records are joined only by proof: a signed-in session, a Telegram pairing code, or a confirmed
 email address. A matching name or a typed address never joins anyone. Circle members with no account
@@ -43,7 +45,8 @@ get their own person; their holdings become names they watch, not an account's p
 | Who | Where it happens |
 |---|---|
 | Every account | migration 069 |
-| Confirmed sign-in emails, chats paired by code | migration 069 |
+| Confirmed sign-in emails | migration 069 |
+| Chats paired by code | as they pair, with `ENABLE_PEOPLE_LINKING=true` (no backfill) |
 | Active briefing subscribers (joined by their own chat or address) | migration 069 |
 | Preferences from 062 | migration 065 |
 | Circle members (in Redis, so SQL cannot see them) | a script, run once, safe to repeat |
@@ -54,9 +57,10 @@ upserts `circle_members`. It prints counts only, never names or chat ids.
 ## Moving the circle (row 102)
 
 Built as `supabase/migrations/070_circle_members.sql`, `src/lib/circle/members-db.ts` and
-`scripts/backfill-circle-members.mjs`. Steps: apply 069 then 070; deploy (saves are now copied); run
-the backfill without `--write`, then with it; set `CIRCLE_STORE=postgres`. Redis still decides who is
-in, so unsetting the variable is the whole rollback. Ticker requests, notes and ratings stay in Redis.
+`scripts/backfill-circle-members.mjs`. Steps: apply 069 then 070; set `CIRCLE_STORE=copy` (saves are
+now copied); run the backfill without `--write`, then with it; set `CIRCLE_STORE=postgres`. Redis
+still decides who is in, so unsetting the variable is the whole rollback; run the backfill again before
+switching back on, because saves made while it was unset were not copied. Ticker requests, notes and ratings stay in Redis.
 
 1. Apply the migrations.
 2. Write member changes to both Redis and Postgres.

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetChatPerson, linkIdentity } from '../link';
 
 const client = (error: { code?: string } | null = null) => {
@@ -6,9 +6,21 @@ const client = (error: { code?: string } | null = null) => {
   return { rpc };
 };
 
-afterEach(() => vi.restoreAllMocks());
+beforeEach(() => vi.stubEnv('ENABLE_PEOPLE_LINKING', 'true'));
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
 
 describe('linking one person', () => {
+  it('links nothing while the switch is off, and still forgets', async () => {
+    vi.stubEnv('ENABLE_PEOPLE_LINKING', '');
+    const db = client();
+    await linkIdentity('telegram', '42', 'user-1', db);
+    await forgetChatPerson('42', db);
+    expect(db.rpc.mock.calls).toEqual([['forget_chat_person', { p_chat: '42' }]]);
+  });
+
   it('passes the proof to the database, an address in lower case', async () => {
     const db = client();
     await linkIdentity('email', 'A@Example.test', 'user-1', db);

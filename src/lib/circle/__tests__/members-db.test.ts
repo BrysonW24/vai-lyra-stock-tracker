@@ -37,7 +37,16 @@ function fakeDb(saves = true) {
 afterEach(() => delete process.env.CIRCLE_STORE);
 
 describe('circle members in the database', () => {
-  it('copies every save, and reads from the copy only when switched on', async () => {
+  it('copies nothing and marks nothing while CIRCLE_STORE is unset', async () => {
+    const redis = fakeRedis();
+    const { db, rows } = fakeDb(false);
+    await new CircleStore(redis, db).saveMember(member);
+    expect(rows.size).toBe(0);
+    expect(await redis(['GET', 'lyra:circle:member:42'])).not.toContain('dbBehind');
+  });
+
+  it('copies on copy, and reads from the copy only on postgres', async () => {
+    process.env.CIRCLE_STORE = 'copy';
     const { db, rows } = fakeDb();
     const store = new CircleStore(fakeRedis(), db);
     await store.saveMember(member);

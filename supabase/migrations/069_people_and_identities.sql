@@ -153,14 +153,8 @@ do $$ begin
   end if;
 end $$;
 
--- Chats paired by code. A channel marked verified is not enough: a signed-in person can verify any
--- chat that accepts a message. A chat claimed by more than one account is left unlinked.
-select public.link_identity('telegram', c.destination, min(c.user_id::text)::uuid)
-  from public.notification_channels c
- where c.channel_type = 'telegram' and c.is_active and c.is_verified and c.destination is not null
-   and c.channel_label = 'Telegram (connected from the app)'
-   and exists (select 1 from public.channel_pairing_codes k where k.user_id = c.user_id and k.channel_type = 'telegram' and k.used_at is not null)
- group by c.destination
-having count(distinct c.user_id) = 1;
+-- No backfill of paired chats. A person can write their own notification_channels and
+-- channel_pairing_codes rows, so neither proves which chat a code paired. A chat is linked when it is
+-- paired from here on, by the webhook that received the code.
 
 update public.briefing_subscribers set status = status where status = 'active' and person_id is null;

@@ -21,8 +21,8 @@
  *   rated:<chatId>       the reads that reader rated, so /leave can take their thumbs out too
  *   requests:<chatId>    what they asked for with /tickers, newest first                  kept until they leave
  *   last-read            the last scheduled read, in parts, for /read                   kept 3 days
- *   (Member records are also copied to Postgres, and read from there when CIRCLE_STORE=postgres -
- *   see members-db.ts. A record marked dbBehind missed that copy and is read from here.)
+ *   (With CIRCLE_STORE=copy member records are also copied to Postgres, and with postgres read from
+ *   there too - see members-db.ts. A record marked dbBehind missed that copy and is read from here.)
  *   once:<key>           a "this already happened" marker (a read sent to one member, an update
  *                        answered, a tap handled)
  * A chat id is Telegram's own number for the private chat with that person.
@@ -92,6 +92,8 @@ export interface CircleMember {
   paused: boolean;
   /** Set when the pause was Lyra's, because Telegram said the chat had blocked the bot - so they are told once when they are back. */
   pausedBy?: 'blocked' | null;
+  /** Set from joining until they tap Looks right: while `awaitingNames`, a bare list of tickers is their names. */
+  setup?: { awaitingNames: boolean; at: string } | null;
 }
 
 export interface Turn {
@@ -156,6 +158,7 @@ function normaliseMember(raw: CircleMember | null): CircleMember | null {
     reads: { morning: raw.reads?.morning !== false, evening: raw.reads?.evening !== false },
     paused: raw.paused === true,
     pausedBy: raw.pausedBy === 'blocked' ? 'blocked' : null,
+    setup: raw.setup && typeof raw.setup.at === 'string' ? { awaitingNames: raw.setup.awaitingNames === true, at: raw.setup.at } : null,
   };
 }
 
@@ -203,7 +206,8 @@ export class CircleStore {
     await this.redis(['SADD', `${PREFIX}members`, member.chatId]);
     if (member.role === 'owner') await this.redis(['SADD', `${PREFIX}owners`, member.chatId]);
     const copy = normaliseMember(member);
-    if (this.db && copy && !(await this.db.save(copy))) {
+    const copying = process.env.CIRCLE_STORE === 'copy' || process.env.CIRCLE_STORE === 'postgres';
+    if (copying && this.db && copy && !(await this.db.save(copy))) {
       await this.redis(['SET', `${PREFIX}member:${member.chatId}`, JSON.stringify({ ...copy, dbBehind: true })]);
     }
   }
