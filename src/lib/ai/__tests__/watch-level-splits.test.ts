@@ -6,6 +6,7 @@ import { renderContextCard } from '../card-grounding';
 import { soloWatchForModel } from '../solo-book';
 import { buildGrounding, buildSoloDeviceGrounding } from '../chat-context';
 import { demoDashboardData } from '@/lib/demo-data';
+import { readLevel } from '@/lib/level-splits';
 
 const NOW = Date.parse('2026-12-07T00:00:00Z');
 const split = { splits: [{ date: '2026-06-10', factor: 10, label: '10-for-1' }], closes: {} };
@@ -82,5 +83,18 @@ describe('Solo watch target sent with a question', () => {
     const [row] = demoDashboardData.watchlist;
     const text = buildGrounding({ ...demoDashboardData, watchlist: [{ ...row, distanceToTarget: Number.NaN }] }, new Date(NOW));
     expect(text).not.toContain('NaN% from target');
+  });
+});
+
+describe('the set day, as the scanner reads it', () => {
+  it('is the New York date of the stamp', () => {
+    // 02:00 UTC on the split day is still the evening before in New York: the level is in old shares.
+    expect(readLevel('NVDA', 1000, '2026-06-10T02:00:00Z', split, '2026-12-07').level).toBe(100);
+    expect(readLevel('NVDA', 1000, '2026-06-10T14:00:00Z', split, '2026-12-07').level).toBe(1000);
+  });
+
+  it('leaves an undated level unchecked after any split in the past year, however small', () => {
+    const small = { splits: [{ date: '2026-06-10', factor: 1.2, label: '6-for-5' }] };
+    expect(readLevel('NVDA', 100, null, small, '2026-12-07').state).toBe('unchecked');
   });
 });

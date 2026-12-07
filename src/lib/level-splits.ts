@@ -20,8 +20,15 @@ export interface LevelReading {
 /** Undefined while the history is loading; null when it could not be read. */
 export type SplitHistory = { splits: Split[] } | null | undefined;
 
-const SMALL = Math.log(1.25);
 const YEAR_MS = 365 * 86_400_000;
+
+const NEW_YORK = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/** The New York date of a stored stamp or date: a split takes effect on a New York day. */
+export function setDay(setAt: string | null | undefined): string | null {
+  if (!setAt || Number.isNaN(Date.parse(setAt))) return null;
+  return setAt.length === 10 ? setAt : NEW_YORK.format(new Date(setAt));
+}
 
 /** The later of two saved dates, for a row with no stamp of its own. */
 export function laterDate(a: string | null | undefined, b: string | null | undefined): string | null {
@@ -42,12 +49,14 @@ export function readLevel(
     return { state: 'unchecked', level: null, note: `${symbol}: share split history is unavailable, so your ${typed} level is not being checked.` };
   }
 
-  const set = setAt && !Number.isNaN(Date.parse(setAt)) ? new Date(setAt).toISOString().slice(0, 10) : null;
+  const set = setDay(setAt);
   const since = history.splits.filter(
     (split) => split.date <= today && (set ? split.date > set : Date.parse(today) - Date.parse(split.date) <= YEAR_MS),
   );
   const factor = since.reduce((product, split) => product * split.factor, 1);
-  if (!since.length || !(factor > 0) || factor === 1 || (!set && Math.abs(Math.log(factor)) <= SMALL)) {
+  // With no date, any split in the past year leaves the level in unknown shares, as the scanner has it.
+  const placed = set ? factor === 1 : since.every((split) => split.factor === 1);
+  if (placed || !(factor > 0)) {
     return { state: 'as_set', level, note: null };
   }
   if (!set) {
