@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { type IntelligenceItem, type Sentiment } from '@/lib/intelligence';
 import { TickerLogo } from '@/components/TickerLogo';
+import { TapeNote } from '@/components/TapeNote';
 
 /**
  * Intelligence ticker-tape - a continuous right-to-left marquee of ticker-tagged
@@ -44,7 +45,7 @@ export function IntelligenceTicker({
 }: {
   feed?: IntelligenceItem[] | null;
   /** Provenance of the feed - 'sample' is the bundled demo set. */
-  source?: 'live' | 'sample';
+  source?: 'live' | 'sample' | 'unavailable';
   /** The page's data mode - sample headlines may only stream on the demo tour. */
   pageMode?: 'demo' | 'solo' | 'supabase';
 }) {
@@ -52,15 +53,13 @@ export function IntelligenceTicker({
   const items = feed && (isLive || pageMode === 'demo') ? feed : [];
 
   if (items.length === 0) {
-    return (
-      <div className="terminal-panel flex items-center gap-2 rounded-panel px-3 py-1.5">
-        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-ink-dim" />
-        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-3">Intel</span>
-        <span className="text-[11px] text-ink-dim">
-          Live news feed not connected - nothing streams here rather than sample headlines.
-        </span>
-      </div>
-    );
+    const why =
+      source === 'unavailable'
+        ? 'News unavailable - nothing streams here rather than sample headlines.'
+        : source === 'live'
+          ? 'No news synced yet.'
+          : 'Live news feed not connected - nothing streams here rather than sample headlines.';
+    return <TapeNote label="Intel" text={why} />;
   }
 
   return (

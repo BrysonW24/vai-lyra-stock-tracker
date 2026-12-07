@@ -7,6 +7,8 @@ import Link from 'next/link';
 import { ArrowUpRight, Plus, Trash2 } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import { AddHoldingForm } from '@/components/portfolio/AddHoldingForm';
+import { ImportHoldings } from '@/components/portfolio/ImportHoldings';
+import { HoldingPlans } from '@/components/portfolio/HoldingPlans';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
 import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, toneClass, scanTimeframe } from '@/lib/format';
@@ -206,7 +208,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                   </thead>
                   <tbody className="divide-y divide-line">
                     {holdings.map((holding) => (
-                      <tr className="font-mono text-ink-title hover:bg-line/30" key={holding.symbol}>
+                      <tr className="font-mono text-ink-title hover:bg-line/30" key={holding.id ?? holding.symbol}>
                         <td className="px-3 py-2 font-semibold text-ink">
                           <Link href={`/tickers/${holding.symbol}`} className="inline-flex items-center gap-1.5">
                             <TickerLogo symbol={holding.symbol} size={16} />
@@ -277,7 +279,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
 
               <div className="divide-y divide-line md:hidden">
                 {holdings.map((holding) => (
-                  <div className="relative" key={holding.symbol}>
+                  <div className="relative" key={holding.id ?? holding.symbol}>
                     <Link href={`/tickers/${holding.symbol}`} className="block px-3 py-2.5 pr-12">
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex min-w-0 items-center gap-2">
@@ -330,12 +332,21 @@ export function PortfolioView({ data }: { data: DashboardData }) {
             </div>
           </section>
 
+          {holdings.length > 0 && <HoldingPlans holdings={holdings} solo={soloMode} todayIso={todayIso} />}
+
+          <section className="terminal-panel rounded-panel p-3">
+            <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Import from your broker</h2>
+            <div className="mt-3">
+              <ImportHoldings heldSymbols={holdings.map((holding) => holding.symbol)} />
+            </div>
+          </section>
+
           {holdings.length > 0 && (
             <section className="terminal-panel rounded-panel p-3">
               <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Portfolio signal overlay</h2>
               <div className="mt-3 space-y-3">
                 {holdings.map((holding) => (
-                  <div className="border-b border-line pb-3 last:border-b-0 last:pb-0" key={holding.symbol}>
+                  <div className="border-b border-line pb-3 last:border-b-0 last:pb-0" key={holding.id ?? holding.symbol}>
                     <div className="flex justify-between font-mono text-xs">
                       <span className="font-semibold text-ink">{holding.symbol}</span>
                       <span className="text-accent">{holding.suggestedAction}</span>

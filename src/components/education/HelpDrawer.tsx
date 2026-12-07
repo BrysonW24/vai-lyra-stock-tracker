@@ -49,7 +49,7 @@ export function HelpDrawer({ title, subtitle, intro, terms, footnote, ariaLabel 
         onClick={() => setOpen(true)}
         aria-label={ariaLabel ?? title}
         title={ariaLabel ?? title}
-        className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-line-strong text-ink-3 transition hover:border-line-hair hover:text-ink"
+        className="grid h-5 w-5 max-sm:h-[28px] max-sm:w-[28px] shrink-0 place-items-center rounded-full border border-line-strong text-ink-3 transition hover:border-line-hair hover:text-ink"
       >
         <HelpCircle size={12} />
       </button>
