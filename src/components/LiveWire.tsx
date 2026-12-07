@@ -107,19 +107,17 @@ export function LiveWire({
         </p>
       )}
 
-      {shown.length > 0 && missing.length > 0 && (
+      {!empty && missing.length > 0 && (
         <p className="border-b border-line px-3 py-1.5 text-[11px] leading-snug text-ink-dim">
           Could not be read just now: {missing.join(', ')}. This list may be incomplete.
         </p>
       )}
 
       <div className="divide-y divide-line">
-        {shown.length === 0 && (
+        {shown.length === 0 && (empty || missing.length === 0) && (
           <p className="px-3 py-4 text-[11px] text-ink-dim">
-            {readFailed
-              ? empty
-                ? 'The wire could not be read just now. Reload in a minute.'
-                : 'Part of the wire could not be read just now, so this list may be incomplete.'
+            {readFailed && empty
+              ? 'The wire could not be read just now. Reload in a minute.'
               : soloEmpty
               ? 'Nothing on the wire. Solo keeps no history of signal changes and has no news or calendar feed. Nothing is invented to fill the gap.'
               : empty

@@ -37,6 +37,18 @@ describe('a wire with rows and a failed read', () => {
     expect(screen.getByText('Live')).toBeTruthy();
   });
 
+  it('names the failed read on its own tab, which has no rows', async () => {
+    await wire({ calendar: { unavailable: true } });
+    fireEvent.click(screen.getByRole('button', { name: 'Events' }));
+    expect(screen.getByText('Could not be read just now: the calendar. This list may be incomplete.')).toBeTruthy();
+    expect(screen.queryByText('Nothing of this kind on the wire.')).toBeNull();
+  });
+
+  it('names both when two reads failed', async () => {
+    await wire({ intel: { source: 'unavailable' }, calendar: { unavailable: true } });
+    expect(screen.getByText('Could not be read just now: the news, the calendar. This list may be incomplete.')).toBeTruthy();
+  });
+
   it('says nothing of it when every read worked', async () => {
     const { container } = await wire();
     expect(container.textContent).not.toContain('may be incomplete');
