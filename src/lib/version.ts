@@ -39,6 +39,14 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.178.1',
+    date: '2026-12-07',
+    title: 'The privacy page names your holding and trade notes',
+    highlights: [
+      'The privacy policy now lists the plan you can write for a holding and your reason for a trade, and where they are kept.',
+    ],
+  },
+  {
     version: '0.163.9',
     date: '2026-12-07',
     title: 'A decision journal on the Trade Log',
@@ -125,14 +133,6 @@ export const RELEASES: Release[] = [
     highlights: [
       'Lyra can now record a large overseas market fall or rise, and chip shares moving together across Asia, Europe and the US, from the prices it already stores.',
       'It is switched off for now and sends nothing.',
-    ],
-  },
-  {
-    version: '0.178.1',
-    date: '2026-12-07',
-    title: 'The privacy page names your holding and trade notes',
-    highlights: [
-      'The privacy policy now lists the plan you can write for a holding and your reason for a trade, and where they are kept.',
     ],
   },
   {
