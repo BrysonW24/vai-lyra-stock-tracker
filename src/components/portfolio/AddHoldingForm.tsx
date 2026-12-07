@@ -21,6 +21,7 @@ export function AddHoldingForm() {
     type: 'idle',
   });
   const [focused, setFocused] = useState(false);
+  const [more, setMore] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
 
   const query = formData.symbol.trim().toUpperCase();
@@ -192,6 +193,15 @@ export function AddHoldingForm() {
           required
         />
       </label>
+      <button
+        type="button"
+        onClick={() => setMore((v) => !v)}
+        aria-expanded={more}
+        className="min-h-[44px] text-left text-sm text-blue-info sm:hidden"
+      >
+        {more ? 'Hide' : 'Add'} fees, date or a note (optional)
+      </button>
+      <div className={more ? 'grid gap-2' : 'hidden gap-2 sm:grid'}>
       <label className="grid gap-1">
         <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Brokerage / fees</span>
         <input
@@ -225,6 +235,7 @@ export function AddHoldingForm() {
           onChange={handleChange}
         />
       </label>
+      </div>
       <button
         className="mt-1 rounded-cell border border-accent-border bg-accent-tint px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:brightness-110 disabled:opacity-50"
         type="submit"
