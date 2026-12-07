@@ -291,7 +291,8 @@ export function recordsSection(kept: Array<{ group: KeptGroup; count: number }> 
     id: 'records' as const,
     title: 'Also kept about you',
     home: 'account' as const,
-    empty: 'Nothing else is kept.',
+    // Not "nothing is kept": a circle chat that was never connected cannot be matched to this account.
+    empty: 'Nothing else was found for your account, connected chats or confirmed email.',
     links: [] as KnowsSection['links'],
   };
   if (kept === null) return unavailable(base);
