@@ -37,7 +37,7 @@ import { CircleStore } from '@/lib/circle/store';
 import { menuFor } from '@/lib/notifications/telegram-menu';
 import { POST } from '../route';
 
-const DELETED = 'Your ended briefing sign-up for this chat is deleted, with any ratings on it.';
+const DELETED = 'Your ended briefing sign-up for this chat is deleted, with any ratings and written replies on it.';
 const SAVED = { ...process.env };
 let id = 7000;
 
@@ -144,7 +144,7 @@ describe('/forget and an ended briefing sign-up', () => {
       return call.op === 'delete' && call.table === 'briefing_subscribers' ? { error: { message: 'timeout' } } : tables(call);
     };
     const reply = await send('/forget', 41);
-    expect(reply).toContain('ratings on your ended briefing sign-up are deleted, but the sign-up itself is not');
+    expect(reply).toContain('Any ratings and written replies on your ended briefing sign-up are deleted, but the sign-up itself is not');
     expect(reply).not.toContain(DELETED);
     expect(ids()).toEqual(['mine', 'theirs']);
     expect(reactions).toEqual(['theirs']);

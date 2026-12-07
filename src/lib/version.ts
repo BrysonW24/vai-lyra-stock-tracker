@@ -27,7 +27,7 @@ export const RELEASES: Release[] = [
     date: '2026-12-07',
     title: '/forget says all that it does',
     highlights: [
-      'The replies and the Telegram menu now name everything /forget removes.',
+      'The /forget replies now say that the ratings and written replies on an ended sign-up go with it, and the Telegram menu names the conversation and the sign-up.',
     ],
   },
   {

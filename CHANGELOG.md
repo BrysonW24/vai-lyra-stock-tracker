@@ -12,7 +12,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ### Changed
 
-- The replies and the Telegram menu now name everything /forget removes.
+- The /forget replies now say that the ratings and written replies on an ended sign-up go with it, and the Telegram menu names the conversation and the sign-up.
 
 ## [0.199.1] - 2026-12-07
 
