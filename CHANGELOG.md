@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.179.16] - 2026-12-07
+
+Alerts say what was measured.
+
+### Changed
+
+- Signal alerts now read weakening or no signal where they carried the engine's do not add or hold.
+
 ## [0.179.15] - 2026-12-07
 
 The daily brief states each flag.
@@ -3291,7 +3299,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.15...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.16...HEAD
+[0.179.16]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.15...v0.179.16
 [0.179.15]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.14...v0.179.15
 [0.179.14]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.13...v0.179.14
 [0.179.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.12...v0.179.13

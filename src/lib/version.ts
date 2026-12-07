@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.16',
+    date: '2026-12-07',
+    title: 'Alerts say what was measured',
+    highlights: [
+      'Signal alerts now read weakening or no signal where they carried the engine\'s do not add or hold.',
+    ],
+  },
+  {
     version: '0.179.15',
     date: '2026-12-07',
     title: 'The daily brief states each flag',

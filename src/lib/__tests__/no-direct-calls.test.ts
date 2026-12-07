@@ -48,7 +48,40 @@ function directStrings(path: string, source: string): string[] {
   return (code.match(STRINGS) ?? []).filter((found) => (JUDGED.test(found) || HOLD.test(found) || (!LESSONS.test(path) && (DIRECTIVE.test(found) || BARE.test(found) || ORDER.test(found)))) && !NOT_A_CALL.some((fine) => fine.test(found)));
 }
 
+// A state read at run time carries no words for the patterns above to see, so printing one without
+// its label (stateLabel on the web, measured_state in the worker) fails here.
+const RAW_STATE = [
+  /\b(?:actionState|action_state)\b[^\n;,]{0,12}\.(?:replace|replaceAll|toUpperCase|toLowerCase|split)\(/,
+  /(?<!=)\$?\{\s*(?:[\w?]+\.)*(?:actionState|action_state|explanation\??\.action)\s*(?:(?:\?\?|\|\|)[^{}]*)?(?:![rs])?\}/,
+];
+// stateLabel is the one place that spells a state out.
+const rawStates = (source: string): string[] =>
+  source.split('\n').filter((line) => RAW_STATE.some((pattern) => pattern.test(line)));
+
 describe('no direct calls outside the gate', () => {
+  it('never prints an engine state without its label', () => {
+    const found = [...filesUnder('src'), ...filesUnder('workers/stock_scanner')]
+      .filter((path) => /\.(tsx?|py)$/.test(path) && !/__tests__|\.test\./.test(path))
+      .flatMap((path) => rawStates(readFileSync(path, 'utf8')).map((line) => `${path}: ${line.trim()}`));
+    expect(found).toEqual([]);
+  });
+
+  it('would catch a raw render of a state', () => {
+    for (const bad of [
+      '<td>{holding.actionState}</td>',
+      "<p>{holding.actionState.replaceAll('_', ' ')}</p>",
+      '`${signal.actionState} today`',
+      '<span>{signal.explanation.action}</span>',
+      '{row?.actionState ?? "hold"}',
+      'f"State: {signal.action_state}"',
+      'action = (signal.action_state or "").replace("_", " ")',
+    ]) {
+      expect(rawStates(bad), bad).toHaveLength(1);
+    }
+    expect(rawStates('<Chip state={signal.actionState} />{stateLabel(signal.actionState, direct)}')).toEqual([]);
+  });
+
+
   it('finds none in any page, message or worker string', () => {
     const found = [...filesUnder('src'), ...filesUnder('workers/stock_scanner'), ...filesUnder('contracts/notifications')]
       .filter((path) => /\.(tsx?|py|json)$/.test(path) && !SKIP.test(path))
