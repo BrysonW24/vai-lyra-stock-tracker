@@ -337,7 +337,7 @@ class SupabaseRepository:
                 id=row.get("id"),
                 symbol=row["symbol"],
                 quantity=float(row.get("quantity") or 0),
-                average_buy_price=float(row.get("average_buy_price") or 0),
+                average_buy_price=float(row["average_buy_price"]) if row.get("average_buy_price") else None,
                 brokerage_fee=float(row.get("brokerage_fee") or 0),
                 purchase_date=row.get("purchase_date"),
                 target_allocation_pct=float(row["target_allocation_pct"]) if row.get("target_allocation_pct") is not None else None,

@@ -23,7 +23,7 @@ import {
   buildLocalWatchlistRows,
 } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
-import { bookTotals } from '@/lib/portfolio-totals';
+import { bookTotals, NO_COST } from '@/lib/portfolio-totals';
 
 /**
  * Real factor card - replaces the fabricated 7-point score sparkline (2026-08-11 audit).
@@ -113,7 +113,7 @@ export function ChartsView({ data }: { data: DashboardData }) {
   // TRUE book return from cost basis, one currency, priced holdings only (see bookTotals).
   const book = bookTotals(activeData.portfolio);
   const priced = book.holdings;
-  const pnlTone = book.pnl >= 0 ? 'text-positive' : 'text-negative';
+  const pnlTone = !Number.isFinite(book.pnl) ? 'text-ink-3' : book.pnl >= 0 ? 'text-positive' : 'text-negative';
 
   const donutSlices = priced.map((h) => ({ label: h.symbol, value: h.marketValue }));
 
@@ -141,8 +141,9 @@ export function ChartsView({ data }: { data: DashboardData }) {
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Your picture</p>
           <p className="font-mono text-[11px] text-ink-3">
             Book <span className="text-ink">{formatCurrency(book.value, book.currency)}</span> ·{' '}
-            <span className={pnlTone}>{formatCurrency(book.pnl, book.currency)} {formatSignedPercent(book.pnlPct)}</span> · {activeData.portfolio.length} holdings · {watchedCount} watched
+            <span className={pnlTone}>{Number.isFinite(book.pnl) ? `${formatCurrency(book.pnl, book.currency)} ${formatSignedPercent(book.pnlPct)}` : NO_COST}</span> · {activeData.portfolio.length} holdings · {watchedCount} watched
             {book.note && <span className="block text-accent">{book.note}</span>}
+            {book.gainNote && <span className="block text-accent">{book.gainNote}</span>}
           </p>
         </div>
 
