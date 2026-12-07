@@ -20,7 +20,7 @@ describe('what Lyra knows, in words', () => {
 
   it('keeps a failed read apart from an empty one', () => {
     expect(bookSection(null, 'account')).toMatchObject({ state: 'unavailable', facts: [] });
-    expect(bookSection({ holdings: 0, watchlist: 0, levels: 0, trades: 0 }, 'account')).toMatchObject({ state: 'ok', facts: [] });
+    expect(bookSection({ holdings: 0, watchlist: 0, levels: 0, trades: 0, plans: 0, reasons: 0 }, 'account')).toMatchObject({ state: 'ok', facts: [] });
     expect(messageSection(null, 'account').state).toBe('unavailable');
     expect(noticedSection(null, 'account')).toMatchObject({ state: 'unavailable', actions: undefined });
   });
