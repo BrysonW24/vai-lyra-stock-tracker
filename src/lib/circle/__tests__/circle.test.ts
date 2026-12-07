@@ -341,8 +341,7 @@ describe('circle on the webhook', () => {
     const h = harness();
     await h.store.saveMember(member());
     const outcome = await handleCircleMessage(message('STOP', '1001', 'Sam', 'private', { kind: 'feedback' }), h.io);
-    expect(outcome.handled).toBe(false);
-    expect(outcome.stop?.note).toBeTruthy();
+    expect(outcome).toEqual({ handled: false, stop: { note: CIRCLE_STOPPED } });
     expect((await h.store.getMember('1001'))!.paused).toBe(true);
   });
 
