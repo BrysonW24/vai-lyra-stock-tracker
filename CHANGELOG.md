@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.160.4] - 2026-12-07
+
+Adding a name or a holding is shorter on a phone.
+
+### Changed
+
+- On the watchlist, the add form comes first.
+- Adding a holding asks for ticker, quantity and price; fees, date and note are one tap away.
+- Desktop is unchanged.
+
 ## [0.160.3] - 2026-12-07
 
 A plan for each holding.
@@ -2454,7 +2464,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.3...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.4...HEAD
+[0.160.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.3...v0.160.4
 [0.160.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.2...v0.160.3
 [0.160.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.1...v0.160.2
 [0.160.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.0...v0.160.1

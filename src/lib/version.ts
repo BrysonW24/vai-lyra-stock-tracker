@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.160.4',
+    date: '2026-12-07',
+    title: 'Adding a name or a holding is shorter on a phone',
+    highlights: [
+      'On the watchlist, the add form comes first.',
+      'Adding a holding asks for ticker, quantity and price; fees, date and note are one tap away.',
+      'Desktop is unchanged.',
+    ],
+  },
+  {
     version: '0.160.3',
     date: '2026-12-07',
     title: 'A plan for each holding',
