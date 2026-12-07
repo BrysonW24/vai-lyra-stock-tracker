@@ -18,21 +18,21 @@ function Cell({ domain, focus }: { domain: EWDomain | undefined; focus: boolean 
   if (!covered) {
     return (
       <div
-        className="flex h-6 items-center justify-center rounded-[3px] border border-white/5 bg-white/[0.015]"
+        className="flex h-6 items-center justify-center rounded-[3px] border border-ink/5 bg-ink/[0.015]"
         title={domain ? `${domain.label}: unavailable` : 'unavailable'}
       >
-        <span className="text-[9px] text-white/20">/</span>
+        <span className="text-[9px] text-ink-dim">/</span>
       </div>
     );
   }
   const score = Math.round(domain!.score ?? 0);
   return (
     <div
-      className={`flex h-6 items-center justify-center rounded-[3px] ${focus ? 'ring-1 ring-sky-300/60' : ''}`}
-      style={{ backgroundColor: scoreColor(score, 0.85) }}
+      className={`flex h-6 items-center justify-center rounded-[3px] ${focus ? 'ring-1 ring-blue-info/60' : ''}`}
+      style={{ backgroundColor: scoreColor(score) }}
       title={`${domain!.label}: ${score}`}
     >
-      <span className="text-[9px] font-semibold text-black/70">{score}</span>
+      <span className={`text-[9px] font-semibold ${score < 15 ? 'text-white' : 'text-black'}`}>{score}</span>
     </div>
   );
 }
@@ -58,11 +58,11 @@ export function LeaderboardHeatmap({
       <div className="min-w-[34rem]">
         {/* Header */}
         <div className="grid items-end gap-1 pb-1" style={{ gridTemplateColumns: gridCols }}>
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-white/40">Name</span>
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">Name</span>
           {domainOrder.map((d) => (
             <span
               key={d.key}
-              className={`text-center text-[9px] leading-tight ${focus.includes(d.key) ? 'font-bold text-sky-300' : 'text-white/40'}`}
+              className={`text-center text-[9px] leading-tight ${focus.includes(d.key) ? 'font-bold text-blue-info' : 'text-ink-3'}`}
               title={d.label}
             >
               {shortDomain(d.key, d.label)}
@@ -81,13 +81,13 @@ export function LeaderboardHeatmap({
                 type="button"
                 onClick={() => onSelect?.(r)}
                 className={`grid w-full items-center gap-1 rounded-md px-1 py-0.5 text-left transition ${
-                  active ? 'bg-sky-500/[0.12] ring-1 ring-sky-400/40' : 'hover:bg-white/[0.04]'
+                  active ? 'bg-blue-info/[0.12] ring-1 ring-blue-info/40' : 'hover:bg-ink/[0.04]'
                 }`}
                 style={{ gridTemplateColumns: gridCols }}
               >
                 <span className="flex items-baseline gap-1 truncate">
-                  <span className="text-[11px] font-semibold text-white">{r.symbol}</span>
-                  <span className="font-mono text-[9px] text-white/40">{r.headlineValue}</span>
+                  <span className="text-[11px] font-semibold text-ink-title">{r.symbol}</span>
+                  <span className="font-mono text-[9px] text-ink-3">{r.headlineValue}</span>
                 </span>
                 {domainOrder.map((d) => (
                   <Cell key={d.key} domain={byKey.get(d.key)} focus={focus.includes(d.key)} />
@@ -98,7 +98,7 @@ export function LeaderboardHeatmap({
         </div>
       </div>
       {results.filter((r) => r.ew).length > MAX_ROWS ? (
-        <p className="mt-1.5 text-[10px] text-white/35">
+        <p className="mt-1.5 text-[10px] text-ink-dim">
           Showing the top {MAX_ROWS} of {results.filter((r) => r.ew).length} surfaced names.
         </p>
       ) : null}

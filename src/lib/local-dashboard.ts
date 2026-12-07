@@ -1,3 +1,4 @@
+import { RISK_READ } from '@/lib/portfolio-actions';
 import type {
   ActionState,
   DashboardData,
@@ -74,17 +75,6 @@ function soloRiskState(
   if (signalStatus === 'watchlist_setup') return 'watch';
   return 'neutral';
 }
-
-/** Plain-English action per risk state - mirrors data.ts ACTION_SUGGESTION intent for Solo rows. */
-const SOLO_RISK_SUGGESTION: Record<PortfolioHolding['riskState'], string> = {
-  invalidated: 'Exit review',
-  elevated_risk: 'Reduce risk',
-  overextended: 'Take some profit',
-  opportunity: 'Add review',
-  watch: 'Watch',
-  neutral: 'Hold',
-  low_risk: 'Hold',
-};
 
 /**
  * Convert Solo's browser-local holdings into the same display model used by the
@@ -170,7 +160,7 @@ export function buildLocalPortfolioHoldings(
         macdState: signal?.macdState ?? 'Not scanned',
         riskState,
         ...(retired ? { retired } : {}),
-        suggestedAction: retired ? 'No longer covered' : signal ? SOLO_RISK_SUGGESTION[riskState] : 'Price only',
+        suggestedAction: retired ? 'No longer covered' : signal ? RISK_READ[riskState] : 'Price only',
         brokerageFee: holding.brokerageFee ?? null,
         explanation: signal?.explanation ?? {
           action: 'hold',

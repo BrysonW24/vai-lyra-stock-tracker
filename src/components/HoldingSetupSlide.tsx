@@ -9,8 +9,8 @@ const ACTION_META: Record<ActionState, { label: string; tone: 'good' | 'warn' | 
   watch: { label: 'Watch', tone: 'neutral' },
   hold: { label: 'Hold', tone: 'neutral' },
   do_not_add: { label: 'Do not add', tone: 'warn' },
-  trim_review: { label: 'Trim · review', tone: 'warn' },
-  sell_review: { label: 'Sell · review', tone: 'bad' },
+  trim_review: { label: 'Extended', tone: 'warn' },
+  sell_review: { label: 'Setup broken', tone: 'bad' },
   invalidated: { label: 'Invalidated', tone: 'bad' },
 };
 

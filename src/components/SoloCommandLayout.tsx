@@ -197,7 +197,7 @@ function SoloPortfolioExposure({
                   </p>
                 </div>
                 <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[10px] text-accent">
-                  {holding.actionState.replaceAll('_', ' ')}
+                  {holding.suggestedAction}
                 </span>
               </div>
               <div className="mt-2 grid grid-cols-2 gap-1.5 font-mono text-[11px]">

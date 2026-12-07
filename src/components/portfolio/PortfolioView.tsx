@@ -271,7 +271,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                         )}
                         <td className="px-3 py-2">{holding.macdState}</td>
                         <td className="px-3 py-2">{holding.riskState.replaceAll('_', ' ')}</td>
-                        <td className="px-3 py-2 text-accent">{holding.scanned === false ? '-' : holding.actionState.replaceAll('_', ' ')}</td>
+                        <td className="px-3 py-2 text-accent">{holding.scanned === false ? '-' : holding.suggestedAction}</td>
                         <td className={`px-3 py-2 ${toneClass(holding.unrealisedPnl)}`}>
                           {formatCurrency(holding.unrealisedPnl, holding.currency)} / {formatPercent(holding.unrealisedPnlPercent)}
                         </td>
@@ -302,7 +302,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                           <TickerLogo symbol={holding.symbol} size={20} />
                           <p className="font-mono text-sm font-semibold">{holding.symbol}</p>
                         </div>
-                        <p className="shrink-0 font-mono text-[11px] text-accent">{holding.retired ? 'not priced' : holding.scanned === false ? 'price only' : holding.actionState.replaceAll('_', ' ')}</p>
+                        <p className="shrink-0 font-mono text-[11px] text-accent">{holding.retired ? 'not priced' : holding.scanned === false ? 'price only' : holding.suggestedAction}</p>
                       </div>
                       {/* The reader's own plan first, then weight; gain against cost last. */}
                       <p className={`mt-1 break-words text-xs leading-5 ${statusFor(holding).due ? 'text-accent' : 'text-ink'}`}>{statusFor(holding).text}</p>

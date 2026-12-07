@@ -8,7 +8,8 @@ import type { CircleMember } from '@/lib/circle/store';
 
 export interface CircleDb {
   save(member: CircleMember): Promise<boolean>;
-  remove(chatId: string): Promise<void>;
+  /** false when the delete did not go through. */
+  remove(chatId: string): Promise<boolean>;
   /** null when the database could not be read. */
   read(chatIds: readonly string[]): Promise<Map<string, CircleMember> | null>;
 }
@@ -67,9 +68,7 @@ export function circleDb(client: Client | null = createSupabaseAdminClient()): C
   };
   return {
     save: (member) => run('save_circle_member', { p: member }),
-    remove: async (chatId) => {
-      await run('remove_circle_member', { p_chat: chatId });
-    },
+    remove: (chatId) => run('remove_circle_member', { p_chat: chatId }),
     read: async (chatIds) => {
       try {
         const { data, error } = await within(client.from('circle_members').select('*').in('chat_id', [...chatIds]));

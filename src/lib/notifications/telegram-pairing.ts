@@ -123,6 +123,8 @@ export async function disconnectChat(client: SupabaseLike, chatId: string, now: 
     onFailed?.();
     return null;
   }
-  await client.from('user_alert_preferences').upsert({ user_id: userId, telegram_enabled: false, updated_at: stamp }, { onConflict: 'user_id' });
+  const { error: unsaved } = await client.from('user_alert_preferences').upsert({ user_id: userId, telegram_enabled: false, updated_at: stamp }, { onConflict: 'user_id' });
+  // Still a true disconnect: every sender needs an active channel. Logged, with no chat or account.
+  if (unsaved) console.warn(JSON.stringify({ at: 'telegram.pairing', event: 'disconnect_preference_not_saved', code: (unsaved as { code?: string }).code ?? 'error' }));
   return userId;
 }
