@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.166.28] - 2026-12-07
+
+Setup examples say they are examples.
+
+### Changed
+
+- The setup screens that show prices, scores and results now carry an Example label: the figures are made up, not live data.
+
 ## [0.166.27] - 2026-12-07
 
 Screens stop promising a nightly job, and weights show again.
@@ -3214,7 +3222,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.27...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.28...HEAD
+[0.166.28]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.27...v0.166.28
 [0.166.27]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.26...v0.166.27
 [0.166.26]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.25...v0.166.26
 [0.166.25]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.24...v0.166.25
