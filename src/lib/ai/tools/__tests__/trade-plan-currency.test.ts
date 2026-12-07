@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readTradePlan } from '../index';
 import { getUserConstraints } from '@/lib/ai/user-context';
 import { fxRate } from '@/lib/fx';
+import type { TradePlan } from '@/lib/edge/trade-plan';
 
 vi.mock('@/lib/ai/user-context', async (original) => ({ ...(await original<object>()), getUserConstraints: vi.fn() }));
 vi.mock('@/lib/fx', async (original) => ({ ...(await original<object>()), fxRate: vi.fn() }));
@@ -10,8 +11,7 @@ vi.mock('@/lib/fx', async (original) => ({ ...(await original<object>()), fxRate
 const reader = (baseCurrency: string) =>
   vi.mocked(getUserConstraints).mockResolvedValue({ cashAvailable: 10_000, baseCurrency, maxPositionSizePct: 20 } as never);
 
-type Plan = Awaited<ReturnType<typeof readTradePlan>>;
-const sized = (result: Plan) => result as Extract<Plan, { hasPlan: true }>;
+const sized = (result: unknown) => result as { plan: TradePlan; text: string };
 
 describe('readTradePlan and currency', () => {
   beforeEach(() => vi.mocked(fxRate).mockReset());
