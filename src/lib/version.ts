@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.6',
+    date: '2026-12-07',
+    title: 'The privacy page shows when it really changed',
+    highlights: [
+      'The privacy page\'s Last updated date no longer shows today\'s date on every visit.',
+    ],
+  },
+  {
     version: '0.178.1',
     date: '2026-12-07',
     title: 'The privacy page names your holding and trade notes',
