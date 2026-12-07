@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.191.0',
+    date: '2026-12-07',
+    title: 'Fundamentals are real company filings',
+    highlights: [
+      'The fundamentals screen shows the latest annual figures each company filed with the US Securities and Exchange Commission, in place of the example numbers.',
+      'Every row names its fiscal year and the day the report was filed. A company with no US-dollar figures there says data unavailable.',
+      'Market value and price ratios are gone from this screen: filings carry no share price.',
+    ],
+  },
+  {
     version: '0.153.12',
     date: '2026-12-07',
     title: 'Easier to tap on a phone: small caps, themes and the radar',

@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.191.0] - 2026-12-07
+
+Fundamentals are real company filings.
+
+### Changed
+
+- The fundamentals screen shows the latest annual figures each company filed with the US Securities and Exchange Commission, in place of the example numbers.
+- Every row names its fiscal year and the day the report was filed. A company with no US-dollar figures there says data unavailable.
+- Market value and price ratios are gone from this screen: filings carry no share price.
+
 ## [0.153.12] - 2026-12-07
 
 Easier to tap on a phone: small caps, themes and the radar.
@@ -2281,7 +2291,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.12...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.12...v0.191.0
 [0.153.12]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.11...v0.153.12
 [0.153.11]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.10...v0.153.11
 [0.153.10]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.9...v0.153.10

@@ -600,7 +600,11 @@ What closes it: calendar + radar + detail surfaces read these tables next mornin
 page via Telegram/Slack. `FINNHUB_API_KEY` unset = the three skip with a notice and the step
 passes (free key, so setting it is upside). With a key, a refused call is an error, never an
 empty result. No live run with a key has happened yet: check the first one by hand.
-Open half-loop: `fundamental_snapshots` / `valuation_metrics` have no live writer.
+Open half-loop: `fundamental_snapshots` / `valuation_metrics` have no live writer and no reader.
+/fundamentals does not use them: the web server reads each scanned name's latest annual figures from
+SEC EDGAR company facts (no key, no table), at most once a day per name, kept in the shared cache
+(`src/lib/sec/`). It is a read on demand, not a job: a view starts it and finishes it after
+answering.
 
 ## 8. The AI copilot loop - grounded, budgeted, remembered
 

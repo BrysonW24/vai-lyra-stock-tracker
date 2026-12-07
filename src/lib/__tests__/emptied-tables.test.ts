@@ -6,7 +6,6 @@ const createSupabaseServerClient = vi.fn();
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: () => createSupabaseServerClient() }));
 
 import { getCalendarEventsLive } from '@/lib/calendar-live';
-import { getFundamentalsLive } from '@/lib/fundamentals-live';
 
 beforeEach(() => {
   result = { data: [], error: null };
@@ -18,24 +17,19 @@ beforeEach(() => {
 });
 
 describe('live mode with empty tables', () => {
-  it('has no calendar events and no fundamentals, rather than sample ones', async () => {
+  it('has no calendar events, rather than sample ones', async () => {
     const calendar = await getCalendarEventsLive();
     expect(calendar).toMatchObject({ events: [], source: 'live' });
     expect(calendar.unavailable).toBeFalsy();
-    const fundamentals = await getFundamentalsLive();
-    expect(fundamentals).toMatchObject({ reports: [], source: 'live' });
-    expect(fundamentals.unavailable).toBeFalsy();
   });
 
   it('says a failed read is unavailable, not empty', async () => {
     result = { data: null, error: { message: 'paused' } };
     expect(await getCalendarEventsLive()).toMatchObject({ events: [], unavailable: true });
-    expect(await getFundamentalsLive()).toMatchObject({ reports: [], unavailable: true });
   });
 
   it('keeps the labelled sample without Supabase', async () => {
     createSupabaseServerClient.mockResolvedValue(null);
     expect((await getCalendarEventsLive()).source).toBe('sample');
-    expect((await getFundamentalsLive()).reports.length).toBeGreaterThan(0);
   });
 });
