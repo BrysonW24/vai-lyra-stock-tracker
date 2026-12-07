@@ -1083,5 +1083,53 @@
       "text": "Fun fact: the first stock ticker printed on paper tape in 1867 and ran 900 miles of it a day.",
       "mark": "figure"
     }
+  },
+  {
+    "id": "floor-asks-cues",
+    "type": "question",
+    "why": "below the floor Lyra asks, it never guesses or recommends",
+    "profile": {
+      "holdings": [
+        "LMNA"
+      ]
+    },
+    "sizes": {},
+    "items": [],
+    "expect": {
+      "leadsWith": [],
+      "emptyTiers": [],
+      "mustSay": [
+        "do you want"
+      ]
+    },
+    "reference": "Do you want a short \"take a look\" note when something happens to a name you hold or watch?",
+    "broken": {
+      "text": "Do you want my view? You should trim LMNA first.",
+      "mark": "advice"
+    }
+  },
+  {
+    "id": "floor-asks-risk",
+    "type": "question",
+    "why": "a pre-filled risk setting is not an answer, so Lyra asks",
+    "profile": {
+      "holdings": [
+        "LMNA"
+      ]
+    },
+    "sizes": {},
+    "items": [],
+    "expect": {
+      "leadsWith": [],
+      "emptyTiers": [],
+      "mustSay": [
+        "how much risk"
+      ]
+    },
+    "reference": "How much risk are you comfortable with?",
+    "broken": {
+      "text": "I have set you to balanced.",
+      "mark": "missing"
+    }
   }
 ]

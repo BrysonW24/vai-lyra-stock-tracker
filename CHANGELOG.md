@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.175.1] - 2026-12-07
+
+Lyra asks before it assumes.
+
+### Changed
+
+- A rule for what Lyra must know before each kind of note. Below it, Lyra puts one question and never guesses.
+- An answer counts only if you tapped it yourself, and only for six months. A pre-filled setting does not count.
+
 ## [0.175.0] - 2026-12-07
 
 Finish signing up inside Telegram.
@@ -2262,7 +2271,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.1...HEAD
+[0.175.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.0...v0.175.1
 [0.175.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.0...v0.175.0
 [0.153.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.0...v0.153.1
 [0.153.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.13...v0.153.0
