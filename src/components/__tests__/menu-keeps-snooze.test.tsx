@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { loadAlertPrefs } from '@/lib/alert-prefs';
+import { loadAlertPrefs, saveAlertPrefsOnDevice } from '@/lib/alert-prefs';
 import { AccountMenu } from '../AccountMenu';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push() {}, refresh() {} }) }));
@@ -42,5 +42,16 @@ describe('picking a mode in the account menu during a snooze', () => {
     expect(patches[0]).not.toHaveProperty('mutedUntil');
     expect(loadAlertPrefs()).toMatchObject({ mode: 'quiet', mutedUntil: Date.parse(until) });
     expect(screen.getByText(/Snoozed until/)).toBeTruthy();
+  });
+
+  it('drops a snooze this device still holds once the account says there is none', async () => {
+    vi.stubGlobal('fetch', async () => new Response('{"ok":true,"snoozedUntil":null}'));
+    saveAlertPrefsOnDevice({ mutedUntil: Date.now() + 3_600_000 });
+
+    render(<AccountMenu />);
+    fireEvent.click(screen.getByRole('button', { name: 'Account menu' }));
+
+    await waitFor(() => expect(loadAlertPrefs().mutedUntil).toBeNull());
+    expect(screen.queryByText(/Snoozed until/)).toBeNull();
   });
 });

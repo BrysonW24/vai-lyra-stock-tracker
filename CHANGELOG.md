@@ -12,7 +12,7 @@ The account menu keeps your snooze too.
 
 ### Changed
 
-- Picking an alert mode in the account menu no longer ends a snooze. The menu says when it ends.
+- Picking an alert mode in the account menu no longer ends a snooze. The menu says when it ends. A snooze ended on another device stops showing here.
 
 ## [0.197.5] - 2026-12-07
 

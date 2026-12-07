@@ -26,7 +26,7 @@ export const RELEASES: Release[] = [
     version: '0.197.6',
     date: '2026-12-07',
     title: 'The account menu keeps your snooze too',
-    highlights: ['Picking an alert mode in the account menu no longer ends a snooze. The menu says when it ends.'],
+    highlights: ['Picking an alert mode in the account menu no longer ends a snooze. The menu says when it ends. A snooze ended on another device stops showing here.'],
   },
   {
     version: '0.197.5',

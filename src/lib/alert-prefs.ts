@@ -149,14 +149,16 @@ export function snoozeEndLabel(until: number | string): string {
   return new Date(until).toLocaleString('en-AU', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 }
 
-/** A snooze set on another device is only on the account. Bring it here so this one can say so. */
+/** The account decides what is sent, so this device follows its snooze, whether another one set or ended it. */
 export async function readAccountSnooze(): Promise<void> {
   const before = loadAlertPrefs().mutedUntil;
   try {
     const state = (await (await fetch('/api/notifications', { cache: 'no-store' })).json()) as { snoozedUntil?: string | null };
-    const until = state.snoozedUntil ? Date.parse(state.snoozedUntil) : NaN;
+    // A refusal or a demo reply says nothing about a snooze.
+    if (state.snoozedUntil === undefined) return;
+    const until = state.snoozedUntil ? Date.parse(state.snoozedUntil) : null;
     // Left alone if the reader changed it here while the account was being read.
-    if (until > Date.now() && loadAlertPrefs().mutedUntil === before) saveAlertPrefsOnDevice({ mutedUntil: until });
+    if (until !== before && loadAlertPrefs().mutedUntil === before) saveAlertPrefsOnDevice({ mutedUntil: until });
   } catch {
     /* the device keeps what it has */
   }

@@ -335,13 +335,15 @@ export function PushNotificationSetup() {
       const data = await response.json().catch(() => ({}));
       if (!response.ok || data.ok === false) throw new Error(data.error || 'Could not save your alert mode.');
       // Read again, as a snooze may have started since this screen loaded.
-      const until = await fetch('/api/notifications', { cache: 'no-store' })
+      const account = await fetch('/api/notifications', { cache: 'no-store' })
         .then((res) => res.json() as Promise<NotificationApiState>)
-        .then((state) => (state.ok === false ? snoozedUntil : (state.snoozedUntil ?? null)))
-        .catch(() => snoozedUntil);
+        .catch(() => null);
+      const answered = account !== null && account.snoozedUntil !== undefined;
+      const until = answered ? (account.snoozedUntil ?? null) : snoozedUntil;
       setSnoozedUntil(until);
       updatePrefs({ alertMode: mode, perStockPings: true, muteAll: until !== null });
-      saveAlertPrefsOnDevice({ mode });
+      // The device follows the account's snooze; with no answer it keeps its own.
+      saveAlertPrefsOnDevice(answered ? { mode, mutedUntil: until ? Date.parse(until) : null } : { mode });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save your alert mode.');
     } finally {
