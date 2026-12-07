@@ -39,6 +39,8 @@ export interface BroadcastIo {
   /** A group chat that gets the read too (no one's names in it, no buttons), when set. */
   groupChatId: string | null;
   updatesUrl: string | null;
+  /** Count one send in the messaging ledger - counts only, never who. */
+  count?: (kind: ReadKind, metric: 'accepted' | 'failed' | 'switched_off') => Promise<unknown>;
 }
 
 export interface BroadcastResult {
@@ -130,6 +132,8 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
     // touches the real claims, so a rehearsal with force ticked cannot make the owners miss the read.
     if (force && !rehearsal) await io.store.holdOnce(claim, ONCE_TTL);
     const result = await send();
+    if (!rehearsal && (result.status === 'sent' || result.status === 'failed')) await io.count?.(kind, result.status === 'sent' ? 'accepted' : 'failed');
+    if (!rehearsal && refused(result)) await io.count?.(kind, 'switched_off');
     if (delivered(result)) sent += 1;
     else if (refused(result)) blocked += 1;
     else {
@@ -144,10 +148,10 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
   const keySuffix = rehearsal || force ? `:${nowMs}` : '';
   const label = rehearsal ? '🧪 <b>Rehearsal</b> - only owners see this.\n\n' : '';
   for (const member of recipients) {
-    const names = yourNamesHtml(member.holdings.map((symbol) => ({ symbol, move: priceOf.get(symbol) ?? null })));
+    const names = yourNamesHtml(member.holdings.filter((symbol) => !(member.muted ?? []).includes(symbol)).map((symbol) => ({ symbol, move: priceOf.get(symbol) ?? null })));
     const html = label + personalise(read, member, names);
     const result = await sendOnce(`read:${readId}:${member.chatId}`, () =>
-      io.send(member.chatId, html, `circle:${rehearsal ? 'rehearsal' : 'read'}:${readId}:${member.chatId}${keySuffix}`, { parseMode: 'HTML', replyMarkup: rateKeyboard(readId) }),
+      io.send(member.chatId, html, `circle:${rehearsal ? 'rehearsal' : 'read'}:${readId}:${member.chatId}${keySuffix}`, { parseMode: 'HTML', replyMarkup: rateKeyboard(readId, io.updatesUrl) }),
     );
     if (result && refused(result) && !rehearsal) await io.store.saveMember({ ...member, paused: true, pausedBy: 'blocked' });
   }

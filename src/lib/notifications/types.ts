@@ -174,6 +174,8 @@ export interface NotificationPreferences {
   watchlistMovementAlerts: boolean;
   portfolioMovementAlerts: boolean;
   macroAlerts: boolean;
+  /** False for a reader who never chose an alert mode: no per-stock pings, only levels they set. */
+  perStockPings?: boolean;
   themeAlerts: boolean;
 }
 
@@ -242,4 +244,9 @@ export type InboundCommand =
   | 'reject'
   | 'killswitch'
   | 'help'
+  | 'why'
+  | 'level'
+  | 'goal'
+  | 'week'
+  | 'when'
   | 'unknown';

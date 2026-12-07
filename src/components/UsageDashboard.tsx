@@ -138,7 +138,7 @@ export function UsageDashboard() {
             <div className="space-y-1.5">
               {summary.surfaces.slice(0, 8).map((s) => (
                 <div key={s.surface} className="flex items-center gap-2">
-                  <Link href={SECTION_HOME[s.surface] ?? s.surface} className="w-32 shrink-0 truncate text-[12px] text-ink-2 hover:text-ink">
+                  <Link href={SECTION_HOME[s.surface] ?? s.surface} className="w-32 shrink-0 truncate max-sm:leading-8 text-[12px] text-ink-2 hover:text-ink">
                     {s.label}
                   </Link>
                   <div className="h-2 flex-1 overflow-hidden rounded-full bg-panel">

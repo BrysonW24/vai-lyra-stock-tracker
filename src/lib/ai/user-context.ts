@@ -150,7 +150,8 @@ const LEARNING_STYLE_INSTRUCTION: Record<string, string> = {
   just_signal: 'Keep it brief - lead with the signal or answer and skip the teaching unless they ask.',
 };
 
-export function buildConstraintsBlock(c: UserConstraints): string {
+/** `cardStatesGoal`: the context card gives the goal and the progress to it, so no second gap is stated here. */
+export function buildConstraintsBlock(c: UserConstraints, cardStatesGoal = false): string {
   const lines: string[] = [];
   const cash = typeof c.cashAvailable === 'number' && c.cashAvailable > 0 ? c.cashAvailable : null;
 
@@ -170,7 +171,7 @@ export function buildConstraintsBlock(c: UserConstraints): string {
   if (typeof c.monthlyContribution === 'number' && c.monthlyContribution > 0) lines.push(`- Monthly top-up: ${formatCurrency(c.monthlyContribution)}`);
   // The user's own stated money goal - so the copilot can frame ideas as steps toward THEIR number,
   // not a generic milestone ladder.
-  if (typeof c.goalTargetAmount === 'number' && c.goalTargetAmount > 0) {
+  if (!cardStatesGoal && typeof c.goalTargetAmount === 'number' && c.goalTargetAmount > 0) {
     const gap = cash !== null && c.goalTargetAmount > cash ? ` (${formatCurrency(c.goalTargetAmount - cash)} to go from cash on hand)` : '';
     lines.push(`- Money goal: ${formatCurrency(c.goalTargetAmount)} account value${gap} - relate progress to this target`);
   }
