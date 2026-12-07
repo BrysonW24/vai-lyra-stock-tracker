@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.166.22] - 2026-12-07
+
+The same buttons under every scheduled message.
+
+### Changed
+
+- Why?, Mute a name, Less like this and Open in Lyra now sit under every scheduled Telegram message, not only the circle reads.
+- Mute a name offers your own watchlist and can be undone: tap Undo, or send /muted to see and unmute each name.
+- Less like this lets you switch off the daily summary or the weekly report.
+
 ## [0.166.21] - 2026-12-07
 
 Your messages know your book.
@@ -3162,7 +3172,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.21...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.22...HEAD
+[0.166.22]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.21...v0.166.22
 [0.166.21]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.20...v0.166.21
 [0.166.20]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.19...v0.166.20
 [0.166.19]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.18...v0.166.19

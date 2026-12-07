@@ -406,7 +406,7 @@ def deliver_to_subscriber(
             # The feedback buttons point at the briefing's generation row; the webhook knows the
             # reader from the chat, so one row serves every subscriber's copy (feedback.py).
             delivery = send_telegram_message(
-                message, settings, chat_id=subscriber.chat_id, silent=silent, parse_mode="HTML", reply_markup=last_part_markup(index, len(messages), generation_id)
+                message, settings, chat_id=subscriber.chat_id, silent=silent, parse_mode="HTML", reply_markup=last_part_markup(index, len(messages), generation_id, settings.app_base_url)
             )
             if delivery.sent_status != "sent":
                 error = delivery.error_message or "telegram send failed"

@@ -20,6 +20,7 @@
     {"name": "goal", "description": "The goal you set", "account": "goal", "menus": ["default"]},
     {"name": "week", "description": "Your levels crossed this week", "account": "week", "menus": ["default"]},
     {"name": "when", "description": "When messages arrive", "circle": "when", "account": "when", "menus": ["default", "member", "owner"]},
+    {"name": "muted", "description": "Names you muted", "account": "muted", "menus": ["default"]},
     {"name": "mute", "description": "Mute alert replies", "account": "mute"},
     {"name": "unmute", "description": "Unmute alert replies", "account": "unmute"},
     {"name": "status", "description": "Your connection and subscription", "account": "status", "menus": ["default"]},
