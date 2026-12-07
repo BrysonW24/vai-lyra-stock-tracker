@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** The console's Coverage face states the sectors the scanned names span, not one hand-written sector. */
 import { act, cleanup, render } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import PrivacyPage from '@/app/privacy/page';
 import { MetricStrip } from '@/components/MetricStrip';
 import { demoDashboardData } from '@/lib/demo-data';
 import type { DashboardData } from '@/types/scanner';
@@ -70,6 +70,8 @@ describe('the Coverage face', () => {
   });
 
   it('has a privacy page that does not say only US tech is tracked', () => {
-    expect(readFileSync('src/app/privacy/page.tsx', 'utf8')).not.toMatch(/US technology-stock/);
+    const shown = render(<PrivacyPage />).container.textContent;
+    expect(shown).toContain('research software for tracking stock momentum.');
+    expect(shown).not.toMatch(/US technology-stock/);
   });
 });
