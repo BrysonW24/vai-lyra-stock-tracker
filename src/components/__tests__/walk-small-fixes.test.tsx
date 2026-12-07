@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TickerQuickSearch } from '@/components/TickerQuickSearch';
 import { runErrorText } from '@/components/paper-bot/paper-bot-types';
+import { MarketUniverseSelector } from '@/components/onboarding/MarketUniverseSelector';
 import { StrategyPicker } from '@/components/onboarding/StrategyPicker';
 import { getStrategyList } from '@/lib/strategy';
 
@@ -47,5 +48,13 @@ describe('paper bot without a model key', () => {
   it('says so in words', () => {
     expect(runErrorText('no_key')).toMatch(/Add your own model key/);
     expect(runErrorText('Unknown symbol.')).toBe('Unknown symbol.');
+  });
+});
+
+describe('setup in Solo (no Supabase)', () => {
+  it('does not claim an hourly scan of ~100 names', () => {
+    const { container } = render(<MarketUniverseSelector selection={{} as never} onChange={() => {}} onNext={() => {}} />);
+    expect(container.textContent).not.toMatch(/~100|hourly\./);
+    expect(container.textContent).toMatch(/Without an account/);
   });
 });
