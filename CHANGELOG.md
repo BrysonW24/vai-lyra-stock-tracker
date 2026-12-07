@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.166.25] - 2026-12-07
+
+The phone browser bar matches the theme.
+
+### Changed
+
+- On a phone, the bar above Lyra is now light on the light theme and dark when you switch to dark.
+
 ## [0.166.24] - 2026-12-07
 
 One failed lookup no longer stops other notices.
@@ -3188,7 +3196,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.24...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.25...HEAD
+[0.166.25]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.24...v0.166.25
 [0.166.24]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.23...v0.166.24
 [0.166.23]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.22...v0.166.23
 [0.166.22]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.21...v0.166.22

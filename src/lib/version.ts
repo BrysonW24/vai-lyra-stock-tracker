@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.166.25',
+    date: '2026-12-07',
+    title: 'The phone browser bar matches the theme',
+    highlights: [
+      'On a phone, the bar above Lyra is now light on the light theme and dark when you switch to dark.',
+    ],
+  },
+  {
     version: '0.166.24',
     date: '2026-12-07',
     title: 'One failed lookup no longer stops other notices',
