@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
-import { BRIEFING_THEME_STYLE, briefingDayLabel, briefingSections, type Briefing, type BriefingItem } from '@/lib/briefing';
+import { BRIEFING_THEME_STYLE, briefingAgeLabel, briefingDayLabel, briefingSections, type Briefing, type BriefingItem } from '@/lib/briefing';
 import type { BriefingBook } from '@/lib/updates/book';
 import { personalise } from '@/lib/updates/personalise';
 import { modelHost, modelName } from '@/lib/updates/view';
@@ -170,6 +170,14 @@ export function BriefingBody({ briefing, symbols = [] }: { briefing: Briefing; s
   );
 }
 
+/** "3 days old" beside a briefing's date, so an old one never reads as this evening's. */
+export function BriefingAge({ date }: { date: string }) {
+  // Read after mount: the server and the reader can be on different sides of midnight.
+  const [label, setLabel] = useState<string | null>(null);
+  useEffect(() => setLabel(briefingAgeLabel(date, Date.now())), [date]);
+  return label ? <span className="text-xs font-normal text-pending"> · {label}</span> : null;
+}
+
 /**
  * BriefingView - tonight's briefing in full, earlier evenings folded behind their dates.
  */
@@ -202,7 +210,10 @@ export function BriefingView({ briefings, source, book }: BriefingViewProps) {
       ) : (
         <>
           <div className="space-y-2">
-            <h2 className="text-sm font-semibold text-ink">{briefingDayLabel(latest.date)}</h2>
+            <h2 className="text-sm font-semibold text-ink">
+              {briefingDayLabel(latest.date)}
+              <BriefingAge date={latest.date} />
+            </h2>
             <BriefingBody briefing={latest} symbols={symbols} />
           </div>
 
