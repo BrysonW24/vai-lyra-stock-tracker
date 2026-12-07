@@ -1,0 +1,29 @@
+// @vitest-environment jsdom
+import { describe, it, expect, afterEach } from 'vitest';
+import { render, cleanup, screen } from '@testing-library/react';
+import { WorldThemes } from '@/components/updates/WorldThemes';
+import { buildWorldSnapshot, type DailyBars } from '@/lib/world/compute';
+import { BOARD_INSTRUMENTS, WORLD_INSTRUMENTS } from '@/lib/world/instruments';
+
+afterEach(cleanup);
+
+const NOW = Date.parse('2026-11-18T03:00:00Z');
+const times = Array.from({ length: 70 }, (_, i) => Date.parse('2026-09-08T12:00:00Z') / 1000 + i * 86_400);
+const bars: DailyBars = { closes: times.map((_, i) => (i === times.length - 1 ? 90 : 100)), times, timezone: 'UTC', period: null };
+const snapshot = (instruments: typeof WORLD_INSTRUMENTS) => buildWorldSnapshot(new Map(instruments.map((i) => [i.symbol, bars])), NOW, instruments);
+
+describe('world board by theme', () => {
+  it('says nothing is stored, and what starts it, before any theme close is recorded', () => {
+    const { container } = render(<WorldThemes snapshot={snapshot(BOARD_INSTRUMENTS)} />);
+    expect(screen.getByText(/Nothing is stored for the themes yet/)).toBeTruthy();
+    expect(screen.getByText(/World Sessions job/)).toBeTruthy();
+    expect(container.querySelectorAll('li')).toHaveLength(0);
+  });
+
+  it('lists each theme with its names, their day and move', () => {
+    const { container } = render(<WorldThemes snapshot={snapshot(WORLD_INSTRUMENTS)} />);
+    expect(screen.getByText('Robotics')).toBeTruthy();
+    const row = container.querySelector('li')!;
+    expect(row.textContent).toMatch(/\d{1,2} [A-Z][a-z]{2}.*-10\.0%/);
+  });
+});

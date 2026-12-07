@@ -43,9 +43,11 @@ export default function PrivacyPage() {
         <Section title="What we collect">
           <p>Account details you provide at sign-up: email address and display name.</p>
           <p>Preferences you set: profile/onboarding answers, base currency, dashboard settings, and any optional community membership flag.</p>
+          <p>Company sizes you tick at setup (optional), to shape what Lyra tells you about. Kept with your account and in your data export; without an account, only in your browser.</p>
           <p>Data you enter: your portfolio holdings and watchlist items.</p>
           <p>Delivery destination, only if you set up alerts: a Telegram chat ID or WhatsApp number. This is where alerts are sent and is visible only to you.</p>
           <p>Anonymous, aggregate usage analytics (via Vercel Web Analytics) - page views and interaction counts. No cookies, and no profiling of individuals.</p>
+          <p>To see whether messages are working, Lyra counts how many were sent, failed, rated, paused or stopped, and how many were followed within a day by a trade logged in Lyra, by day, kind of message and channel. The counts hold no name, address, chat id or words, and are deleted after 120 days.</p>
         </Section>
 
         <Section title="What we do not collect">
@@ -66,7 +68,7 @@ export default function PrivacyPage() {
         </Section>
 
         <Section title="Lyra on Telegram (the invite-only circle)">
-          <p>If someone invites you to Lyra&apos;s circle on Telegram, Lyra keeps your Telegram first name, the topics and company sizes you follow, the tickers you add and what you ask it to cover with /tickers (until you send /leave), the last 12 messages of your private chat so it can follow a conversation (each used for 7 days at most, and wiped by /forget), and your 👍/👎 on each read (for 90 days). Nothing is kept in a database - it sits in Lyra&apos;s server-side store. /leave deletes your record, your chat, your /tickers requests and your 👍/👎.</p>
+          <p>If someone invites you to Lyra&apos;s circle on Telegram, Lyra keeps your Telegram first name, the topics and company sizes you follow, the tickers you add, the names you mute, which reads you chose and, until you finish signing up, which step you are on, and what you ask it to cover with /tickers (until you send /leave), the last 12 messages of your private chat so it can follow a conversation (each used for 7 days at most, and wiped by /forget), and your 👍/👎 on each read (for 90 days). Nothing is kept in a database - it sits in Lyra&apos;s server-side store. /leave deletes your record, your chat, your /tickers requests and your 👍/👎.</p>
           <p>Other members never see your chat, your tickers or your feedback. The people who run the circle see the names of the people in it, how many 👍 and 👎 each read got (never who gave them), how many people asked for each ticker or company size with /tickers (never who), and the feedback you send in your own words: what you send with /feedback, /bug, /idea or /praise, and a reason you tap under a read (a reason reaches them with your first name). A reply to a read is a question for Lyra, and only you see the answer. Feedback notes stay with them after you leave. No model ever writes or chooses feedback for you, and nothing else you write is shown to anyone.</p>
           <p>Your question, the earlier turns of your chat and the market figures it needs - including the tickers you added, but not your name - are sent to the free open-source model that writes the answer, hosted by Groq or Cloudflare, on the terms above. Questions are only ever answered in your private chat, never in a group.</p>
         </Section>

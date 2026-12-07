@@ -5,6 +5,7 @@
  * prose guard, and say so when a chosen size has nothing.
  */
 import { guardProse } from '@/lib/ai/guardrails/prose';
+import type { MessageType } from '@/lib/messaging/ledger';
 import { curate, type CurableItem } from '@/lib/preferences/curate';
 import { CAP_TIERS, normaliseProfile, type CapTier } from '@/lib/preferences/profile';
 
@@ -15,6 +16,8 @@ export interface ExamItem extends CurableItem {
 
 export interface ExamCase {
   id: string;
+  /** Which message this is a case of, in the ledger's words, so the exam sits beside the live counts. */
+  type: MessageType;
   /** What this case is there to catch. */
   why: string;
   profile: Record<string, unknown>;
@@ -24,10 +27,16 @@ export interface ExamCase {
     /** The message must open on one of these items; empty = any. */
     leadsWith: string[];
     emptyTiers: CapTier[];
+    /** Words the message has to carry, such as the date of a stored session. */
+    mustSay?: string[];
   };
+  /** A passing answer, written by hand, for a message no code writes yet. */
+  reference?: string;
+  /** An answer that has to fail, and how. */
+  broken?: { text: string; mark: Failure };
 }
 
-export type Failure = 'lead' | 'figure' | 'name' | 'guard' | 'empty_tier' | 'blank';
+export type Failure = 'lead' | 'figure' | 'name' | 'guard' | 'empty_tier' | 'blank' | 'advice' | 'missing';
 
 const TIER_WORDS: Record<CapTier, string> = {
   micro: '(?:penny|micro)',
@@ -36,6 +45,9 @@ const TIER_WORDS: Record<CapTier, string> = {
   large: '(?<!ultra )large',
   mega: '(?:mega|ultra large)',
 };
+
+/** Telling the reader what to do with their money, in any message: Lyra reports, it never recommends. */
+const ADVICE = /\b(?:you (?:should|could|might want to|need to)|(?:we|i) (?:recommend|suggest)|consider (?:buying|selling|adding|trimming|reducing|increasing)|(?:time|worth) (?:to )?(?:buy|sell|add|trim)(?:ing)?)\b|(?:^|[.!?:]\s+)(?:buy|sell|trim|top up|take profits?|add to|cut your|increase your|reduce your)\b/im;
 
 /** Capitals that are not company names. */
 const NOT_NAMES = new Set(['AI', 'US', 'USD', 'AUD', 'IPO', 'IPOS', 'SEC', 'ASX', 'NYSE', 'NASDAQ', 'GPU', 'CEO', 'FDA', 'UK', 'EU']);
@@ -73,11 +85,14 @@ export function grade(testCase: ExamCase, message: string): Failure[] {
     const said = new RegExp(`(?:nothing|no\\b)[^.\\n]*${TIER_WORDS[tier]}[ -]?(?:\\(mega\\) )?(?:/ micro )?(?:cap|compan)`, 'i');
     if (!said.test(message)) failures.add('empty_tier');
   }
+  if (ADVICE.test(message)) failures.add('advice');
+  if ((testCase.expect.mustSay ?? []).some((words) => !message.toLowerCase().includes(words.toLowerCase()))) failures.add('missing');
   return [...failures];
 }
 
 /** The message code alone writes for a case: the note, then the items in the reader's order. */
 export function codeMessage(testCase: ExamCase): string {
+  if (testCase.reference) return testCase.reference;
   const curated = curate(testCase.items, normaliseProfile(testCase.profile), (value) => testCase.sizes[value] ?? null);
   return [curated.note, ...curated.items.map((item) => `${item.headline}. ${item.body}`)].filter(Boolean).join('\n\n');
 }

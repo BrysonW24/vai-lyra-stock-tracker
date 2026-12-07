@@ -25,6 +25,8 @@ import { OnboardingShell } from '@/components/onboarding/OnboardingShell';
 import { WelcomeHero } from '@/components/onboarding/WelcomeHero';
 import { OperatorProfileForm } from '@/components/onboarding/OperatorProfileForm';
 import { MarketUniverseSelector } from '@/components/onboarding/MarketUniverseSelector';
+import { InterestChecklist } from '@/components/preferences/InterestChecklist';
+import { saveDeviceProfile } from '@/lib/preferences/device';
 import { WatchlistBuilder } from '@/components/onboarding/WatchlistBuilder';
 import { PortfolioBuilderTable } from '@/components/onboarding/PortfolioBuilderTable';
 import { CapitalContextForm } from '@/components/onboarding/CapitalContextForm';
@@ -475,6 +477,19 @@ export default function OnboardingPage() {
         if (localMode && !alertPrefsSaved) realFailures.push('your alert preferences on this device');
       }
 
+      // Company sizes, last and never blocking: optional, kept on this device, and with the account
+      // once there is somewhere to put them.
+      if (state.capTiers) {
+        saveDeviceProfile({ capTiers: state.capTiers });
+        if (isSupabaseConfigured() && !demoTour) {
+          await fetch('/api/preferences', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ capTiers: state.capTiers }),
+          }).catch((error) => console.warn('[onboarding] company sizes did not save to the account:', error));
+        }
+      }
+
       // Any real save failure: do NOT advance to the success beat and do NOT clear the resumable
       // checkpoint. Surface an inline retry message so the user can press Finish again - their
       // entered data is still in state and still checkpointed.
@@ -578,11 +593,14 @@ export default function OnboardingPage() {
 
       case 3: // Market Universe
         return (
-          <MarketUniverseSelector
-            selection={state.marketUniverse!}
-            onChange={(selection) => setState({ ...state, marketUniverse: selection })}
-            onNext={handleNext}
-          />
+          <>
+            <InterestChecklist value={state.capTiers ?? []} onChange={(capTiers) => setState({ ...state, capTiers })} />
+            <MarketUniverseSelector
+              selection={state.marketUniverse!}
+              onChange={(selection) => setState({ ...state, marketUniverse: selection })}
+              onNext={handleNext}
+            />
+          </>
         );
 
       case 10: // Trading Strategy

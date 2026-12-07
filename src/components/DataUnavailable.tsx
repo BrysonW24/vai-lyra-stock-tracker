@@ -24,8 +24,7 @@ export function NothingSyncedYet({ what }: { what: string }) {
       <Inbox size={22} className="mx-auto text-ink-3" />
       <h2 className="mt-2 text-sm font-semibold text-ink">No {what} yet</h2>
       <p className="mt-1.5 text-xs leading-relaxed text-ink-3">
-        Nothing has synced for this page. It fills in after a nightly sync brings real rows - no examples are shown in
-        the meantime.
+        Nothing has synced for this page yet, and no examples are shown in its place.
       </p>
     </section>
   );

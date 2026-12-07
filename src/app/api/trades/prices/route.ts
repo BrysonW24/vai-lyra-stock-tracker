@@ -1,0 +1,39 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { cacheGet, cacheSet } from '@/lib/cache';
+import { rateLimitShared } from '@/lib/ratelimit';
+import { clientIp } from '@/lib/api/ai-guard';
+import { parseChart } from '@/lib/world/fetch';
+import type { PriceSeries } from '@/lib/trade-journal';
+
+/** Two years of public daily closes for one symbol, so the journal can look 30 and 90 days on. */
+
+export const dynamic = 'force-dynamic';
+
+const SYMBOL_RE = /^[A-Z0-9.-]{1,12}$/;
+const KEEP_SECONDS = 6 * 3600;
+
+export async function GET(request: NextRequest) {
+  const limited = await rateLimitShared(`ip:${clientIp(request)}`, { scope: 'trade-prices', capacity: 60, windowMs: 60_000 });
+  if (!limited.allowed) return NextResponse.json({ ok: false }, { status: 429 });
+  const symbol = (request.nextUrl.searchParams.get('symbol') ?? '').toUpperCase().trim();
+  if (!SYMBOL_RE.test(symbol)) return NextResponse.json({ ok: false }, { status: 400 });
+
+  const key = `trades:closes:${symbol}`;
+  const kept = await cacheGet<PriceSeries>(key);
+  if (kept) return NextResponse.json({ ok: true, series: kept });
+  try {
+    const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=2y&interval=1d`, {
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(6_000),
+    });
+    const bars = res.ok ? parseChart(await res.json()) : null;
+    if (!bars) return NextResponse.json({ ok: true, series: null });
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: bars.timezone, year: 'numeric', month: '2-digit', day: '2-digit' });
+    const series: PriceSeries = { dates: bars.times.map((time) => day.format(new Date(time * 1000))), closes: bars.closes };
+    await cacheSet(key, series, KEEP_SECONDS);
+    return NextResponse.json({ ok: true, series });
+  } catch {
+    return NextResponse.json({ ok: true, series: null });
+  }
+}

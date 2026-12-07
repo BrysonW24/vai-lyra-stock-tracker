@@ -81,12 +81,16 @@ export interface CircleMember {
   capTiers?: CapTier[];
   /** Tickers as they typed them (Yahoo style: NVDA, CBA.AX, 005930.KS), at most MAX_HOLDINGS. */
   holdings: string[];
+  /** Names they muted: still held, left out of "Your names" in their reads. */
+  muted?: string[];
   /** Which scheduled reads they get. Both on when they join. */
   reads: Record<ReadKind, boolean>;
   /** Paused = no scheduled reads; chat still works. */
   paused: boolean;
   /** Set when the pause was Lyra's, because Telegram said the chat had blocked the bot - so they are told once when they are back. */
   pausedBy?: 'blocked' | null;
+  /** Set from joining until they tap Looks right: while `awaitingNames`, a bare list of tickers is their names. */
+  setup?: { awaitingNames: boolean; at: string } | null;
 }
 
 export interface Turn {
@@ -147,9 +151,11 @@ function normaliseMember(raw: CircleMember | null): CircleMember | null {
     topics: asStrings(raw.topics).filter(isCircleTopic),
     capTiers: CAP_TIERS.map((tier) => tier.id).filter((id) => asStrings(raw.capTiers).includes(id)),
     holdings: asStrings(raw.holdings).slice(0, MAX_HOLDINGS),
+    muted: asStrings(raw.muted).slice(0, MAX_HOLDINGS),
     reads: { morning: raw.reads?.morning !== false, evening: raw.reads?.evening !== false },
     paused: raw.paused === true,
     pausedBy: raw.pausedBy === 'blocked' ? 'blocked' : null,
+    setup: raw.setup && typeof raw.setup.at === 'string' ? { awaitingNames: raw.setup.awaitingNames === true, at: raw.setup.at } : null,
   };
 }
 

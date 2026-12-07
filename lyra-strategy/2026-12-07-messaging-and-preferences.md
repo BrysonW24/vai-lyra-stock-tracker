@@ -250,7 +250,8 @@ A made-up example, the same on Telegram and on Updates:
 > Open NVDA in Lyra
 > Research, not advice.
 
-Code picks the event and every number; the link is the one PR 26 makes work. No "buy", "sell", "hold",
+Every figure comes from a stored market session and carries its date (the stored global feed, once it
+exists), never from a live read. Code picks the event and every number; the link is the one PR 26 makes work. No "buy", "sell", "hold",
 "trim" or price level, and the advice guard checks it like any message.
 
 **The next day** it says what it follows: "More on yesterday's NVDA note (Tue 8 Dec): ...", only when
