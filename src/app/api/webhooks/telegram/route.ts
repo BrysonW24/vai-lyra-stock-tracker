@@ -63,6 +63,7 @@ import { readerForChat, recordFeedback, type FeedbackOutcome } from '@/lib/feedb
 import { generationFromMarkup, nextStep, NOTE_REPLY, parseFeedbackData } from '@/lib/feedback/telegram-feedback';
 import { completeTelegramPairing, disconnectChat, pairedAccountForChat } from '@/lib/notifications/telegram-pairing';
 import { BRIEFING_NOT_YET, BRIEFING_WHEN, briefingIsOn } from '@/lib/briefing-schedule';
+import { linkIdentity } from '@/lib/people/link';
 import { SUBSCRIBE_TOPICS, TELEGRAM_START_PREFIX } from '@/lib/subscribe';
 import { appBaseUrl } from '@/lib/subscribe-server';
 import { activateTelegramSubscriber, activeChatSubscription, unsubscribeChat, type SupabaseLike } from '@/lib/subscribe-store';
@@ -206,7 +207,8 @@ async function startReply(args: string, ctx: ReplyContext): Promise<string> {
     }
   }
   if (flow === TELEGRAM_START_PREFIX.pairing) {
-    const { outcome } = await completeTelegramPairing(ctx.client, value, ctx.chatId, ctx.now);
+    const { outcome, userId } = await completeTelegramPairing(ctx.client, value, ctx.chatId, ctx.now);
+    if (outcome === 'paired' && userId) await linkIdentity('telegram', ctx.chatId, userId);
     console.info(JSON.stringify({ at: 'telegram.webhook', event: 'pairing', outcome }));
     switch (outcome) {
       case 'paired':

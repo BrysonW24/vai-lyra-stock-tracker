@@ -420,7 +420,8 @@
         "src/lib/use-solo-quotes.ts",
         "src/lib/portfolio-frame.ts",
         "src/lib/person-data.ts",
-        "src/lib/trade-journal.ts"
+        "src/lib/trade-journal.ts",
+        "src/lib/people/"
       ],
       "chains": [
         "data-integrity"

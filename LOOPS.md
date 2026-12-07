@@ -932,6 +932,8 @@ means no code reads it back. A pull request opened before this check is covered 
 | `ai_runs` | 3d, 8 |  |
 | `send_queue` | 3k | written and read by the scheduled workers |
 | `briefing_subscribers` | 3c |  |
+| `people` | none | one record per person; written when a chat, address or account is proven, and not yet read by any send |
+| `identities` | none | the proven ways of reaching a person; read only to join records |
 | `content_feedback` | 3d | written, never read |
 | `channel_pairing_codes` | 4 |  |
 | `notification_channels` | 4 |  |
