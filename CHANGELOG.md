@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.166.26] - 2026-12-07
+
+The privacy page says who can read your notes.
+
+### Changed
+
+- The privacy page and policy now say the people who run Lyra can read what is in your account, to run the service, and that other users cannot.
+
 ## [0.166.25] - 2026-12-07
 
 The phone browser bar matches the theme.
@@ -3196,7 +3204,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.25...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.26...HEAD
+[0.166.26]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.25...v0.166.26
 [0.166.25]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.24...v0.166.25
 [0.166.24]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.23...v0.166.24
 [0.166.23]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.22...v0.166.23
