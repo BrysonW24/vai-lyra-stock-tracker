@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.196.12] - 2026-12-07
+
+Chat counts your shares after a split.
+
+### Changed
+
+- For a holding bought before a share split, Ask Lyra and the lines under your alerts now count it in new shares, as your portfolio screen does.
+- Where Lyra cannot tell, it gives no value or weight for that holding and says a split may not be accounted for.
+
 ## [0.173.3] - 2026-12-07
 
 One Solo sentence across setup.
@@ -3775,7 +3784,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.173.3...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.12...HEAD
+[0.196.12]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.173.3...v0.196.12
 [0.173.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.173.2...v0.173.3
 [0.173.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.173.1...v0.173.2
 [0.173.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.173.0...v0.173.1

@@ -21,6 +21,7 @@ import {
 } from '@/lib/ai/failures';
 import { loadShareBook, saveShareBook } from '@/lib/ai/share-book';
 import { whoAnswers } from '@/lib/ai/who-answers';
+import { soloHoldingsForModel } from '@/lib/ai/solo-book';
 
 interface ProposedAction {
   type: 'add_watchlist' | 'add_portfolio' | 'log_trade';
@@ -341,11 +342,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
         ? bookWithheld
           ? { withheld: true as const, holdings: [], watchlist: [] }
           : {
-              holdings: loadLocalHoldings().map(({ symbol, quantity, averageBuyPrice }) => ({
-                symbol,
-                quantity,
-                averageBuyPrice,
-              })),
+              holdings: await soloHoldingsForModel(loadLocalHoldings()),
               watchlist: loadLocalWatchlist().map(({ symbol, targetBuyPrice }) => ({
                 symbol,
                 targetBuyPrice,

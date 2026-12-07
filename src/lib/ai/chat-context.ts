@@ -169,7 +169,8 @@ export interface SoloDeviceContext {
    * told it cannot see them rather than that there are none.
    */
   withheld?: boolean;
-  holdings: Array<{ symbol: string; quantity: number; averageBuyPrice: number }>;
+  /** `split` marks a record that could not be read across a share split: it is given no value. */
+  holdings: Array<{ symbol: string; quantity: number; averageBuyPrice: number; split?: 'unchecked' | 'unclear' }>;
   watchlist: Array<{ symbol: string; targetBuyPrice?: number }>;
   capital?: {
     baseCurrency?: string;
@@ -205,7 +206,7 @@ export function buildSoloDeviceGrounding(context: SoloDeviceContext, data: Dashb
     const rows = context.holdings.map((holding) => {
       const signal = sigBy.get(holding.symbol);
       // Only a scanned price is a price. What the reader paid is never put in its place.
-      const price = signal && signal.close > 0 ? signal.close : null;
+      const price = !holding.split && signal && signal.close > 0 ? signal.close : null;
       return { holding, signal, price, value: price === null ? null : price * holding.quantity, currency: tradingCurrency(holding.symbol) };
     });
     // One total per currency: Australian and US dollars are never added together.
@@ -213,9 +214,10 @@ export function buildSoloDeviceGrounding(context: SoloDeviceContext, data: Dashb
     for (const { currency, value } of rows) {
       if (currency && value !== null) totals.set(currency, (totals.get(currency) ?? 0) + value);
     }
-    const unpriced = rows.filter((row) => row.price === null).map((row) => row.holding.symbol);
+    const doubted = rows.filter((row) => row.holding.split).map((row) => row.holding.symbol);
+    const unpriced = rows.filter((row) => row.price === null && !row.holding.split).map((row) => row.holding.symbol);
     const unnamed = rows.filter((row) => !row.currency && row.price !== null).length;
-    const wholeBook = totals.size === 1 && unnamed === 0 && unpriced.length === 0;
+    const wholeBook = totals.size === 1 && unnamed === 0 && unpriced.length === 0 && doubted.length === 0;
     if (wholeBook) {
       const [[currency, total]] = [...totals];
       lines.push(`HOLDINGS (device-local book ${formatCurrency(total, currency)} at last scanned prices):`);
@@ -225,13 +227,17 @@ export function buildSoloDeviceGrounding(context: SoloDeviceContext, data: Dashb
         ...[...totals].map(([currency, total]) => `${currency} holdings with a price total ${formatCurrency(total, currency)}.`),
       );
       if (unpriced.length) lines.push(`No current price is available for ${unpriced.join(', ')}: left out of every total and weight above and below. Say so when you state a total.`);
+      if (doubted.length) lines.push(`The value of ${doubted.join(', ')} may not account for a share split: left out of every total and weight. Say so, and never work one out.`);
       if (unnamed) lines.push(`${unnamed} holding${unnamed === 1 ? ' is' : 's are'} in a currency Lyra cannot name and in no total.`);
     }
     lines.push('A last scanned price may be hours or days old: never call it the current or live price.');
     for (const { holding, signal, price, value, currency } of rows.slice(0, 30)) {
       const total = currency ? (totals.get(currency) ?? 0) : 0;
-      const weight = value !== null && total > 0 ? `weight ${Math.round((value / total) * 100)}%${wholeBook ? '' : ` of the priced ${currency} holdings only`}, ` : '';
-      const priced = price === null || value === null
+      // A share of a total that is missing a split holding would be too high, so none is given.
+      const weight = value !== null && total > 0 && !doubted.length ? `weight ${Math.round((value / total) * 100)}%${wholeBook ? '' : ` of the priced ${currency} holdings only`}, ` : '';
+      const priced = holding.split
+        ? 'may not account for a share split, so no value, '
+        : price === null || value === null
         ? 'no current price available, '
         : `last scanned price ${inListingCurrency(holding.symbol, price)} (${priceReadAt(signal?.lastUpdated)}), value ${inListingCurrency(holding.symbol, value)}, `;
       lines.push(

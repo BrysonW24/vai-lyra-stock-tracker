@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { type AiProvider } from '@/lib/ai/gateway';
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
 import { askModel } from '@/lib/ai/model';
-import { cardOwnsBook, loadReaderCard, renderContextCard } from '@/lib/ai/card-grounding';
+import { cardOwnsBook, loadReaderCard, renderContextCard, withoutSplitDoubt } from '@/lib/ai/card-grounding';
 import { asksAboutHistory, loadReaderHistory } from '@/lib/ai/reader-history';
 import { CHAT_ANSWER, type ChatTurn } from '@/lib/ai/prompts/chat';
 import { figuresOnlyAnswer } from '@/lib/ai/figures-answer';
@@ -66,7 +66,7 @@ function sanitiseSoloContext(input: unknown): SoloDeviceContext | null {
           const quantity = boundedNumber(row.quantity, 0.000001, 1_000_000_000);
           const averageBuyPrice = boundedNumber(row.averageBuyPrice, 0, 100_000_000);
           return SYMBOL_RE.test(symbol) && quantity !== undefined && averageBuyPrice !== undefined
-            ? { symbol, quantity, averageBuyPrice }
+            ? { symbol, quantity, averageBuyPrice, ...(row.split === 'unchecked' || row.split === 'unclear' ? { split: row.split } : {}) }
             : null;
         })
         .filter((item): item is SoloDeviceContext['holdings'][number] => item !== null)
@@ -302,7 +302,7 @@ export async function POST(request: NextRequest) {
         actionsEnabled: Boolean(agentActions),
         tone: toneFor(profileForTone),
         limits: constraintsBlock,
-        dashboard: buildGrounding(data, new Date(), market, { cardOwnsBook: cardOwnsBook(card) }),
+        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card) }),
         card: card ? renderContextCard(card) : '',
         deviceBook: soloGrounding,
         history,
