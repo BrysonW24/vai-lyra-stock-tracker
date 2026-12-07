@@ -13,6 +13,12 @@
   - `deck-1of7 ... 7of7-*.png` - the Emerging Winner Engine 6-model deck (overview + Models 1-6). The authoritative visual spec for `workers/emerging_winner/`.
   - `families-1of5 ... 5of5-*.png` - candidate model families (GBDT, Temporal Fusion Transformer, TCN/GRU/LSTM, Dynamic Graph NN, Stacked Ensemble + Uncertainty).
   - `architecture-*.png` - the end-to-end predictive-modelling and model hosting/inference architecture posters.
+  - `architecture-training-dataset.jpg` - how the training dataset is formed: source systems, ingestion and normalisation, the curated per-stock-date feature and label tables, storage, training and evaluation, and how Lyra uses the result (added 2026-12-07).
+  - `roadmap-model-generations.png` - the roadmap picture of the stack as layers, from the deterministic scorecard to a final ensemble (renamed 2026-12-07 from `image.png`). Its "Gen 0 to Gen 4" are architecture layers, not the numbered evaluation rounds in [`GENERATIONS.md`](./GENERATIONS.md), and the status chips on it are as drawn: the current status of every model is the in-app `/models` page and [`../lyra-evals/MODEL-REGISTRY.md`](../lyra-evals/MODEL-REGISTRY.md).
+  - `roadmap-what-the-model-learns.jpg` - the label choices weighed for the prediction engine and how Model A (timing) and Model B (discovery) share one platform (added 2026-12-07). The targets in force are pre-registered in [`PREDICTION-TARGETS-PREREG.md`](./PREDICTION-TARGETS-PREREG.md); where the picture and that file differ, the file wins.
+
+  The pictures are design and roadmap material. They show where the predictive layer is heading, not a
+  claim about what a reader sees today, and none of them is advice.
 
 ## The models on the table
 
