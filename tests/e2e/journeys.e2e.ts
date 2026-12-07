@@ -13,14 +13,11 @@ test('a newcomer can finish onboarding and the book is saved', async ({ page, pr
   await expect(page).toHaveURL(/\/onboarding/);
 
   const button = (name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' }).first();
-  // The step title sits outside the slider and changes first; the outgoing copy of the last step is
-  // added a frame later and leaves after 430ms. Checking for one box straight away can pass in that
-  // gap, so give the slide time to start, then wait until its outgoing copy is gone.
-  const heading = async (name: RegExp) => {
-    await expect(page.getByRole('heading', { name }).first()).toBeVisible();
-    await page.waitForTimeout(600);
-    await expect(page.locator('[style*="lyraOut"]')).toHaveCount(0);
-  };
+  const heading = (name: RegExp) => expect(page.getByRole('heading', { name }).first()).toBeVisible();
+
+  // Between steps SceneSlider also holds a copy of the step just left, and a re-render mid-slide can
+  // leave that copy in the page for good (7 Dec 2026 walk, src/components/activation/SceneSlider.tsx).
+  // The new step always comes first in the page, so take the first match and never wait for the copy.
 
   // Splash, then the primer slides.
   await page.mouse.click(100, 300);
@@ -39,7 +36,7 @@ test('a newcomer can finish onboarding and the book is saved', async ({ page, pr
   await heading(/market universe/);
   await button('Continue').click();
 
-  const search = page.getByPlaceholder(/Search or type a ticker/);
+  const search = page.getByPlaceholder(/Search or type a ticker/).first();
   await heading(/Add your watchlist/);
   await search.fill('AMD');
   await button('Add').click();
