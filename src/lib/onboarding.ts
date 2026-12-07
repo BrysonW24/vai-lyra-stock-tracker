@@ -257,7 +257,7 @@ export const MARKET_CATEGORIES: Record<MarketCategory, { label: string; tickers:
 export const SETUP_PATHS = {
   quick_start: {
     title: 'Scan the market',
-    description: 'Start with the scanned US tech names and explore signals immediately.',
+    description: 'Start with the scanned names and explore signals immediately.',
     steps: [1, 2, 3, 10, 9], // Welcome, Profile, Market, Strategy, Ready (AI step 11 moved to the Command Centre)
     skipWatchlist: true,
     skipPortfolio: true,
