@@ -70,13 +70,13 @@ def completed_sessions(chart: dict[str, Any], market: dict[str, str] | None, now
     return finished, zone_name
 
 
-def rows_for(instrument: dict[str, Any], sessions: list[Session], zone_name: str, after: date | None, now: datetime) -> list[dict[str, Any]]:
-    """Rows to upsert: every session from `after` on (all of them the first time)."""
+def rows_for(instrument: dict[str, Any], sessions: list[Session], zone_name: str, after: date | None, now: datetime, restated: set[date] = frozenset()) -> list[dict[str, Any]]:
+    """Rows to upsert: every session from `after` on (all of them the first time), and any restated one."""
     unit = "points" if instrument["kind"] == "rate" else "percent"
     rows: list[dict[str, Any]] = []
     previous: float | None = None
     for session in sessions:
-        if after is None or session.session_date >= after:
+        if after is None or session.session_date >= after or session.session_date in restated:
             change = None
             if previous is not None:
                 change = round(session.close - previous, 4) if unit == "points" else round((session.close / previous - 1) * 100, 4)

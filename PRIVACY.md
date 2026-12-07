@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated 8 June 2026_
+_Last updated 7 December 2026_
 
 Lyra (Stock Momentum Radar) is research software for tracking US technology-stock momentum.
 It is **not a broker**, does not hold funds, and never places trades. This policy explains
@@ -19,7 +19,12 @@ page at `/privacy`.
   and any optional community membership flag.
 - **Company sizes you tick at setup** (optional), to shape what Lyra tells you about. Kept
   with your account and in your data export; without an account, only in your browser.
-- **Data you enter:** your portfolio holdings and watchlist items.
+- **Data you enter:** your portfolio holdings and watchlist items and, if you write them, your plan
+  for a holding (reason, price level, review date) and your reason for a trade. Those notes are kept
+  in your account where that is switched on, and otherwise only on your device. Other users
+  cannot read them.
+- **Things you ask Lyra to remember** (optional): short notes only you can add, see and
+  forget. Lyra stops reading each one after a year. They are in your data export.
 - **Delivery destination, only if you set up alerts:** a Telegram chat ID or WhatsApp
   number. This is where alerts are sent and is visible only to you.
 - **Lyra's invite-only Telegram circle, if someone invites you:** your Telegram first name,
@@ -28,7 +33,11 @@ page at `/privacy`.
   server-side store, not the database. /leave deletes it, except feedback notes you sent.
 - **Anonymous, aggregate usage analytics** (via Vercel Web Analytics): page views and
   interaction counts. No cookies, and no profiling of individuals.
-- To see whether messages are working, Lyra counts how many were sent, failed, rated, paused or stopped, and how many were followed within a day by a trade logged in Lyra, by day, kind of message and channel. The counts hold no name, address, chat id or words, and are deleted after 120 days.
+- To see whether messages are working, Lyra counts how many were sent, failed, rated, paused or stopped, and how many were followed within a day by a trade logged in Lyra, by day, kind of message and channel. It also counts taps on Why?, taps on mute, and the reason
+  picked after rating a message, never which share or who tapped. Each count has room for a company
+  size and for which model and prompt wrote the message; today every count is filed as all sizes and
+  as written by code. So that one message is not counted twice when a trade follows it, a marker with
+  that delivery's reference number is kept for two days. The counts hold no name, address, chat id or words, and are deleted after 120 days.
 - **Community board participation, if you use it:** ideas you post are public by design
   (title and description only - never your identity). Voting without an account stores a
   random participant key (issued by the server, kept in your browser) purely to count

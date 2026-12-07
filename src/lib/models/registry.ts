@@ -10,7 +10,14 @@
  * issues an instruction to act or prints a price target.
  */
 
-export type ModelStage = 'live' | 'shadow-live' | 'built' | 'designed';
+export type ModelStage = 'live' | 'not-on' | 'built' | 'designed';
+
+/**
+ * False until the nightly job has scored a real company and written it to the ledger. It needs the
+ * repository variable EW_REAL_UNIVERSE=1; without it the engine scores an invented set and stores
+ * nothing. Checked 2026-12-07: not set, and the production ledger holds no runs.
+ */
+export const EMERGING_WINNER_HAS_RUN: boolean = false;
 
 export interface ModelEntry {
   key: string;
@@ -36,7 +43,7 @@ export interface ModelGroup {
 
 export const STAGE_LABEL: Record<ModelStage, string> = {
   live: 'Live',
-  'shadow-live': 'Beta',
+  'not-on': 'Built, not switched on',
   built: 'Reference',
   designed: 'Planned',
 };
@@ -78,15 +85,15 @@ export const MODEL_GROUPS: ModelGroup[] = [
     key: 'emerging-winner',
     title: 'Emerging Winner Engine - the six-model stack',
     blurb:
-      'Does this small cap structurally resemble the companies that became outsized winners? All six models run end to end in beta, logging to an immutable ledger. The winner classifier (Model 2) is now trained on real historical outcomes over a survivor-biased backtest corpus; the analogue library and learned ranker still wait on the delisted-inclusive point-in-time dataset.',
+      'Does this small cap structurally resemble the companies that became outsized winners? The engine is built and not switched on: it has not scored a real company in production and its ledger is empty. Of the six parts, one is a trained model (Model 2), one is a stand-in (Model 3) and four are rules. The winner classifier (Model 2) is trained on real historical outcomes over a survivor-biased backtest corpus; the analogue library and learned ranker still wait on the delisted-inclusive point-in-time dataset.',
     entries: [
       {
         key: 'ew-m1-domain-score',
         name: 'Model 1 - Domain Score Engine',
-        family: 'Deterministic 10-domain scorecard',
+        family: 'Rules: deterministic 10-domain scorecard',
         answers:
           'Which of the 10 winner domains (technical, accumulation, liquidity, theme, quality, capital, government, adoption, sponsorship, narrative) are present, weak, or not yet assessable.',
-        stage: 'shadow-live',
+        stage: 'not-on',
         provenance:
           'Real deterministic logic, coverage-honest: a domain with no data pipeline yet reads "not yet assessed" and is never counted as a weak trait.',
         surface: { href: '/emerging-winners', label: 'Emerging Winners' },
@@ -95,22 +102,22 @@ export const MODEL_GROUPS: ModelGroup[] = [
       {
         key: 'ew-m2-classifier',
         name: 'Model 2 - Emerging Winner Classifier',
-        family: 'Calibrated logistic, trained on real historical outcomes',
+        family: 'Trained model: calibrated logistic on real historical outcomes',
         answers:
           'Winner similarity 0-100, a 4-stage conviction ladder (weak / interesting / strong / breakout archetype), and which domains drove the call.',
-        stage: 'shadow-live',
+        stage: 'not-on',
         provenance:
-          'Champion emerging-winner-classifier-real-v1: a calibrated logistic trained on a point-in-time backtest corpus of real historical outcomes - 991 US symbols, 27,420 quarterly rows (2016-2025), matured 12-month first-touch labels, EDGAR facts as-of entry dates. One-shot untouched holdout (2024Q1-2025Q2): 1.72x lift at top-5% (90% CI 1.38-2.05), ROC-AUC 0.585, ECE 0.042. The corpus is survivor-biased (delisted names absent), so precision is an optimistic bound - still shadow-live, research only.',
+          'Champion emerging-winner-classifier-real-v1: a calibrated logistic trained on a point-in-time backtest corpus of real historical outcomes - 991 US symbols, 27,420 quarterly rows (2016-2025), matured 12-month first-touch labels, EDGAR facts as-of entry dates. Current exam (generation 3, 3 Aug 2026), one-shot untouched holdout: 1.69x lift at top-5% (90% range 1.39 to 2.10), calibration error 0.084. Read it with three things: picking by volatility alone scores 1.40x; the sample is survivor-biased (it leaves out delisted companies), so precision is an optimistic bound; and a challenger that scored 2.13x was refused because its lead was not clear of chance - built, not switched on, research only.',
         surface: { href: '/emerging-winners', label: 'Emerging Winners' },
         code: 'workers/emerging_winner/classifier.py',
       },
       {
         key: 'ew-m3-analogue',
         name: 'Model 3 - Historical Analogue Model',
-        family: 'Centred cosine similarity over domain profiles',
+        family: 'Stand-in: cosine similarity against invented reference profiles',
         answers:
           'Which past winners and failures this name most resembles - and what the closest winners had that it is still missing.',
-        stage: 'shadow-live',
+        stage: 'not-on',
         provenance:
           'Matches against an illustrative analogue library until the real point-in-time snapshot store lands (Phase 1). Every match is labelled with that caveat.',
         surface: { href: '/emerging-winners', label: 'Emerging Winners' },
@@ -119,10 +126,10 @@ export const MODEL_GROUPS: ModelGroup[] = [
       {
         key: 'ew-m4-archetype-ranker',
         name: 'Model 4 - Archetype & Research Queue Ranker',
-        family: 'Archetype rules + weighted priority (reference for learning-to-rank)',
+        family: 'Rules: archetypes + weighted priority (stands where a learned ranker will go)',
         answers:
           'Which winner archetype it fits (AI infrastructure, government-backed strategic tech, quantum, robotics, space/defence, turnaround) and what deserves research attention first.',
-        stage: 'shadow-live',
+        stage: 'not-on',
         provenance:
           'Reference v1 ranking weights; actions are research actions only (deep research, watchlist, paper-bot candidate). A learned ranker replaces the weights in Phase 3.',
         surface: { href: '/emerging-winners', label: 'Emerging Winners' },
@@ -131,24 +138,24 @@ export const MODEL_GROUPS: ModelGroup[] = [
       {
         key: 'ew-m5-risk-gates',
         name: 'Model 5 - Risk Gate Stack',
-        family: 'Five deterministic gates',
+        family: 'Rules: five deterministic gates',
         answers:
           'Survivability, dilution, manipulation/hype, liquidity, and downside - each gate reads PASS, REVIEW, or BLOCK, and a BLOCK excludes the name from the queue.',
-        stage: 'shadow-live',
+        stage: 'not-on',
         provenance:
-          'Real gate logic doing real work: a speculative pump with a tiny float and thin liquidity is caught and excluded. Missing data reads INSUFFICIENT - never a silent pass.',
+          'Gate logic shown on the illustrative set: a speculative pump with a tiny float and thin liquidity is caught and excluded. Missing data reads INSUFFICIENT - never a silent pass.',
         surface: { href: '/emerging-winners', label: 'Emerging Winners' },
         code: 'workers/emerging_winner/risk_gates.py',
       },
       {
         key: 'ew-m6-timing-network',
         name: 'Model 6 - Timing & Network Intelligence',
-        family: 'Temporal + network heuristics (shadow challenger)',
+        family: 'Rules: temporal + network heuristics (challenger)',
         answers:
           'Is the evidence accelerating, dormant, or already crowded - and is the name inside the clusters winners historically sat inside (smart money, supply chains, government programs).',
-        stage: 'shadow-live',
+        stage: 'not-on',
         provenance:
-          'A strict shadow challenger: it annotates every finding but contributes nothing to ranking or risk until it earns promotion. When attention runs ahead of evidence it says the crowd likely arrived first.',
+          'A strict challenger: it annotates every finding but contributes nothing to ranking or risk until it earns promotion. When attention runs ahead of evidence it says the crowd likely arrived first.',
         surface: { href: '/emerging-winners', label: 'Emerging Winners' },
         code: 'workers/emerging_winner/timing.py',
       },
@@ -228,6 +235,6 @@ export const ROADMAP: RoadmapPhase[] = [
   { phase: 2, title: 'Winner classifier (trained)', status: 'done', note: 'Done on the v1 corpus: emerging-winner-classifier-real-v1, a calibrated logistic with purged walk-forward + one-shot holdout evidence. Retrains when the delisted-inclusive corpus lands.' },
   { phase: 3, title: 'Archetype classifier (trained)', status: 'pending', note: 'Learned archetype tags replace the rules.' },
   { phase: 4, title: 'Explainability layer', status: 'done', note: 'The research card ships today in reference form.' },
-  { phase: 5, title: 'Live research queue', status: 'done', note: 'Ranked queue + immutable ledger, beta today (illustrative demo set until a live run populates the ledger).' },
-  { phase: 6, title: 'Feedback loop', status: 'next', note: 'The live-calibration gate is wired but has no matured ledger pairs yet; outcomes mature over 12 months, then surfacing and challenger promotion can be earned.' },
+  { phase: 5, title: 'Live research queue', status: 'pending', note: 'Built, not switched on: the ranked queue and ledger exist, the nightly job has not scored a real company, and the queue shown is an illustrative set.' },
+  { phase: 6, title: 'Feedback loop', status: 'next', note: 'The live-calibration gate is wired but nothing has been logged for it yet; outcomes mature over 12 months, then surfacing and challenger promotion can be earned.' },
 ];

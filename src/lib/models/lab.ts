@@ -4,7 +4,7 @@
  * This file is the single honest source of truth for what the Lab can run, what each model looks
  * for, which data sources it touches, and - critically - what actually happens when you press Run.
  * It is pure data + pure functions: no fabrication, no fake counters. Every number a run reports is
- * derived from data the app already has (the tracked-universe signals or the shadow-live Emerging
+ * derived from data the app already has (the tracked-universe signals or the Emerging
  * Winner queue). The run STAGES mirror the real pipeline; the per-stage OUTPUTS are the real outputs
  * that stage produced. What the Lab never does: invent a 428-company universe, a 9,842-record
  * evidence count, or a percentile that no code computes. Classifier probabilities come from the
@@ -18,19 +18,19 @@ import type { EmergingWinnerQueue, EmergingWinnerResult } from '@/lib/emerging-w
 // Availability - four unambiguous states (replaces the old built/designed pair)
 // ---------------------------------------------------------------------------
 
-export type Availability = 'live' | 'shadow-live' | 'reference' | 'planned';
+export type Availability = 'live' | 'not-on' | 'reference' | 'planned';
 
 export const AVAILABILITY_LABEL: Record<Availability, string> = {
   live: 'Live',
-  'shadow-live': 'Beta',
+  'not-on': 'Not switched on',
   reference: 'Reference',
   planned: 'Planned',
 };
 
 export const AVAILABILITY_BLURB: Record<Availability, string> = {
   live: 'Live: real model, real output you can act on.',
-  'shadow-live':
-    'Beta: it runs for real and logs every result to an immutable ledger, but is not trusted to decide yet - it is promoted to Live only once its track record earns it.',
+  'not-on':
+    'Not switched on: the code is written, but it has not scored a real company, so what you see comes from an illustrative set.',
   reference: 'Reference: deterministic or illustrative output - not learned on real winners yet.',
   planned: 'Planned: the architecture exists, the implementation does not.',
 };
@@ -140,11 +140,11 @@ export const LAB_MODELS: LabModel[] = [
     key: 'emerging',
     name: 'Emerging Winner',
     cta: 'Run Emerging Winner',
-    availability: 'shadow-live',
+    availability: 'not-on',
     family: 'ew',
     predicts: 'Structural resemblance to past outsized winners',
     horizon: '24 to 60 months',
-    universeNote: 'Real SEC-listed universe (~10,400 US cos · small-caps · dynamic)',
+    universeNote: 'Illustrative set (the SEC-listed universe scan is not switched on)',
     explainability: '10-domain contribution breakdown',
     version: 'emerging-winner-classifier-real-v1',
     looksFor: [
@@ -158,7 +158,7 @@ export const LAB_MODELS: LabModel[] = [
     ],
     sources: ['market', 'signals', 'themes', 'fundamentals', 'government', 'insider'],
     runCaption:
-      'Replays the beta pipeline over the loaded research queue (the illustrative demo set until a live run populates the ledger). The classifier is real-v1, trained on real historical outcomes over a survivor-biased backtest corpus - shadow-live, research only.',
+      'Replays the pipeline over the illustrative set: the engine is built, not switched on. The classifier is real-v1, trained on real historical outcomes over a survivor-biased backtest corpus - research only.',
     outcomes: [
       {
         key: 'composite',
@@ -178,7 +178,7 @@ export const LAB_MODELS: LabModel[] = [
     key: 'analogue',
     name: 'Historical Analogue',
     cta: 'Run Historical Analogue',
-    availability: 'shadow-live',
+    availability: 'not-on',
     family: 'ew',
     predicts: 'Which past winners and failures a name resembles',
     horizon: 'Structural (era-matched)',
@@ -202,11 +202,11 @@ export const LAB_MODELS: LabModel[] = [
     key: 'risk-gate',
     name: 'Risk Gate Review',
     cta: 'Run Risk Gate Review',
-    availability: 'shadow-live',
+    availability: 'not-on',
     family: 'ew',
     predicts: 'Whether a name survives the five risk gates',
     horizon: 'Point-in-time',
-    universeNote: 'Real SEC-listed universe (~10,400 US cos · small-caps · dynamic)',
+    universeNote: 'Illustrative set (the SEC-listed universe scan is not switched on)',
     explainability: 'Five deterministic gates (pass / review / block)',
     version: 'reference-v1',
     looksFor: [
@@ -217,7 +217,7 @@ export const LAB_MODELS: LabModel[] = [
       'Downside',
     ],
     sources: ['market', 'fundamentals', 'signals'],
-    runCaption: 'Real gate logic doing real work: missing data reads INSUFFICIENT, never a silent pass.',
+    runCaption: 'The five gates run over the illustrative set: missing data reads INSUFFICIENT, never a silent pass.',
     outcomes: [
       { key: 'survivability', label: 'Survivability first', sub: 'Cleanest gate profile ranked highest', runnable: true },
       { key: 'overall-verdict', label: 'Overall risk verdict', sub: 'Pass / review / block per name', runnable: true },

@@ -85,8 +85,8 @@ def test_should_not_send_alert_during_quiet_hours() -> None:
     """Alert should not send when current time is within quiet hours."""
     user_prefs = {
         "alerts_enabled": True,
-        "quiet_hours_start": 22,  # 10 PM
-        "quiet_hours_end": 8,     # 8 AM
+        "quiet_start": "22:00:00",
+        "quiet_end": "08:00:00",
         "timezone": "UTC",  # pin the zone so the wall-clock window is deterministic
     }
     ticker_prefs = {}
@@ -101,8 +101,8 @@ def test_quiet_hours_are_evaluated_in_the_users_timezone() -> None:
     """Quiet hours are wall-clock in the user's zone (default Australia/Sydney), not server UTC."""
     user_prefs = {
         "alerts_enabled": True,
-        "quiet_hours_start": 22,
-        "quiet_hours_end": 8,
+        "quiet_start": "22:00:00",
+        "quiet_end": "08:00:00",
         "timezone": "Australia/Sydney",
     }
     # 13:00 UTC = 23:00 AEST (June, UTC+10) -> inside the 22-08 Sydney window.

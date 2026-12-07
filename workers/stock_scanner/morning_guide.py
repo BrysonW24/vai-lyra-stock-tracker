@@ -78,6 +78,7 @@ from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.market_context import YAHOO_HEADERS, YAHOO_URL, _session_change
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 from workers.stock_scanner.message_ledger import count_send
+from workers.stock_scanner.message_log import log_send
 from workers.stock_scanner.telegram import send_telegram_message
 
 LOGGER = get_logger("stock_scanner.morning_guide")
@@ -337,7 +338,7 @@ def priorities(inputs: GuideInputs) -> list[str]:
         # A watchlist target is Lyra's "Buy under" level (watchlist_engine: price at or under it), so it
         # is reached from above, whatever price the name was added at.
         if price <= item.target:
-            ranked.append((1, 0.0, f"{item.symbol} closed at {money(price)}, at or under the {money(item.target)} buy level on your watchlist."))
+            ranked.append((1, 0.0, f"{item.symbol} closed at {money(price)}, at or under the {money(item.target)} buy level you set."))
 
     ranked.sort(key=lambda entry: (entry[0], -entry[1]))
     seen: set[str] = set()
@@ -713,6 +714,7 @@ def run(now: datetime | None = None, *, quote_fn: Callable[[str, datetime], Quot
     )
     delivered = delivery.sent_status == "sent"
     count_send("morning_guide", "telegram", delivery.sent_status)
+    log_send(client, settings.default_user_id, "morning_guide", "telegram", delivery.sent_status)
     _record(
         client,
         run_id,

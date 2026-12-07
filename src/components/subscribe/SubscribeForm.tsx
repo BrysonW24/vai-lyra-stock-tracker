@@ -1,5 +1,6 @@
 'use client';
 
+import { BRIEFING_NOT_YET, BRIEFING_WHEN } from '@/lib/briefing-schedule';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, Mail, Send } from 'lucide-react';
 import { MAX_HOLDINGS, SUBSCRIBE_TOPICS, normaliseHoldings, type SubscribeChannel, type SubscribeTopic } from '@/lib/subscribe';
@@ -7,6 +8,8 @@ import { MAX_HOLDINGS, SUBSCRIBE_TOPICS, normaliseHoldings, type SubscribeChanne
 interface SubscribeFormProps {
   telegram: boolean;
   email: boolean;
+  /** Whether the briefing is being sent now; false promises no time. */
+  live?: boolean;
 }
 
 type Stage =
@@ -42,7 +45,7 @@ const ctaClass =
  * Three questions, one button. No account, no password: the API answers with either a Telegram
  * deep link (the bot learns the chat itself when they tap Start) or "check your inbox".
  */
-export function SubscribeForm({ telegram, email }: SubscribeFormProps) {
+export function SubscribeForm({ telegram, email, live = false }: SubscribeFormProps) {
   const [channel, setChannel] = useState<SubscribeChannel>(telegram ? 'telegram' : 'email');
   const [holdingsText, setHoldingsText] = useState('');
   const [topics, setTopics] = useState<SubscribeTopic[]>([]);
@@ -125,7 +128,7 @@ export function SubscribeForm({ telegram, email }: SubscribeFormProps) {
           <Check size={18} className="text-[#1a9b62]" /> You&apos;re in.
         </p>
         <p className="mt-2 text-sm leading-relaxed text-[#5A6B82]">
-          The first briefing arrives in Telegram around 8pm Sydney on the next weekday evening. Reply STOP to the bot any time to end it.
+          {live ? `The first briefing arrives in Telegram ${BRIEFING_WHEN}.` : BRIEFING_NOT_YET} Reply STOP to the bot any time to end it.
         </p>
       </div>
     );
@@ -252,7 +255,7 @@ export function SubscribeForm({ telegram, email }: SubscribeFormProps) {
       </button>
       {!available && <p className="text-xs text-[#8a5a10]">Subscriptions are not switched on in this environment yet.</p>}
       <p id="subscribe-note" className="text-xs leading-relaxed text-[#9AA6B6]">
-        Around 8pm Sydney, Tuesday to Saturday. Every item is checked against the source it links to. Research, not advice - Lyra never recommends. Stop any time: reply STOP in Telegram or use the link in any email.
+        {live ? `Sent ${BRIEFING_WHEN}.` : BRIEFING_NOT_YET} Every item is checked against the source it links to. Research, not advice - Lyra never recommends. Stop any time: reply STOP in Telegram or use the link in any email.
       </p>
     </form>
   );
