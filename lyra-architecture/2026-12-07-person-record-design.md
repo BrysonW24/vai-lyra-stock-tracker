@@ -53,6 +53,11 @@ upserts `circle_members`. It prints counts only, never names or chat ids.
 
 ## Moving the circle (row 102)
 
+Built as `supabase/migrations/070_circle_members.sql`, `src/lib/circle/members-db.ts` and
+`scripts/backfill-circle-members.mjs`. Steps: apply 069 then 070; deploy (saves are now copied); run
+the backfill without `--write`, then with it; set `CIRCLE_STORE=postgres`. Redis still decides who is
+in, so unsetting the variable is the whole rollback. Ticker requests, notes and ratings stay in Redis.
+
 1. Apply the migrations.
 2. Write member changes to both Redis and Postgres.
 3. Run the backfill script and compare the counts.
