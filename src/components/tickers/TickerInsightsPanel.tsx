@@ -53,7 +53,7 @@ export interface TickerIntelProps {
   signal: SignalRow;
   /** Ticker-relevant news from the live tables, or the bundled sample feed. */
   news: IntelligenceItem[];
-  newsSource: 'live' | 'sample';
+  newsSource: 'live' | 'sample' | 'unavailable';
   /** Earnings events from the live tables, or the re-anchored sample seeds. */
   events: CalendarEvent[];
   eventsSource: 'live' | 'sample';
@@ -135,8 +135,8 @@ export function TickerInsightsPanel({ signal, news, newsSource, events, eventsSo
         </p>
         {!showNews ? (
           <p className="mt-1.5 text-[11px] leading-snug text-ink-3">
-            Live news feed not connected. Lyra shows nothing here rather than sample headlines dressed as
-            market intelligence.
+            {newsSource === 'unavailable' ? 'News unavailable just now.' : 'Live news feed not connected.'} Lyra
+            shows nothing here rather than sample headlines dressed as market intelligence.
           </p>
         ) : tickerNews.length > 0 ? (
           <ul className="mt-1.5 space-y-1.5">
