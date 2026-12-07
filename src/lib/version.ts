@@ -23,6 +23,35 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.160.2',
+    date: '2026-12-07',
+    title: 'Synced pages stop promising a nightly job',
+    highlights: [
+      'The fundamentals, IPO, calendar and news screens now say what has synced, instead of promising a nightly sync that may not be switched on.',
+    ],
+  },
+  {
+    version: '0.160.1',
+    date: '2026-12-07',
+    title: 'Bigger reading text and buttons on phones, on every page',
+    highlights: [
+      'Paragraphs read at 14px on a phone.',
+      'Buttons, filter chips and links are at least 28px tall, with the main ones larger.',
+      'The investigation graph is drawn wider on phones, so its labels can be read; swipe it sideways.',
+      'Desktop is unchanged.',
+    ],
+  },
+  {
+    version: '0.160.0',
+    date: '2026-12-07',
+    title: 'Wider world feed',
+    highlights: [
+      'The world feed reads 71 more companies across AI, chips, power, robotics, cybersecurity and quantum, and several theme tags are corrected.',
+      'Everyday words such as \'on\', \'be\' and \'net\' are no longer read as company tickers in chat.',
+      'Search suggestions use current symbols for Block and ABB, and no longer suggest Wish. The sector lists in setup offer current symbols only.',
+    ],
+  },
+  {
     version: '0.159.2',
     date: '2026-12-07',
     title: 'A weekly report on how messages are doing',

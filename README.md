@@ -430,6 +430,9 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.160.2  2026-12-07  Synced pages stop promising a nightly job
+0.160.1  2026-12-07  Bigger reading text and buttons on phones, on every page
+0.160.0  2026-12-07  Wider world feed
 0.159.2  2026-12-07  A weekly report on how messages are doing
 0.159.1  2026-12-07  Every writer sits the same message exam
 0.159.0  2026-12-07  Lyra counts what it sends, and its messaging exam covers every kind of message
@@ -639,7 +642,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(208 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(211 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
