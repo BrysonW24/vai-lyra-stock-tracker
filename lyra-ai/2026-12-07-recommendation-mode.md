@@ -1,7 +1,8 @@
 # Recommendations - a ladder a reader climbs (7 December 2026)
 
-Status: design only. Nothing here is built or switched on. No behaviour changes in the pull request
-that adds this file.
+Status: the level gate and the words of levels 1 and 2 are built (`src/lib/ai/recommend/`,
+`contracts/guardrails/levels.json`); nothing calls or sends them yet, and cues need `LYRA_CUES=on`.
+Level 3 is not built. Sections 1 to 9 are the design as first written.
 
 The founder's ask: Lyra is a personal tool and should give recommendations "the same way a company
 would", but only "after some context has been gathered", with a minimum floor, sometimes as gently
