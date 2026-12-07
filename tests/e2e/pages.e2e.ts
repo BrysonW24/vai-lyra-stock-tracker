@@ -16,9 +16,8 @@ const DYNAMIC: Record<string, string> = {
 const KNOWN_ERRORS: Record<string, RegExp> = {
   '/awards': /React error #418|Hydration|did not match/i,
   '/emerging-winners': /React error #418|Hydration|did not match/i,
-  '/welcome': /<path> attribute d/,
 };
-const KNOWN_SIDEWAYS_SCROLL = new Set(['/watchlist', '/small-caps']);
+const KNOWN_SIDEWAYS_SCROLL = new Set(['/small-caps']);
 
 /** Read the page list from the app itself, so a new page is covered the day it lands. */
 function appRoutes(dir = path.join(process.cwd(), 'src', 'app'), prefix = ''): string[] {

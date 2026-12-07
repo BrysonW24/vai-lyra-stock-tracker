@@ -63,7 +63,7 @@ test('a newcomer can finish onboarding and the book is saved', async ({ page, pr
     expect.objectContaining({ symbol: 'AMD' }),
   ]);
   await expectNoCrash(page);
-  expect(problems.filter((p) => !/<path> attribute d/.test(p))).toEqual([]);
+  expect(problems).toEqual([]);
 });
 
 test.describe('someone already set up', () => {
@@ -150,15 +150,15 @@ test.describe('someone already set up', () => {
     });
   }
 
-  // Open bugs from the 7 Dec 2026 walk. Turn each into a live test when its fix lands.
-  test.fixme('calculators answer for the inputs on screen, not the previous ones', async ({ page }) => {
+  test('calculators answer for the inputs on screen, not the previous ones', async ({ page }) => {
     await page.goto('/calculators');
     await page.getByRole('button', { name: 'Position Size' }).click();
     await page.locator('input[type=range]').nth(1).fill('2');
-    // $50,000 account, 2% risk, $5 stop distance = 200 shares. Today it shows 100.
+    // $50,000 account, 2% risk, $5 stop distance = 200 shares (fixed in v0.146.0).
     await expect(page.getByText('200.0000')).toBeVisible();
   });
 
+  // Open bug from the 7 Dec 2026 walk. Turn it into a live test when its fix lands.
   test.fixme('a Solo watch rule appears in the watchlist triggers table', async ({ page }) => {
     await page.goto('/watchlist');
     await page.getByPlaceholder('Start typing - e.g. AMD').fill('AMD');
