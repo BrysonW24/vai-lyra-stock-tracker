@@ -4,5 +4,5 @@
  */
 export const POLICY = {
   updated: '7 December 2026',
-  fingerprint: '06c971203f9b51c8',
+  fingerprint: '771cd17a6d067390',
 };
