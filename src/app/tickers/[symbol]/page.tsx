@@ -27,11 +27,13 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   // Not a bare 404: a name the user typed but Lyra has not scanned gets an honest destination -
   // "not in the current scan set", plus the names it IS covering - rather than a dead end
   // (the 2026-07-27 audit V3 fix for the autocomplete -> 404 flow).
+  const retired = data.retiredSymbols?.includes(symbol.toUpperCase()) ?? false;
   if (!signal) {
     return (
       <AppShell data={data}>
         <TickerNotScanned
           symbol={symbol}
+          retired={retired}
           scannedCount={data.signals.length}
           examples={data.signals.slice(0, 6).map((s) => ({ symbol: s.symbol, companyName: s.companyName }))}
         />

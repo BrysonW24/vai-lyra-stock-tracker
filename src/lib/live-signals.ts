@@ -35,6 +35,8 @@ interface Ohlcv {
   time: number[];
   /** The regular trading session Yahoo calls current, in epoch seconds, or null when it did not say. */
   period: { start: number; end: number } | null;
+  /** When Yahoo answered, as ISO. A cached answer keeps its original time. */
+  readAt: string;
 }
 
 interface Snap {
@@ -114,7 +116,9 @@ async function fetchOhlcv(symbol: string): Promise<Ohlcv | null> {
       typeof regular?.start === 'number' && typeof regular?.end === 'number' && regular.end > regular.start
         ? { start: regular.start, end: regular.end }
         : null;
-    return close.length >= 35 ? { close, high, low, volume, time, period } : null;
+    const answered = Date.parse(res.headers?.get('date') ?? '');
+    const readAt = new Date(Number.isFinite(answered) ? answered : Date.now()).toISOString();
+    return close.length >= 35 ? { close, high, low, volume, time, period, readAt } : null;
   } catch {
     return null;
   }
@@ -379,10 +383,10 @@ export async function buildLiveSignal(symbol: string): Promise<Partial<SignalRow
     priceVsSma20: snap.priceVsSma20 ?? Number.NaN,
     priceVsSma50: snap.priceVsSma50 ?? Number.NaN,
     priceVsSma200: snap.priceVsSma200 ?? Number.NaN,
-    // The instant these values were actually computed - without it the demo base's
-    // authored '2026-06-02' stamp survived the merge and fresh reads claimed to be
-    // months stale (2026-08-14 audit).
-    lastUpdated: new Date().toISOString(),
+    // When the prices behind these values were read - without it the demo base's authored
+    // '2026-06-02' stamp survived the merge and fresh reads claimed to be months stale
+    // (2026-08-14 audit). Not "now": the price answer is cached for ten minutes.
+    lastUpdated: ohlcv.readAt,
     explanation: explanationFor(snap, action),
     summary: summaryFor(snap),
   };

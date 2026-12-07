@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.149.9',
+    date: '2026-12-07',
+    title: 'Retired companies show no price, and Solo says when prices were read',
+    highlights: [
+      'A company Lyra no longer covers is out of every list, and its page says so instead of showing a price.',
+      'Without an account, Lyra now says when prices were read and that they are daily, rather than describing an hourly scan.',
+      'Fixed: a namesake company\'s government contracts no longer show against Powell Industries.',
+      'Fixed: the rule of 72 calculator says money never doubles at a zero or negative rate, instead of showing an impossible time.',
+    ],
+  },
+  {
     version: '0.149.8',
     date: '2026-12-07',
     title: 'The track record measures every setup, not just the oldest thousand',
