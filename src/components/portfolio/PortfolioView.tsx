@@ -9,6 +9,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { AddHoldingForm } from '@/components/portfolio/AddHoldingForm';
 import { ImportHoldings } from '@/components/portfolio/ImportHoldings';
 import { HoldingPlans } from '@/components/portfolio/HoldingPlans';
+import { PortfolioFrame } from '@/components/portfolio/PortfolioFrame';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
 import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, toneClass, scanTimeframe } from '@/lib/format';
@@ -160,6 +161,8 @@ export function PortfolioView({ data }: { data: DashboardData }) {
           ))}
         </section>
       </div>
+
+      {holdings.length > 0 && <PortfolioFrame holdings={holdings} />}
 
       <section className="grid gap-3 xl:grid-cols-[1fr_340px]">
         <div className="terminal-panel overflow-hidden rounded-panel">
