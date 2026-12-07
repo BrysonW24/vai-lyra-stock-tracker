@@ -239,13 +239,20 @@ export function briefingDayLabel(date: string): string {
   return `${WEEKDAYS[parsed.getUTCDay()]} ${day} ${MONTHS[month - 1]}`;
 }
 
-/**
- * How old a briefing is, in the words shown beside its date - nothing for today's. Counted in whole
- * Sydney days, because that is what a briefing's date is.
- */
-export function briefingAgeLabel(date: string, nowMs: number): string | null {
+/** Whole Sydney days between a briefing's date and now; NaN for a date that cannot be read. */
+function briefingDays(date: string, nowMs: number): number {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit' }).format(nowMs);
-  const days = Math.round((Date.parse(today) - Date.parse(date)) / 86_400_000);
+  return Math.round((Date.parse(today) - Date.parse(date)) / 86_400_000);
+}
+
+/** How old a briefing is, in the words shown beside its date - nothing for today's. */
+export function briefingAgeLabel(date: string, nowMs: number): string | null {
+  const days = briefingDays(date, nowMs);
   if (!Number.isFinite(days) || days < 1) return null;
   return days === 1 ? 'from yesterday' : `${days} days old`;
+}
+
+/** It runs Tuesday to Saturday, so a gap longer than a weekend and a day means it is not running. */
+export function briefingHasStopped(date: string, nowMs: number): boolean {
+  return briefingDays(date, nowMs) > 4;
 }

@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
-import { BRIEFING_THEME_STYLE, briefingAgeLabel, briefingDayLabel, briefingSections, type Briefing, type BriefingItem } from '@/lib/briefing';
+import { BRIEFING_THEME_STYLE, briefingAgeLabel, briefingDayLabel, briefingHasStopped, briefingSections, type Briefing, type BriefingItem } from '@/lib/briefing';
 import type { BriefingBook } from '@/lib/updates/book';
 import { personalise } from '@/lib/updates/personalise';
 import { modelHost, modelName } from '@/lib/updates/view';
@@ -170,6 +170,26 @@ export function BriefingBody({ briefing, symbols = [] }: { briefing: Briefing; s
   );
 }
 
+/**
+ * Said when there is no briefing, or the newest is so old that none is coming: what it is, that it is
+ * not running, and what there is to read instead. `instead` is the second half, which depends on the
+ * screen.
+ */
+export function BriefingNotRunning({ lastDate, instead }: { lastDate?: string; instead: ReactNode }) {
+  const [stopped, setStopped] = useState(!lastDate);
+  useEffect(() => setStopped(!lastDate || briefingHasStopped(lastDate, Date.now())), [lastDate]);
+  if (!stopped) return null;
+  return (
+    <div className={`${panelClass} space-y-1 p-4 text-sm text-ink-muted`}>
+      <p>The evening briefing is a short round-up of AI news for investors, each item linked to the page it came from.</p>
+      <p className="font-semibold text-ink">
+        {lastDate ? `It is not running at the moment - the last one is from ${briefingDayLabel(lastDate)}.` : 'It is not running yet - none has been published.'}
+      </p>
+      <p>{instead}</p>
+    </div>
+  );
+}
+
 /** "3 days old" beside a briefing's date, so an old one never reads as this evening's. */
 export function BriefingAge({ date }: { date: string }) {
   // Read after mount: the server and the reader can be on different sides of midnight.
@@ -192,22 +212,24 @@ export function BriefingView({ briefings, source, book }: BriefingViewProps) {
         <h1 className={pageTitleClass}>AI Briefing</h1>
         <p className="text-xs text-ink-muted">
           What moved in AI for investors - model releases, AI-related deals and listings, infrastructure, emerging companies -
-          gathered from the web each evening and checked against the original sources. Research, not advice.
-        </p>
-        <p className="text-xs text-ink-muted">
-          Anyone can get it on Telegram or by email without an account - share{' '}
-          <a href="/subscribe" className="text-blue-info hover:underline">
-            /subscribe
-          </a>
-          .
+          from public news pages, checked against them. Research, not advice.
         </p>
       </header>
 
-      {source === 'none' || !latest ? (
-        <div className={`${panelClass} p-4 text-sm text-ink-muted`}>
-          No briefing yet. The first one goes out at 8pm Sydney, Tuesday to Saturday, and appears here as soon as it is checked.
-        </div>
-      ) : (
+      <BriefingNotRunning
+        lastDate={latest?.date}
+        instead={
+          <>
+            Instead,{' '}
+            <a href="/updates" className="text-blue-info hover:underline">
+              Updates
+            </a>{' '}
+            has the market read and how markets stand.
+          </>
+        }
+      />
+
+      {source === 'none' || !latest ? null : (
         <>
           <div className="space-y-2">
             <h2 className="text-sm font-semibold text-ink">

@@ -42,6 +42,7 @@ export const RELEASES: Release[] = [
       'Every item is checked twice before you see it: each figure must be on the page it came from, with no advice and no price calls. An item that fails is left out, never edited.',
       'It appears on Updates and AI Briefing. Items about names you hold or watch come first, ordered in your browser when you have no account - your holdings are not sent anywhere for this.',
       'It is shown in the app only. Sending it to Telegram and email subscribers comes in a later release.',
+      'An old briefing says how old it is, and when none is coming Lyra says it is not running and what to read instead.',
     ],
   },
   {
