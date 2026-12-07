@@ -8,6 +8,7 @@ import { ArrowUpRight, Plus, Trash2 } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import { AddHoldingForm } from '@/components/portfolio/AddHoldingForm';
 import { HoldingPlans } from '@/components/portfolio/HoldingPlans';
+import { planStatus, type PlanRead } from '@/lib/holding-plans';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
 import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, toneClass, scanTimeframe } from '@/lib/format';
@@ -52,6 +53,9 @@ export function PortfolioView({ data }: { data: DashboardData }) {
   useEffect(() => {
     setTodayIso(new Date().toISOString().slice(0, 10));
   }, []);
+
+  const [planRead, setPlanRead] = useState<PlanRead>({ state: 'loading', plans: new Map() });
+  const statusFor = (h: PortfolioHolding) => planStatus(planRead, h.symbol, h.currentPrice, h.currency, todayIso);
 
   const quotes = useSoloQuotes(data.signals, soloMode);
 
@@ -190,18 +194,19 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                   <thead className="bg-chrome font-mono uppercase text-ink-3">
                     <tr>
                       <th className="px-3 py-2">Ticker</th>
+                      <th className="px-3 py-2">Your plan</th>
+                      <th className="px-3 py-2">Weight</th>
                       <th className="px-3 py-2">Qty</th>
                       <th className="px-3 py-2">Avg Price</th>
                       <th className="px-3 py-2">Current</th>
                       <th className="px-3 py-2">Market Value</th>
-                      <th className="px-3 py-2">Unrealised P/L</th>
-                      <th className="px-3 py-2">Weight</th>
                       <th className="px-3 py-2">Held</th>
                       <th className="px-3 py-2">Signal</th>
                       <th className="px-3 py-2">RSI</th>
                       <th className="px-3 py-2">MACD</th>
                       <th className="px-3 py-2">Risk</th>
                       <th className="px-3 py-2">Action</th>
+                      <th className="px-3 py-2">Unrealised P/L</th>
                       <th className="px-3 py-2 text-right"><span className="sr-only">Remove</span></th>
                     </tr>
                   </thead>
@@ -214,14 +219,12 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                             {holding.symbol} <ArrowUpRight size={11} />
                           </Link>
                         </td>
+                        <td className={`px-3 py-2 ${statusFor(holding).due ? 'text-accent' : 'text-ink-2'}`}>{statusFor(holding).text}</td>
+                        <td className="px-3 py-2">{formatPercent(holding.portfolioWeight)}</td>
                         <td className="px-3 py-2">{formatQuantity(holding.quantity)}</td>
                         <td className="px-3 py-2">{formatCurrency(holding.averagePrice, holding.currency)}</td>
                         <td className="px-3 py-2">{formatCurrency(holding.currentPrice, holding.currency)}</td>
                         <td className="px-3 py-2">{formatCurrency(holding.marketValue, holding.currency)}</td>
-                        <td className={`px-3 py-2 ${toneClass(holding.unrealisedPnl)}`}>
-                          {formatCurrency(holding.unrealisedPnl, holding.currency)} / {formatPercent(holding.unrealisedPnlPercent)}
-                        </td>
-                        <td className="px-3 py-2">{formatPercent(holding.portfolioWeight)}</td>
                         <td className="px-3 py-2">
                           {(() => {
                             const cgt = cgtStatusFor(holding.purchaseDate, todayIso);
@@ -258,6 +261,9 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                         <td className="px-3 py-2">{holding.macdState}</td>
                         <td className="px-3 py-2">{holding.riskState.replaceAll('_', ' ')}</td>
                         <td className="px-3 py-2 text-accent">{holding.scanned === false ? '-' : holding.actionState.replaceAll('_', ' ')}</td>
+                        <td className={`px-3 py-2 ${toneClass(holding.unrealisedPnl)}`}>
+                          {formatCurrency(holding.unrealisedPnl, holding.currency)} / {formatPercent(holding.unrealisedPnlPercent)}
+                        </td>
                         <td className="px-2 py-2 text-right">
                           <button
                             type="button"
@@ -283,25 +289,27 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex min-w-0 items-center gap-2">
                           <TickerLogo symbol={holding.symbol} size={20} />
-                          <div className="min-w-0">
-                            <p className="font-mono text-sm font-semibold">{holding.symbol}</p>
-                            <p className="truncate font-mono text-[10px] text-ink-3">{formatCurrency(holding.marketValue, holding.currency)} | {formatPercent(holding.portfolioWeight)}{holding.scanned === false ? ' | not scanned, price only' : ''}</p>
-                          </div>
+                          <p className="font-mono text-sm font-semibold">{holding.symbol}</p>
                         </div>
-                        <div className="shrink-0 text-right font-mono">
-                          <p className={`text-sm ${toneClass(holding.unrealisedPnl)}`}>{formatPercent(holding.unrealisedPnlPercent)}</p>
-                          <p className="text-[10px] text-accent">{holding.scanned === false ? 'price only' : holding.actionState.replaceAll('_', ' ')}</p>
-                          {(() => {
-                            const cgt = cgtStatusFor(holding.purchaseDate, todayIso);
-                            // Mobile keeps only the states worth a glance - quiet while building.
-                            if (!cgt || cgt.state === 'building') return null;
-                            return (
-                              <p className={`mt-0.5 inline-block rounded border px-1 py-px text-[9px] uppercase tracking-[0.08em] ${cgtBadgeClass(cgt.state)}`}>
-                                {cgt.label}
-                              </p>
-                            );
-                          })()}
-                        </div>
+                        <p className="shrink-0 font-mono text-[11px] text-accent">{holding.scanned === false ? 'price only' : holding.actionState.replaceAll('_', ' ')}</p>
+                      </div>
+                      {/* The reader's own plan first, then weight; gain against cost last. */}
+                      <p className={`mt-1 break-words text-xs leading-5 ${statusFor(holding).due ? 'text-accent' : 'text-ink'}`}>{statusFor(holding).text}</p>
+                      <p className="font-mono text-[11px] text-ink-3">
+                        Weight {formatPercent(holding.portfolioWeight)} | {formatCurrency(holding.marketValue, holding.currency)}{holding.scanned === false ? ' | not scanned, price only' : ''}
+                      </p>
+                      <div className="mt-0.5 flex items-center justify-between gap-3 font-mono text-[11px]">
+                        <p className={toneClass(holding.unrealisedPnl)}>{formatPercent(holding.unrealisedPnlPercent)} on cost</p>
+                        {(() => {
+                          const cgt = cgtStatusFor(holding.purchaseDate, todayIso);
+                          // Mobile keeps only the states worth a glance - quiet while building.
+                          if (!cgt || cgt.state === 'building') return null;
+                          return (
+                            <p className={`rounded border px-1 py-px text-[11px] uppercase tracking-[0.08em] ${cgtBadgeClass(cgt.state)}`}>
+                              {cgt.label}
+                            </p>
+                          );
+                        })()}
                       </div>
                     </Link>
                     <button
@@ -331,7 +339,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
             </div>
           </section>
 
-          {holdings.length > 0 && <HoldingPlans holdings={holdings} solo={soloMode} todayIso={todayIso} />}
+          {holdings.length > 0 && <HoldingPlans holdings={holdings} solo={soloMode} todayIso={todayIso} onRead={setPlanRead} />}
 
           {holdings.length > 0 && (
             <section className="terminal-panel rounded-panel p-3">
