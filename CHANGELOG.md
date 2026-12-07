@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.168.1] - 2026-12-07
+
+No instructions to trade outside your own account.
+
+### Changed
+
+- State chips, the holding slide and manager moves now read as what was measured or filed, never as a step to take.
+- The scanner's Telegram alert says what it does not cover instead of suggesting an action.
+
 ## [0.168.0] - 2026-12-07
 
 Action cards state facts.
@@ -3361,7 +3370,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.1...HEAD
+[0.168.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.0...v0.168.1
 [0.168.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.11...v0.168.0
 [0.167.11]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.10...v0.167.11
 [0.167.10]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.9...v0.167.10

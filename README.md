@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.168.1  2026-12-07  No instructions to trade outside your own account
 0.168.0  2026-12-07  Action cards state facts
 0.167.11  2026-12-07  Your download and account deletion use confirmed details only
 0.167.10  2026-12-07  What Lyra knows now lists everything kept
@@ -754,7 +755,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(318 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(319 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

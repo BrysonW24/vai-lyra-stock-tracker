@@ -26,6 +26,9 @@ interface ThemeDossierProps {
   investors: Investor[];
 }
 
+/** What a manager's filing shows they did - past tense, so it never reads as a step for the reader. */
+const MOVE_WORD: Record<InvestorAction, string> = { new: 'new', increase: 'added', hold: 'held', reduce: 'trimmed', exit: 'exited' };
+
 const MOVE_TONE: Record<InvestorAction, string> = {
   new: 'border-positive/40 bg-positive-tint text-positive',
   increase: 'border-positive/40 bg-positive-tint text-positive',
@@ -364,7 +367,7 @@ export function ThemeDossier({ theme, nodes, companies, events, investors }: The
                           key={`${investor.id}-${move.symbol}`}
                           className={`rounded border px-1.5 py-0.5 font-mono text-[9px] ${MOVE_TONE[move.action]}`}
                         >
-                          {move.symbol} · {move.action}
+                          {move.symbol} · {MOVE_WORD[move.action]}
                           {move.weightPct !== undefined ? ` · ${move.weightPct}%` : ''}
                         </span>
                       ))}
