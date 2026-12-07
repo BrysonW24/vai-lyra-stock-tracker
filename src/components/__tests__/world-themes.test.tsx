@@ -1,10 +1,16 @@
 // @vitest-environment jsdom
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { render, cleanup, screen } from '@testing-library/react';
 import { WorldThemes } from '@/components/updates/WorldThemes';
 import { buildWorldSnapshot, type DailyBars } from '@/lib/world/compute';
 import { BOARD_INSTRUMENTS, WORLD_INSTRUMENTS } from '@/lib/world/instruments';
 
+const site = vi.hoisted(() => ({ database: true }));
+vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => site.database }));
+
+beforeEach(() => {
+  site.database = true;
+});
 afterEach(cleanup);
 
 const NOW = Date.parse('2026-11-18T03:00:00Z');
@@ -18,6 +24,18 @@ describe('world board by theme', () => {
     expect(screen.getByText(/Nothing is stored for the themes yet/)).toBeTruthy();
     expect(screen.getByText(/World Sessions job/)).toBeTruthy();
     expect(container.querySelectorAll('li')).toHaveLength(0);
+  });
+
+  it('promises no closes on Solo, which has no database to record them in', () => {
+    site.database = false;
+    const { container } = render(<WorldThemes snapshot={snapshot(BOARD_INSTRUMENTS)} />);
+    expect(container.textContent).toContain('Theme closes need an account site');
+    expect(container.textContent).not.toMatch(/yet|appear|World Sessions/);
+  });
+
+  it('draws no row text under 12px', () => {
+    const { container } = render(<WorldThemes snapshot={snapshot(WORLD_INSTRUMENTS)} />);
+    expect(container.innerHTML).not.toMatch(/text-\[(?:\d|1[01])(?:\.\d)?px\]/);
   });
 
   it('lists each theme with its names, their day and move', () => {

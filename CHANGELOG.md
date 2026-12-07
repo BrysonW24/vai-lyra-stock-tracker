@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.171.1] - 2026-12-07
+
+By theme says what Solo can show.
+
+### Changed
+
+- On Solo, the By theme section now says theme closes need an account site instead of saying they are on the way.
+- Theme rows are a size larger on desktop.
+
 ## [0.163.9] - 2026-12-07
 
 A decision journal on the Trade Log.
@@ -2705,7 +2714,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.9...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.1...HEAD
+[0.171.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.9...v0.171.1
 [0.163.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.8...v0.163.9
 [0.163.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.7...v0.163.8
 [0.163.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.6...v0.163.7
