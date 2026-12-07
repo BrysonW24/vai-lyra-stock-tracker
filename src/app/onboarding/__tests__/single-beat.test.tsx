@@ -86,7 +86,7 @@ async function answer(beat: string) {
   }
   render(<OnboardingPage />);
   // By text, not role: jsdom's computed-style walk chokes on env() padding.
-  fireEvent.click(await screen.findByText(/^(continue|next:)/i));
+  fireEvent.click(await screen.findByText(/^(continue|next:|save answers$)/i));
 }
 
 const finished = () => waitFor(() => expect(replace).toHaveBeenCalledWith('/'));

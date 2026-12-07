@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { Search } from 'lucide-react';
 import { searchUniverse } from '@/lib/universe';
 import { addLocalWatchItem } from '@/lib/local-watchlist';
@@ -218,7 +219,9 @@ export function AddWatchRuleForm() {
         </label>
       </div>
       <p className="text-[10px] leading-relaxed text-ink-dim">
-        Triggers when the signal score reaches your threshold{formData.targetPrice ? ' and price is at/under your buy level' : ''}. Leave as-is to fire on a strong setup (60+).
+        {isSupabaseConfigured()
+          ? `Triggers when the signal score reaches your threshold${formData.targetPrice ? ' and price is at/under your buy level' : ''}. Leave as-is to fire on a strong setup (60+).`
+          : 'Your threshold is saved with the name. Left as-is it means a strong setup (60+). This build sends no alerts.'}
       </p>
 
       <button
