@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.161.2] - 2026-12-07
+
+Emerging winners loads without a page error.
+
+### Changed
+
+- Fixed: the Emerging Winners page raised an error as it loaded, because the run time was written differently by the server and your browser. It now shows Sydney time.
+
 ## [0.161.1] - 2026-12-07
 
 The track record says how old it is.
@@ -2522,7 +2530,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.1...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.2...HEAD
+[0.161.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.1...v0.161.2
 [0.161.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.0...v0.161.1
 [0.161.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.9...v0.161.0
 [0.160.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.8...v0.160.9
