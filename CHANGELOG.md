@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.169.7] - 2026-12-07
+
+The Solo updates page says Lyra is in pilot.
+
+### Changed
+
+- The Solo market read now opens with Lyra is in pilot, beside its count of names read.
+
 ## [0.169.6] - 2026-12-07
 
 Alerts say what was measured.
@@ -3513,7 +3521,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.6...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.7...HEAD
+[0.169.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.6...v0.169.7
 [0.169.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.2...v0.169.6
 [0.169.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.1...v0.169.2
 [0.169.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.0...v0.169.1

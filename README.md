@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.169.7  2026-12-07  The Solo updates page says Lyra is in pilot
 0.169.6  2026-12-07  Alerts say what was measured
 0.169.2  2026-12-07  Setup sector tiles can be read in the light theme
 0.169.1  2026-12-07  The news wire says when part of it could not be read
@@ -772,7 +773,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(336 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(337 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
