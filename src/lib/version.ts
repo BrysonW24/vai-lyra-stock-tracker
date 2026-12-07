@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.165.14',
+    date: '2026-12-07',
+    title: 'Earnings notices stay when the evening update is off',
+    highlights: [
+      'If you turn off daily summaries or the evening time, or leave a weekday out, you still get a notice before a name of yours reports.',
+      'The same applies to names the evening update does not list, such as holdings on another market.',
+      'The pilot line on these messages no longer gives a count of names covered.',
+    ],
+  },
+  {
     version: '0.165.13',
     date: '2026-12-07',
     title: 'Small labels at 12px',
