@@ -87,7 +87,7 @@ export function LiveWire({
         ))}
       </div>
 
-      {intelligenceIsSample && (
+      {shown.some((item) => item.sample) && (
         <p className="border-b border-line bg-accent-tint px-3 py-1.5 text-xs leading-snug text-accent">
           Rows tagged &quot;sample&quot; are examples, not real news.
         </p>
