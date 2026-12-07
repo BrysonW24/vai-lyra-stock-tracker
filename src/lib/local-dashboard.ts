@@ -109,8 +109,9 @@ export function buildLocalPortfolioHoldings(
     // Old and new shares cannot be told apart: no figure, never a split read as a loss.
     const countable = priced && split?.state !== 'unknown';
     const marketValue = countable ? currentPrice * holding.quantity : Number.NaN;
-    const unrealisedPnl = countable ? marketValue - cost : Number.NaN;
-    const unrealisedPnlPercent = countable && cost > 0 ? (unrealisedPnl / cost) * 100 : countable ? 0 : Number.NaN;
+    // No cost saved: no gain at all, not 0% and not the whole value.
+    const unrealisedPnl = countable && holding.averageBuyPrice > 0 ? marketValue - cost : Number.NaN;
+    const unrealisedPnlPercent = (unrealisedPnl / cost) * 100;
     return {
       holding,
       signal,

@@ -22,6 +22,8 @@ export interface GoalInput {
   investedBasis: number;
   /** Uninvested cash available to deploy. */
   cashAvailable?: number | null;
+  /** Worth of holdings with no cost saved: counted in equity, never in the return. */
+  uncostedValue?: number;
   /** Recurring monthly top-up, if any - drives the pace-to-target estimate. */
   monthlyContribution?: number | null;
   /** Explicit user target amount, if set. Overrides the milestone ladder. */
@@ -43,6 +45,8 @@ export interface GoalProgress {
   remaining: number;
   totalReturnDollars: number;
   totalReturnPct: number;
+  /** False when holdings are there but none has a cost saved: there is no return to show. */
+  returnKnown: boolean;
   /** Months to reach the target from contributions ALONE (no assumed market growth). Null when unknown. */
   monthsToTargetAtContribution: number | null;
   pace: GoalPace;
@@ -103,7 +107,8 @@ export function computeGoalProgress(input: GoalInput): GoalProgress {
   const remaining = Math.max(0, round2(target - equity));
 
   // Return is measured on invested capital only (cash at rest earns nothing here).
-  const investedReturnDollars = round2(equity - (Number(input.cashAvailable) || 0) - investedBasis);
+  const uncosted = Math.max(0, Number(input.uncostedValue) || 0);
+  const investedReturnDollars = round2(equity - (Number(input.cashAvailable) || 0) - uncosted - investedBasis);
   const totalReturnPct = investedBasis > 0 ? round2((investedReturnDollars / investedBasis) * 100) : 0;
 
   const monthsToTargetAtContribution = monthly > 0 ? Math.ceil(remaining / monthly) : null;
@@ -119,7 +124,7 @@ export function computeGoalProgress(input: GoalInput): GoalProgress {
 
   const goalLabel = input.primaryGoal ? input.primaryGoal.replace(/_/g, ' ') : null;
   const headline = `${fmt(equity)} of ${fmt(target)}${targetIsMilestone ? ' (next milestone)' : ' target'} - ${progressPct}% there`;
-  const returnBit = investedBasis > 0 ? `${investedReturnDollars >= 0 ? '+' : '-'}${fmt(Math.abs(investedReturnDollars))} (${totalReturnPct >= 0 ? '+' : ''}${totalReturnPct}%) on invested capital` : 'no positions open yet';
+  const returnBit = investedBasis > 0 ? `${investedReturnDollars >= 0 ? '+' : '-'}${fmt(Math.abs(investedReturnDollars))} (${totalReturnPct >= 0 ? '+' : ''}${totalReturnPct}%) on invested capital` : uncosted > 0 ? 'No cost saved, so no gain to show' : 'no positions open yet';
   const paceBit =
     monthsToTargetAtContribution !== null
       ? `${fmt(remaining)} to go - about ${monthsToTargetAtContribution} month${monthsToTargetAtContribution === 1 ? '' : 's'} on your top-ups alone.`
@@ -135,6 +140,7 @@ export function computeGoalProgress(input: GoalInput): GoalProgress {
     remaining,
     totalReturnDollars: investedReturnDollars,
     totalReturnPct,
+    returnKnown: investedBasis > 0 || uncosted === 0,
     monthsToTargetAtContribution,
     pace,
     headline,

@@ -48,6 +48,7 @@ class CgtNotice:
     anniversary: date
     days_left: int
     gain_pct: float
+    other_lots_uncosted: bool = False
 
 
 def _parse_date(value: str | None) -> date | None:
@@ -74,8 +75,8 @@ def cgt_notices_for(
         latest = latest_close_by_symbol.get(position.symbol)
         if latest is None or latest <= 0 or position.quantity <= 0:
             continue
-        cost_base = (position.quantity * position.average_buy_price) + position.brokerage_fee
-        if cost_base <= 0:
+        cost_base = position.cost_base
+        if cost_base is None or cost_base <= 0:
             continue
         gain_pct = ((position.quantity * latest - cost_base) / cost_base) * 100
         if gain_pct <= 0:
@@ -97,6 +98,7 @@ def cgt_notices_for(
                 anniversary=anniversary,
                 days_left=days_left,
                 gain_pct=gain_pct,
+                other_lots_uncosted=any(p.symbol == position.symbol and p.cost_base is None for p in positions),
             )
         )
     return notices
@@ -117,7 +119,8 @@ def compose_cgt_notice(notice: CgtNotice) -> tuple[str, str]:
     body = "\n".join(
         [
             lead,
-            f"Unrealised gain today: {format_pct(notice.gain_pct)} on cost base including fees.",
+            f"Unrealised gain today: {format_pct(notice.gain_pct)} on cost base including fees."
+            + (f" This is one {notice.symbol} lot; lots with no cost saved are not in it." if notice.other_lots_uncosted else ""),
             "Australian CGT rules apply a 50% discount to capital gains on assets held "
             "over 12 months. The date math is from your records; the gain is measured "
             "from stored prices.",

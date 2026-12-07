@@ -44,14 +44,14 @@ export async function withSplits(
       const currentPrice = recent ? (fresh?.price ?? Number.NaN) : holding.currentPrice;
       const cost = counted.averagePrice * counted.quantity + (holding.brokerageFee ?? 0);
       const marketValue = currentPrice * counted.quantity;
-      const unrealisedPnl = marketValue - cost;
+      const unrealisedPnl = counted.averagePrice > 0 ? marketValue - cost : Number.NaN;
       return {
         ...holding,
         ...counted,
         currentPrice,
         marketValue,
         unrealisedPnl,
-        unrealisedPnlPercent: cost > 0 ? (unrealisedPnl / cost) * 100 : Number.NaN,
+        unrealisedPnlPercent: (unrealisedPnl / cost) * 100,
         splitNote: note,
       };
     }),

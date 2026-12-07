@@ -67,7 +67,7 @@ def split_state(
     for day, ratio in splits:
         if day <= today.isoformat() and (day > bought if bought else day >= year_ago):
             factor *= ratio
-    if abs(math.log(factor)) <= SMALL or position.average_buy_price <= 0:
+    if abs(math.log(factor)) <= SMALL or position.average_buy_price is None or position.average_buy_price <= 0:
         return "none", 1.0
     if bought is None:
         looks_old = bool(current_price and current_price > 0) and _near(position.average_buy_price / current_price, factor, factor)

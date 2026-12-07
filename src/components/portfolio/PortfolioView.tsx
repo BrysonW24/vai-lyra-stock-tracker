@@ -1,6 +1,6 @@
 'use client';
 
-import { bookTotals, totalsByCurrency, unpricedNote, weightText, type CurrencyTotal } from '@/lib/portfolio-totals';
+import { bookTotals, totalsByCurrency, unpricedNote, weightText, type CurrencyTotal, NO_COST, hasCost, noCostNote } from '@/lib/portfolio-totals';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -123,6 +123,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
   const money = (pick: (t: CurrencyTotal) => number) =>
     totals.length === 0 ? formatCurrency(0) : totals.map((t) => formatCurrency(pick(t), t.currency)).join(' + ');
   const notPriced = unpricedNote(holdings);
+  const noCost = noCostNote(holdings);
   const dailyRisk = holdings.filter((h) => ['elevated_risk', 'invalidated', 'overextended'].includes(h.riskState)).length;
   const strongInHoldings = holdings.filter((h) => h.signalStatus === 'strong_setup').length;
 
@@ -130,17 +131,19 @@ export function PortfolioView({ data }: { data: DashboardData }) {
   const sinceBought = totals.map((t) => {
     const pct = bookTotals(holdings, t.currency).pnlPct;
     const sign = t.pnl > 0 ? '+' : '';
+    const known = Number.isFinite(t.pnl);
     return {
       currency: t.currency,
-      tone: toneClass(t.pnl),
-      text: `${sign}${formatCurrency(t.pnl, t.currency)}${Number.isFinite(pct) ? ` (${sign}${formatPercent(pct)})` : ''}`,
+      known,
+      tone: known ? toneClass(t.pnl) : 'text-ink-3',
+      text: known ? `${sign}${formatCurrency(t.pnl, t.currency)}${Number.isFinite(pct) ? ` (${sign}${formatPercent(pct)})` : ''}` : NO_COST,
     };
   });
   const gridStats: Array<[string, string, string]> = [
     ['Holdings', formatNumber(holdings.length, 0), 'text-ink'],
     ['Strong', formatNumber(strongInHoldings, 0), 'text-positive'],
     ['Risky', formatNumber(dailyRisk, 0), dailyRisk > 0 ? 'text-negative' : 'text-ink-3'],
-    ['Cost basis', money((t) => t.cost), 'text-ink-2'],
+    ['Cost basis', totals.length > 0 && totals.every((t) => !Number.isFinite(t.pnl)) ? NO_COST : money((t) => t.cost), 'text-ink-2'],
     ['Last trade', lastTrade, 'text-ink-2'],
     // Labelled by what it IS: the scan timeframe constant. The old 'Last scan' label
     // read as permanent freshness even with a dead scanner (2026-08-14 audit).
@@ -155,12 +158,13 @@ export function PortfolioView({ data }: { data: DashboardData }) {
           <p className="numeric mt-0.5 break-words font-mono text-2xl font-semibold text-ink">{money((t) => t.value)}</p>
           {sinceBought.map((line) => (
             <p key={line.currency} className="mt-0.5 text-[13px] text-ink-3">
-              <span className={`numeric font-mono font-semibold ${line.tone}`}>{line.text}</span> since you bought
+              <span className={`numeric font-mono font-semibold ${line.tone}`}>{line.text}</span>{line.known ? ' since you bought' : ''}
               {sinceBought.length > 1 ? ` (${line.currency})` : ''}
             </p>
           ))}
         </section>
         {notPriced && <p className="px-1 font-mono text-[11px] text-accent">{notPriced} - left out of value, cost and P/L.</p>}
+        {noCost && <p className="px-1 font-mono text-[11px] text-accent">{noCost}</p>}
         <section className="grid grid-cols-3 gap-1.5">
           {gridStats.map(([label, value, tone]) => (
             // Cost basis can hold one amount per currency: a full row on a phone, and it wraps, never cuts.
@@ -233,7 +237,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                         <td className={`min-w-[12rem] px-3 py-2 ${statusFor(holding).due ? 'text-accent' : 'text-ink-2'}`}>{statusFor(holding).text}</td>
                         <td className="px-3 py-2">{weightText(holding)}</td>
                         <td className="px-3 py-2">{formatQuantity(holding.quantity)}</td>
-                        <td className="px-3 py-2">{formatCurrency(holding.averagePrice, holding.currency)}</td>
+                        <td className="px-3 py-2">{hasCost(holding) ? formatCurrency(holding.averagePrice, holding.currency) : '-'}</td>
                         <td className="px-3 py-2">{formatCurrency(holding.currentPrice, holding.currency)}</td>
                         <td className="px-3 py-2">{formatCurrency(holding.marketValue, holding.currency)}</td>
                         <td className="px-3 py-2">
@@ -273,7 +277,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                         <td className="px-3 py-2">{holding.riskState.replaceAll('_', ' ')}</td>
                         <td className="px-3 py-2 text-accent">{holding.scanned === false ? '-' : holding.suggestedAction}</td>
                         <td className={`px-3 py-2 ${toneClass(holding.unrealisedPnl)}`}>
-                          {formatCurrency(holding.unrealisedPnl, holding.currency)} / {formatPercent(holding.unrealisedPnlPercent)}
+                          {hasCost(holding) ? `${formatCurrency(holding.unrealisedPnl, holding.currency)} / ${formatPercent(holding.unrealisedPnlPercent)}` : NO_COST}
                         </td>
                         <td className="px-2 py-2 text-right">
                           <button
@@ -310,7 +314,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                         Weight {weightText(holding)} | {formatCurrency(holding.marketValue, holding.currency)}{holding.retired ? ' | no longer covered, not priced' : holding.scanned === false ? ' | not scanned, price only' : ''}
                       </p>
                       <div className="mt-0.5 flex items-center justify-between gap-3 font-mono text-[11px]">
-                        <p className={toneClass(holding.unrealisedPnl)}>{formatPercent(holding.unrealisedPnlPercent)} on cost</p>
+                        <p className={toneClass(holding.unrealisedPnl)}>{hasCost(holding) ? `${formatPercent(holding.unrealisedPnlPercent)} on cost` : NO_COST}</p>
                         {(() => {
                           const cgt = cgtStatusFor(holding.purchaseDate, todayIso);
                           // Mobile keeps only the states worth a glance - quiet while building.

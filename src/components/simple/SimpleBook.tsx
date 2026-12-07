@@ -7,7 +7,7 @@ import { formatCurrency, formatSignedPercent, toneClass } from '@/lib/format';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
-import { bookTotals } from '@/lib/portfolio-totals';
+import { bookTotals, NO_COST, hasCost } from '@/lib/portfolio-totals';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { TickerLogo } from '@/components/TickerLogo';
 import { SimpleEmpty } from '@/components/simple/SimpleSection';
@@ -64,7 +64,7 @@ export function SimpleBook({ data }: { data: DashboardData }) {
           {formatCurrency(book.value, book.currency)}
         </span>
         <span className={`font-mono text-[13px] tabular-nums ${toneClass(book.pnl)}`}>
-          {formatCurrency(book.pnl, book.currency)} {Number.isFinite(book.pnlPct) ? `(${formatSignedPercent(book.pnlPct)})` : ''}
+          {Number.isFinite(book.pnl) ? formatCurrency(book.pnl, book.currency) : NO_COST} {Number.isFinite(book.pnlPct) ? `(${formatSignedPercent(book.pnlPct)})` : ''}
         </span>
         <span className="text-[12px] text-ink-3">
           {holdings.length} {holdings.length === 1 ? 'holding' : 'holdings'}
@@ -72,6 +72,7 @@ export function SimpleBook({ data }: { data: DashboardData }) {
       </div>
 
       {book.note && <p className="text-[12px] text-accent">{book.note}</p>}
+      {book.gainNote && <p className="text-[12px] text-accent">{book.gainNote}</p>}
 
       <ul className="divide-y divide-line/70">
         {shown.map((h) => (
@@ -93,7 +94,7 @@ export function SimpleBook({ data }: { data: DashboardData }) {
                   {formatCurrency(h.marketValue, h.currency)}
                 </span>
                 <span className={`block font-mono text-[11px] tabular-nums ${toneClass(h.unrealisedPnl)}`}>
-                  {formatSignedPercent(h.unrealisedPnlPercent)}
+                  {hasCost(h) ? formatSignedPercent(h.unrealisedPnlPercent) : NO_COST}
                 </span>
               </span>
             </Link>

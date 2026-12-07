@@ -68,6 +68,19 @@ describe('HoldingsEditor', () => {
     expect(calls).toEqual([]);
   });
 
+  it('opens a holding with no cost empty and saves it back without one', async () => {
+    reply({ ok: true });
+    render(<HoldingsEditor data={account([{ id: 'a1', symbol: 'NVDA', quantity: 10, averagePrice: null }])} />);
+    press('Change NVDA');
+    press('Next');
+    expect((screen.getByLabelText(/average price/i) as HTMLInputElement).value).toBe('');
+    press('Next');
+    expect(screen.getByText('10 NVDA, no cost saved')).toBeTruthy();
+    press('Save');
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]!.body).toMatchObject({ ifHeld: 'replace', holdings: [{ symbol: 'NVDA', averageBuyPrice: null }] });
+  });
+
   it('removes only after a second tap', async () => {
     saveLocalHoldings([{ symbol: 'NVDA', quantity: 10, averageBuyPrice: 100 }]);
     render(<HoldingsEditor data={solo} />);

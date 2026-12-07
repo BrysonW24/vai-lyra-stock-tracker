@@ -101,7 +101,7 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
   };
 
   const startEdit = (row: Row) => {
-    setForm({ symbol: row.symbol, quantity: String(row.quantity), price: String(row.price), fee: row.fee ? String(row.fee) : '', date: row.date.slice(0, 10) });
+    setForm({ symbol: row.symbol, quantity: String(row.quantity), price: row.price > 0 ? String(row.price) : '', fee: row.fee ? String(row.fee) : '', date: row.date.slice(0, 10) });
     open({ name: 'form', step: 'quantity', editing: row });
   };
 
@@ -116,6 +116,9 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
     router.refresh();
   };
 
+  // A holding with no cost saved may be saved again without one.
+  const stillNoCost = (editing: Row | null) => !!editing && !(editing.price > 0) && !form.price.trim();
+
   const save = async (editing: Row | null) => {
     setError('');
     const fee = form.fee.trim() ? toNumber(form.fee) : 0;
@@ -129,11 +132,13 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
     }
     setBusy(true);
     try {
-      const holding = { symbol, quantity, averageBuyPrice: price, brokerageFee: fee, purchaseDate: form.date || undefined };
+      const noCost = stillNoCost(editing);
+      // The device keeps "none saved" as 0; the account keeps it as null.
+      const holding = { symbol, quantity, averageBuyPrice: noCost ? 0 : price, brokerageFee: fee, purchaseDate: form.date || undefined };
       // An account row is changed through the import route, which replaces one name without
       // touching the others and puts things back if the write fails.
       const result = editing?.id
-        ? await send('/api/portfolio/import', 'POST', { holdings: [holding], ifHeld: 'replace' })
+        ? await send('/api/portfolio/import', 'POST', { holdings: [noCost ? { ...holding, averageBuyPrice: null } : holding], ifHeld: 'replace' })
         : editing
           ? { ok: false, demo: true }
           : await send('/api/portfolio', 'POST', holding);
@@ -190,7 +195,7 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
       <section className="terminal-panel mx-auto grid w-full max-w-md gap-3 rounded-panel p-4">
         <h1 className="text-xl font-semibold text-ink">Remove {row.symbol}?</h1>
         <p className="text-sm text-ink-2">
-          {shares(row.quantity)} shares bought at {money(row.price, row.symbol)}. This takes it out of your holdings.
+          {shares(row.quantity)} shares{row.price > 0 ? ` bought at ${money(row.price, row.symbol)}` : ', no cost saved'}. This takes it out of your holdings.
         </p>
         {alert}
         <button type="button" className={`${primary} border-negative/50 bg-negative/10 text-negative`} disabled={busy} onClick={() => remove(row)}>
@@ -212,7 +217,7 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
       else if (step === 'quantity' && !editing) go('symbol');
       else open({ name: 'list' });
     };
-    const ready = step === 'symbol' ? /^[A-Z0-9][A-Z0-9.-]{0,11}$/.test(symbol) : step === 'quantity' ? quantity > 0 : step === 'price' ? price > 0 : !busy;
+    const ready = step === 'symbol' ? /^[A-Z0-9][A-Z0-9.-]{0,11}$/.test(symbol) : step === 'quantity' ? quantity > 0 : step === 'price' ? price > 0 || stillNoCost(editing) : !busy;
     const next = () => {
       if (!ready) return;
       if (step === 'symbol') go('quantity');
@@ -277,13 +282,14 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
                 Average price paid per share ({currencyForSymbol(symbol)})
               </span>
               <input key="price" autoFocus inputMode="decimal" className={field} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
+              {editing && !(editing.price > 0) && <span className="text-sm text-ink-3">No cost saved. Leave this empty to keep it that way.</span>}
             </label>
           )}
           {step === 'check' && (
             <>
               <h1 className="text-xl font-semibold text-ink">Check and save</h1>
               <p className="text-base text-ink-title">
-                {shares(quantity)} {symbol} at {money(price, symbol)} each
+                {shares(quantity)} {symbol}{stillNoCost(editing) ? ', no cost saved' : ` at ${money(price, symbol)} each`}
               </p>
               <details>
                 <summary className="min-h-[44px] cursor-pointer py-3 text-sm text-blue-info">Fees or purchase date (optional)</summary>
@@ -298,7 +304,7 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
                   </label>
                 </div>
               </details>
-              {editing?.id && editing.notes && (price !== editing.price || form.date !== editing.date.slice(0, 10)) && (
+              {editing?.id && editing.notes && ((!stillNoCost(editing) && price !== editing.price) || form.date !== editing.date.slice(0, 10)) && (
                 <p className="text-sm text-ink-3">The note on this holding is not carried over when the price or purchase date changes.</p>
               )}
             </>
@@ -333,7 +339,7 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
                   <TickerLogo symbol={row.symbol} companyName={row.symbol} size={28} />
                   <span className="font-mono text-lg font-semibold text-ink">{row.symbol}</span>
                   <span className="ml-auto text-right text-sm text-ink-2">
-                    {shares(row.quantity)} at {money(row.price, row.symbol)}
+                    {shares(row.quantity)} {row.price > 0 ? `at ${money(row.price, row.symbol)}` : 'shares, no cost saved'}
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
