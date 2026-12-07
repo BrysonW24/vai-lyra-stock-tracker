@@ -23,6 +23,76 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.162.8',
+    date: '2026-12-07',
+    title: 'Chat shows your money in your currency',
+    highlights: [
+      'Ask Lyra now reads your cash, trade sizes, monthly top-up and goal in your own currency, not in US dollars.',
+    ],
+  },
+  {
+    version: '0.162.7',
+    date: '2026-12-07',
+    title: 'Finish signing up inside Telegram',
+    highlights: [
+      'After topics and company sizes, the bot asks which names you hold and which reads you want. Names are read by code only.',
+      'It shows what it understood, with Looks right or Change, then sends the latest read with its date so you see what arrives.',
+      'A question asked half way is still answered, and STOP works at any step.',
+    ],
+  },
+  {
+    version: '0.162.6',
+    date: '2026-12-07',
+    title: 'Where you stand against your goal, in the weekly and monthly review',
+    highlights: [
+      'If you set a money goal, your weekly report and monthly review can say where your holdings and cash stand against it.',
+      'If any holding cannot be priced, no total is given rather than a partial one.',
+      'It stays switched off until Lyra turns it on.',
+    ],
+  },
+  {
+    version: '0.162.5',
+    date: '2026-12-07',
+    title: 'Solo has its own market read',
+    highlights: [
+      'The Updates page in Solo now shows the last US session: how many names rose and fell, the biggest moves and which setups changed.',
+      'Solo works these out itself from public daily prices. There is no written commentary there, and the page says so.',
+    ],
+  },
+  {
+    version: '0.162.4',
+    date: '2026-12-07',
+    title: 'The world board groups names by theme',
+    highlights: [
+      'Updates now has a By theme section: robotics, quantum, AI, cybersecurity, chips and the AI supply chain, each name with its last recorded close and the day it belongs to.',
+    ],
+  },
+  {
+    version: '0.162.2',
+    date: '2026-12-07',
+    title: 'Groundwork: your account summary for messages',
+    highlights: [
+      'Lyra can now write a line about your own book for a message: whether a name is yours, whether it is past your stop or target, and how far your goal is. No money amounts, and no AI. Messages do not carry it yet.',
+    ],
+  },
+  {
+    version: '0.162.1',
+    date: '2026-12-07',
+    title: 'A weekend move says which days it covers',
+    highlights: [
+      'When Bitcoin has no price for the day before, its change now says which close it is measured from instead of "on the day".',
+      'The macro card names the day its undated rows are from, and every "worth knowing" line on the Updates page carries its date.',
+    ],
+  },
+  {
+    version: '0.162.0',
+    date: '2026-12-07',
+    title: 'One loop report a Friday',
+    highlights: [
+      'The once-a-day guard on the weekly loop report now uses the Sydney date, so it cannot go twice on one Friday.',
+    ],
+  },
+  {
     version: '0.161.4',
     date: '2026-12-07',
     title: 'The weekly message report is off until switched on',
