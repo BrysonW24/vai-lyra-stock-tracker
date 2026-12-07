@@ -228,7 +228,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                             {holding.symbol} <ArrowUpRight size={11} />
                           </Link>
                         </td>
-                        <td className={`px-3 py-2 ${statusFor(holding).due ? 'text-accent' : 'text-ink-2'}`}>{statusFor(holding).text}</td>
+                        <td className={`min-w-[12rem] px-3 py-2 ${statusFor(holding).due ? 'text-accent' : 'text-ink-2'}`}>{statusFor(holding).text}</td>
                         <td className="px-3 py-2">{formatPercent(holding.portfolioWeight)}</td>
                         <td className="px-3 py-2">{formatQuantity(holding.quantity)}</td>
                         <td className="px-3 py-2">{formatCurrency(holding.averagePrice, holding.currency)}</td>
