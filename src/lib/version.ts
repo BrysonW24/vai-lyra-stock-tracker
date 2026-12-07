@@ -27,7 +27,7 @@ export const RELEASES: Release[] = [
     date: '2026-12-07',
     title: 'Dividends for your holdings, and splits no longer read as losses',
     highlights: [
-      'The portfolio page lists each holding\'s dividends with their ex-date and amount, and recent share splits, from Yahoo\'s price history.',
+      'The portfolio page lists each holding\'s dividends with their ex-date and amount, and recent share splits, from Yahoo\'s price history. Upcoming dividend dates are not available from this source, and the page says so.',
       'A holding recorded before a share split is counted in new shares, so the split no longer shows as a large loss or sends a loss alert.',
       'When Lyra cannot tell which shares a record means, it shows no value or gain and says why.',
     ],

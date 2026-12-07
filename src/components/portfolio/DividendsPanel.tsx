@@ -81,8 +81,12 @@ export function DividendsPanel({ data }: { data: Pick<DashboardData, 'mode' | 'p
       ) : (
         <>
           <p className="text-[11px] leading-relaxed text-ink-3">
-            Yahoo Finance price history{readAt ? `, read ${relativeTime(readAt)}` : ''}. Amounts are per share, in today&apos;s shares. A dividend that has been
-            announced may not be listed until its ex-date.
+            Yahoo Finance price history{readAt ? `, read ${relativeTime(readAt)}` : ''}. Amounts are per share, in today&apos;s shares.
+          </p>
+          <p className="text-[11px] leading-relaxed text-ink-muted">
+            {Object.values(loaded).some((entry) => entry?.dividends.some((d) => d.exDate > today))
+              ? 'This source does not list every upcoming dividend date. Those it has are marked Upcoming.'
+              : 'Upcoming dividend dates are not available from this source. A dividend appears here from its ex-date.'}
           </p>
           {notes.map((note) => (
             <p key={note} className="rounded-cell border border-accent-border bg-accent-tint px-2 py-1.5 text-xs leading-relaxed text-accent">
