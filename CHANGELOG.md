@@ -14,6 +14,95 @@ The feedback question no longer covers the phone menu.
 
 - On a phone the "Has Lyra helped you trade?" card now sits above the bottom buttons.
 
+## [0.163.9] - 2026-12-07
+
+A decision journal on the Trade Log.
+
+### Changed
+
+- Write why you bought, beside any logged buy. It is shown back with the engine's reading from when you wrote it and the price change 30 and 90 days later.
+- A reading is only recorded when you write within a day of the trade. Until the account table is switched on, reasons are saved on this device.
+
+## [0.163.8] - 2026-12-07
+
+Deleting your account now reaches every store.
+
+### Changed
+
+- Deleting your account also removes what the database would have kept, such as emailed briefing sign-ups and your linked Telegram circle records, before the account itself.
+- The account export now holds every record kept about you, with secrets blanked, and says what only your own browser holds.
+
+## [0.163.7] - 2026-12-07
+
+Harder examples for anything that writes your messages.
+
+### Changed
+
+- Seven harder example messages: two levels crossed at once, a sharp fall, being asked what to buy, a sum nobody computed, two dates, a near-twin company name and no news on a holding.
+
+## [0.163.6] - 2026-12-07
+
+Telegram /when says your own quiet hours.
+
+### Changed
+
+- It was answering 22:00 to 07:00 whatever you had set. It now reads your own quiet hours.
+
+## [0.163.5] - 2026-12-07
+
+Lyra asks before it assumes.
+
+### Changed
+
+- A rule for what Lyra must know before each kind of note. Below it, Lyra puts one question and never guesses.
+- An answer counts only if you tapped it yourself, and only for six months. A pre-filled setting does not count.
+
+## [0.163.4] - 2026-12-07
+
+Ready to score a local model.
+
+### Changed
+
+- The eval runner can be pointed at a model on the same machine, off unless set, and only on that machine.
+- The messaging exam is the first job to score. No model has been run.
+
+## [0.163.3] - 2026-12-07
+
+Fundamentals are real company filings.
+
+### Changed
+
+- The fundamentals screen shows the latest annual figures each company filed with the US Securities and Exchange Commission, in place of the example numbers.
+- Every row names its fiscal year and the day the report was filed. A company with no US-dollar figures there says data unavailable.
+- Market value and price ratios are gone from this screen: filings carry no share price.
+
+## [0.163.2] - 2026-12-07
+
+The first two steps of recommendations.
+
+### Changed
+
+- Code now decides which step a reader is on: facts, context, or a 'take a look' cue on a name they hold or watch.
+- Both steps are plain templates with sources - no opinion, forecast or action.
+- Nothing sends them yet, cues are off, and direct calls are not built.
+
+## [0.163.1] - 2026-12-07
+
+A day change figure for the portfolio.
+
+### Changed
+
+- Groundwork for the portfolio headline: the day's move per currency, naming any holding without a prior close.
+
+## [0.163.0] - 2026-12-07
+
+Groundwork for market-move warnings (switched off).
+
+### Changed
+
+- Lyra can now record a large overseas market fall or rise, and chip shares moving together across Asia, Europe and the US, from the prices it already stores.
+- It is switched off for now and sends nothing.
+
 ## [0.162.8] - 2026-12-07
 
 Chat shows your money in your currency.
@@ -2625,7 +2714,17 @@ technology stocks. Runs on built-in demo data with zero setup.
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.11...HEAD
-[0.172.11]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.8...v0.172.11
+[0.172.11]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.9...v0.172.11
+[0.163.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.8...v0.163.9
+[0.163.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.7...v0.163.8
+[0.163.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.6...v0.163.7
+[0.163.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.5...v0.163.6
+[0.163.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.4...v0.163.5
+[0.163.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.3...v0.163.4
+[0.163.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.2...v0.163.3
+[0.163.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.1...v0.163.2
+[0.163.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.0...v0.163.1
+[0.163.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.8...v0.163.0
 [0.162.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.7...v0.162.8
 [0.162.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.6...v0.162.7
 [0.162.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.5...v0.162.6
