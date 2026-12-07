@@ -17,6 +17,8 @@
  * Holdings are priced once for everyone (the union of every member's tickers) - each member's
  * "Your names" line is then cut from that one set of prices.
  */
+import { checkInDue } from '@/lib/preferences/check-in';
+import { CHECK_IN_TEXT, checkInKeyboard } from './ui';
 import type { DeliveryRecord } from '@/lib/notifications/types';
 import type { SendTelegramOptions } from '@/lib/notifications/telegram';
 import type { InstrumentMove, WorldSnapshot } from '@/lib/world/compute';
@@ -156,6 +158,11 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
       io.send(member.chatId, html, `circle:${rehearsal ? 'rehearsal' : 'read'}:${readId}:${member.chatId}${keySuffix}`, { parseMode: 'HTML', replyMarkup: rateKeyboard(readId, io.updatesUrl) }),
     );
     if (result && refused(result) && !rehearsal) await io.store.saveMember({ ...member, paused: true, pausedBy: 'blocked' });
+    // After the first week, the check-in follows one read. Once, whether or not they answer.
+    if (result && delivered(result) && !rehearsal && checkInDue({ asked: Boolean(member.checkIn), since: member.joinedAt }, nowMs)) {
+      await io.store.saveMember({ ...member, checkIn: { at: new Date(nowMs).toISOString(), ticks: [] } });
+      await io.send(member.chatId, CHECK_IN_TEXT, `circle:checkin:${member.chatId}`, { replyMarkup: checkInKeyboard([]) });
+    }
   }
   if (toGroup && io.groupChatId) {
     const group = io.groupChatId;

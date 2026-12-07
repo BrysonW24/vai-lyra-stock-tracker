@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SendTelegramOptions } from '@/lib/notifications/telegram';
 import type { DeliveryRecord } from '@/lib/notifications/types';
 import { buildWorldSnapshot } from '@/lib/world/compute';
+import { checkInDue } from '@/lib/preferences/check-in';
 import { namesFromText } from '../commands';
 import type { ConverseDeps } from '../converse';
 import { handleCircleMessage, handleCircleTap, type CircleIo } from '../handle';
@@ -176,3 +177,25 @@ describe('noticing, through the chat', () => {
   });
 });
 
+
+describe('the check-in, through the chat', () => {
+  it('opens with /checkin, keeps ticks, and says direct calls are not offered', async () => {
+    const h = harness();
+    await h.say('/start cinvite-code-123456');
+    await h.say('/checkin');
+    expect(h.last()).toContain('never what to buy or sell');
+    await h.tap('cl:k:look');
+    await h.tap('cl:k:calls');
+    expect(h.taps[h.taps.length - 1]).toContain('not offered yet');
+    expect((await h.me()).checkIn?.ticks).toEqual(['look', 'calls']);
+    await h.tap('cl:kd');
+    expect(h.last()).toContain('/feedback');
+  });
+
+  it('is due after a week, once', () => {
+    const since = new Date(NOW.getTime() - 8 * 86_400_000).toISOString();
+    expect(checkInDue({ asked: false, since }, NOW.getTime())).toBe(true);
+    expect(checkInDue({ asked: true, since }, NOW.getTime())).toBe(false);
+    expect(checkInDue({ asked: false, since: NOW.toISOString() }, NOW.getTime())).toBe(false);
+  });
+});

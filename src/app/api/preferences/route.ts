@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { recordAnswer } from '@/lib/preferences/floor';
 import { z } from 'zod';
 import { EMPTY_PROFILE, normaliseProfile } from '@/lib/preferences/profile';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -10,7 +11,9 @@ export const dynamic = 'force-dynamic';
  * them to their own row. `unavailable` means there is nowhere to keep it yet (demo mode, or the
  * migration is not applied) - a caller carries on without it and never reports that as their failure.
  */
-const Change = z.object({ capTiers: z.array(z.string().max(16)).max(12) });
+const Change = z
+  .object({ capTiers: z.array(z.string().max(16)).max(12).optional(), checkIn: z.object({ ticks: z.array(z.string().max(16)).max(8) }).optional() })
+  .refine((change) => change.capTiers !== undefined || change.checkIn !== undefined);
 
 const unavailable = () => NextResponse.json({ ok: false, unavailable: true });
 /** Postgres and PostgREST's two ways of saying the table is not there. */
@@ -42,7 +45,17 @@ export async function PUT(request: NextRequest) {
   // What is already kept stays; only what was sent changes.
   const current = await supabase.from('preference_profiles').select('profile').eq('user_id', userId).maybeSingle();
   if (current.error) return missingTable(current.error.code) ? unavailable() : NextResponse.json({ ok: false }, { status: 500 });
-  const profile = normaliseProfile({ ...(current.data?.profile as object | undefined), ...change.data });
+  const kept = normaliseProfile(current.data?.profile);
+  const now = Date.now();
+  const { capTiers, checkIn } = change.data;
+  const profile = normaliseProfile({
+    ...(current.data?.profile as object | undefined),
+    ...(capTiers ? { capTiers } : {}),
+    // Dated here, never by the browser. A tick on "things to look into" is the tapped yes.
+    ...(checkIn
+      ? { checkIn: { ticks: checkIn.ticks, at: new Date(now).toISOString() }, answers: checkIn.ticks.includes('look') ? recordAnswer(kept.answers, 'cues', 'yes', now) : kept.answers }
+      : {}),
+  });
 
   const { error } = await supabase
     .from('preference_profiles')

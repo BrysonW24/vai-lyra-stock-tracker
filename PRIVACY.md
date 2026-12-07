@@ -17,14 +17,14 @@ page at `/privacy`.
 - **Account details** you provide at sign-up: email address and display name.
 - **Preferences** you set: profile/onboarding answers, base currency, dashboard settings,
   and any optional community membership flag.
-- **Company sizes you tick at setup** (optional), to shape what Lyra tells you about. Kept
+- **Company sizes you tick at setup, and your ticks at the one-time check-in** (optional), to shape what Lyra tells you about. Kept
   with your account and in your data export; without an account, only in your browser.
 - **Data you enter:** your portfolio holdings and watchlist items.
 - **Delivery destination, only if you set up alerts:** a Telegram chat ID or WhatsApp
   number. This is where alerts are sent and is visible only to you.
 - **Lyra's invite-only Telegram circle, if someone invites you:** your Telegram first name,
   the topics and company sizes you follow, the tickers you add and the ones you mute, which reads you chose and, until you finish signing up,
-  which step you are on, which tickers you ask about (14 days; one asked about often can show in
+  which step you are on, what you tick at the one-time check-in, which tickers you ask about (14 days; one asked about often can show in
   your reads for 30 days, and /me shows, clears or switches that off), what you ask Lyra to cover with /tickers, your feedback notes and your thumbs on reads. It is kept in Lyra's
   server-side store, not the database. /leave deletes it, except feedback notes you sent.
 - **Anonymous, aggregate usage analytics** (via Vercel Web Analytics): page views and

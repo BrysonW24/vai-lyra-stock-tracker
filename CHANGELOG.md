@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.176.1] - 2026-12-07
+
+One check-in about what is useful.
+
+### Changed
+
+- After your first week or fifth visit, Lyra asks once what would be useful, with tick boxes: on the Updates page and on Telegram.
+- Ignore it and it does not come back. On Telegram, /checkin changes your ticks any time.
+- Direct calls are listed as not offered yet; a tick there only records interest.
+
 ## [0.176.0] - 2026-12-07
 
 Your reads pick up what you keep asking about.
@@ -2281,7 +2291,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.1...HEAD
+[0.176.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.176.1
 [0.176.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.1...v0.176.0
 [0.175.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.0...v0.175.1
 [0.175.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.0...v0.175.0

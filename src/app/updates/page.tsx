@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { AppShell } from '@/components/AppShell';
 import { LatestBriefing } from '@/components/briefing/LatestBriefing';
+import { CheckInCard } from '@/components/preferences/CheckInCard';
 import { MarketReadView } from '@/components/updates/MarketReadView';
 import { WorldBoardLoader } from '@/components/updates/WorldBoardView';
 import { getBriefings } from '@/lib/briefing-live';
@@ -33,6 +34,7 @@ export default async function UpdatesPage() {
     <AppShell data={data}>
       <div className="space-y-6 pb-28 xl:pb-6">
         <MarketReadView read={read} available={available} />
+        <CheckInCard />
         <LatestBriefing briefing={briefings.briefings[0]} book={bookFor(data)} />
         <Suspense fallback={null}>
           <WorldBoardLoader />

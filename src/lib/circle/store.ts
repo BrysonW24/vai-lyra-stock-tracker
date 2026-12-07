@@ -25,6 +25,7 @@
  *                        answered, a tap handled)
  * A chat id is Telegram's own number for the private chat with that person.
  */
+import { normaliseCheckIn, type CheckIn } from '@/lib/preferences/check-in';
 import type { Learned, Seen } from './learning';
 import { sharedStoreConfigured, upstashCommand } from '@/lib/cache';
 import { CAP_TIERS, type CapTier } from '@/lib/preferences/profile';
@@ -92,6 +93,8 @@ export interface CircleMember extends Learned {
   pausedBy?: 'blocked' | null;
   /** Set from joining until they tap Looks right: while `awaitingNames`, a bare list of tickers is their names. */
   setup?: { awaitingNames: boolean; at: string } | null;
+  /** The one-time check-in, once it has been sent. */
+  checkIn?: CheckIn | null;
 }
 
 export interface Turn {
@@ -160,6 +163,7 @@ function normaliseMember(raw: CircleMember | null): CircleMember | null {
     reads: { morning: raw.reads?.morning !== false, evening: raw.reads?.evening !== false },
     paused: raw.paused === true,
     pausedBy: raw.pausedBy === 'blocked' ? 'blocked' : null,
+    checkIn: normaliseCheckIn(raw.checkIn),
     asked: seen(raw.asked),
     noticed: seen(raw.noticed),
     learning: raw.learning !== false,
