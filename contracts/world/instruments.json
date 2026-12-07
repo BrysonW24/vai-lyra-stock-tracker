@@ -206,7 +206,7 @@
     {"symbol": "4704.T", "label": "Trend Micro", "region": "asia", "market": "Japan", "kind": "stock", "themeOnly": true, "aliases": [], "exchange": "JP", "themes": ["cybersecurity"]},
     {"symbol": "6702.T", "label": "Fujitsu", "region": "asia", "market": "Japan", "kind": "stock", "themeOnly": true, "aliases": [], "exchange": "JP", "themes": ["quantum"]},
     {"symbol": "NXT.AX", "label": "NEXTDC", "region": "australia", "market": "Australia", "kind": "stock", "themeOnly": true, "aliases": [], "exchange": "AU", "themes": ["ai", "ai-data-centres"]},
-    {"symbol": "GFS", "label": "GlobalFoundries", "region": "us", "market": "US", "kind": "stock", "themeOnly": true, "aliases": [], "exchange": "US", "themes": ["chips", "cybersecurity", "ai-foundry"]},
+    {"symbol": "GFS", "label": "GlobalFoundries", "region": "us", "market": "US", "kind": "stock", "themeOnly": true, "aliases": [], "exchange": "US", "themes": ["chips", "ai-foundry"]},
     {"symbol": "COHR", "label": "Coherent", "region": "us", "market": "US", "kind": "stock", "themeOnly": true, "aliases": [], "exchange": "US", "themes": ["quantum"]},
     {"symbol": "S", "label": "SentinelOne", "region": "us", "market": "US", "kind": "stock", "themeOnly": true, "aliases": [], "exchange": "US", "themes": ["cybersecurity"]},
     {"symbol": "RBRK", "label": "Rubrik", "region": "us", "market": "US", "kind": "stock", "themeOnly": true, "aliases": [], "exchange": "US", "themes": ["cybersecurity"]}

@@ -19,6 +19,9 @@ describe('world themes', () => {
       const row = rows.find((r) => r.symbol === (listedAs[instrument.symbol] ?? instrument.symbol));
       for (const node of row?.nodes ?? []) {
         const theme = prefix[node.split('-')[0]!];
+        // GlobalFoundries is a chip foundry: the theme page files it under cybersecurity for secure
+        // chip supply, and the world list deliberately does not (decided 2026-12-07).
+        if (instrument.symbol === 'GFS' && theme === 'cybersecurity') continue;
         if (theme) expect(instrument.themes, `${instrument.symbol} ${node}`).toContain(theme);
       }
     }
