@@ -67,6 +67,9 @@ export function loopReport(counts: Totals, days: number): string {
 
 export const isSydneyFriday = (nowMs: number): boolean => new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', weekday: 'short' }).format(nowMs) === 'Fri';
 
+/** The Sydney calendar date, YYYY-MM-DD: the same clock the Friday test uses. */
+const sydneyDay = (nowMs: number): string => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney' }).format(nowMs);
+
 export interface LoopReportIo {
   ownerIds: () => Promise<string[]>;
   send: (chatId: string, text: string, idempotencyKey: string) => Promise<unknown>;
@@ -82,7 +85,7 @@ export async function sendWeeklyLoopReport(io: LoopReportIo, nowMs: number = Dat
   const redis = io.redis ?? upstashRedis;
   const owners = await io.ownerIds();
   if (!owners.length) return 0;
-  const day = new Date(nowMs).toISOString().slice(0, 10);
+  const day = sydneyDay(nowMs);
   if (!(await redis(['SET', `lyra:msg:once:report:${day}`, 1, 'NX', 'EX', 604_800]))) return 0;
   const text = loopReport(await totals(7, redis, nowMs), 7);
   await Promise.all(owners.map((id) => io.send(id, text, `loop-report:${day}:${id}`)));

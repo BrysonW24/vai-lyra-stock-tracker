@@ -58,6 +58,10 @@ describe('the weekly loop report', () => {
     expect(await sendWeeklyLoopReport(io, Date.parse('2026-12-11T08:15:00Z'))).toBe(2);
     expect(await sendWeeklyLoopReport(io, Date.parse('2026-12-11T08:45:00Z'))).toBe(0);
     expect(send).toHaveBeenCalledTimes(2);
+
+    // One Sydney Friday spans two UTC dates (the 17th and the 18th): still one report.
+    expect(await sendWeeklyLoopReport(io, Date.parse('2026-12-17T23:30:00Z'))).toBe(2);
+    expect(await sendWeeklyLoopReport(io, Date.parse('2026-12-18T00:30:00Z'))).toBe(0);
   });
 });
 

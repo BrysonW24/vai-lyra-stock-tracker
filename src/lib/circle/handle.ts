@@ -34,7 +34,7 @@ import { CAP_TIERS } from '@/lib/preferences/profile';
 import { MAX_SYMBOLS_PER_DAY, parseTickerRequest, REQUEST_LOGGED, tally, type StoredRequest, type TickerRequest } from '@/lib/preferences/requests';
 import type { WorldSnapshot } from '@/lib/world/compute';
 import { notableHtml, regionHtml, regionsFor, techPulseHtml } from '@/lib/world/text';
-import { circleStartFlow, parseCircleMessage, parseCircleTap, readIdFor, type CircleCommand } from './commands';
+import { circleStartFlow, parseCircleMessage, parseCircleTap, readIdFor, type CircleCommand, namesFromText } from './commands';
 import { converse, liveConverseDeps, type ConverseDeps } from './converse';
 import { personalise, sydneyDate, yourNamesHtml, type ComposedRead } from './reads';
 import { CircleStore, CircleStoreUnavailable, isCircleTopic, MAX_HOLDINGS, type CircleMember, type FeedbackNote } from './store';
@@ -64,6 +64,12 @@ import {
   whyKeyboard,
   whyThisText,
   WHY_REASONS,
+  namesQuestion,
+  skipNamesKeyboard,
+  READS_QUESTION,
+  READS_KEYBOARD,
+  understoodText,
+  UNDERSTOOD_KEYBOARD,
 } from './ui';
 
 export interface CircleConfig {
@@ -240,8 +246,7 @@ function runLater(io: CircleIo, chatId: string, updateId: number, event: string,
 }
 
 /** /world or /read, for a member (their order, their names, the rating buttons) or for the group (nobody's names, no buttons). */
-async function readOut(kind: 'world' | 'read', member: CircleMember | null, chatId: string, updateId: number, io: CircleIo): Promise<void> {
-  const key = `circle:cmd:${updateId}`;
+async function readOut(kind: 'world' | 'read', member: CircleMember | null, chatId: string, key: string, io: CircleIo): Promise<void> {
   if (kind === 'world') {
     if (member) await io.typing(chatId);
     const snapshot = await (io.snapshot ?? (() => getWorldSnapshot()))();
@@ -294,6 +299,8 @@ async function join(message: InboundMessage, flow: 'invite' | 'owner', code: str
         reads: { morning: true, evening: true },
         paused: false,
       };
+  // An upgrade to owner is not a new sign-up.
+  if (!existing) member.setup = { awaitingNames: false, at: nowOf(io).toISOString() };
   await store.saveMember(member);
   if (!existing) await linkIdentity('telegram', message.chatId);
   console.info(JSON.stringify({ at: 'circle', event: 'joined', role: member.role, upgraded: Boolean(existing) }));
@@ -312,6 +319,33 @@ async function join(message: InboundMessage, flow: 'invite' | 'owner', code: str
     // Keyed by the update, so a member who was removed and comes back is announced again.
     await tellOwners(io, `👋 <b>${plainName(member.name, 'Someone')}</b> joined the circle.`, `circle:joined:${message.chatId}:${message.updateId}`);
   }
+}
+
+// --- the rest of sign-up ------------------------------------------------------------------------------
+
+/** How long a bare list of tickers is still read as the answer to "which names do you hold?". */
+const NAMES_WAIT_MS = 24 * 60 * 60 * 1000;
+
+function awaitingNames(member: CircleMember, io: CircleIo): boolean {
+  return Boolean(member.setup?.awaitingNames) && !member.paused && nowOf(io).getTime() - Date.parse(member.setup!.at) < NAMES_WAIT_MS;
+}
+
+/** Names are in (typed or skipped): save, then ask which reads. */
+async function askReads(member: CircleMember, key: string, io: CircleIo): Promise<void> {
+  await io.store.saveMember({ ...member, setup: { awaitingNames: false, at: nowOf(io).toISOString() } });
+  await io.send(member.chatId, READS_QUESTION, key, { replyMarkup: READS_KEYBOARD });
+}
+
+/** The end of sign-up: the latest read that really went out, dated, or plainly none yet. */
+async function sendFirstRead(member: CircleMember, key: string, io: CircleIo): Promise<void> {
+  const read = await io.store.lastRead<ComposedRead>();
+  if (!read) {
+    await io.send(member.chatId, `Saved. No read has gone out yet - your first arrives ${READ_TIMES}. Ask me anything, any time.`, key);
+    return;
+  }
+  const day = new Intl.DateTimeFormat('en-AU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${read.date}T00:00:00Z`));
+  await io.send(member.chatId, `Saved. Here is the latest read, from ${day}, so you can see what arrives. Ask me anything, any time.`, key);
+  await readOut('read', member, member.chatId, `${key}:read`, io);
 }
 
 // --- what to cover ----------------------------------------------------------------------------------
@@ -407,7 +441,7 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
       // Slow (the board, their prices): after the 200, once per update.
       if (!(await store.claimOnce(`update:${message.updateId}`, ONCE_TTL))) return;
       const kind = command.kind;
-      runLater(io, message.chatId, message.updateId, 'read_out_error', () => readOut(kind, member, message.chatId, message.updateId, io));
+      runLater(io, message.chatId, message.updateId, 'read_out_error', () => readOut(kind, member, message.chatId, `circle:cmd:${message.updateId}`, io));
       return;
     }
     case 'hold': {
@@ -419,6 +453,7 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
       // Adding a name again takes the mute off it.
       await store.saveMember({ ...member, holdings, muted: (member.muted ?? []).filter((symbol) => !command.symbols.includes(symbol)) });
       await reply(`Added. Your names: ${holdings.join(', ')}.${command.rejected.length ? ` Not tickers I could read: ${command.rejected.join(', ')}.` : ''} They come first in your reads, and you can ask about them any time.`);
+      if (awaitingNames(member, io)) await askReads({ ...member, holdings }, `circle:setup-reads:${message.updateId}`, io);
       return;
     }
     case 'drop': {
@@ -590,7 +625,7 @@ async function inGroup(message: InboundMessage, text: string, io: CircleIo): Pro
   if (command.kind !== 'world' && command.kind !== 'read') return NOT_OURS;
   if (!(await io.store.claimOnce(`update:${message.updateId}`, ONCE_TTL))) return HANDLED;
   const kind = command.kind;
-  runLater(io, message.chatId, message.updateId, 'group_read_out_error', () => readOut(kind, null, message.chatId, message.updateId, io));
+  runLater(io, message.chatId, message.updateId, 'group_read_out_error', () => readOut(kind, null, message.chatId, `circle:cmd:${message.updateId}`, io));
   return HANDLED;
 }
 
@@ -642,6 +677,14 @@ export async function handleCircleMessage(message: InboundMessage, io: CircleIo)
     }
     // Free text sent with Reply on a briefing's or an alert's feedback buttons is that flow's note.
     if (message.replyTo?.kind === 'feedback') return NOT_OURS;
+    // The answer to "which names do you hold?", read by code only: nothing here reaches a model.
+    const typed = awaitingNames(member, io) && !message.replyTo ? namesFromText(command.text) : null;
+    if (typed) {
+      if (await io.store.claimOnce(`update:${message.updateId}`, ONCE_TTL)) {
+        await askReads({ ...member, holdings: typed, muted: (member.muted ?? []).filter((symbol) => !typed.includes(symbol)) }, `circle:setup-reads:${message.updateId}`, io);
+      }
+      return HANDLED;
+    }
     // A question: claimed once (a Telegram redelivery must not be answered twice), then answered
     // after the webhook has returned.
     if (!(await io.store.claimOnce(`update:${message.updateId}`, ONCE_TTL))) return HANDLED;
@@ -726,12 +769,43 @@ export async function handleCircleTap(tap: InboundTap, io: CircleIo): Promise<bo
       case 'sizes_done':
         await io.answerTap(tap.id, 'Saved');
         if (ownChat) await io.editMarkup(tap.chatId, tap.messageId!, { inline_keyboard: [] });
+        if (member.setup) {
+          await io.store.saveMember({ ...member, setup: { awaitingNames: true, at } });
+          await io.send(member.chatId, `Saved: ${sizesLine(member.capTiers ?? [])}. Reads are not sorted by size yet.\n\n${namesQuestion(member.holdings)}`, `circle:sizes-done:${tap.id}`, { replyMarkup: skipNamesKeyboard(member.holdings) });
+          return true;
+        }
         await io.send(
           member.chatId,
           `Saved: ${sizesLine(member.capTiers ?? [])}. Reads are not sorted by size yet. ${member.holdings.length ? '' : 'Add what you hold with /hold NVDA CBA.AX so your names come first. '}Ask me anything, any time.`,
           `circle:sizes-done:${tap.id}`,
         );
         return true;
+      case 'setup_skip_names':
+      case 'setup_reads':
+      case 'setup_ok':
+      case 'setup_change': {
+        if (!member.setup) {
+          await io.answerTap(tap.id, 'Sign-up is done. /help shows what you can change.');
+          return true;
+        }
+        await io.answerTap(tap.id, parsed.kind === 'setup_change' ? undefined : 'Saved');
+        if (ownChat) await io.editMarkup(tap.chatId, tap.messageId!, { inline_keyboard: [] });
+        const key = `circle:setup:${tap.id}`;
+        if (parsed.kind === 'setup_skip_names') {
+          await askReads(member, key, io);
+        } else if (parsed.kind === 'setup_reads') {
+          const next = { ...member, reads: { morning: parsed.which !== 'e', evening: parsed.which !== 'm' } };
+          await io.store.saveMember(next);
+          await io.send(member.chatId, understoodText(next), key, { replyMarkup: UNDERSTOOD_KEYBOARD });
+        } else if (parsed.kind === 'setup_change') {
+          await io.store.saveMember({ ...member, setup: { awaitingNames: false, at } });
+          await io.send(member.chatId, 'No problem - from the top. What do you follow? Tap any, then Done.', key, { replyMarkup: topicKeyboard(member.topics) });
+        } else {
+          await io.store.saveMember({ ...member, setup: null });
+          await sendFirstRead({ ...member, setup: null }, key, io);
+        }
+        return true;
+      }
       case 'rate':
         await io.store.rate(parsed.readId, member.chatId, parsed.rating);
         await io.count?.(parsed.readId, parsed.rating === 'u' ? 'rated_up' : 'rated_down');
