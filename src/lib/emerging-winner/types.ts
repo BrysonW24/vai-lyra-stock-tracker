@@ -126,5 +126,7 @@ export interface EmergingWinnerQueue {
   generated_at: string | null;
   engine_version: string;
   demo: boolean;
+  /** Live mode only: the ledger read failed, so `queue` is empty. */
+  unavailable?: boolean;
   note: string;
 }

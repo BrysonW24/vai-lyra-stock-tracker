@@ -139,7 +139,9 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
         The Emerging Winner engine scans the <span className="font-semibold">real SEC-listed universe</span> - every US
         company that files with the SEC (~10,400, small-caps included), refreshed dynamically so new listings are picked
         up automatically - using free public data (SEC + market data).{' '}
-        {ew.demo
+        {ew.unavailable
+          ? 'The latest run is unavailable right now - it could not be loaded.'
+          : ew.demo
           ? 'This surface currently shows illustrative examples; a live run populates the ledger.'
           : 'This surface shows the latest logged run.'}{' '}
         Real <span className="font-semibold">SEC EDGAR fundamentals</span> (margin trend + share dilution, keyed by the

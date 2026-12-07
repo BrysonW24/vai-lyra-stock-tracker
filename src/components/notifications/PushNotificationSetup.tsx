@@ -1,5 +1,6 @@
 'use client';
 
+import { deviceTimezone } from '@/lib/timezone';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, BellRing, Check, ExternalLink, Save, Smartphone, X } from 'lucide-react';
 import { DEFAULT_NOTIFICATION_PREFERENCES, type NotificationPreferences } from '@/lib/notifications/types';
@@ -296,7 +297,7 @@ export function PushNotificationSetup() {
       const response = await fetch('/api/notifications', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ preferences: nextPrefs }),
+        body: JSON.stringify({ preferences: { ...nextPrefs, timezone: deviceTimezone() } }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || data.ok === false) throw new Error(data.error || 'Could not save alert preferences.');

@@ -5,6 +5,7 @@ import { DEFAULT_NOTIFICATION_PREFERENCES, isVoiceId, type NotificationPreferenc
 import { sendTelegramMessage } from '@/lib/notifications/telegram';
 import { sendWhatsAppMessage } from '@/lib/notifications/whatsapp';
 import { isValidSlackWebhook, sendSlackMessage } from '@/lib/notifications/slack';
+import { validTimezone } from '@/lib/timezone';
 
 /**
  * Notification-channel write API. Saves where a user wants alerts delivered (Telegram
@@ -37,6 +38,7 @@ interface PreferenceRow {
   quiet_hours_enabled?: boolean | null;
   quiet_start?: string | null;
   quiet_end?: string | null;
+  timezone?: string | null;
   min_signal_score?: number | null;
   paper_bot_alerts?: boolean | null;
   order_approval_alerts?: boolean | null;
@@ -153,6 +155,7 @@ function coercePrefs(
     quietHoursEnabled: prefs.quiet_hours_enabled ?? DEFAULT_NOTIFICATION_PREFERENCES.quietHoursEnabled,
     quietStart: hhmm(prefs.quiet_start, DEFAULT_NOTIFICATION_PREFERENCES.quietStart),
     quietEnd: hhmm(prefs.quiet_end, DEFAULT_NOTIFICATION_PREFERENCES.quietEnd),
+    timezone: prefs.timezone || DEFAULT_NOTIFICATION_PREFERENCES.timezone,
     minRelevanceScore: prefs.min_signal_score ?? DEFAULT_NOTIFICATION_PREFERENCES.minRelevanceScore,
     paperTradeAlerts: prefs.paper_bot_alerts ?? DEFAULT_NOTIFICATION_PREFERENCES.paperTradeAlerts,
     orderApprovalAlerts: prefs.order_approval_alerts ?? DEFAULT_NOTIFICATION_PREFERENCES.orderApprovalAlerts,
@@ -244,6 +247,8 @@ export async function PATCH(request: NextRequest) {
     if (hasOwn(preferences, 'quietHoursEnabled')) patch.quiet_hours_enabled = Boolean(preferences.quietHoursEnabled);
     if (hasOwn(preferences, 'quietStart')) patch.quiet_start = preferences.quietStart || DEFAULT_NOTIFICATION_PREFERENCES.quietStart;
     if (hasOwn(preferences, 'quietEnd')) patch.quiet_end = preferences.quietEnd || DEFAULT_NOTIFICATION_PREFERENCES.quietEnd;
+    const timezone = validTimezone(preferences.timezone);
+    if (timezone) patch.timezone = timezone;
     if (hasOwn(preferences, 'minRelevanceScore')) {
       // Fall back to the schema default (40), not a stray 75 - the literal divergence the audit
       // flagged (V6): a PATCH that clears the field used to write a different value than the default.

@@ -30,12 +30,12 @@ export default async function PlanPage() {
   // exposure feeds the portfolio-heat guard, and same-theme exposure feeds the concentration guard.
   const paper = await getPaperAccountSummaryAuthAware().catch(() => null);
   const openPositions = paper?.positions ?? [];
-  const openPositionsValue = openPositions.reduce((sum, p) => sum + (p.marketValue ?? 0), 0);
+  const openPositionsValue = openPositions.reduce((sum, p) => sum + (Number.isFinite(p.marketValue) ? p.marketValue : 0), 0);
   const themeOf = (sym: string) => companies.find((c) => c.symbol.toUpperCase() === sym.toUpperCase())?.theme;
   const themeValue = new Map<string, number>();
   for (const p of openPositions) {
     const t = themeOf(p.symbol);
-    if (t) themeValue.set(t, (themeValue.get(t) ?? 0) + (p.marketValue ?? 0));
+    if (t) themeValue.set(t, (themeValue.get(t) ?? 0) + (Number.isFinite(p.marketValue) ? p.marketValue : 0));
   }
 
   const symbols: PlanSymbolContext[] = data.signals
@@ -47,7 +47,7 @@ export default async function PlanPage() {
       // Same-theme capital already deployed EXCLUDING this name (the guard adds this position on top).
       const theme = company?.theme;
       const selfInTheme = openPositions.some((p) => p.symbol.toUpperCase() === s.symbol.toUpperCase() && themeOf(p.symbol) === theme)
-        ? (openPositions.find((p) => p.symbol.toUpperCase() === s.symbol.toUpperCase())?.marketValue ?? 0)
+        ? (openPositions.find((p) => p.symbol.toUpperCase() === s.symbol.toUpperCase())?.marketValue || 0)
         : 0;
       const sameThemeValue = theme ? Math.max(0, (themeValue.get(theme) ?? 0) - selfInTheme) : undefined;
       return {

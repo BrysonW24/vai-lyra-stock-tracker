@@ -1,3 +1,4 @@
+import { isFounder } from '@/lib/auth/founder';
 import { NextResponse } from 'next/server';
 import { summariseQuestionSignals } from '@/lib/ai/question-signals';
 import { inMemoryAiRunStore } from '@/lib/ai/audit';
@@ -15,13 +16,6 @@ import { getSessionUser } from '@/lib/supabase/server';
  * it; with none set the route fails closed in a configured deploy. In demo mode (no Supabase)
  * there are no other users, so it stays open.
  */
-function founderAllowlist(): string[] {
-  return (process.env.FOUNDER_EMAILS || '')
-    .split(',')
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean);
-}
-
 export async function GET() {
   const supabaseConfigured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL);
   if (supabaseConfigured) {
@@ -29,9 +23,7 @@ export async function GET() {
     if (!user) return NextResponse.json({ ok: false, reason: 'unauthorized' }, { status: 401 });
     // Authorization: only founders may read cross-tenant question text. Fail closed when the
     // allowlist is unset so a data leak can never be the default in a live deploy.
-    const allow = founderAllowlist();
-    const email = user.email?.toLowerCase();
-    if (!email || !allow.includes(email)) {
+    if (!isFounder(user.email)) {
       return NextResponse.json({ ok: false, reason: 'forbidden' }, { status: 403 });
     }
   }

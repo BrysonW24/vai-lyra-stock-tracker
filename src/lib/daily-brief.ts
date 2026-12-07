@@ -1,3 +1,4 @@
+import { finiteSum } from '@/lib/portfolio-totals';
 import type { DashboardData } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import { formatPercent, formatSignedNumber, formatSignedPercent, statusLabel } from '@/lib/format';
@@ -57,8 +58,8 @@ export function buildDailyBrief(data: DashboardData, market: MarketContextSnapsh
   const topSetup = strongSetups[0] ?? [...signals].sort((a, b) => b.score - a.score)[0];
 
   const holdings = data.portfolio;
-  const totalValue = holdings.reduce((sum, holding) => sum + holding.marketValue, 0);
-  const totalPnl = holdings.reduce((sum, holding) => sum + holding.unrealisedPnl, 0);
+  const totalValue = finiteSum(holdings.map((holding) => holding.marketValue));
+  const totalPnl = finiteSum(holdings.map((holding) => holding.unrealisedPnl));
   const cost = totalValue - totalPnl;
   const pnlPct = cost > 0 ? (totalPnl / cost) * 100 : 0;
 

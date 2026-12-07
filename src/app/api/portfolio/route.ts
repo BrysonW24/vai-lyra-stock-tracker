@@ -79,16 +79,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, error: 'averageBuyPrice must be greater than 0' }, { status: 400 });
     }
 
-    const symbol = String(body.symbol).toUpperCase().trim();
-    if (!symbol) {
+    const typed = String(body.symbol).toUpperCase().trim();
+    if (!typed) {
       return NextResponse.json({ ok: false, error: 'symbol cannot be empty' }, { status: 400 });
     }
 
     // Ensure ticker exists in the system universe (auto-registers if valid, returns error if not)
-    const tickerResult = await ensureTickerExists(symbol);
+    const tickerResult = await ensureTickerExists(typed);
     if (!tickerResult.ok) {
       return NextResponse.json({ ok: false, error: tickerResult.error || 'Failed to register stock ticker.' }, { status: 400 });
     }
+    const symbol = tickerResult.symbol;
 
     const { data, error } = await supabase
       .from('portfolio_positions')
@@ -127,8 +128,8 @@ export async function POST(request: NextRequest) {
  * PUT /api/portfolio — Replace the user's entire active portfolio in a single atomic operation.
  * Used by onboarding to ensure the submitted holdings fully replace any previously seeded or
  * entered holdings. Steps:
- *   1. Soft-delete all currently active rows for this user (is_active = false).
- *   2. Insert the new holdings array as active rows.
+ *   1. Resolve every symbol and build the new rows; if none can be saved, change nothing.
+ *   2. Soft-delete all currently active rows for this user, then insert the new ones.
  * Holdings with quantity <= 0 or averageBuyPrice <= 0 are skipped (not rejected) so that
  * a partial save never silently drops the whole batch.
  */
@@ -147,31 +148,7 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ ok: false, error: 'Missing required field: holdings (array)' }, { status: 400 });
     }
 
-    // Step 0: remember which rows are active NOW, so a failed re-insert can be rolled back rather
-    // than leaving the user with an empty book (audit V4 fix: the replace is not a real DB
-    // transaction, so we snapshot + best-effort restore instead).
-    const { data: activeRows } = await supabase
-      .from('portfolio_positions')
-      .select('id')
-      .eq('user_id', user.id)
-      .eq('is_active', true);
-    const previouslyActiveIds = (activeRows ?? []).map((r) => r.id as string);
-
-    // Step 1: deactivate all existing active positions for this user.
-    const { error: deactivateError } = await supabase
-      .from('portfolio_positions')
-      .update({ is_active: false })
-      .eq('user_id', user.id)
-      .eq('is_active', true);
-
-    if (deactivateError) {
-      return NextResponse.json(
-        { ok: false, error: `Failed to clear existing portfolio: ${deactivateError.message}` },
-        { status: 400 },
-      );
-    }
-
-    // Step 2: resolve tickers and build new holding rows.
+    // Step 0: resolve tickers and build the new rows BEFORE touching the existing book.
     const distinctSymbols = Array.from(
       new Set(
         body.holdings
@@ -180,13 +157,13 @@ export async function PUT(request: NextRequest) {
       )
     );
 
-    const resolvedSymbols = new Set<string>();
+    const resolvedSymbols = new Map<string, string>();
     const skipped: string[] = [];
 
     for (const sym of distinctSymbols) {
       const res = await ensureTickerExists(sym);
       if (res.ok) {
-        resolvedSymbols.add(sym);
+        resolvedSymbols.set(sym, res.symbol);
       } else {
         skipped.push(sym);
       }
@@ -194,11 +171,12 @@ export async function PUT(request: NextRequest) {
 
     const rows = body.holdings
       .map((h) => {
-        const symbol = String(h.symbol ?? '').toUpperCase().trim();
+        const typed = String(h.symbol ?? '').toUpperCase().trim();
+        const symbol = resolvedSymbols.get(typed);
         const quantity = parseFloat(String(h.quantity ?? 0));
         const averageBuyPrice = parseFloat(String(h.averageBuyPrice ?? 0));
-        if (!symbol || !resolvedSymbols.has(symbol) || quantity <= 0 || averageBuyPrice <= 0) {
-          if (symbol && !skipped.includes(symbol)) skipped.push(symbol);
+        if (!symbol || !(quantity > 0) || !(averageBuyPrice > 0)) {
+          if (typed && !skipped.includes(typed)) skipped.push(typed);
           return null;
         }
         const brokerageFee = h.brokerageFee !== undefined ? parseFloat(String(h.brokerageFee)) : 0;
@@ -215,8 +193,39 @@ export async function PUT(request: NextRequest) {
       })
       .filter((r): r is NonNullable<typeof r> => r !== null);
 
+    if (rows.length === 0 && body.holdings.length > 0) {
+      return NextResponse.json(
+        { ok: false, skipped, error: `None of these holdings could be saved (${skipped.join(', ')}). Your portfolio was not changed.` },
+        { status: 400 },
+      );
+    }
+
+    // Step 1: remember which rows are active NOW, so a failed re-insert can be rolled back rather
+    // than leaving the user with an empty book (audit V4 fix: the replace is not a real DB
+    // transaction, so we snapshot + best-effort restore instead).
+    const { data: activeRows } = await supabase
+      .from('portfolio_positions')
+      .select('id')
+      .eq('user_id', user.id)
+      .eq('is_active', true);
+    const previouslyActiveIds = (activeRows ?? []).map((r) => r.id as string);
+
+    // Step 2: deactivate all existing active positions for this user.
+    const { error: deactivateError } = await supabase
+      .from('portfolio_positions')
+      .update({ is_active: false })
+      .eq('user_id', user.id)
+      .eq('is_active', true);
+
+    if (deactivateError) {
+      return NextResponse.json(
+        { ok: false, error: `Failed to clear existing portfolio: ${deactivateError.message}` },
+        { status: 400 },
+      );
+    }
+
     if (rows.length === 0) {
-      // All holdings were invalid or the list was empty. Old rows have been deactivated.
+      // The list was empty, so the book is now empty.
       return NextResponse.json({ ok: true, inserted: 0, skipped, replaced: true });
     }
 
