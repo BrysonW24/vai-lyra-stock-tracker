@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.13',
+    date: '2026-12-07',
+    title: 'Setup sector tiles add up to the names scanned',
+    highlights: [
+      'The sector tiles on the setup screen are now counted from the same read as the total, so they add up to it. Where that cannot be read, they name the sectors with no figure.',
+    ],
+  },
+  {
     version: '0.166.32',
     date: '2026-12-07',
     title: 'A tidier message schedule screen',
