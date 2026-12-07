@@ -1,3 +1,4 @@
+import { normaliseSymbol } from '@/lib/symbols';
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '@/lib/supabase/server';
 import { lookupMarketQuote, lookupMarketQuoteUncached } from '@/lib/market/quote';
@@ -93,7 +94,7 @@ export async function POST(request: NextRequest) {
     if (body.side !== 'buy') return NextResponse.json({ ok: false, error: 'Only buy trade logging is enabled in this beta.' }, { status: 400 });
 
     const notional = Number(String(body.notional).replace(/,/g, ''));
-    const rawSymbol = String(body.symbol || '').toUpperCase().trim();
+    const rawSymbol = normaliseSymbol(String(body.symbol || ''));
     if (!rawSymbol || !Number.isFinite(notional) || notional <= 0) {
       return NextResponse.json({ ok: false, error: 'Provide a symbol and positive notional value.' }, { status: 400 });
     }

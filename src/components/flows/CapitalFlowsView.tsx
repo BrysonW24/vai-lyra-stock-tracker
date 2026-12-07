@@ -1,3 +1,4 @@
+import { SampleNote } from '@/components/SampleNote';
 import { Factory, UserRound } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
 import { SourceFavicon } from '@/components/SourceFavicon';
@@ -49,7 +50,7 @@ function InsiderSection() {
               <p className="mt-1 font-mono text-[10px] text-ink-3">{formatNumber(tx.shares, 0)} sh · {tx.pattern} · {tx.date}</p>
               <p className="mt-0.5 text-[10px] leading-snug text-ink-2">{tx.context}</p>
               <a href={tx.sourceUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 font-mono text-[9px] text-ink-dim transition hover:text-ink-title">
-                <SourceFavicon domain="sec.gov" sourceName="SEC EDGAR" /> SEC Form 4
+                <SourceFavicon domain="sec.gov" sourceName="SEC EDGAR" /> {INSIDER_FLOW_SAMPLE ? 'Sample - not a real filing. Search SEC EDGAR' : 'SEC Form 4'}
               </a>
             </div>
           );
@@ -130,6 +131,12 @@ export function CapitalFlowsView() {
           footnote="Insider and capex data are curated research context with source links. Lyra surfaces what is happening and why it matters - it never tells you to buy or sell. Research only."
         />
       </div>
+      {(INSIDER_FLOW_SAMPLE || CAPEX_SAMPLE) && (
+        <SampleNote>
+          The insider trades and expansion plans below are examples dated May and June 2026, not a live filing feed. Do
+          not rely on any name, amount or date.
+        </SampleNote>
+      )}
       <InsiderSection />
       <CapexSection />
     </div>

@@ -7,16 +7,25 @@ import type { Finding } from './types';
  *
  * Reads the signed-in user's recent notification_events (RLS-scoped), projects them into Findings via
  * the pure adapter, and applies the lifecycle overlay (dismissed drop out, promoted state wins).
- * Returns [] in demo mode / signed-out / on any error, so the page can fall back to demo findings.
+ * Empty in demo mode / signed-out / with no events, where the page shows labelled demo findings.
+ * A failed read is `unavailable`, so samples never stand in for it.
  * Read-only and best-effort: the findings table may not exist on an un-migrated DB - that is tolerated.
  */
-export async function getLiveFindings(limit = 50): Promise<Finding[]> {
+export interface LiveFindings {
+  findings: Finding[];
+  unavailable: boolean;
+}
+
+export async function getLiveFindings(limit = 50): Promise<LiveFindings> {
+  const empty = { findings: [], unavailable: false };
+  const failed = { findings: [], unavailable: true };
   try {
     const supabase = await createSupabaseServerClient();
-    if (!supabase) return [];
+    if (!supabase) return empty;
 
-    const { data: userData } = await supabase.auth.getUser();
-    if (!userData.user) return [];
+    const { data: userData, error: userError } = await supabase.auth.getUser();
+    if (userError?.name === 'AuthRetryableFetchError') return failed;
+    if (!userData.user) return empty;
 
     const { data: events, error } = await supabase
       .from('notification_events')
@@ -25,14 +34,15 @@ export async function getLiveFindings(limit = 50): Promise<Finding[]> {
       )
       .order('created_at', { ascending: false })
       .limit(limit);
-    if (error || !events?.length) return [];
+    if (error) return failed;
+    if (!events?.length) return empty;
 
     let lifecycle: FindingLifecycle[] = [];
     const { data: lc } = await supabase.from('findings').select('finding_key, state, dismissed_at');
     if (lc) lifecycle = lc as FindingLifecycle[];
 
-    return findingsFromEvents(events as NotificationEventRow[], lifecycle);
+    return { findings: findingsFromEvents(events as NotificationEventRow[], lifecycle), unavailable: false };
   } catch {
-    return [];
+    return failed;
   }
 }

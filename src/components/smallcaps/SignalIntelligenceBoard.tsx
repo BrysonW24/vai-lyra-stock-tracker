@@ -108,7 +108,7 @@ export function SignalIntelligenceBoard({ convergence, stats, generatedAt }: Sig
             <summary className="flex cursor-pointer list-none items-center gap-2 px-2.5 py-2 transition hover:bg-panel">
               <TickerLogo symbol={c.entity} companyName={c.name} size={13} />
               <span className="shrink-0 font-mono text-[11px] font-semibold text-ink">{c.entity}</span>
-              <span className="min-w-0 flex-1 truncate text-[10px] text-ink-3">{c.narrative}</span>
+              <span className="min-w-0 flex-1 line-clamp-2 sm:line-clamp-1 text-[10px] text-ink-3">{c.narrative}</span>
               <span className="hidden shrink-0 items-center gap-1 sm:flex">
                 {c.kinds.map((k) => (
                   <span key={k} title={SIGNAL_KIND_LABEL[k]}>{KIND_ICON[k]}</span>

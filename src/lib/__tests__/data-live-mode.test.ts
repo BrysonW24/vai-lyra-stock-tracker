@@ -1,0 +1,142 @@
+/**
+ * Live mode (Supabase configured) must never show the authored sample book. A failed read is
+ * "data unavailable"; a holding outside the scanned universe is priced from a live quote and
+ * labelled as price only, never valued at the user's own buy price.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+type Result = { data: unknown; error: unknown };
+const tables: Record<string, Result> = {};
+let userResult: { data: { user: { id: string } | null }; error: unknown };
+
+function query(table: string) {
+  const result = () => tables[table] ?? { data: [], error: null };
+  const chain: Record<string, unknown> = {
+    then: (resolve: (value: Result) => unknown, reject?: (reason: unknown) => unknown) =>
+      Promise.resolve(result()).then(resolve, reject),
+  };
+  for (const method of ['select', 'eq', 'in', 'order', 'limit']) chain[method] = () => chain;
+  return chain;
+}
+
+const createSupabaseServerClient = vi.fn();
+vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: () => createSupabaseServerClient() }));
+vi.mock('@/lib/live-signals', () => ({ applyLiveSignals: async (signals: unknown) => signals }));
+const lookupMarketQuote = vi.fn();
+vi.mock('@/lib/market/quote', () => ({ lookupMarketQuote: (symbol: string) => lookupMarketQuote(symbol) }));
+
+import { getDashboardData } from '@/lib/data';
+
+const position = {
+  id: 'p1',
+  symbol: 'CBA.AX',
+  quantity: 10,
+  average_buy_price: 100,
+  brokerage_fee: 0,
+  purchase_date: null,
+  notes: null,
+  is_active: true,
+};
+
+beforeEach(() => {
+  for (const key of Object.keys(tables)) delete tables[key];
+  userResult = { data: { user: { id: 'u1' } }, error: null };
+  createSupabaseServerClient.mockReset().mockResolvedValue({
+    auth: { getUser: async () => userResult },
+    from: (table: string) => query(table),
+  });
+  lookupMarketQuote.mockReset().mockResolvedValue({ valid: false, price: null, currency: null });
+});
+
+function expectUnavailable(data: Awaited<ReturnType<typeof getDashboardData>>) {
+  expect(data.unavailable).toBe(true);
+  expect(data.generatedFrom).toBe('supabase');
+  expect(data.mode).toBe('supabase');
+  expect(data.portfolio).toEqual([]);
+  expect(data.watchlist).toEqual([]);
+  expect(data.signals).toEqual([]);
+  expect(data.alerts).toEqual([]);
+}
+
+describe('getDashboardData in live mode', () => {
+  it.each(['stock_tickers', 'stock_scanner_runs', 'stock_alerts', 'portfolio_positions', 'watchlist_items'])(
+    'reports data unavailable, not the sample book, when the %s read fails',
+    async (table) => {
+      tables[table] = { data: null, error: { message: 'paused' } };
+      expectUnavailable(await getDashboardData());
+    },
+  );
+
+  it('reports data unavailable when the client throws', async () => {
+    createSupabaseServerClient.mockResolvedValue({
+      auth: {
+        getUser: async () => {
+          throw new Error('fetch failed');
+        },
+      },
+    });
+    expectUnavailable(await getDashboardData());
+  });
+
+  it('reports data unavailable when the auth server cannot be reached', async () => {
+    userResult = { data: { user: null }, error: { name: 'AuthRetryableFetchError' } };
+    expectUnavailable(await getDashboardData());
+  });
+
+  it('never borrows sample rows for an empty database', async () => {
+    const data = await getDashboardData();
+    expect(data.unavailable).toBeFalsy();
+    expect(data.tickers).toEqual([]);
+    expect(data.scoreHistory).toEqual([]);
+    expect(data.latestRun.status).toBe('skipped');
+    expect(data.latestRun.tickersScanned).toBe(0);
+  });
+
+  it('prices a holding outside the scanned universe from a live quote, in its own currency', async () => {
+    tables.portfolio_positions = { data: [position], error: null };
+    lookupMarketQuote.mockResolvedValue({ valid: true, price: 120, currency: 'AUD' });
+    const [holding] = (await getDashboardData()).portfolio;
+    expect(holding).toMatchObject({
+      symbol: 'CBA.AX',
+      scanned: false,
+      currentPrice: 120,
+      marketValue: 1200,
+      unrealisedPnl: 200,
+      unrealisedPnlPercent: 20,
+      currency: 'AUD',
+      suggestedAction: 'Price only',
+    });
+  });
+
+  it('shows no price and no P/L, never a flat 0%, when there is no quote either', async () => {
+    tables.portfolio_positions = { data: [position], error: null };
+    const [holding] = (await getDashboardData()).portfolio;
+    expect(holding.scanned).toBe(false);
+    expect(holding.currentPrice).toBeNaN();
+    expect(holding.unrealisedPnl).toBeNaN();
+    expect(holding.unrealisedPnlPercent).toBeNaN();
+    expect(holding.currency).toBe('AUD');
+  });
+
+  it('prices an unscanned watchlist name and measures distance to its target', async () => {
+    tables.watchlist_items = {
+      data: [{ id: 'w1', symbol: 'CBA.AX', target_price: 100, target_signal_score: null, notes: null, is_active: true }],
+      error: null,
+    };
+    lookupMarketQuote.mockResolvedValue({ valid: true, price: 110, currency: 'AUD' });
+    const [row] = (await getDashboardData()).watchlist;
+    expect(row.scanned).toBe(false);
+    expect(row.currentPrice).toBe(110);
+    expect(row.distanceToTarget).toBeCloseTo(10);
+  });
+});
+
+describe('getDashboardData without Supabase', () => {
+  it('still serves the demo market scan', async () => {
+    createSupabaseServerClient.mockResolvedValue(null);
+    const data = await getDashboardData();
+    expect(data.mode).toBe('solo');
+    expect(data.unavailable).toBeFalsy();
+    expect(data.signals.length).toBeGreaterThan(0);
+  });
+});

@@ -87,6 +87,12 @@ export function LiveWire({
         ))}
       </div>
 
+      {intelligenceIsSample && (
+        <p className="border-b border-line bg-accent-tint px-3 py-1.5 text-xs leading-snug text-accent">
+          Rows tagged &quot;sample&quot; are examples, not real news.
+        </p>
+      )}
+
       <div className="divide-y divide-line">
         {shown.length === 0 && (
           <p className="px-3 py-4 text-[11px] text-ink-dim">
@@ -105,7 +111,8 @@ export function LiveWire({
                   {item.ticker && <span className="font-mono font-semibold text-ink">{item.ticker} </span>}
                   {item.text}
                 </p>
-                <p className="mt-0.5 font-mono text-[10px] text-ink-3">
+                {/* relative time is computed at render, so server and browser can differ by a second */}
+                <p className="mt-0.5 font-mono text-[10px] text-ink-3" suppressHydrationWarning>
                   {relativeTime(item.time)} · {item.source}
                   {item.sample ? ' · sample' : ''}
                 </p>

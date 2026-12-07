@@ -1,7 +1,8 @@
 /**
  * Server-side loader for the Emerging Winner Engine research queue. Reads the latest run's predictions
  * from the immutable ledger (migration 056) via the anon key (RLS: read-only). Demo-safe: with no
- * Supabase, or an empty ledger, returns the generated DEMO_QUEUE so the surface always renders honestly.
+ * Supabase, or an empty ledger, returns the generated DEMO_QUEUE (labelled illustrative). A failed read
+ * is `unavailable` - samples must never stand in for a run that could not be loaded.
  * The Python worker owns every number; this only reads them back.
  */
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -13,6 +14,15 @@ const SHADOW_NOTE =
   'historical backtest evidence, but results are not surfaced as truth until live calibration on ' +
   'matured ledger outcomes earns it. Research only, never advice.';
 
+const UNAVAILABLE: EmergingWinnerQueue = {
+  queue: [],
+  generated_at: null,
+  engine_version: '',
+  demo: false,
+  unavailable: true,
+  note: 'The latest run could not be loaded. Reload in a minute.',
+};
+
 export async function loadEmergingWinnerQueue(): Promise<EmergingWinnerQueue> {
   const supabase = await createSupabaseServerClient();
   if (!supabase) return DEMO_QUEUE;
@@ -23,7 +33,8 @@ export async function loadEmergingWinnerQueue(): Promise<EmergingWinnerQueue> {
       .select('id, started_at, engine_version')
       .order('started_at', { ascending: false })
       .limit(1);
-    if (runErr || !runs || runs.length === 0) return DEMO_QUEUE;
+    if (runErr) return UNAVAILABLE;
+    if (!runs || runs.length === 0) return DEMO_QUEUE;
 
     const run = runs[0] as { id: string; started_at: string; engine_version: string };
     const { data: preds, error: predErr } = await supabase
@@ -33,7 +44,8 @@ export async function loadEmergingWinnerQueue(): Promise<EmergingWinnerQueue> {
       .order('surfaced', { ascending: false })
       .order('priority_score', { ascending: false })
       .limit(200);
-    if (predErr || !preds || preds.length === 0) return DEMO_QUEUE;
+    if (predErr) return UNAVAILABLE;
+    if (!preds || preds.length === 0) return DEMO_QUEUE;
 
     const queue = preds.map((p) => (p as { payload: EmergingWinnerResult }).payload);
     return {
@@ -44,6 +56,6 @@ export async function loadEmergingWinnerQueue(): Promise<EmergingWinnerQueue> {
       note: SHADOW_NOTE,
     };
   } catch {
-    return DEMO_QUEUE;
+    return UNAVAILABLE;
   }
 }

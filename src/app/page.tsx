@@ -1,3 +1,4 @@
+import { finiteSum } from '@/lib/portfolio-totals';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { Suspense } from 'react';
@@ -129,7 +130,7 @@ export default async function OverviewPage() {
 
   // Goal cockpit inputs: standing (equity = holdings + cash), return basis, and the risk/goal profile
   // that personalises the action thresholds. Deterministic; safe in demo (constraints null -> cash 0).
-  const holdingsMarketValue = data.portfolio.reduce((sum, h) => sum + h.marketValue, 0);
+  const holdingsMarketValue = finiteSum(data.portfolio.map((h) => h.marketValue));
   const investedBasis = data.portfolio.reduce((sum, h) => sum + h.averagePrice * h.quantity, 0);
   const cashAvailable = typeof constraints?.cashAvailable === 'number' ? constraints.cashAvailable : 0;
   const equity = holdingsMarketValue + cashAvailable;

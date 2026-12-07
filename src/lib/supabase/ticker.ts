@@ -1,18 +1,21 @@
 import { createSupabaseServiceClient } from '@/lib/supabase/server';
 import { lookupMarketQuote } from '@/lib/market/quote';
+import { normaliseSymbol } from '@/lib/symbols';
 
 /**
  * Ensures a stock ticker exists in the `stock_tickers` table, using the service client to bypass RLS.
  * It first checks if the symbol exists via the service client.
  * If not, it fetches quote metadata from Yahoo Finance and inserts a new ticker record.
  */
-export async function ensureTickerExists(symbol: string): Promise<{ ok: boolean; error?: string }> {
+export async function ensureTickerExists(
+  symbol: string,
+): Promise<{ ok: true; symbol: string } | { ok: false; error: string }> {
   const admin = createSupabaseServiceClient();
   if (!admin) {
     return { ok: false, error: 'Supabase service client is not configured (demo mode fallback active).' };
   }
 
-  const cleanedSymbol = String(symbol).toUpperCase().trim();
+  const cleanedSymbol = normaliseSymbol(symbol);
   if (!cleanedSymbol) {
     return { ok: false, error: 'Ticker symbol cannot be empty.' };
   }
@@ -28,7 +31,7 @@ export async function ensureTickerExists(symbol: string): Promise<{ ok: boolean;
     return { ok: false, error: `Database error finding ticker: ${findError.message}` };
   }
   if (existing?.symbol) {
-    return { ok: true };
+    return { ok: true, symbol: cleanedSymbol };
   }
 
   // 2. Fetch market quote from Yahoo Finance to validate ticker and retrieve company information
@@ -40,6 +43,11 @@ export async function ensureTickerExists(symbol: string): Promise<{ ok: boolean;
 
   // 3. Upsert ticker into database using service-role client
   const resolvedSymbol = quote.symbol.toUpperCase();
+  if (resolvedSymbol !== cleanedSymbol) {
+    // "CBA" resolved to "CBA.AX", which may already be registered (and scanned) - leave it be.
+    const { data: resolvedRow } = await admin.from('stock_tickers').select('symbol').eq('symbol', resolvedSymbol).maybeSingle();
+    if (resolvedRow?.symbol) return { ok: true, symbol: resolvedSymbol };
+  }
   const { error: insertError } = await admin.from('stock_tickers').upsert(
     {
       symbol: resolvedSymbol,
@@ -60,5 +68,5 @@ export async function ensureTickerExists(symbol: string): Promise<{ ok: boolean;
     return { ok: false, error: `Failed to register ticker in system: ${insertError.message}` };
   }
 
-  return { ok: true };
+  return { ok: true, symbol: resolvedSymbol };
 }

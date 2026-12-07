@@ -537,7 +537,8 @@ export function EmergingWinnerView({ queue }: { queue: EmergingWinnerQueue }) {
       )}
 
       {queue.engine_version && (
-        <p className="mt-6 text-center text-[10px] text-ink-dim">
+        /* The server and the browser format the date in their own time zones. */
+        <p className="mt-6 text-center text-[10px] text-ink-dim" suppressHydrationWarning>
           {queue.engine_version}
           {queue.generated_at ? ` · ${new Date(queue.generated_at).toLocaleString()}` : ''}
         </p>
