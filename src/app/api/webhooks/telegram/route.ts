@@ -281,6 +281,7 @@ async function buildReply(parsed: ParsedMessage, ctx: ReplyContext): Promise<str
     case 'goal':
     case 'week':
     case 'when':
+    case 'muted':
       if (!userId || !ctx.client) return `That needs a connected account. ${pairingPrompt(ctx.base)}`;
       return [await accountAnswer(parsed.command, parsed.args, { client: ctx.client, userId, base: ctx.base, now: ctx.now }), account?.note].filter(Boolean).join('\n\n');
     case 'status':
@@ -297,6 +298,11 @@ async function buildReply(parsed: ParsedMessage, ctx: ReplyContext): Promise<str
       mutedChats.add(ctx.chatId);
       return 'Muted alert replies for this chat. This is best-effort and in-memory - it resets on redeploy. Durable mute preferences live in the web app notification settings.';
     case 'unmute':
+      // With a name it takes the mute off that name; bare, it is this chat's reply mute as before.
+      if (parsed.args.trim()) {
+        if (!userId || !ctx.client) return `That needs a connected account. ${pairingPrompt(ctx.base)}`;
+        return accountAnswer('unmute', parsed.args, { client: ctx.client, userId, base: ctx.base, now: ctx.now });
+      }
       mutedChats.delete(ctx.chatId);
       return 'Unmuted alert replies for this chat. Durable preferences live in the web app notification settings.';
     case 'paper':

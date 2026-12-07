@@ -46,7 +46,8 @@ export const RELEASES: Release[] = [
     title: 'The same buttons under every scheduled message',
     highlights: [
       'Why?, Mute a name, Less like this and Open in Lyra now sit under every scheduled Telegram message, not only the circle reads.',
-      'Mute a name offers your own watchlist, and Less like this lets you switch off the daily summary or the weekly report.',
+      'Mute a name offers your own watchlist and can be undone: tap Undo, or send /muted to see and unmute each name.',
+      'Less like this lets you switch off the daily summary or the weekly report.',
     ],
   },
   {
