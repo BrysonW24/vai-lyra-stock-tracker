@@ -16,6 +16,36 @@ Lyra opens in light, with dark one tap away.
 - In light, red and green figures, status labels and the price chart are readable instead of staying dark, and the chart changes with the theme while it is open.
 - Fixed: on the watchlist at desktop width, the signal score field ran past the edge of its panel.
 
+## [0.153.1] - 2026-12-07
+
+Robotics, quantum, AI, cybersecurity and chips, worldwide.
+
+### Changed
+
+- Lyra now follows 105 more companies and funds across those themes and the AI supply chain, in the US, Europe, Asia and Australia.
+- Ask the Telegram bot about a theme or one of these companies and it answers from the last saved closing prices, with their dates.
+- These figures start once the daily closing prices are being saved.
+
+## [0.153.0] - 2026-12-07
+
+More of Europe and Asia on the world board.
+
+### Changed
+
+- The world board and the Telegram reads now cover 67 markets, shares and currencies, up from 39.
+- Added: more European and Asian indices, chip and technology leaders, and five currencies against the US dollar.
+- Lyra can save each market's closing price after it shuts. This starts once the database change is applied; until then prices are read live as before.
+
+## [0.149.13] - 2026-12-07
+
+Plan sizes in your currency, no advice to rebalance, no prices for retired tickers.
+
+### Changed
+
+- The AI trade plan now converts a share price into your own currency before sizing, at a dated exchange rate. With no recent rate it sizes nothing.
+- AI answers that tell you to rebalance, reduce or resize a holding are now blocked, like advice to buy or sell.
+- Lyra no longer prices tickers that have been retired, in signal explanations or the Telegram circle.
+
 ## [0.149.9] - 2026-12-07
 
 Retired companies show no price, and Solo says when prices were read.
@@ -2160,7 +2190,10 @@ technology stocks. Runs on built-in demo data with zero setup.
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.0...HEAD
-[0.165.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.9...v0.165.0
+[0.165.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.1...v0.165.0
+[0.153.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.0...v0.153.1
+[0.153.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.13...v0.153.0
+[0.149.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.9...v0.149.13
 [0.149.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.8...v0.149.9
 [0.149.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.7...v0.149.8
 [0.149.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.6...v0.149.7

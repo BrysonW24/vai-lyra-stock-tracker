@@ -1,0 +1,50 @@
+name: World Sessions
+
+# Records each world market's completed session (contracts/world/instruments.json). Every run reads
+# the whole list and takes whatever has closed, so a late or missed run is made good by the next.
+
+on:
+  schedule:
+    - cron: '30 7 * * 1-5'   # Japan, Korea, Taiwan, China, Australia
+    - cron: '45 10 * * 1-5'  # Hong Kong, Singapore, India
+    - cron: '15 17 * * 1-5'  # Europe (after the later, winter close)
+    - cron: '35 21 * * 1-5'  # United States
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: world-sessions
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: Production
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-worker
+
+      - name: Record completed sessions
+        run: python -m workers.world_sessions.main
+
+  notify:
+    needs: [record]
+    if: ${{ failure() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/notify-failure
+        with:
+          title: Lyra world sessions FAILED
+          detail: record=${{ needs.record.result }} - more than a quarter of the world list was unread, or the write failed.
+          telegram-bot-token: ${{ secrets.OPS_TELEGRAM_BOT_TOKEN }}
+          telegram-chat-id: ${{ secrets.OPS_TELEGRAM_CHAT_ID }}
+          slack-webhook: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}

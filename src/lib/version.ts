@@ -33,6 +33,36 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.153.1',
+    date: '2026-12-07',
+    title: 'Robotics, quantum, AI, cybersecurity and chips, worldwide',
+    highlights: [
+      'Lyra now follows 105 more companies and funds across those themes and the AI supply chain, in the US, Europe, Asia and Australia.',
+      'Ask the Telegram bot about a theme or one of these companies and it answers from the last saved closing prices, with their dates.',
+      'These figures start once the daily closing prices are being saved.',
+    ],
+  },
+  {
+    version: '0.153.0',
+    date: '2026-12-07',
+    title: 'More of Europe and Asia on the world board',
+    highlights: [
+      'The world board and the Telegram reads now cover 67 markets, shares and currencies, up from 39.',
+      'Added: more European and Asian indices, chip and technology leaders, and five currencies against the US dollar.',
+      'Lyra can save each market\'s closing price after it shuts. This starts once the database change is applied; until then prices are read live as before.',
+    ],
+  },
+  {
+    version: '0.149.13',
+    date: '2026-12-07',
+    title: 'Plan sizes in your currency, no advice to rebalance, no prices for retired tickers',
+    highlights: [
+      'The AI trade plan now converts a share price into your own currency before sizing, at a dated exchange rate. With no recent rate it sizes nothing.',
+      'AI answers that tell you to rebalance, reduce or resize a holding are now blocked, like advice to buy or sell.',
+      'Lyra no longer prices tickers that have been retired, in signal explanations or the Telegram circle.',
+    ],
+  },
+  {
     version: '0.149.9',
     date: '2026-12-07',
     title: 'Retired companies show no price, and Solo says when prices were read',

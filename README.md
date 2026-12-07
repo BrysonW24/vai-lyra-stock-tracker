@@ -430,6 +430,10 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.153.1  2026-12-07  Robotics, quantum, AI, cybersecurity and chips, worldwide
+0.153.0  2026-12-07  More of Europe and Asia on the world board
+0.149.13  2026-12-07  Plan sizes in your currency, no advice to rebalance, no prices for retired tickers
+0.149.9  2026-12-07  Retired companies show no price, and Solo says when prices were read
 0.149.8  2026-12-07  The track record measures every setup, not just the oldest thousand
 0.149.7  2026-12-07  Answering one setup question no longer overwrites the rest of your setup
 0.149.6  2026-12-07  No alert offers without an account, old records say how old they are, and two phone pages fit
@@ -614,7 +618,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(183 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(187 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

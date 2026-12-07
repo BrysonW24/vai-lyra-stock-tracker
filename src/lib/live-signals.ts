@@ -21,6 +21,7 @@ import type {
   SignalStatus,
 } from '@/types/scanner';
 import { computeLyraScore } from '@/lib/score-model';
+import { isRetired } from '@/lib/retired-symbols';
 
 const ALERT_THRESHOLD = 75;
 const WATCHLIST_THRESHOLD = 60;
@@ -316,6 +317,7 @@ function summaryFor(s: Snap): SignalRow['summary'] {
 // Exported for the per-symbol refresh route (/api/signals/[symbol]) so an open
 // drawer can pull current engine numbers instead of the page-load snapshot.
 export async function buildLiveSignal(symbol: string): Promise<Partial<SignalRow> | null> {
+  if (await isRetired(symbol)) return null;
   const ohlcv = await fetchOhlcv(symbol);
   if (!ohlcv) return null;
 
