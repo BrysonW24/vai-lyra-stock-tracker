@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.196.6',
+    date: '2026-12-07',
+    title: 'STOP from an operator chat says what still arrives',
+    highlights: [
+      'STOP sent from a chat the server is set up to message now says which messages can still arrive there, in place of saying Lyra will not message it again.',
+    ],
+  },
+  {
     version: '0.176.20',
     date: '2026-12-07',
     title: 'A setting STOP could not save is now recorded',
