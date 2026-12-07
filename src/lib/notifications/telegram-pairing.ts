@@ -81,9 +81,21 @@ export async function completeTelegramPairing(
     { onConflict: 'user_id,channel_type,destination' },
   );
   if (error) return { outcome: 'error' };
+  await recordChatProof(client, row.user_id, chatId, stamp);
   await client.from('user_alert_preferences').upsert({ user_id: row.user_id, telegram_enabled: true, updated_at: stamp }, { onConflict: 'user_id' });
   await client.from('channel_pairing_codes').update({ used_at: stamp }).eq('id', row.id);
   return { outcome: 'paired', userId: row.user_id };
+}
+
+/**
+ * The server's own record that this private chat opened this account's connect link (migration 071;
+ * the account cannot write it). A group is never recorded. A failure leaves the pairing as it is.
+ */
+async function recordChatProof(client: SupabaseLike, userId: string, chatId: string, stamp: string): Promise<void> {
+  if (!/^\d+$/.test(chatId)) return;
+  const { error } = await client.from('telegram_chat_proofs').upsert({ chat_id: chatId, user_id: userId, proven_at: stamp }, { onConflict: 'chat_id' });
+  const code = (error as { code?: string } | null)?.code;
+  if (error && code !== 'PGRST205' && code !== '42P01') console.warn(JSON.stringify({ at: 'telegram.pairing', event: 'proof_not_saved', code: code ?? 'error' }));
 }
 
 /** The account a chat is connected to, if any (an active Telegram channel row with that chat id). */
@@ -111,6 +123,8 @@ export async function pairedAccountForChat(client: SupabaseLike, chatId: string)
 
 /** STOP from a paired chat: retire the channel and switch the preference off, so nothing else is sent there. */
 export async function disconnectChat(client: SupabaseLike, chatId: string, now: Date = new Date()): Promise<string | null> {
+  // The chat's own STOP also withdraws its record, whether or not an account is connected.
+  await client.from('telegram_chat_proofs').delete().eq('chat_id', chatId);
   const userId = await pairedUserForChat(client, chatId);
   if (!userId) return null;
   const stamp = now.toISOString();

@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.190.1',
+    date: '2026-12-07',
+    title: 'A Telegram chat you connect is part of your download and deletion again',
+    highlights: [
+      'Connect Telegram in Settings > Notifications to have what Lyra holds under that chat included; a chat connected before now needs connecting once more',
+      'STOP in the chat takes it out again',
+    ],
+  },
+  {
     version: '0.190.0',
     date: '2026-12-07',
     title: 'Your download and account deletion use confirmed details only',

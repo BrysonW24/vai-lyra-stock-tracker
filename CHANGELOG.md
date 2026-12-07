@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.190.1] - 2026-12-07
+
+A Telegram chat you connect is part of your download and deletion again.
+
+### Changed
+
+- Connect Telegram in Settings > Notifications to have what Lyra holds under that chat included; a chat connected before now needs connecting once more
+- STOP in the chat takes it out again
+
 ## [0.190.0] - 2026-12-07
 
 Your download and account deletion use confirmed details only.
@@ -3263,7 +3272,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.1...HEAD
+[0.190.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.190.1
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.32...v0.190.0
 [0.166.32]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.31...v0.166.32
 [0.166.31]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.30...v0.166.31

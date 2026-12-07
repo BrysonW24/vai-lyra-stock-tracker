@@ -115,6 +115,26 @@ describe('exporting an account', () => {
   });
 });
 
+describe('a chat the server saw open the connect link', () => {
+  const proven: Rows = {
+    ...rows,
+    telegram_chat_proofs: [
+      { chat_id: '111', user_id: 'me' },
+      { chat_id: '222', user_id: 'someone else' },
+    ],
+  };
+
+  it('is in the download and the deletion, and only that chat', async () => {
+    const result = await exportPerson(fakeAdmin(proven, []), me, { redis: fakeRedis([]), sharedStore: true });
+    expect(result.circle).toEqual([expect.objectContaining({ chatId: '111', feedback: [{ chatId: '111', text: 'mine' }] })]);
+    const commands: string[][] = [];
+    await erasePerson(fakeAdmin(proven, []), me, { redis: fakeRedis(commands), sharedStore: true });
+    expect(JSON.stringify(commands)).toContain('lyra:circle:member:111');
+    expect(commands.filter((c) => c[0] === 'LREM').map((c) => c[3])).toEqual([JSON.stringify({ chatId: '111', text: 'mine' })]);
+    expect(JSON.stringify(commands)).not.toMatch(/222|999/);
+  });
+});
+
 describe('a channel on the account is not a confirmed detail', () => {
   const withOthers: Rows = {
     ...rows,
