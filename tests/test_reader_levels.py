@@ -33,3 +33,8 @@ def test_the_quiet_day_line():
     assert quiet_levels_line(1, [{"alert_type": "score_jump"}]) == "The level you set was not crossed today."
     assert quiet_levels_line(2, [{"alert_type": "reader_level_below"}]) is None
     assert quiet_levels_line(0, []) is None
+    # A level on a name Lyra does not scan is never reported as not crossed.
+    assert quiet_levels_line(0, [], unscanned=1) == "1 level you set is saved but not yet checked: Lyra only checks names it scans."
+    assert quiet_levels_line(1, [], unscanned=2) == (
+        "The level you set on names Lyra scans was not crossed today. 2 levels you set are saved but not yet checked: Lyra only checks names it scans."
+    )
