@@ -77,7 +77,7 @@ from workers.stock_scanner.generation_record import PRODUCTION, REHEARSAL, Gener
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.market_context import YAHOO_HEADERS, YAHOO_URL, _session_change
 from workers.stock_scanner.models import PortfolioPosition, WatchlistItem
-from workers.stock_scanner.splits import YahooSplits, adjust_watchlist_for_splits, position_levels, quiet_source, split_note, unchecked_line
+from workers.stock_scanner.splits import YahooSplits, adjust_watchlist_for_splits, position_levels, quiet_source, split_note, unchecked_line, unread_line
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 from workers.stock_scanner.message_ledger import count_send
 from workers.stock_scanner.message_log import log_send
@@ -151,9 +151,9 @@ class Holding:
     symbol: str
     stop: float | None = None  # the nearest stop the reader set (the highest)
     target: float | None = None  # the nearest take-profit the reader set (the lowest)
-    stop_split: float = 1.0  # what the shown level was divided by for a share split
-    target_split: float = 1.0
-    unchecked: bool = False  # a level that predates a split and cannot be placed
+    stop_note: str = ""  # said with the stop when a share split converted it
+    target_note: str = ""
+    unchecked: tuple[str, ...] = ()  # one sentence for each level that cannot be checked
 
 
 @dataclass(frozen=True)
@@ -161,7 +161,7 @@ class WatchItem:
     symbol: str
     target: float | None = None
     reference: float | None = None  # the price when it was added: below it, the target is a dip to wait for
-    target_split: float = 1.0
+    note: str = ""  # the split sentence: converted, or not checked
     unchecked: bool = False
 
 
@@ -297,15 +297,14 @@ def priorities(inputs: GuideInputs) -> list[str]:
             days = (when - inputs.today).days
             away = "today (US date)" if days == 0 else ("tomorrow (US date)" if days == 1 else f"in {days} days")
             ranked.append((0, 0.0, f"{symbol} is expected to report earnings on {short_day(when)}, {away}. Results can move a share sharply; Lyra's setup reading does not include them."))
-        if holding.unchecked:
-            ranked.append((1, 0.0, unchecked_line(symbol)))
+        ranked.extend((1, 0.0, line) for line in holding.unchecked)
         if price is not None and holding.stop:
             if price <= holding.stop:
-                ranked.append((0, 99.0, f"{symbol} closed at {money(price)}, at or below the {money(holding.stop)} stop you set{split_note(holding.stop, holding.stop_split)}."))
+                ranked.append((0, 99.0, f"{symbol} closed at {money(price)}, at or below the {money(holding.stop)} stop you set{holding.stop_note}."))
             elif _distance_pct(price, holding.stop) <= NEAR_LEVEL_PCT:
-                ranked.append((1, 0.0, f"{symbol} closed at {money(price)}, {_distance_pct(price, holding.stop):.1f}% above the {money(holding.stop)} stop you set{split_note(holding.stop, holding.stop_split)}."))
+                ranked.append((1, 0.0, f"{symbol} closed at {money(price)}, {_distance_pct(price, holding.stop):.1f}% above the {money(holding.stop)} stop you set{holding.stop_note}."))
         if price is not None and holding.target and price >= holding.target:
-            ranked.append((1, 0.0, f"{symbol} closed at {money(price)}, at or above the {money(holding.target)} take-profit level you set{split_note(holding.target, holding.target_split)}."))
+            ranked.append((1, 0.0, f"{symbol} closed at {money(price)}, at or above the {money(holding.target)} take-profit level you set{holding.target_note}."))
         ticker = by_symbol.get(symbol)
         # The session's move from the closing quote when there is one - the scanner's hourly bars can
         # be a bar short of the close - and from the scanner's reading otherwise.
@@ -343,13 +342,13 @@ def priorities(inputs: GuideInputs) -> list[str]:
         quote = inputs.quotes.get(item.symbol)
         price = quote.price if quote else None
         if item.unchecked:
-            ranked.append((1, 0.0, unchecked_line(item.symbol)))
+            ranked.append((1, 0.0, item.note))
         if price is None or not item.target:
             continue
         # A watchlist target is Lyra's "Buy under" level (watchlist_engine: price at or under it), so it
         # is reached from above, whatever price the name was added at.
         if price <= item.target:
-            ranked.append((1, 0.0, f"{item.symbol} closed at {money(price)}, at or under the {money(item.target)} buy level you set{split_note(item.target, item.target_split)}."))
+            ranked.append((1, 0.0, f"{item.symbol} closed at {money(price)}, at or under the {money(item.target)} buy level you set{item.note}."))
 
     ranked.sort(key=lambda entry: (entry[0], -entry[1]))
     seen: set[str] = set()
@@ -528,25 +527,31 @@ def load_holdings(client: Any, user_id: str, history: Any = None, today: date | 
             continue
         current = merged.get(symbol, Holding(symbol))
         stop, target = _number(row.get("stop_loss_price")), _number(row.get("take_profit_price"))
-        factor, lost = 1.0, False
+        notes, lost = ("", ""), ()
         if history is not None and (stop or target):
             lot = PortfolioPosition(
                 id=None, symbol=symbol, quantity=_number(row.get("quantity")) or 0.0, average_buy_price=_number(row.get("average_buy_price")),
                 purchase_date=row.get("purchase_date"), stop_loss_price=stop, take_profit_price=target, created_at=row.get("created_at"),
             )
+            say = unchecked_line
             try:
                 with quiet_source():
                     levels = position_levels(lot, history, today or datetime.now(timezone.utc).date())
-            except Exception:  # noqa: BLE001 - a history that cannot be read leaves the record as written
-                pass
+            except Exception:  # noqa: BLE001 - not checked, and said so
+                levels, say = None, unread_line
+            if levels is None:
+                lost = tuple(say(symbol, level) for level in (stop, target) if level)
+                stop = target = None
             else:
-                stop, target, factor = levels if levels else (None, None, 1.0)
-                lost = levels is None
-        stops = [pair for pair in ((current.stop, current.stop_split), (stop, factor)) if pair[0]]
-        targets = [pair for pair in ((current.target, current.target_split), (target, factor)) if pair[0]]
-        highest = max(stops, default=(None, 1.0))
-        lowest = min(targets, default=(None, 1.0))
-        merged[symbol] = replace(current, stop=highest[0], stop_split=highest[1], target=lowest[0], target_split=lowest[1], unchecked=current.unchecked or lost)
+                factor = levels[2]
+                if factor != 1:
+                    notes = tuple(split_note(level) if level else "" for level in (stop, target))
+                stop, target = levels[0], levels[1]
+        stops = [pair for pair in ((current.stop, current.stop_note), (stop, notes[0])) if pair[0]]
+        targets = [pair for pair in ((current.target, current.target_note), (target, notes[1])) if pair[0]]
+        highest = max(stops, default=(None, ""))
+        lowest = min(targets, default=(None, ""))
+        merged[symbol] = replace(current, stop=highest[0], stop_note=highest[1], target=lowest[0], target_note=lowest[1], unchecked=current.unchecked + lost)
     return sorted(merged.values(), key=lambda h: h.symbol)
 
 
@@ -559,12 +564,12 @@ def load_watchlist(client: Any, user_id: str, history: Any = None, today: date |
         if symbol:
             found[symbol] = WatchlistItem(
                 id=None, symbol=symbol, target_price=_number(row.get("target_price")), reference_price=_number(row.get("reference_price")),
-                target_price_set_at=row.get("target_price_set_at"), created_at=row.get("created_at"),
+                target_price_set_at=row.get("target_price_set_at"), created_at=row.get("created_at"), updated_at=row.get("updated_at"),
             )
     items = list(found.values())
     if history is not None:
         items = adjust_watchlist_for_splits(items, history, today or datetime.now(timezone.utc).date())
-    return sorted((WatchItem(i.symbol, i.target_price, i.reference_price, i.target_split_factor, i.target_unchecked) for i in items), key=lambda w: w.symbol)
+    return sorted((WatchItem(i.symbol, i.target_price, i.reference_price, i.level_note, i.target_unchecked) for i in items), key=lambda w: w.symbol)
 
 
 def load_events(client: Any, start: date, days: int = 7) -> list[CalendarEvent]:

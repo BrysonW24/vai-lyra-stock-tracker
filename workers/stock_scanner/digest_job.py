@@ -32,7 +32,7 @@ from workers.stock_scanner.review_job import (
     portfolio_performance_for_user,
     send_periodic_reviews,
 )
-from workers.stock_scanner.splits import YahooSplits, adjust_watchlist_for_splits, unchecked_line
+from workers.stock_scanner.splits import YahooSplits, adjust_watchlist_for_splits
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
 LOGGER = get_logger("stock_scanner.digest_job")
@@ -225,14 +225,14 @@ def send_digests(
             title, body, payload = compose_digest(signals, alerts, window_label)
             if notification_type == "daily_digest":
                 items = adjust_watchlist_for_splits(repo.load_watchlist_items(user_id=user_id), split_history, now.date())
-                # A level that predates a split is not checked, so it is never reported as not crossed.
-                resplit = [item.symbol for item in items if item.target_unchecked]
+                # A level that cannot be checked is never reported as not crossed.
+                resplit = [item.level_note for item in sorted(items, key=lambda item: item.symbol) if item.target_unchecked]
                 levelled = [item.symbol for item in items if item.target_price]
                 scanned = {ticker.symbol for ticker in repo.load_active_tickers()} if levelled else set()
                 checked = sum(1 for symbol in levelled if symbol in scanned)
                 quiet = quiet_levels_line(checked, alerts, len(levelled) - checked)
                 if resplit:
-                    quiet = " ".join(filter(None, [quiet, *(unchecked_line(symbol) for symbol in sorted(resplit))]))
+                    quiet = " ".join(filter(None, [quiet, *resplit]))
                 if quiet:
                     lines = body.split("\n")
                     lines.insert(max(len(lines) - 1, 0), quiet)

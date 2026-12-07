@@ -9,7 +9,8 @@ neither, the holding gets no overlay rather than a wrong one.
 
 A price the reader typed (a watch level, a stop, the price when a name was added) carries no such
 evidence, so it goes by date: divided by every split that took effect after it was set, never written
-back. With no date and a split in the past year it is left unchecked: no alert, no trigger.
+back. With no date and a split in the past year, or with a history that cannot be read, it is left
+unchecked: no alert, no trigger. The web app words these lines the same way.
 
 The same rules run in the web app: src/lib/holding-splits.ts.
 """
@@ -107,13 +108,24 @@ def level_factor(splits: list[tuple[str, float]], set_at: str | None, today: dat
     return math.prod(ratio for when, ratio in splits if day < when <= today.isoformat())
 
 
-def unchecked_line(symbol: str) -> str:
-    return f"Your {symbol} level was set before a share split and needs setting again."
+def unchecked_line(symbol: str, level: float) -> str:
+    return f"{symbol}: your ${level:,.2f} level was set before a share split, so Lyra is not checking it. Set it again at today's share price."
 
 
-def split_note(level: float, factor: float) -> str:
-    """" ($1,000.00 before the share split)" beside an adjusted level, or nothing."""
-    return "" if factor == 1 else f" (${level * factor:,.2f} before the share split)"
+def unread_line(symbol: str, level: float) -> str:
+    """For a history that could not be read: it claims no split."""
+    return f"{symbol}: share split history is unavailable, so your ${level:,.2f} level is not being checked."
+
+
+def split_note(typed: float) -> str:
+    """Beside an adjusted level inside a sentence that already states it."""
+    return f" (${typed:,.2f} before the share split)"
+
+
+def later_stamp(first: str | None, second: str | None) -> str | None:
+    """The later of two stored stamps; the one that can be read when only one can."""
+    held = [value for value in (first, second) if set_day(value)]
+    return max(held, key=lambda value: (set_day(value), str(value)), default=None)
 
 
 def _divided(price: float | None, factor: float | None) -> float | None:
@@ -122,7 +134,7 @@ def _divided(price: float | None, factor: float | None) -> float | None:
 
 def adjust_watchlist_for_splits(items: list[WatchlistItem], history, today: date, symbols=None) -> list[WatchlistItem]:
     """Watch levels and add-time prices in today's shares. `symbols` limits the history reads to names
-    that will be checked. A history that cannot be read leaves the record as it is."""
+    that will be checked. A history that cannot be read leaves both unchecked."""
     adjusted: list[WatchlistItem] = []
     converted = unchecked = unread = 0
     for item in items:
@@ -132,25 +144,29 @@ def adjust_watchlist_for_splits(items: list[WatchlistItem], history, today: date
         try:
             with quiet_source():
                 splits = history.splits(item.symbol)
-        except Exception:  # noqa: BLE001 - counted below; the record is left as written
+        except Exception:  # noqa: BLE001 - counted below
             unread += 1
-            adjusted.append(item)
+            note = unread_line(item.symbol, item.target_price) if item.target_price else ""
+            adjusted.append(replace(item, target_price=None, reference_price=None, target_unchecked=bool(item.target_price), level_note=note))
             continue
-        # The set date of a level is migration 086's column; before it, the day the name was added.
-        level_by = level_factor(splits, item.target_price_set_at or item.created_at, today)
+        # Migration 086's column dates the level. Without it, the later of the two row stamps: a level
+        # changed in place moves updated_at and not created_at.
+        level_by = level_factor(splits, item.target_price_set_at or later_stamp(item.created_at, item.updated_at), today)
         price_by = level_factor(splits, item.created_at, today)
-        lost = bool(item.target_price) and level_by is None
-        if lost:
+        note, lost = "", False
+        if item.target_price and level_by is None:
+            note, lost = unchecked_line(item.symbol, item.target_price), True
             unchecked += 1
         elif item.target_price and level_by != 1:
+            note = split_note(item.target_price)
             converted += 1
         adjusted.append(
             replace(
                 item,
                 target_price=_divided(item.target_price, level_by),
                 reference_price=_divided(item.reference_price, price_by),
-                target_split_factor=(level_by or 1.0) if item.target_price else 1.0,
                 target_unchecked=lost,
+                level_note=note,
             )
         )
     if converted or unchecked or unread:
@@ -190,7 +206,8 @@ def adjust_positions_for_splits(
     history,
     today: date,
 ) -> list[PortfolioPosition]:
-    """Positions counted in today's shares. A history that cannot be read leaves the record as it is."""
+    """Positions counted in today's shares. A history that cannot be read leaves the count and cost as they
+    are, with no stop or take-profit to check."""
     adjusted: list[PortfolioPosition] = []
     converted = withheld = unread = 0
     for position in positions:
@@ -204,7 +221,7 @@ def adjust_positions_for_splits(
                     levels = position_levels(position, history, today)
             except Exception:  # noqa: BLE001 - counted below
                 unread += 1
-                adjusted.append(position)
+                adjusted.append(replace(position, stop_loss_price=None, take_profit_price=None))
                 continue
             if levels is None:
                 withheld += 1
@@ -218,7 +235,7 @@ def adjust_positions_for_splits(
                 state, factor = split_state(position, history.splits(position.symbol), history.close_on, today, current_prices[position.symbol])
         except Exception:  # noqa: BLE001 - counted below; no history is not a reason to drop a holding
             unread += 1
-            adjusted.append(position)
+            adjusted.append(replace(position, stop_loss_price=None, take_profit_price=None))
             continue
         if state == "unknown":
             withheld += 1

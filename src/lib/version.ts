@@ -28,7 +28,7 @@ export const RELEASES: Release[] = [
     title: 'Price levels you set before a share split',
     highlights: [
       'After a share split, Lyra\'s messages divide a watch level, a stop, a take-profit level and the price when you added a name by the split, and show what you typed beside the new figure.',
-      'Where Lyra cannot tell whether a level was set before the split, it sends no alert for it and says the level needs setting again.',
+      'Where Lyra cannot tell whether a level was set before the split, or cannot read the split history, it sends no alert for that level and says so.',
     ],
   },
   {

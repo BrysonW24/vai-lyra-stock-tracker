@@ -199,10 +199,11 @@ class WatchlistItem:
     # When target_price was set (migration 086); None before it is applied or for older levels.
     target_price_set_at: str | None = None
     created_at: str | None = None
-    # Set by splits.adjust_watchlist_for_splits, never stored: what the level was divided by, and
-    # whether it predates a split that cannot be placed (then target_price is None here).
-    target_split_factor: float = 1.0
+    updated_at: str | None = None
+    # Set by splits.adjust_watchlist_for_splits, never stored: whether the level cannot be checked
+    # (then target_price is None here), and the words that say so or name the level before a split.
     target_unchecked: bool = False
+    level_note: str = ""
 
 
 @dataclass(frozen=True)

@@ -65,7 +65,7 @@ def calculate_watchlist_overlays(
                     "movement_alert_pcts": list(item.movement_alert_pcts),
                     "trigger_state": trigger_state,
                     "notes": item.notes,
-                    **({"target_split_factor": item.target_split_factor} if item.target_split_factor != 1 else {}),
+                    **({"level_note": item.level_note} if item.level_note else {}),
                     **({"target_unchecked": True} if item.target_unchecked else {}),
                 },
             )

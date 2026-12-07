@@ -8,7 +8,6 @@ from zoneinfo import ZoneInfo
 
 from workers.stock_scanner.config import Settings
 from workers.stock_scanner.models import PortfolioOverlay, SignalResult, WatchlistOverlay
-from workers.stock_scanner.splits import split_note
 
 
 @dataclass(frozen=True)
@@ -74,7 +73,7 @@ def reader_level_decisions(overlays: list[WatchlistOverlay], previous_close: dic
                 symbol=overlay.symbol,
                 alert_type=f"reader_level_{side}",
                 channel="multi_channel",
-                reason=f"{overlay.symbol} closed the hour at ${now:,.2f}, {side} the ${level:,.2f} level you set{_set_on(overlay)}{split_note(level, overlay.explanation.get('target_split_factor', 1))}.",
+                reason=f"{overlay.symbol} closed the hour at ${now:,.2f}, {side} the ${level:,.2f} level you set{_set_on(overlay)}{overlay.explanation.get('level_note', '')}.",
                 cooldown_hours=12,
                 payload={
                     "target_price": level,

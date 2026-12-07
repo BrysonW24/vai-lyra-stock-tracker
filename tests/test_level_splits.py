@@ -14,6 +14,9 @@ from workers.stock_scanner.watchlist_engine import calculate_watchlist_overlays
 TODAY = date(2026, 12, 7)
 NOW = datetime(2026, 12, 7, 20, tzinfo=timezone.utc)
 BEFORE, AFTER = "2026-10-01T00:00:00+00:00", "2026-11-20T00:00:00+00:00"
+SPLIT = " ($1,000.00 before the share split)"
+LOST = "XYZ: your $1,000.00 level was set before a share split, so Lyra is not checking it. Set it again at today's share price."
+UNREAD = "XYZ: share split history is unavailable, so your $1,000.00 level is not being checked."
 
 
 class History:
@@ -57,12 +60,17 @@ def test_a_level_set_before_a_split_is_divided_and_sends_nothing_false() -> None
 def test_an_adjusted_level_says_what_was_typed() -> None:
     [adjusted] = adjust_watchlist_for_splits([item(reference_price=None)], History(), TODAY)
     crossed = reader_level_decisions(overlays(adjusted, 99.0), {"XYZ": 101.0})
-    assert crossed[0].reason == "XYZ closed the hour at $99.00, below the $100.00 level you set ($1,000.00 before the share split)."
+    assert crossed[0].reason == f"XYZ closed the hour at $99.00, below the $100.00 level you set{SPLIT}."
 
 
 def test_a_level_set_after_the_split_is_left_alone() -> None:
     [kept] = adjust_watchlist_for_splits([item(target_price=100.0, target_price_set_at=AFTER)], History(), TODAY)
-    assert (kept.target_price, kept.reference_price, kept.target_split_factor) == (100.0, 120.0, 1.0)
+    assert (kept.target_price, kept.reference_price, kept.level_note) == (100.0, 120.0, "")
+
+
+def test_without_the_set_date_a_level_changed_in_place_goes_by_updated_at() -> None:
+    [kept] = adjust_watchlist_for_splits([item(target_price=100.0, updated_at=AFTER)], History(), TODAY)
+    assert (kept.target_price, kept.reference_price) == (100.0, 120.0)
 
 
 def test_with_no_date_the_level_is_unchecked_no_alert_and_no_trigger() -> None:
@@ -70,6 +78,7 @@ def test_with_no_date_the_level_is_unchecked_no_alert_and_no_trigger() -> None:
     assert lost.target_unchecked and lost.target_price is None and lost.reference_price is None
     assert overlays(lost)[0].watchlist_trigger_state != "triggered"
     assert alerts(lost) == []
+    assert lost.level_note == LOST
 
 
 def test_the_set_day_is_the_new_york_day() -> None:
@@ -79,12 +88,20 @@ def test_the_set_day_is_the_new_york_day() -> None:
     assert level_factor(splits, "2026-11-10T15:00:00+00:00", TODAY) == 1.0
 
 
-def test_a_history_that_cannot_be_read_leaves_the_record() -> None:
-    class Down(History):
-        def splits(self, symbol: str):
-            raise RuntimeError("down")
+class Down(History):
+    def splits(self, symbol: str):
+        raise RuntimeError("down")
 
-    assert adjust_watchlist_for_splits([item()], Down(), TODAY)[0].target_price == 1000.0
+
+def test_an_unreadable_split_history_checks_nothing_and_claims_no_split() -> None:
+    [lost] = adjust_watchlist_for_splits([item()], Down(), TODAY)
+    assert alerts(lost) == []
+    assert lost.level_note == UNREAD
+    lot = PortfolioPosition(id="p", symbol="XYZ", quantity=1, average_buy_price=1000.0, stop_loss_price=900.0)
+    [held] = adjust_positions_for_splits([lot], {"XYZ": 110.0}, Down(), TODAY)
+    assert (held.quantity, held.average_buy_price, held.stop_loss_price) == (1, 1000.0, None)
+    holdings, *_, lines = guide({"portfolio_positions": [position(take_profit_price=None, stop_loss_price=1000.0)]}, Down())
+    assert holdings[0].stop is None and lines == [UNREAD]
 
 
 def test_a_stop_on_a_lot_with_no_price_paid_is_divided_by_date() -> None:
@@ -129,14 +146,14 @@ def test_the_morning_guide_asks_for_a_level_it_cannot_place() -> None:
     holdings, watchlist, quotes, lines = guide(
         {"portfolio_positions": [position(average_buy_price=350.0)], "watchlist_items": [{"symbol": "XYZ", "target_price": 1000.0}]}, History()
     )
-    assert lines == ["Your XYZ level was set before a share split and needs setting again."]
+    assert lines == [LOST.replace("$1,000.00", "$900.00"), LOST.replace("$1,000.00", "$1,050.00"), LOST]
     assert rg._levels_line(holdings, watchlist, quotes) is None
 
 
 def test_the_short_update_uses_the_adjusted_level() -> None:
     _, watchlist, quotes, _ = guide({"watchlist_items": [WATCH]}, History(), price=99.0)
     message = rg.compose_update(rg.MORNING, NOW, mg.ZoneInfo("Australia/Sydney"), ["XYZ"], quotes, {w.symbol: w.target for w in watchlist}, [], 0, {w.symbol: w for w in watchlist})
-    assert "at or below the $100.00 level you set ($1,000.00 before the share split)" in message.body
+    assert f"at or below the $100.00 level you set{SPLIT}" in message.body
 
 
 def test_the_digest_never_calls_an_unchecked_level_not_crossed(monkeypatch) -> None:
@@ -159,5 +176,5 @@ def test_the_digest_never_calls_an_unchecked_level_not_crossed(monkeypatch) -> N
     )
     settings = SimpleNamespace(notification_dispatch_enabled=True, default_user_id=None, default_timeframe="1h")
     digest_job.send_digests(repo, settings, datetime(2026, 12, 7, 22, tzinfo=timezone.utc))
-    assert "Your XYZ level was set before a share split and needs setting again." in bodies[0]
+    assert LOST in bodies[0]
     assert "not crossed" not in bodies[0]

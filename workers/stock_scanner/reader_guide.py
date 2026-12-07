@@ -47,7 +47,7 @@ from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.notification_dispatch import dispatch_notification
 from workers.stock_scanner.send_queue import open_queue
-from workers.stock_scanner.splits import YahooSplits, split_note, unchecked_line
+from workers.stock_scanner.splits import YahooSplits
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 from workers.stock_scanner.trading_facts import load_facts, next_fact
 
@@ -389,9 +389,9 @@ def compose_update(slot: str, now: datetime, zone: ZoneInfo, names: list[str], q
             level = levels.get(symbol)
             item = (watched or {}).get(symbol)
             if item and item.unchecked:
-                line += f" - {unchecked_line(symbol)}"
+                line += f"\n- {item.note}"
             elif level and q.price <= level:
-                line += f" - at or below the {mg.money(level)} level you set{split_note(level, item.target_split if item else 1)}"
+                line += f" - at or below the {mg.money(level)} level you set{item.note if item else ''}"
             found.append(line)
         lines = ["Latest US closing prices for your names", *found] if found else ["Lyra could not read closing prices for your names this time."]
         unlisted = len(names) - len(found)
