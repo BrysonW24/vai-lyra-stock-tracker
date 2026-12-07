@@ -7,6 +7,7 @@
  * A preference decides what Lyra reports on, never what anyone should do about it.
  */
 import choices from '../../../contracts/preferences/choices.json';
+import { DEFAULT_SCHEDULE, normaliseSchedule, type Schedule } from './schedule';
 
 export type CapTier = 'micro' | 'small' | 'mid' | 'large' | 'mega';
 
@@ -37,6 +38,9 @@ export interface PreferenceProfile {
   regions: string[];
   holdings: string[];
   detail: Detail;
+  schedule: Schedule;
+  /** Fun facts a day: none, one (after the first slot) or two (after each). */
+  funFacts: 0 | 1 | 2;
   learning: boolean;
   noticed: Noticed[];
 }
@@ -48,6 +52,8 @@ export const EMPTY_PROFILE: PreferenceProfile = {
   regions: [],
   holdings: [],
   detail: 'full',
+  schedule: DEFAULT_SCHEDULE,
+  funFacts: 2,
   learning: true,
   noticed: [],
 };
@@ -85,6 +91,8 @@ export function normaliseProfile(raw: unknown, nowMs: number = Date.now()): Pref
     regions: known(input.regions, new Set(REGIONS)),
     holdings: [...new Set(holdings)].slice(0, MAX_PROFILE_HOLDINGS),
     detail: input.detail === 'short' ? 'short' : 'full',
+    schedule: normaliseSchedule(input.schedule),
+    funFacts: input.funFacts === 0 || input.funFacts === 1 ? input.funFacts : 2,
     learning,
     noticed: noticed.slice(0, MAX_PROFILE_HOLDINGS),
   };
