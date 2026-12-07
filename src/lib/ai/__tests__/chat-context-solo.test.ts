@@ -11,6 +11,7 @@ const data = {
       scoreDelta: -22,
       rsi: 52.9,
       status: 'weakening',
+      lastUpdated: '2026-12-06T03:05:00Z',
     },
     { symbol: 'BHP.AX', close: 40, score: 51, scoreDelta: 3, rsi: 48, status: 'improving' },
   ],
@@ -26,7 +27,7 @@ describe('Solo device grounding', () => {
     expect(result).toContain('USD holdings with a price total $208.76.');
     expect(result).toContain('No current price is available for AMD: left out of every total and weight');
     expect(result).toContain('- AMD: 2 shares, average $150.00, no current price available, no scan signal available.');
-    expect(result).toContain('last scanned price $208.76, value $208.76, weight 100% of the priced USD holdings only');
+    expect(result).toContain('last scanned price $208.76 (read 6 Dec 2026, 14:05 Sydney time), value $208.76, weight 100% of the priced USD holdings only');
     // What they paid for AMD is in no total, and is not shown as its price or value.
     expect(result).not.toContain('508.76');
     expect(result).not.toContain('value $300.00');
@@ -98,7 +99,7 @@ describe('Solo device grounding', () => {
     expect(result).toContain('USD holdings with a price total $208.76.');
     expect(result).toContain('AUD holdings with a price total A$400.00.');
     expect(result).toContain('never add totals together');
-    expect(result).toContain('average A$40.00, last scanned price A$40.00, value A$400.00, weight 100% of the priced AUD holdings only');
+    expect(result).toContain('average A$40.00, last scanned price A$40.00 (time of reading not stored), value A$400.00, weight 100% of the priced AUD holdings only');
     expect(result).toContain('target A$38.00');
     // 208.76 + 400, the figure the old single total gave.
     expect(result).not.toContain('608.76');

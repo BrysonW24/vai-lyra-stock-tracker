@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.166.31] - 2026-12-07
+
+Chat says when a price was read.
+
+### Changed
+
+- Without an account, the chat now has the date and time each last scanned price was read, or says none is stored.
+
 ## [0.166.30] - 2026-12-07
 
 No stored Quality score when a figure is missing.
@@ -3238,7 +3246,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.30...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.31...HEAD
+[0.166.31]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.30...v0.166.31
 [0.166.30]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.29...v0.166.30
 [0.166.29]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.28...v0.166.29
 [0.166.28]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.27...v0.166.28

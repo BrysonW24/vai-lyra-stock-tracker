@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.166.31',
+    date: '2026-12-07',
+    title: 'Chat says when a price was read',
+    highlights: [
+      'Without an account, the chat now has the date and time each last scanned price was read, or says none is stored.',
+    ],
+  },
+  {
     version: '0.166.30',
     date: '2026-12-07',
     title: 'No stored Quality score when a figure is missing',
