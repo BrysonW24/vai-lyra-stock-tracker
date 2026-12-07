@@ -34,6 +34,7 @@ export function LiveWire({
   intelligenceIsSample = true,
   hasLiveSignalChanges = false,
   solo = false,
+  readFailed = false,
 }: {
   items: FeedItem[];
   /** True when the ticker-news stream is the bundled illustrative sample (no live worker rows). */
@@ -42,6 +43,8 @@ export function LiveWire({
   hasLiveSignalChanges?: boolean;
   /** Solo records no signal changes and syncs no feeds, so its empty wire promises nothing. */
   solo?: boolean;
+  /** True when any of the wire's reads failed, so a gap here may not be a real one. */
+  readFailed?: boolean;
 }) {
   const [filter, setFilter] = useState<'all' | FeedKind>('all');
   const shown = filter === 'all' ? items : items.filter((i) => i.kind === filter);
@@ -102,7 +105,11 @@ export function LiveWire({
       <div className="divide-y divide-line">
         {shown.length === 0 && (
           <p className="px-3 py-4 text-[11px] text-ink-dim">
-            {soloEmpty
+            {readFailed
+              ? empty
+                ? 'The wire could not be read just now. Reload in a minute.'
+                : 'Part of the wire could not be read just now, so this list may be incomplete.'
+              : soloEmpty
               ? 'Nothing on the wire. Solo keeps no history of signal changes and has no news or calendar feed. Nothing is invented to fill the gap.'
               : empty
                 ? 'Nothing has been recorded yet. Rows appear as the engine records signal changes and the news and calendar feeds sync. Nothing is invented to fill the gap.'

@@ -12,7 +12,7 @@ An empty wire no longer says Live.
 
 ### Changed
 
-- The Live Wire shows its Live badge only when it holds a live row. When it is empty it says nothing has been recorded yet.
+- The Live Wire shows its Live badge only when it holds a live row. When it is empty it says nothing has been recorded yet, or that it could not be read if a read failed.
 
 ## [0.180.5] - 2026-12-07
 

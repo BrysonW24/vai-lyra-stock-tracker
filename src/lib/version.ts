@@ -26,7 +26,7 @@ export const RELEASES: Release[] = [
     version: '0.180.7',
     date: '2026-12-07',
     title: 'An empty wire no longer says Live',
-    highlights: ['The Live Wire shows its Live badge only when it holds a live row. When it is empty it says nothing has been recorded yet.'],
+    highlights: ['The Live Wire shows its Live badge only when it holds a live row. When it is empty it says nothing has been recorded yet, or that it could not be read if a read failed.'],
   },
   {
     version: '0.180.5',
