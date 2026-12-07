@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.172.5',
+    date: '2026-12-07',
+    title: 'The Live Bot summary labels show in full on a phone',
+    highlights: [
+      'Gates met, Kill switches and Demo intent no longer cut off on a narrow screen.',
+    ],
+  },
+  {
     version: '0.172.4',
     date: '2026-12-07',
     title: 'Warnings on the Live Bot page are easier to read',

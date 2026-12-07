@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.172.5] - 2026-12-07
+
+The Live Bot summary labels show in full on a phone.
+
+### Changed
+
+- Gates met, Kill switches and Demo intent no longer cut off on a narrow screen.
+
 ## [0.172.4] - 2026-12-07
 
 Warnings on the Live Bot page are easier to read.
@@ -3703,7 +3711,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.4...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.5...HEAD
+[0.172.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.4...v0.172.5
 [0.172.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.3...v0.172.4
 [0.172.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.2...v0.172.3
 [0.172.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.1...v0.172.2

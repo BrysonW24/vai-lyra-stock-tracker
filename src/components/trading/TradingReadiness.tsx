@@ -140,21 +140,23 @@ export function TradingReadiness({ report, killSwitches, demoIntent }: TradingRe
           risk engine below, and receive explicit human approval. That gate is permanent - it does not get
           optimised away when execution eventually ships.
         </p>
+        {/* The labels wrap rather than cut off. They are not paragraphs, so a phone draws them at the
+            12px label size and every word fits its box. */}
         <div className="mt-2 grid grid-cols-3 gap-1.5">
-          <div className="rounded-cell border border-line-strong bg-panel p-2">
-            <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">Gates met</p>
+          <div className="flex flex-col justify-between rounded-cell border border-line-strong bg-panel p-2">
+            <div className="text-[9px] uppercase tracking-[0.12em] text-ink-3">Gates met</div>
             <p className="numeric mt-0.5 truncate font-mono text-sm font-semibold text-accent md:text-base">
               0 / {REQUIRED_GATES.length}
             </p>
           </div>
-          <div className="rounded-cell border border-line-strong bg-panel p-2">
-            <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">Kill switches</p>
+          <div className="flex flex-col justify-between rounded-cell border border-line-strong bg-panel p-2">
+            <div className="text-[9px] uppercase tracking-[0.12em] text-ink-3">Kill switches</div>
             <p className="numeric mt-0.5 truncate font-mono text-sm font-semibold text-blue-info md:text-base">
               {killSwitches.length} ready
             </p>
           </div>
-          <div className="rounded-cell border border-line-strong bg-panel p-2">
-            <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">Demo intent</p>
+          <div className="flex flex-col justify-between rounded-cell border border-line-strong bg-panel p-2">
+            <div className="text-[9px] uppercase tracking-[0.12em] text-ink-3">Demo intent</div>
             <p className="numeric mt-0.5 truncate font-mono text-sm font-semibold text-negative-soft md:text-base">
               BLOCKED
             </p>
