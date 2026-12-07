@@ -22,13 +22,15 @@ import { Toggle } from '@/components/Toggle';
 import { useIsNativeShell } from '@/lib/native/platform';
 import { SlackLogo } from '@/components/SlackLogo';
 import { TelegramLogo } from '@/components/TelegramLogo';
+import { CONNECT_UNAVAILABLE } from '@/lib/notifications/chat-proof';
 import { WhatsAppLogo } from '@/components/WhatsAppLogo';
 
 type Channel = 'telegram' | 'whatsapp' | 'slack';
+/** The channels a person types an address for. Telegram connects by link only. */
+type TypedChannel = Exclude<Channel, 'telegram'>;
 
 const CHANNEL_NAME: Record<Channel, string> = { telegram: 'Telegram', whatsapp: 'WhatsApp', slack: 'Slack' };
-const CHANNEL_EMPTY_ERROR: Record<Channel, string> = {
-  telegram: 'Enter your Telegram chat ID.',
+const CHANNEL_EMPTY_ERROR: Record<TypedChannel, string> = {
   whatsapp: 'Enter your WhatsApp number.',
   slack: 'Paste your Slack incoming-webhook URL.',
 };
@@ -36,6 +38,8 @@ const CHANNEL_EMPTY_ERROR: Record<Channel, string> = {
 interface NotificationApiState {
   ok?: boolean;
   preferences?: NotificationPreferences;
+  /** False when this deployment cannot confirm a Telegram chat. */
+  telegramConnect?: boolean;
   channels?: Array<{ channel_type: Channel; destination: string | null; is_active?: boolean; is_verified?: boolean | null }>;
   push?: {
     activeSubscriptions: number;
@@ -168,7 +172,7 @@ export function PushNotificationSetup() {
   const [vapidPublicKey, setVapidPublicKey] = useState('');
   const [pushConfigured, setPushConfigured] = useState(false);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
-  const [telegramChatId, setTelegramChatId] = useState('');
+  const [telegramConnect, setTelegramConnect] = useState(false);
   const [whatsappPhone, setWhatsappPhone] = useState('');
   const [slackWebhook, setSlackWebhook] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -213,7 +217,6 @@ export function PushNotificationSetup() {
   async function loadState() {
     setSupport(getPushSupportStatus());
     const localChannels = loadNotifications();
-    setTelegramChatId(localChannels.telegramChatId || '');
     setWhatsappPhone(localChannels.whatsappPhone || '');
     setSlackWebhook(localChannels.slackWebhook || '');
     setFirstName(loadProfile().displayName.trim().split(/\s+/)[0] || undefined);
@@ -233,7 +236,7 @@ export function PushNotificationSetup() {
       setActivePushCount(data.push?.activeSubscriptions || 0);
       setVapidPublicKey(data.push?.vapidPublicKey || '');
       setPushConfigured(Boolean(data.push?.configured));
-      setTelegramChatId(channelDestination(data.channels, 'telegram') || localChannels.telegramChatId || '');
+      setTelegramConnect(data.telegramConnect !== false);
       setWhatsappPhone(channelDestination(data.channels, 'whatsapp') || localChannels.whatsappPhone || '');
       setSlackWebhook(channelDestination(data.channels, 'slack') || localChannels.slackWebhook || '');
       setTelegramVerified(channelVerified(data.channels, 'telegram'));
@@ -411,9 +414,8 @@ export function PushNotificationSetup() {
     }
   }
 
-  async function saveChannel(channel: Channel) {
-    const destinations: Record<Channel, string> = {
-      telegram: telegramChatId.trim(),
+  async function saveChannel(channel: TypedChannel) {
+    const destinations: Record<TypedChannel, string> = {
       whatsapp: whatsappPhone.trim(),
       slack: slackWebhook.trim(),
     };
@@ -429,7 +431,6 @@ export function PushNotificationSetup() {
     const current = loadNotifications();
     saveNotifications({
       ...current,
-      telegramChatId: channel === 'telegram' ? destination : current.telegramChatId,
       whatsappPhone: channel === 'whatsapp' ? destination : current.whatsappPhone,
       slackWebhook: channel === 'slack' ? destination : current.slackWebhook,
     });
@@ -450,7 +451,7 @@ export function PushNotificationSetup() {
       const verified = verification?.verified ?? false;
       if (verified) {
         updatePrefs(
-          channel === 'telegram' ? { telegramEnabled: true } : channel === 'slack' ? { slackEnabled: true } : { whatsappEnabled: true },
+          channel === 'slack' ? { slackEnabled: true } : { whatsappEnabled: true },
         );
       }
       await loadState();
@@ -474,7 +475,7 @@ export function PushNotificationSetup() {
         <StatusPill on={pushTone === 'on'} tone={pushTone} label={pushPillLabel} />
         <StatusPill
           on={prefs.telegramEnabled && telegramVerified}
-          label={telegramChatId && !telegramVerified ? 'Telegram unverified' : `Telegram ${prefs.telegramEnabled && telegramVerified ? 'on' : 'off'}`}
+          label={`Telegram ${prefs.telegramEnabled && telegramVerified ? 'on' : 'off'}`}
         />
         <StatusPill
           on={prefs.whatsappEnabled && whatsappVerified}
@@ -579,11 +580,11 @@ export function PushNotificationSetup() {
             <TelegramLogo size={12} /> Telegram
           </p>
           {/* One tap, no chat ID: the pair API mints a deep link, Telegram sends /start from the
-              person's own chat, the webhook writes the verified channel. The typed chat ID stays
-              as the fallback for a deployment without the webhook. */}
-          <button type="button" onClick={connectTelegram} disabled={busy !== null} className={`${secondaryButton} w-full justify-center gap-1.5`}>
+              person's own chat and the webhook writes the channel. */}
+          <button type="button" onClick={connectTelegram} disabled={busy !== null || !telegramConnect} className={`${secondaryButton} w-full justify-center gap-1.5`}>
             <TelegramLogo size={14} /> {telegramVerified ? 'Reconnect Telegram' : 'Connect Telegram'}
           </button>
+          {settingsLoaded && !telegramConnect && <p className="mt-1.5 text-[11px] leading-snug text-accent">{CONNECT_UNAVAILABLE}</p>}
           {connectUrl && !telegramVerified && (
             <a
               href={connectUrl}
@@ -594,18 +595,6 @@ export function PushNotificationSetup() {
               Open Telegram and press Start - this page updates by itself <ExternalLink size={11} />
             </a>
           )}
-          <details className="mt-1.5">
-            <summary className="cursor-pointer text-[11px] text-ink-dim">Or paste a chat ID</summary>
-            <div className="mt-1 flex gap-2">
-              <input id="tg-id" inputMode="numeric" className={inputClass} value={telegramChatId} placeholder="123456789" onChange={(event) => setTelegramChatId(event.target.value.trim())} aria-label="Telegram chat ID" />
-              <button type="button" onClick={() => saveChannel('telegram')} disabled={busy !== null} className={secondaryButton} aria-label="Save Telegram chat ID">
-                <TelegramLogo size={14} />
-              </button>
-            </div>
-            <a href="https://t.me/userinfobot" target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-[11px] text-blue-info hover:underline">
-              Get chat ID <ExternalLink size={11} />
-            </a>
-          </details>
         </div>
 
         <div>
@@ -654,11 +643,6 @@ export function PushNotificationSetup() {
             {channelNotice.verified ? <Check size={11} className="mr-1 inline" /> : <X size={11} className="mr-1 inline" />}
             {channelNotice.message}
           </div>
-        )}
-        {!channelNotice && telegramChatId && !telegramVerified && (
-          <p className="md:col-span-2 font-mono text-[11px] text-accent">
-            Telegram needs verification - open the bot, send /start, then save again so we can confirm delivery.
-          </p>
         )}
         {!channelNotice && whatsappPhone && !whatsappVerified && (
           <p className="md:col-span-2 font-mono text-[11px] text-accent">

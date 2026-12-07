@@ -435,7 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
-0.190.1  2026-12-07  A Telegram chat you connect is part of your download and deletion again
+0.190.1  2026-12-07  Telegram connects with the Connect Telegram button only
 0.190.0  2026-12-07  Your download and account deletion use confirmed details only
 0.166.32  2026-12-07  A tidier message schedule screen
 0.166.31  2026-12-07  Chat says when a price was read

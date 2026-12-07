@@ -88,17 +88,17 @@ function redact(table: string, row: Row): Row {
 }
 
 /**
- * The chats this account confirmed, from the server's own record (migration 071). Nothing a person
- * can write is used. No table, or no right to read it, means no chats.
+ * The chats this account confirmed, from the server's own record (migration 071). No table, or no
+ * right to read it, means no chats.
  */
-async function provenChats(admin: SupabaseClient, userId: string): Promise<string[]> {
+export async function pairedChats(admin: SupabaseClient, userId: string): Promise<string[]> {
   const { data, error } = await admin.from('telegram_chat_proofs').select('chat_id').eq('user_id', userId);
   if (error && !NO_TABLE.has(error.code) && error.code !== '42501') throw new Error(`telegram_chat_proofs: ${error.message}`);
   return [...new Set((data ?? []).map((row) => String(row.chat_id ?? '')).filter(Boolean))];
 }
 
 /** Subscriptions made without signing in, matched by confirmed details. */
-async function otherSubscriberIds(admin: SupabaseClient, person: Person, chats: string[]): Promise<string[]> {
+export async function otherSubscriberIds(admin: SupabaseClient, person: Person, chats: string[]): Promise<string[]> {
   const matches: Array<[string, string[]]> = [
     ['user_id', [person.userId]],
     ['telegram_chat_id', chats],
@@ -149,7 +149,7 @@ export async function exportPerson(admin: SupabaseClient, person: Person, deps: 
     if (rows.length > 0) tables[table] = rows.map((row) => redact(table, row));
   }
 
-  const chats = await provenChats(admin, person.userId);
+  const chats = await pairedChats(admin, person.userId);
   const subscribers = await otherSubscriberIds(admin, person, chats);
   if (subscribers.length > 0) {
     const { data } = await admin.from('briefing_subscribers').select('*').in('id', subscribers);
@@ -181,7 +181,7 @@ export async function erasePerson(admin: SupabaseClient, person: Person, deps: P
     if (error && !NO_TABLE.has(error.code)) throw new Error(`${what}: ${error.message}`);
   };
 
-  const chats = await provenChats(admin, person.userId);
+  const chats = await pairedChats(admin, person.userId);
   const subscribers = await otherSubscriberIds(admin, person, chats);
 
   // The messaging counter's only per-person keys: a two-day marker named after a delivery.

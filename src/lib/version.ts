@@ -25,10 +25,11 @@ export const RELEASES: Release[] = [
   {
     version: '0.190.1',
     date: '2026-12-07',
-    title: 'A Telegram chat you connect is part of your download and deletion again',
+    title: 'Telegram connects with the Connect Telegram button only',
     highlights: [
-      'Connect Telegram in Settings > Notifications to have what Lyra holds under that chat included; a chat connected before now needs connecting once more',
-      'STOP in the chat takes it out again',
+      'Account messages and chat commands work only for a chat confirmed by that button; typing a chat ID is no longer offered',
+      'A confirmed chat is part of your download and deletion again, and STOP in the chat takes it out',
+      'Connecting stays unavailable until the new database change is applied, and the screen says so',
     ],
   },
   {

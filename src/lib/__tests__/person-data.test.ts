@@ -115,7 +115,7 @@ describe('exporting an account', () => {
   });
 });
 
-describe('a chat the server saw open the connect link', () => {
+describe('a confirmed chat', () => {
   const proven: Rows = {
     ...rows,
     telegram_chat_proofs: [

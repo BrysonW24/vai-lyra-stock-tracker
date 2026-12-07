@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { rateLimit } from '@/lib/ratelimit';
 import { TELEGRAM_START_PREFIX } from '@/lib/subscribe';
 import { telegramBotUsername } from '@/lib/subscribe-server';
+import { CONNECT_UNAVAILABLE, chatProofAvailable } from '@/lib/notifications/chat-proof';
 import { startTelegramPairing } from '@/lib/notifications/telegram-pairing';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '@/lib/supabase/server';
 
@@ -26,11 +27,13 @@ export async function POST() {
 
     const bot = telegramBotUsername();
     if (!bot || !process.env.TELEGRAM_BOT_TOKEN || !process.env.TELEGRAM_WEBHOOK_SECRET) {
-      return NextResponse.json({ ok: false, error: 'Telegram connect is not configured in this environment - enter your chat ID instead.' }, { status: 503 });
+      return NextResponse.json({ ok: false, error: 'Telegram connect is not configured in this environment.' }, { status: 503 });
     }
 
     // The service client bypasses RLS; the insert is still scoped to the signed-in user's own id.
-    const writer = createSupabaseServiceClient() || supabase;
+    const service = createSupabaseServiceClient();
+    if (!service || !(await chatProofAvailable(service))) return NextResponse.json({ ok: false, error: CONNECT_UNAVAILABLE }, { status: 503 });
+    const writer = service;
     const started = await startTelegramPairing(writer, user.id);
     if ('error' in started) return NextResponse.json({ ok: false, error: started.error }, { status: 500 });
 

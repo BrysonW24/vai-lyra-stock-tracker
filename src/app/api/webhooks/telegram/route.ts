@@ -62,6 +62,7 @@ import { parseActionData, runAction } from '@/lib/notifications/telegram-actions
 import { record as recordInLedger, typeForGenerator, METRICS, type Metric } from '@/lib/messaging/ledger';
 import { readerForChat, recordFeedback, type FeedbackOutcome } from '@/lib/feedback/store';
 import { generationFromMarkup, nextStep, NOTE_REPLY, parseFeedbackData } from '@/lib/feedback/telegram-feedback';
+import { CONNECT_UNAVAILABLE } from '@/lib/notifications/chat-proof';
 import { completeTelegramPairing, disconnectChat, pairedAccountForChat } from '@/lib/notifications/telegram-pairing';
 import { BRIEFING_NOT_YET, BRIEFING_WHEN, briefingIsOn } from '@/lib/briefing-schedule';
 import { linkIdentity } from '@/lib/people/link';
@@ -214,6 +215,10 @@ async function startReply(args: string, ctx: ReplyContext): Promise<string> {
     switch (outcome) {
       case 'paired':
         return `Connected. Lyra alerts${briefingIsOn() ? ' and the evening briefing' : ''} for your account will arrive in this chat. ${briefingIsOn() ? '' : 'The evening briefing is not being sent yet. '}Manage them under Settings > Notifications; reply STOP to disconnect. That account can also download and delete what Lyra holds under this chat; if you did not open this link from your own account, reply STOP now.`;
+      case 'unavailable':
+        return CONNECT_UNAVAILABLE;
+      case 'not_private':
+        return 'Connect Telegram from a private chat with this bot, not a group.';
       case 'expired':
         return 'That connect link has expired (they last 10 minutes). Open Lyra > Settings > Notifications and tap Connect Telegram again.';
       case 'invalid':

@@ -495,6 +495,15 @@ class SupabaseRepository:
             return dict(result.data[0])
         return {}
 
+    def _proven_telegram(self, user_id: str, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Only chats the account has confirmed (migration 071). Without the table, none."""
+        found = self.client.table("telegram_chat_proofs").select("chat_id").eq("user_id", user_id).execute()
+        proven = {str(row.get("chat_id")) for row in found.data or []}
+        kept = [row for row in rows if str(row.get("destination")) in proven]
+        if len(kept) < len(rows):
+            logger.warning("telegram not connected: %d channel row(s) skipped", len(rows) - len(kept))
+        return kept
+
     def load_notification_channel(self, user_id: str, channel_type: str = "telegram") -> dict[str, Any] | None:
         """Load the active notification channel for a user (e.g., Telegram chat_id).
         Returns None if not found."""
@@ -508,11 +517,13 @@ class SupabaseRepository:
                 .eq("user_id", user_id)
                 .eq("channel_type", channel_type)
                 .eq("is_active", True)
-                .limit(1)
                 .execute()
             )
-            if result.data:
-                return dict(result.data[0])
+            rows = [dict(row) for row in result.data or []]
+            if channel_type == "telegram" and rows:
+                rows = self._proven_telegram(user_id, rows)
+            if rows:
+                return rows[0]
         except Exception as exc:
             # A swallowed error here silently drops the user's Telegram/WhatsApp channel -> no alert.
             logger.warning("load_notification_channel(%s) failed: %s", channel_type, type(exc).__name__)

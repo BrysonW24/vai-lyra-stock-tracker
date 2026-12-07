@@ -26,7 +26,7 @@ describe('Telegram account pairing by deep link', () => {
     );
     expect(await completeTelegramPairing(db.client, 'ABCDEFGHJKMNPQRSTUVW', '777', NOW)).toEqual({ outcome: 'paired', userId: 'user-1' });
     expect(db.calls[0].filters).toEqual([['eq', 'code_hash', hashPairingCode('ABCDEFGHJKMNPQRSTUVW')], ['eq', 'channel_type', 'telegram'], ['is', 'used_at', null]]);
-    const [retire, channel, proof, prefs, used] = writes(db.calls);
+    const [proof, retire, channel, prefs, used] = writes(db.calls);
     expect(proof).toMatchObject({ table: 'telegram_chat_proofs', op: 'upsert', payload: { chat_id: '777', user_id: 'user-1', proven_at: NOW.toISOString() }, options: { onConflict: 'chat_id' } });
     expect(retire).toMatchObject({ table: 'notification_channels', op: 'update', payload: { is_active: false }, filters: [['eq', 'user_id', 'user-1'], ['eq', 'channel_type', 'telegram'], ['neq', 'destination', '777']] });
     expect(channel).toMatchObject({
@@ -50,7 +50,10 @@ describe('Telegram account pairing by deep link', () => {
   });
 
   it('finds the account behind a chat and disconnects it on STOP', async () => {
-    const db = fakeSupabase((call) => (call.table === 'notification_channels' && call.op === 'select' ? { data: { user_id: 'user-1' } } : { data: null }));
+    const db = fakeSupabase((call) => {
+      if (call.op !== 'select') return { data: null };
+      return { data: { user_id: 'user-1' } };
+    });
     expect(await pairedUserForChat(db.client, '777')).toBe('user-1');
     expect(await disconnectChat(db.client, '777', NOW)).toBe('user-1');
     const [withdraw, retire, prefs] = writes(db.calls);
@@ -62,15 +65,25 @@ describe('Telegram account pairing by deep link', () => {
     expect(writes(stranger.calls).map((call) => [call.table, call.op])).toEqual([['telegram_chat_proofs', 'delete']]);
   });
 
-  it('records no proof for a group, and still pairs when the proof table is missing', async () => {
+  it('connects a chat only through its confirmation, then only the confirming account', async () => {
+    const unconfirmed = fakeSupabase((call) => (call.table === 'notification_channels' ? { data: { user_id: 'user-2' } } : { data: null }));
+    expect(await pairedUserForChat(unconfirmed.client, '777')).toBeNull();
+
+    const confirmed = fakeSupabase((call) => (call.table === 'telegram_chat_proofs' ? { data: { user_id: 'owner' } } : { data: null }));
+    expect(await pairedUserForChat(confirmed.client, '777')).toBeNull();
+    expect(confirmed.calls[1]).toMatchObject({ table: 'notification_channels', filters: expect.arrayContaining([['eq', 'user_id', 'owner'], ['eq', 'destination', '777']]) });
+  });
+
+  it('does not connect a group, or anything while the proof cannot be saved', async () => {
     const code = { data: { id: 'code-1', user_id: 'user-1', expires_at: '2026-10-08T09:10:00.000Z', used_at: null } };
     const group = fakeSupabase((call) => (call.table === 'channel_pairing_codes' && call.op === 'select' ? code : { data: null }));
-    expect((await completeTelegramPairing(group.client, 'ABCDEFGHJKMNPQRSTUVW', '-100123', NOW)).outcome).toBe('paired');
-    expect(writes(group.calls).map((call) => call.table)).not.toContain('telegram_chat_proofs');
+    expect((await completeTelegramPairing(group.client, 'ABCDEFGHJKMNPQRSTUVW', '-100123', NOW)).outcome).toBe('not_private');
+    expect(writes(group.calls)).toEqual([]);
     const unapplied = fakeSupabase((call) => {
       if (call.table === 'telegram_chat_proofs') return { data: null, error: { code: 'PGRST205', message: 'no such table' } };
       return call.table === 'channel_pairing_codes' && call.op === 'select' ? code : { data: null };
     });
-    expect((await completeTelegramPairing(unapplied.client, 'ABCDEFGHJKMNPQRSTUVW', '777', NOW)).outcome).toBe('paired');
+    expect((await completeTelegramPairing(unapplied.client, 'ABCDEFGHJKMNPQRSTUVW', '777', NOW)).outcome).toBe('unavailable');
+    expect(writes(unapplied.calls).map((call) => call.table)).toEqual(['telegram_chat_proofs']);
   });
 });

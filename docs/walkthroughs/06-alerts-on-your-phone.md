@@ -190,29 +190,28 @@ You know it worked when: this returns your bot's username in the JSON:
 curl -s "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getMe"
 ```
 
-### 3b - get your chat id and pair the two
+### 3b - connect your chat
 
-**The one-tap way (v0.134.0).** Set `TELEGRAM_BOT_USERNAME` (the bot's @username without the @)
+**The app path (your account).** Apply the database migrations (through
+`071_telegram_chat_proofs.sql`), set `TELEGRAM_BOT_USERNAME` (the bot's @username without the @)
 next to `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` in the deployed app and register the
 webhook (section 6 of the integration doc). Then in Lyra open Settings > Notifications and tap
 **Connect Telegram**: it opens your bot with a one-time link, pressing **Start** is the whole
-connection, and the page shows "Telegram connected" by itself - no chat id, no code. Friends
-without an account get the same one-tap path at `/subscribe` for the evening AI briefing. If that
-worked, skip the by-hand way below (the worker path still wants `TELEGRAM_CHAT_ID`).
+connection, and the page shows "Telegram connected" by itself. Friends without an account get the
+same one-tap path at `/subscribe` for the evening AI briefing. A typed chat id is not accepted for
+an account. Until migration 071 is applied the settings screen says connecting is unavailable.
 
-**The by-hand way.** A Telegram bot cannot message you until you message it first - so open your
-new bot in Telegram and send it anything (`/start` is traditional). Then read your chat id:
+**The worker's own chat (alerts from the hourly scan to the operator).** A Telegram bot cannot
+message you until you message it first - so open your bot in Telegram and send it anything. Then,
+before registering the webhook, read your chat id:
 
 ```bash
 curl -s "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getUpdates"
 ```
 
-Your numeric id is at `message.chat.id` in the response. (Shortcut: message `@userinfobot` and
-it tells you your id - the in-app settings panel links to it.)
+Your numeric id is at `message.chat.id` in the response.
 
-Now wire it up. Two paths, use both:
-
-**Worker path (alerts from the hourly scan).** Set in the worker's env / GitHub Actions secrets:
+Set it in the worker's env / GitHub Actions secrets:
 
 ```bash
 TELEGRAM_BOT_TOKEN=123456789:AAF...
@@ -220,15 +219,8 @@ TELEGRAM_CHAT_ID=123456789
 ENABLE_TELEGRAM_ALERTS=true   # already the default
 ```
 
-**App path (per-account channel + verified delivery).** Set `TELEGRAM_BOT_TOKEN` in the deployed
-web app's env too, then in **Account -> Notifications** paste your chat id into "Telegram chat
-ID" and hit save. The server does not just store the id - it attempts a real probe send
-("Lyra is confirming this channel...") and only marks the channel verified if that message
-actually reached you (`verifyChatChannel` in `src/app/api/notifications/route.ts`). Unverified
-channels never receive alerts, so a typo'd chat id cannot silently black-hole your pings.
-
-You know it worked when: the probe message from your bot appears in Telegram and the panel shows
-"Channel verified - we reached this chat. Alerts are on." with the Telegram status pill on.
+You know it worked when: the Telegram status pill in Settings > Notifications reads on (account),
+or a scanner alert reaches the operator chat (worker).
 
 ### 3c - what an alert looks like when it arrives
 
@@ -240,8 +232,7 @@ footer. Through the multi-channel dispatch path you get the compact router forma
 "Research, not advice."
 
 You know it worked when: the next `strong_setup` or `signal_invalidated` the scanner finds lands
-in your Telegram chat. To rehearse now instead of waiting, re-save your chat id in the panel -
-the verification probe is a real send through the real sender.
+in your Telegram chat.
 
 ### 3d - optional: inbound commands via the webhook
 
@@ -400,8 +391,8 @@ afternoon on Meta Business verification expecting alerts at the end of it.)
 | Push worked, then silently stopped on one device | The push service expired the subscription (HTTP 404/410); Lyra auto-disables that row | Open the app on that device and **Enable push** again |
 | Scanner alerts reach Telegram but never push | Worker is on the legacy fallback - dispatch not configured | Step 2d: set `DEFAULT_USER_ID`, `APP_BASE_URL`, `NOTIFICATION_DISPATCH_SECRET` in the worker env AND the same secret in the app env |
 | Worker log: "DEFAULT_USER_ID is set but notification dispatch is unconfigured" | Exactly what it says - you set the user but not the dispatch URL/secret | Same fix as above |
-| Telegram save says "Saved, but not verified yet - the Telegram bot is not configured in this environment" | `TELEGRAM_BOT_TOKEN` unset where the WEB APP runs (worker env alone is not enough for the app path) | Set the token in the deployment env and save the chat id again |
-| Telegram save says "We could not reach this chat yet" | You never messaged the bot first (bots cannot initiate), or the chat id is wrong | Open the bot, send `/start`, re-check the id via `getUpdates` or `@userinfobot`, save again |
+| Settings says "Connecting Telegram is not available yet" | Migration 071 is not applied, or the web app has no service role key | Apply `071_telegram_chat_proofs.sql` and set `SUPABASE_SERVICE_ROLE_KEY` in the deployment |
+| The chat was connected before and now gets nothing | Account sends need the record written by Connect Telegram | Tap **Reconnect Telegram** and press Start |
 | No Telegram alerts from the scanner despite a green run | `ENABLE_TELEGRAM_ALERTS=false`, token/chat-id missing (the worker skips silently with `sent_status=skipped`), a 6h/12h cooldown, or nothing crossed a threshold | Check the `alerts` table rows for `sent_status` and `error_message` - the worker logs every decision, including skips |
 | Alerts arrive at odd hours / not at all during your evening | Quiet hours are evaluated in the preference row's timezone (default `Australia/Sydney`), which may not be yours | Adjust the quiet-hours window in Account -> Notifications to your wall clock |
 | Bot never replies to `/status` | No webhook registered, or `TELEGRAM_WEBHOOK_SECRET` unset (route 401s everything, by design) | Step 3d; verify with `getWebhookInfo` |

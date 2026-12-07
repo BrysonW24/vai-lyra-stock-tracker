@@ -12,7 +12,7 @@ describe('feedback store', () => {
     expect(await readerForChat(subscriber.client, '777')).toEqual({ kind: 'subscriber', ref: 'sub:sub-1', userId: null, subscriberId: 'sub-1' });
     expect(subscriber.calls[0].filters).toEqual([['eq', 'telegram_chat_id', '777'], ['eq', 'status', 'active']]);
 
-    const account = fakeSupabase((call) => (call.table === 'notification_channels' ? { data: { user_id: 'user-9' } } : { data: null }));
+    const account = fakeSupabase((call) => (call.table === 'notification_channels' || call.table === 'telegram_chat_proofs' ? { data: { user_id: 'user-9' } } : { data: null }));
     expect(await readerForChat(account.client, '777')).toEqual({ kind: 'account', ref: 'user:user-9', userId: 'user-9', subscriberId: null });
 
     const stranger = fakeSupabase(() => ({ data: null }));
