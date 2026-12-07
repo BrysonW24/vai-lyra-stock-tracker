@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.166.21] - 2026-12-07
+
+Your messages know your book.
+
+### Changed
+
+- A message about a name says whether it is in your book or on your watchlist, and scheduled summaries say where holdings stand against your own stop and target.
+- No money amounts, written by code, and a message is never held back if it cannot be read.
+- Switched off until the owner turns it on.
+
 ## [0.166.20] - 2026-12-07
 
 A snooze stays a snooze.
@@ -3152,7 +3162,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.20...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.21...HEAD
+[0.166.21]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.20...v0.166.21
 [0.166.20]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.19...v0.166.20
 [0.166.19]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.18...v0.166.19
 [0.166.18]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.17...v0.166.18
