@@ -23,6 +23,22 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.149.3',
+    date: '2026-12-07',
+    title: 'Money totals that add up, live prices for every name you hold without an account, and no demo listings',
+    highlights: [
+      'Fixed: a holding with no price had its cost counted but not its value, so a portfolio that was up could read as a large loss. It is now left out of both, and named beside the total.',
+      'Australian and US dollars are never added together. A single total covers one currency and says what is not in it.',
+      'Without an account, any US or ASX name you hold or watch now shows a live price marked "price only", and your watch rules appear in the Watchlist triggers table.',
+      'Setup no longer claims an hourly scan of about 100 names when you have no account.',
+      'The IPO list drops sample companies that had been showing as real listings, and says when the calendar has not synced.',
+      'A government contract is tagged to a company only when the recipient is that company.',
+      'Searching a company name opens that company, and the paper bot explains in words why it could not run.',
+      'Pages with nothing synced (IPOs, Calendar, Fundamentals) say so, instead of showing example companies.',
+      'Companies that have stopped trading under their old symbol are gone from the lists, and Pure Storage shows as P (Everpure).',
+    ],
+  },
+  {
     version: '0.149.2',
     date: '2026-12-07',
     title: 'Ask Lyra what it alerted you to, and see real AI usage',

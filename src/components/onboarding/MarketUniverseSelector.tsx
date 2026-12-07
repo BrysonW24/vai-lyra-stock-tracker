@@ -1,6 +1,7 @@
 'use client';
 
 import { MarketUniverseSelection, MARKET_CATEGORIES, MarketCategory } from '@/lib/onboarding';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
 
 // Lyra brand gradient sampled across the sector grid: blue -> cyan -> green ->
 // yellow -> orange, so the coverage reads as one gradient sweep. Artistic gradient
@@ -47,18 +48,22 @@ interface MarketUniverseSelectorProps {
  */
 export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) {
   const categories = Object.entries(MARKET_CATEGORIES) as [MarketCategory, (typeof MARKET_CATEGORIES)[MarketCategory]][];
+  // The hourly scan belongs to account deployments; Solo scores a handful of names from daily bars.
+  const solo = !isSupabaseConfigured();
 
   return (
     <div className="space-y-4">
       <p className="text-[12px] leading-snug text-ink-2">
-        Lyra continuously scans ~100 top US (NASDAQ/NYSE) tech names - hourly. Next you&apos;ll add the names that are
-        actually yours - any ticker, US or ASX, fetched live on demand.
+        {solo
+          ? 'Without an account, Lyra scores a handful of US tech names from daily prices.'
+          : 'Lyra continuously scans ~100 top US (NASDAQ/NYSE) tech names - hourly.'}{' '}
+        Next you&apos;ll add the names that are actually yours - any ticker, US or ASX, priced live on demand.
       </p>
 
       <div>
         <div className="mb-2 flex items-baseline justify-between">
-          <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Sectors covered</h3>
-          <span className="font-mono text-[10px] text-ink-3">{categories.length} sectors · always on</span>
+          <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">{solo ? 'Sectors in the full scan' : 'Sectors covered'}</h3>
+          <span className="font-mono text-[10px] text-ink-3">{categories.length} sectors · {solo ? 'needs an account' : 'always on'}</span>
         </div>
         <div className="grid grid-cols-2 gap-1.5">
           {categories.map(([key, data], i) => {
@@ -83,9 +88,10 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
       </div>
 
       <p className="text-[11px] leading-snug text-ink-dim">
-        <span className="font-semibold text-ink-3">How it works:</span> ~100 of the top US (NASDAQ/NYSE) tech names are
-        scanned hourly out of the box. Anything else you add - your holdings or watchlist, US or ASX - is fetched live on
-        demand via Lyra&apos;s market API, not scanned hourly.
+        <span className="font-semibold text-ink-3">How it works:</span>{' '}
+        {solo
+          ? 'Names outside the handful Solo scores - your holdings or watchlist, US or ASX - get a live price only, with no signal or alert.'
+          : '~100 of the top US (NASDAQ/NYSE) tech names are scanned hourly out of the box. Anything else you add - your holdings or watchlist, US or ASX - is priced live on demand, not scanned hourly.'}
       </p>
 
       <button
