@@ -63,6 +63,12 @@ const config: Config = {
       fontSize: {
         xs: ['0.8rem', { lineHeight: '1.15rem' }],
       },
+      // The root is 15px, so Tailwind's stock `11` (2.75rem) painted at 41px - under the 44px touch
+      // target it is used for. Sizes only: `spacing` would also move offsets and indents.
+      height: { 11: '44px' },
+      width: { 11: '44px' },
+      minHeight: { 11: '44px' },
+      minWidth: { 11: '44px' },
       borderRadius: {
         panel: '0.75rem',
         cell: '0.5rem',

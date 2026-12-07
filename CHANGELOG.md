@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.197.4] - 2026-12-07
+
+Buttons you tap are the full size.
+
+### Changed
+
+- Buttons and fields meant to be easy to tap were a few points short. They are now full size.
+
 ## [0.165.21] - 2026-12-07
 
 Fundamentals no longer calls a slow read a failed one.
@@ -2972,7 +2980,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.21...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.4...HEAD
+[0.197.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.21...v0.197.4
 [0.165.21]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.20...v0.165.21
 [0.165.20]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.19...v0.165.20
 [0.165.19]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.18...v0.165.19
