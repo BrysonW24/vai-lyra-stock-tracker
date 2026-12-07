@@ -112,6 +112,9 @@ first in every session.
   (`scripts/lib/__tests__/gate-logic.test.mjs`); onboarding parity, onboarding contract, skill chains,
   ledgers and data economics are run for real on a clone of the repo, clean and with a defect planted
   (`gates-go-red.test.mjs`). A new gate lands with its red case.
+- **A new check does not cover pull requests that are already open** until they take in `main`. When a
+  check lands, bring `main` into each open pull request before merging it (the browser smoke suite
+  landed mid-queue and the next merge broke it unseen).
 - **No new test that only matches source text.** It can pass while the product is wrong.
   `scripts/source-text-tests.mjs` finds them; the ones that exist are listed in
   `tests/source-text-tests.json` and a new one fails CI. A deliberate structural guard is added with

@@ -803,7 +803,8 @@ surfacing slowly and honestly. All in `workers/emerging_winner/` (stdlib, CI-por
 
 `npm run check:loops` (and CI, through its self-test) fails when this list and the repository disagree.
 A new table or workflow needs a row here: the loop it belongs to, or `none` and why. "Never read"
-means no code reads it back.
+means no code reads it back. A pull request opened before this check is covered only once it takes in
+`main`.
 
 ### Scheduled jobs
 
