@@ -187,6 +187,8 @@ export function parseBrokerCsv(text: string): ParseResult {
   const broken = new Set<string>();
   const trades: Trade[] = [];
   const isHistory = columns.side !== undefined || (statement && columns.date !== undefined);
+  // A buy and sell list with no date column: said once above the rows, not as a fault on every line.
+  const undated = columns.side !== undefined && columns.date === undefined;
   let ignored = 0;
   let unplaced = false;
 
@@ -233,7 +235,7 @@ export function parseBrokerCsv(text: string): ParseResult {
       brokerageFee: fee,
       ...(date ? { purchaseDate: date } : {}),
     };
-    const problem = isHistory && !date ? 'The date is not readable.' : rowProblem(row);
+    const problem = isHistory && !undated && !date ? 'The date is not readable.' : rowProblem(row);
     if (problem) {
       issues.push({ line, symbol, reason: `${problem} ${symbol} is left out so it is not half counted.` });
       broken.add(symbol);
@@ -289,7 +291,8 @@ export function parseBrokerCsv(text: string): ParseResult {
   if (rows.length > MAX_IMPORT_ROWS) return { ok: false, error: `That is more than ${MAX_IMPORT_ROWS} lots. Export fewer names at a time.` };
 
   if (isHistory) notes.push('Only the trades in this file are counted. Check each quantity against your broker before saving.');
-  if (sold) notes.push('Sales are taken off your oldest buys first.');
+  if (undated) notes.push('This file has no date column; rows are imported without a trade date.');
+  if (sold) notes.push(undated ? 'Sales are taken off your buys in the order the file lists them.' : 'Sales are taken off your oldest buys first.');
   if (ignored) notes.push(`${ignored} line${ignored === 1 ? '' : 's'} that were not a buy or a sell were skipped.`);
   if (unplaced) notes.push('The file does not say which exchange each code is on. Check the codes before saving.');
   return { ok: true, broker, rows, issues, notes };

@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.7',
+    date: '2026-12-07',
+    title: 'A broker file with no dates still imports',
+    highlights: [
+      'A buy and sell export with no date column now imports, and says once that the rows have no trade date.',
+    ],
+  },
+  {
     version: '0.160.9',
     date: '2026-12-07',
     title: 'Readable chart labels and a taller switch on phones',
