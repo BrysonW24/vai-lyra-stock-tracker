@@ -2,6 +2,7 @@
 
 import { Radar, Star, BriefcaseBusiness, Sparkles, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
+import { SOLO_SCORED } from '@/lib/onboarding';
 
 type PathId = 'quick_start' | 'watchlist_first' | 'portfolio_first' | 'full_setup';
 
@@ -23,7 +24,7 @@ export function WelcomeHero({ onChoosePath }: WelcomeHeroProps) {
   const features = FEATURES.map((feature) => {
     if (!soloMode) return feature;
     if (feature.title === 'Scan the market') {
-      return { ...feature, description: 'Start with a few US tech names from daily prices and explore signals now.' };
+      return { ...feature, description: `Start with ${SOLO_SCORED}.` };
     }
     if (feature.title === 'Build a watchlist') {
       return {

@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.173.3',
+    date: '2026-12-07',
+    title: 'One Solo sentence across setup',
+    highlights: [
+      'Every Solo setup screen now says what is scored in the same words, including the sample data used when prices cannot be read.',
+    ],
+  },
+  {
     version: '0.173.2',
     date: '2026-12-07',
     title: 'Solo setup lists no sectors',

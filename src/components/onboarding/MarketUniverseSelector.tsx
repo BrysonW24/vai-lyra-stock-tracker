@@ -4,6 +4,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { MarketUniverseSelection } from '@/lib/onboarding';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { PILOT_OPENING } from '@/lib/pilot';
+import { SOLO_SCORED } from '@/lib/onboarding';
 
 /** The stored categories of the scanned names (stock_tickers.category), as a reader sees them. */
 const CATEGORY_LABELS: Record<string, string> = {
@@ -63,7 +64,7 @@ interface MarketUniverseSelectorProps {
  * are captured in the portfolio + watchlist steps (any ticker, fetched live on demand).
  */
 export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) {
-  // The hourly scan belongs to account deployments; Solo scores a handful of names from daily bars.
+  // The hourly scan belongs to account deployments; Solo scores a few names from daily bars.
   const solo = !isSupabaseConfigured();
   // The count the ticker page states. No figure is shown until it arrives; null means it cannot be read.
   const [count, setCount] = useState<number | null | undefined>(undefined);
@@ -100,7 +101,7 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
       <p className="text-[12px] leading-snug text-ink-2">
         {PILOT_OPENING}{' '}
         {solo
-          ? 'Without an account, Lyra scores a few US tech names from daily prices; others show price only. The account scan covers more US names across sectors.'
+          ? `Without an account, Lyra scores ${SOLO_SCORED}; others show price only. The account scan covers more US names across sectors.`
           : `Lyra continuously scans ${count ? `${count} ` : ''}US (NASDAQ/NYSE) names${sectors && byCategory ? ` across ${sectors} sector${sectors === 1 ? '' : 's'}` : ''} - hourly.${unread}`}{' '}
         Next you&apos;ll add the names that are actually yours - any ticker, US or ASX, priced live on demand.
       </p>
