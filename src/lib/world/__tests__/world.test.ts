@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildWorldSnapshot, cleanBars, dayIn, describeMove, techPulse, THRESHOLDS, type DailyBars, type InstrumentMove } from '../compute';
 import { parseChart, QUOTE_SYMBOL_RE } from '../fetch';
-import { instrumentsMentioned, WORLD_INSTRUMENTS, type WorldInstrument } from '../instruments';
+import { BOARD_INSTRUMENTS, instrumentsMentioned, WORLD_INSTRUMENTS, type WorldInstrument } from '../instruments';
 import { formatChange, formatLevel, notableHtml, regionHtml, sessionLabel, techPulseHtml, worldFactsText } from '../text';
 
 // Absolute instants only - these tests must pass on a UTC runner and in Sydney alike.
@@ -105,7 +105,7 @@ describe('world compute', () => {
     const only = new Map<string, DailyBars>([['^N225', bars(endingWith(30, [100, 101]), 'Asia/Tokyo')]]);
     const snapshot = buildWorldSnapshot(only, NOW);
     expect(snapshot.moves.map((move) => move.symbol)).toEqual(['^N225']);
-    expect(snapshot.missing).toHaveLength(WORLD_INSTRUMENTS.length - 1);
+    expect(snapshot.missing).toHaveLength(BOARD_INSTRUMENTS.length - 1);
     expect(snapshot.missing).toContain('KOSPI');
     expect(worldFactsText(snapshot)).toContain('NOT READ THIS TIME: ');
   });
