@@ -37,6 +37,7 @@ page at `/privacy`.
   size and for which model and prompt wrote the message; today every count is filed as all sizes and
   as written by code. So that one message is not counted twice when a trade follows it, a marker with
   that delivery's reference number is kept for two days. The counts hold no name, address, chat id or words, and are deleted after 120 days.
+- **Message log.** Where it is switched on, Lyra also keeps a log in your account of the messages a channel accepted for you: when, what kind, which channel, which rule or schedule sent it and why in a few words, which can name a share you hold or watch. It never holds the message itself. Other users cannot read it; the people who run Lyra can, to run the service. It is kept until you delete your account.
 - **Community board participation, if you use it:** ideas you post are public by design
   (title and description only - never your identity). Voting without an account stores a
   random participant key (issued by the server, kept in your browser) purely to count

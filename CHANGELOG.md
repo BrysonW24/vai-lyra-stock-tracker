@@ -12,16 +12,6 @@ The privacy page shows when it really changed.
 
 - The privacy page's Last updated date no longer shows today's date on every visit.
 
-## [0.178.1] - 2026-12-07
-
-The privacy page names your holding and trade notes.
-
-### Changed
-
-- The privacy policy now lists the plan you can write for a holding and your reason for a trade, and where they are kept.
-
-## [Unreleased]
-
 ## [0.179.8] - 2026-12-07
 
 The privacy page says who can read your notes.
@@ -118,6 +108,16 @@ Groundwork for market-move warnings (switched off).
 
 - Lyra can now record a large overseas market fall or rise, and chip shares moving together across Asia, Europe and the US, from the prices it already stores.
 - It is switched off for now and sends nothing.
+
+## [Unreleased]
+
+## [0.178.1] - 2026-12-07
+
+The privacy page names your holding and trade notes.
+
+### Changed
+
+- The privacy policy now lists the plan you can write for a holding and your reason for a trade, and where they are kept.
 
 ## [0.162.8] - 2026-12-07
 
@@ -2729,18 +2729,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.8...HEAD
-[0.179.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.6...v0.179.8
-[0.163.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.8...v0.163.9
-[0.163.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.7...v0.163.8
-[0.163.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.6...v0.163.7
-[0.163.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.5...v0.163.6
-[0.163.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.4...v0.163.5
-[0.163.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.3...v0.163.4
-[0.163.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.2...v0.163.3
-[0.163.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.1...v0.163.2
-[0.163.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.0...v0.163.1
-[0.163.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.8...v0.163.0
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.1...HEAD
+[0.178.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.8...v0.178.1
 [0.162.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.7...v0.162.8
 [0.162.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.6...v0.162.7
 [0.162.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.162.5...v0.162.6
