@@ -115,7 +115,7 @@ function CompanyRow({ company, theme, open, onToggle }: CompanyRowProps) {
             </span>
             <Link
               href={`/themes/${company.theme}`}
-              className="rounded border border-blue-info/40 bg-blue-tint px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-blue-info transition hover:bg-blue/15"
+              className="rounded border border-blue-info/40 bg-blue-tint max-sm:inline-flex max-sm:min-h-8 max-sm:items-center px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-blue-info transition hover:bg-blue/15"
             >
               Theme dossier {'->'}
             </Link>
@@ -182,7 +182,7 @@ function ResearchCandidateRow({ candidate }: { candidate: SmallCapResearchCandid
         {candidate.paperBot.eligible ? (
           <Link
             href={candidate.paperBot.route}
-            className="rounded border border-positive/40 bg-positive-tint px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-positive transition hover:bg-positive/15"
+            className="rounded border border-positive/40 bg-positive-tint max-sm:inline-flex max-sm:min-h-8 max-sm:items-center px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-positive transition hover:bg-positive/15"
           >
             Paper bot ready
           </Link>
@@ -259,7 +259,7 @@ export function SmallCapDiscovery({ buckets, themesBySlug, research }: SmallCapD
               href={source.url}
               target="_blank"
               rel="noreferrer"
-              className="rounded border border-line-strong bg-panel px-2 py-0.5 font-mono text-[9px] text-ink-3 transition hover:text-ink-title"
+              className="rounded border border-line-strong bg-panel max-sm:inline-flex max-sm:min-h-8 max-sm:items-center px-2 py-0.5 font-mono text-[9px] text-ink-3 transition hover:text-ink-title"
             >
               {source.name}
             </a>
@@ -298,7 +298,7 @@ export function SmallCapDiscovery({ buckets, themesBySlug, research }: SmallCapD
           <button
             type="button"
             onClick={() => setActiveTheme('all')}
-            className={`rounded border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] transition ${
+            className={`rounded border max-sm:min-h-8 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] transition ${
               activeTheme === 'all'
                 ? 'border-blue-deep bg-blue-tint text-pending'
                 : 'border-line bg-panel text-ink-3 hover:text-ink-title'
@@ -313,7 +313,7 @@ export function SmallCapDiscovery({ buckets, themesBySlug, research }: SmallCapD
                 key={slug}
                 type="button"
                 onClick={() => setActiveTheme(slug)}
-                className={`rounded border px-2 py-0.5 font-mono text-[10px] transition ${
+                className={`rounded border max-sm:min-h-8 px-2 py-0.5 font-mono text-[10px] transition ${
                   activeTheme === slug
                     ? 'border-blue-deep bg-blue-tint text-pending'
                     : 'border-line bg-panel text-ink-3 hover:text-ink-title'

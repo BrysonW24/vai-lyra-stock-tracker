@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import { formatNumber } from '@/lib/format';
+import { TapeNote } from '@/components/TapeNote';
 
 export interface MarketContextStripProps {
   data: MarketContextSnapshot;
@@ -61,6 +62,10 @@ export function MarketContextStrip({ data }: MarketContextStripProps) {
       out.push({ key: 'fg', label: 'Fear & Greed', value: String(data.fearGreedIndex), change: data.fearGreedLabel || '-', changeTone: 'text-ink-3', href: 'https://edition.cnn.com/markets/fear-and-greed' });
     return out;
   }, [data]);
+
+  if (data.source === 'unavailable') {
+    return <TapeNote label="Markets" text="Market data unavailable - no figures are shown until the next read succeeds." />;
+  }
 
   return (
     <div className="intel-marquee terminal-panel glass-hero relative flex items-center overflow-hidden rounded-panel">
