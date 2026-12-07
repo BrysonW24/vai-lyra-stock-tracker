@@ -1,4 +1,4 @@
-import { bookTotals } from '@/lib/portfolio-totals';
+import { bookTotals, weightText } from '@/lib/portfolio-totals';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { Suspense } from 'react';
@@ -31,6 +31,8 @@ import { LocalContextBar } from '@/components/LocalContextBar';
 import { GoalCockpit } from '@/components/GoalCockpit';
 import { computeGoalProgress } from '@/lib/goal';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
+import { directCallsAllowed } from '@/lib/ai/recommend/levels';
+import { getSessionUser } from '@/lib/supabase/server';
 import { computeOrientation } from '@/lib/orientation';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
 import { getUserConstraints } from '@/lib/ai/user-context';
@@ -112,7 +114,7 @@ export default async function OverviewPage() {
   );
   // These four are independent - fetch them concurrently instead of one-after-another
   // so the server render waits on the slowest, not the sum.
-  const [data, marketContext, macroContext, setupStatus, paperAccount, twinAffinity, constraints, calendar, intel] = await Promise.all([
+  const [data, marketContext, macroContext, setupStatus, paperAccount, twinAffinity, constraints, calendar, intel, user] = await Promise.all([
     getDashboardData(),
     getMarketContextLive(),
     getMacroContextLive(),
@@ -126,6 +128,7 @@ export default async function OverviewPage() {
     // Live news feeds the orientation + holdings intel; source 'sample' means the bundled
     // demo feed, which may only render on the demo tour - never against a real book.
     getIntelligenceLive().catch(() => null),
+    getSessionUser().catch(() => null),
   ]);
 
   // Goal cockpit inputs: standing (equity = holdings + cash), return basis, and the risk/goal profile
@@ -151,6 +154,7 @@ export default async function OverviewPage() {
     riskComfort: constraints?.riskComfort ?? null,
     maxPositionPct: constraints?.maxPositionSizePct ?? null,
     goalBehind: goal.pace === 'behind',
+    direct: directCallsAllowed({ email: user?.email, solo: soloMode }),
   });
   // Two-sided orientation: the news flow (good and bad) across the names you hold AND watch.
   // Honesty rule (2026-08-11 audit): LIVE news orients; the bundled sample feed may only
@@ -262,10 +266,10 @@ export default async function OverviewPage() {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="font-mono text-sm font-semibold text-ink">{holding.symbol}</p>
-                      <p className="font-mono text-[10px] text-ink-3">Weight {formatPercent(holding.portfolioWeight)}</p>
+                      <p className="font-mono text-[10px] text-ink-3">Weight {weightText(holding)}</p>
                     </div>
                     <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[10px] text-accent">
-                      {holding.actionState.replaceAll('_', ' ')}
+                      {holding.suggestedAction}
                     </span>
                   </div>
                   <div className="mt-2 grid grid-cols-2 gap-1.5 font-mono text-[11px]">

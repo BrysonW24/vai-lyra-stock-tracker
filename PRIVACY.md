@@ -17,9 +17,10 @@ page at `/privacy`.
 - **Account details** you provide at sign-up: email address and display name.
 - **Preferences** you set: profile/onboarding answers, base currency, dashboard settings,
   and any optional community membership flag.
-- **Company sizes you tick at setup** (optional), to shape what Lyra tells you about. Kept
+- **Company sizes you tick at setup, and your ticks at the one-time check-in** (optional), to shape what Lyra tells you about. Kept
   with your account and in your data export; without an account, only in your browser.
-- **Data you enter:** your portfolio holdings and watchlist items and, if you write them, your plan
+- **Data you enter:** your portfolio holdings and watchlist items, including the date you set a price level on one,
+  and, if you write them, your plan
   for a holding (reason, price level, review date) and your reason for a trade. Those notes are kept
   in your account where that is switched on, and otherwise only on your device. Other users cannot read them.
   The people who run Lyra can read the ones kept in your account, to run the service.
@@ -31,7 +32,8 @@ page at `/privacy`.
   the people who run Lyra can, to run the service.
 - **Lyra's invite-only Telegram circle, if someone invites you:** your Telegram first name,
   the topics and company sizes you follow, the tickers you add and the ones you mute, which reads you chose and, until you finish signing up,
-  which step you are on, what you ask Lyra to cover with /tickers, your feedback notes and your thumbs on reads. It is kept in Lyra's
+  which step you are on, what you tick at the one-time check-in, which take-a-look notes you were sent (14 days, once those are switched on), only if noticing is switched on, which tickers you ask about (14 days; one asked about often can show in
+  your reads for 30 days, and /me shows, clears or switches that off), what you ask Lyra to cover with /tickers, your feedback notes and your thumbs on reads. It is kept in Lyra's
   server-side store. Today that store is the only place. The database can be switched on in two steps. In the first, your member record (first name, role, join date, topics, company sizes, tickers you add and mute, read choices, and whether reads are paused and by whom) is also copied to the database and is still read from the server-side store. In the second, it is also read from the database. In both, your chat, your /tickers requests, your thumbs and your feedback notes are not copied, and the linked record described below is made for your chat. /leave deletes it, including any copy in the database, except feedback notes you sent.
 - **Anonymous, aggregate usage analytics** (via Vercel Web Analytics): page views and
   interaction counts. No cookies, and no profiling of individuals.
@@ -72,6 +74,14 @@ provider unless you explicitly enable AI assistance.**
 You can access and correct your information at any time in the app. You can delete your
 account, which cascades to remove your associated data (portfolio, watchlist, alerts,
 settings, and analytics references).
+
+The download and the deletion cover your account, and briefing subscriptions made while signed
+in or under your confirmed email address. What is held under a Telegram chat (the
+invite-only circle, and briefings signed up for on Telegram without signing in) is covered only
+for a private chat connected with the Connect Telegram button in the app: Lyra keeps a record
+that the chat opened your link, until you send STOP there or delete your account. Once the linked record described above is in the database, deleting your account also deletes what is filed there under your record, including for a chat joined to it; STOP in that chat takes it off your record. For any other
+chat, /leave there deletes your circle record (feedback notes you sent stay) and STOP ends the
+briefings.
 
 ## Changes
 

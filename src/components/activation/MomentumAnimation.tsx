@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { prefersReducedMotion } from '@/lib/activation/animationTiming';
 import { ACTIVATION_SCENES } from '@/lib/activation/activationSteps';
+import { ExampleNote } from './ExampleNote';
 
 interface MomentumAnimationProps {
   onComplete?: () => void;
@@ -44,6 +45,8 @@ export function MomentumAnimation({ onComplete }: MomentumAnimationProps) {
         <h2 className="mb-0.5 text-xl font-semibold text-ink md:text-2xl">{scene.title}</h2>
         <p className="text-xs text-ink-2 md:text-sm">{scene.description}</p>
       </div>
+
+      <ExampleNote />
 
       {/* Instrument header strip */}
       <div className="terminal-panel flex flex-wrap items-center justify-between gap-2 rounded-t-panel border-b-0 px-4 py-2.5 font-mono">

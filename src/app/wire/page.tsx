@@ -34,11 +34,14 @@ export default async function WirePage() {
   // demo rows); on demo/solo datasets the change rows come from the bundled sample book.
   const hasLiveSignalChanges = data.generatedFrom === 'supabase' && data.signalChanges.length > 0;
 
+  // A read that failed leaves the same empty list as a quiet day; the wire has to be told which.
+  const readFailed = Boolean(data.unavailable || intel.source === 'unavailable' || calendar.unavailable);
+
   return (
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
         {intel.source === 'unavailable' && <DataUnavailable what="the news" />}
-        <LiveWire items={items} intelligenceIsSample={intel.source === 'sample'} hasLiveSignalChanges={hasLiveSignalChanges} />
+        <LiveWire items={items} intelligenceIsSample={intel.source === 'sample'} hasLiveSignalChanges={hasLiveSignalChanges} solo={data.mode === 'solo'} readFailed={readFailed} />
       </div>
     </AppShell>
   );

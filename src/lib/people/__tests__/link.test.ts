@@ -56,4 +56,14 @@ describe('linking one person', () => {
     expect(await unlinkChat('42', null)).toBe(false);
     expect(warn).not.toHaveBeenCalled();
   });
+
+  it('tells the caller of a real failure to unlink, and not of a missing function', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const failed = vi.fn();
+    await unlinkChat('42', client({ code: 'PGRST202' }), failed);
+    expect(failed).not.toHaveBeenCalled();
+    await unlinkChat('42', client({ code: '23503' }), failed);
+    await unlinkChat('42', { rpc: () => Promise.reject(new Error('down')) }, failed);
+    expect(failed).toHaveBeenCalledTimes(2);
+  });
 });

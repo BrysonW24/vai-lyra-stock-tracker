@@ -34,7 +34,482 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '0.179.11',
+    version: '0.190.1',
+    date: '2026-12-07',
+    title: 'Telegram connects with the Connect Telegram button only',
+    highlights: [
+      'Account messages and chat commands work only for a chat confirmed by that button; typing a chat ID is no longer offered',
+      'A confirmed chat is part of your download and deletion again, and STOP in the chat takes it out',
+      'Connecting stays unavailable until the new database change is applied, and the screen says so',
+    ],
+  },
+  {
+    version: '0.168.15',
+    date: '2026-12-07',
+    title: 'Your download and account deletion use confirmed details only',
+    highlights: [
+      'Account download and delete match other records by confirmed details only',
+      'What is held under a Telegram chat is not part of either: /leave and STOP in that chat remove the circle record and end the briefings',
+    ],
+  },
+  {
+    version: '0.168.14',
+    date: '2026-12-07',
+    title: 'Setup sector tiles add up to the names scanned',
+    highlights: [
+      'The sector tiles on the setup screen are now counted from the same read as the total, so they add up to it. Where that cannot be read, they name the sectors with no figure.',
+    ],
+  },
+  {
+    version: '0.168.13',
+    date: '2026-12-07',
+    title: 'An empty wire no longer says Live',
+    highlights: ['The Live Wire shows its Live badge only when it holds a live row. When it is empty it says nothing has been recorded yet, or that it could not be read if a read failed.'],
+  },
+  {
+    version: '0.168.12',
+    date: '2026-12-07',
+    title: 'The empty wire in Solo says what is true',
+    highlights: ['In Solo the Live Wire is no longer badged as a sample or promises rows that never arrive.'],
+  },
+  {
+    version: '0.168.11',
+    date: '2026-12-07',
+    title: 'Buttons you tap are the full size',
+    highlights: ['Buttons and fields meant to be easy to tap were a few points short. They are now full size.'],
+  },
+  {
+    version: '0.168.10',
+    date: '2026-12-07',
+    title: 'Long theme names show in full',
+    highlights: ['On a phone, a long name in By theme now wraps onto a second line, so the name and its fund tag can be read.'],
+  },
+  {
+    version: '0.168.9',
+    date: '2026-12-07',
+    title: 'By theme says what Solo can show',
+    highlights: [
+      'On Solo, the By theme section now says theme closes need an account site instead of saying they are on the way.',
+      'Theme rows are a size larger on desktop.',
+    ],
+  },
+  {
+    version: '0.168.8',
+    date: '2026-12-07',
+    title: 'Fewer made-up counts get past the read check',
+    highlights: [
+      'The check on AI-written reads now also catches counts such as a dozen, forty-odd, eighty companies, or forty have fallen, when they are not in the facts.',
+    ],
+  },
+  {
+    version: '0.168.7',
+    date: '2026-12-07',
+    title: 'STOP from an operator chat says what still arrives',
+    highlights: [
+      'STOP sent from a chat the server is set up to message now says which messages can still arrive there, in place of saying Lyra will not message it again.',
+    ],
+  },
+  {
+    version: '0.168.6',
+    date: '2026-12-07',
+    title: 'A setting STOP could not save is now recorded',
+    highlights: [
+      'If STOP disconnects a chat but cannot save the matching setting, Lyra records that failure. The chat is still disconnected.',
+    ],
+  },
+  {
+    version: '0.168.5',
+    date: '2026-12-07',
+    title: 'The circle database copy keeps your choices',
+    highlights: [
+      'With the database copy of the circle switched on, turning noticing off now stays off, and a removal that has not finished cannot be undone with /resume. With the copy off nothing changes.',
+    ],
+  },
+  {
+    version: '0.168.4',
+    date: '2026-12-07',
+    title: 'A failed circle delete now says so',
+    highlights: [
+      'With the database copy of the circle switched on, a delete that does not go through is reported on /leave, /kick and account deletion, with the way to try again, instead of saying the copy is deleted. With the copy off nothing changes.',
+    ],
+  },
+  {
+    version: '0.168.3',
+    date: '2026-12-07',
+    title: 'The account menu keeps your snooze too',
+    highlights: ['Picking an alert mode in the account menu no longer ends a snooze. The menu says when it ends. A snooze ended on another device stops showing here.'],
+  },
+  {
+    version: '0.168.2',
+    date: '2026-12-07',
+    title: 'The Models page is readable in the light theme',
+    highlights: [
+      'Text on the Models page now uses the app theme colours, so it can be read in light as well as dark.',
+      'The banner at the top now says the Emerging Winner engine is built and not switched on, in place of saying it scans the market.',
+    ],
+  },
+  {
+    version: '0.168.1',
+    date: '2026-12-07',
+    title: 'No instructions to trade outside your own account',
+    highlights: [
+      'State chips, the holding slide and manager moves now read as what was measured or filed, never as a step to take.',
+      'The scanner\'s Telegram alert says what it does not cover instead of suggesting an action.',
+    ],
+  },
+  {
+    version: '0.168.0',
+    date: '2026-12-07',
+    title: 'Action cards state facts',
+    highlights: [
+      'The home screen\'s cards, holding labels and chips now say what Lyra measured: risk state, move, score and the line crossed, with no instruction to trim, exit or take profit.',
+      'The direct wording shows only on the operator\'s own signed-in account, and never in Solo.',
+      'The words risk-free are gone.',
+    ],
+  },
+  {
+    version: '0.167.10',
+    date: '2026-12-07',
+    title: 'What Lyra knows now lists everything kept',
+    highlights: [
+      'The page now shows your holding plans and trade reasons, and counts every other record kept on your account. Signed out, it asks you to sign in and offers no download.',
+    ],
+  },
+  {
+    version: '0.167.9',
+    date: '2026-12-07',
+    title: 'The privacy page describes the linked record',
+    highlights: [
+      'It now says what the one-record-per-person feature would hold, when records are created, who could read them and how they are deleted. Nothing is in the database today.',
+      'It also says where circle members would be kept if the database is switched on for the circle.',
+    ],
+  },
+  {
+    version: '0.167.8',
+    date: '2026-12-07',
+    title: 'A made-up count written in words is dropped too',
+    highlights: [
+      'The check on AI-written reads now treats a count written in words, such as a hundred or sixty, like one written in digits: if it is not in the facts, the sentence is removed.',
+    ],
+  },
+  {
+    version: '0.167.7',
+    date: '2026-12-07',
+    title: 'The portfolio page no longer scrolls sideways',
+    highlights: [
+      'On tablet and laptop screens the holdings table scrolls in its own box, not the whole page.',
+      'Three long dashes in setup, Simulation and Filings are now plain hyphens.',
+      'The small labels on the portfolio boxes are larger and show in full on a phone.',
+    ],
+  },
+  {
+    version: '0.167.6',
+    date: '2026-12-07',
+    title: 'Choosing an alert mode keeps your snooze',
+    highlights: ['Picking a mode while alerts are snoozed no longer ends the snooze. The screen says when it ends.'],
+  },
+  {
+    version: '0.167.4',
+    date: '2026-12-07',
+    title: 'STOP tells the truth, and quiet hours cover the last direct alert',
+    highlights: [
+      'If STOP cannot be saved, Lyra says it did not go through and asks you to send it again, instead of saying you are disconnected.',
+      'A signal alert the scanner sends straight to its operator now arrives without a sound during quiet hours.',
+    ],
+  },
+  {
+    version: '0.167.3',
+    date: '2026-12-07',
+    title: 'Telegram commands say when your account could not be read',
+    highlights: [
+      'A command no longer asks a connected reader to connect again, or answers as though nothing is saved, when Lyra only failed to read it.',
+      'STOP that could not be read asks you to send it again instead of saying there was nothing to end.',
+    ],
+  },
+  {
+    version: '0.167.2',
+    date: '2026-12-07',
+    title: 'A read that fails is said to have failed',
+    highlights: [
+      'The Telegram message buttons no longer answer that you have no names, no settings or no account when Lyra only failed to read them.',
+    ],
+  },
+  {
+    version: '0.167.1',
+    date: '2026-12-07',
+    title: 'Muting a name keeps your earlier mutes',
+    highlights: [
+      'If your muted names cannot be read, a mute is not saved and Lyra asks you to try again.',
+      'Switching the daily summary off now says it also stops the evening AI briefing.',
+    ],
+  },
+  {
+    version: '0.167.0',
+    date: '2026-12-07',
+    title: 'Quiet hours and message buttons, tidied',
+    highlights: [
+      'Alerts the scanner sends itself during quiet hours now arrive without a sound instead of being dropped - 10pm to 7am Sydney if you have set nothing.',
+      'Changing your rating brings the Open in Lyra button back with the others.',
+      'Telegram no longer states a fixed number of names followed, and a word beside a number is not saved as a ticker.',
+    ],
+  },
+  {
+    version: '0.166.32',
+    date: '2026-12-07',
+    title: 'A tidier message schedule screen',
+    highlights: ['One tab is marked at a time, the Schedule link sits with the other tabs, and the buttons are easier to tap.'],
+  },
+  {
+    version: '0.166.31',
+    date: '2026-12-07',
+    title: 'Chat says when a price was read',
+    highlights: [
+      'Without an account, the chat now has the date and time each last scanned price was read, or says none is stored.',
+    ],
+  },
+  {
+    version: '0.166.30',
+    date: '2026-12-07',
+    title: 'No stored Quality score when a figure is missing',
+    highlights: ['The background copy of the Quality score no longer counts a missing figure as zero. Like the page, it gives no score.'],
+  },
+  {
+    version: '0.166.29',
+    date: '2026-12-07',
+    title: 'The written reads state no fixed number of names',
+    highlights: [
+      'The daily and market reads now take the number of names scanned from the figures of the day, not from a figure written into their instructions.',
+    ],
+  },
+  {
+    version: '0.166.28',
+    date: '2026-12-07',
+    title: 'Setup examples say they are examples',
+    highlights: [
+      'The setup screens that show prices, scores and results now carry an Example label: the figures are made up, not live data.',
+      "On the light theme the 12 months held badge on the portfolio is now light, not a dark box.",
+    ],
+  },
+  {
+    version: '0.166.27',
+    date: '2026-12-07',
+    title: 'Screens stop promising a nightly job, and weights show again',
+    highlights: [
+      'The calendar says when its events were last synced, and no screen promises a nightly run.',
+      'With two currencies, each holding shows its weight within its own currency.',
+      'An empty news wire no longer carries a Sample badge.',
+    ],
+  },
+  {
+    version: '0.166.26',
+    date: '2026-12-07',
+    title: 'The privacy page says who can read your notes',
+    highlights: [
+      'The privacy page and policy now say the people who run Lyra can read what is in your account, to run the service, and that other users cannot.',
+    ],
+  },
+  {
+    version: '0.166.25',
+    date: '2026-12-07',
+    title: 'The phone browser bar matches the theme',
+    highlights: [
+      'On a phone, the bar above Lyra is now light on the light theme and dark when you switch to dark.',
+    ],
+  },
+  {
+    version: '0.166.24',
+    date: '2026-12-07',
+    title: 'One failed lookup no longer stops other notices',
+    highlights: [
+      'If Lyra cannot read one person\'s settings, everyone else still gets their earnings and listing notices.',
+    ],
+  },
+  {
+    version: '0.166.23',
+    date: '2026-12-07',
+    title: 'Setup states the live number of names',
+    highlights: [
+      'The market step in setup now shows how many names are scored right now, and states no figure when that cannot be read.',
+    ],
+  },
+  {
+    version: '0.166.22',
+    date: '2026-12-07',
+    title: 'The same buttons under every scheduled message',
+    highlights: [
+      'Why?, Mute a name, Less like this and Open in Lyra now sit under every scheduled Telegram message, not only the circle reads.',
+      'Mute a name offers your own watchlist and can be undone: tap Undo, or send /muted to see and unmute each name.',
+      'Less like this lets you switch off the daily summary or the weekly report.',
+    ],
+  },
+  {
+    version: '0.166.21',
+    date: '2026-12-07',
+    title: 'Your messages know your book',
+    highlights: [
+      'A message about a name says whether it is in your book or on your watchlist, and scheduled summaries say where holdings stand against your own stop and target.',
+      'No money amounts, written by code, and a message is never held back if it cannot be read.',
+      'Switched off until the owner turns it on.',
+    ],
+  },
+  {
+    version: '0.166.20',
+    date: '2026-12-07',
+    title: 'A snooze stays a snooze',
+    highlights: ['Saving your notification settings while alerts are snoozed no longer mutes them for good.'],
+  },
+  {
+    version: '0.166.19',
+    date: '2026-12-07',
+    title: 'Chat never calls your buy price a current price',
+    highlights: [
+      'Without an account, where Lyra has no scanned price for a holding, Ask Lyra now says none is available instead of showing what you paid as the current price.',
+      'That holding is left out of every total and weight, and the answer is told to say so.',
+    ],
+  },
+  {
+    version: '0.166.18',
+    date: '2026-12-07',
+    title: 'Chat no longer adds Australian and US dollars together',
+    highlights: [
+      'Without an account, Ask Lyra now gives a separate holdings total for each currency, and shows Australian shares in Australian dollars.',
+      'Where you hold more than one currency, each weight is a share of that currency only.',
+    ],
+  },
+  {
+    version: '0.166.17',
+    date: '2026-12-07',
+    title: 'Sign-up no longer saves everyday words as holdings',
+    highlights: [
+      'Replying later, maybe or cheers when asked for your names moves on and saves nothing.',
+      'A word Lyra does not recognise is asked about, never saved as a ticker.',
+    ],
+  },
+  {
+    version: '0.166.16',
+    date: '2026-12-07',
+    title: 'Signals link to how past ones turned out',
+    highlights: [
+      'The signal list, the score panel and the signal panel now link to the track record, with the age of the newest signal in it.',
+    ],
+  },
+  {
+    version: '0.166.15',
+    date: '2026-12-07',
+    title: 'A short navigation you can turn on',
+    highlights: [
+      'Settings has a new "Short navigation" choice for Simple view: Today, Portfolio, Watchlist and Ask, with every other page under Research.',
+      'It is off until you turn it on.',
+    ],
+  },
+  {
+    version: '0.166.14',
+    date: '2026-12-07',
+    title: 'The stored Quality score matches the one on screen',
+    highlights: ['The background copy of the Quality score now has the same limits as the page, so it cannot pass 80 either.'],
+  },
+  {
+    version: '0.166.13',
+    date: '2026-12-07',
+    title: 'The Quality figure states its real range',
+    highlights: ['Fundamentals said Quality ran from 0 to 100. It tops out at 80, and the page now says so. No score changed.'],
+  },
+  {
+    version: '0.166.12',
+    date: '2026-12-07',
+    title: 'Portfolio cost and the track record fit a phone',
+    highlights: [
+      'The portfolio shows every currency, box label and holding line in full on a phone.',
+      'The track record shows each time span as a card instead of a sideways table.',
+    ],
+  },
+  {
+    version: '0.166.11',
+    date: '2026-12-07',
+    title: 'Watch rule fields stay on screen',
+    highlights: [
+      'On a wide screen the Signal score field on the Watchlist no longer runs past the edge.',
+    ],
+  },
+  {
+    version: '0.166.10',
+    date: '2026-12-07',
+    title: 'A level alert says when you set the level',
+    highlights: [
+      'When Lyra holds the date, the alert for your own price level includes it.',
+      'Levels set before the database update keep the earlier wording.',
+    ],
+  },
+  {
+    version: '0.166.9',
+    date: '2026-12-07',
+    title: 'Setup moves on to the next question',
+    highlights: [
+      'Answering one setup question now takes you to the next one, and home after the last. Back returns home.',
+    ],
+  },
+  {
+    version: '0.166.8',
+    date: '2026-12-07',
+    title: 'Take a look: what happened to your names',
+    highlights: [
+      'If you ticked it at the check-in, Telegram follows a read with what happened to names you hold, the date, the source and a link into Lyra.',
+      'At most one a day and three names, never the same event twice, and a later note refers back to the earlier one.',
+      'Fewer of these makes it weekly. It reports; it never says what to buy or sell.',
+      'Switched off until the owner turns it on.',
+    ],
+  },
+  {
+    version: '0.166.7',
+    date: '2026-12-07',
+    title: 'One check-in about what is useful',
+    highlights: [
+      'After your first week or fifth visit, Lyra asks once what would be useful, with tick boxes: on the Updates page and on Telegram.',
+      'Ignore it and it does not come back. On Telegram, /checkin changes your ticks any time.',
+      'Direct calls are listed as not offered yet; a tick there only records interest.',
+      'Switched off until the owner turns it on.',
+    ],
+  },
+  {
+    version: '0.166.6',
+    date: '2026-12-07',
+    title: 'Your reads pick up what you keep asking about',
+    highlights: [
+      'Ask about a ticker three times in two weeks and your Telegram reads show it, after your own names, for 30 days.',
+      'The bot asks once whether to add it, at most one such question a week.',
+      '/me shows what was noticed, clears it or switches it off. It is counted by code, not by a model.',
+      'Switched off until the owner turns it on: until then nothing is recorded and nothing changes.',
+    ],
+  },
+  {
+    version: '0.166.5',
+    date: '2026-12-07',
+    title: 'Screens that state coverage say Lyra is in pilot',
+    highlights: [
+      'Setup, the not-scanned ticker page and Updates now say Lyra is in pilot beside what it scans.',
+    ],
+  },
+  {
+    version: '0.166.4',
+    date: '2026-12-07',
+    title: 'Names you add yourself are now scored',
+    highlights: [
+      'A holding or watched name outside the scanned list gets a score from the hourly scan, shown on your own portfolio and watchlist.',
+      'Only you see it. These names are not added to the shared radar, digest or track record.',
+      'Off until it is switched on. When it is, you are told only about what happens after a name is first scored.',
+    ],
+  },
+  {
+    version: '0.166.3',
+    date: '2026-12-07',
+    title: 'WhatsApp templates made ready, not switched on',
+    highlights: [
+      'A price move or crossed level would go out as its own sentence, not as a signal score.',
+      'Digest and weekly report say they are ready and link to them, claiming nothing about their contents.',
+    ],
+  },
+  {
+    version: '0.166.1',
     date: '2026-12-07',
     title: 'Your data export holds everything again',
     highlights: [
@@ -44,28 +519,11 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '0.179.7',
+    version: '0.166.0',
     date: '2026-12-07',
     title: 'A broker file with no dates still imports',
     highlights: [
       'A buy and sell export with no date column now imports, and says once that the rows have no trade date.',
-    ],
-  },
-  {
-    version: '0.198.3',
-    date: '2026-12-07',
-    title: 'The privacy page describes the linked record',
-    highlights: [
-      'It now says what the one-record-per-person feature would hold, when records are created, who could read them and how they are deleted. Nothing is in the database today.',
-      'It also says where circle members would be kept if the database is switched on for the circle.',
-    ],
-  },
-  {
-    version: '0.179.8',
-    date: '2026-12-07',
-    title: 'The privacy page says who can read your notes',
-    highlights: [
-      'The privacy page and policy now say the people who run Lyra can read what is in your account, to run the service, and that other users cannot.',
     ],
   },
   {

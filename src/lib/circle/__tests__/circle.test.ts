@@ -827,3 +827,15 @@ describe('circle sign-up in the chat', () => {
     expect(h.sent.some((entry) => entry.chatId === '9000' && entry.text.includes('sent with /feedback, bug'))).toBe(true);
   });
 });
+
+describe('/forget when the store cannot be written', () => {
+  it('never says the conversation was wiped', async () => {
+    const h = harness();
+    await h.store.saveMember(member());
+    h.store.forgetTurns = async () => {
+      throw new Error('upstash 500');
+    };
+    await handleCircleMessage(message('/forget'), h.io);
+    expect(h.sent.map((sent) => sent.text)).toEqual(['Lyra could not reach its memory just now - try again in a minute.']);
+  });
+});

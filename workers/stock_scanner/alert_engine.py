@@ -43,6 +43,18 @@ def signal_alert_decision(signal: SignalResult, previous_signal: dict[str, Any] 
     return AlertDecision(False, signal.symbol, "none", "telegram", "No meaningful alert state change.", 6, signal.raw_payload, user_id=None)
 
 
+def _set_on(overlay: WatchlistOverlay) -> str:
+    """" on 3 December" (Sydney date, with the year once it is not this one), or "" when no date is held."""
+    try:
+        stamped = datetime.fromisoformat(str(overlay.explanation.get("target_price_set_at")).replace("Z", "+00:00"))
+    except ValueError:
+        return ""
+    zone = ZoneInfo("Australia/Sydney")
+    day = stamped.astimezone(zone)
+    year = "" if day.year == overlay.candle_time.astimezone(zone).year else f" {day.year}"
+    return f" on {day.day} {day:%B}{year}"
+
+
 def reader_level_decisions(overlays: list[WatchlistOverlay], previous_close: dict[str, float | None]) -> list[AlertDecision]:
     """A level the reader set on a watched name, crossed between the last two hourly closes. The words report
     their own rule and what the price did: never what to do about it."""
@@ -61,7 +73,7 @@ def reader_level_decisions(overlays: list[WatchlistOverlay], previous_close: dic
                 symbol=overlay.symbol,
                 alert_type=f"reader_level_{side}",
                 channel="multi_channel",
-                reason=f"{overlay.symbol} closed the hour at ${now:,.2f}, {side} the ${level:,.2f} level you set.",
+                reason=f"{overlay.symbol} closed the hour at ${now:,.2f}, {side} the ${level:,.2f} level you set{_set_on(overlay)}.",
                 cooldown_hours=12,
                 payload={
                     "target_price": level,
@@ -192,10 +204,42 @@ def crossed_thresholds_from_current(current_pct: float | None, thresholds: Any =
     ]
 
 
+# DEFAULT_NOTIFICATION_PREFERENCES in src/lib/notifications/types.ts, in minutes since midnight.
+DEFAULT_QUIET_START, DEFAULT_QUIET_END = 22 * 60, 7 * 60
+
+
 def _minutes_of_day(value: object) -> int | None:
     """"22:30" or the database's "22:30:00" as minutes since midnight; None when it is not a time."""
     match = re.match(r"\s*([01]?\d|2[0-3]):([0-5]\d)", value) if isinstance(value, str) else None
     return int(match[1]) * 60 + int(match[2]) if match else None
+
+
+def in_quiet_hours(user_prefs: dict[str, Any], current_time: datetime | None = None) -> bool:
+    """Whether it is quiet hours for this reader now - the same rule as the router
+    (src/lib/notifications/router.ts): the reader's off switch wins, the minutes count, a window that
+    starts when it ends is empty, and a reader with nothing saved gets 22:00 to 07:00.
+
+    The window is wall-clock time in the READER'S zone (default Australia/Sydney), not server UTC.
+
+    Quiet hours never decide WHETHER a message goes. The worker has nowhere to hold one, and most
+    alerts fire once, on a transition, so a skipped one is lost. A direct send inside the window
+    goes without a sound; delivery through the router is held there and released.
+    """
+    if user_prefs.get("quiet_hours_enabled") is False:
+        return False
+    current_time = current_time or datetime.now(timezone.utc)
+    try:
+        local_now = current_time.astimezone(ZoneInfo(user_prefs.get("timezone") or "Australia/Sydney"))
+    except Exception:  # noqa: BLE001 - unknown tz string falls back to the raw time, never fatal
+        local_now = current_time
+    quiet_start = _minutes_of_day(user_prefs.get("quiet_start"))
+    quiet_end = _minutes_of_day(user_prefs.get("quiet_end"))
+    quiet_start = DEFAULT_QUIET_START if quiet_start is None else quiet_start
+    quiet_end = DEFAULT_QUIET_END if quiet_end is None else quiet_end
+    now_minutes = local_now.hour * 60 + local_now.minute
+    if quiet_start <= quiet_end:  # equal is an empty window
+        return quiet_start <= now_minutes < quiet_end
+    return now_minutes >= quiet_start or now_minutes < quiet_end  # wraps midnight
 
 
 def should_send_alert_to_user(
@@ -203,19 +247,16 @@ def should_send_alert_to_user(
     ticker_prefs: dict[str, Any],
     alert_type: str,
     current_time: datetime | None = None,
-    ignore_quiet_hours: bool = False,
 ) -> tuple[bool, str]:
     """Determine whether to send an alert to a user based on their preferences.
+
+    Quiet hours are not a gate here: see `in_quiet_hours`.
 
     Args:
         user_prefs: User-level alert preferences
         ticker_prefs: Ticker-level alert preferences for this symbol
         alert_type: The type of alert being sent
         current_time: For testing; defaults to datetime.now(timezone.utc)
-        ignore_quiet_hours: pass True when delivering through the JS notification router,
-            which applies quiet hours itself with minute precision AND holds the event for
-            release when the window ends. Gating here instead would DROP the alert forever
-            (signal alerts fire on state transitions, so the next scan will not re-fire).
 
     Returns (should_send: bool, reason: str).
     """
@@ -225,29 +266,6 @@ def should_send_alert_to_user(
     # Check user-level alerts_enabled
     if not user_prefs.get("alerts_enabled", True):
         return False, "User alerts disabled globally"
-
-    # Quiet hours are stored as wall-clock hours in the USER'S timezone (default Australia/Sydney),
-    # so the comparison must happen in that zone - not server UTC, or the window inverts.
-    tz_name = user_prefs.get("timezone") or "Australia/Sydney"
-    try:
-        local_now = current_time.astimezone(ZoneInfo(tz_name))
-    except Exception:  # noqa: BLE001 - unknown tz string falls back to the raw time, never fatal
-        local_now = current_time
-
-    # Check quiet hours - the same rule as the router (src/lib/notifications/router.ts): the reader's
-    # off switch wins, the minutes count, and a window that starts when it ends is empty.
-    if not ignore_quiet_hours and user_prefs.get("quiet_hours_enabled") is not False:
-        quiet_start = _minutes_of_day(user_prefs.get("quiet_start"))
-        quiet_end = _minutes_of_day(user_prefs.get("quiet_end"))
-        if quiet_start is not None and quiet_end is not None and quiet_start != quiet_end:
-            now_minutes = local_now.hour * 60 + local_now.minute
-            if quiet_start < quiet_end:
-                in_quiet = quiet_start <= now_minutes < quiet_end
-            else:  # wraps midnight, e.g. 22:30 to 07:00
-                in_quiet = now_minutes >= quiet_start or now_minutes < quiet_end
-            if in_quiet:
-                window = "-".join(f"{m // 60:02d}:{m % 60:02d}" for m in (quiet_start, quiet_end))
-                return False, f"User in quiet hours ({window})"
 
     # Check if ticker is muted
     if ticker_prefs.get("is_muted"):

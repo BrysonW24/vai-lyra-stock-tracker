@@ -105,7 +105,7 @@ describe('telegram webhook feedback', () => {
     hoisted.calls = [];
     await tap(`fb:${ID}:c`);
     expect(feedbackWrites()).toEqual([]);
-    expect(hoisted.edits.at(-1)?.[2]).toEqual(voteKeyboard(ID));
+    expect(hoisted.edits.at(-1)?.[2]).toEqual(voteKeyboard(ID, 'https://lyra.example/updates'));
   });
 
   it('says honestly when feedback cannot be saved yet, and keeps the buttons so the reader can retry', async () => {
@@ -180,5 +180,41 @@ describe('telegram webhook feedback', () => {
     );
     expect(res.status).toBe(401);
     expect(hoisted.toasts).toEqual([]);
+  });
+});
+
+describe('telegram webhook: the buttons under a scheduled message', () => {
+  const writes = () => (hoisted.calls as Call[]).filter((call) => call.op === 'upsert');
+  const account = (call: unknown) => (['notification_channels', 'telegram_chat_proofs'].includes((call as Call).table) ? { data: { user_id: 'u1' } } : { data: { muted_symbols: ['TSLA'] } });
+
+  beforeEach(() => {
+    process.env.TELEGRAM_WEBHOOK_SECRET = SECRET;
+    hoisted.answer = account;
+    hoisted.calls = [];
+    hoisted.toasts = [];
+    hoisted.sent = [];
+  });
+  afterEach(() => {
+    delete process.env.TELEGRAM_WEBHOOK_SECRET;
+  });
+
+  it('mutes the tapped name beside the earlier ones', async () => {
+    await tap('act:x:NVDA', 881);
+    expect(writes()).toHaveLength(1);
+    expect(writes()[0]).toMatchObject({ table: 'user_alert_preferences', payload: { user_id: 'u1', muted_symbols: ['TSLA', 'NVDA'] } });
+    expect(hoisted.sent).toEqual([['881', 'Alerts about NVDA are muted. /muted lists your muted names.']]);
+  });
+
+  it('undoes it', async () => {
+    await tap('act:u:TSLA', 882);
+    expect(writes()[0]).toMatchObject({ payload: { muted_symbols: [] } });
+    expect(hoisted.sent).toEqual([['882', 'Alerts about TSLA are on again.']]);
+  });
+
+  it('does nothing for a tap in a group, beyond stopping the spinner', async () => {
+    await post({ callback_query: { id: 'cb-group', from: { id: 883 }, data: 'act:x:NVDA', message: { message_id: 55, chat: { id: -100883 } } } });
+    expect(writes()).toHaveLength(0);
+    expect(hoisted.sent).toHaveLength(0);
+    expect(hoisted.toasts.map(([id]) => id)).toEqual(['cb-group']);
   });
 });

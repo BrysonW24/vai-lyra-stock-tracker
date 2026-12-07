@@ -3,7 +3,9 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 
+from workers.stock_scanner.added_names import after_baseline, read_added_names, with_readings
 from workers.stock_scanner.alert_engine import (
+    in_quiet_hours,
     portfolio_alert_decisions,
     should_send_alert_to_user,
     reader_level_decisions,
@@ -110,6 +112,7 @@ def _send_and_log_alert(
     settings,
     user_id: str | None = None,
     chat_id: str | None = None,
+    silent: bool = False,
 ) -> int:
     if repository.recently_alerted(decision_symbol, alert_type, cooldown_hours, user_id=user_id):
         # The earlier implementation inserted a new "skipped" row every scan. That both bloated
@@ -123,7 +126,7 @@ def _send_and_log_alert(
         LOGGER.info("Alert not sent: that account has no delivery channel of its own")
         return 0
 
-    result = send_telegram_message(message, settings, chat_id=chat_id)
+    result = send_telegram_message(message, settings, chat_id=chat_id, silent=silent)
     count_send("alert", "telegram", result.sent_status)
     log_send(getattr(repository, "client", None), user_id or settings.default_user_id, alert_type, "telegram", result.sent_status, symbol=decision_symbol)
     repository.save_alert(
@@ -204,13 +207,10 @@ def _route_signal_alert(repository, settings, signal_id, ticker, signal, decisio
         return 0
 
     if user_id and settings.notification_dispatch_enabled:
-        # Respect per-type toggles before dispatching, but NOT quiet hours: the JS router
-        # applies quiet hours with minute precision and HOLDS the event for release when the
-        # window ends. Gating quiet hours here would drop the alert forever (transition-fired).
+        # Respect per-type toggles before dispatching. Quiet hours are the router's: it HOLDS the
+        # event and releases it when the window ends.
         user_prefs = repository.load_user_alert_preferences(user_id)
-        can_send, gate_reason = should_send_alert_to_user(
-            user_prefs, {}, decision.alert_type, ignore_quiet_hours=True
-        )
+        can_send, gate_reason = should_send_alert_to_user(user_prefs, {}, decision.alert_type)
         if not can_send:
             LOGGER.info("Signal alert gated on %s: %s", decision.symbol, gate_reason)
             return 0
@@ -242,10 +242,18 @@ def _route_signal_alert(repository, settings, signal_id, ticker, signal, decisio
         # Counted only when it reached someone - an accepted-then-suppressed alert is not "sent".
         return 1 if dispatch_result.reached_someone else 0
 
-    # Legacy fallback: single-operator Telegram (dispatch unconfigured).
+    # Legacy fallback: single-operator Telegram (dispatch unconfigured). It never skips; inside
+    # quiet hours it arrives without a sound. An unreadable setting means the default window, not a
+    # lost alert.
+    try:
+        quiet_prefs = repository.load_user_alert_preferences(user_id) if user_id else {}
+    except Exception as exc:  # noqa: BLE001 - this read only chooses the sound
+        LOGGER.warning("Quiet hours could not be read: %s", type(exc).__name__)
+        quiet_prefs = {}
     return _send_and_log_alert(
         repository, signal_id, ticker, signal, decision.symbol, decision.alert_type,
         message, {"reason": decision.reason, **decision.payload}, decision.cooldown_hours, settings,
+        silent=in_quiet_hours(quiet_prefs),
     )
 
 
@@ -291,6 +299,8 @@ def main() -> None:
     previous_close_by_symbol: dict[str, float | None] = {}
     signal_id_by_symbol: dict[str, str | None] = {}
     ticker_by_symbol: dict[str, Ticker] = {}
+    # Kept apart from signal_by_symbol, which is written to the public run record.
+    signal_by_symbol_added: dict[str, SignalResult] = {}
 
     try:
         if not should_run_now(settings):
@@ -356,6 +366,27 @@ def main() -> None:
         active_user_ids = repository.load_active_user_ids()
         if active_user_ids:
             LOGGER.info("Multi-user mode: processing %s active users", len(active_user_ids))
+        # Names people added by hand: scored for their owners' own rows only (see added_names).
+        added: dict = {}
+        added_failed = False
+        added_decisions: list = []
+        try:
+            extra = []
+            if settings.added_names_scoring_enabled:
+                extra = repository.load_added_tickers({t.symbol for t in tickers}, unowned_only=not active_user_ids)
+            if extra:
+                added = read_added_names(provider, settings, extra)
+                LOGGER.info("Added names: scored=%s not_scored=%s", len(added), len(extra) - len(added))
+        except Exception as exc:  # noqa: BLE001 - counted; the universe's overlays still run
+            added_failed = True
+            LOGGER.error("Added names could not be read: %s", type(exc).__name__)
+        for symbol, read in added.items():
+            latest_by_symbol[symbol] = read.latest
+            signal_by_symbol_added[symbol] = read.signal
+            ticker_by_symbol[symbol] = read.ticker
+            previous_close_by_symbol[symbol] = read.previous_close
+        overlay_signals = {**signal_by_symbol, **signal_by_symbol_added}
+
         # None = single-operator mode: only rows that belong to no account.
         for user_id in active_user_ids or [None]:
             try:
@@ -366,16 +397,39 @@ def main() -> None:
                     positions = repository.load_portfolio_positions(user_id=user_id)
                     items = repository.load_watchlist_items(user_id=user_id)
 
-                portfolio_overlays = calculate_portfolio_overlays(positions, latest_by_symbol, signal_by_symbol)
-                watchlist_overlays = calculate_watchlist_overlays(items, latest_by_symbol, signal_by_symbol)
+                portfolio_overlays = with_readings(calculate_portfolio_overlays(positions, latest_by_symbol, overlay_signals), added)
+                watchlist_overlays = with_readings(calculate_watchlist_overlays(items, latest_by_symbol, overlay_signals), added)
 
                 owner = user_id or settings.default_user_id
                 if owner:
                     portfolio_overlays = [replace(overlay, user_id=owner) for overlay in portfolio_overlays]
                     watchlist_overlays = [replace(overlay, user_id=owner) for overlay in watchlist_overlays]
 
+                # Added names are kept apart: they send only what happened after their first score.
+                new_positions = [o for o in portfolio_overlays if o.symbol in added]
+                new_watched = [o for o in watchlist_overlays if o.symbol in added]
+                portfolio_overlays = [o for o in portfolio_overlays if o.symbol not in added]
+                watchlist_overlays = [o for o in watchlist_overlays if o.symbol not in added]
                 all_portfolio_overlays.extend(portfolio_overlays)
                 all_watchlist_overlays.extend(watchlist_overlays)
+                if new_positions or new_watched:
+                    try:
+                        new_positions, position_news = after_baseline(
+                            new_positions,
+                            repository.load_alert_baselines("portfolio_signal_overlay", "position_id", [o.position_id for o in new_positions]),
+                            portfolio_alert_decisions,
+                        )
+                        new_watched, watch_news = after_baseline(
+                            new_watched,
+                            repository.load_alert_baselines("watchlist_signal_overlay", "watchlist_item_id", [o.watchlist_item_id for o in new_watched]),
+                            lambda found: reader_level_decisions(found, previous_close_by_symbol) + watchlist_alert_decisions(found, settings),
+                        )
+                        added_decisions.extend(position_news + watch_news)
+                        portfolio_overlays += new_positions
+                        watchlist_overlays += new_watched
+                    except Exception as exc:  # noqa: BLE001 - with no baseline they are neither saved nor sent
+                        added_failed = True
+                        LOGGER.error("Added names could not be compared: %s", type(exc).__name__)
                 portfolio_overlays_created += repository.save_portfolio_overlays(portfolio_overlays)
                 watchlist_overlays_created += repository.save_watchlist_overlays(watchlist_overlays)
             except Exception as exc:  # noqa: BLE001 - counted: the run goes red once every account is done
@@ -387,6 +441,7 @@ def main() -> None:
             reader_level_decisions(all_watchlist_overlays, previous_close_by_symbol)
             + portfolio_alert_decisions(all_portfolio_overlays)
             + watchlist_alert_decisions(all_watchlist_overlays, settings)
+            + added_decisions
         )
         for decision in all_decisions:
             try:
@@ -402,18 +457,15 @@ def main() -> None:
                     LOGGER.info("User alert deduped by cooldown: %s", decision.alert_type)
                     continue
 
-                # For multi-user, check per-user alert preferences before sending. When the JS
-                # router will handle delivery, skip the quiet-hours gate here - the router holds
-                # and releases; gating here would silently drop the alert (see alert_engine).
+                # For multi-user, check per-user alert preferences before sending. Quiet hours never
+                # skip: the router holds and releases, and a direct send from here goes silently.
                 chat_id = None
+                silent = False
                 if decision.user_id:
-                    dispatch_handles_delivery = bool(settings.notification_dispatch_enabled)
                     user_prefs = repository.load_user_alert_preferences(decision.user_id)
                     ticker_prefs = repository.load_ticker_alert_preferences(decision.user_id, decision.symbol)
-                    can_send, gate_reason = should_send_alert_to_user(
-                        user_prefs, ticker_prefs, decision.alert_type,
-                        ignore_quiet_hours=dispatch_handles_delivery,
-                    )
+                    silent = in_quiet_hours(user_prefs)
+                    can_send, gate_reason = should_send_alert_to_user(user_prefs, ticker_prefs, decision.alert_type)
                     if not can_send:
                         LOGGER.info("User alert gated: %s", decision.alert_type)
                         continue
@@ -423,7 +475,7 @@ def main() -> None:
                     if channel:
                         chat_id = channel.get("destination")
 
-                signal = signal_by_symbol.get(decision.symbol)
+                signal = overlay_signals.get(decision.symbol)
                 ticker = ticker_by_symbol.get(decision.symbol, Ticker(symbol=decision.symbol, provider_symbol=decision.symbol, company_name=decision.symbol))
                 signal_id = signal_id_by_symbol.get(decision.symbol)
                 is_level = decision.alert_type.startswith("reader_level_")
@@ -487,6 +539,7 @@ def main() -> None:
                     settings,
                     user_id=decision.user_id,
                     chat_id=chat_id,
+                    silent=silent,
                 )
             except Exception as exc:  # noqa: BLE001 - counted: the run goes red once every alert is tried
                 alert_errors += 1
@@ -498,6 +551,8 @@ def main() -> None:
                 f"scan coverage too low: scored {tickers_scanned} of {len(tickers)} tickers "
                 f"({tickers_with_history} returned data, {len(failed_symbols)} raised)"
             )
+        if added_failed:
+            problems.append("hand-added names could not be read")
         if account_errors:
             problems.append(f"{account_errors} account(s) failed")
         if alert_errors:

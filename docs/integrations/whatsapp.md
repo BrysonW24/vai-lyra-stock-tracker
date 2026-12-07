@@ -60,7 +60,7 @@ All server-side only. Never `NEXT_PUBLIC_*`, never logged, never imported by cli
 | `WHATSAPP_ACCESS_TOKEN` | Real outbound sends | System-user token. Unset = all sends resolve to `demo_logged` with the note "WhatsApp not configured - this would be sent". |
 | `WHATSAPP_PHONE_NUMBER_ID` | Real outbound sends | Numeric id of the sending number (not the phone number itself). |
 | `WHATSAPP_BUSINESS_ACCOUNT_ID` | Template management | WABA id; used when registering templates, not by runtime code yet. |
-| `WHATSAPP_API_VERSION` | Outbound URL | Defaults to `v21.0` in `src/lib/notifications/whatsapp.ts` if unset. |
+| `WHATSAPP_API_VERSION` | Outbound URL | Defaults to `v27.0` in `src/lib/notifications/whatsapp.ts` if unset. |
 
 ## Meta app setup (one-time)
 
@@ -118,7 +118,8 @@ Typed builders live in `src/lib/notifications/whatsapp-templates.ts`; the canoni
 | Template | Builder | Notes |
 |---|---|---|
 | `lyra_signal_alert` | `buildSignalAlertTemplate` | Symbol, score, delta, action state, deterministic trigger reason, evidence link. |
-| `lyra_daily_digest` | `buildDailyDigestTemplate` | Date, top movers, watchlist trigger count, portfolio summary, digest link. |
+| `lyra_summary_ready` | `buildSummaryReadyTemplate` | Which summary, date, link. |
+| `lyra_price_note` | `buildPriceNoteTemplate` | The engine's sentence about a price move or your level, link. |
 | `lyra_portfolio_risk` | `buildPortfolioRiskTemplate` | Symbol, deterministic risk state, one-line detail, evidence link. |
 | `lyra_order_approval_required` | `buildOrderApprovalRequiredTemplate` | Includes the hard-coded line "This is a research platform - live execution disabled." plus the server-minted approval code. |
 

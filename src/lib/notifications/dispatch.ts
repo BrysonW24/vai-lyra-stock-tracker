@@ -1,3 +1,6 @@
+import { createSupabaseServiceClient } from '@/lib/supabase/server';
+import { withProvenTelegram } from './chat-proof';
+import { cardMessageLines } from '@/lib/ai/card-lines';
 import { randomUUID } from 'node:crypto';
 import { countSend, typeForNotification } from '@/lib/messaging/ledger';
 import { logSend } from '@/lib/messaging/log';
@@ -5,6 +8,7 @@ import { sendWebPush, type StoredPushSubscription } from '@/lib/push/server';
 import { buildIdempotencyKey, routeNotification, PERIODIC_REPORT_TYPES, SAFETY_CRITICAL_TYPES } from './router';
 import { renderNotificationText, renderNotificationPushBody } from './templates';
 import { buildTelegramTextForEvent } from './telegram-templates';
+import { actionKeyboard } from './telegram-actions';
 import { DEFAULT_NOTIFICATION_PREFERENCES, type ChannelType, type NotificationEvent, type NotificationPreferences, type NotificationType } from './types';
 import { sendTelegramMessage } from './telegram';
 import { sendWhatsAppMessage } from './whatsapp';
@@ -115,9 +119,12 @@ async function loadActiveChannels(supabase: SupabaseLike, userId: string): Promi
   // to it would silently black-hole. A null is_verified (legacy rows from before the column
   // existed) is treated as verified so existing working channels are not regressed. This gate
   // is chat-only; web push lives in push_subscriptions and is never loaded here.
-  return (data || []).filter(
+  const rows = (data || []).filter(
     (row: ChannelRow) => row.destination && row.is_verified !== false,
   ) as ChannelRow[];
+  // Telegram chats must also be confirmed (chat-proof.ts). Some callers pass the reader's own client,
+  // which has no right to that table, so it is read with the service key.
+  return withProvenTelegram(createSupabaseServiceClient() ?? supabase, userId, rows);
 }
 
 async function loadPreferences(
@@ -324,6 +331,12 @@ async function deliverPush(
   return { delivered: Array.from(new Set(delivered)), suppressed: Array.from(new Set(suppressed)), errors };
 }
 
+/** The absolute link for a button, when the app's own address is configured. */
+function openUrl(path: string | undefined): string | null {
+  const base = (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_BASE_URL || '').replace(/\/+$/, '');
+  return base && path?.startsWith('/') ? `${base}${path}` : null;
+}
+
 async function deliverChat(
   supabase: SupabaseLike,
   event: NotificationEvent,
@@ -369,7 +382,7 @@ async function deliverChat(
             destination.destination!,
             buildTelegramTextForEvent(taggedEvent, { voice: voiceOpts.voice, name: voiceOpts.name }),
             idempotencyKey,
-            { eventId: event.id, userId: event.userId, parseMode: 'HTML' },
+            { eventId: event.id, userId: event.userId, parseMode: 'HTML', ...(SCHEDULED_TYPES.includes(event.type) ? { replyMarkup: actionKeyboard(openUrl(taggedEvent.url)) } : {}) },
           )
         : channelType === 'slack'
           ? await sendSlackMessage(
@@ -759,6 +772,13 @@ export async function dispatchNotificationEvent(
     }
   }
 
+  // A line or two code writes about this reader, under messages about a name and under scheduled
+  // ones. A level they set stays exactly their own rule. The helper never throws.
+  // Off unless CARD_LINES_ENABLED is exactly 1. No line speaks of a goal: that waits for a lawyer's view.
+  const wantsCard = process.env.CARD_LINES_ENABLED === '1' && !input.dedupeKey?.startsWith('reader_level:') && (Boolean(input.symbol) || SCHEDULED_TYPES.includes(input.type));
+  const about = wantsCard ? await cardMessageLines(supabase as never, input.userId, input.symbol) : [];
+  const body = about.length ? `${input.body}\n\n${about.join('\n')}` : input.body;
+
   const { data: inserted, error: insertError } = await supabase
     .from('notification_events')
     .insert({
@@ -766,7 +786,7 @@ export async function dispatchNotificationEvent(
       type: input.type,
       severity: input.severity ?? 'medium',
       title: embellishedTitle,
-      body: input.body,
+      body,
       trigger_reason: input.triggerReason ?? input.body,
       evidence_refs: input.evidenceRefs ?? [],
       symbol: input.symbol ?? null,
@@ -803,7 +823,7 @@ export async function dispatchNotificationEvent(
     userId: input.userId,
     triggerReason: input.triggerReason ?? input.body,
     title: inserted.title,
-    body: input.body,
+    body,
     evidenceRefs: input.evidenceRefs ?? [],
     relatedEntityType: inserted.related_entity_type ?? undefined,
     relatedEntityId: inserted.related_entity_id ?? undefined,

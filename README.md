@@ -436,10 +436,65 @@ Every shipped build and its headline feature, newest first. This table is **gene
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
 0.198.4  2026-12-07  The linked record can be downloaded, and ends when a subscription does
-0.179.11  2026-12-07  Your data export holds everything again
-0.179.7  2026-12-07  A broker file with no dates still imports
-0.198.3  2026-12-07  The privacy page describes the linked record
-0.179.8  2026-12-07  The privacy page says who can read your notes
+0.190.1  2026-12-07  Telegram connects with the Connect Telegram button only
+0.168.15  2026-12-07  Your download and account deletion use confirmed details only
+0.168.14  2026-12-07  Setup sector tiles add up to the names scanned
+0.168.13  2026-12-07  An empty wire no longer says Live
+0.168.12  2026-12-07  The empty wire in Solo says what is true
+0.168.11  2026-12-07  Buttons you tap are the full size
+0.168.10  2026-12-07  Long theme names show in full
+0.168.9  2026-12-07  By theme says what Solo can show
+0.168.8  2026-12-07  Fewer made-up counts get past the read check
+0.168.7  2026-12-07  STOP from an operator chat says what still arrives
+0.168.6  2026-12-07  A setting STOP could not save is now recorded
+0.168.5  2026-12-07  The circle database copy keeps your choices
+0.168.4  2026-12-07  A failed circle delete now says so
+0.168.3  2026-12-07  The account menu keeps your snooze too
+0.168.2  2026-12-07  The Models page is readable in the light theme
+0.168.1  2026-12-07  No instructions to trade outside your own account
+0.168.0  2026-12-07  Action cards state facts
+0.167.10  2026-12-07  What Lyra knows now lists everything kept
+0.167.9  2026-12-07  The privacy page describes the linked record
+0.167.8  2026-12-07  A made-up count written in words is dropped too
+0.167.7  2026-12-07  The portfolio page no longer scrolls sideways
+0.167.6  2026-12-07  Choosing an alert mode keeps your snooze
+0.167.4  2026-12-07  STOP tells the truth, and quiet hours cover the last direct alert
+0.167.3  2026-12-07  Telegram commands say when your account could not be read
+0.167.2  2026-12-07  A read that fails is said to have failed
+0.167.1  2026-12-07  Muting a name keeps your earlier mutes
+0.167.0  2026-12-07  Quiet hours and message buttons, tidied
+0.166.32  2026-12-07  A tidier message schedule screen
+0.166.31  2026-12-07  Chat says when a price was read
+0.166.30  2026-12-07  No stored Quality score when a figure is missing
+0.166.29  2026-12-07  The written reads state no fixed number of names
+0.166.28  2026-12-07  Setup examples say they are examples
+0.166.27  2026-12-07  Screens stop promising a nightly job, and weights show again
+0.166.26  2026-12-07  The privacy page says who can read your notes
+0.166.25  2026-12-07  The phone browser bar matches the theme
+0.166.24  2026-12-07  One failed lookup no longer stops other notices
+0.166.23  2026-12-07  Setup states the live number of names
+0.166.22  2026-12-07  The same buttons under every scheduled message
+0.166.21  2026-12-07  Your messages know your book
+0.166.20  2026-12-07  A snooze stays a snooze
+0.166.19  2026-12-07  Chat never calls your buy price a current price
+0.166.18  2026-12-07  Chat no longer adds Australian and US dollars together
+0.166.17  2026-12-07  Sign-up no longer saves everyday words as holdings
+0.166.16  2026-12-07  Signals link to how past ones turned out
+0.166.15  2026-12-07  A short navigation you can turn on
+0.166.14  2026-12-07  The stored Quality score matches the one on screen
+0.166.13  2026-12-07  The Quality figure states its real range
+0.166.12  2026-12-07  Portfolio cost and the track record fit a phone
+0.166.11  2026-12-07  Watch rule fields stay on screen
+0.166.10  2026-12-07  A level alert says when you set the level
+0.166.9  2026-12-07  Setup moves on to the next question
+0.166.8  2026-12-07  Take a look: what happened to your names
+0.166.7  2026-12-07  One check-in about what is useful
+0.166.6  2026-12-07  Your reads pick up what you keep asking about
+0.166.5  2026-12-07  Screens that state coverage say Lyra is in pilot
+0.166.4  2026-12-07  Names you add yourself are now scored
+0.166.3  2026-12-07  WhatsApp templates made ready, not switched on
+0.166.1  2026-12-07  Your data export holds everything again
+0.166.0  2026-12-07  A broker file with no dates still imports
 0.165.21  2026-12-07  Fundamentals no longer calls a slow read a failed one
 0.165.20  2026-12-07  Your morning days, on what Lyra knows about you
 0.165.19  2026-12-07  Messages: what Lyra sent you, and why
@@ -715,7 +770,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(279 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(334 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

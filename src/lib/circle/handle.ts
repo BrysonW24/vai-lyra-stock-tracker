@@ -25,6 +25,7 @@
  * answered twice. The update id is claimed once in the shared store for the same reason, and so is
  * every button tap.
  */
+import { checkInOn } from '@/lib/preferences/check-in';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { DeliveryRecord } from '@/lib/notifications/types';
 import type { SendTelegramOptions, TelegramCallResult } from '@/lib/notifications/telegram';
@@ -34,43 +35,12 @@ import { CAP_TIERS } from '@/lib/preferences/profile';
 import { MAX_SYMBOLS_PER_DAY, parseTickerRequest, REQUEST_LOGGED, tally, type StoredRequest, type TickerRequest } from '@/lib/preferences/requests';
 import type { WorldSnapshot } from '@/lib/world/compute';
 import { notableHtml, regionHtml, regionsFor, techPulseHtml } from '@/lib/world/text';
-import { circleStartFlow, parseCircleMessage, parseCircleTap, readIdFor, type CircleCommand, namesFromText } from './commands';
-import { converse, liveConverseDeps, type ConverseDeps } from './converse';
-import { personalise, sydneyDate, yourNamesHtml, type ComposedRead } from './reads';
+import { circleStartFlow, parseCircleMessage, parseCircleTap, readIdFor, type CircleCommand, readNamesReply } from './commands';
+import { converse, liveConverseDeps, tickersAsked, type ConverseDeps } from './converse';
+import { learnFrom, noticedNames, noticingOn } from './learning';
+import { personalise, sydneyDate, type ComposedRead, namesBlocks } from './reads';
 import { CircleStore, CircleStoreUnavailable, isCircleTopic, MAX_HOLDINGS, type CircleMember, type FeedbackNote } from './store';
-import {
-  CIRCLE_STOPPED,
-  feedbackForOwnerHtml,
-  feedbacksHtml,
-  HELP_TEXT,
-  meText,
-  membersInOrder,
-  membersText,
-  muteKeyboard,
-  NOT_ADVICE,
-  notedKeyboard,
-  OWNER_TEXT,
-  ownersLabel,
-  privacyText,
-  rateKeyboard,
-  READ_TIMES,
-  requestsText,
-  sizeKeyboard,
-  sizesLine,
-  SIZES_QUESTION,
-  topicKeyboard,
-  topicsLine,
-  welcomeText,
-  whyKeyboard,
-  whyThisText,
-  WHY_REASONS,
-  namesQuestion,
-  skipNamesKeyboard,
-  READS_QUESTION,
-  READS_KEYBOARD,
-  understoodText,
-  UNDERSTOOD_KEYBOARD,
-} from './ui';
+import { CIRCLE_STOPPED, feedbackForOwnerHtml, feedbacksHtml, HELP_TEXT, meText, membersInOrder, membersText, muteKeyboard, NOT_ADVICE, notedKeyboard, OWNER_TEXT, ownersLabel, privacyText, rateKeyboard, READ_TIMES, requestsText, sizeKeyboard, sizesLine, SIZES_QUESTION, topicKeyboard, topicsLine, welcomeText, whyKeyboard, whyThisText, WHY_REASONS, namesQuestion, skipNamesKeyboard, READS_QUESTION, READS_KEYBOARD, understoodText, UNDERSTOOD_KEYBOARD, meKeyboard, offerNoticedText, offerNoticedKeyboard, CHECK_IN_TEXT, checkInKeyboard, unknownNames } from './ui';
 
 export interface CircleConfig {
   inviteCode: string | null;
@@ -205,6 +175,8 @@ async function countEnding(io: CircleIo, member: CircleMember, metric: 'paused' 
   if (member.reads.evening) await io.event?.('circle_evening', metric);
 }
 
+const REMOVAL_PENDING = 'Your removal from the circle is not finished, so your reads stay off. Send /leave to finish it.';
+
 const BLOCKED_NOTE = "Welcome back - your reads were paused because Telegram told me this chat had blocked me. Send /resume to start them again.";
 
 async function tellOwners(io: CircleIo, html: string, key: string, exceptChatId: string | null = null): Promise<void> {
@@ -263,8 +235,10 @@ async function readOut(kind: 'world' | 'read', member: CircleMember | null, chat
     return;
   }
   const shown = member.holdings.filter((symbol) => !(member.muted ?? []).includes(symbol));
-  const moves = shown.length ? await describeHoldings(shown).catch(() => []) : [];
-  const names = yourNamesHtml(shown.map((symbol, index) => ({ symbol, move: moves[index] ?? null })));
+  const noticed = noticedNames(member, nowOf(io).getTime());
+  const priced = [...shown, ...noticed];
+  const moves = priced.length ? await describeHoldings(priced).catch(() => []) : [];
+  const names = namesBlocks(shown, noticed, (symbol) => moves[priced.indexOf(symbol)] ?? null);
   await io.send(chatId, personalise(read, member, names), key, { parseMode: 'HTML', replyMarkup: rateKeyboard(read.readId, io.appUrl ?? null) });
 }
 
@@ -279,6 +253,10 @@ async function join(message: InboundMessage, flow: 'invite' | 'owner', code: str
     return;
   }
   const existing = await store.getMember(message.chatId);
+  if (existing?.removing) {
+    await reply(REMOVAL_PENDING);
+    return;
+  }
   if (existing && (flow === 'invite' || existing.role === 'owner')) {
     await reply(`You're already in, ${existing.name || 'friend'}. Ask me anything, or send /help.`);
     return;
@@ -313,7 +291,7 @@ async function join(message: InboundMessage, flow: 'invite' | 'owner', code: str
     const name = plainName(member.name, 'Someone');
     await tellOwners(io, `🔑 <b>${name}</b> is now an owner of the circle.`, `circle:new-owner:${message.chatId}:${message.updateId}`, message.chatId);
     const owners = new Set(await store.ownerIds());
-    const others = (await store.memberIds()).filter((id) => id !== message.chatId && !owners.has(id));
+    const others = (await store.members()).filter((entry) => !entry.removing && entry.chatId !== message.chatId && !owners.has(entry.chatId)).map((entry) => entry.chatId);
     await Promise.all(others.map((id) => io.send(id, `🔑 ${name} is now also an owner of the circle - owners see the feedback you send (/privacy).`, `circle:new-owner-note:${message.updateId}:${id}`)));
   } else {
     // Keyed by the update, so a member who was removed and comes back is announced again.
@@ -419,8 +397,18 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
       await reply(privacyText(await ownerNames(store)));
       return;
     case 'me':
-      await reply(meText(member));
+      await reply(meText(member, noticedNames(member, nowOf(io).getTime())), noticingOn() ? { replyMarkup: meKeyboard(member) } : undefined);
       return;
+    case 'checkin': {
+      if (!checkInOn()) {
+        await reply('The check-in is not switched on yet.');
+        return;
+      }
+      const checkIn = member.checkIn ?? { at: nowOf(io).toISOString(), ticks: [] };
+      await store.saveMember({ ...member, checkIn });
+      await reply(CHECK_IN_TEXT, { replyMarkup: checkInKeyboard(checkIn.ticks) });
+      return;
+    }
     case 'topics':
       await reply(`You follow: ${topicsLine(member.topics)}. Tap to change, then Done.`, { replyMarkup: topicKeyboard(member.topics) });
       return;
@@ -464,6 +452,7 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
     }
     case 'forget':
       await store.forgetTurns(message.chatId);
+      await store.saveMember({ ...member, asked: [], noticed: [] });
       await reply('Done - our conversation is wiped. Your topics and names are still here (/me).');
       return;
     case 'feedback': {
@@ -481,12 +470,20 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
       await reply('Paused - no more scheduled reads until you send /resume. You can still ask me anything. (/leave to leave the circle.)');
       return;
     case 'resume':
+      if (member.removing) {
+        await reply(REMOVAL_PENDING);
+        return;
+      }
       await store.saveMember({ ...member, paused: false });
       await reply(`Back on - the next read arrives ${READ_TIMES}.`);
       return;
     case 'leave': {
       const lastOwner = owner && (await store.ownerIds()).every((id) => id === member.chatId);
-      await store.removeMember(member.chatId);
+      if (!(await store.removeMember(member.chatId))) {
+        await countEnding(io, member, 'stopped');
+        await reply('The delete did not go through: Lyra could not delete the database copy of your record. No more scheduled reads will be sent. Send /leave again to finish.');
+        return;
+      }
       await forgetChatPerson(member.chatId);
       await countEnding(io, member, 'stopped');
       await io.setMenu?.(member.chatId, null);
@@ -520,7 +517,7 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
         await reply('Write the note after the command: /announce Lyra will be quiet over the holidays');
         return;
       }
-      const ids = (await store.memberIds()).filter((id) => id !== member.chatId);
+      const ids = (await store.members()).filter((entry) => !entry.removing && entry.chatId !== member.chatId).map((entry) => entry.chatId);
       const results = await Promise.all(ids.map((id) => io.send(id, `📣 ${member.name || 'The owner'}: ${command.text.trim()}`, `circle:announce:${message.updateId}:${id}`)));
       await reply(`Sent to ${results.filter((result) => result.status === 'sent' || result.status === 'demo_logged').length} of ${ids.length}.`);
       return;
@@ -556,7 +553,13 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
       }
       const name = plainName(target.name, 'that member');
       if (verb === 'kick') {
-        await store.removeMember(target.chatId);
+        if (!(await store.removeMember(target.chatId))) {
+          // Listed again, marked as removed: /kick finds them on the next try and they cannot resume.
+          const kept = await store.getMember(target.chatId);
+          if (kept) await store.saveMember(kept);
+          await reply(`The delete did not go through: Lyra could not delete the database copy of ${name}'s record. They are paused, so no scheduled reads go to them. Send /kick again to finish.`);
+          return;
+        }
         await forgetChatPerson(target.chatId);
         await io.setMenu?.(target.chatId, null);
         await io.send(target.chatId, "You've been removed from Lyra's circle by one of its owners, and Lyra has forgotten your record and our chat.", `circle:kicked:${message.updateId}`);
@@ -601,9 +604,22 @@ async function answer(member: CircleMember, message: InboundMessage, text: strin
       { role: 'user', text, at },
       { role: 'lyra', text: result.text, at },
     ]);
+    await notice(message, text, io);
   }
   // Counts, outcome and timing only - never the question or the answer.
   console.info(JSON.stringify({ at: 'circle', event: 'answer', outcome: result.outcome, model: result.model, sent: sent.status, ms: Date.now() - started, saved: keep }));
+}
+
+/** Count the tickers in a question they asked; offer to add one asked about often. Code only. */
+async function notice(message: InboundMessage, text: string, io: CircleIo): Promise<void> {
+  if (!noticingOn()) return;
+  // Read again: a /hold or a button may have changed the record while the answer was written.
+  const member = await io.store.getMember(message.chatId);
+  if (!member) return;
+  const { next, offer } = learnFrom(member, tickersAsked(text), nowOf(io).getTime());
+  if (!next.asked) return;
+  await io.store.saveMember({ ...member, ...next });
+  if (offer) await io.send(member.chatId, offerNoticedText(offer), `circle:noticed:${message.updateId}`, { replyMarkup: offerNoticedKeyboard(offer) });
 }
 
 // --- groups --------------------------------------------------------------------------------------------
@@ -678,10 +694,17 @@ export async function handleCircleMessage(message: InboundMessage, io: CircleIo)
     // Free text sent with Reply on a briefing's or an alert's feedback buttons is that flow's note.
     if (message.replyTo?.kind === 'feedback') return NOT_OURS;
     // The answer to "which names do you hold?", read by code only: nothing here reaches a model.
-    const typed = awaitingNames(member, io) && !message.replyTo ? namesFromText(command.text) : null;
-    if (typed) {
+    const names = awaitingNames(member, io) && !message.replyTo ? readNamesReply(command.text) : null;
+    if (names) {
       if (await io.store.claimOnce(`update:${message.updateId}`, ONCE_TTL)) {
-        await askReads({ ...member, holdings: typed, muted: (member.muted ?? []).filter((symbol) => !typed.includes(symbol)) }, `circle:setup-reads:${message.updateId}`, io);
+        const key = `circle:setup-reads:${message.updateId}`;
+        if (names.kind === 'names') {
+          await askReads({ ...member, holdings: names.symbols, muted: (member.muted ?? []).filter((symbol) => !names.symbols.includes(symbol)) }, key, io);
+        } else if (names.kind === 'skip') {
+          await askReads(member, key, io);
+        } else {
+          await io.send(member.chatId, unknownNames(names.words), `circle:setup-unknown:${message.updateId}`, { replyMarkup: skipNamesKeyboard(member.holdings) });
+        }
       }
       return HANDLED;
     }
@@ -779,6 +802,42 @@ export async function handleCircleTap(tap: InboundTap, io: CircleIo): Promise<bo
           `Saved: ${sizesLine(member.capTiers ?? [])}. Reads are not sorted by size yet. ${member.holdings.length ? '' : 'Add what you hold with /hold NVDA CBA.AX so your names come first. '}Ask me anything, any time.`,
           `circle:sizes-done:${tap.id}`,
         );
+        return true;
+      case 'noticed_answer': {
+        await io.answerTap(tap.id, parsed.add ? 'Added' : 'Noted');
+        if (ownChat) await io.editMarkup(tap.chatId, tap.messageId!, { inline_keyboard: [] });
+        const noticed = (member.noticed ?? []).filter((entry) => entry.symbol !== parsed.symbol);
+        const asked = (member.asked ?? []).filter((entry) => entry.symbol !== parsed.symbol);
+        // No keeps it out of the reads too; a yes moves it to their names.
+        const holdings = parsed.add ? [...new Set([...member.holdings, parsed.symbol])].slice(0, MAX_HOLDINGS) : member.holdings;
+        await io.store.saveMember({ ...member, noticed, asked, holdings });
+        return true;
+      }
+      case 'noticed_clear':
+      case 'learning': {
+        const on = parsed.kind === 'learning' ? parsed.on : member.learning !== false;
+        await io.store.saveMember({ ...member, learning: on, asked: [], noticed: [] });
+        await io.answerTap(tap.id, parsed.kind === 'noticed_clear' ? 'Cleared' : on ? 'Noticing is on' : 'Noticing is off');
+        if (ownChat) await io.editMarkup(tap.chatId, tap.messageId!, { inline_keyboard: [] });
+        return true;
+      }
+      case 'fewer_cues':
+        await io.store.saveMember({ ...member, fewerCues: true });
+        await io.answerTap(tap.id, 'At most one a week now. /checkin turns them off.');
+        if (ownChat) await io.editMarkup(tap.chatId, tap.messageId!, { inline_keyboard: [] });
+        return true;
+      case 'check_in_tick': {
+        const ticks = member.checkIn?.ticks ?? [];
+        const next = ticks.includes(parsed.item) ? ticks.filter((one) => one !== parsed.item) : [...ticks, parsed.item];
+        await io.store.saveMember({ ...member, checkIn: { at, ticks: next } });
+        await io.answerTap(tap.id, parsed.item === 'calls' ? 'Noted as interest - not offered yet' : undefined);
+        if (ownChat) await io.editMarkup(tap.chatId, tap.messageId!, checkInKeyboard(next));
+        return true;
+      }
+      case 'check_in_done':
+        await io.answerTap(tap.id, 'Saved');
+        if (ownChat) await io.editMarkup(tap.chatId, tap.messageId!, { inline_keyboard: [] });
+        await io.send(member.chatId, 'Saved. Anything else? Send /feedback and your note.', `circle:checkin-done:${tap.id}`);
         return true;
       case 'setup_skip_names':
       case 'setup_reads':

@@ -88,7 +88,13 @@ def test_record_generation_inserts_without_echo_retries_and_never_raises(monkeyp
 def test_the_vote_keyboard_matches_the_contract_and_fits_telegram():
     generation_id = "0b8f1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4"
     keyboard = fb.vote_keyboard(generation_id)
-    assert keyboard == {"inline_keyboard": [[{"text": button["text"], "callback_data": f"fb:{generation_id}:{button['step']}"} for button in CONTRACT["vote"]]]}
+    votes, asks, last = keyboard["inline_keyboard"]
+    assert votes == [{"text": button["text"], "callback_data": f"fb:{generation_id}:{button['step']}"} for button in CONTRACT["vote"]]
+    assert asks == [{"text": "Why?", "callback_data": "act:why"}, {"text": "Mute a name", "callback_data": "act:mute"}]
+    assert last == [{"text": "Less like this", "callback_data": f"fb:{generation_id}:d"}]
+    linked = fb.vote_keyboard(generation_id, "https://lyra.example/")["inline_keyboard"][2]
+    assert linked[1] == {"text": "Open in Lyra", "url": "https://lyra.example/updates"}
+    assert fb.vote_keyboard(generation_id, "http://localhost:3000")["inline_keyboard"][2] == last
     longest = f"fb:{generation_id}:d:" + max(CONTRACT["pillars"], key=len)
     assert len(longest.encode()) <= 64, "the longest callback the webhook builds still fits Telegram's 64 bytes"
     assert fb.vote_keyboard(None) is None and fb.vote_keyboard("") is None and fb.vote_keyboard("not-a-uuid") is None

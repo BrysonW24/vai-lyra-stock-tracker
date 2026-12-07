@@ -1,6 +1,6 @@
 /**
  * Server-side calendar reads: the Supabase `company_events` + `market_calendar_events`
- * tables (filled nightly by workers/events_worker) with the re-anchored sample set as
+ * tables (filled by workers/events_worker) with the re-anchored sample set as
  * demo fallback. Same shape as ipos-live.ts and kept out of calendar.ts so that module
  * stays importable from client components.
  *
@@ -13,7 +13,7 @@ import { getDemoCalendarEvents, type CalendarEvent, type EventImportance, type E
 
 export interface CalendarDataset {
   events: CalendarEvent[];
-  /** 'live' = rows from the nightly sync; 'sample' = bundled re-anchored seeds. */
+  /** 'live' = rows from the events sync; 'sample' = bundled re-anchored seeds. */
   source: 'live' | 'sample';
   updatedAt: string | null;
   /** The live read failed - different from a calendar with nothing on it. */
@@ -29,6 +29,7 @@ interface EventRow {
   description?: string | null;
   importance?: string;
   updated_at?: string | null;
+  created_at?: string | null;
 }
 
 const EVENT_TYPES: ReadonlySet<string> = new Set([
@@ -69,6 +70,7 @@ interface IpoEventRow {
   category?: string | null;
   valuation_usd_m?: number | string | null;
   updated_at?: string | null;
+  created_at?: string | null;
 }
 
 /** IPO listings live in the `ipos` table, not company_events - synthesize their calendar entries. */
@@ -111,7 +113,7 @@ export async function getCalendarEventsLive(now: Date = new Date()): Promise<Cal
       // No writer fills this table yet (the worker upserts only company_events) - kept
       // because the schema ships it and a future macro provider lands here for free.
       supabase.from('market_calendar_events').select('*').gte('event_date', from).lte('event_date', to).order('event_date').limit(500),
-      supabase.from('ipos').select('symbol, company_name, ipo_date, valuation_usd_m, updated_at, category').gte('ipo_date', from).lte('ipo_date', to).limit(200),
+      supabase.from('ipos').select('symbol, company_name, ipo_date, valuation_usd_m, created_at, updated_at, category').gte('ipo_date', from).lte('ipo_date', to).limit(200),
     ]);
     if (company.error || market.error) return unavailable;
 
@@ -124,7 +126,8 @@ export async function getCalendarEventsLive(now: Date = new Date()): Promise<Cal
     const deduped = [...new Map([...mapped, ...ipoEvents].map((e) => [e.id, e])).values()];
     const updatedAt =
       [...rows, ...(ipos.error ? [] : ((ipos.data ?? []) as IpoEventRow[]))]
-        .map((r) => r.updated_at ?? '')
+        // The worker rewrites created_at on every sync and leaves updated_at at first insert.
+        .flatMap((r) => [r.created_at ?? '', r.updated_at ?? ''])
         .filter(Boolean)
         .sort()
         .at(-1) ?? null;

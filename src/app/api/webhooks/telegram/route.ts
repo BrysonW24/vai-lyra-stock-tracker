@@ -56,11 +56,13 @@ import { circleConfigFromEnv, handleCircleMessage, handleCircleTap, type CircleI
 import { CircleStore } from '@/lib/circle/store';
 import { parseMessage, type ParsedMessage } from '@/lib/notifications/telegram-commands';
 import { answerCallbackQuery, editMessageReplyMarkup, sendChatAction, sendTelegramMessage, setChatCommands } from '@/lib/notifications/telegram';
-import { accountAnswer } from '@/lib/notifications/telegram-account-replies';
+import { accountAnswer, UNREAD_ACCOUNT } from '@/lib/notifications/telegram-account-replies';
 import { menuFor } from '@/lib/notifications/telegram-menu';
+import { parseActionData, runAction } from '@/lib/notifications/telegram-actions';
 import { record as recordInLedger, typeForGenerator, METRICS, type Metric } from '@/lib/messaging/ledger';
 import { readerForChat, recordFeedback, type FeedbackOutcome } from '@/lib/feedback/store';
 import { generationFromMarkup, nextStep, NOTE_REPLY, parseFeedbackData } from '@/lib/feedback/telegram-feedback';
+import { CONNECT_UNAVAILABLE } from '@/lib/notifications/chat-proof';
 import { completeTelegramPairing, disconnectChat, pairedAccountForChat } from '@/lib/notifications/telegram-pairing';
 import { BRIEFING_NOT_YET, BRIEFING_WHEN, briefingIsOn } from '@/lib/briefing-schedule';
 import { linkIdentity, unlinkChat } from '@/lib/people/link';
@@ -212,7 +214,11 @@ async function startReply(args: string, ctx: ReplyContext): Promise<string> {
     console.info(JSON.stringify({ at: 'telegram.webhook', event: 'pairing', outcome }));
     switch (outcome) {
       case 'paired':
-        return `Connected. Lyra alerts${briefingIsOn() ? ' and the evening briefing' : ''} for your account will arrive in this chat. ${briefingIsOn() ? '' : 'The evening briefing is not being sent yet. '}Manage them under Settings > Notifications; reply STOP to disconnect.`;
+        return `If you did not just tap Connect Telegram in your own Lyra account, reply STOP now.\n\nConnected. Lyra alerts${briefingIsOn() ? ' and the evening briefing' : ''} for your account will arrive in this chat. ${briefingIsOn() ? '' : 'The evening briefing is not being sent yet. '}Manage them under Settings > Notifications; reply STOP to disconnect. That account can also download and delete what Lyra holds under this chat.`;
+      case 'unavailable':
+        return CONNECT_UNAVAILABLE;
+      case 'not_private':
+        return 'Connect Telegram from a private chat with this bot, not a group.';
       case 'expired':
         return 'That connect link has expired (they last 10 minutes). Open Lyra > Settings > Notifications and tap Connect Telegram again.';
       case 'invalid':
@@ -234,18 +240,50 @@ function base(ctx: ReplyContext): string {
  * says that too, and never claims nothing changed or that Lyra will not message them again.
  */
 async function stopReply(ctx: ReplyContext, circleNote: string | null = null): Promise<string> {
+  const reply = await endForChat(ctx, circleNote);
+  return isOperatorChat(ctx.chatId) ? `${reply} ${OPERATOR_STILL}` : reply;
+}
+
+/**
+ * The chats the server is set up to message by id (alerts, the job pager, the operator's reads).
+ * Those sends read nothing STOP writes, on purpose: a STOP must not silence a failed-job alert.
+ */
+function isOperatorChat(chatId: string): boolean {
+  return [
+    process.env.TELEGRAM_CHAT_ID,
+    process.env.OPS_TELEGRAM_CHAT_ID,
+    process.env.SUMMARY_TELEGRAM_CHAT_ID,
+    process.env.TELEGRAM_PAPER_CHAT_ID,
+    process.env.TELEGRAM_UPDATES_CHAT_ID,
+  ].some((id) => id?.trim() === chatId);
+}
+
+const OPERATOR_STILL =
+  "This is one of Lyra's operator chats: STOP does not turn off what the server is set up to send it. Job failure alerts, scanner alerts, the daily read, morning guide and AI briefing, paper-trade notices, release notes and AI usage notices can still arrive here.";
+
+async function endForChat(ctx: ReplyContext, circleNote: string | null): Promise<string> {
   if (!ctx.client) return circleNote ?? NO_DATABASE;
-  const ended = await unsubscribeChat(ctx.client, ctx.chatId, 'stop', ctx.now);
-  const disconnected = await disconnectChat(ctx.client, ctx.chatId, ctx.now);
-  const unlinked = await unlinkChat(ctx.chatId);
+  let incomplete = false;
+  const failed = () => (incomplete = true);
+  const ended = await unsubscribeChat(ctx.client, ctx.chatId, 'stop', ctx.now, failed);
+  const disconnected = await disconnectChat(ctx.client, ctx.chatId, ctx.now, failed);
+  // The linked record's own link to this chat (078). Nothing there yet is not a failure.
+  const unlinked = await unlinkChat(ctx.chatId, undefined, failed);
   if (ended) await recordInLedger({ type: 'briefing', channel: 'telegram', metric: 'stopped' });
   if (disconnected) await recordInLedger({ type: 'alert', channel: 'telegram', metric: 'stopped' });
   console.info(JSON.stringify({ at: 'telegram.webhook', event: 'stop', ended, disconnected: Boolean(disconnected), circle: circleNote !== null }));
+  // A STOP that could not be read or saved never claims it worked, nor that there was nothing to end.
+  if (incomplete) {
+    return [circleNote, ended ? 'Your evening briefing subscription has ended.' : null, disconnected || unlinked ? 'This chat is no longer connected to your Lyra account.' : null, 'Your STOP did not go through completely, so something may still be on. Send STOP again in a minute.']
+      .filter(Boolean)
+      .join(' ');
+  }
   if (!ended && !disconnected && !unlinked) return circleNote ?? 'This chat had no Lyra subscription or connection to end - nothing was changed.';
   const parts = circleNote ? [circleNote] : [];
   if (ended) parts.push('Your evening briefing subscription has ended.');
   if (disconnected || unlinked) parts.push('This chat is no longer connected to your Lyra account.');
-  parts.push(circleNote ? `Come back to the briefing any time at ${ctx.base}/subscribe.` : `Lyra will not message this chat again. Come back any time at ${ctx.base}/subscribe.`);
+  const silence = isOperatorChat(ctx.chatId) ? '' : 'Lyra will not message this chat again. ';
+  parts.push(circleNote ? `Come back to the briefing any time at ${ctx.base}/subscribe.` : `${silence}Come back any time at ${ctx.base}/subscribe.`);
   return parts.join(' ');
 }
 
@@ -254,15 +292,18 @@ function topicLabels(topics: string[]): string {
   return labels.length ? labels.join(', ') : 'everything';
 }
 
-async function statusReply(ctx: ReplyContext, paired: boolean): Promise<string> {
+async function statusReply(ctx: ReplyContext, paired: boolean, unreadable: boolean): Promise<string> {
   const muted = mutedChats.has(ctx.chatId) ? 'Alert replies are muted for this chat.' : 'Alert replies are not muted for this chat.';
-  const subscription = ctx.client ? await activeChatSubscription(ctx.client, ctx.chatId) : null;
-  const subscriptionLine = subscription
+  let briefingUnreadable = false;
+  const subscription = ctx.client ? await activeChatSubscription(ctx.client, ctx.chatId, () => (briefingUnreadable = true)) : null;
+  const subscriptionLine = briefingUnreadable
+    ? 'Evening briefing: could not be read right now - try again in a minute.'
+    : subscription
     ? `Evening briefing: ${briefingIsOn() ? 'on' : 'subscribed, not being sent yet'} (${topicLabels(subscription.topics)}${subscription.holdings.length ? `; holdings ${subscription.holdings.join(', ')}` : ''}). Reply STOP to end it.`
     : `Evening briefing: not subscribed from this chat - ${ctx.base}/subscribe.`;
   return [
     'Lyra status: webhook online.',
-    paired ? 'This chat is connected to a Lyra account.' : pairingPrompt(ctx.base),
+    unreadable ? UNREAD_ACCOUNT : paired ? 'This chat is connected to a Lyra account.' : pairingPrompt(ctx.base),
     subscriptionLine,
     'Trading mode: disabled (the default). Live broker execution is not implemented in this build.',
     'AI never generates orders - deterministic code decides, AI only explains.',
@@ -271,23 +312,30 @@ async function statusReply(ctx: ReplyContext, paired: boolean): Promise<string> 
   ].join(' ');
 }
 
+/** The typed commands whose answer depends on which account this chat is connected to. */
+const ACCOUNT_COMMANDS: ReadonlySet<string> = new Set(['why', 'level', 'goal', 'week', 'when', 'muted', 'portfolio', 'watchlist', 'today', 'paper']);
+
 async function buildReply(parsed: ParsedMessage, ctx: ReplyContext): Promise<string> {
   if (parsed.kind === 'start') return startReply(parsed.args, ctx);
   if (parsed.command === 'stop') return stopReply(ctx);
 
-  const account = ctx.client ? await pairedAccountForChat(ctx.client, ctx.chatId) : null;
+  let unreadable = false;
+  const account = ctx.client ? await pairedAccountForChat(ctx.client, ctx.chatId, () => (unreadable = true)) : null;
   const userId = account?.userId ?? null;
   const paired = Boolean(userId);
+  // Nobody whose account could not be read is told to connect it.
+  if (unreadable && (ACCOUNT_COMMANDS.has(parsed.command) || (parsed.command === 'unmute' && parsed.args.trim()))) return UNREAD_ACCOUNT;
   switch (parsed.command) {
     case 'why':
     case 'level':
     case 'goal':
     case 'week':
     case 'when':
+    case 'muted':
       if (!userId || !ctx.client) return `That needs a connected account. ${pairingPrompt(ctx.base)}`;
       return [await accountAnswer(parsed.command, parsed.args, { client: ctx.client, userId, base: ctx.base, now: ctx.now }), account?.note].filter(Boolean).join('\n\n');
     case 'status':
-      return statusReply(ctx, paired);
+      return statusReply(ctx, paired, unreadable);
     case 'portfolio':
       return paired ? 'Portfolio summaries are not wired for connected chats yet - open Lyra > Portfolio.' : `No portfolio to show. ${pairingPrompt(ctx.base)}`;
     case 'watchlist':
@@ -302,6 +350,11 @@ async function buildReply(parsed: ParsedMessage, ctx: ReplyContext): Promise<str
       mutedChats.add(ctx.chatId);
       return 'Muted alert replies for this chat. This is best-effort and in-memory - it resets on redeploy. Durable mute preferences live in the web app notification settings.';
     case 'unmute':
+      // With a name it takes the mute off that name; bare, it is this chat's reply mute as before.
+      if (parsed.args.trim()) {
+        if (!userId || !ctx.client) return `That needs a connected account. ${pairingPrompt(ctx.base)}`;
+        return accountAnswer('unmute', parsed.args, { client: ctx.client, userId, base: ctx.base, now: ctx.now });
+      }
       mutedChats.delete(ctx.chatId);
       return 'Unmuted alert replies for this chat. Durable preferences live in the web app notification settings.';
     case 'paper':
@@ -352,7 +405,7 @@ const NOT_SAVED_YET = 'Thanks - but feedback is not being saved yet, so this one
 const SAVE_FAILED = 'That could not be saved - try again in a minute.';
 
 /** A tap on 👍 / 👎, a reason or "change". Always answers the tap so the spinner stops. */
-async function handleFeedbackTap(query: CallbackQuery, nowMs: number): Promise<void> {
+async function handleFeedbackTap(query: CallbackQuery, nowMs: number, base: string): Promise<void> {
   const chatId = query.message ? String(query.message.chat.id) : String(query.from.id);
   const action = parseFeedbackData(query.data);
   if (!action || !allowMessage(chatId, nowMs)) {
@@ -386,7 +439,7 @@ async function handleFeedbackTap(query: CallbackQuery, nowMs: number): Promise<v
     }
   }
 
-  const step = nextStep(action);
+  const step = nextStep(action, `${base}/updates`);
   const failed = outcome === 'error' || outcome === 'table_missing' || outcome === 'no_database';
   if (outcome === 'table_missing') {
     // The operator learns from the logs (and check:app-columns), not from the reader's toast.
@@ -525,7 +578,17 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         );
         return NextResponse.json({ ok: true });
       }
-      await handleFeedbackTap(update.callback_query, Date.now());
+      // The buttons under a scheduled message. Only in the reader's own private chat.
+      const action = parseActionData(query.data);
+      if (action) {
+        const chatId = query.message ? String(query.message.chat.id) : String(query.from.id);
+        await answerCallbackQuery(query.id);
+        if (chatId !== String(query.from.id) || !allowMessage(chatId, Date.now())) return NextResponse.json({ ok: true });
+        const reply = await runAction(action, { client: createSupabaseServiceClient(), chatId, base: appBaseUrl(request), now: new Date() });
+        await sendTelegramMessage(chatId, reply.text, `action:${query.id}`, reply.keyboard ? { replyMarkup: reply.keyboard } : undefined);
+        return NextResponse.json({ ok: true });
+      }
+      await handleFeedbackTap(update.callback_query, Date.now(), appBaseUrl(request));
     } catch (err) {
       console.warn(JSON.stringify({ at: 'telegram.webhook', event: 'callback_error', error: err instanceof Error ? err.name : 'unknown' }));
     }

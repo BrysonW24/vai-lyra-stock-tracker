@@ -21,10 +21,10 @@ const ACTION_CHIP: Record<InvestorAction, string> = {
 
 const ACTION_LABEL: Record<InvestorAction, string> = {
   new: 'NEW',
-  increase: 'ADD',
-  hold: 'HOLD',
-  reduce: 'TRIM',
-  exit: 'EXIT',
+  increase: 'ADDED',
+  hold: 'HELD',
+  reduce: 'TRIMMED',
+  exit: 'EXITED',
 };
 
 const NOT_SHOWN: string[] = [

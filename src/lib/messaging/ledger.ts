@@ -6,7 +6,7 @@
 import { upstashRedis, type RedisCommand } from '@/lib/circle/store';
 import type { CapTier } from '@/lib/preferences/profile';
 
-export const MESSAGE_TYPES = ['daily_read', 'briefing', 'morning_guide', 'circle_morning', 'circle_evening', 'alert', 'question', 'fun_fact'] as const;
+export const MESSAGE_TYPES = ['daily_read', 'briefing', 'morning_guide', 'circle_morning', 'circle_evening', 'alert', 'question', 'fun_fact', 'cue'] as const;
 export const CHANNELS = ['telegram', 'email', 'app', 'slack', 'whatsapp'] as const;
 /** `accepted` = Telegram or the email service took it. Neither can tell us it was read. */
 export const METRICS = [

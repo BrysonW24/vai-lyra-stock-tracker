@@ -6,7 +6,7 @@
 import type { SupabaseLike } from '@/lib/subscribe-store';
 import { DEFAULT_NOTIFICATION_PREFERENCES } from './types';
 
-export type AccountQuestion = 'why' | 'level' | 'goal' | 'week' | 'when';
+export type AccountQuestion = 'why' | 'level' | 'goal' | 'week' | 'when' | 'muted' | 'unmute';
 
 export interface AccountContext {
   client: SupabaseLike;
@@ -21,13 +21,20 @@ const number = (value: unknown): number | null => {
   return value !== null && value !== undefined && Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 };
 
-async function preferences(ctx: AccountContext): Promise<Record<string, unknown>> {
-  const { data } = await ctx.client.from('user_alert_preferences').select('*').eq('user_id', ctx.userId).maybeSingle();
-  return (data as Record<string, unknown> | null) ?? {};
+/** Null when the read failed, so settings that could not be seen are never described as not set. */
+async function preferences(ctx: AccountContext): Promise<Record<string, unknown> | null> {
+  const { data, error } = await ctx.client.from('user_alert_preferences').select('*').eq('user_id', ctx.userId).maybeSingle();
+  return error ? null : ((data as Record<string, unknown> | null) ?? {});
 }
 
+const UNREAD_SETTINGS = 'Your settings could not be read - try again in a minute.';
+/** For a typed command: a read that failed is never "not connected" or "nothing there". */
+export const UNREAD_ACCOUNT = 'Your account could not be read right now - try again in a minute.';
+
 async function why(ctx: AccountContext): Promise<string> {
-  const mode = String((await preferences(ctx)).alert_mode ?? '');
+  const prefs = await preferences(ctx);
+  if (!prefs) return UNREAD_SETTINGS;
+  const mode = String(prefs.alert_mode ?? '');
   const pings = ['live', 'custom'].includes(mode)
     ? 'You chose alerts about single stocks as they happen.'
     : mode === 'quiet'
@@ -55,7 +62,8 @@ async function level(ctx: AccountContext, args: string): Promise<string> {
   const list = () => ctx.client.from('watchlist_items').select('symbol, target_price').eq('user_id', ctx.userId).eq('is_active', true);
 
   if (!symbol) {
-    const { data } = await list();
+    const { data, error } = await list();
+    if (error) return UNREAD_ACCOUNT;
     const set = ((data as { symbol: string; target_price: unknown }[] | null) ?? []).filter((row) => number(row.target_price));
     if (!set.length) return 'You have no levels set. Set one on a watched name with /level NVDA 120.';
     const checked = await scanned(ctx, set.map((row) => row.symbol));
@@ -83,14 +91,16 @@ async function level(ctx: AccountContext, args: string): Promise<string> {
 }
 
 async function goal(ctx: AccountContext): Promise<string> {
-  const { data } = await ctx.client.from('operator_profiles').select('goal_target_amount').eq('user_id', ctx.userId).maybeSingle();
+  const { data, error } = await ctx.client.from('operator_profiles').select('goal_target_amount').eq('user_id', ctx.userId).maybeSingle();
+  if (error) return UNREAD_ACCOUNT;
   const target = number((data as { goal_target_amount?: unknown } | null)?.goal_target_amount);
   return target ? `The goal you set is ${money(target)}. Change it in Lyra: ${ctx.base}/settings` : `You have not set a money goal. You can add one in Lyra: ${ctx.base}/settings`;
 }
 
 async function week(ctx: AccountContext): Promise<string> {
   const since = new Date(ctx.now.getTime() - 7 * 86_400_000).toISOString();
-  const { data } = await ctx.client.from('notification_events').select('body, dedupe_key, created_at').eq('user_id', ctx.userId).order('created_at', { ascending: false }).limit(200);
+  const { data, error } = await ctx.client.from('notification_events').select('body, dedupe_key, created_at').eq('user_id', ctx.userId).order('created_at', { ascending: false }).limit(200);
+  if (error) return UNREAD_ACCOUNT;
   const crossed = ((data as { body: string; dedupe_key: string | null; created_at: string }[] | null) ?? []).filter((row) => row.created_at >= since && row.dedupe_key?.startsWith('reader_level:'));
   if (!crossed.length) return `In the last 7 days no crossing of a level you set was recorded. ${ONLY_SCANNED}`;
   return ['Levels you set that were crossed in the last 7 days:', ...crossed.slice(0, 8).map((row) => row.body), ...(crossed.length > 8 ? [`And ${crossed.length - 8} more in the app.`] : [])].join('\n');
@@ -99,8 +109,32 @@ async function week(ctx: AccountContext): Promise<string> {
 async function when(ctx: AccountContext): Promise<string> {
   const prefs = await preferences(ctx);
   const { quietStart, quietEnd } = DEFAULT_NOTIFICATION_PREFERENCES;
-  const quiet = prefs.quiet_hours_enabled === false ? 'Quiet hours are off.' : `Quiet hours: ${String(prefs.quiet_start ?? quietStart).slice(0, 5)} to ${String(prefs.quiet_end ?? quietEnd).slice(0, 5)}.`;
+  const quiet = !prefs ? 'Your quiet hours could not be read just now.' : prefs.quiet_hours_enabled === false ? 'Quiet hours are off.' : `Quiet hours: ${String(prefs.quiet_start ?? quietStart).slice(0, 5)} to ${String(prefs.quiet_end ?? quietEnd).slice(0, 5)}.`;
   return `A level you set is checked hourly while the US market is scanned, and only on names Lyra scans. Scheduled summaries follow the US close, at most two in a day. ${quiet}`;
+}
+
+/** The names this account muted. Null when the read failed, so an unknown list is never shown as empty. */
+export async function mutedNames(ctx: AccountContext): Promise<string[] | null> {
+  const { data, error } = await ctx.client.from('user_alert_preferences').select('muted_symbols').eq('user_id', ctx.userId).maybeSingle();
+  return error ? null : ((data as { muted_symbols?: string[] | null } | null)?.muted_symbols ?? []);
+}
+
+async function muted(ctx: AccountContext): Promise<string> {
+  const names = await mutedNames(ctx);
+  if (!names) return 'Your muted names could not be read - try again in a minute.';
+  if (!names.length) return 'You have no muted names.';
+  return ['Alerts are muted for:', ...names.map((name) => `${name} - /unmute ${name}`)].join('\n');
+}
+
+export async function unmuteName(ctx: AccountContext, raw: string): Promise<string> {
+  const symbol = raw.trim().replace(/^\$/, '').toUpperCase();
+  const names = await mutedNames(ctx);
+  if (!names) return 'That could not be saved - try again in a minute.';
+  if (!names.includes(symbol)) return `${symbol.slice(0, 12)} is not muted. /muted lists the names that are.`;
+  const { error } = await ctx.client
+    .from('user_alert_preferences')
+    .upsert({ user_id: ctx.userId, muted_symbols: names.filter((name) => name !== symbol), updated_at: ctx.now.toISOString() }, { onConflict: 'user_id' });
+  return error ? 'That could not be saved - try again in a minute.' : `Alerts about ${symbol} are on again.`;
 }
 
 export async function accountAnswer(question: AccountQuestion, args: string, ctx: AccountContext): Promise<string> {
@@ -115,5 +149,9 @@ export async function accountAnswer(question: AccountQuestion, args: string, ctx
       return week(ctx);
     case 'when':
       return when(ctx);
+    case 'muted':
+      return muted(ctx);
+    case 'unmute':
+      return unmuteName(ctx, args);
   }
 }

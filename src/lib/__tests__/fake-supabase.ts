@@ -5,7 +5,7 @@
  */
 export interface Call {
   table: string;
-  op: 'select' | 'insert' | 'update' | 'upsert';
+  op: 'select' | 'insert' | 'update' | 'upsert' | 'delete';
   payload?: unknown;
   options?: unknown;
   columns?: string;
@@ -35,6 +35,10 @@ export function fakeSupabase(answer: (call: Call) => Answer) {
       insert: (payload: unknown) => {
         call.op = 'insert';
         call.payload = payload;
+        return builder;
+      },
+      delete: () => {
+        call.op = 'delete';
         return builder;
       },
       update: (payload: unknown) => {

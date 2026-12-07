@@ -1,12 +1,13 @@
 'use client';
 
-import { bookTotals } from '@/lib/portfolio-totals';
+import { bookTotals, weightText } from '@/lib/portfolio-totals';
 import { Activity, BellRing, BriefcaseBusiness, Radar, TrendingDown, TrendingUp, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { DashboardData } from '@/types/scanner';
 import { RotatingFaces } from '@/components/RotatingFaces';
 import { useAlertPrefs, ALERT_MODES } from '@/lib/alert-prefs';
 import { formatCurrency, formatNumber, formatSignedNumber, formatSignedPercent, relativeTime, scanTimeframe } from '@/lib/format';
+import { stateLabel } from '@/lib/portfolio-actions';
 
 interface MetricStripProps {
   data: DashboardData;
@@ -108,7 +109,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
       faces: [
         { label: book.note ? `${book.currency} priced only` : 'Portfolio', value: formatCurrency(book.value, book.currency), detail: `${formatCurrency(book.pnl, book.currency)} ${formatSignedPercent(book.pnlPct)}`, tone: pnlTone, detailTone: pnlTone },
         topHolding
-          ? { label: 'Largest', value: topHolding.symbol, detail: `${formatNumber(topHolding.portfolioWeight, 1)}% · ${formatCurrency(topHolding.marketValue, topHolding.currency)}`, tone: 'text-ink-title' }
+          ? { label: 'Largest', value: topHolding.symbol, detail: `${weightText(topHolding)} · ${formatCurrency(topHolding.marketValue, topHolding.currency)}`, tone: 'text-ink-title' }
           : { label: 'Largest', value: '-', detail: 'No holdings', tone: 'text-ink-3' },
         bestPerformer
           ? { label: 'Winner', value: bestPerformer.symbol, detail: `${formatSignedPercent(bestPerformer.unrealisedPnlPercent)} P/L`, tone: bestPerformer.unrealisedPnlPercent >= 0 ? 'text-positive' : 'text-negative' }
@@ -120,13 +121,13 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
       icon: Radar,
       faces: [
         bestSetup
-          ? { label: 'Setup', value: `${bestSetup.symbol} ${bestSetup.score}`, detail: `${bestSetup.actionState.replaceAll('_', ' ')} ${formatSignedNumber(bestSetup.scoreDelta, 0)}`, tone: 'text-accent' }
+          ? { label: 'Setup', value: `${bestSetup.symbol} ${bestSetup.score}`, detail: `${stateLabel(bestSetup.actionState)} ${formatSignedNumber(bestSetup.scoreDelta, 0)}`, tone: 'text-accent' }
           : { label: 'Setup', value: 'N/A', detail: 'No signal', tone: 'text-ink-3' },
         bestSetup
           ? { label: 'Read', value: `RSI ${formatNumber(bestSetup.rsi, 0)}`, detail: `hist ${formatSignedNumber(bestSetup.macdHistogram, 2)}`, tone: 'text-blue-info' }
           : { label: 'Read', value: '-', detail: 'No signal', tone: 'text-ink-3' },
         runnerUp
-          ? { label: 'Runner-up', value: `${runnerUp.symbol} ${runnerUp.score}`, detail: runnerUp.actionState.replaceAll('_', ' '), tone: 'text-ink-2' }
+          ? { label: 'Runner-up', value: `${runnerUp.symbol} ${runnerUp.score}`, detail: stateLabel(runnerUp.actionState), tone: 'text-ink-2' }
           : { label: 'Runner-up', value: '-', detail: 'One name', tone: 'text-ink-3' },
       ],
     },
