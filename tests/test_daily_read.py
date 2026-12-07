@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 import workers.stock_scanner.daily_read as dr
+from workers.stock_scanner.feedback import vote_keyboard
 from workers.stock_scanner.config import Settings
 from workers.stock_scanner.telegram import TelegramResult
 
@@ -604,7 +605,8 @@ def test_every_column_the_code_names_is_in_the_manifest():
 
 
 def _vote(generation_id: str) -> dict:
-    return {"inline_keyboard": [[{"text": "👍 Useful", "callback_data": f"fb:{generation_id}:u"}, {"text": "👎 Not for me", "callback_data": f"fb:{generation_id}:d"}]]}
+    # The shape is pinned in test_generation_record; here it matters which generation it points at.
+    return vote_keyboard(generation_id)
 
 
 def test_run_puts_the_read_on_the_record_before_sending_it_with_feedback_buttons(harness):

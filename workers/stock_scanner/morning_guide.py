@@ -709,7 +709,7 @@ def run(now: datetime | None = None, *, quote_fn: Callable[[str, datetime], Quot
         chat_id=chat_id,
         silent=silent,
         parse_mode="HTML",
-        reply_markup=vote_keyboard(generation.id) if recorded and buttons_live(bot_token, settings.telegram_bot_token) else None,
+        reply_markup=vote_keyboard(generation.id, settings.app_base_url) if recorded and buttons_live(bot_token, settings.telegram_bot_token) else None,
     )
     delivered = delivery.sent_status == "sent"
     count_send("morning_guide", "telegram", delivery.sent_status)

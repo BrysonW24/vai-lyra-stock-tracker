@@ -22,7 +22,8 @@ type Step = 'u' | 'd';
 
 export interface InlineButton {
   text: string;
-  callback_data: string;
+  callback_data?: string;
+  url?: string;
 }
 export interface InlineKeyboard {
   inline_keyboard: InlineButton[][];
@@ -63,8 +64,17 @@ export function parseFeedbackData(data: string | undefined | null): FeedbackActi
 const data = (...parts: string[]) => [FEEDBACK_PREFIX, ...parts].join(':');
 
 /** The first row - identical to what the workers attach (pinned by a test on both sides). */
-export function voteKeyboard(generationId: string): InlineKeyboard {
-  return { inline_keyboard: [contract.vote.map((button) => ({ text: button.text, callback_data: data(generationId, button.step) }))] };
+export function voteKeyboard(generationId: string, openUrl: string | null = null): InlineKeyboard {
+  const { why, mute, less, open } = contract.actions;
+  const last: InlineButton[] = [{ text: less, callback_data: data(generationId, 'd') }];
+  if (openUrl?.startsWith('https://')) last.push({ text: open, url: openUrl });
+  return {
+    inline_keyboard: [
+      contract.vote.map((button) => ({ text: button.text, callback_data: data(generationId, button.step) })),
+      [{ text: why, callback_data: `${contract.action_prefix}:why` }, { text: mute, callback_data: `${contract.action_prefix}:mute` }],
+      last,
+    ],
+  };
 }
 
 /** Six reasons in two rows of three, then Skip. */

@@ -58,6 +58,7 @@ import { parseMessage, type ParsedMessage } from '@/lib/notifications/telegram-c
 import { answerCallbackQuery, editMessageReplyMarkup, sendChatAction, sendTelegramMessage, setChatCommands } from '@/lib/notifications/telegram';
 import { accountAnswer } from '@/lib/notifications/telegram-account-replies';
 import { menuFor } from '@/lib/notifications/telegram-menu';
+import { parseActionData, runAction } from '@/lib/notifications/telegram-actions';
 import { record as recordInLedger, typeForGenerator, METRICS, type Metric } from '@/lib/messaging/ledger';
 import { readerForChat, recordFeedback, type FeedbackOutcome } from '@/lib/feedback/store';
 import { generationFromMarkup, nextStep, NOTE_REPLY, parseFeedbackData } from '@/lib/feedback/telegram-feedback';
@@ -516,6 +517,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           },
           circleIo(appBaseUrl(request)),
         );
+        return NextResponse.json({ ok: true });
+      }
+      // The buttons under a scheduled message. Only in the reader's own private chat.
+      const action = parseActionData(query.data);
+      if (action) {
+        const chatId = query.message ? String(query.message.chat.id) : String(query.from.id);
+        await answerCallbackQuery(query.id);
+        if (chatId !== String(query.from.id) || !allowMessage(chatId, Date.now())) return NextResponse.json({ ok: true });
+        const reply = await runAction(action, { client: createSupabaseServiceClient(), chatId, base: appBaseUrl(request), now: new Date() });
+        await sendTelegramMessage(chatId, reply.text, `action:${query.id}`, reply.keyboard ? { replyMarkup: reply.keyboard } : undefined);
         return NextResponse.json({ ok: true });
       }
       await handleFeedbackTap(update.callback_query, Date.now());
