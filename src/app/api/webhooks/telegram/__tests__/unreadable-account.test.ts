@@ -84,6 +84,25 @@ describe('typed commands when a read fails', () => {
     expect(reply).not.toContain('nothing was changed');
   });
 
+  it.each(['STOP', '/stop', '/unsubscribe', 'unsubscribe'])('%s never says it disconnected when the disconnect could not be saved', async (typed) => {
+    hoisted.answer = (call) => {
+      const { table, op } = call as Call;
+      if (table === 'notification_channels') return op === 'update' ? failed : { data: { user_id: 'u1' } };
+      return { data: null };
+    };
+    const reply = await say(typed);
+    expect(reply).toContain('Your STOP did not go through completely');
+    expect(reply).toContain('Send STOP again in a minute.');
+    expect(reply).not.toMatch(/no longer connected|will not message|nothing was changed|has ended/i);
+  });
+
+  it.each(['STOP', '/unsubscribe'])('%s never says the briefing ended when that could not be saved', async (typed) => {
+    hoisted.answer = (call) => ((call as Call).table === 'briefing_subscribers' && (call as Call).op === 'update' ? failed : { data: null });
+    const reply = await say(typed);
+    expect(reply).toContain('Send STOP again in a minute.');
+    expect(reply).not.toMatch(/has ended|no longer connected|nothing was changed/i);
+  });
+
   it.each([
     ['/why', 'user_alert_preferences', 'Your settings could not be read'],
     ['/when', 'user_alert_preferences', 'Your quiet hours could not be read'],

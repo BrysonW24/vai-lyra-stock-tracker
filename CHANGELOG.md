@@ -8,10 +8,11 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [0.176.19] - 2026-12-07
 
-Quiet hours cover the last direct alert.
+STOP tells the truth, and quiet hours cover the last direct alert.
 
 ### Changed
 
+- If STOP cannot be saved, Lyra says it did not go through and asks you to send it again, instead of saying you are disconnected.
 - A signal alert the scanner sends straight to its operator now arrives without a sound during quiet hours.
 
 ## [0.176.18] - 2026-12-07

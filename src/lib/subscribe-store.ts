@@ -88,9 +88,10 @@ export async function findByToken(client: SupabaseLike, token: string): Promise<
   return (data as SubscriberRow | null) || null;
 }
 
-export async function findById(client: SupabaseLike, id: string): Promise<SubscriberRow | null> {
+export async function findById(client: SupabaseLike, id: string, onUnreadable?: () => void): Promise<SubscriberRow | null> {
   if (!id) return null;
-  const { data } = await client.from(TABLE).select(SUBSCRIBER_COLUMNS).eq('id', id).maybeSingle();
+  const { data, error } = await client.from(TABLE).select(SUBSCRIBER_COLUMNS).eq('id', id).maybeSingle();
+  if (error) onUnreadable?.();
   return (data as SubscriberRow | null) || null;
 }
 
@@ -140,7 +141,10 @@ export async function confirmEmailSubscriber(client: SupabaseLike, id: string, n
 export type UnsubscribeOutcome = 'done' | 'unknown' | 'error';
 
 export async function unsubscribeById(client: SupabaseLike, id: string, reason: string, now: Date = new Date()): Promise<UnsubscribeOutcome> {
-  const row = await findById(client, id);
+  let unreadable = false;
+  const row = await findById(client, id, () => (unreadable = true));
+  // A row that could not be read is not "no such subscription": the mail client should try again.
+  if (unreadable) return 'error';
   if (!row) return 'unknown';
   if (row.status === 'unsubscribed') return 'done';
   const stamp = now.toISOString();

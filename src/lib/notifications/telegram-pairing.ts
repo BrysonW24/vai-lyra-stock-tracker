@@ -113,11 +113,16 @@ export async function pairedAccountForChat(client: SupabaseLike, chatId: string,
 }
 
 /** STOP from a paired chat: retire the channel and switch the preference off, so nothing else is sent there. */
-export async function disconnectChat(client: SupabaseLike, chatId: string, now: Date = new Date(), onUnreadable?: () => void): Promise<string | null> {
-  const userId = await pairedUserForChat(client, chatId, onUnreadable);
+export async function disconnectChat(client: SupabaseLike, chatId: string, now: Date = new Date(), onFailed?: () => void): Promise<string | null> {
+  const userId = await pairedUserForChat(client, chatId, onFailed);
   if (!userId) return null;
   const stamp = now.toISOString();
-  await client.from('notification_channels').update({ is_active: false, updated_at: stamp }).eq('channel_type', 'telegram').eq('destination', chatId);
+  const { error } = await client.from('notification_channels').update({ is_active: false, updated_at: stamp }).eq('channel_type', 'telegram').eq('destination', chatId);
+  // Still connected: the caller must not say otherwise.
+  if (error) {
+    onFailed?.();
+    return null;
+  }
   await client.from('user_alert_preferences').upsert({ user_id: userId, telegram_enabled: false, updated_at: stamp }, { onConflict: 'user_id' });
   return userId;
 }

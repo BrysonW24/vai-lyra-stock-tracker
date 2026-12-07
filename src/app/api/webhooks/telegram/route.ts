@@ -236,16 +236,16 @@ function base(ctx: ReplyContext): string {
  */
 async function stopReply(ctx: ReplyContext, circleNote: string | null = null): Promise<string> {
   if (!ctx.client) return circleNote ?? NO_DATABASE;
-  let unreadable = false;
-  const failed = () => (unreadable = true);
+  let incomplete = false;
+  const failed = () => (incomplete = true);
   const ended = await unsubscribeChat(ctx.client, ctx.chatId, 'stop', ctx.now, failed);
   const disconnected = await disconnectChat(ctx.client, ctx.chatId, ctx.now, failed);
   if (ended) await recordInLedger({ type: 'briefing', channel: 'telegram', metric: 'stopped' });
   if (disconnected) await recordInLedger({ type: 'alert', channel: 'telegram', metric: 'stopped' });
   console.info(JSON.stringify({ at: 'telegram.webhook', event: 'stop', ended, disconnected: Boolean(disconnected), circle: circleNote !== null }));
-  // A STOP that could not be read is never answered with "there was nothing to end".
-  if (unreadable) {
-    return [circleNote, ended ? 'Your evening briefing subscription has ended.' : null, disconnected ? 'This chat is no longer connected to your Lyra account.' : null, 'Lyra could not read everything for this chat right now, so something may still be on. Send STOP again in a minute.']
+  // A STOP that could not be read or saved never claims it worked, nor that there was nothing to end.
+  if (incomplete) {
+    return [circleNote, ended ? 'Your evening briefing subscription has ended.' : null, disconnected ? 'This chat is no longer connected to your Lyra account.' : null, 'Your STOP did not go through completely, so something may still be on. Send STOP again in a minute.']
       .filter(Boolean)
       .join(' ');
   }

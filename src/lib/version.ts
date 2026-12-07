@@ -25,8 +25,9 @@ export const RELEASES: Release[] = [
   {
     version: '0.176.19',
     date: '2026-12-07',
-    title: 'Quiet hours cover the last direct alert',
+    title: 'STOP tells the truth, and quiet hours cover the last direct alert',
     highlights: [
+      'If STOP cannot be saved, Lyra says it did not go through and asks you to send it again, instead of saying you are disconnected.',
       'A signal alert the scanner sends straight to its operator now arrives without a sound during quiet hours.',
     ],
   },
