@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { sendCircleRead } from '@/lib/circle/broadcast';
 import { circleConfigFromEnv, circleIsOn } from '@/lib/circle/handle';
 import { CircleStore, CircleStoreUnavailable, circleStoreConfigured } from '@/lib/circle/store';
+import { record } from '@/lib/messaging/ledger';
 import { sendTelegramMessage } from '@/lib/notifications/telegram';
 import { SIGNATURE_HEADER, publishSecret, verifySignature } from '@/lib/updates/publish-auth';
 import { describeHoldings, getWorldSnapshot } from '@/lib/world/fetch';
@@ -62,6 +63,7 @@ export async function POST(request: NextRequest) {
       {
         store: new CircleStore(),
         send: sendTelegramMessage,
+        count: (read, metric) => record({ type: `circle_${read}`, channel: 'telegram', metric }),
         snapshot: () => getWorldSnapshot(),
         headlines: () => marketHeadlines(),
         ipos: () => ipoCalendar(),

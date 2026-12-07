@@ -11,6 +11,11 @@ marks a message from its text alone:
 | `guard` | the app's prose guard blocks it or strips a forecast |
 | `empty_tier` | a chosen size has nothing and the message does not say so |
 | `blank` | there is no message |
+| `advice` | it tells the reader what to do with their money |
+| `missing` | it leaves out words the case requires, such as the date of old figures |
+
+Every case names its message type, in the ledger's words, and every type has at least one. A case for
+a message no code writes yet carries a hand-written passing answer and one that must fail.
 
 The code's own message must pass every case, and the grader must fail each broken message (the
 self-test). Both run in CI as `src/lib/messaging/__tests__/exam.test.ts`.

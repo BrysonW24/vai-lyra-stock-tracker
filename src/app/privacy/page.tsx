@@ -47,6 +47,7 @@ export default function PrivacyPage() {
           <p>Data you enter: your portfolio holdings and watchlist items.</p>
           <p>Delivery destination, only if you set up alerts: a Telegram chat ID or WhatsApp number. This is where alerts are sent and is visible only to you.</p>
           <p>Anonymous, aggregate usage analytics (via Vercel Web Analytics) - page views and interaction counts. No cookies, and no profiling of individuals.</p>
+          <p>To see whether messages are working, Lyra counts how many were sent, failed, rated, paused or stopped, by day, kind of message and channel. The counts hold no name, address, chat id or words, and are deleted after 120 days.</p>
         </Section>
 
         <Section title="What we do not collect">

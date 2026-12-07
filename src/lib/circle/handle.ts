@@ -111,6 +111,8 @@ export interface CircleIo {
   appUrl?: string | null;
   /** Set (or, for null, clear) the command menu Telegram shows in one chat. */
   setMenu?: (chatId: string, menu: 'member' | 'owner' | null) => Promise<unknown>;
+  /** Count a pause, a stop or an answered question in the messaging ledger - counts only, never who. */
+  event?: (type: 'circle_morning' | 'circle_evening' | 'question', metric: 'paused' | 'stopped' | 'accepted' | 'failed') => Promise<unknown>;
   /** Count a button tap in the messaging ledger - counts only, never who. */
   count?: (readId: string, metric: 'rated_up' | 'rated_down' | 'asked_why' | 'muted_name') => Promise<unknown>;
   converseDeps?: ConverseDeps;
@@ -187,6 +189,13 @@ async function ownerNames(store: CircleStore): Promise<string[]> {
 async function passedTo(store: CircleStore): Promise<string> {
   const names = await ownerNames(store);
   return names.length ? `passed to ${ownersLabel(names)}, with your first name` : 'kept for the circle\'s owners - there is none right now, and the next one will see it';
+}
+
+/** A pause or a stop counts once against each read the member was still getting. */
+async function countEnding(io: CircleIo, member: CircleMember, metric: 'paused' | 'stopped'): Promise<void> {
+  if (member.paused) return;
+  if (member.reads.morning) await io.event?.('circle_morning', metric);
+  if (member.reads.evening) await io.event?.('circle_evening', metric);
 }
 
 const BLOCKED_NOTE = "Welcome back - your reads were paused because Telegram told me this chat had blocked me. Send /resume to start them again.";
@@ -425,6 +434,7 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
     }
     case 'pause':
       await store.saveMember({ ...member, paused: true });
+      await countEnding(io, member, 'paused');
       await reply('Paused - no more scheduled reads until you send /resume. You can still ask me anything. (/leave to leave the circle.)');
       return;
     case 'resume':
@@ -434,6 +444,7 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
     case 'leave': {
       const lastOwner = owner && (await store.ownerIds()).every((id) => id === member.chatId);
       await store.removeMember(member.chatId);
+      await countEnding(io, member, 'stopped');
       await io.setMenu?.(member.chatId, null);
       await reply(
         `Done - you have left the circle and Lyra has forgotten you: your name, topics, sizes and names, your requests, our chat and your 👍/👎. Feedback notes you sent stay with the owners. The invite link brings you back any time.${lastOwner ? " You were the circle's only owner: notes members send now wait in /feedbacks until someone opens the owner link." : ''}`,
@@ -537,6 +548,7 @@ async function answer(member: CircleMember, message: InboundMessage, text: strin
   const question = message.replyTo?.kind === 'read' ? `(Replying to the read ${message.replyTo.readId}) ${text}` : text;
   const result = await converse(member, question, history, io.converseDeps ?? liveConverseDeps);
   const sent = await io.send(message.chatId, result.text, `circle:answer:${message.updateId}`);
+  if (sent.status === 'sent' || sent.status === 'failed') await io.event?.('question', sent.status === 'sent' ? 'accepted' : 'failed');
   const at = nowOf(io).toISOString();
   const keep = result.outcome !== 'refused' && (await store.epoch(message.chatId)) === epoch && (await store.getMember(message.chatId)) !== null;
   if (keep) {
@@ -604,6 +616,7 @@ export async function handleCircleMessage(message: InboundMessage, io: CircleIo)
     // "Reply STOP": the circle's reads pause and the route's stop runs too.
     if (command.kind === 'stop') {
       await io.store.saveMember({ ...member, paused: true, pausedBy: null });
+      await countEnding(io, member, 'stopped');
       return { handled: false, stop: { note: CIRCLE_STOPPED } };
     }
     // A command the circle does not know is one of the route's (/status, /mute ...).
