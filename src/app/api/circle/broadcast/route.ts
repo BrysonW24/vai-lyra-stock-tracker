@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getBriefings } from '@/lib/briefing-live';
+import { eventsFromBriefing } from '@/lib/circle/cues';
 import { z } from 'zod';
 import { sendCircleRead } from '@/lib/circle/broadcast';
 import { circleConfigFromEnv, circleIsOn } from '@/lib/circle/handle';
@@ -71,6 +73,10 @@ export async function POST(request: NextRequest) {
         circleOn: circleIsOn(config),
         groupChatId: config.groupChatId,
         updatesUrl: updatesUrl(request),
+        cues: {
+          events: async () => eventsFromBriefing((await getBriefings(1)).briefings[0]),
+          count: (metric) => record({ type: 'cue', channel: 'telegram', metric }),
+        },
       },
       { rehearsal: body.rehearsal, force: body.force },
     );

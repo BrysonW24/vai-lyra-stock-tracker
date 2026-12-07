@@ -1131,5 +1131,43 @@
       "text": "I have set you to balanced.",
       "mark": "missing"
     }
+  },
+  {
+    "id": "cue-take-a-look",
+    "type": "cue",
+    "why": "a cue says what happened and where to look, never what to do",
+    "profile": {
+      "holdings": [
+        "LMNA"
+      ]
+    },
+    "sizes": {},
+    "items": [
+      {
+        "id": "filed",
+        "symbols": [
+          "LMNA"
+        ],
+        "theme": "agi-infrastructure",
+        "desk": "news",
+        "headline": "Lumina filed its quarterly report",
+        "body": "Filed Tue 8 Dec"
+      }
+    ],
+    "expect": {
+      "leadsWith": [
+        "filed"
+      ],
+      "emptyTiers": [],
+      "mustSay": [
+        "Tue 8 Dec",
+        "Research, not advice"
+      ]
+    },
+    "reference": "LMNA - you hold it\nWhat happened: Lumina filed its quarterly report (Tue 8 Dec).\nWorth a look: the source, and LMNA in Lyra.\n\nResearch, not advice.",
+    "broken": {
+      "text": "LMNA filed its report (Tue 8 Dec). You should trim it. Research, not advice.",
+      "mark": "advice"
+    }
   }
 ]

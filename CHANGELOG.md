@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.176.6] - 2026-12-07
+
+Take a look: what happened to your names.
+
+### Changed
+
+- If you ticked it at the check-in, Telegram follows a read with what happened to names you hold, the date, the source and a link into Lyra.
+- At most one a day and three names, never the same event twice, and a later note refers back to the earlier one.
+- Fewer of these makes it weekly. It reports; it never says what to buy or sell.
+
 ## [0.176.1] - 2026-12-07
 
 One check-in about what is useful.
@@ -2291,7 +2301,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.1...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.2...HEAD
+[0.176.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.1...v0.176.2
 [0.176.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.176.1
 [0.176.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.1...v0.176.0
 [0.175.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.0...v0.175.1

@@ -784,6 +784,11 @@ export async function handleCircleTap(tap: InboundTap, io: CircleIo): Promise<bo
         if (ownChat) await io.editMarkup(tap.chatId, tap.messageId!, { inline_keyboard: [] });
         return true;
       }
+      case 'fewer_cues':
+        await io.store.saveMember({ ...member, fewerCues: true });
+        await io.answerTap(tap.id, 'At most one a week now. /checkin turns them off.');
+        if (ownChat) await io.editMarkup(tap.chatId, tap.messageId!, { inline_keyboard: [] });
+        return true;
       case 'check_in_tick': {
         const ticks = member.checkIn?.ticks ?? [];
         const next = ticks.includes(parsed.item) ? ticks.filter((one) => one !== parsed.item) : [...ticks, parsed.item];

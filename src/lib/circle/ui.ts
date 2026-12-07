@@ -80,7 +80,7 @@ export function privacyText(ownerNames: readonly string[]): string {
     '- Your first name, the topics and company sizes you follow, the tickers you added, which reads you chose and, until you finish signing up, which step you are on. Kept until you /leave.',
     '- Names you mute with the button under a read. Kept until you /leave.',
     '- What you ask for with /tickers. The owners see how many people asked for each, not who. Kept until you /leave.',
-    '- What you tick at the one-time check-in (/checkin). Kept until you /leave.',
+    '- What you tick at the one-time check-in (/checkin), and which "take a look" notes you were sent (14 days). Kept until you /leave.',
     '- Which tickers you ask about (14 days), so one you ask about often can show in your reads (30 days). /me shows it, clears it or switches it off.',
     '- The last 12 messages of this chat, so I can follow a conversation. Each is used for 7 days at most, and /forget wipes them.',
     "- Your 👍/👎 on each read, kept 90 days. The owners see how many of each a read got, not who gave them - but a reason you tap after a 👎 reaches them with your first name.",
