@@ -20,6 +20,20 @@
   The pictures are design and roadmap material. They show where the predictive layer is heading, not a
   claim about what a reader sees today, and none of them is advice.
 
+## Built today, and what comes next
+
+![Lyra predictive modelling: what is built today and what comes next](./architecture-today-and-next.svg)
+
+[`architecture-today-and-next.svg`](./architecture-today-and-next.svg) is the one picture to trust for status. Every box
+was checked on 2026-12-07 against the code on main, the repository variables, the workflow run history and
+read-only counts on the production database. The older pictures in this folder are design and roadmap
+material; where their status chips differ from this one, this one wins. Redraw it when a box changes.
+
+In short: the deterministic score and its track record are live. The Emerging Winner Engine is written,
+back-tested on 27,420 point-in-time rows and examined three times, and has never scored a real company in
+production. The event model, every model family on the `families-*` cards and any graph model are designs
+with no code.
+
 ## The models on the table
 
 Two model classes, one shared platform. Full framing in the research docs.
@@ -27,7 +41,7 @@ Two model classes, one shared platform. Full framing in the research docs.
 | Model | What it answers | Status |
 | --- | --- | --- |
 | **A - Event model** (the `families-*.png` + `architecture-*.png` diagrams) | "Will stock X hit +20% in 21/63/126 days?" - technical momentum on liquid names | Designed (diagrams); substrate mostly exists in-repo |
-| **B - Emerging Winner Engine** (flagship) | "Does this small cap resemble the companies that became outsized winners?" - a 10-domain structural archetype classifier | **Shadow-live (all six models running)** - the full deck stack under [`../../workers/emerging_winner/`](../../workers/emerging_winner/): M1 domain scorecard, M2 classifier, M3 analogues, M4 archetype+ranker, M5 risk gates, M6 timing/network (shadow challenger). Reference-v1 until the Phase 1 point-in-time dataset lands. Planning: [`research/2026-07-29-emerging-winner-engine.md`](./research/2026-07-29-emerging-winner-engine.md) + spec [`emerging-winner-engine.md`](./emerging-winner-engine.md) |
+| **B - Emerging Winner Engine** (flagship) | "Does this small cap resemble the companies that became outsized winners?" - a 10-domain structural archetype classifier | **Built and back-tested; not switched on in production (checked 2026-12-07).** The full stack is in [`../workers/emerging_winner/`](../workers/emerging_winner/) and is scheduled in the nightly workflow, but it scores the real universe only when the repository variable `EW_REAL_UNIVERSE` is `1`, and that is not set. The production ledger (migrations 056 and 057, applied 2026-12-07) holds 0 runs and 0 predictions. Only model 2 is trained (a logistic regression, `real-v1`); models 1, 4, 5 and 6 are rules and model 3 is a stand-in. |
 
 Decision (2026-07-29): **build B first**; A is a fast-follow *timing* tenant on the same rails. The
 end-state combines them - archetype says "future winner," event says "timing is turning now."
