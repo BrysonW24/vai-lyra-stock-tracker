@@ -13,7 +13,7 @@ function Name({ move }: { move: InstrumentMove }) {
   const tone = move.change1d === null ? 'text-ink-2' : move.change1d >= 0 ? 'text-positive' : 'text-negative';
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-3 py-1 text-xs">
-      <span className="min-w-0 truncate text-ink" title={`${move.label} (${move.market})`}>
+      <span className="min-w-0 break-words text-ink" title={`${move.label} (${move.market})`}>
         {move.label}
         {move.kind === 'fund' ? <span className="ml-1.5 text-xs text-ink-3">fund</span> : null}
         {move.trading ? <span className="ml-1.5 text-xs uppercase tracking-wide text-ink-3">live</span> : null}
