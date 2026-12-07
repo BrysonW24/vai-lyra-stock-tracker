@@ -64,11 +64,21 @@ afterEach(() => {
 
 async function answer(beat: string) {
   window.history.replaceState(null, '', `/onboarding?beat=${beat}`);
-  // The profile question keeps Next disabled until its first answer is given.
+  // The profile question keeps Next disabled until every question has been answered.
   if (beat === 'profile') {
     const state = createInitialOnboardingState('full_setup');
     saveOnboardingProgress({
-      state: { ...state, profile: { ...state.profile!, tradedBefore: 'yes' } },
+      state: {
+        ...state,
+        profile: {
+          tradedBefore: 'yes',
+          experienceLevel: 'advanced',
+          investingStyle: 'swing_trader',
+          primaryGoal: 'manage_risk',
+          preferredTimeframe: 'weekly',
+          riskComfort: 'conservative',
+        },
+      },
       currentStep: 2,
       phase: 'questionnaire',
       savedAt: '2026-12-07T00:00:00Z',

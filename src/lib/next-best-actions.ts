@@ -79,7 +79,9 @@ export function computeNextBestActions(
         priority: 100 + Math.min(40, Math.abs(pct)),
         symbol: h.symbol,
         title: `Review ${h.symbol} - down ${Math.abs(round1(pct))}%`,
-        detail: `Past your ${riskComfort} comfort zone. Check whether the thesis still holds, or trim the risk.`,
+        detail: `${
+          profile.riskComfort ? `Past your ${profile.riskComfort} comfort zone` : `Past the ${Math.abs(stopPct)}% review line`
+        }. Check whether the thesis still holds, or trim the risk.`,
         cta: { label: 'Open', href: `/tickers/${h.symbol}` },
       });
     }
