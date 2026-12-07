@@ -43,6 +43,15 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.159.4',
+    date: '2026-12-07',
+    title: 'Chat answers from your own account summary',
+    highlights: [
+      'Signed in, Ask Lyra now reads one code-built summary of your account: what you hold, each weight, your stops, targets and watch levels, and your goal.',
+      'Each of those figures has one source. The AI cannot work out or add figures of its own.',
+    ],
+  },
+  {
     version: '0.159.3',
     date: '2026-12-07',
     title: 'Fewer messages, and your own levels reported in your words',

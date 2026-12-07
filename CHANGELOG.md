@@ -26,6 +26,15 @@ Pick when you hear from Lyra.
 - Lyra does not send at the morning and evening times yet - the screen says so and keeps your choice.
 - It says where each choice is kept: with your account, or on this device only.
 
+## [0.159.4] - 2026-12-07
+
+Chat answers from your own account summary.
+
+### Changed
+
+- Signed in, Ask Lyra now reads one code-built summary of your account: what you hold, each weight, your stops, targets and watch levels, and your goal.
+- Each of those figures has one source. The AI cannot work out or add figures of its own.
+
 ## [0.159.3] - 2026-12-07
 
 Fewer messages, and your own levels reported in your words.
@@ -2409,7 +2418,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.7...HEAD
 [0.159.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.6...v0.159.7
-[0.159.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.3...v0.159.6
+[0.159.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.4...v0.159.6
+[0.159.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.3...v0.159.4
 [0.159.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.2...v0.159.3
 [0.159.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.1...v0.159.2
 [0.159.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.0...v0.159.1
