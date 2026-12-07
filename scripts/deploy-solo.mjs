@@ -20,6 +20,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { settle } from './lib/settle.mjs';
 
 const DOMAIN = process.env.SOLO_DOMAIN || 'solo.lyra.vivacityai.com.au';
 const expected = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -66,34 +67,28 @@ if (!url.startsWith('https://')) url = `https://${url}`;
 console.log(`[deploy-solo] pointing ${DOMAIN} at ${url} ...`);
 vercel(['alias', 'set', url, DOMAIN]);
 
-// A domain that has just been re-pointed can refuse or stall for a little while (edge
-// propagation plus a cold start - 20 seconds has been observed). Ask patiently before judging.
-async function getJson(path) {
-  let lastError = null;
-  for (let attempt = 1; attempt <= 10; attempt++) {
-    try {
-      const response = await fetch(`https://${DOMAIN}${path}`, { cache: 'no-store', signal: AbortSignal.timeout(30_000) });
-      return await response.json();
-    } catch (error) {
-      lastError = error;
-      await new Promise((resolve) => setTimeout(resolve, 6_000));
-    }
-  }
-  console.error(`[deploy-solo] FAIL - ${DOMAIN}${path} did not answer after 10 attempts: ${String(lastError?.cause?.message ?? lastError?.message ?? lastError)}`);
-  process.exit(1);
-}
+// The domain keeps serving the previous build for a short while after the alias moves, so keep
+// asking for up to 90 seconds before calling it wrong.
+const getJson = async (path) => {
+  const response = await fetch(`https://${DOMAIN}${path}`, { cache: 'no-store', signal: AbortSignal.timeout(30_000) });
+  return response.json();
+};
 
-const health = await getJson('/api/health');
-const trades = await getJson('/api/trades');
-
-const problems = [];
-if (health.version !== expected) problems.push(`version is ${health.version}, expected ${expected}`);
-if (health.mode !== 'demo') problems.push(`mode is "${health.mode}" - the Preview environment has database variables in scope, so this is NOT Solo`);
-if (!(trades.ok === true && trades.demo === true)) problems.push('/api/trades did not answer as Solo does ({ok:true, demo:true})');
+let served = null;
+const problems = await settle(async () => {
+  const health = await getJson('/api/health');
+  const trades = await getJson('/api/trades');
+  served = health.version;
+  const found = [];
+  if (health.version !== expected) found.push(`version is ${health.version}, expected ${expected}`);
+  if (health.mode !== 'demo') found.push(`mode is "${health.mode}" - the Preview environment has database variables in scope, so this is NOT Solo`);
+  if (!(trades.ok === true && trades.demo === true)) found.push('/api/trades did not answer as Solo does ({ok:true, demo:true})');
+  return found;
+}, { onRetry: (found) => console.log(`[deploy-solo] not settled yet (${found[0]}) - asking again ...`) });
 
 if (problems.length) {
-  console.error(`[deploy-solo] FAIL - ${DOMAIN} is live but wrong:`);
+  console.error(`[deploy-solo] FAIL - ${DOMAIN} is still wrong after 90 seconds:`);
   for (const problem of problems) console.error(`  - ${problem}`);
   process.exit(1);
 }
-console.log(`[deploy-solo] ok - ${DOMAIN} serves v${health.version} in Solo mode.`);
+console.log(`[deploy-solo] ok - ${DOMAIN} serves v${served} in Solo mode.`);
