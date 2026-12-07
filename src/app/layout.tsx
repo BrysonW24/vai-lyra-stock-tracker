@@ -5,6 +5,7 @@ import './globals.css';
 import { BRAND_NAME, BRAND_TAGLINE } from '@/lib/brand';
 import { PinGate } from '@/components/PinGate';
 import { UsageTracker } from '@/components/UsageTracker';
+import { ChunkReloadReset } from '@/components/ChunkReloadReset';
 import { NotificationEngagementBeacon } from '@/components/NotificationEngagementBeacon';
 import ExternalLinkBoundary from '@/components/native/ExternalLinkBoundary';
 import { THEME_INIT_SCRIPT } from '@/lib/theme';
@@ -58,10 +59,10 @@ export const viewport: Viewport = {
 // Per-visitor state belongs in the component that needs it (see components/AppShell.tsx).
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" data-theme="light" suppressHydrationWarning>
       <head>
-        {/* No-FOUC theme: apply the stored light theme before paint (dark is the default, so this
-            only ever adds the light attribute). Runs synchronously in <head> ahead of first paint. */}
+        {/* No-FOUC theme: light is served; this takes it off before paint for someone who chose
+            dark. Runs synchronously in <head>. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body>
@@ -70,6 +71,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <NotificationEngagementBeacon />
         <UsageTracker />
         <ExternalLinkBoundary />
+        <ChunkReloadReset />
         <Analytics />
         <SpeedInsights />
       </body>

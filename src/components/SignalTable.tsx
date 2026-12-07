@@ -214,7 +214,7 @@ export function SignalTable({
         </div>
         {!compact && (
           <div className="flex flex-wrap items-center gap-2">
-            <label className="flex h-8 items-center gap-2 rounded-cell border border-line-strong bg-panel px-2 text-[11px] text-ink-3">
+            <label className="flex h-[44px] items-center gap-2 rounded-cell border border-line-strong bg-panel px-2 text-[11px] text-ink-3 sm:h-8">
               <Search size={14} />
               <input
                 className="w-32 bg-transparent font-mono text-xs text-ink-title outline-none placeholder:text-ink-dim"
@@ -223,7 +223,7 @@ export function SignalTable({
                 onChange={(event) => setSearch(event.target.value)}
               />
             </label>
-            <label className="flex h-8 items-center gap-2 rounded-cell border border-line-strong bg-panel px-2 text-[11px] text-ink-3">
+            <label className="flex h-[44px] items-center gap-2 rounded-cell border border-line-strong bg-panel px-2 text-[11px] text-ink-3 sm:h-8">
               <ListFilter size={14} />
               <select aria-label="Sort signals by" className="bg-transparent font-mono text-xs text-ink-title outline-none" value={sort} onChange={(event) => setSort(event.target.value as SortMode)}>
                 <option value="score">Score</option>
@@ -252,7 +252,7 @@ export function SignalTable({
             <button
               type="button"
               className={[
-                'shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] transition',
+                'shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] transition max-sm:min-h-8 max-sm:px-3',
                 filter === item.value
                   ? 'border-accent bg-accent-tint/80 text-accent'
                   : 'border-line-strong bg-panel text-ink-3 hover:text-ink-title',

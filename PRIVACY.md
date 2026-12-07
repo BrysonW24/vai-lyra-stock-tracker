@@ -28,7 +28,7 @@ page at `/privacy`.
   server-side store, not the database. /leave deletes it, except feedback notes you sent.
 - **Anonymous, aggregate usage analytics** (via Vercel Web Analytics): page views and
   interaction counts. No cookies, and no profiling of individuals.
-- To see whether messages are working, Lyra counts how many were sent, failed, rated, paused or stopped, by day, kind of message and channel. The counts hold no name, address, chat id or words, and are deleted after 120 days.
+- To see whether messages are working, Lyra counts how many were sent, failed, rated, paused or stopped, and how many were followed within a day by a trade logged in Lyra, by day, kind of message and channel. The counts hold no name, address, chat id or words, and are deleted after 120 days.
 - **Community board participation, if you use it:** ideas you post are public by design
   (title and description only - never your identity). Voting without an account stores a
   random participant key (issued by the server, kept in your browser) purely to count

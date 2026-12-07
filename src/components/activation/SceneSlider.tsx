@@ -23,13 +23,18 @@ export function SceneSlider({ sceneIndex, children, durationMs = 430 }: SceneSli
     if (sceneIndex !== prevIndexRef.current) {
       const dir: 1 | -1 = sceneIndex > prevIndexRef.current ? 1 : -1;
       setTransition({ node: prevChildrenRef.current, key: prevIndexRef.current, dir });
-      const timer = setTimeout(() => setTransition(null), durationMs);
       prevIndexRef.current = sceneIndex;
-      prevChildrenRef.current = children;
-      return () => clearTimeout(timer);
     }
     prevChildrenRef.current = children;
-  }, [sceneIndex, children, durationMs]);
+  }, [sceneIndex, children]);
+
+  // The timer belongs to the transition, not to the render: a re-render mid-slide used to
+  // cancel it, and the step just left stayed in the page.
+  useEffect(() => {
+    if (!transition) return;
+    const timer = setTimeout(() => setTransition(null), durationMs);
+    return () => clearTimeout(timer);
+  }, [transition, durationMs]);
 
   const sliding = transition !== null;
   const ease = 'cubic-bezier(0.32, 0.72, 0, 1)';

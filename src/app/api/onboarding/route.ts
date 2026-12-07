@@ -33,6 +33,31 @@ const demoResponse = () =>
 const unauthenticated = () =>
   NextResponse.json({ ok: false, error: 'Sign in to save your onboarding progress.' }, { status: 401 });
 
+/** The signed-in person's saved setup answers; unanswered columns are left out. */
+export async function GET() {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return demoResponse();
+
+  const { data: userData } = await supabase.auth.getUser();
+  if (!userData.user) return unauthenticated();
+
+  const { data, error } = await supabase
+    .from('operator_profiles')
+    .select(
+      'experience_level, investing_style, preferred_timeframe, risk_comfort, primary_goal, traded_before, beginner_motivation, beginner_knowledge, beginner_involvement, beginner_learning_style, beginner_horizon',
+    )
+    .eq('user_id', userData.user.id)
+    .maybeSingle();
+  if (error) return NextResponse.json({ ok: false, error: 'Could not read your saved answers.' }, { status: 500 });
+
+  const profile = Object.fromEntries(
+    Object.entries(data ?? {})
+      .filter(([, value]) => value !== null && value !== '')
+      .map(([column, value]) => [column.replace(/_(\w)/g, (_, letter: string) => letter.toUpperCase()), value]),
+  );
+  return NextResponse.json({ ok: true, profile: Object.keys(profile).length ? profile : null });
+}
+
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createSupabaseServerClient();

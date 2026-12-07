@@ -57,4 +57,11 @@ describe('world themes', () => {
     for (const symbol of ['META', 'INTC', 'ETN', '7735.T']) expect(symbols('metals were beaten, intelligence screener')).not.toContain(symbol);
     expect(symbols('How is Nvidia.')).toContain('NVDA');
   });
+
+  it('reads a ticker that is also an everyday word only when it is written with a $', () => {
+    const said = symbols('what will be on today, and the net effect of the mod and the ant on my pony?');
+    for (const symbol of ['BE', 'ON', 'NET', 'MOD', 'ANT', 'PONY']) expect(said).not.toContain(symbol);
+    expect(symbols('how are $ON and $net going?')).toEqual(expect.arrayContaining(['ON', 'NET']));
+    expect(symbols('how are Cloudflare and Bloom Energy?')).toEqual(expect.arrayContaining(['NET', 'BE']));
+  });
 });
