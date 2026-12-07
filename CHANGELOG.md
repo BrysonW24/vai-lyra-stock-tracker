@@ -6,6 +6,70 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.175.6] - 2026-12-07
+
+Without an account, a save stays on your device.
+
+### Changed
+
+- Holdings, watchlist names, setup answers, alert settings and the check-in are no longer sent to a server that had nowhere to keep them
+- A finding status says it is not saved without an account
+
+## [0.175.5] - 2026-12-07
+
+No position size notice from an unchecked share count.
+
+### Changed
+
+- While a holding has share splits still loading, or that could not be read, Lyra no longer flags how large another position is or how much of your account is cash.
+
+## [0.175.4] - 2026-12-07
+
+No false loss while share splits are loading.
+
+### Changed
+
+- A holding bought before a share split no longer shows a large loss or a loss alert while the split history is still loading. If that history cannot be read, Lyra says the gain may not account for a split.
+
+## [0.175.3] - 2026-12-07
+
+A trade has to start the sentence.
+
+### Changed
+
+- Lyra now offers to log a trade only when your message starts with it, so wording such as perhaps I bought goes to the chat.
+- A time in front, such as today or this morning, is fine.
+- A price written as apiece is treated as a price, not an amount.
+
+## [0.175.2] - 2026-12-07
+
+A question or a price is no longer logged as a trade.
+
+### Changed
+
+- A question about a trade now goes to the chat, and is no longer offered as a buy to log.
+- A price with no amount, such as bought NVDA at $180, makes Lyra ask how much instead of logging $180.
+- When you type a share count and a price, those are what gets recorded.
+- The trade card says what will be recorded, with today as the date, before you confirm, and what was recorded after.
+- Wishes, plans and denials, such as I almost bought, are no longer offered as trades.
+
+## [0.175.1] - 2026-12-07
+
+The Solo trade log says what it sends.
+
+### Changed
+
+- The trade log is saved on your device; pricing a trade sends the ticker, and a trade you log in the chat is read by code on our server
+- Confirming a chat trade without an account no longer sends it a second time
+
+## [0.175.0] - 2026-12-07
+
+Setup and tour name real coverage.
+
+### Changed
+
+- The Solo welcome line and the Signal Radar tour card no longer claim every or major US tech stock: each mode says what it actually scores.
+
 ## [0.174.4] - 2026-12-07
 
 Two small readability fixes on a phone.
@@ -3818,7 +3882,14 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.174.4...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.6...HEAD
+[0.175.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.5...v0.175.6
+[0.175.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.4...v0.175.5
+[0.175.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.3...v0.175.4
+[0.175.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.2...v0.175.3
+[0.175.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.1...v0.175.2
+[0.175.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.0...v0.175.1
+[0.175.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.174.4...v0.175.0
 [0.174.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.174.3...v0.174.4
 [0.174.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.174.2...v0.174.3
 [0.174.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.174.1...v0.174.2

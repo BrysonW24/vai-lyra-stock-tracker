@@ -24,7 +24,7 @@ import { recordAiRun, hashInput } from '@/lib/ai/audit';
 import { recordQuestionSignal } from '@/lib/ai/question-signals';
 import { resolveAiCredentials } from '@/lib/ai/credentials';
 import { guardAiRoute } from '@/lib/api/ai-guard';
-import { parseTradeLogIntent, detectSellLogIntent } from '@/lib/trading/trade-intent';
+import { parseTradeLogIntent, detectSellLogIntent, detectPriceWithoutAmount } from '@/lib/trading/trade-intent';
 import { lookupMarketQuote } from '@/lib/market/quote';
 import { loadRecentChatTurns, appendChatTurns } from '@/lib/twin/chat-memory';
 
@@ -38,10 +38,10 @@ interface ChatRequest {
   soloContext?: unknown;
 }
 
-const money = (n: number, currency = 'USD') =>
+const money = (n: number, currency = 'USD', digits = 2) =>
   currency === 'USD'
-    ? `$${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}`
-    : n.toLocaleString('en-US', { style: 'currency', currency, maximumFractionDigits: 2 });
+    ? `$${n.toLocaleString('en-US', { maximumFractionDigits: digits })}`
+    : n.toLocaleString('en-US', { style: 'currency', currency, maximumFractionDigits: digits });
 
 const SYMBOL_RE = /^[A-Z0-9.-]{1,12}$/;
 const SOLO_CURRENCIES = new Set(['AUD', 'USD', 'GBP', 'EUR', 'CAD', 'NZD']);
@@ -202,6 +202,16 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    const priceOnly = !explicitTrade && last?.role === 'user' ? detectPriceWithoutAmount(last.content) : null;
+    if (priceOnly) {
+      if (authenticated) recordQuestionSignal(last.content);
+      return NextResponse.json({
+        ok: true,
+        text: `How much did you buy? That gives a price for ${priceOnly} but no amount, so nothing was logged. Type it like "I bought 10 shares of ${priceOnly} at $180", with your own count and price, or "I bought $500 of ${priceOnly}".`,
+        suggestions: [],
+      });
+    }
+
     if (explicitTrade) {
       if (authenticated) recordQuestionSignal(last.content);
       // Preview the live quote + remaining cash so the confirm card shows exactly what is being
@@ -233,9 +243,13 @@ export async function POST(request: NextRequest) {
         });
       }
 
-      const estShares = price ? Math.round((explicitTrade.notional / price) * 100) / 100 : undefined;
+      const typed = explicitTrade.shares && explicitTrade.price ? { typedShares: explicitTrade.shares, typedPrice: explicitTrade.price } : null;
+      const estShares = typed ? typed.typedShares : price ? Math.round((explicitTrade.notional / price) * 100) / 100 : undefined;
       const estCashAfter = typeof cash === 'number' ? Math.round((cash - explicitTrade.notional) * 100) / 100 : undefined;
       const overCash = typeof cash === 'number' && explicitTrade.notional > cash;
+      const proposal = typed
+        ? `I can log ${typed.typedShares} shares of ${explicitTrade.symbol} at ${money(typed.typedPrice, tradeCurrency, 4)}, your price, for ${money(explicitTrade.notional, baseCurrency)} in all.${estCashAfter !== undefined ? ` That leaves ${money(estCashAfter, baseCurrency)} cash.` : ''} Confirm and that count and price are recorded.`
+        : null;
       const detail = price
         ? ` That is about ${estShares} shares at ${money(price, tradeCurrency)}${estCashAfter !== undefined ? `, leaving ${money(estCashAfter, baseCurrency)} cash` : ''}.`
         : '';
@@ -243,13 +257,14 @@ export async function POST(request: NextRequest) {
         ok: true,
         text: overCash
           ? `A ${money(explicitTrade.notional, baseCurrency)} buy in ${explicitTrade.symbol} is more than your ${money(cash as number, baseCurrency)} available cash. I'll re-check on confirm - only confirm if you've topped up.`
-          : `I can log a ${money(explicitTrade.notional, baseCurrency)} buy in ${explicitTrade.symbol}.${detail} I'll re-price at the live quote and update your holding after you confirm.`,
+          : proposal ?? `I can log a ${money(explicitTrade.notional, baseCurrency)} buy in ${explicitTrade.symbol}.${detail} I'll re-price at the live quote and update your holding after you confirm.`,
         suggestions: [`What does ${explicitTrade.symbol} do?`, 'Show my portfolio risk after this', 'How much cash will I have left?'],
         action: {
           type: 'log_trade',
           symbol: explicitTrade.symbol,
           side: explicitTrade.side,
           notional: explicitTrade.notional,
+          ...typed,
           estPrice: price ?? undefined,
           estShares,
           estCashAfter,

@@ -7,7 +7,7 @@ import { formatCurrency, formatSignedPercent, toneClass } from '@/lib/format';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
-import { bookTotals, NO_COST, hasCost } from '@/lib/portfolio-totals';
+import { bookTotals, NO_COST, hasCost, gainTone, splitCaveat } from '@/lib/portfolio-totals';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { TickerLogo } from '@/components/TickerLogo';
 import { SimpleEmpty } from '@/components/simple/SimpleSection';
@@ -33,7 +33,7 @@ export function SimpleBook({ data }: { data: DashboardData }) {
       const local = loadLocalHoldings();
       setHoldings(
         soloMode || (data.generatedFrom !== 'supabase' && local.length > 0)
-          ? buildLocalPortfolioHoldings(local, data.signals, quotes)
+          ? buildLocalPortfolioHoldings(local, data.signals, quotes, { awaitSplits: soloMode })
           : data.portfolio,
       );
     }
@@ -63,8 +63,8 @@ export function SimpleBook({ data }: { data: DashboardData }) {
         <span className="font-mono text-2xl font-semibold tabular-nums text-ink-title">
           {formatCurrency(book.value, book.currency)}
         </span>
-        <span className={`font-mono text-[13px] tabular-nums ${toneClass(book.pnl)}`}>
-          {Number.isFinite(book.pnl) ? formatCurrency(book.pnl, book.currency) : NO_COST} {Number.isFinite(book.pnlPct) ? `(${formatSignedPercent(book.pnlPct)})` : ''}
+        <span className={`font-mono text-[13px] tabular-nums ${toneClass(holdings.some((h) => h.splitCheck) ? 0 : book.pnl)}`}>
+          {Number.isFinite(book.pnl) ? formatCurrency(book.pnl, book.currency) : book.noGain} {Number.isFinite(book.pnlPct) ? `(${formatSignedPercent(book.pnlPct)})` : ''}
         </span>
         <span className="text-[12px] text-ink-3">
           {holdings.length} {holdings.length === 1 ? 'holding' : 'holdings'}
@@ -93,8 +93,8 @@ export function SimpleBook({ data }: { data: DashboardData }) {
                 <span className="block font-mono text-[13px] tabular-nums text-ink-title">
                   {formatCurrency(h.marketValue, h.currency)}
                 </span>
-                <span className={`block font-mono text-[11px] tabular-nums ${toneClass(h.unrealisedPnl)}`}>
-                  {hasCost(h) ? formatSignedPercent(h.unrealisedPnlPercent) : NO_COST}
+                <span className={`block font-mono text-[11px] tabular-nums ${gainTone(h)}`}>
+                  {hasCost(h) ? `${formatSignedPercent(h.unrealisedPnlPercent)}${splitCaveat(h)}` : NO_COST}
                 </span>
               </span>
             </Link>

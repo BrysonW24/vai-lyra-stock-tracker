@@ -53,7 +53,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
   // Separate from the scenario seeding below, so a late quote never resets what is being typed.
   useEffect(() => {
     if (!soloMode) return;
-    const refresh = () => setActivePortfolio(buildLocalPortfolioHoldings(loadLocalHoldings(), signals, quotes));
+    const refresh = () => setActivePortfolio(buildLocalPortfolioHoldings(loadLocalHoldings(), signals, quotes, { awaitSplits: soloMode }));
     refresh();
     window.addEventListener(PORTFOLIO_CHANGED_EVENT, refresh);
     return () => window.removeEventListener(PORTFOLIO_CHANGED_EVENT, refresh);

@@ -12,7 +12,7 @@
  * what to do, is for the founder's own account (`directCallsAllowed` in ai/recommend/levels) and is
  * never given to Solo. Thresholds tune with risk comfort.
  */
-import { NO_COST, hasCost } from '@/lib/portfolio-totals';
+import { NO_COST, hasCost, isPriced } from '@/lib/portfolio-totals';
 import type { ActionState, PortfolioHolding } from '@/types/scanner';
 
 export type PortfolioActionKind =
@@ -132,13 +132,17 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
   const capLine =
     input.maxPositionPct && input.maxPositionPct > 0 ? `the ${t.maxPositionPct}% single-position cap you set` : `Lyra's default ${t.maxPositionPct}% single-position mark`;
 
+  // A pre-split holding is valued in old shares until its splits are read, which moves every weight
+  // and cash share beside it. No such notice is drawn from a book with one in it.
+  const unchecked = holdings.filter((h) => h.splitCheck && isPriced(h));
+
   for (const h of holdings) {
     const sym = h.symbol;
     const href = `/tickers/${sym}`;
     // NaN when no cost is saved (or no price): then no figure appears anywhere on the card.
-    const known = Number.isFinite(h.unrealisedPnlPercent);
+    const known = Number.isFinite(h.unrealisedPnlPercent) && !h.splitCheck;
     const move = known ? pct(h.unrealisedPnlPercent) : '';
-    const gap = hasCost(h) ? 'Not priced' : NO_COST;
+    const gap = !hasCost(h) ? NO_COST : h.splitCheck === 'pending' ? 'Checking share splits' : h.splitCheck ? 'Share splits could not be read' : 'Not priced';
     const moveLine = known ? `Move on what you paid: ${move}.` : `${gap}.`;
 
     // 1. Thesis broken - the loudest signal. The reason you were in it no longer holds.
@@ -162,7 +166,7 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
     }
 
     // 2. Through the loss line - a poor performer past where a stop would sit.
-    if (h.unrealisedPnlPercent <= t.cutLossPct) {
+    if (known && h.unrealisedPnlPercent <= t.cutLossPct) {
       actions.push({
         id: `cut-${sym}`,
         kind: 'cut_loss',
@@ -202,7 +206,7 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
     }
 
     // 4. Extended winner - protect the gain by banking some.
-    if (h.riskState === 'overextended' || h.unrealisedPnlPercent >= t.takeProfitPct) {
+    if (h.riskState === 'overextended' || (known && h.unrealisedPnlPercent >= t.takeProfitPct)) {
       actions.push({
         id: `tp-${sym}`,
         kind: 'take_profit',
@@ -226,7 +230,7 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
     }
 
     // 5. Concentration - one name too large for the book.
-    if (h.portfolioWeight > t.maxPositionPct) {
+    if (unchecked.length === 0 && h.portfolioWeight > t.maxPositionPct) {
       actions.push({
         id: `conc-${sym}`,
         kind: 'trim_concentration',
@@ -270,7 +274,7 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
   const equity = Math.max(0, Number(input.equity) || 0);
   const idleShare = equity > 0 ? (cash / equity) * 100 : 0;
   const hasProtectItem = actions.some((a) => a.urgency === 'exit' || a.urgency === 'urgent');
-  if (cash > 0 && idleShare >= t.idleCashPct && !hasProtectItem) {
+  if (unchecked.length === 0 && cash > 0 && idleShare >= t.idleCashPct && !hasProtectItem) {
     actions.push({
       id: 'deploy-cash',
       kind: 'deploy_cash',
@@ -307,6 +311,14 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
 
   actions.sort((a, b) => b.priority - a.priority);
   const top = actions.slice(0, limit);
+
+  if (top.length === 0 && unchecked.length > 0) {
+    // Not an all-clear: the loss lines and weights have not been checked.
+    const detail = unchecked.some((h) => h.splitCheck === 'pending')
+      ? 'Checking share splits before weights and moves are read.'
+      : 'Share splits could not be read, so weights and some moves are not checked.';
+    return [{ id: 'splits-unchecked', kind: 'all_clear', urgency: 'info', priority: 0, title: 'Nothing flagged yet', detail, href: '/portfolio' }];
+  }
 
   if (top.length === 0) {
     return [

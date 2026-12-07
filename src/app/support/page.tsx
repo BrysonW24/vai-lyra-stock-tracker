@@ -99,9 +99,13 @@ export default function SupportPage() {
 
         <Section title="Deleting your data">
           <p>
-            If you have not created an account, your data stays on your device. Removing the app removes
-            it. It leaves the device only when you ask an AI model about it - with your own key, or with
-            Include my book switched on in Ask Lyra - and it is not stored.
+            If you have not created an account, your data is saved on your device. Removing the app
+            removes it. Some of it is sent to our server while you use the app, such as a ticker to
+            price it. The{' '}
+            <Link href="/privacy" className="text-blue-info underline underline-offset-2 transition hover:text-blue-focus">
+              privacy policy
+            </Link>{' '}
+            says what is sent and when.
           </p>
           <p>
             If you have an account, email{' '}

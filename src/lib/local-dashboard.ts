@@ -15,7 +15,7 @@ import { DEFAULT_TARGET_SIGNAL_SCORE } from '@/lib/watchlist-rule';
 import type { LocalWatchItem } from '@/lib/local-watchlist';
 
 /** Live prices for names outside the scan, by symbol, and what a share split means for a holding. */
-export type LocalQuotes = Record<string, { price?: number; currency: string | null; split?: HoldingSplit; retired?: boolean }>;
+export type LocalQuotes = Record<string, { price?: number; currency: string | null; split?: HoldingSplit; retired?: boolean; splitsRead?: 'ok' | 'failed' }>;
 
 /**
  * Keep the shared market scan while removing every private-looking sample field.
@@ -89,6 +89,8 @@ export function buildLocalPortfolioHoldings(
   local: LocalHolding[],
   signals: SignalRow[],
   quotes: LocalQuotes = {},
+  /** True where the split history is read after first paint: no gain until it has been. */
+  { awaitSplits = false }: { awaitSplits?: boolean } = {},
 ): PortfolioHolding[] {
   const signalBySymbol = new Map(signals.map((signal) => [signal.symbol, signal]));
   const rows = local.map((recorded) => {
@@ -109,8 +111,9 @@ export function buildLocalPortfolioHoldings(
     // Old and new shares cannot be told apart: no figure, never a split read as a loss.
     const countable = priced && split?.state !== 'unknown';
     const marketValue = countable ? currentPrice * holding.quantity : Number.NaN;
+    const splitCheck: PortfolioHolding['splitCheck'] = !awaitSplits || quote?.splitsRead === 'ok' ? undefined : (quote?.splitsRead ?? 'pending');
     // No cost saved: no gain at all, not 0% and not the whole value.
-    const unrealisedPnl = countable && holding.averageBuyPrice > 0 ? marketValue - cost : Number.NaN;
+    const unrealisedPnl = countable && splitCheck !== 'pending' && holding.averageBuyPrice > 0 ? marketValue - cost : Number.NaN;
     const unrealisedPnlPercent = (unrealisedPnl / cost) * 100;
     return {
       holding,
@@ -121,6 +124,7 @@ export function buildLocalPortfolioHoldings(
       unrealisedPnlPercent,
       currency: currencyForSymbol(holding.symbol, quote?.currency),
       retired: quote?.retired === true,
+      splitCheck,
     };
   });
 
@@ -134,10 +138,11 @@ export function buildLocalPortfolioHoldings(
       unrealisedPnlPercent,
       currency,
       retired,
+      splitCheck,
     }) => {
       const signalStatus = (signal?.status ?? 'no_signal') as SignalStatus;
       const rsi = signal?.rsi ?? 0;
-      const riskState = soloRiskState(signalStatus, unrealisedPnlPercent, rsi);
+      const riskState = soloRiskState(signalStatus, splitCheck ? Number.NaN : unrealisedPnlPercent, rsi);
       return {
         // Solo rows have no DB id; the portfolio page removes them by symbol from local storage.
         id: null,
@@ -161,6 +166,7 @@ export function buildLocalPortfolioHoldings(
         macdState: signal?.macdState ?? 'Not scanned',
         riskState,
         ...(retired ? { retired } : {}),
+        ...(splitCheck ? { splitCheck } : {}),
         suggestedAction: retired ? 'No longer covered' : signal ? RISK_READ[riskState] : 'Price only',
         brokerageFee: holding.brokerageFee ?? null,
         explanation: signal?.explanation ?? {

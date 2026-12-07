@@ -501,7 +501,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             </span>
             <span className="hidden sm:inline">
               {soloMode
-                ? 'Solo mode - your book, watchlist and trade log stay on this device. Market scores refresh from public prices when available; seeded context panels are labelled Sample.'
+                ? 'Solo mode - your book, watchlist and trade log are saved on this device. Market scores refresh from public prices when available; seeded context panels are labelled Sample.'
                 : 'Demo data - signals shown are illustrative samples, not a live market scan. Connect a live data source to go live.'}
             </span>
           </div>

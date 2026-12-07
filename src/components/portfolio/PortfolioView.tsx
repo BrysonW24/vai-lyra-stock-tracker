@@ -1,6 +1,6 @@
 'use client';
 
-import { bookTotals, totalsByCurrency, unpricedNote, weightText, type CurrencyTotal, NO_COST, hasCost, noCostNote } from '@/lib/portfolio-totals';
+import { bookTotals, totalsByCurrency, unpricedNote, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal } from '@/lib/portfolio-totals';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -68,9 +68,9 @@ export function PortfolioView({ data }: { data: DashboardData }) {
       // portfolio after a user removes/undoes their final holding makes fictitious positions
       // reappear and then leak into the AI's answer.
       const activeHoldings = soloMode
-        ? buildLocalPortfolioHoldings(local, data.signals, quotes)
+        ? buildLocalPortfolioHoldings(local, data.signals, quotes, { awaitSplits: soloMode })
         : demo && local.length > 0
-          ? buildLocalPortfolioHoldings(local, data.signals, quotes)
+          ? buildLocalPortfolioHoldings(local, data.signals, quotes, { awaitSplits: soloMode })
           : data.portfolio;
       setHoldings(activeHoldings);
       const dates = activeHoldings.map((h) => h.purchaseDate).filter((d): d is string => Boolean(d)).sort();
@@ -123,7 +123,8 @@ export function PortfolioView({ data }: { data: DashboardData }) {
   const money = (pick: (t: CurrencyTotal) => number) =>
     totals.length === 0 ? formatCurrency(0) : totals.map((t) => formatCurrency(pick(t), t.currency)).join(' + ');
   const notPriced = unpricedNote(holdings);
-  const noCost = noCostNote(holdings);
+  const noCost = gainNotes(holdings);
+  const doubted = holdings.some((h) => h.splitCheck);
   const dailyRisk = holdings.filter((h) => ['elevated_risk', 'invalidated', 'overextended'].includes(h.riskState)).length;
   const strongInHoldings = holdings.filter((h) => h.signalStatus === 'strong_setup').length;
 
@@ -135,15 +136,15 @@ export function PortfolioView({ data }: { data: DashboardData }) {
     return {
       currency: t.currency,
       known,
-      tone: known ? toneClass(t.pnl) : 'text-ink-3',
-      text: known ? `${sign}${formatCurrency(t.pnl, t.currency)}${Number.isFinite(pct) ? ` (${sign}${formatPercent(pct)})` : ''}` : NO_COST,
+      tone: known && !doubted ? toneClass(t.pnl) : 'text-ink-3',
+      text: known ? `${sign}${formatCurrency(t.pnl, t.currency)}${Number.isFinite(pct) ? ` (${sign}${formatPercent(pct)})` : ''}` : noGainWords(holdings),
     };
   });
   const gridStats: Array<[string, string, string]> = [
     ['Holdings', formatNumber(holdings.length, 0), 'text-ink'],
     ['Strong', formatNumber(strongInHoldings, 0), 'text-positive'],
     ['Risky', formatNumber(dailyRisk, 0), dailyRisk > 0 ? 'text-negative' : 'text-ink-3'],
-    ['Cost basis', totals.length > 0 && totals.every((t) => !Number.isFinite(t.pnl)) ? NO_COST : money((t) => t.cost), 'text-ink-2'],
+    ['Cost basis', totals.length > 0 && totals.every((t) => !Number.isFinite(t.pnl)) ? noGainWords(holdings) : money((t) => t.cost), 'text-ink-2'],
     ['Last trade', lastTrade, 'text-ink-2'],
     // Labelled by what it IS: the scan timeframe constant. The old 'Last scan' label
     // read as permanent freshness even with a dead scanner (2026-08-14 audit).
@@ -276,8 +277,8 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                         <td className="px-3 py-2">{holding.macdState}</td>
                         <td className="px-3 py-2">{holding.riskState.replaceAll('_', ' ')}</td>
                         <td className="px-3 py-2 text-accent">{holding.scanned === false ? '-' : holding.suggestedAction}</td>
-                        <td className={`px-3 py-2 ${toneClass(holding.unrealisedPnl)}`}>
-                          {hasCost(holding) ? `${formatCurrency(holding.unrealisedPnl, holding.currency)} / ${formatPercent(holding.unrealisedPnlPercent)}` : NO_COST}
+                        <td className={`px-3 py-2 ${gainTone(holding)}`}>
+                          {hasCost(holding) ? `${formatCurrency(holding.unrealisedPnl, holding.currency)} / ${formatPercent(holding.unrealisedPnlPercent)}${splitCaveat(holding)}` : NO_COST}
                         </td>
                         <td className="px-2 py-2 text-right">
                           <button
@@ -314,7 +315,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                         Weight {weightText(holding)} | {formatCurrency(holding.marketValue, holding.currency)}{holding.retired ? ' | no longer covered, not priced' : holding.scanned === false ? ' | not scanned, price only' : ''}
                       </p>
                       <div className="mt-0.5 flex items-center justify-between gap-3 font-mono text-[11px]">
-                        <p className={toneClass(holding.unrealisedPnl)}>{hasCost(holding) ? `${formatPercent(holding.unrealisedPnlPercent)} on cost` : NO_COST}</p>
+                        <p className={gainTone(holding)}>{hasCost(holding) ? `${formatPercent(holding.unrealisedPnlPercent)} on cost${splitCaveat(holding)}` : NO_COST}</p>
                         {(() => {
                           const cgt = cgtStatusFor(holding.purchaseDate, todayIso);
                           // Mobile keeps only the states worth a glance - quiet while building.

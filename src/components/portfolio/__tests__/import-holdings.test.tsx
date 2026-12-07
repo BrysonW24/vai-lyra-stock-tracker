@@ -4,6 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
+const hoisted = vi.hoisted(() => ({ account: true }));
+vi.mock('@/lib/supabase/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/supabase/client')>()),
+  isSupabaseConfigured: () => hoisted.account,
+}));
 
 import { ImportHoldings } from '@/components/portfolio/ImportHoldings';
 import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
@@ -40,6 +45,7 @@ beforeEach(() => {
     },
   });
   sent = [];
+  hoisted.account = true;
   refresh.mockClear();
 });
 afterEach(() => {
@@ -48,6 +54,17 @@ afterEach(() => {
 });
 
 describe('ImportHoldings', () => {
+  it('saves on the device without a request in Solo', async () => {
+    hoisted.account = false;
+    reply({ ok: true });
+    render(<ImportHoldings heldSymbols={[]} />);
+    choose(FILE);
+    await screen.findByText('CBA.AX');
+    save();
+    await waitFor(() => expect(loadLocalHoldings().map((row) => row.symbol)).toContain('CBA.AX'));
+    expect(sent).toEqual([]);
+  });
+
   it('shows what was read and what was left out before saving anything', async () => {
     reply({ ok: true, added: 3, held: [], failed: [] });
     render(<ImportHoldings heldSymbols={[]} />);

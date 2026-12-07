@@ -1,5 +1,6 @@
 'use client';
 
+import { accountSave } from '@/lib/account-save';
 import { deviceTimezone } from '@/lib/timezone';
 import { useEffect, useState } from 'react';
 
@@ -118,7 +119,7 @@ function commitAlertPrefs(patch: Partial<AlertPrefs>, sync = true): { prefs: Ale
       preferences.quietEnd = next.quietEnd;
     }
     try {
-      void fetch('/api/notifications', {
+      void accountSave('/api/notifications', {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ preferences: { ...preferences, timezone: deviceTimezone() } }),

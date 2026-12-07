@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { containFocus, registerDialog } from '@/lib/focus-trap';
 import type { DrawerStackItem, Finding, FindingState } from '@/lib/findings/types';
 import { loadAi } from '@/lib/account';
@@ -428,8 +429,12 @@ function LifecycleControls({ finding, onChange }: { finding: Finding; onChange?:
   const [err, setErr] = useState<string | null>(null);
 
   const post = async (body: { state?: string; dismiss?: boolean }, key: string) => {
-    setPending(key);
     setErr(null);
+    if (!isSupabaseConfigured()) {
+      setErr('Solo has no account, so a status is not saved.');
+      return;
+    }
+    setPending(key);
     try {
       const res = await fetch('/api/findings/lifecycle', {
         method: 'POST',

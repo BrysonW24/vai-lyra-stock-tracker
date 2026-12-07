@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Zap, Check, Loader2, Undo2, ArrowUpRight, AlertTriangle, TrendingUp, Plus, RotateCcw } from 'lucide-react';
+import { accountSave } from '@/lib/account-save';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { addLocalWatchItem, removeLocalWatchItem } from '@/lib/local-watchlist';
 import { computeNextBestActions, type NextAction, type NbaProfile, type NbaSignal, type NbaHolding, type NbaWatch } from '@/lib/next-best-actions';
@@ -45,7 +46,7 @@ export function NextBestActions({ signals, portfolio, watchlist }: Props) {
     if (!a.symbol || acted[a.id] === 'running') return;
     setActed((x) => ({ ...x, [a.id]: 'running' }));
     try {
-      const res = await fetch('/api/watchlist', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ symbol: a.symbol }) });
+      const res = await accountSave('/api/watchlist', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ symbol: a.symbol }) });
       const d = (await res.json()) as { ok?: boolean; demo?: boolean; data?: { id?: string } };
       if (d.ok) {
         setActed((x) => ({ ...x, [a.id]: 'done' }));

@@ -1,4 +1,5 @@
 import { normaliseSymbol } from '@/lib/symbols';
+import { isTypedPair } from '@/lib/trading/trade-intent';
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '@/lib/supabase/server';
 import { lookupMarketQuote, lookupMarketQuoteUncached } from '@/lib/market/quote';
@@ -8,6 +9,9 @@ interface LogTradeRequest {
   side: 'buy';
   symbol: string;
   notional: number | string;
+  /** The share count and price the reader typed. Sent together; the amount is their product. */
+  shares?: number;
+  price?: number;
   rawText?: string;
   source?: string;
 }
@@ -94,7 +98,11 @@ export async function POST(request: NextRequest) {
     const body = (await request.json()) as LogTradeRequest;
     if (body.side !== 'buy') return NextResponse.json({ ok: false, error: 'Only buy trade logging is enabled in this beta.' }, { status: 400 });
 
-    const notional = Number(String(body.notional).replace(/,/g, ''));
+    const typed = body.shares !== undefined || body.price !== undefined ? { shares: Number(body.shares), price: Number(body.price) } : null;
+    if (typed && !isTypedPair(typed.shares, typed.price)) {
+      return NextResponse.json({ ok: false, error: 'Provide a positive share count and price.' }, { status: 400 });
+    }
+    const notional = typed ? round4(typed.shares * typed.price) : Number(String(body.notional).replace(/,/g, ''));
     const rawSymbol = normaliseSymbol(String(body.symbol || ''));
     if (!rawSymbol || !Number.isFinite(notional) || notional <= 0) {
       return NextResponse.json({ ok: false, error: 'Provide a symbol and positive notional value.' }, { status: 400 });
@@ -111,13 +119,15 @@ export async function POST(request: NextRequest) {
     const ticker = await ensureTicker(symbol, quote, supabase);
     if (!ticker.ok) return NextResponse.json({ ok: false, error: ticker.error }, { status: 400 });
 
-    const quantity = round6(notional / quote.price);
+    // A typed count and price are what the reader paid; the quote still has to know the name.
+    const fillPrice = typed ? typed.price : quote.price;
+    const quantity = round6(typed ? typed.shares : notional / quote.price);
 
     const { data, error } = await supabase.rpc('log_buy_trade', {
       p_symbol: symbol,
       p_notional: round4(notional),
       p_quantity_delta: quantity,
-      p_fill_price: round4(quote.price),
+      p_fill_price: round4(fillPrice),
       p_source: body.source || 'chat',
       p_raw_text: body.rawText || null,
       // The RPC rejects a cross-currency trade (cash is held in the account base currency).
