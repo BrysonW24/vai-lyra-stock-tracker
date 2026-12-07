@@ -187,7 +187,7 @@ export async function erasePerson(admin: SupabaseClient, person: Person, deps: P
     const store = new CircleStore(redis);
     for (const chatId of chats) {
       for (const note of await circleNotes(redis, chatId)) await redis(['LREM', 'lyra:circle:feedback', 0, note]);
-      await store.removeMember(chatId);
+      if (!(await store.removeMember(chatId))) throw new Error('circle_members: delete failed');
     }
     for (const row of deliveries ?? []) await redis(['DEL', `lyra:msg:once:traded:${row.id}`]);
   }

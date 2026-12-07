@@ -486,7 +486,10 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
       return;
     case 'leave': {
       const lastOwner = owner && (await store.ownerIds()).every((id) => id === member.chatId);
-      await store.removeMember(member.chatId);
+      if (!(await store.removeMember(member.chatId))) {
+        await reply('The delete did not go through: Lyra could not delete the database copy of your record. No more scheduled reads will be sent. Send /leave again to finish.');
+        return;
+      }
       await forgetChatPerson(member.chatId);
       await countEnding(io, member, 'stopped');
       await io.setMenu?.(member.chatId, null);
@@ -556,7 +559,12 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
       }
       const name = plainName(target.name, 'that member');
       if (verb === 'kick') {
-        await store.removeMember(target.chatId);
+        if (!(await store.removeMember(target.chatId))) {
+          // Listed again, paused: /kick finds them on the next try and no read goes to them meanwhile.
+          await store.saveMember({ ...target, role: 'member', paused: true });
+          await reply(`The delete did not go through: Lyra could not delete the database copy of ${name}'s record. They are paused, so no scheduled reads go to them. Send /kick again to finish.`);
+          return;
+        }
         await forgetChatPerson(target.chatId);
         await io.setMenu?.(target.chatId, null);
         await io.send(target.chatId, "You've been removed from Lyra's circle by one of its owners, and Lyra has forgotten your record and our chat.", `circle:kicked:${message.updateId}`);
