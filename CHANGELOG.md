@@ -22,6 +22,14 @@ The privacy page names your holding and trade notes.
 
 ## [Unreleased]
 
+## [0.179.8] - 2026-12-07
+
+The privacy page says who can read your notes.
+
+### Changed
+
+- The privacy page and policy now say the people who run Lyra can read what is in your account, to run the service, and that other users cannot.
+
 ## [0.163.9] - 2026-12-07
 
 A decision journal on the Trade Log.
@@ -2721,7 +2729,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.9...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.8...HEAD
+[0.179.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.6...v0.179.8
 [0.163.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.8...v0.163.9
 [0.163.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.7...v0.163.8
 [0.163.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.6...v0.163.7

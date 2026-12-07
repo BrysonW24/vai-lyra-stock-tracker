@@ -21,10 +21,11 @@ page at `/privacy`.
   with your account and in your data export; without an account, only in your browser.
 - **Data you enter:** your portfolio holdings and watchlist items and, if you write them, your plan
   for a holding (reason, price level, review date) and your reason for a trade. Those notes are kept
-  in your account where that is switched on, and otherwise only on your device. Nobody else can read
-  them in your account.
+  in your account where that is switched on, and otherwise only on your device. Other users cannot read them.
+  The people who run Lyra can, to run the service.
 - **Delivery destination, only if you set up alerts:** a Telegram chat ID or WhatsApp
-  number. This is where alerts are sent and is visible only to you.
+  number. This is where alerts are sent. Other users cannot see it;
+  the people who run Lyra can, to run the service.
 - **Lyra's invite-only Telegram circle, if someone invites you:** your Telegram first name,
   the topics and company sizes you follow, the tickers you add and the ones you mute, which reads you chose and, until you finish signing up,
   which step you are on, what you ask Lyra to cover with /tickers, your feedback notes and your thumbs on reads. It is kept in Lyra's

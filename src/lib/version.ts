@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.8',
+    date: '2026-12-07',
+    title: 'The privacy page says who can read your notes',
+    highlights: [
+      'The privacy page and policy now say the people who run Lyra can read what is in your account, to run the service, and that other users cannot.',
+    ],
+  },
+  {
     version: '0.179.6',
     date: '2026-12-07',
     title: 'The privacy page shows when it really changed',
