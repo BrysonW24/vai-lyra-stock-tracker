@@ -87,7 +87,7 @@ export function LiveWire({
         ))}
       </div>
 
-      {intelligenceIsSample && (
+      {shown.some((item) => item.sample) && (
         <p className="border-b border-line bg-accent-tint px-3 py-1.5 text-xs leading-snug text-accent">
           Rows tagged &quot;sample&quot; are examples, not real news.
         </p>
@@ -127,7 +127,9 @@ export function LiveWire({
           ? intelligenceIsSample
             ? 'Signal changes are live from the engine. The news + macro/policy wire is an illustrative sample until live newsflow (Finnhub + AI) lands - sample items are tagged "· sample".'
             : 'Signal changes and ticker news are live; the macro/policy wire is a sample until it wires in - sample items are tagged "· sample".'
-          : 'No live signal changes recorded yet. Everything tagged "· sample" is illustrative - nothing untagged is invented.'}
+          : shown.some((item) => item.sample)
+            ? 'No live signal changes recorded yet. Everything tagged "· sample" is illustrative - nothing untagged is invented.'
+            : 'No live signal changes recorded yet.'}
       </p>
     </section>
   );
