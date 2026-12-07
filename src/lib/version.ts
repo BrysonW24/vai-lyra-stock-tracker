@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.149.14',
+    date: '2026-12-07',
+    title: 'Setup no longer answers questions for you',
+    highlights: [
+      'Fixed: account setup arrived with experience, style, goal, timeframe and risk already selected and saved them as your answers. Nothing is selected until you choose it.',
+      'A position review no longer refers to your risk comfort level if you never chose one.',
+    ],
+  },
+  {
     version: '0.149.7',
     date: '2026-12-07',
     title: 'Answering one setup question no longer overwrites the rest of your setup',
