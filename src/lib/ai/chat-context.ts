@@ -151,6 +151,17 @@ function inListingCurrency(symbol: string, value: number): string {
   return currency ? formatCurrency(value, currency) : `${value.toLocaleString('en-US', { maximumFractionDigits: 2 })} (exchange currency)`;
 }
 
+/** When a price was read, from its own record. Said plainly when the record carries no time. */
+function priceReadAt(stored: string | undefined): string {
+  const at = new Date(stored ?? '');
+  if (Number.isNaN(at.getTime())) return 'time of reading not stored';
+  const parts = new Intl.DateTimeFormat('en-AU', {
+    timeZone: 'Australia/Sydney', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(at);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? '';
+  return `read ${part('day')} ${part('month')} ${part('year')}, ${part('hour')}:${part('minute')} Sydney time`;
+}
+
 export interface SoloDeviceContext {
   /**
    * The reader chose NOT to send their book with this question (the default when a free model
@@ -222,7 +233,7 @@ export function buildSoloDeviceGrounding(context: SoloDeviceContext, data: Dashb
       const weight = value !== null && total > 0 ? `weight ${Math.round((value / total) * 100)}%${wholeBook ? '' : ` of the priced ${currency} holdings only`}, ` : '';
       const priced = price === null || value === null
         ? 'no current price available, '
-        : `last scanned price ${inListingCurrency(holding.symbol, price)}, value ${inListingCurrency(holding.symbol, value)}, `;
+        : `last scanned price ${inListingCurrency(holding.symbol, price)} (${priceReadAt(signal?.lastUpdated)}), value ${inListingCurrency(holding.symbol, value)}, `;
       lines.push(
         `- ${holding.symbol}: ${holding.quantity.toLocaleString('en-US', { maximumFractionDigits: 4 })} shares, ` +
           `average ${inListingCurrency(holding.symbol, holding.averageBuyPrice)}, ${priced}` +
