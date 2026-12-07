@@ -33,6 +33,176 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.161.4',
+    date: '2026-12-07',
+    title: 'The weekly message report is off until switched on',
+    highlights: [
+      'The Friday report to the circle owners now sends only when it has been switched on.',
+    ],
+  },
+  {
+    version: '0.161.3',
+    date: '2026-12-07',
+    title: 'Your portfolio total comes first',
+    highlights: [
+      'The portfolio page now opens on what your holdings are worth, with the change since you bought them directly under it.',
+    ],
+  },
+  {
+    version: '0.161.2',
+    date: '2026-12-07',
+    title: 'Emerging winners loads without a page error',
+    highlights: [
+      'Fixed: the Emerging Winners page raised an error as it loaded, because the run time was written differently by the server and your browser. It now shows Sydney time.',
+    ],
+  },
+  {
+    version: '0.161.1',
+    date: '2026-12-07',
+    title: 'The track record says how old it is',
+    highlights: [
+      'Each set of measured figures now shows the date of its newest signal and how many days ago that was.',
+      'The past-setups line in a signal\'s panel carries the same date.',
+    ],
+  },
+  {
+    version: '0.161.0',
+    date: '2026-12-07',
+    title: 'Your portfolio as a whole',
+    highlights: [
+      'The portfolio page shows how your book is spread by name, theme and currency, in Australian dollars.',
+      'It also sets the same money, on the same dates, against the S&P 500 or ASX 200. Price only, so not a like-for-like return.',
+    ],
+  },
+  {
+    version: '0.160.9',
+    date: '2026-12-07',
+    title: 'Readable chart labels and a taller switch on phones',
+    highlights: [
+      'The numbers on the example chart during setup are now readable on a phone.',
+      'On and off switches are a little taller.',
+      'The answer buttons during setup are bigger and easier to tap.',
+    ],
+  },
+  {
+    version: '0.160.8',
+    date: '2026-12-07',
+    title: 'Settings and trade log read as cards on a phone',
+    highlights: [
+      'The ticker list in Settings and the trade log no longer need a sideways swipe on a phone.',
+      'The Undo button on a trade is large enough to tap.',
+    ],
+  },
+  {
+    version: '0.160.6',
+    date: '2026-12-07',
+    title: 'Lyra opens in light, with dark one tap away',
+    highlights: [
+      'Light is now the default. If you chose dark in Settings, you keep dark.',
+      'In light, red and green figures, status labels and the price chart are readable instead of staying dark, and the chart changes with the theme while it is open.',
+      'Fixed: on the watchlist at desktop width, the signal score field ran past the edge of its panel.',
+    ],
+  },
+  {
+    version: '0.160.5',
+    date: '2026-12-07',
+    title: 'On a phone, your five daily screens are one tap away',
+    highlights: [
+      'The bottom bar is now Home, Watchlist, Portfolio, Updates, Ask and Explore.',
+      'Ask Lyra moved into the bar, so nothing floats over what you are reading. Feedback is at the top of Explore.',
+      'The Solo notice is one line.',
+      'Desktop is unchanged.',
+    ],
+  },
+  {
+    version: '0.160.4',
+    date: '2026-12-07',
+    title: 'Adding a name or a holding is shorter on a phone',
+    highlights: [
+      'On the watchlist, the add form comes first.',
+      'Adding a holding asks for ticker, quantity and price; fees, date and note are one tap away.',
+      'Desktop is unchanged.',
+    ],
+  },
+  {
+    version: '0.160.3',
+    date: '2026-12-07',
+    title: 'A plan for each holding',
+    highlights: [
+      'On the portfolio page you can now note why you own each holding, your price level and a date to look again.',
+      'Without an account, or until account storage is switched on, plans are saved on that device only, and the page says so.',
+    ],
+  },
+  {
+    version: '0.160.2',
+    date: '2026-12-07',
+    title: 'Synced pages stop promising a nightly job',
+    highlights: [
+      'The fundamentals, IPO, calendar and news screens now say what has synced, instead of promising a nightly sync that may not be switched on.',
+    ],
+  },
+  {
+    version: '0.160.1',
+    date: '2026-12-07',
+    title: 'Bigger reading text and buttons on phones, on every page',
+    highlights: [
+      'Paragraphs read at 14px on a phone.',
+      'Buttons, filter chips and links are at least 28px tall, with the main ones larger.',
+      'The investigation graph is drawn wider on phones, so its labels can be read; swipe it sideways.',
+      'Desktop is unchanged.',
+    ],
+  },
+  {
+    version: '0.160.0',
+    date: '2026-12-07',
+    title: 'Wider world feed',
+    highlights: [
+      'The world feed reads 71 more companies across AI, chips, power, robotics, cybersecurity and quantum, and several theme tags are corrected.',
+      'Everyday words such as \'on\', \'be\' and \'net\' are no longer read as company tickers in chat.',
+      'Search suggestions use current symbols for Block and ABB, and no longer suggest Wish. The sector lists in setup offer current symbols only.',
+    ],
+  },
+  {
+    version: '0.159.7',
+    date: '2026-12-07',
+    title: 'Ask Lyra in Telegram about your levels, your goal and your week',
+    highlights: [
+      'New commands: /why, /level, /goal, /week and /when.',
+      'Send /level NVDA 120 to set a price level on a name you watch, or /level to list them.',
+      'Each answer is read from your own account. None of them suggests what to do.',
+    ],
+  },
+  {
+    version: '0.159.6',
+    date: '2026-12-07',
+    title: 'Pick when you hear from Lyra',
+    highlights: [
+      'A new Message schedule screen under your account: a morning time, an evening time, the days, and your quiet hours in one place.',
+      'Lyra does not send at the morning and evening times yet - the screen says so and keeps your choice.',
+      'It says where each choice is kept: with your account, or on this device only.',
+    ],
+  },
+  {
+    version: '0.159.4',
+    date: '2026-12-07',
+    title: 'Chat answers from your own account summary',
+    highlights: [
+      'Signed in, Ask Lyra now reads one code-built summary of your account: what you hold, each weight, your stops, targets and watch levels, and your goal.',
+      'Each of those figures has one source. The AI cannot work out or add figures of its own.',
+    ],
+  },
+  {
+    version: '0.159.3',
+    date: '2026-12-07',
+    title: 'Fewer messages, and your own levels reported in your words',
+    highlights: [
+      'When a watched name closes the hour across a level you set, Lyra says so in those words and nothing more.',
+      'Single-stock pings are now off until you choose an alert mode. A level you set still reaches you.',
+      'At most two scheduled summaries are sent in a day, and the daily one says when none of your levels was crossed.',
+      'The Updates and Briefing pages name who wrote the text in plain words, never a file on a server.',
+    ],
+  },
+  {
     version: '0.159.2',
     date: '2026-12-07',
     title: 'A weekly report on how messages are doing',

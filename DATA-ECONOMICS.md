@@ -148,7 +148,7 @@ adversarially verified by an independent agent hunting for longer readers). Resu
 | `stock_candles` | **Yearly portfolio review baseline** (`first_close_at_or_after`, `review_job.py` - Jan 1 close read up to 5 grace days into the next year ~371d). Indicators/charts NEVER read this table (scanner fetches yfinance live; frontend synthesizes candles) | **380 days** | 0 rows (oldest bar is ~295d; first prunable ~Oct 2026) | **~66 MB** (~181k bars at 467 bars/day) |
 | `stock_alerts` | 30-day price-move threshold dedupe (`recently_alerted` cooldown 24*30h) - prune younger and sent alerts re-fire | **31 days** | ~400 rows (~0.9 MB) | ~7 MB |
 | `stock_signals` | `outcome_job` LOOKBACK_DAYS=90. Caveat: any prune must keep each symbol's newest row (lifecycle continuity) | **120 days** (90 + margin) | 0 rows | ~20 MB |
-| `stock_indicators` | **Nothing. Zero readers anywhere - write-only archive** | 30 days (debug grace) | ~400 rows (~0.2 MB) | ~1 MB |
+| `stock_indicators` | The reader context card (`src/lib/ai/context-card.ts`, used by chat): newest close per holding, 5 days old at most | 30 days | ~400 rows (~0.2 MB) | ~1 MB |
 | `stock_signal_scores` | Nightly `component_efficacy` rebuild reads FULL history by design (caps exist only to be raised) | **keep** | - | grows ~27 MB/yr |
 | `signal_outcomes` | Public track record = ALL-TIME aggregate from raw rows; no persisted stand-in exists | **keep** | - | grows ~30 MB/yr |
 | `notification_events` / `deliveries` / `engagements` | Verifier REFUTED a finite horizon: findings/graph project events age-unbounded; portfolio/watchlist dedupe keys are holding-lifetime; held deliveries must live until released; engagements are the behavioral ledger | **keep** (tiny - 0.4 MB) | - | ~2-4 MB/yr |

@@ -1,18 +1,17 @@
 /**
- * App theme (dark by default, light opt-in). Lyra is dark by nature; the light theme is applied
- * app-wide by setting data-theme="light" on <html> (the token layer + globals.css light overrides
- * do the rest). Dark is the absence of the attribute, so it needs no class and is the SSR default -
- * which is why the no-FOUC script in layout.tsx only ever ADDS the light attribute.
+ * App theme (light by default, dark by choice). The server renders data-theme="light" on <html> (the
+ * token layer + globals.css light overrides do the rest). Dark is the absence of the attribute, so the
+ * no-FOUC script in layout.tsx only ever REMOVES it, for someone who chose dark.
  */
 export type Theme = 'dark' | 'light';
 
 export const THEME_KEY = 'lyra-theme';
-export const DEFAULT_THEME: Theme = 'dark';
+export const DEFAULT_THEME: Theme = 'light';
 
-/** The inline script string run before paint in layout.tsx. Sets light before the body renders so
- * a light-theme user never sees a dark flash. Kept tiny and dependency-free by design. */
+/** The inline script string run before paint in layout.tsx. Takes light off before the body renders
+ * so someone who chose dark never sees a light flash. Kept tiny and dependency-free by design. */
 export const THEME_INIT_SCRIPT =
-  "(function(){try{if(localStorage.getItem('lyra-theme')==='light'){document.documentElement.setAttribute('data-theme','light');}}catch(e){}})();";
+  "(function(){try{if(localStorage.getItem('lyra-theme')==='dark'){document.documentElement.removeAttribute('data-theme');}}catch(e){}})();";
 
 export function getStoredTheme(): Theme {
   if (typeof window === 'undefined') return DEFAULT_THEME;
@@ -24,7 +23,7 @@ export function getStoredTheme(): Theme {
   }
 }
 
-/** Reflect a theme onto <html> without persisting. Dark removes the attribute (it is the default). */
+/** Reflect a theme onto <html> without persisting. Dark removes the attribute. */
 export function applyTheme(theme: Theme): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
