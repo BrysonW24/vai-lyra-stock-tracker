@@ -23,6 +23,12 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.165.21',
+    date: '2026-12-07',
+    title: 'Fundamentals no longer calls a slow read a failed one',
+    highlights: ['A company Lyra ran out of time for is shown as still to be read, never as failed.'],
+  },
+  {
     version: '0.165.20',
     date: '2026-12-07',
     title: 'Your morning days, on what Lyra knows about you',

@@ -70,16 +70,21 @@ async function pass({ budgetMs = 8_000, nowMs = Date.now(), fetchImpl = fetch, s
   const failed = new Set<string>();
 
   if (due.length) {
-    const stopAt = Date.now() + budgetMs;
+    // The pass's budget is one signal, so "cut off by the budget" is read from the abort itself and
+    // never from a second look at the clock.
+    const budget = new AbortController();
+    const timer = budgetMs > 0 ? setTimeout(() => budget.abort(), budgetMs) : undefined;
+    if (!timer) budget.abort();
     let nextStart = 0;
     const get = async (url: string): Promise<Response> => {
       const start = Math.max(Date.now(), nextStart);
       nextStart = start + spacingMs;
       if (start > Date.now()) await new Promise((resolve) => setTimeout(resolve, start - Date.now()));
+      budget.signal.throwIfAborted();
       const res = await fetchImpl(url, {
         headers: { 'User-Agent': env.SEC_USER_AGENT ?? DEFAULT_USER_AGENT, Accept: 'application/json' },
         cache: 'no-store',
-        signal: AbortSignal.timeout(Math.max(1, Math.min(REQUEST_TIMEOUT_MS, stopAt - Date.now()))),
+        signal: AbortSignal.any([budget.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
       });
       if (res.status === 403 || res.status === 429) throw new Refused(`SEC ${res.status}`);
       return res;
@@ -103,7 +108,7 @@ async function pass({ budgetMs = 8_000, nowMs = Date.now(), fetchImpl = fetch, s
     let refused = false;
     let next = 0;
     const worker = async () => {
-      while (next < due.length && !refused && Date.now() < stopAt) {
+      while (next < due.length && !refused && !budget.signal.aborted) {
         const symbol = due[next++]!;
         const cik = ciks?.[symbol];
         if (!ciks || !Object.keys(ciks).length) {
@@ -124,11 +129,12 @@ async function pass({ budgetMs = 8_000, nowMs = Date.now(), fetchImpl = fetch, s
         } catch (error) {
           if (error instanceof Refused) refused = true;
           // A request cut off by this pass's own budget did not fail: it has not been read yet.
-          if (error instanceof Refused || Date.now() < stopAt) failed.add(symbol);
+          if (error instanceof Refused || !budget.signal.aborted) failed.add(symbol);
         }
       }
     };
     await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+    clearTimeout(timer);
     // A refusal fails the rest too: asking again at once would only be refused again.
     if (refused) for (const symbol of due.slice(next)) failed.add(symbol);
     await cacheSet(CACHE_KEY, kept, KEEP_SECONDS);

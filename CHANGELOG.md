@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.165.21] - 2026-12-07
+
+Fundamentals no longer calls a slow read a failed one.
+
+### Changed
+
+- A company Lyra ran out of time for is shown as still to be read, never as failed.
+
 ## [0.165.20] - 2026-12-07
 
 Your morning days, on what Lyra knows about you.
@@ -2964,7 +2972,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.20...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.21...HEAD
+[0.165.21]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.20...v0.165.21
 [0.165.20]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.19...v0.165.20
 [0.165.19]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.18...v0.165.19
 [0.165.18]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.17...v0.165.18
