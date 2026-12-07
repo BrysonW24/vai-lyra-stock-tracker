@@ -63,6 +63,9 @@ export function KnowsView() {
     setNotice({ item, ok });
   };
 
+  // An account site with nobody signed in: there is nothing of theirs to download or delete here.
+  const signedOut = accounts && loaded?.status === 'ready' && !loaded.signedIn;
+
   const sectionOf: Record<ClearItem, KnowsSection['id']> = { setup: 'setup', noticed: 'noticed', capture: 'noticed' };
 
   return (
@@ -156,26 +159,38 @@ export function KnowsView() {
           </section>
         ))}
 
-      {loaded?.status === 'ready' && <MemoryPanel signedIn={loaded.signedIn} />}
+      {loaded?.status === 'ready' && <MemoryPanel signedIn={loaded.signedIn} solo={!accounts} />}
 
-      <section className={panel}>
-        <h2 className="text-sm font-semibold text-ink-title">Take it or delete it</h2>
-        <p className="text-sm text-ink-2">
-          {accounts
-            ? 'Download what your account holds, or delete the account from the account page.'
-            : 'Everything here lives in this browser. You can wipe it from the settings page.'}
-        </p>
-        <div className="flex flex-wrap gap-1.5">
-          {accounts && (
-            <a href="/api/account/export" className={`${button} border-line text-ink-2`}>
-              Download
-            </a>
-          )}
-          <Link href="/account" className={`${button} border-line text-ink-2`}>
-            {accounts ? 'Delete account' : 'Wipe this device'}
-          </Link>
-        </div>
-      </section>
+      {/* On the account site, nothing is offered until it is known whether anyone is signed in. */}
+      {(!accounts || loaded !== null) && (
+        <section className={panel}>
+          <h2 className="text-sm font-semibold text-ink-title">Take it or delete it</h2>
+          <p className="text-sm text-ink-2">
+            {signedOut
+              ? 'Sign in to download what your account holds, or to delete it.'
+              : accounts
+              ? 'Download what your account holds, or delete the account from the account page.'
+              : 'Everything here lives in this browser. You can wipe it from the settings page.'}
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {signedOut && (
+              <Link href="/auth/login" className={`${button} border-line text-ink-2`}>
+                Sign in
+              </Link>
+            )}
+            {accounts && !signedOut && (
+              <a href="/api/account/export" className={`${button} border-line text-ink-2`}>
+                Download
+              </a>
+            )}
+            {!signedOut && (
+              <Link href="/account" className={`${button} border-line text-ink-2`}>
+                {accounts ? 'Delete account' : 'Wipe this device'}
+              </Link>
+            )}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

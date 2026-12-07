@@ -52,7 +52,7 @@ export async function completeTelegramPairing(
   now: Date = new Date(),
 ): Promise<{ outcome: PairingOutcome; userId?: string }> {
   if (!code.trim()) return { outcome: 'invalid' };
-  const { data } = await client
+  const { data, error: unread } = await client
     .from('channel_pairing_codes')
     .select('id, user_id, expires_at, used_at')
     .eq('code_hash', hashPairingCode(code))
@@ -61,6 +61,7 @@ export async function completeTelegramPairing(
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle();
+  if (unread) return { outcome: 'error' };
   const row = data as PairingRow | null;
   if (!row) return { outcome: 'invalid' };
   if (new Date(row.expires_at).getTime() < now.getTime()) return { outcome: 'expired' };
@@ -98,15 +99,17 @@ export async function completeTelegramPairing(
 }
 
 /** The account a chat is connected to, if any: it confirmed the chat and still has it switched on. */
-export async function pairedUserForChat(client: SupabaseLike, chatId: string): Promise<string | null> {
-  return (await pairedAccountForChat(client, chatId))?.userId ?? null;
+export async function pairedUserForChat(client: SupabaseLike, chatId: string, onUnreadable?: () => void): Promise<string | null> {
+  return (await pairedAccountForChat(client, chatId, onUnreadable))?.userId ?? null;
 }
 
 /** The account a chat speaks for: the one that confirmed it, while it still has the chat switched on. */
-export async function pairedAccountForChat(client: SupabaseLike, chatId: string): Promise<{ userId: string; note: string | null } | null> {
-  const { userId } = await proofOwner(client, chatId);
+export async function pairedAccountForChat(client: SupabaseLike, chatId: string, onUnreadable?: () => void): Promise<{ userId: string; note: string | null } | null> {
+  const { userId, unreadable } = await proofOwner(client, chatId);
+  // "Could not read" and "not connected" are both null; a caller that must not confuse them asks to be told.
+  if (unreadable) onUnreadable?.();
   if (!userId) return null;
-  const { data } = await client
+  const { data, error } = await client
     .from('notification_channels')
     .select('user_id')
     .eq('user_id', userId)
@@ -114,18 +117,26 @@ export async function pairedAccountForChat(client: SupabaseLike, chatId: string)
     .eq('destination', chatId)
     .eq('is_active', true)
     .limit(1);
+  if (error) onUnreadable?.();
   const active = Array.isArray(data) ? data.length > 0 : Boolean(data);
   return active ? { userId, note: null } : null;
 }
 
 /** STOP from a chat: retire its channels, withdraw its proof and switch the preference off. */
-export async function disconnectChat(client: SupabaseLike, chatId: string, now: Date = new Date()): Promise<string | null> {
-  const userId = await pairedUserForChat(client, chatId);
+export async function disconnectChat(client: SupabaseLike, chatId: string, now: Date = new Date(), onFailed?: () => void): Promise<string | null> {
+  const userId = await pairedUserForChat(client, chatId, onFailed);
   const stamp = now.toISOString();
   // Whether or not an account is connected, the chat's own STOP withdraws what was recorded for it.
-  await client.from('telegram_chat_proofs').delete().eq('chat_id', chatId);
+  const { error: kept } = await client.from('telegram_chat_proofs').delete().eq('chat_id', chatId);
+  // A table not yet applied holds nothing to withdraw.
+  if (kept && !['PGRST205', '42P01'].includes((kept as { code?: string }).code ?? '')) onFailed?.();
   if (!userId) return null;
-  await client.from('notification_channels').update({ is_active: false, updated_at: stamp }).eq('channel_type', 'telegram').eq('destination', chatId);
+  const { error } = await client.from('notification_channels').update({ is_active: false, updated_at: stamp }).eq('channel_type', 'telegram').eq('destination', chatId);
+  // Still connected: the caller must not say otherwise.
+  if (error) {
+    onFailed?.();
+    return null;
+  }
   await client.from('user_alert_preferences').upsert({ user_id: userId, telegram_enabled: false, updated_at: stamp }, { onConflict: 'user_id' });
   return userId;
 }

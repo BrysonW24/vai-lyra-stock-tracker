@@ -1,0 +1,44 @@
+/**
+ * Where the "what Lyra knows" page accounts for each per-person table. The list of tables itself is
+ * PERSON_TABLES (lib/person-data), the one the export and the delete use: the route reads whatever is
+ * on it, and the test beside this file fails until a new table is given a home here.
+ */
+
+/** Tables the page's own sections and the memory panel already speak for. */
+export const SHOWN_IN_SECTIONS: readonly string[] = [
+  'profiles', 'operator_profiles', 'portfolio_positions', 'watchlist_items', 'user_trade_logs', 'holding_plans', 'trade_reasons',
+  'user_alert_preferences', 'notification_channels', 'preference_profiles', 'user_settings', 'interaction_events', 'chat_turns',
+  'person_facts',
+];
+
+export interface KeptGroup {
+  label: string;
+  tables: readonly string[];
+  /** The page that shows them. Without one they are only in the download. */
+  page?: { href: string; label: string };
+}
+
+export const KEPT_GROUPS: readonly KeptGroup[] = [
+  { label: 'Alert mutes and choices for single names', tables: ['alert_mutes', 'ticker_alert_preferences'] },
+  { label: 'Findings made for you', tables: ['findings'], page: { href: '/findings', label: 'Findings' } },
+  {
+    label: 'Paper trading records',
+    tables: ['paper_accounts', 'paper_orders', 'paper_positions', 'paper_trades'],
+    page: { href: '/paper-bot', label: 'Paper Bot' },
+  },
+  {
+    label: 'Trading settings, order checks and notes',
+    tables: [
+      'paper_bot_research_candidates', 'paper_equity_snapshots', 'paper_trade_journal', 'trading_settings', 'order_intents', 'order_approvals',
+      'execution_audit_logs',
+    ],
+  },
+  { label: 'Alerts and messages made for you', tables: ['stock_alerts', 'notification_events', 'notification_deliveries', 'notification_engagements', 'outbound_messages', 'send_queue', 'message_log', 'message_events'] },
+  { label: 'Messages you sent Lyra and ratings you gave', tables: ['inbound_messages', 'content_feedback'] },
+  { label: 'Browser alerts, chat links, sign-ups and linked identity', tables: ['push_subscriptions', 'channel_pairing_codes', 'telegram_chat_proofs', 'briefing_subscribers', 'people'] },
+  { label: 'Readings worked out for your names', tables: ['portfolio_signal_overlay', 'watchlist_signal_overlay', 'trade_day_snapshots'] },
+  { label: 'Notes, strategies and research', tables: ['user_research_notes', 'user_strategies', 'simulation_runs', 'research_tasks', 'trade_journal_entries'] },
+  { label: 'Ideas you posted and votes', tables: ['community_ideas', 'community_idea_votes'] },
+  { label: 'Setup and learning progress', tables: ['onboarding_progress', 'activation_events', 'user_education_progress'] },
+  { label: 'Records of AI and app use', tables: ['ai_runs', 'api_usage_logs'] },
+];

@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dispatchNotificationEvent } from '../dispatch';
 import { fakeSupabase, type Row } from './fake-supabase';
 
+const server = vi.hoisted(() => ({ client: null as unknown }));
+vi.mock('@/lib/supabase/server', () => ({ createSupabaseServiceClient: () => server.client }));
+
 const tables = (proofs: Row[]): Record<string, Row[]> => ({
   user_alert_preferences: [{ user_id: 'u1', quiet_hours_enabled: false, telegram_enabled: true, min_signal_score: 40 }],
   notification_channels: [{ id: 'ch-1', user_id: 'u1', channel_type: 'telegram', destination: '4242', is_active: true, is_verified: true }],
@@ -25,6 +28,7 @@ describe('account sends to Telegram', () => {
     vi.stubGlobal('fetch', fetchMock);
   });
   afterEach(() => {
+    server.client = null;
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
@@ -39,6 +43,16 @@ describe('account sends to Telegram', () => {
     expect(JSON.stringify(warn.mock.calls)).toContain('telegram_not_connected');
     expect(JSON.stringify(warn.mock.calls)).not.toContain('4242');
     warn.mockRestore();
+  });
+
+  it('still sends when the client passed in may not read the confirmations', async () => {
+    const data = tables([{ chat_id: '4242', user_id: 'u1' }]);
+    server.client = fakeSupabase(data);
+    const own = fakeSupabase(data);
+    const refused: unknown = { select: () => refused, eq: () => refused, then: (done: (value: unknown) => unknown) => done({ data: null, error: { code: '42501', message: 'permission denied' } }) };
+    const readers = { ...own, from: (table: string) => (table === 'telegram_chat_proofs' ? refused : own.from(table)) };
+    const result = await dispatchNotificationEvent(readers as unknown as typeof own, alert);
+    expect(result.deliveredChannels).toContain('telegram');
   });
 
   it('sends to the chat the account proved', async () => {

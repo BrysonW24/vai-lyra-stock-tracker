@@ -16,14 +16,93 @@ Telegram connects with the Connect Telegram button only.
 - A confirmed chat is part of your download and deletion again, and STOP in the chat takes it out
 - Connecting stays unavailable until the new database change is applied, and the screen says so
 
-## [0.190.0] - 2026-12-07
+## [0.167.10] - 2026-12-07
 
-Your download and account deletion use confirmed details only.
+What Lyra knows now lists everything kept.
 
 ### Changed
 
-- Account download and delete match other records by confirmed details only
-- What is held under a Telegram chat is not part of either: /leave and STOP in that chat remove the circle record and end the briefings
+- The page now shows your holding plans and trade reasons, and counts every other record kept on your account. Signed out, it asks you to sign in and offers no download.
+
+## [0.167.9] - 2026-12-07
+
+The privacy page describes the linked record.
+
+### Changed
+
+- It now says what the one-record-per-person feature would hold, when records are created, who could read them and how they are deleted. Nothing is in the database today.
+- It also says where circle members would be kept if the database is switched on for the circle.
+
+## [0.167.8] - 2026-12-07
+
+A made-up count written in words is dropped too.
+
+### Changed
+
+- The check on AI-written reads now treats a count written in words, such as a hundred or sixty, like one written in digits: if it is not in the facts, the sentence is removed.
+
+## [0.167.7] - 2026-12-07
+
+The portfolio page no longer scrolls sideways.
+
+### Changed
+
+- On tablet and laptop screens the holdings table scrolls in its own box, not the whole page.
+- Three long dashes in setup, Simulation and Filings are now plain hyphens.
+- The small labels on the portfolio boxes are larger and show in full on a phone.
+
+## [0.167.6] - 2026-12-07
+
+Choosing an alert mode keeps your snooze.
+
+### Changed
+
+- Picking a mode while alerts are snoozed no longer ends the snooze. The screen says when it ends.
+
+## [0.167.4] - 2026-12-07
+
+STOP tells the truth, and quiet hours cover the last direct alert.
+
+### Changed
+
+- If STOP cannot be saved, Lyra says it did not go through and asks you to send it again, instead of saying you are disconnected.
+- A signal alert the scanner sends straight to its operator now arrives without a sound during quiet hours.
+
+## [0.167.3] - 2026-12-07
+
+Telegram commands say when your account could not be read.
+
+### Changed
+
+- A command no longer asks a connected reader to connect again, or answers as though nothing is saved, when Lyra only failed to read it.
+- STOP that could not be read asks you to send it again instead of saying there was nothing to end.
+
+## [0.167.2] - 2026-12-07
+
+A read that fails is said to have failed.
+
+### Changed
+
+- The Telegram message buttons no longer answer that you have no names, no settings or no account when Lyra only failed to read them.
+
+## [0.167.1] - 2026-12-07
+
+Muting a name keeps your earlier mutes.
+
+### Changed
+
+- If your muted names cannot be read, a mute is not saved and Lyra asks you to try again.
+- Switching the daily summary off now says it also stops the evening AI briefing.
+
+## [0.167.0] - 2026-12-07
+
+Quiet hours and message buttons, tidied.
+
+### Changed
+
+- Alerts the scanner sends itself during quiet hours now arrive without a sound instead of being dropped - 10pm to 7am Sydney if you have set nothing.
+- Changing your rating brings the Open in Lyra button back with the others.
+- Telegram no longer states a fixed number of names followed, and a word beside a number is not saved as a ticker.
 
 ## [0.166.32] - 2026-12-07
 
@@ -3275,7 +3354,16 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.1...HEAD
 [0.190.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.190.1
-[0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.32...v0.190.0
+[0.167.10]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.9...v0.167.10
+[0.167.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.8...v0.167.9
+[0.167.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.7...v0.167.8
+[0.167.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.6...v0.167.7
+[0.167.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.4...v0.167.6
+[0.167.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.3...v0.167.4
+[0.167.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.2...v0.167.3
+[0.167.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.1...v0.167.2
+[0.167.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.0...v0.167.1
+[0.167.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.32...v0.167.0
 [0.166.32]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.31...v0.166.32
 [0.166.31]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.30...v0.166.31
 [0.166.30]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.29...v0.166.30

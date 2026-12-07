@@ -40,6 +40,8 @@ interface NotificationApiState {
   preferences?: NotificationPreferences;
   /** False when this deployment cannot confirm a Telegram chat. */
   telegramConnect?: boolean;
+  /** When a running snooze ends, if there is one. */
+  snoozedUntil?: string | null;
   channels?: Array<{ channel_type: Channel; destination: string | null; is_active?: boolean; is_verified?: boolean | null }>;
   push?: {
     activeSubscriptions: number;
@@ -176,6 +178,7 @@ export function PushNotificationSetup() {
   const [whatsappPhone, setWhatsappPhone] = useState('');
   const [slackWebhook, setSlackWebhook] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
+  const [snoozedUntil, setSnoozedUntil] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<NotificationTestResult | null>(null);
@@ -229,6 +232,7 @@ export function PushNotificationSetup() {
         return;
       }
       setSettingsLoaded(true);
+      setSnoozedUntil(data.snoozedUntil ?? null);
       if (data.preferences) {
         setPrefs(data.preferences);
         saveNotificationPreferences(data.preferences);
@@ -328,12 +332,19 @@ export function PushNotificationSetup() {
       const response = await fetch('/api/notifications', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ preferences: { alertMode: mode, muteAll: false, mutedUntil: null, timezone: deviceTimezone() } }),
+        // No mutedUntil: a running snooze stays. muteAll false still ends a mute with no end time.
+        body: JSON.stringify({ preferences: { alertMode: mode, muteAll: false, timezone: deviceTimezone() } }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || data.ok === false) throw new Error(data.error || 'Could not save your alert mode.');
-      updatePrefs({ alertMode: mode, perStockPings: true, muteAll: false });
-      saveAlertPrefsOnDevice({ mode, mutedUntil: null });
+      // Read again, as a snooze may have started since this screen loaded.
+      const until = await fetch('/api/notifications', { cache: 'no-store' })
+        .then((res) => res.json() as Promise<NotificationApiState>)
+        .then((state) => (state.ok === false ? snoozedUntil : (state.snoozedUntil ?? null)))
+        .catch(() => snoozedUntil);
+      setSnoozedUntil(until);
+      updatePrefs({ alertMode: mode, perStockPings: true, muteAll: until !== null });
+      saveAlertPrefsOnDevice({ mode });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save your alert mode.');
     } finally {
@@ -492,6 +503,7 @@ export function PushNotificationSetup() {
           mode={prefs.alertMode}
           chosen={prefs.perStockPings === true}
           muted={prefs.muteAll}
+          snoozedUntil={snoozedUntil}
           busy={busy !== null}
           onChoose={(mode) => void chooseMode(mode)}
         />
