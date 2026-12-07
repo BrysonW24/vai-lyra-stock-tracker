@@ -28,6 +28,16 @@ Easier to tap on a phone: small caps, themes and the radar.
 - On the demo tour, "Sign in" and "Create account" are easier to tap.
 - Desktop is unchanged.
 
+## [0.153.1] - 2026-12-07
+
+Robotics, quantum, AI, cybersecurity and chips, worldwide.
+
+### Changed
+
+- Lyra now follows 105 more companies and funds across those themes and the AI supply chain, in the US, Europe, Asia and Australia.
+- Ask the Telegram bot about a theme or one of these companies and it answers from the last saved closing prices, with their dates.
+- These figures start once the daily closing prices are being saved.
+
 ## [0.153.0] - 2026-12-07
 
 More of Europe and Asia on the world board.
@@ -2193,7 +2203,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.0...HEAD
 [0.172.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.155.0...v0.172.0
-[0.155.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.0...v0.155.0
+[0.155.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.1...v0.155.0
+[0.153.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.0...v0.153.1
 [0.153.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.13...v0.153.0
 [0.149.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.9...v0.149.13
 [0.149.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.8...v0.149.9
