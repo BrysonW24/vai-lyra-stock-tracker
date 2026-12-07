@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.168.6] - 2026-12-07
+
+A setting STOP could not save is now recorded.
+
+### Changed
+
+- If STOP disconnects a chat but cannot save the matching setting, Lyra records that failure. The chat is still disconnected.
+
 ## [0.168.5] - 2026-12-07
 
 The circle database copy keeps your choices.
@@ -3403,7 +3411,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.5...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.6...HEAD
+[0.168.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.5...v0.168.6
 [0.168.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.4...v0.168.5
 [0.168.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.3...v0.168.4
 [0.168.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.2...v0.168.3
