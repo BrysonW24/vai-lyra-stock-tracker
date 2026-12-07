@@ -37,7 +37,7 @@ export function ViewModeToggle({ mode }: { mode: ViewMode }) {
         aria-pressed={optimistic === 'simple'}
         title="Simple view - the calm essentials"
         className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition ${
-          optimistic === 'simple' ? 'bg-select-tint text-select' : 'text-ink-3 hover:text-ink'
+          optimistic === 'simple' ? 'bg-accent-tint text-accent' : 'text-ink-3 hover:text-ink'
         } ${pending ? 'opacity-70' : ''}`}
       >
         <Rows3 size={12} /> Simple
@@ -48,7 +48,7 @@ export function ViewModeToggle({ mode }: { mode: ViewMode }) {
         aria-pressed={optimistic === 'full'}
         title="Full view - every surface Lyra has"
         className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition ${
-          optimistic === 'full' ? 'bg-select-tint text-select' : 'text-ink-3 hover:text-ink'
+          optimistic === 'full' ? 'bg-accent-tint text-accent' : 'text-ink-3 hover:text-ink'
         } ${pending ? 'opacity-70' : ''}`}
       >
         <LayoutGrid size={12} /> Full

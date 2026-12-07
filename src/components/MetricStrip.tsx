@@ -1,12 +1,12 @@
 'use client';
 
-import { finiteSum } from '@/lib/portfolio-totals';
+import { bookTotals } from '@/lib/portfolio-totals';
 import { Activity, BellRing, BriefcaseBusiness, Radar, TrendingDown, TrendingUp, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { DashboardData } from '@/types/scanner';
 import { RotatingFaces } from '@/components/RotatingFaces';
 import { useAlertPrefs, ALERT_MODES } from '@/lib/alert-prefs';
-import { formatCompactCurrency, formatCurrency, formatNumber, formatSignedNumber, formatSignedPercent, relativeTime } from '@/lib/format';
+import { formatCurrency, formatNumber, formatSignedNumber, formatSignedPercent, relativeTime } from '@/lib/format';
 
 interface MetricStripProps {
   data: DashboardData;
@@ -70,13 +70,11 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
 
   const nearTrigger = [...data.watchlist].sort((a, b) => b.scoreDelta - a.scoreDelta)[0];
 
-  const portfolioValue = finiteSum(data.portfolio.map((h) => h.marketValue));
-  const portfolioPnl = finiteSum(data.portfolio.map((h) => h.unrealisedPnl));
-  const portfolioPnlPct = finiteSum(data.portfolio.map((h) => h.unrealisedPnlPercent * (h.portfolioWeight / 100)));
-  const topHolding = [...data.portfolio].sort((a, b) => b.marketValue - a.marketValue)[0];
+  const book = bookTotals(data.portfolio);
+  const topHolding = [...book.holdings].sort((a, b) => b.marketValue - a.marketValue)[0];
   const bestPerformer = [...data.portfolio].sort((a, b) => b.unrealisedPnlPercent - a.unrealisedPnlPercent)[0];
 
-  const pnlTone = portfolioPnl >= 0 ? 'text-positive' : 'text-negative';
+  const pnlTone = book.pnl >= 0 ? 'text-positive' : 'text-negative';
 
   // Scan health: demo data is always treated as fresh; a live run is stale once it
   // failed/skipped or has aged past the freshness window. Drives the scan tile colour
@@ -85,7 +83,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
   const runFailed = runStatus === 'failed' || runStatus === 'skipped';
   const hoursAgo = scanHoursAgo(data.latestRun.finishedAt);
   const scanStale = data.generatedFrom !== 'demo' && (runFailed || hoursAgo > STALE_AFTER_HOURS);
-  const scanTone = scanStale ? (runFailed ? 'text-negative' : 'text-select') : 'text-ink-2';
+  const scanTone = scanStale ? (runFailed ? 'text-negative' : 'text-accent') : 'text-ink-2';
   const scanDetail = runFailed
     ? `Scan ${runStatus} · ${formatNumber(data.latestRun.tickersScanned, 0)} tickers`
     : scanStale
@@ -99,7 +97,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
       faces: [
         { label: 'Strong', value: strong.toString(), detail: `${watchlistCount} watch / ${invalidations} risk`, tone: 'text-positive' },
         nearTrigger
-          ? { label: 'Near', value: nearTrigger.symbol, detail: `score ${nearTrigger.signalScore} ${formatSignedNumber(nearTrigger.scoreDelta, 0)}`, tone: 'text-select' }
+          ? { label: 'Near', value: nearTrigger.symbol, detail: `score ${nearTrigger.signalScore} ${formatSignedNumber(nearTrigger.scoreDelta, 0)}`, tone: 'text-accent' }
           : { label: 'Near', value: '-', detail: 'None close', tone: 'text-ink-3' },
         { label: 'Risk', value: invalidations.toString(), detail: highestRisk ? `${highestRisk.symbol} ${formatSignedNumber(highestRisk.scoreDelta, 0)}` : 'None', tone: invalidations > 0 ? 'text-negative' : 'text-positive' },
       ],
@@ -108,9 +106,9 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
       key: 'portfolio',
       icon: BriefcaseBusiness,
       faces: [
-        { label: 'Portfolio', value: formatCurrency(portfolioValue), detail: `${formatCurrency(portfolioPnl)} ${formatSignedPercent(portfolioPnlPct)}`, tone: pnlTone, detailTone: pnlTone },
+        { label: book.note ? `${book.currency} priced only` : 'Portfolio', value: formatCurrency(book.value, book.currency), detail: `${formatCurrency(book.pnl, book.currency)} ${formatSignedPercent(book.pnlPct)}`, tone: pnlTone, detailTone: pnlTone },
         topHolding
-          ? { label: 'Largest', value: topHolding.symbol, detail: `${formatNumber(topHolding.portfolioWeight, 1)}% · ${formatCompactCurrency(topHolding.marketValue)}`, tone: 'text-ink-title' }
+          ? { label: 'Largest', value: topHolding.symbol, detail: `${formatNumber(topHolding.portfolioWeight, 1)}% · ${formatCurrency(topHolding.marketValue, topHolding.currency)}`, tone: 'text-ink-title' }
           : { label: 'Largest', value: '-', detail: 'No holdings', tone: 'text-ink-3' },
         bestPerformer
           ? { label: 'Winner', value: bestPerformer.symbol, detail: `${formatSignedPercent(bestPerformer.unrealisedPnlPercent)} P/L`, tone: bestPerformer.unrealisedPnlPercent >= 0 ? 'text-positive' : 'text-negative' }
@@ -122,7 +120,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
       icon: Radar,
       faces: [
         bestSetup
-          ? { label: 'Setup', value: `${bestSetup.symbol} ${bestSetup.score}`, detail: `${bestSetup.actionState.replaceAll('_', ' ')} ${formatSignedNumber(bestSetup.scoreDelta, 0)}`, tone: 'text-select' }
+          ? { label: 'Setup', value: `${bestSetup.symbol} ${bestSetup.score}`, detail: `${bestSetup.actionState.replaceAll('_', ' ')} ${formatSignedNumber(bestSetup.scoreDelta, 0)}`, tone: 'text-accent' }
           : { label: 'Setup', value: 'N/A', detail: 'No signal', tone: 'text-ink-3' },
         bestSetup
           ? { label: 'Read', value: `RSI ${formatNumber(bestSetup.rsi, 0)}`, detail: `hist ${formatSignedNumber(bestSetup.macdHistogram, 2)}`, tone: 'text-blue-info' }

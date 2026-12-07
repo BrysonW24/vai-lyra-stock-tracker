@@ -1,8 +1,8 @@
 # Lyra Design Tokens
 
 ```
-version: 2.0.0
-date: 2026-12-07
+version: 1.1.1
+date: 2026-08-05
 mirrors: src/styles/lyra-tokens.css · tailwind.config.ts (both carry this version)
 check:   node lyra-ux/check-tokens.mjs
 ```
@@ -14,58 +14,53 @@ only: Tailwind names (preferred) or CSS variables (plain-CSS contexts like the g
 classes). **Ad-hoc hex in a component is a defect.** Missing value? Add it to all three files in
 one change with a version bump and a changelog line below.
 
-## Theming (v2.0.0) - light is the default, dark is the trader's choice
+## Theming (v1.1.0) - Lyra is dark by nature, light is opt-in
 
-The light column is the Vivacity SaaS palette (`vivacity.ai-saas`, `src/styles.css`): a lightly
-tinted canvas, white panels, hairline borders, Vivacity blue `#005eff`, teal for good, rose for bad,
-amber for caution and sample content. The server renders `data-theme="light"` on `<html>`; the head
-script (`src/lib/theme.ts`) removes it for a reader who chose dark in Settings > Appearance, or who
-has not chosen and whose system is dark. The `:root` block of `lyra-tokens.css` is the dark theme.
-
-Every palette token carries two forms in `lyra-tokens.css`: the hex (`--lyra-x`, for `var()`
-consumers) and the `"R G B"` triplet (`--lyra-x-rgb`), so Tailwind opacity modifiers keep working.
-Gain, loss, caution and provenance mean the same thing in both themes.
+Dark is the `:root` default. A light theme is applied **app-wide** by setting
+`data-theme="light"` on `<html>` (Settings > Appearance; persisted in `localStorage`; a no-FOUC
+script in `layout.tsx` sets it before paint). Every palette token carries two forms in
+`lyra-tokens.css`: the hex (`--lyra-x`, for direct `var()` consumers) and the `"R G B"` channel
+triplet (`--lyra-x-rgb`), so Tailwind's `rgb(var(--lyra-x-rgb) / <alpha-value>)` colours keep
+opacity modifiers (`bg-panel/60`) working **and** re-theme. The light column below is the light
+value; the `[data-theme="light"]` block overrides both forms. Glass panel surfaces (hardcoded
+translucent gradients in `globals.css`) carry their own light overrides there.
 
 ## Palette
 
 | Token (CSS var) | Tailwind name | Dark | Light | Role |
 |---|---|---|---|---|
-| `--lyra-ground` | `ground` | `#07090c` | `#f9fafb` | Page background |
-| `--lyra-chrome` | `chrome` | `#0b1016` | `#ffffff` | Nav/chrome fill |
+| `--lyra-ground` | `ground` | `#07090c` | `#f4f7fa` | Page background |
+| `--lyra-chrome` | `chrome` | `#0b1016` | `#eef2f7` | Nav/chrome fill |
 | `--lyra-panel` | `panel` | `#0d141c` | `#ffffff` | Panel card fill |
-| `--lyra-panel-deep` | `panel-deep` | `#0d1117` | `#f4f5f7` | Deep/inner panel |
-| `--lyra-well` | `well` | `#0a0e13` | `#f0f2f4` | Inset wells, segments |
-| `--lyra-line` | `line` | `#1b2530` | `#e2e4e9` | Soft divider |
-| `--lyra-line-strong` | `line-strong` | `#263241` | `#d6dae0` | Panel border |
-| `--lyra-hairline` | `line-hair` | `#3a4754` | `#8b93a1` | Hairline emphasis |
-| `--lyra-ink` | `ink` | `#eef3f8` | `#10141e` | Primary text |
-| `--lyra-ink-title` | `ink-title` | `#dbe5ee` | `#10141e` | Headings |
-| `--lyra-ink-2` | `ink-2` | `#a8b5c2` | `#2b3346` | Secondary text |
-| `--lyra-ink-3` | `ink-3` | `#93a1b0` | `#4a505c` | Muted labels |
-| `--lyra-ink-dim` | `ink-dim` | `#7d8b99` | `#5d636f` | Dim/disabled text (AA, 4.5:1 or better) |
-| `--lyra-accent` | `accent` | `#f3a33a` | `#8a4f00` | Amber accent (active, highlight) |
-| `--lyra-accent-border` | `accent-border` | `#9a6a1f` | `#b86e00` | Amber borders |
-| `--lyra-accent-tint` | `accent-tint` | `#2a1f0f` | `#fff3de` | Amber tint fill |
-| `--lyra-positive` | `positive` | `#43d18b` | `#06695f` | Green: gain, available, verified |
-| `--lyra-positive-tint` | `positive-tint` | `#0d251b` | `#e8f6f2` | Green tint fill |
-| `--lyra-negative` | `negative` | `#ff6b6b` | `#b73d47` | Red: loss, blocked, danger |
-| `--lyra-negative-soft` | `negative-soft` | `#f0758a` | `#a3333e` | Softer red |
+| `--lyra-panel-deep` | `panel-deep` | `#0d1117` | `#f2f5f9` | Deep/inner panel |
+| `--lyra-well` | `well` | `#0a0e13` | `#e9eef4` | Inset wells, segments |
+| `--lyra-line` | `line` | `#1b2530` | `#e2e8f0` | Soft divider |
+| `--lyra-line-strong` | `line-strong` | `#263241` | `#cdd7e3` | Panel border |
+| `--lyra-hairline` | `line-hair` | `#3a4754` | `#94a3b8` | Hairline emphasis |
+| `--lyra-ink` | `ink` | `#eef3f8` | `#12222a` | Primary text |
+| `--lyra-ink-title` | `ink-title` | `#dbe5ee` | `#0f1d24` | Headings |
+| `--lyra-ink-2` | `ink-2` | `#a8b5c2` | `#46575f` | Secondary text |
+| `--lyra-ink-3` | `ink-3` | `#93a1b0` | `#4f5e66` | Muted labels |
+| `--lyra-ink-dim` | `ink-dim` | `#7d8b99` | `#5f6e76` | Dim/disabled text (AA, 4.5:1 or better) |
+| `--lyra-accent` | `accent` | `#f3a33a` | `#b45309` | Amber accent (active, highlight) |
+| `--lyra-accent-border` | `accent-border` | `#9a6a1f` | `#cf9640` | Amber borders |
+| `--lyra-accent-tint` | `accent-tint` | `#2a1f0f` | `#fef3e2` | Amber tint fill |
+| `--lyra-positive` | `positive` | `#43d18b` | `#047857` | Green: gain, available, verified |
+| `--lyra-positive-tint` | `positive-tint` | `#0d251b` | `#d1fae5` | Green tint fill |
+| `--lyra-negative` | `negative` | `#ff6b6b` | `#dc2626` | Red: loss, blocked, danger |
+| `--lyra-negative-soft` | `negative-soft` | `#f0758a` | `#e11d48` | Softer red |
 | `--lyra-pending` | `pending` | `#8aa2ff` | `#4f46e5` | Violet: queued, pending, in-flight |
-| `--lyra-select` | `select` | `#f3a33a` | `#004bcc` | Chosen tab, filter or place (text) |
-| `--lyra-select-border` | `select-border` | `#9a6a1f` | `#9cbcff` | Chosen state border |
-| `--lyra-select-tint` | `select-tint` | `#2a1f0f` | `#eef4ff` | Chosen state fill |
-| `--lyra-paper` | `paper` | `#07090c` | `#f8f6f1` | Front-door ground (website ivory) |
-| `--lyra-blue` | `blue` | `#1e63ff` | `#005eff` | Primary blue |
-| `--lyra-blue-deep` | `blue-deep` | `#3b5bdb` | `#004bcc` | Deep blue |
-| `--lyra-blue-info` | `blue-info` | `#7fb0ff` | `#004bcc` | Info text blue |
-| `--lyra-blue-focus` | `blue-focus` | `#60a5fa` | `#005eff` | Focus rings, selection |
-| `--lyra-blue-tint` | `blue-tint` | `#0e1e3a` | `#eef4ff` | Blue tint fill |
+| `--lyra-blue` | `blue` | `#1e63ff` | `#2563eb` | Primary blue |
+| `--lyra-blue-deep` | `blue-deep` | `#3b5bdb` | `#1d4ed8` | Deep blue |
+| `--lyra-blue-info` | `blue-info` | `#7fb0ff` | `#1d4ed8` | Info text blue |
+| `--lyra-blue-focus` | `blue-focus` | `#60a5fa` | `#2563eb` | Focus rings, selection |
+| `--lyra-blue-tint` | `blue-tint` | `#0e1e3a` | `#dbeafe` | Blue tint fill |
 
 ## Gradient, shape, motion
 
 | Token | Dark | Light | Rule |
 |---|---|---|---|
-| `--lyra-cta-gradient` | `linear-gradient(90deg, #43d18b, #1e63ff)` | `linear-gradient(90deg, #005eff, #004bcc)` | THE primary CTA. One per view, maximum. |
+| `--lyra-cta-gradient` | `linear-gradient(90deg, #43d18b, #1e63ff)` | `linear-gradient(90deg, #047857, #0e7490)` | THE primary CTA. One per view, maximum. |
 | `--lyra-radius-panel` / `rounded-panel` | `0.75rem` | - | Panel cards |
 | `--lyra-radius-cell` / `rounded-cell` | `0.5rem` | - | Stat cells, inputs, small cards |
 | `--lyra-radius-chip` | `9999px` | - | Pills and chips |
@@ -75,7 +70,7 @@ Gain, loss, caution and provenance mean the same thing in both themes.
 ## Status semantics (colours carry meaning, never decoration)
 
 - **positive/green** = verified, available, gain, completed
-- **accent/amber** = limited, caution, attention, sample content (chosen states use `select`)
+- **accent/amber** = limited, caution, attention, active-selection
 - **pending/violet** = queued, pending, in-flight, count badges
 - **negative/red** = blocked, loss, danger, risk-high
 - Never repurpose a status colour as "series 4" of a chart or a decorative accent.
@@ -85,16 +80,13 @@ Gain, loss, caution and provenance mean the same thing in both themes.
 `.terminal-panel` (standard glass panel) and `.terminal-panel-soft` (subdued) remain the panel
 primitives - they are the app's established vocabulary with backdrop-filter fallbacks and
 reduced-transparency support. Their translucent gradients are hardcoded, so their light-theme
-appearance is defined by explicit `:root[data-theme="light"]` overrides in `globals.css` (white on the
-canvas with a hairline and the smallest shadow), not by the tokens alone. Dialect ruling (v1.0.0, unchanged): the target surface
+appearance is defined by explicit `:root[data-theme="light"]` overrides in `globals.css` (frosted
+white on pearl), not by the tokens alone. Dialect ruling (v1.0.0, unchanged): the target surface
 language is the Model Lab's - panels on ground, subtle `line-strong` borders, `rounded-panel`,
 chip vocabulary, ONE gradient CTA - expressed through THESE tokens.
 
 ## Changelog
 
-- **2.0.0 (2026-12-07)** - light is the default, in the Vivacity SaaS colours. New `select` (chosen
-  states: blue in light, amber in dark) and `paper`. Hardcoded hex, `white/NN` and pastel classes
-  moved onto tokens so every screen follows the theme. Dark values are unchanged.
 - **1.1.1 (2026-12-07)** - contrast. `ink-dim` measured 2.7-3.7:1 on dark surfaces and `ink-3` sat
   close behind it. Both lifted so dim text reads at 4.5:1 or better in either theme.
 - **1.1.0 (2026-08-05)** - app-wide theming. Every palette token gains a `--lyra-x-rgb` channel

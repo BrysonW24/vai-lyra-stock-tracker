@@ -205,9 +205,9 @@ export function ipoCategoryLabel(category: IpoCategory): string {
 
 export function ipoStatusClass(status: IpoStatus): string {
   const classes: Record<IpoStatus, string> = {
-    upcoming: 'border-blue-deep bg-blue-tint text-pending',
-    priced: 'border-accent-border bg-accent-tint text-accent',
-    recent: 'border-positive/50 bg-positive-tint text-positive',
+    upcoming: 'border-[#3b5bdb] bg-[#0d1530] text-[#8aa2ff]',
+    priced: 'border-[#9a6a1f] bg-[#2a1f0f] text-[#f3a33a]',
+    recent: 'border-[#1d7f55] bg-[#0d251b] text-[#43d18b]',
   };
   return classes[status];
 }

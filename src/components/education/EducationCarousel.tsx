@@ -114,26 +114,26 @@ function LessonSlide({ lesson, index }: { lesson: Lesson; index: number }) {
   return (
     <div className="terminal-panel glass-hero rounded-lg p-4">
       <div className="flex items-center gap-2">
-        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-blue-deep bg-blue-tint font-mono text-xs font-semibold text-pending">
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-[#3b5bdb] bg-[#0d1530] font-mono text-xs font-semibold text-[#8aa2ff]">
           {index + 1}
         </span>
-        <h2 className="text-base font-semibold text-ink md:text-lg">{lesson.title}</h2>
+        <h2 className="text-base font-semibold text-[#eef3f8] md:text-lg">{lesson.title}</h2>
         {lesson.tag && (
-          <span className="ml-auto rounded-full border border-negative/40 bg-negative/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-negative">
+          <span className="ml-auto rounded-full border border-[#7f1d1d] bg-[#2b1214] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#ff6b6b]">
             {lesson.tag}
           </span>
         )}
       </div>
-      <p className="mt-3 max-w-2xl text-sm leading-6 text-ink-2">{lesson.lead}</p>
+      <p className="mt-3 max-w-2xl text-sm leading-6 text-[#a8b5c2]">{lesson.lead}</p>
       <ul className="mt-3 space-y-2">
         {lesson.points.map((p) => (
-          <li key={p} className="flex gap-2 text-sm leading-6 text-ink-title">
-            <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-focus" />
+          <li key={p} className="flex gap-2 text-sm leading-6 text-[#dbe5ee]">
+            <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#60a5fa]" />
             {p}
           </li>
         ))}
       </ul>
-      <p className="mt-4 rounded-md border border-positive/30 bg-positive-tint px-3 py-2 text-xs leading-5 text-positive">
+      <p className="mt-4 rounded-md border border-[#1d4f3a] bg-[#0d251b] px-3 py-2 text-xs leading-5 text-[#43d18b]">
         Takeaway: {lesson.takeaway}
       </p>
     </div>
@@ -149,10 +149,10 @@ export function EducationCarousel() {
     <section className="space-y-3">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <GraduationCap className="text-pending" size={18} />
-          <h1 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Learn the basics</h1>
+          <GraduationCap className="text-[#8aa2ff]" size={18} />
+          <h1 className="text-sm font-semibold uppercase tracking-[0.14em] text-[#dbe5ee]">Learn the basics</h1>
         </div>
-        <span className="font-mono text-xs text-ink-3">{i + 1} / {TOTAL}</span>
+        <span className="font-mono text-xs text-[#8190a0]">{i + 1} / {TOTAL}</span>
       </div>
 
       {/* Viewport - one slide at a time with a soft entrance animation */}
@@ -169,7 +169,7 @@ export function EducationCarousel() {
           onClick={() => setI((v) => Math.max(0, v - 1))}
           disabled={atStart}
           className={`inline-flex items-center gap-1 rounded-md border px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] transition ${
-            atStart ? 'cursor-not-allowed border-line text-line-hair' : 'border-line-strong bg-panel text-ink-2 hover:text-ink'
+            atStart ? 'cursor-not-allowed border-[#1b2530] text-[#3a4754]' : 'border-[#263241] bg-[#0d141c] text-[#a8b5c2] hover:text-[#eef3f8]'
           }`}
         >
           <ChevronLeft size={14} /> Back
@@ -182,29 +182,29 @@ export function EducationCarousel() {
               type="button"
               onClick={() => setI(idx)}
               aria-label={`Go to slide ${idx + 1}`}
-              className={`h-1.5 rounded-full transition-all ${idx === i ? 'w-6 bg-accent' : 'w-1.5 bg-line-strong hover:bg-line-hair'}`}
+              className={`h-1.5 rounded-full transition-all ${idx === i ? 'w-6 bg-[#f3a33a]' : 'w-1.5 bg-[#263241] hover:bg-[#3a4754]'}`}
             />
           ))}
         </div>
 
         {atEnd ? (
-          <span className="inline-flex items-center rounded-md border border-positive/50 bg-positive-tint px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-positive">
+          <span className="inline-flex items-center rounded-md border border-[#1d7f55] bg-[#0d251b] px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-[#43d18b]">
             Glossary below ↓
           </span>
         ) : (
           <button
             type="button"
             onClick={() => setI((v) => Math.min(TOTAL - 1, v + 1))}
-            className="inline-flex items-center gap-1 rounded-md border border-accent bg-accent-tint px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:bg-accent-tint"
+            className="inline-flex items-center gap-1 rounded-md border border-[#f3a33a] bg-[#23180b] px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-[#f3a33a] transition hover:bg-[#2a1f0f]"
           >
             Next <ChevronRight size={14} />
           </button>
         )}
       </div>
 
-      <p className="text-center text-[10px] leading-4 text-ink-3">
+      <p className="text-center text-[10px] leading-4 text-[#8190a0]">
         General education, not financial advice.{' '}
-        <Link href="/onboarding" className="font-semibold text-accent hover:underline">
+        <Link href="/onboarding" className="font-semibold text-[#f3a33a] hover:underline">
           Set up my console →
         </Link>
       </p>

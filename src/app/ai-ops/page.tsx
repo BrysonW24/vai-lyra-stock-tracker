@@ -1,6 +1,6 @@
 import { getSessionUser } from '@/lib/supabase/server';
 import { isFounder } from '@/lib/auth/founder';
-import { inMemoryAiRunStore } from '@/lib/ai/audit';
+import { loadRunHistory, HISTORY_DAYS } from '@/lib/ai/run-history';
 import { aggregateAiRuns } from '@/lib/ai/metrics';
 import { providerBreakerStatus } from '@/lib/ai/gateway';
 import { RECOVERY_MODEL_META } from '@/lib/ml/recovery-probability';
@@ -8,8 +8,8 @@ import { RECOVERY_MODEL_META } from '@/lib/ml/recovery-probability';
 export const dynamic = 'force-dynamic';
 
 /**
- * AI Ops - the operator dashboard over the AI layer. Server-rendered from this process's audit trail,
- * so it needs no client fetch. It surfaces the health the resilience + guardrails layers produce:
+ * AI Ops - the operator dashboard over the AI layer. Server-rendered from the last 30 days of the
+ * ai_runs table, which every server instance and worker writes to, so it needs no client fetch. It surfaces the health the resilience + guardrails layers produce:
  * throughput, latency percentiles, refusal / guardrail-block / error rates, the circuit-breaker state,
  * and the ML model card. No secrets and no prompts (the audit stores hashes only). Founders only.
  */
@@ -54,7 +54,9 @@ export default async function AiOpsPage() {
     );
   }
 
-  const report = aggregateAiRuns(inMemoryAiRunStore.list());
+  const history = await loadRunHistory();
+  const report = aggregateAiRuns(history.records);
+  const span = history.scope === 'database' ? `in the last ${HISTORY_DAYS} days` : 'this process';
   const breakers = providerBreakerStatus();
   const breakerEntries = Object.entries(breakers);
 
@@ -65,15 +67,17 @@ export default async function AiOpsPage() {
         <span className="font-mono text-[10px] text-ink-3">
           {report.runs === 0
             ? 'no run data'
-            : `${report.runs} runs this process${report.since ? ` · since ${report.since.slice(0, 16).replace('T', ' ')}` : ''}`}
+            : `${history.truncated ? 'newest ' : ''}${report.runs} runs ${span}${report.since ? ` · since ${report.since.slice(0, 16).replace('T', ' ')}` : ''}`}
         </span>
       </header>
 
       {report.runs === 0 ? (
         <p className="terminal-panel-soft rounded-panel p-4 text-sm text-ink-3">
-          No run data is available. This page only sees runs handled by the server instance that drew it, which on a
-          hosted deployment is usually none - it is not a count of AI activity. Durable history is in the
-          <code className="mx-1 text-blue-info">ai_runs</code> table.
+          {history.scope === 'database'
+            ? `No AI runs are recorded in the last ${HISTORY_DAYS} days.`
+            : history.scope === 'unavailable'
+              ? 'No run data is available: the usage table could not be read just now.'
+              : 'No run data is available. With no service role configured this page only sees runs handled by the server instance that drew it - it is not a count of AI activity.'}
         </p>
       ) : (
         <>
@@ -188,8 +192,8 @@ export default async function AiOpsPage() {
       </section>
 
       <p className="text-[9px] text-ink-dim">
-        Research tooling telemetry. No secrets or prompts are stored - the audit trail holds hashes only. Metrics reflect this
-        server process; durable cross-instance history is in the ai_runs table.{' '}
+        Research tooling telemetry. No secrets or prompts are stored - the usage record holds hashes only for app calls. The circuit
+        breakers belong to this server instance only.{' '}
         <a href="/transparency" className="text-blue-info underline underline-offset-2 hover:text-blue-focus">
           Public AI System Card
         </a>

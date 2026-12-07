@@ -38,7 +38,7 @@ export function MetricHelp({ moduleId, text, label, size = 12 }: MetricHelpProps
         aria-label={`What is ${linkLabel}`}
         aria-expanded={open}
         title={body}
-        className="grid h-[24px] w-[24px] shrink-0 place-items-center rounded-full border border-line-strong text-ink-3 transition hover:border-line-hair hover:text-ink"
+        className="grid h-4 w-4 shrink-0 place-items-center rounded-full border border-line-strong text-ink-3 transition hover:border-line-hair hover:text-ink"
       >
         <HelpCircle size={size} />
       </button>

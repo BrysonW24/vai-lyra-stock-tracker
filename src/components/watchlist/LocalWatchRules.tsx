@@ -13,6 +13,8 @@ import {
 import { formatCurrency } from '@/lib/format';
 import { TickerLogo } from '@/components/TickerLogo';
 import { buildLocalWatchlistRows } from '@/lib/local-dashboard';
+import { currencyForSymbol } from '@/lib/symbols';
+import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import type { SignalRow } from '@/types/scanner';
 
 /**
@@ -54,7 +56,7 @@ export function LocalWatchRules({ showEmpty = false }: { showEmpty?: boolean }) 
               <TickerLogo symbol={item.symbol} size={18} />
               <span className="font-mono text-xs font-semibold text-ink">{item.symbol}</span>
               {item.targetBuyPrice !== undefined && (
-                <span className="font-mono text-[10px] text-accent">target {formatCurrency(item.targetBuyPrice)}</span>
+                <span className="font-mono text-[10px] text-accent">target {formatCurrency(item.targetBuyPrice, currencyForSymbol(item.symbol))}</span>
               )}
               {item.notes && <span className="truncate text-[10px] text-ink-3">{item.notes}</span>}
               <ArrowUpRight size={10} className="shrink-0 text-ink-dim" />
@@ -81,6 +83,7 @@ export function LocalWatchRules({ showEmpty = false }: { showEmpty?: boolean }) 
 
 export function SoloWatchlistMetrics({ signals }: { signals: SignalRow[] }) {
   const [items, setItems] = useState<LocalWatchItem[]>([]);
+  const quotes = useSoloQuotes(signals);
 
   useEffect(() => {
     const sync = () => setItems(loadLocalWatchlist());
@@ -89,7 +92,7 @@ export function SoloWatchlistMetrics({ signals }: { signals: SignalRow[] }) {
     return () => window.removeEventListener(WATCHLIST_CHANGED_EVENT, sync);
   }, []);
 
-  const rows = buildLocalWatchlistRows(items, signals);
+  const rows = buildLocalWatchlistRows(items, signals, quotes);
   const approaching = rows.filter(
     (row) => row.triggerState === 'approaching',
   ).length;

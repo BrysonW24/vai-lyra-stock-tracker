@@ -216,58 +216,70 @@ textarea {
   .glass-thumb { background: #3c2a10; }
 }
 
-/* ===================== LIGHT THEME surface overrides (the default) =====================
- * Tokens re-theme every utility and var() consumer. The glass primitives hardcode gradients, so
- * they carry light values: white on the canvas, a hairline and the smallest shadow step, as in the
- * Vivacity SaaS. A faint blue glow keeps the glass reading as glass.
+/* ===================== LIGHT THEME surface overrides (data-theme="light") =====================
+ * Tokens (lyra-tokens.css) re-theme every Tailwind utility and var() consumer automatically.
+ * The glass primitives below hardcode translucent gradients, so they carry explicit light values:
+ * frosted white on pearl, with a soft pastel aurora. Dark stays the default; these apply only in
+ * light. Specificity (:root[data-theme] .x) wins over the base .x rules regardless of order.
  */
 :root[data-theme='light'] body {
   background:
-    radial-gradient(720px 420px at 100% -10%, rgba(0, 94, 255, 0.07), transparent 60%),
+    radial-gradient(920px 540px at 10% -12%, rgba(4, 120, 87, 0.1), transparent 60%),
+    radial-gradient(820px 520px at 102% 2%, rgba(14, 116, 144, 0.08), transparent 55%),
+    radial-gradient(760px 640px at 50% 118%, rgba(99, 102, 241, 0.08), transparent 60%),
+    linear-gradient(rgba(18, 34, 42, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(18, 34, 42, 0.04) 1px, transparent 1px),
     var(--lyra-ground);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 28px 28px, 28px 28px, 100% 100%;
   background-attachment: fixed;
 }
 :root[data-theme='light'] .terminal-panel {
-  border-color: var(--lyra-line);
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 1px 2px rgba(16, 20, 30, 0.06);
+  border-color: rgba(18, 34, 42, 0.1);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.86), rgba(247, 250, 252, 0.72));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 10px 30px -16px rgba(18, 34, 42, 0.22);
 }
 :root[data-theme='light'] .terminal-panel-soft {
-  border-color: var(--lyra-line);
-  background: rgba(255, 255, 255, 0.72);
-  box-shadow: none;
+  border-color: rgba(18, 34, 42, 0.08);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.62), rgba(244, 247, 250, 0.5));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
 }
 :root[data-theme='light'] .glass-hero {
-  border-color: rgba(0, 94, 255, 0.24) !important;
-  box-shadow: 0 18px 50px -36px rgba(0, 94, 255, 0.45);
+  border-color: rgba(4, 120, 87, 0.28) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 0 0 1px rgba(4, 120, 87, 0.06),
+    0 24px 70px -30px rgba(14, 116, 144, 0.35);
 }
 :root[data-theme='light'] .glass-chrome {
-  background: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.72);
 }
 :root[data-theme='light'] .glass-well {
-  border-color: var(--lyra-line);
-  background: var(--lyra-well);
-  box-shadow: none;
+  border-color: rgba(18, 34, 42, 0.08);
+  background: rgba(18, 34, 42, 0.035);
+  box-shadow: inset 0 1px 2px rgba(18, 34, 42, 0.06);
 }
 :root[data-theme='light'] .glass-segment {
-  border-color: var(--lyra-line);
-  background: var(--lyra-well);
-  box-shadow: none;
+  border-color: rgba(18, 34, 42, 0.08);
+  background: rgba(18, 34, 42, 0.04);
+  box-shadow: inset 0 1px 3px rgba(18, 34, 42, 0.08);
 }
 :root[data-theme='light'] .glass-thumb {
-  background: #ffffff;
-  border-color: var(--lyra-line-strong);
-  box-shadow: 0 1px 3px rgba(16, 20, 30, 0.12);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.95), rgba(254, 243, 226, 0.9));
+  border-color: rgba(180, 83, 9, 0.4);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 6px 18px -8px rgba(180, 83, 9, 0.3);
 }
 :root[data-theme='light'] .glass-row:hover {
-  background: rgba(16, 20, 30, 0.035);
-  box-shadow: inset 2px 0 0 rgba(0, 94, 255, 0.6);
+  background: rgba(18, 34, 42, 0.035);
+  box-shadow: inset 2px 0 0 rgba(180, 83, 9, 0.5);
 }
 :root[data-theme='light'] .glass-bar {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 8px 18px -10px rgba(16, 20, 30, 0.25);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 10px 0 22px rgba(255, 255, 255, 0.4),
+    0 16px 28px rgba(4, 120, 87, 0.1);
 }
 :root[data-theme='light'] ::selection {
-  background: rgba(0, 94, 255, 0.18);
+  background: rgba(37, 99, 235, 0.18);
   color: var(--lyra-ink);
 }
 :root[data-theme='light'] ::-webkit-scrollbar-track {
@@ -286,42 +298,8 @@ textarea {
 @media (prefers-reduced-transparency: reduce) {
   :root[data-theme='light'] .terminal-panel { background: #ffffff; }
   :root[data-theme='light'] .terminal-panel-soft { background: #f7fafc; }
+  :root[data-theme='light'] .glass-thumb { background: #fef3e2; }
 }
-
-/* SVG paint attributes cannot read var(), so components write the dark hex. A stylesheet beats an
-   attribute: repaint them from the tokens in light, so a gain, a loss and a gridline still read. */
-:root[data-theme='light'] [fill='#43d18b' i] { fill: var(--lyra-positive); }
-:root[data-theme='light'] [fill='#1fa971' i] { fill: var(--lyra-positive); }
-:root[data-theme='light'] [fill='#ff6b6b' i] { fill: var(--lyra-negative); }
-:root[data-theme='light'] [fill='#f3a33a' i] { fill: var(--lyra-accent); }
-:root[data-theme='light'] [fill='#7fb0ff' i] { fill: var(--lyra-blue-info); }
-:root[data-theme='light'] [fill='#8aa2ff' i] { fill: var(--lyra-pending); }
-:root[data-theme='light'] [fill='#263241' i] { fill: var(--lyra-line-strong); }
-:root[data-theme='light'] [fill='#1b2530' i] { fill: var(--lyra-line); }
-:root[data-theme='light'] [fill='#eef3f8' i] { fill: var(--lyra-ink); }
-:root[data-theme='light'] [fill='#dbe5ee' i] { fill: var(--lyra-ink-title); }
-:root[data-theme='light'] [fill='#a8b5c2' i] { fill: var(--lyra-ink-2); }
-:root[data-theme='light'] [fill='#8190a0' i] { fill: var(--lyra-ink-3); }
-:root[data-theme='light'] [fill='#5e6b78' i] { fill: var(--lyra-ink-dim); }
-:root[data-theme='light'] [fill='#0d141c' i] { fill: var(--lyra-panel); }
-:root[data-theme='light'] [fill='#0b1016' i] { fill: var(--lyra-chrome); }
-:root[data-theme='light'] [fill='#07090c' i] { fill: var(--lyra-ground); }
-:root[data-theme='light'] [stroke='#43d18b' i] { stroke: var(--lyra-positive); }
-:root[data-theme='light'] [stroke='#1fa971' i] { stroke: var(--lyra-positive); }
-:root[data-theme='light'] [stroke='#ff6b6b' i] { stroke: var(--lyra-negative); }
-:root[data-theme='light'] [stroke='#f3a33a' i] { stroke: var(--lyra-accent); }
-:root[data-theme='light'] [stroke='#7fb0ff' i] { stroke: var(--lyra-blue-info); }
-:root[data-theme='light'] [stroke='#8aa2ff' i] { stroke: var(--lyra-pending); }
-:root[data-theme='light'] [stroke='#263241' i] { stroke: var(--lyra-line-strong); }
-:root[data-theme='light'] [stroke='#1b2530' i] { stroke: var(--lyra-line); }
-:root[data-theme='light'] [stroke='#eef3f8' i] { stroke: var(--lyra-ink); }
-:root[data-theme='light'] [stroke='#dbe5ee' i] { stroke: var(--lyra-ink-title); }
-:root[data-theme='light'] [stroke='#a8b5c2' i] { stroke: var(--lyra-ink-2); }
-:root[data-theme='light'] [stroke='#8190a0' i] { stroke: var(--lyra-ink-3); }
-:root[data-theme='light'] [stroke='#5e6b78' i] { stroke: var(--lyra-ink-dim); }
-:root[data-theme='light'] [stroke='#0d141c' i] { stroke: var(--lyra-panel); }
-:root[data-theme='light'] [stroke='#0b1016' i] { stroke: var(--lyra-chrome); }
-:root[data-theme='light'] [stroke='#07090c' i] { stroke: var(--lyra-ground); }
 
 .numeric {
   font-variant-numeric: tabular-nums;

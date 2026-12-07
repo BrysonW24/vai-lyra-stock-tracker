@@ -182,7 +182,7 @@ export function NavCustomizer({ items, buckets, value, min, max, onChange, onRes
                   else rowEls.current.delete(href);
                 }}
                 className={`flex h-11 items-center gap-2 rounded-cell border px-2 transition ${
-                  dragging ? 'border-select/60 bg-panel shadow-lg ring-1 ring-accent/30' : 'border-line bg-panel-deep'
+                  dragging ? 'border-accent/60 bg-panel shadow-lg ring-1 ring-accent/30' : 'border-line bg-panel-deep'
                 }`}
               >
                 <button

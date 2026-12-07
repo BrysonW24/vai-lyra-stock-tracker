@@ -98,7 +98,7 @@ export function StrategyLab({ signals }: StrategyLabProps) {
                     strat.riskLevel === 'low'
                       ? 'bg-positive-tint text-positive'
                       : strat.riskLevel === 'medium'
-                        ? 'bg-select-tint text-select'
+                        ? 'bg-accent-tint text-accent'
                         : 'bg-negative/10 text-negative'
                   }`}
                 >

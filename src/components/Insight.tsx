@@ -111,7 +111,7 @@ export function Insight() {
           <span className={`rounded border px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-[0.1em] ${
             fact.level === 'beginner' ? 'border-positive/30 bg-positive/10 text-positive' :
             fact.level === 'intermediate' ? 'border-blue-info/30 bg-blue-info/10 text-blue-info' :
-            fact.level === 'advanced' ? 'border-select/30 bg-accent/10 text-select' :
+            fact.level === 'advanced' ? 'border-accent/30 bg-accent/10 text-accent' :
             'border-negative/30 bg-negative/10 text-negative'
           }`}>
             {fact.level}

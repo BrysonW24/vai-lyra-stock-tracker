@@ -13,7 +13,7 @@ import { HowItWorksPanel } from './HowItWorksPanel';
 import { PaperAccountPanel } from './PaperAccountPanel';
 import { FlagsPanel } from './FlagsPanel';
 import { CliPanel } from './CliPanel';
-import type { Account, Action, BotRun, CliEntry, Flag, Intent, MarketQuote } from './paper-bot-types';
+import { runErrorText, type Account, type Action, type BotRun, type CliEntry, type Flag, type Intent, type MarketQuote } from './paper-bot-types';
 
 const STATUS_COPY: Record<string, { label: string; tone: string }> = {
   research_only: { label: 'Research only', tone: 'text-ink-2 border-line-strong bg-panel' },
@@ -370,7 +370,7 @@ export function PaperBotView({ isTour }: { isTour?: boolean }) {
       {run && (
         <div className={`terminal-panel space-y-3 rounded-panel p-3 relative ${tourStep >= 1 && tourStep <= 3 ? 'z-50' : ''}`}>
           {run.ok === false ? (
-            <p className="text-[12px] text-negative">Could not run: {run.reason}</p>
+            <p className="text-[12px] text-negative">Could not run. {runErrorText(run.reason)}</p>
           ) : (
             <>
               {statusCopy && (

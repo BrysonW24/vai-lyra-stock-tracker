@@ -65,10 +65,10 @@ export function AnimatedRSIBand({
   return (
     <div className="terminal-panel rounded px-4 py-4">
       <div className="flex items-center justify-between mb-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8190a0]">
           RSI
         </p>
-        <span className="text-xs font-mono text-blue-focus">
+        <span className="text-xs font-mono text-[#60a5fa]">
           {Math.round(displayValue)}
         </span>
       </div>
@@ -131,7 +131,7 @@ export function AnimatedRSIBand({
       </div>
 
       {/* Label */}
-      <p className="text-[10px] text-ink-2">RSI rising from below 50</p>
+      <p className="text-[10px] text-[#a8b5c2]">RSI rising from below 50</p>
     </div>
   );
 }

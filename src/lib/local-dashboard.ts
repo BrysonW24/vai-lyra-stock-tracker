@@ -7,8 +7,13 @@ import type {
   WatchlistRow,
 } from '@/types/scanner';
 import type { LocalHolding } from '@/lib/local-portfolio';
+import { withPortfolioWeights } from '@/lib/portfolio-totals';
+import { currencyForSymbol } from '@/lib/symbols';
 import { DEFAULT_TARGET_SIGNAL_SCORE } from '@/lib/watchlist-rule';
 import type { LocalWatchItem } from '@/lib/local-watchlist';
+
+/** Live prices for names outside the scan, by symbol. */
+export type LocalQuotes = Record<string, { price: number; currency: string | null }>;
 
 /**
  * Keep the shared market scan while removing every private-looking sample field.
@@ -34,6 +39,9 @@ export function buildSoloMarketDashboard(
     signalChanges: [],
     latestRun: {
       ...source.latestRun,
+      // Solo scores daily bars for these names only; say that, not the sample run's 1H of ~100.
+      timeframe: '1d',
+      tickersScanned: signals.length,
       portfolioOverlaysCreated: 0,
       watchlistOverlaysCreated: 0,
       alertsSent: 0,
@@ -77,11 +85,13 @@ const SOLO_RISK_SUGGESTION: Record<PortfolioHolding['riskState'], string> = {
  * account-backed dashboard. Prices and signal fields come from the current scan;
  * the user's quantities and cost basis remain the source of truth. Cost basis includes
  * the user's brokerage fee so Solo P/L matches the worker's fee-inclusive cost base
- * (portfolio_engine.py:45) rather than reading slightly higher.
+ * (portfolio_engine.py:45) rather than reading slightly higher. A name outside the scan takes its
+ * price from `quotes` and carries no signal.
  */
 export function buildLocalPortfolioHoldings(
   local: LocalHolding[],
   signals: SignalRow[],
+  quotes: LocalQuotes = {},
 ): PortfolioHolding[] {
   const signalBySymbol = new Map(signals.map((signal) => [signal.symbol, signal]));
   const rows = local.map((holding) => {
@@ -91,12 +101,14 @@ export function buildLocalPortfolioHoldings(
     // as a measured $0.00 (2026-08-14 audit). NaN renders '-' via the formatters and
     // is excluded from the totals below.
     const scanned = signal != null && signal.close > 0;
-    const currentPrice = scanned ? signal.close : Number.NaN;
+    const quote = quotes[holding.symbol];
+    const currentPrice = scanned ? signal.close : (quote?.price ?? Number.NaN);
+    const priced = Number.isFinite(currentPrice);
     const fee = typeof holding.brokerageFee === 'number' && holding.brokerageFee > 0 ? holding.brokerageFee : 0;
     const cost = holding.averageBuyPrice * holding.quantity + fee;
-    const marketValue = scanned ? currentPrice * holding.quantity : Number.NaN;
-    const unrealisedPnl = scanned ? marketValue - cost : Number.NaN;
-    const unrealisedPnlPercent = scanned && cost > 0 ? (unrealisedPnl / cost) * 100 : scanned ? 0 : Number.NaN;
+    const marketValue = priced ? currentPrice * holding.quantity : Number.NaN;
+    const unrealisedPnl = priced ? marketValue - cost : Number.NaN;
+    const unrealisedPnlPercent = priced && cost > 0 ? (unrealisedPnl / cost) * 100 : priced ? 0 : Number.NaN;
     return {
       holding,
       signal,
@@ -104,11 +116,11 @@ export function buildLocalPortfolioHoldings(
       marketValue,
       unrealisedPnl,
       unrealisedPnlPercent,
+      currency: currencyForSymbol(holding.symbol, quote?.currency),
     };
   });
-  const totalValue = rows.reduce((sum, row) => sum + (Number.isFinite(row.marketValue) ? row.marketValue : 0), 0);
 
-  return rows.map(
+  return withPortfolioWeights(rows.map(
     ({
       holding,
       signal,
@@ -116,6 +128,7 @@ export function buildLocalPortfolioHoldings(
       marketValue,
       unrealisedPnl,
       unrealisedPnlPercent,
+      currency,
     }) => {
       const signalStatus = (signal?.status ?? 'no_signal') as SignalStatus;
       const rsi = signal?.rsi ?? 0;
@@ -130,8 +143,8 @@ export function buildLocalPortfolioHoldings(
         marketValue,
         unrealisedPnl,
         unrealisedPnlPercent,
-        portfolioWeight:
-          Number.isFinite(marketValue) && totalValue > 0 ? (marketValue / totalValue) * 100 : Number.isFinite(marketValue) ? 0 : Number.NaN,
+        currency,
+        portfolioWeight: 0,
         signalScore: signal?.score ?? 0,
         scoreDelta: signal?.scoreDelta ?? 0,
         signalStatus,
@@ -142,7 +155,7 @@ export function buildLocalPortfolioHoldings(
         scanned: signal != null,
         macdState: signal?.macdState ?? 'Not scanned',
         riskState,
-        suggestedAction: SOLO_RISK_SUGGESTION[riskState],
+        suggestedAction: signal ? SOLO_RISK_SUGGESTION[riskState] : 'Price only',
         brokerageFee: holding.brokerageFee ?? null,
         explanation: signal?.explanation ?? {
           action: 'hold',
@@ -154,7 +167,7 @@ export function buildLocalPortfolioHoldings(
         notes: holding.notes,
       };
     },
-  );
+  ));
 }
 
 /**
@@ -165,6 +178,7 @@ export function buildLocalPortfolioHoldings(
 export function buildLocalWatchlistRows(
   local: LocalWatchItem[],
   signals: SignalRow[],
+  quotes: LocalQuotes = {},
 ): WatchlistRow[] {
   const signalBySymbol = new Map(signals.map((signal) => [signal.symbol, signal]));
 
@@ -183,13 +197,14 @@ export function buildLocalWatchlistRows(
     // to render its target as 'Current' with distance 0.0% and a full 'price into
     // zone' bar (2026-08-14 audit).
     const scanned = signal != null && signal.close > 0;
-    const currentPrice = scanned ? signal.close : Number.NaN;
-    const distanceToTarget = scanned
+    const currentPrice = scanned ? signal.close : (quotes[item.symbol]?.price ?? Number.NaN);
+    const priced = Number.isFinite(currentPrice);
+    const distanceToTarget = priced
       ? ((currentPrice - item.targetBuyPrice) / item.targetBuyPrice) * 100
       : Number.NaN;
     const invalidated =
       signal?.status === 'invalidated' || signal?.status === 'weakening';
-    const priceGateMet = scanned && currentPrice <= item.targetBuyPrice;
+    const priceGateMet = priced && currentPrice <= item.targetBuyPrice;
     const scoreGateMet = (signal?.score ?? 0) >= targetSignalScore;
     const triggerState: WatchlistRow['triggerState'] = invalidated
       ? 'invalidated'

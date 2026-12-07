@@ -30,19 +30,19 @@ export function SimpleSection({
     <section className="terminal-panel overflow-hidden rounded-panel">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-line px-4 py-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h2 className="text-base font-semibold text-ink-title">{title}</h2>
+          <h2 className="text-[15px] font-semibold text-ink-title">{title}</h2>
           {chip}
         </div>
         {href && (
           <Link
             href={href}
-            className="inline-flex shrink-0 items-center gap-1 text-[13px] font-medium text-blue-info hover:underline"
+            className="inline-flex shrink-0 items-center gap-1 text-[12px] font-medium text-ink-3 transition hover:text-accent"
           >
             {linkLabel ?? 'See all'} <ArrowRight size={13} />
           </Link>
         )}
       </div>
-      {hint && <p className="px-4 pt-3 text-[13px] leading-relaxed text-ink-3">{hint}</p>}
+      {hint && <p className="px-4 pt-3 text-[12px] leading-relaxed text-ink-3">{hint}</p>}
       <div className="px-4 py-3">{children}</div>
     </section>
   );

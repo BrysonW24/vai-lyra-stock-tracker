@@ -34,8 +34,8 @@ export function RunBoard({
   return (
     <section className="mt-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold text-ink">Run visuals</h2>
-        <span className="text-[10px] text-ink-dim">every chart reads from this run&apos;s logged results</span>
+        <h2 className="text-sm font-semibold text-white">Run visuals</h2>
+        <span className="text-[10px] text-white/35">every chart reads from this run&apos;s logged results</span>
       </div>
 
       <div className="mt-2 space-y-3">
@@ -67,8 +67,8 @@ function VizCard({ title, hint, children }: { title: string; hint?: string; chil
   return (
     <section className="terminal-panel-soft rounded-2xl p-3">
       <div className="mb-2 flex items-baseline justify-between gap-2">
-        <h3 className="text-[12px] font-semibold text-ink-title">{title}</h3>
-        {hint ? <span className="text-[10px] text-ink-dim">{hint}</span> : null}
+        <h3 className="text-[12px] font-semibold text-white/80">{title}</h3>
+        {hint ? <span className="text-[10px] text-white/35">{hint}</span> : null}
       </div>
       {children}
     </section>

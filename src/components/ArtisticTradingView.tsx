@@ -57,25 +57,25 @@ export function ArtisticTradingView() {
   return (
     <div className="relative" style={{ perspective: '1400px' }}>
       {/* soft brand glow behind the panel */}
-      <div className="pointer-events-none absolute -inset-2 rounded-[28px] bg-gradient-to-tr from-blue/15 via-transparent to-blue-focus/20 blur-2xl" />
+      <div className="pointer-events-none absolute -inset-2 rounded-[28px] bg-gradient-to-tr from-[#1E63FF]/15 via-transparent to-[#5BC8FF]/20 blur-2xl" />
 
       {/* glass chart panel */}
-      <div className="relative overflow-hidden rounded-3xl border border-line-strong bg-panel/70 p-4 shadow-[0_40px_90px_-40px_rgba(14,30,58,0.5)] backdrop-blur-xl">
+      <div className="relative overflow-hidden rounded-3xl border border-white/80 bg-white/70 p-4 shadow-[0_40px_90px_-40px_rgba(14,30,58,0.5)] backdrop-blur-xl">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent" />
 
         {/* header */}
         <div className="mb-3 flex items-center gap-2.5">
-          <span className="grid h-9 w-9 place-items-center overflow-hidden rounded-xl border border-black/5 bg-panel shadow-sm">
+          <span className="grid h-9 w-9 place-items-center overflow-hidden rounded-xl border border-black/5 bg-white shadow-sm">
             {/* eslint-disable-next-line @next/next/no-img-element -- favicon CDN, not a bundled asset */}
             <img src={tickerLogoUrl('NVDA', 24) ?? ''} alt="NVIDIA" width={24} height={24} />
           </span>
           <div className="leading-tight">
-            <p className="font-mono text-[13px] font-semibold text-ink">NVDA <span className="ml-1 text-positive">▲ 2.1%</span></p>
-            <p className="font-mono text-[9px] uppercase tracking-wider text-ink-3">1H · momentum recovery</p>
+            <p className="font-mono text-[13px] font-semibold text-[#0E1E3A]">NVDA <span className="ml-1 text-[#1FA971]">▲ 2.1%</span></p>
+            <p className="font-mono text-[9px] uppercase tracking-wider text-[#5A6B82]">1H · momentum recovery</p>
           </div>
           {/* Honesty chip: the candles, percent, score and RSI on this panel are an authored
               illustration of the product, not a live NVDA reading (2026-08-11 audit). */}
-          <span className="ml-auto rounded-full border border-accent-border/40 bg-accent-tint/80 px-2 py-0.5 font-mono text-[8px] uppercase tracking-[0.12em] text-[#8A6420]">
+          <span className="ml-auto rounded-full border border-[#B7893B]/40 bg-[#F5E9D2]/80 px-2 py-0.5 font-mono text-[8px] uppercase tracking-[0.12em] text-[#8A6420]">
             Illustrative
           </span>
         </div>
@@ -133,29 +133,29 @@ export function ArtisticTradingView() {
         </svg>
 
         {/* RSI sub-strip */}
-        <div className="mt-2 flex items-center gap-3 border-t border-ink/8 pt-2">
-          <span className="font-mono text-[9px] uppercase tracking-wider text-ink-3">RSI</span>
-          <div className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-ink/8">
-            <div className="absolute inset-y-0 left-0 w-[48%] rounded-full bg-gradient-to-r from-blue to-blue-focus" />
+        <div className="mt-2 flex items-center gap-3 border-t border-[#0E1E3A]/8 pt-2">
+          <span className="font-mono text-[9px] uppercase tracking-wider text-[#5A6B82]">RSI</span>
+          <div className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-[#0E1E3A]/8">
+            <div className="absolute inset-y-0 left-0 w-[48%] rounded-full bg-gradient-to-r from-[#1E63FF] to-[#5BC8FF]" />
           </div>
-          <span className="font-mono text-[10px] font-semibold text-blue-info">32 → 48</span>
+          <span className="font-mono text-[10px] font-semibold text-[#1E63FF]">32 → 48</span>
         </div>
       </div>
 
       {/* floating glass stat chips - depth, echoing the hero */}
       <div
-        className="absolute -right-3 -top-3 rounded-xl border border-line-strong bg-panel/85 px-3 py-1.5 shadow-[0_18px_40px_-18px_rgba(14,30,58,0.55)] backdrop-blur-md"
+        className="absolute -right-3 -top-3 rounded-xl border border-white/80 bg-white/85 px-3 py-1.5 shadow-[0_18px_40px_-18px_rgba(14,30,58,0.55)] backdrop-blur-md"
         style={{ transform: 'translateZ(60px)' }}
       >
-        <p className="font-mono text-[9px] uppercase tracking-wider text-ink-3">Score</p>
-        <p className="font-mono text-sm font-semibold text-blue-info">84 · strong</p>
+        <p className="font-mono text-[9px] uppercase tracking-wider text-[#5A6B82]">Score</p>
+        <p className="font-mono text-sm font-semibold text-[#1E63FF]">84 · strong</p>
       </div>
       <div
-        className="absolute -bottom-3 left-6 inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-panel/85 px-3 py-1.5 shadow-[0_18px_40px_-18px_rgba(14,30,58,0.5)] backdrop-blur-md"
+        className="absolute -bottom-3 left-6 inline-flex items-center gap-1.5 rounded-xl border border-white/80 bg-white/85 px-3 py-1.5 shadow-[0_18px_40px_-18px_rgba(14,30,58,0.5)] backdrop-blur-md"
         style={{ transform: 'translateZ(40px)' }}
       >
-        <span className="h-2 w-2 rounded-full bg-blue" />
-        <span className="text-[11px] font-semibold text-ink">Setup detected</span>
+        <span className="h-2 w-2 rounded-full bg-[#1E63FF]" />
+        <span className="text-[11px] font-semibold text-[#0E1E3A]">Setup detected</span>
       </div>
     </div>
   );

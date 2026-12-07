@@ -87,7 +87,7 @@ function RawPill({ rm }: { rm: RawMaterial }) {
   return (
     <span
       className={`inline-flex items-center gap-0.5 rounded px-1 py-px font-mono text-[8px] ${
-        rm.aiLinked ? 'bg-select-tint text-select' : 'bg-panel text-ink-3'
+        rm.aiLinked ? 'bg-accent-tint text-accent' : 'bg-panel text-ink-3'
       }`}
       title={rm.from ? `${rm.name} - ${rm.from}` : rm.name}
     >

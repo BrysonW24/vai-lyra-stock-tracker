@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { complete, type AiProvider } from '@/lib/ai/gateway';
-import { LYRA_IDENTITY, LYRA_GUARDRAILS, composeSystem } from '@/lib/ai/system-prompt';
+import type { AiProvider } from '@/lib/ai/gateway';
+import { askModel } from '@/lib/ai/model';
+import { SCOUT_BRIEF, type ScoutEvidence } from '@/lib/ai/prompts/scout-brief';
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
-import { guardProse } from '@/lib/ai/guardrails/prose';
-import { chargeHostedBudgetShared } from '@/lib/ai/budget-tracker';
 import { resolveAiCredentials } from '@/lib/ai/credentials';
 import { guardAiRoute } from '@/lib/api/ai-guard';
 import { PUBLIC_CORS_HEADERS, corsPreflight } from '@/lib/api/cors';
@@ -27,23 +26,10 @@ interface ScoutBriefRequest {
   ai: { mode: 'free' | 'byo' | 'off' | 'hosted'; provider: AiProvider; apiKey: string; model?: string };
 }
 
-interface EvidenceRow {
-  title?: string;
-  sourceName?: string;
-  sourceId?: string;
-  publishedAt?: string | null;
-}
-
-const SYSTEM = composeSystem([
-  LYRA_IDENTITY,
-  'You will be given the headlines of several independent news items that all mention the same emerging entity or theme. In 2-4 plain sentences, say what these reports collectively suggest is happening. Only use facts present in the headlines - never add numbers, company names, or events they do not contain. This is research context, never investment advice.',
-  LYRA_GUARDRAILS,
-]);
-
 const CACHE_TTL_SECONDS = 24 * 60 * 60;
 
 /** Stable content hash so a card whose evidence refreshed gets a fresh brief. */
-function evidenceKey(rows: EvidenceRow[]): string {
+function evidenceKey(rows: ScoutEvidence[]): string {
   let h = 5381;
   const text = rows.map((r) => r.title ?? '').join('|');
   for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
@@ -88,7 +74,7 @@ async function handlePost(request: NextRequest) {
     if (error || !idea || idea.origin !== 'scout' || idea.user_id !== null) {
       return NextResponse.json({ ok: false, reason: 'not_scout' });
     }
-    const evidence = (Array.isArray(idea.evidence) ? idea.evidence : []) as EvidenceRow[];
+    const evidence = (Array.isArray(idea.evidence) ? idea.evidence : []) as ScoutEvidence[];
     if (evidence.length === 0) return NextResponse.json({ ok: false, reason: 'no_evidence' });
 
     // Evidence titles are external news text - screen them before they reach the model.
@@ -103,38 +89,18 @@ async function handlePost(request: NextRequest) {
 
     const creds = resolveAiCredentials(ai, { authenticated: guard.authenticated, aiIncluded: guard.aiIncluded });
     if (!creds.apiKey) return NextResponse.json({ ok: false, reason: 'no_key' });
-    if (creds.source !== 'user') {
-      // Shared counter, like every other AI route - the in-process one resets on every cold start.
-      const budget = await chargeHostedBudgetShared(creds.source, 200);
-      if (budget.decision === 'block') return NextResponse.json({ ok: false, reason: 'budget' });
+
+    const reply = await askModel(SCOUT_BRIEF, { title: String(idea.title), evidence }, { creds, identity: guard.identity });
+    if (!reply.ok) {
+      const reason = reply.failed === 'check' ? 'guardrail' : reply.reason === 'empty_response' ? 'empty' : reply.reason;
+      return NextResponse.json({ ok: false, reason });
     }
-
-    const lines = evidence
-      .map((e) => `- ${e.title ?? ''}${e.sourceName ? ` (${e.sourceName}${e.publishedAt ? `, ${String(e.publishedAt).slice(0, 10)}` : ''})` : ''}`)
-      .join('\n');
-    const prompt = `Card: ${idea.title}\nIndependent reports:\n${lines}\n\nWrite the 2-4 sentence read.`;
-
-    const { text } = await complete({
-      provider: creds.provider,
-      apiKey: creds.apiKey,
-      model: creds.model,
-      system: SYSTEM,
-      prompt,
-      maxTokens: 200,
-      retryOn429: creds.source === 'user',
-    });
-    if (!text) return NextResponse.json({ ok: false, reason: 'empty' });
-
-    // Output guard: the allow-set is the prompt itself - invented figures or advice lose
-    // the sentence or the whole brief, and the client falls back to the template.
-    const guarded = guardProse(text, [prompt]);
-    if (!guarded.ok) return NextResponse.json({ ok: false, reason: 'guardrail' });
 
     // Only a generation from Lyra's own pinned model is shared with every visitor. A caller's
     // bring-your-own-key model can be anything - including one tuned to say something - so its
     // output is theirs alone and never becomes "Lyra's read" for everyone else.
-    if (creds.source !== 'user') await cacheSet(cacheKey, guarded.text, CACHE_TTL_SECONDS);
-    return NextResponse.json({ ok: true, text: guarded.text });
+    if (reply.via !== 'user') await cacheSet(cacheKey, reply.value, CACHE_TTL_SECONDS);
+    return NextResponse.json({ ok: true, text: reply.value });
   } catch {
     // Provider errors never surface - the deterministic template always renders.
     return NextResponse.json({ ok: false, reason: 'error' });

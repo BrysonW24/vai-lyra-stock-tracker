@@ -30,7 +30,7 @@ export function Toggle({ checked, onChange, label, disabled }: ToggleProps) {
       }`}
     >
       <span
-        className={`inline-block h-[22px] w-[22px] transform rounded-full bg-panel shadow-[0_2px_4px_rgba(0,0,0,0.35)] transition-transform duration-200 ${
+        className={`inline-block h-[22px] w-[22px] transform rounded-full bg-white shadow-[0_2px_4px_rgba(0,0,0,0.35)] transition-transform duration-200 ${
           checked ? 'translate-x-[20px]' : 'translate-x-[2px]'
         }`}
       />

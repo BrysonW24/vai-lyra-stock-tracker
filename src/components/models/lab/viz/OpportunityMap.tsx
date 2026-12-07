@@ -82,10 +82,10 @@ export function OpportunityMap({
         {/* Axes */}
         <line x1={padL} y1={padT} x2={padL} y2={padT + plotH} stroke="rgba(255,255,255,0.15)" />
         <line x1={padL} y1={padT + plotH} x2={padL + plotW} y2={padT + plotH} stroke="rgba(255,255,255,0.15)" />
-        <text x={padL + plotW / 2} y={H - 4} textAnchor="middle" fontSize={9} className="fill-ink-3">
+        <text x={padL + plotW / 2} y={H - 4} textAnchor="middle" fontSize={9} className="fill-white/45">
           Winner resemblance -&gt;
         </text>
-        <text x={-(padT + plotH / 2)} y={9} transform="rotate(-90)" textAnchor="middle" fontSize={9} className="fill-ink-3">
+        <text x={-(padT + plotH / 2)} y={9} transform="rotate(-90)" textAnchor="middle" fontSize={9} className="fill-white/45">
           Risk headroom -&gt;
         </text>
 
@@ -111,7 +111,7 @@ export function OpportunityMap({
                 strokeDasharray={anyCap && !b.capKnown ? '3 2' : undefined}
               />
               {labelled.has(b.r.symbol) || active ? (
-                <text x={xPix(b.x)} y={yPix(b.y) - b.radius - 2} textAnchor="middle" fontSize={8} className="fill-ink-title" fontWeight={600}>
+                <text x={xPix(b.x)} y={yPix(b.y) - b.radius - 2} textAnchor="middle" fontSize={8} className="fill-white/80" fontWeight={600}>
                   {b.r.symbol}
                 </text>
               ) : null}
@@ -121,7 +121,7 @@ export function OpportunityMap({
       </svg>
 
       {/* Legend */}
-      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-ink-3">
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-white/45">
         <span className="inline-flex items-center gap-1">
           <span className="h-2 w-2 rounded-full" style={{ backgroundColor: riskColor('pass') }} /> pass
         </span>
@@ -131,11 +131,11 @@ export function OpportunityMap({
         <span className="inline-flex items-center gap-1">
           <span className="h-2 w-2 rounded-full" style={{ backgroundColor: riskColor('block') }} /> block
         </span>
-        <span className="text-ink-dim">
+        <span className="text-white/35">
           · bubble = {anyCap ? 'market cap' : 'data completeness'}
           {anyCap ? ` (${fmtCap(Math.min(...ew.map((r) => r.marketCap ?? Infinity)))} - ${fmtCap(Math.max(...ew.map((r) => r.marketCap ?? 0)))})` : ''}
         </span>
-        {anyCap && ew.some((r) => r.marketCap == null) ? <span className="text-ink-dim">· hollow = cap not sourced</span> : null}
+        {anyCap && ew.some((r) => r.marketCap == null) ? <span className="text-white/35">· hollow = cap not sourced</span> : null}
       </div>
     </div>
   );

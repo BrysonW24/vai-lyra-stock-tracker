@@ -154,7 +154,7 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
                   onClick={() => setMetricKey(m.key)}
                   className={`whitespace-nowrap rounded-cell border px-2.5 py-1.5 text-[11px] font-semibold transition ${
                     metricKey === m.key
-                      ? 'border-line-strong bg-panel-deep text-select'
+                      ? 'border-line-strong bg-panel-deep text-accent'
                       : 'border-line bg-ground text-ink-3 hover:text-ink-title'
                   }`}
                 >

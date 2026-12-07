@@ -11,7 +11,7 @@
  * Playwright is not a dependency of this app, so point at an install:
  *   PLAYWRIGHT_FROM=<dir holding node_modules/playwright-core> \
  *   node lyra-ux/walk-readability.mjs --origin http://localhost:3042 --out <dir> \
- *     [--cookies lyra_explore=1] [--routes /radar,/filings] [--widths 375,1440] [--no-shots] [--theme light|dark]
+ *     [--cookies lyra_explore=1] [--routes /radar,/filings] [--widths 375,1440] [--no-shots]
  * AXE_PATH defaults to the app's own node_modules/axe-core.
  */
 import { createRequire } from 'node:module';
@@ -29,7 +29,6 @@ const ORIGIN = String(arg('origin', 'http://localhost:3042')).replace(/\/$/, '')
 const OUT = arg('out');
 const WIDTHS = arg('widths', '375,1440').split(',').map(Number);
 const SHOTS = !argv.includes('--no-shots');
-const THEME = arg('theme', 'light');
 if (!OUT) {
   console.error('required: --out <dir>');
   process.exit(2);
@@ -178,7 +177,6 @@ for (const width of WIDTHS) {
     serviceWorkers: 'block',
   });
   if (cookies.length) await context.addCookies(cookies);
-  await context.addInitScript((theme) => localStorage.setItem('lyra-theme', theme), THEME);
   await context.route('**/*', (route) => (route.request().method() === 'GET' ? route.continue() : route.abort()));
 
   for (const pattern of routes) {
@@ -213,8 +211,6 @@ for (const width of WIDTHS) {
       const response = await page.goto(`${ORIGIN}${route}`, { waitUntil: 'load', timeout: 300_000 });
       await page.waitForLoadState('networkidle', { timeout: 6_000 }).catch(() => {});
       await page.waitForTimeout(700);
-      // The Next dev-mode badge is not part of the product.
-      await page.addStyleTag({ content: 'nextjs-portal { display: none }' });
       const m = await page.evaluate(measure, { textFloor: mobile ? 12 : 11, mobile });
       let contrast = [];
       let contrastCount = 0;

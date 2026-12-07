@@ -12,6 +12,7 @@ import {
   type IpoCategory,
   type IpoStatus,
 } from '@/lib/ipos';
+import type { IpoSource } from '@/lib/ipos-live';
 import { formatCurrency, formatSignedPercent, formatPercent, toneClass } from '@/lib/format';
 
 interface IpoFace {
@@ -47,7 +48,7 @@ function fin(v: number): number {
 interface IpoExplorerProps {
   /** Server-fetched set: live Supabase rows when configured, bundled sample otherwise. */
   ipos: IpoCompany[];
-  source: 'live' | 'sample';
+  source: IpoSource;
   updatedAt: string | null;
 }
 
@@ -148,7 +149,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
       faces: [
         { label: 'Total raised', value: billions(totalRaisedM), detail: 'All tracked deals', tone: 'text-accent' },
         largestRaise
-          ? { label: 'Largest raise', value: largestRaise.symbol, detail: billions(largestRaise.proceedsUsdM), tone: 'text-select' }
+          ? { label: 'Largest raise', value: largestRaise.symbol, detail: billions(largestRaise.proceedsUsdM), tone: 'text-accent' }
           : { label: 'Largest raise', value: '-', detail: '-', tone: 'text-ink-3' },
         { label: 'Average raise', value: billions(all.length ? totalRaisedM / all.length : 0), detail: 'Per deal', tone: 'text-ink-title' },
       ],
@@ -181,10 +182,16 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
             <h1 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">IPO radar - sorted by date</h1>
             <p className="mt-1 font-mono text-xs text-ink-3">
               Soonest first. Tap a row for the dense detail drawer. Research only - not advice.{' '}
-              <span className="text-ink-dim">
+              <span className={source === 'stale' || source === 'unavailable' ? 'text-accent' : 'text-ink-dim'}>
                 {source === 'live'
                   ? `Live calendar${updatedAt ? ` · synced ${updatedAt.slice(0, 10)}` : ''}`
-                  : 'Sample set - live nightly sync lights up with Supabase + Finnhub'}
+                  : source === 'stale'
+                    ? updatedAt
+                      ? `Not synced since ${updatedAt.slice(0, 10)} - listings and dates may be out of date`
+                      : 'No live listings have synced yet'
+                    : source === 'unavailable'
+                      ? 'IPO calendar unavailable right now - nothing here is a sample'
+                      : 'Sample set - live nightly sync lights up with Supabase + Finnhub'}
               </span>
             </p>
           </div>

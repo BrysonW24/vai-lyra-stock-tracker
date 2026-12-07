@@ -27,15 +27,15 @@ export function SignalBadgePulse({
 
   return (
     <div
-      className={`inline-flex items-center gap-2 px-3 py-2 rounded border border-positive bg-panel-deep transition-all duration-300 ${
+      className={`inline-flex items-center gap-2 px-3 py-2 rounded border border-[#43d18b] bg-[#0d1117] transition-all duration-300 ${
         isVisible ? 'opacity-100' : 'opacity-0'
       }`}
       style={{
         animation: isVisible ? 'badgePulse 2s ease-in-out infinite' : 'none',
       }}
     >
-      <span className="inline-block w-2 h-2 rounded-full bg-positive" />
-      <span className="text-xs font-semibold text-positive">Buy Review</span>
+      <span className="inline-block w-2 h-2 rounded-full bg-[#43d18b]" />
+      <span className="text-xs font-semibold text-[#43d18b]">Buy Review</span>
       <style jsx>{`
         @keyframes badgePulse {
           0% {

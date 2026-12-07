@@ -33,8 +33,8 @@ export function PreviousRuns({ onReplay }: { onReplay: (config: LabConfig) => vo
   if (runs.length === 0) {
     return (
       <div className="terminal-panel rounded-2xl p-6 text-center">
-        <p className="text-[14px] text-ink-2">No runs yet.</p>
-        <p className="mt-1 text-[12px] text-ink-3">Runs you execute in the Run tab are saved here, on this device.</p>
+        <p className="text-[14px] text-white/70">No runs yet.</p>
+        <p className="mt-1 text-[12px] text-white/45">Runs you execute in the Run tab are saved here, on this device.</p>
       </div>
     );
   }
@@ -42,14 +42,14 @@ export function PreviousRuns({ onReplay }: { onReplay: (config: LabConfig) => vo
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <p className="text-[12px] text-ink-3">{runs.length} run{runs.length === 1 ? '' : 's'} on this device</p>
+        <p className="text-[12px] text-white/45">{runs.length} run{runs.length === 1 ? '' : 's'} on this device</p>
         <button
           type="button"
           onClick={() => {
             clearRuns();
             setRuns([]);
           }}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1 text-[11px] text-ink-3 transition hover:border-rose-400/30 hover:text-negative-soft"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1 text-[11px] text-white/50 transition hover:border-rose-400/30 hover:text-rose-300"
         >
           <Trash2 size={12} /> Clear
         </button>
@@ -60,19 +60,19 @@ export function PreviousRuns({ onReplay }: { onReplay: (config: LabConfig) => vo
           <li key={r.id} className="terminal-panel-soft flex flex-wrap items-center gap-3 rounded-xl p-3">
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline gap-2">
-                <span className="text-[13px] font-semibold text-ink">{r.modelName}</span>
-                <span className="text-[11px] text-ink-3">{r.outcomeLabel}</span>
+                <span className="text-[13px] font-semibold text-white">{r.modelName}</span>
+                <span className="text-[11px] text-white/45">{r.outcomeLabel}</span>
               </div>
-              <div className="mt-0.5 truncate text-[11px] text-ink-dim">
+              <div className="mt-0.5 truncate text-[11px] text-white/40">
                 {r.universeLabel} · {r.reviewed.toLocaleString('en-US')} reviewed · {r.surfaced.toLocaleString('en-US')} surfaced ·{' '}
                 <span className="font-mono">{r.version}</span>
               </div>
             </div>
-            <span className="shrink-0 text-[11px] text-ink-dim">{timeAgo(r.at)}</span>
+            <span className="shrink-0 text-[11px] text-white/35">{timeAgo(r.at)}</span>
             <button
               type="button"
               onClick={() => onReplay(r.config)}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-line bg-ink/5 px-2.5 py-1 text-[11px] font-medium text-ink-title transition hover:bg-ink/10"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-white/80 transition hover:bg-white/10"
             >
               <RotateCcw size={12} /> Open
             </button>

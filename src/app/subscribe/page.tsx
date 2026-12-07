@@ -37,10 +37,10 @@ export default async function SubscribePage({ searchParams }: SubscribePageProps
             : null;
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-paper text-ink">
+    <main className="relative min-h-screen overflow-hidden bg-[#F7F6F2] text-[#0E1E3A]">
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -left-32 -top-32 h-96 w-96 rounded-full bg-blue/10 blur-3xl" />
-        <div className="absolute right-[-10rem] top-40 h-[28rem] w-[28rem] rounded-full bg-blue-focus/15 blur-3xl" />
+        <div className="absolute -left-32 -top-32 h-96 w-96 rounded-full bg-[#1E63FF]/10 blur-3xl" />
+        <div className="absolute right-[-10rem] top-40 h-[28rem] w-[28rem] rounded-full bg-[#5BC8FF]/15 blur-3xl" />
         <div className="absolute inset-0 bg-[radial-gradient(#0E1E3A_1px,transparent_1px)] opacity-[0.04] [background-size:22px_22px]" />
       </div>
 
@@ -51,57 +51,57 @@ export default async function SubscribePage({ searchParams }: SubscribePageProps
         <header className="flex items-center justify-between">
           <Link href="/welcome" className="flex items-center gap-2.5">
             <BrandLogo size={34} />
-            <span className="text-[17px] font-semibold tracking-tight text-ink">{BRAND_NAME}</span>
+            <span className="text-[17px] font-semibold tracking-tight text-[#0E1E3A]">{BRAND_NAME}</span>
           </Link>
-          <span className="text-xs text-ink-3">AI briefing · evenings</span>
+          <span className="text-xs text-[#5A6B82]">AI briefing · evenings</span>
         </header>
 
         <section className="py-10">
           <h1 className="text-4xl font-semibold leading-[1.08] tracking-tight md:text-5xl">
             What moved in AI,
             <br />
-            <span className="bg-gradient-to-r from-blue to-blue-focus bg-clip-text text-transparent">in your pocket by 8pm.</span>
+            <span className="bg-gradient-to-r from-[#1E63FF] to-[#5BC8FF] bg-clip-text text-transparent">in your pocket by 8pm.</span>
           </h1>
-          <p className="mt-4 max-w-lg text-base leading-relaxed text-ink-3">
+          <p className="mt-4 max-w-lg text-base leading-relaxed text-[#5A6B82]">
             Model releases, AI deals and listings, chips and data centres, the private companies worth knowing - researched from the web each evening and{' '}
-            <span className="font-medium text-blue-info">checked against the original sources</span> before it reaches you. Your holdings first. No account, no app to learn.
+            <span className="font-medium text-[#1E63FF]">checked against the original sources</span> before it reaches you. Your holdings first. No account, no app to learn.
           </p>
 
           {banner && (
             <p
               className={`mt-6 flex items-start gap-2 rounded-xl border px-4 py-3 text-sm ${
-                banner.ok ? 'border-positive/40 bg-positive/10 text-ink' : 'border-select/50 bg-accent/10 text-select'
+                banner.ok ? 'border-[#43d18b]/40 bg-[#43d18b]/10 text-[#0E1E3A]' : 'border-[#f3a33a]/50 bg-[#f3a33a]/10 text-[#8a5a10]'
               }`}
               role="status"
             >
-              {banner.ok ? <Check size={16} className="mt-0.5 shrink-0 text-positive" /> : <X size={16} className="mt-0.5 shrink-0" />}
+              {banner.ok ? <Check size={16} className="mt-0.5 shrink-0 text-[#1a9b62]" /> : <X size={16} className="mt-0.5 shrink-0" />}
               {banner.text}
             </p>
           )}
 
-          <div className="relative mt-8 overflow-hidden rounded-2xl border border-line-strong bg-panel/60 p-5 shadow-[0_24px_70px_-30px_rgba(14,30,58,0.35)] backdrop-blur-xl md:p-7">
+          <div className="relative mt-8 overflow-hidden rounded-2xl border border-white/70 bg-white/60 p-5 shadow-[0_24px_70px_-30px_rgba(14,30,58,0.35)] backdrop-blur-xl md:p-7">
             <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent" />
             <SubscribeForm telegram={availability.telegram} email={availability.email} />
           </div>
 
-          <div className="mt-8 grid gap-3 text-sm text-ink-3 md:grid-cols-3">
+          <div className="mt-8 grid gap-3 text-sm text-[#5A6B82] md:grid-cols-3">
             {[
               ['Source-checked', 'Every figure must appear on the page it was taken from, or the item is dropped before anyone sees it.'],
               ['Yours first', 'Items that touch what you hold lead; then the topics you chose; then the rest.'],
               ['Easy to leave', 'Reply STOP in Telegram, or tap the unsubscribe link in any email. Nothing to delete.'],
             ].map(([title, body]) => (
-              <div key={title} className="rounded-xl border border-ink/10 bg-panel/50 p-4">
-                <p className="font-semibold text-ink">{title}</p>
+              <div key={title} className="rounded-xl border border-[#0E1E3A]/10 bg-white/50 p-4">
+                <p className="font-semibold text-[#0E1E3A]">{title}</p>
                 <p className="mt-1 text-xs leading-relaxed">{body}</p>
               </div>
             ))}
           </div>
 
           {/* Inline, not flex: a flex row would space the link and the full stop as separate items ("See the app ."). */}
-          <p className="mt-6 text-[11px] text-ink-3">
+          <p className="mt-6 text-[11px] text-[#5A6B82]">
             <ShieldCheck size={12} className="mr-1.5 inline-block align-[-2px]" />
             Research only - not financial advice. {BRAND_NAME} never trades for you. Want the full console?{' '}
-            <Link href="/welcome" className="text-blue-info hover:underline">
+            <Link href="/welcome" className="text-[#1E63FF] hover:underline">
               See the app
             </Link>
             .

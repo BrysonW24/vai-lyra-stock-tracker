@@ -7,6 +7,7 @@
  * Fallback contract: unconfigured, empty tables, or any error degrades to the sample
  * set - never a throw to the page.
  */
+import { isDemoIpoRow } from '@/lib/ipos-demo-rows';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getDemoCalendarEvents, type CalendarEvent, type EventImportance, type EventType } from '@/lib/calendar';
 
@@ -15,6 +16,8 @@ export interface CalendarDataset {
   /** 'live' = rows from the nightly sync; 'sample' = bundled re-anchored seeds. */
   source: 'live' | 'sample';
   updatedAt: string | null;
+  /** The live read failed - different from a calendar with nothing on it. */
+  unavailable?: boolean;
 }
 
 interface EventRow {
@@ -63,6 +66,7 @@ interface IpoEventRow {
   symbol?: string;
   company_name?: string;
   ipo_date?: string;
+  category?: string | null;
   valuation_usd_m?: number | string | null;
   updated_at?: string | null;
 }
@@ -96,6 +100,9 @@ export async function getCalendarEventsLive(now: Date = new Date()): Promise<Cal
   const supabase = await createSupabaseServerClient();
   if (!supabase) return sample;
 
+  // With Supabase configured the sample never stands in: empty is empty, a failure says so.
+  const unavailable: CalendarDataset = { events: [], source: 'live', updatedAt: null, unavailable: true };
+
   try {
     const from = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const to = new Date(now.getTime() + 35 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -104,18 +111,16 @@ export async function getCalendarEventsLive(now: Date = new Date()): Promise<Cal
       // No writer fills this table yet (the worker upserts only company_events) - kept
       // because the schema ships it and a future macro provider lands here for free.
       supabase.from('market_calendar_events').select('*').gte('event_date', from).lte('event_date', to).order('event_date').limit(500),
-      supabase.from('ipos').select('symbol, company_name, ipo_date, valuation_usd_m, updated_at').gte('ipo_date', from).lte('ipo_date', to).limit(200),
+      supabase.from('ipos').select('symbol, company_name, ipo_date, valuation_usd_m, updated_at, category').gte('ipo_date', from).lte('ipo_date', to).limit(200),
     ]);
-    if (company.error || market.error) return sample;
+    if (company.error || market.error) return unavailable;
 
     const rows = [...((company.data ?? []) as EventRow[]), ...((market.data ?? []) as EventRow[])];
     const mapped = rows.map(mapEventRow).filter((e): e is CalendarEvent => e !== null);
     // IPO read failure only loses the IPO class, never the whole live board.
     const ipoEvents = ipos.error
       ? []
-      : ((ipos.data ?? []) as IpoEventRow[]).map(mapIpoEventRow).filter((e): e is CalendarEvent => e !== null);
-    if (mapped.length === 0 && ipoEvents.length === 0) return sample;
-
+      : ((ipos.data ?? []) as IpoEventRow[]).filter((row) => !isDemoIpoRow(row)).map(mapIpoEventRow).filter((e): e is CalendarEvent => e !== null);
     const deduped = [...new Map([...mapped, ...ipoEvents].map((e) => [e.id, e])).values()];
     const updatedAt =
       [...rows, ...(ipos.error ? [] : ((ipos.data ?? []) as IpoEventRow[]))]
@@ -130,6 +135,6 @@ export async function getCalendarEventsLive(now: Date = new Date()): Promise<Cal
       updatedAt,
     };
   } catch {
-    return sample;
+    return unavailable;
   }
 }

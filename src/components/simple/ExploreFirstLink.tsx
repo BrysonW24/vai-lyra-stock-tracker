@@ -25,7 +25,7 @@ export function ExploreFirstLink({ className }: { className?: string }) {
       }}
       className={
         className ??
-        'inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-line-strong bg-panel px-5 text-[15px] font-medium text-ink transition hover:border-blue'
+        'inline-flex items-center gap-2 rounded-md border border-[#0E1E3A]/10 bg-white/70 px-5 py-3 text-sm font-medium text-[#0E1E3A] backdrop-blur transition hover:border-[#1E63FF]/30'
       }
     >
       Look around first <ArrowRight size={15} />

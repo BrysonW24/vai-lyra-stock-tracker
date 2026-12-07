@@ -254,7 +254,7 @@ export function SignalTable({
               className={[
                 'shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] transition',
                 filter === item.value
-                  ? 'border-select bg-select-tint/80 text-select'
+                  ? 'border-accent bg-accent-tint/80 text-accent'
                   : 'border-line-strong bg-panel text-ink-3 hover:text-ink-title',
               ].join(' ')}
               onClick={() => setFilter(item.value)}

@@ -23,14 +23,47 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.152.0',
+    version: '0.149.3',
     date: '2026-12-07',
-    title: 'A new light look, with dark still there when you want it',
+    title: 'Money totals that add up, live prices for every name you hold without an account, and no demo listings',
     highlights: [
-      'Lyra now opens light, in the Vivacity colours. Dark is one tap away in Settings, and follows your device if you have not chosen.',
-      'The welcome, home and ticker screens are redesigned for a phone first: the way in, your day and the price and score come before the detail.',
-      'On a ticker, the name, price and score now sit above the chart, and the chart follows your theme.',
-      'Gains, losses, warnings and sample labels keep their meaning and stay readable in both themes.',
+      'Fixed: a holding with no price had its cost counted but not its value, so a portfolio that was up could read as a large loss. It is now left out of both, and named beside the total.',
+      'Australian and US dollars are never added together. A single total covers one currency and says what is not in it.',
+      'Without an account, any US or ASX name you hold or watch now shows a live price marked "price only", and your watch rules appear in the Watchlist triggers table.',
+      'Setup no longer claims an hourly scan of about 100 names when you have no account.',
+      'The IPO list drops sample companies that had been showing as real listings, and says when the calendar has not synced.',
+      'A government contract is tagged to a company only when the recipient is that company.',
+      'Searching a company name opens that company, and the paper bot explains in words why it could not run.',
+      'Pages with nothing synced (IPOs, Calendar, Fundamentals) say so, instead of showing example companies.',
+      'Companies that have stopped trading under their old symbol are gone from the lists, and Pure Storage shows as P (Everpure).',
+    ],
+  },
+  {
+    version: '0.149.2',
+    date: '2026-12-07',
+    title: 'Ask Lyra what it alerted you to, and see real AI usage',
+    highlights: [
+      'Signed in, you can ask chat "what did you alert me to?" or "show my trades" and it answers from your own alert history and trade log.',
+      'The AI Ops page now shows the last 30 days of real AI runs from every server, instead of an empty count.',
+    ],
+  },
+  {
+    version: '0.149.1',
+    date: '2026-12-07',
+    title: 'Every AI feature now has a test of its answers, and open models can be scored against it',
+    highlights: [
+      'Lyra now refuses one more form of advice: a sentence that ends "so consider buying" is stopped, not only one that starts that way.',
+      'Each AI feature has saved good and bad answers that are checked on every change, and the model bake-off scores open models on the same cases before one is used.',
+    ],
+  },
+  {
+    version: '0.149.0',
+    date: '2026-12-07',
+    title: 'One door for every AI call: each one versioned, checked before you see it and recorded',
+    highlights: [
+      'Every AI answer in the app now goes through the same path: a versioned prompt, a check against the figures Lyra computed, and one usage record. An answer that fails its check never reaches the screen.',
+      'Smart money only lists a company that its news headlines actually name, and one reading now serves everyone for an hour instead of a new model call on every visit.',
+      'AI requests made on an OpenAI key now ask OpenAI not to store them, and a Google key is no longer sent in the web address.',
     ],
   },
   {

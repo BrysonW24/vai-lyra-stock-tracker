@@ -31,14 +31,14 @@ function StageDot({ state }: { state: StageState }) {
   if (state === 'complete') {
     return (
       <span className="flex h-5 w-5 items-center justify-center rounded-full border border-emerald-400/60 bg-emerald-500/10">
-        <Check size={11} className="text-positive" />
+        <Check size={11} className="text-emerald-400" />
       </span>
     );
   }
   if (state === 'warning') {
     return (
       <span className="flex h-5 w-5 items-center justify-center rounded-full border border-amber-400/60 bg-amber-500/10">
-        <AlertTriangle size={10} className="text-accent" />
+        <AlertTriangle size={10} className="text-amber-400" />
       </span>
     );
   }
@@ -51,7 +51,7 @@ function StageDot({ state }: { state: StageState }) {
       </span>
     );
   }
-  return <span className="flex h-5 w-5 items-center justify-center rounded-full border border-line bg-ink/[0.02]" />;
+  return <span className="flex h-5 w-5 items-center justify-center rounded-full border border-white/15 bg-white/[0.02]" />;
 }
 
 function useCountUp(target: number, durationMs: number, active: boolean): number {
@@ -196,30 +196,30 @@ export function RunTimeline({
             timer describe a staged REPLAY of the completed pipeline, never live execution
             time (2026-08-11 audit). */}
         <div className="flex items-center gap-2">
-          <h2 className="text-sm font-semibold text-ink">Model execution</h2>
+          <h2 className="text-sm font-semibold text-white">Model execution</h2>
           {idle ? (
-            <span className="rounded-full bg-ink/10 px-2 py-0.5 text-[10px] font-medium text-ink-3">Idle</span>
+            <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-medium text-white/50">Idle</span>
           ) : finished ? (
-            <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-positive ring-1 ring-emerald-400/30">
+            <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300 ring-1 ring-emerald-400/30">
               Complete
             </span>
           ) : (
-            <span className="flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-positive ring-1 ring-emerald-400/30">
+            <span className="flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300 ring-1 ring-emerald-400/30">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" /> Replaying
             </span>
           )}
-          {active ? <span className="font-mono text-[11px] tabular-nums text-ink-dim">replay {(elapsed / 1000).toFixed(1)}s</span> : null}
+          {active ? <span className="font-mono text-[11px] tabular-nums text-white/40">replay {(elapsed / 1000).toFixed(1)}s</span> : null}
         </div>
         <div className="glass-well rounded-xl px-3 py-1.5 text-right">
-          <div className="text-[9px] uppercase tracking-wide text-ink-dim">Universe</div>
-          <div className="text-[13px] font-semibold tabular-nums text-ink">
+          <div className="text-[9px] uppercase tracking-wide text-white/40">Universe</div>
+          <div className="text-[13px] font-semibold tabular-nums text-white">
             {reviewed == null ? '-' : `${nf(reviewed)} ${reviewed === 1 ? 'company' : 'companies'}`}
           </div>
         </div>
       </div>
 
-      <p className="mt-1.5 text-[12px] text-ink-2">{subtitle}</p>
-      <p className="mt-1 text-[11px] leading-relaxed text-ink-dim">{caption}</p>
+      <p className="mt-1.5 text-[12px] text-white/60">{subtitle}</p>
+      <p className="mt-1 text-[11px] leading-relaxed text-white/40">{caption}</p>
 
       {/* Stage stepper */}
       <ol className="mt-4 space-y-1">
@@ -244,18 +244,18 @@ export function RunTimeline({
       </div>
 
       {/* Footer */}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5">
-        <p className="min-w-0 sm:truncate text-[11px] text-ink-dim">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-2.5">
+        <p className="min-w-0 sm:truncate text-[11px] text-white/40">
           {idle || !runId || !startedAt ? (
             'No run yet.'
           ) : (
             <>
               Started {timeAgo(startedAt, now)} · Run ID:{' '}
-              <span className="font-mono text-[10px] text-ink-3" title={runId}>
+              <span className="font-mono text-[10px] text-white/50" title={runId}>
                 {runId.slice(0, 8)}
               </span>
               {' · '}
-              <span className="font-mono text-[10px] text-ink-dim">{run.summary.version}</span>
+              <span className="font-mono text-[10px] text-white/35">{run.summary.version}</span>
             </>
           )}
         </p>
@@ -263,7 +263,7 @@ export function RunTimeline({
           <button
             type="button"
             onClick={() => setAllLogsOpen((v) => !v)}
-            className="shrink-0 text-[11px] font-medium text-blue-info transition hover:text-blue-info"
+            className="shrink-0 text-[11px] font-medium text-sky-300 transition hover:text-sky-200"
           >
             {allLogsOpen ? 'Hide run log' : 'View run log'}
           </button>
@@ -275,11 +275,11 @@ export function RunTimeline({
 
 function StatCell({ label, value, tone }: { label: string; value: number | null; tone?: 'emerald' }) {
   return (
-    <div className="bg-chrome/60 px-3 py-2.5">
-      <div className={`text-lg font-bold tabular-nums ${value == null ? 'text-ink-dim' : tone === 'emerald' ? 'text-positive' : 'text-ink'}`}>
+    <div className="bg-[#0b1016]/60 px-3 py-2.5">
+      <div className={`text-lg font-bold tabular-nums ${value == null ? 'text-white/25' : tone === 'emerald' ? 'text-emerald-300' : 'text-white'}`}>
         {value == null ? '-' : nf(value)}
       </div>
-      <div className="text-[9px] uppercase tracking-wide text-ink-dim">{label}</div>
+      <div className="text-[9px] uppercase tracking-wide text-white/40">{label}</div>
     </div>
   );
 }
@@ -315,11 +315,11 @@ function StageRow({
         state === 'running'
           ? 'border-sky-400/30 bg-sky-500/[0.06]'
           : state === 'complete' || state === 'warning'
-            ? 'border-line bg-ink/[0.02]'
+            ? 'border-white/8 bg-white/[0.02]'
             : 'border-transparent bg-transparent'
       }`}
     >
-      {!last ? <span aria-hidden className="absolute bottom-[-0.3rem] left-[1.36rem] top-[2.15rem] w-px bg-ink/8" /> : null}
+      {!last ? <span aria-hidden className="absolute bottom-[-0.3rem] left-[1.36rem] top-[2.15rem] w-px bg-white/8" /> : null}
       <button
         type="button"
         onClick={onToggle}
@@ -330,42 +330,42 @@ function StageRow({
           <StageDot state={state} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className={`block sm:truncate text-[13px] ${state === 'queued' ? 'text-ink-dim' : 'text-ink-title'}`}>{stage.label}</span>
+          <span className={`block sm:truncate text-[13px] ${state === 'queued' ? 'text-white/35' : 'text-white/85'}`}>{stage.label}</span>
           <span
             className={`block text-[10px] ${
-              state === 'running' ? 'text-blue-info/80' : state === 'warning' ? 'text-select/70' : state === 'complete' ? 'text-positive/60' : 'text-ink-dim'
+              state === 'running' ? 'text-sky-300/80' : state === 'warning' ? 'text-amber-300/70' : state === 'complete' ? 'text-emerald-300/60' : 'text-white/25'
             }`}
           >
             {statusLine}
           </span>
         </span>
-        <span className="hidden max-w-[45%] shrink-0 truncate text-right text-[11px] tabular-nums text-ink-3 sm:block">
+        <span className="hidden max-w-[45%] shrink-0 truncate text-right text-[11px] tabular-nums text-white/45 sm:block">
           {revealed ? stage.output : '-'}
         </span>
         {revealed ? (
-          <ChevronDown size={13} className={`shrink-0 text-ink-dim transition-transform ${open ? 'rotate-180' : ''}`} />
+          <ChevronDown size={13} className={`shrink-0 text-white/30 transition-transform ${open ? 'rotate-180' : ''}`} />
         ) : null}
       </button>
       {open && revealed ? (
-        <div className="border-t border-line px-3 py-2 pl-11">
-          <p className="text-[11px] text-ink-2 sm:hidden">{stage.output}</p>
+        <div className="border-t border-white/5 px-3 py-2 pl-11">
+          <p className="text-[11px] text-white/70 sm:hidden">{stage.output}</p>
           {stage.logs && stage.logs.length ? (
             <>
-              <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-ink-dim">What this step did</p>
+              <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-white/35">What this step did</p>
               <ul className="mt-1 space-y-0.5">
                 {stage.logs.map((l, i) => (
-                  <li key={i} className="flex gap-1.5 text-[11px] leading-relaxed text-ink-2">
-                    <span className="text-ink-dim">·</span>
+                  <li key={i} className="flex gap-1.5 text-[11px] leading-relaxed text-white/60">
+                    <span className="text-white/25">·</span>
                     <span>{l}</span>
                   </li>
                 ))}
               </ul>
             </>
           ) : null}
-          <p className="mt-2 text-[10px] font-semibold uppercase tracking-wide text-ink-dim">Sources used</p>
+          <p className="mt-2 text-[10px] font-semibold uppercase tracking-wide text-white/35">Sources used</p>
           <div className="mt-1 flex flex-wrap gap-1">
             {stage.sources.map((src) => (
-              <span key={src} className="rounded-md bg-ink/[0.04] px-1.5 py-0.5 text-[11px] text-ink-3">
+              <span key={src} className="rounded-md bg-white/[0.04] px-1.5 py-0.5 text-[11px] text-white/55">
                 {src}
               </span>
             ))}

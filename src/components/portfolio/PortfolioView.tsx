@@ -1,6 +1,6 @@
 'use client';
 
-import { finiteSum, totalsByCurrency, type CurrencyTotal } from '@/lib/portfolio-totals';
+import { totalsByCurrency, unpricedNote, type CurrencyTotal } from '@/lib/portfolio-totals';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -13,6 +13,7 @@ import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, toneCl
 import { cgtBadgeClass, cgtStatusFor } from '@/lib/cgt';
 import { loadLocalHoldings, removeLocalHolding, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
+import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -51,6 +52,8 @@ export function PortfolioView({ data }: { data: DashboardData }) {
     setTodayIso(new Date().toISOString().slice(0, 10));
   }, []);
 
+  const quotes = useSoloQuotes(data.signals, soloMode);
+
   useEffect(() => {
     function sync() {
       const local = loadLocalHoldings();
@@ -58,9 +61,9 @@ export function PortfolioView({ data }: { data: DashboardData }) {
       // portfolio after a user removes/undoes their final holding makes fictitious positions
       // reappear and then leak into the AI's answer.
       const activeHoldings = soloMode
-        ? buildLocalPortfolioHoldings(local, data.signals)
+        ? buildLocalPortfolioHoldings(local, data.signals, quotes)
         : demo && local.length > 0
-          ? buildLocalPortfolioHoldings(local, data.signals)
+          ? buildLocalPortfolioHoldings(local, data.signals, quotes)
           : data.portfolio;
       setHoldings(activeHoldings);
       const dates = activeHoldings.map((h) => h.purchaseDate).filter((d): d is string => Boolean(d)).sort();
@@ -69,7 +72,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
     sync();
     window.addEventListener(PORTFOLIO_CHANGED_EVENT, sync);
     return () => window.removeEventListener(PORTFOLIO_CHANGED_EVENT, sync);
-  }, [demo, soloMode, data.portfolio, data.signals]);
+  }, [demo, soloMode, data.portfolio, data.signals, quotes]);
 
   // Per-row remove (audit V4 fix - the page used to have no remove/edit affordance, so a Supabase
   // user who fat-fingered a holding could not correct it here). A row with a DB id is an
@@ -112,14 +115,16 @@ export function PortfolioView({ data }: { data: DashboardData }) {
   const totals = totalsByCurrency(holdings);
   const money = (pick: (t: CurrencyTotal) => number) =>
     totals.length === 0 ? formatCurrency(0) : totals.map((t) => formatCurrency(pick(t), t.currency)).join(' + ');
-  const totalPnl = finiteSum(totals.map((t) => t.pnl));
+  const notPriced = unpricedNote(holdings);
+  // Green or red only when every currency agrees; adding them to pick a colour would mix them.
+  const pnlTone = totals.every((t) => t.pnl >= 0) ? 'text-positive' : totals.every((t) => t.pnl < 0) ? 'text-negative' : 'text-ink';
   const dailyRisk = holdings.filter((h) => ['elevated_risk', 'invalidated', 'overextended'].includes(h.riskState)).length;
   const strongInHoldings = holdings.filter((h) => h.signalStatus === 'strong_setup').length;
 
   // Layout: 2 headline boxes on top, then two rows of 3 - all labels a user understands.
   const topStats: Array<[string, string, string]> = [
     ['Total value', money((t) => t.value), 'text-ink'],
-    ['Unrealised P/L', money((t) => t.pnl), totalPnl >= 0 ? 'text-positive' : 'text-negative'],
+    ['Unrealised P/L', money((t) => t.pnl), pnlTone],
   ];
   const gridStats: Array<[string, string, string]> = [
     ['Holdings', formatNumber(holdings.length, 0), 'text-ink'],
@@ -143,6 +148,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
             </div>
           ))}
         </section>
+        {notPriced && <p className="px-1 font-mono text-[11px] text-accent">{notPriced} - left out of value, cost and P/L.</p>}
         <section className="grid grid-cols-3 gap-1.5">
           {gridStats.map(([label, value, tone]) => (
             <div className="terminal-panel rounded-cell p-2" key={label}>

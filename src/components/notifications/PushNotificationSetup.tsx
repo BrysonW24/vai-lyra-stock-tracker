@@ -80,7 +80,7 @@ function StatusPill({ on, label, tone }: { on: boolean; label: string; tone?: Pi
     resolved === 'on'
       ? 'border-positive/40 bg-positive-tint text-positive'
       : resolved === 'warn'
-        ? 'border-select-border bg-select-tint text-select'
+        ? 'border-accent-border bg-accent-tint text-accent'
         : 'border-line-strong bg-panel text-ink-3';
   const icon = resolved === 'on' ? <Check size={11} /> : resolved === 'warn' ? <AlertTriangle size={11} /> : <X size={11} />;
   return (

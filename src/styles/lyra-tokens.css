@@ -1,24 +1,23 @@
 /*
- * LYRA DESIGN TOKENS - v2.0.0 (2026-12-07)
+ * LYRA DESIGN TOKENS - v1.1.1 (2026-12-07)
  *
  * SINGLE SOURCE OF TRUTH: lyra-ux/TOKENS.md carries the same version and the canonical table.
  * The Tailwind theme (tailwind.config.ts) mirrors these values for utility classes; plain-CSS
  * consumers (glass panel classes in globals.css, keyframes) read the variables here.
  * Drift between the three is a shippable-blocking bug: run `node lyra-ux/check-tokens.mjs`.
  *
- * THEMING (v2.0.0): LIGHT is the default, in the Vivacity SaaS colours. The server renders
- * data-theme="light" on <html>; the head script removes it for a reader who chose dark, or who has
- * not chosen and whose system is dark. The :root block below is the dark theme. Every token carries
- * TWO forms:
+ * THEMING (v1.1.0): Lyra is dark by nature - dark is the :root default. A light theme is applied
+ * app-wide by setting data-theme="light" on <html> (Settings > Appearance; persisted; no-FOUC
+ * script in layout.tsx sets it before paint). Every token carries TWO forms:
  *   --lyra-x       the hex value, for direct var() consumers (glass panels, keyframes, inline SVG)
  *   --lyra-x-rgb   the "R G B" channel triplet, so Tailwind's `rgb(var(--x-rgb) / <alpha-value>)`
  *                  colours keep working with opacity modifiers (bg-panel/60) AND re-theme.
- * The light block overrides BOTH forms. Its values are the SaaS tokens (vivacity.ai-saas
- * src/styles.css). Never introduce ad-hoc hex in components - add a token here + TOKENS.md +
- * tailwind.config.ts in one change with a bump.
+ * The light block below overrides BOTH forms. Values are the light-glass palette (pearl grounds,
+ * dark ink, deep-emerald accent) ratified against the Model Verdict render. Never introduce ad-hoc
+ * hex in components - add a token here + TOKENS.md + tailwind.config.ts in one change with a bump.
  */
 
-/* ============================ DARK (opt-in, or the system setting) ============================ */
+/* ============================ DARK (default, "Lyra is dark by nature") ============================ */
 :root {
   color-scheme: dark;
 
@@ -55,12 +54,6 @@
   --lyra-negative-soft: #f0758a; --lyra-negative-soft-rgb: 240 117 138;
   --lyra-pending: #8aa2ff;       --lyra-pending-rgb: 138 162 255;
 
-  /* Chosen state (tab, filter, place) and the front-door ground */
-  --lyra-select: #f3a33a;   --lyra-select-rgb: 243 163 58;
-  --lyra-select-border: #9a6a1f;   --lyra-select-border-rgb: 154 106 31;
-  --lyra-select-tint: #2a1f0f;   --lyra-select-tint-rgb: 42 31 15;
-  --lyra-paper: #07090c;   --lyra-paper-rgb: 7 9 12;
-
   /* Blues */
   --lyra-blue: #1e63ff;          --lyra-blue-rgb: 30 99 255;
   --lyra-blue-deep: #3b5bdb;     --lyra-blue-deep-rgb: 59 91 219;
@@ -82,54 +75,48 @@
   --lyra-dur: 200ms;
 }
 
-/* ============================ LIGHT (default, via data-theme) ============================ */
+/* ============================ LIGHT (opt-in, app-wide via data-theme) ============================ */
 :root[data-theme='light'] {
   color-scheme: light;
 
-  /* Grounds and surfaces - the Vivacity SaaS canvas and white panels */
-  --lyra-ground: #f9fafb;        --lyra-ground-rgb: 249 250 251;
-  --lyra-chrome: #ffffff;        --lyra-chrome-rgb: 255 255 255;
+  /* Grounds and surfaces - pearl, frosted white panels */
+  --lyra-ground: #f4f7fa;        --lyra-ground-rgb: 244 247 250;
+  --lyra-chrome: #eef2f7;        --lyra-chrome-rgb: 238 242 247;
   --lyra-panel: #ffffff;         --lyra-panel-rgb: 255 255 255;
-  --lyra-panel-deep: #f4f5f7;    --lyra-panel-deep-rgb: 244 245 247;
-  --lyra-well: #f0f2f4;          --lyra-well-rgb: 240 242 244;
+  --lyra-panel-deep: #f2f5f9;    --lyra-panel-deep-rgb: 242 245 249;
+  --lyra-well: #e9eef4;          --lyra-well-rgb: 233 238 244;
 
-  /* Lines and borders - SaaS hairlines */
-  --lyra-line: #e2e4e9;          --lyra-line-rgb: 226 228 233;
-  --lyra-line-strong: #d6dae0;   --lyra-line-strong-rgb: 214 218 224;
-  --lyra-hairline: #8b93a1;      --lyra-hairline-rgb: 139 147 161;
+  /* Lines and borders - soft slate hairlines */
+  --lyra-line: #e2e8f0;          --lyra-line-rgb: 226 232 240;
+  --lyra-line-strong: #cdd7e3;   --lyra-line-strong-rgb: 205 215 227;
+  --lyra-hairline: #94a3b8;      --lyra-hairline-rgb: 148 163 184;
 
-  /* Ink - SaaS foreground, muted text 5.4:1 or better on every ground */
-  --lyra-ink: #10141e;           --lyra-ink-rgb: 16 20 30;
-  --lyra-ink-title: #10141e;     --lyra-ink-title-rgb: 16 20 30;
-  --lyra-ink-2: #2b3346;         --lyra-ink-2-rgb: 43 51 70;
-  --lyra-ink-3: #4a505c;         --lyra-ink-3-rgb: 74 80 92;
-  --lyra-ink-dim: #5d636f;       --lyra-ink-dim-rgb: 93 99 111;
+  /* Ink - deep slate on pearl (inverted) */
+  --lyra-ink: #12222a;           --lyra-ink-rgb: 18 34 42;
+  --lyra-ink-title: #0f1d24;     --lyra-ink-title-rgb: 15 29 36;
+  --lyra-ink-2: #46575f;         --lyra-ink-2-rgb: 70 87 95;
+  --lyra-ink-3: #4f5e66;         --lyra-ink-3-rgb: 79 94 102;
+  --lyra-ink-dim: #5f6e76;       --lyra-ink-dim-rgb: 95 110 118;
 
   /* Accent (amber) - darkened for AA on light; tint becomes a pale fill */
-  --lyra-accent: #8a4f00;        --lyra-accent-rgb: 138 79 0;
-  --lyra-accent-border: #b86e00; --lyra-accent-border-rgb: 184 110 0;
-  --lyra-accent-tint: #fff3de;   --lyra-accent-tint-rgb: 255 243 222;
+  --lyra-accent: #b45309;        --lyra-accent-rgb: 180 83 9;
+  --lyra-accent-border: #cf9640; --lyra-accent-border-rgb: 207 150 64;
+  --lyra-accent-tint: #fef3e2;   --lyra-accent-tint-rgb: 254 243 226;
 
   /* Semantics - deep hues for AA on light; tints become pale fills */
-  --lyra-positive: #06695f;      --lyra-positive-rgb: 6 105 95;
-  --lyra-positive-tint: #e8f6f2; --lyra-positive-tint-rgb: 232 246 242;
-  --lyra-negative: #b73d47;      --lyra-negative-rgb: 183 61 71;
-  --lyra-negative-soft: #a3333e; --lyra-negative-soft-rgb: 163 51 62;
+  --lyra-positive: #047857;      --lyra-positive-rgb: 4 120 87;
+  --lyra-positive-tint: #d1fae5; --lyra-positive-tint-rgb: 209 250 229;
+  --lyra-negative: #dc2626;      --lyra-negative-rgb: 220 38 38;
+  --lyra-negative-soft: #e11d48; --lyra-negative-soft-rgb: 225 29 72;
   --lyra-pending: #4f46e5;       --lyra-pending-rgb: 79 70 229;
 
-  /* Chosen state (tab, filter, place) and the front-door ground */
-  --lyra-select: #004bcc;   --lyra-select-rgb: 0 75 204;
-  --lyra-select-border: #9cbcff;   --lyra-select-border-rgb: 156 188 255;
-  --lyra-select-tint: #eef4ff;   --lyra-select-tint-rgb: 238 244 255;
-  --lyra-paper: #f8f6f1;   --lyra-paper-rgb: 248 246 241;
-
   /* Blues - deepened for AA on light; tint becomes a pale fill */
-  --lyra-blue: #005eff;          --lyra-blue-rgb: 0 94 255;
-  --lyra-blue-deep: #004bcc;     --lyra-blue-deep-rgb: 0 75 204;
-  --lyra-blue-info: #004bcc;     --lyra-blue-info-rgb: 0 75 204;
-  --lyra-blue-focus: #005eff;    --lyra-blue-focus-rgb: 0 94 255;
-  --lyra-blue-tint: #eef4ff;     --lyra-blue-tint-rgb: 238 244 255;
+  --lyra-blue: #2563eb;          --lyra-blue-rgb: 37 99 235;
+  --lyra-blue-deep: #1d4ed8;     --lyra-blue-deep-rgb: 29 78 216;
+  --lyra-blue-info: #1d4ed8;     --lyra-blue-info-rgb: 29 78 216;
+  --lyra-blue-focus: #2563eb;    --lyra-blue-focus-rgb: 37 99 235;
+  --lyra-blue-tint: #dbeafe;     --lyra-blue-tint-rgb: 219 234 254;
 
-  /* The one gradient - Vivacity blue, white on it 5.2:1 or better */
-  --lyra-cta-gradient: linear-gradient(90deg, #005eff 0%, #004bcc 100%);
+  /* The one gradient - emerald->teal on light (the light-glass CTA) */
+  --lyra-cta-gradient: linear-gradient(90deg, #047857 0%, #0e7490 100%);
 }

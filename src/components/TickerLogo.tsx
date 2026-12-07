@@ -54,7 +54,7 @@ export function TickerLogo({ symbol, companyName, size = 18 }: TickerLogoProps) 
 
   return (
     <span
-      className="grid shrink-0 place-items-center overflow-hidden rounded border border-line-strong bg-panel"
+      className="grid shrink-0 place-items-center overflow-hidden rounded border border-line-strong bg-white"
       style={{ width: dim, height: dim }}
       title={companyName ?? symbol}
       aria-label={companyName ?? symbol}

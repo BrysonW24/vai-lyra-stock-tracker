@@ -299,7 +299,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }:
               title={item.label}
               aria-current={isActive(item.href) ? 'page' : undefined}
               className={`group relative grid h-11 w-11 place-items-center rounded-cell transition ${
-                isActive(item.href) ? 'bg-select-tint text-select ring-1 ring-accent/40' : 'hover:bg-panel'
+                isActive(item.href) ? 'bg-accent-tint text-accent ring-1 ring-accent/40' : 'hover:bg-panel'
               }`}
             >
               <item.icon size={18} style={isActive(item.href) ? undefined : { color: rampColor(i) }} className={isActive(item.href) ? undefined : 'opacity-75 transition group-hover:opacity-100'} />
@@ -316,7 +316,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }:
             aria-haspopup="dialog"
             aria-expanded={exploreOpen}
             className={`group relative grid h-11 w-11 place-items-center rounded-cell transition ${
-              exploreActive ? 'bg-select-tint text-select ring-1 ring-accent/40' : 'text-ink-2 hover:bg-panel'
+              exploreActive ? 'bg-accent-tint text-accent ring-1 ring-accent/40' : 'text-ink-2 hover:bg-panel'
             }`}
           >
             <LayoutGrid size={18} className={exploreActive ? undefined : 'opacity-75 transition group-hover:opacity-100'} />
@@ -459,10 +459,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }:
         {data.generatedFrom === 'demo' && (
           <div className="flex items-center justify-center gap-1.5 border-b border-accent-border/50 bg-accent-tint/60 px-3 py-1.5 text-center text-[11px] text-accent md:px-5">
             <span className="inline-flex h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
-            <span className="sm:hidden">
-              {soloMode ? 'Solo mode - your data stays on this device. Sample panels are labelled.' : 'Demo data - sample signals, not a live scan.'}
-            </span>
-            <span className="hidden sm:inline">
+            <span>
               {soloMode
                 ? 'Solo mode - your book, watchlist and trade log stay on this device. Market scores refresh from public prices when available; seeded context panels are labelled Sample.'
                 : 'Demo data - signals shown are illustrative samples, not a live market scan. Connect a live data source to go live.'}
@@ -502,7 +499,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }:
               key={item.href}
               aria-current={isActive(item.href) ? 'page' : undefined}
               className={`flex flex-1 flex-col items-center gap-1 rounded-cell px-0.5 py-1.5 text-[10px] font-medium transition ${
-                isActive(item.href) ? 'bg-select-tint text-select ring-1 ring-accent/40' : 'text-ink-3 active:bg-panel'
+                isActive(item.href) ? 'bg-accent-tint text-accent ring-1 ring-accent/40' : 'text-ink-3 active:bg-panel'
               }`}
             >
               <item.icon size={20} style={isActive(item.href) ? undefined : { color: rampColor(i) }} className={isActive(item.href) ? undefined : 'opacity-80'} />
@@ -515,7 +512,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }:
             aria-haspopup="dialog"
             aria-expanded={exploreOpen}
             className={`flex flex-1 flex-col items-center gap-1 rounded-cell px-0.5 py-1.5 text-[10px] font-medium transition ${
-              exploreActive ? 'bg-select-tint text-select ring-1 ring-accent/40' : 'text-ink-3 active:bg-panel'
+              exploreActive ? 'bg-accent-tint text-accent ring-1 ring-accent/40' : 'text-ink-3 active:bg-panel'
             }`}
           >
             <LayoutGrid size={20} className={exploreActive ? undefined : 'opacity-80'} />
@@ -537,7 +534,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }:
               className="flex items-center gap-2 border-b border-line px-4 py-3"
               style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}
             >
-              {customizing ? <Pin size={16} className="text-select" /> : <LayoutGrid size={16} className="text-select" />}
+              {customizing ? <Pin size={16} className="text-accent" /> : <LayoutGrid size={16} className="text-accent" />}
               <h2 className="text-sm font-semibold text-ink">{customizing ? 'Customise your bar' : 'Explore'}</h2>
               <span className="hidden text-[11px] text-ink-3 sm:inline">
                 {customizing ? 'Drag to reorder, add or remove' : 'everything behind your desk'}
@@ -555,7 +552,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }:
                   onClick={() => setCustomizing((c) => !c)}
                   className={`flex items-center gap-1 rounded-cell border px-2 py-1 text-[11px] font-medium transition ${
                     customizing
-                      ? 'border-select-border bg-select-tint text-select'
+                      ? 'border-accent-border bg-accent-tint text-accent'
                       : 'border-line-strong bg-panel text-ink-2 hover:text-ink'
                   }`}
                 >
@@ -611,7 +608,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }:
                                 aria-current={active ? 'page' : undefined}
                                 className={`flex items-center gap-2 rounded-cell border px-2.5 py-2 text-[12px] transition ${
                                   active
-                                    ? 'border-select-border bg-select-tint text-select'
+                                    ? 'border-accent-border bg-accent-tint text-accent'
                                     : 'border-line bg-panel-deep text-ink-2 hover:border-line-strong hover:bg-panel'
                                 }`}
                               >

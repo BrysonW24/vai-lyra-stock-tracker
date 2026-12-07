@@ -91,14 +91,14 @@ function CheckRow({ check }: { check: PreTradeCheck }) {
       <div className="min-w-0 flex-1">
         <p
           className={`text-[11px] font-medium leading-snug ${
-            failedBlocking ? 'text-negative-soft' : failedWarning ? 'text-select' : 'text-ink'
+            failedBlocking ? 'text-negative-soft' : failedWarning ? 'text-accent' : 'text-ink'
           }`}
         >
           {check.label}
         </p>
         <p
           className={`text-[10px] leading-relaxed ${
-            failedBlocking ? 'text-negative-soft/75' : failedWarning ? 'text-select/75' : 'text-ink-3'
+            failedBlocking ? 'text-negative-soft/75' : failedWarning ? 'text-accent/75' : 'text-ink-3'
           }`}
         >
           {check.detail}

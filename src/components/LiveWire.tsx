@@ -78,7 +78,7 @@ export function LiveWire({
             onClick={() => setFilter(f.key)}
             className={`rounded-full border px-2 py-0.5 font-mono text-[10px] transition ${
               filter === f.key
-                ? 'border-select-border bg-select-tint text-select'
+                ? 'border-accent-border bg-accent-tint text-accent'
                 : 'border-line bg-panel text-ink-3 hover:text-ink-title'
             }`}
           >

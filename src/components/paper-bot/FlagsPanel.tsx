@@ -78,9 +78,9 @@ export function FlagsPanel({ flags, channels, alertsOn, onToggleAlerts }: FlagsP
         <ul className="space-y-1">
           {flags.slice(0, 8).map((f) => (
             <li key={f.id} className={`flex items-start gap-2 rounded-cell border px-2.5 py-1.5 ${
-              f.severity === 'action' ? 'border-select-border/60 bg-select-tint/60' :
+              f.severity === 'action' ? 'border-accent-border/60 bg-accent-tint/60' :
               f.severity === 'good' ? 'border-positive/40 bg-positive-tint/80' :
-              f.severity === 'warn' ? 'border-select-border/40 bg-select-tint/40' :
+              f.severity === 'warn' ? 'border-accent-border/40 bg-accent-tint/40' :
               'border-line bg-well'
             }`}>
               <span className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${FLAG_DOT[f.severity] ?? FLAG_DOT.info}`} />

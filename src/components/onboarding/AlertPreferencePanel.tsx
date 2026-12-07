@@ -207,7 +207,7 @@ export function AlertPreferencePanel({ alerts, onChange, onNext }: AlertPreferen
             : 'Add Lyra to your home screen, then enable native push in Settings.'}
         </p>
         {pushNote && (
-          <p className={`mt-1 text-[11px] leading-snug ${alerts.pushEnabled ? 'text-positive' : 'text-select'}`}>
+          <p className={`mt-1 text-[11px] leading-snug ${alerts.pushEnabled ? 'text-positive' : 'text-accent'}`}>
             {pushNote}
           </p>
         )}

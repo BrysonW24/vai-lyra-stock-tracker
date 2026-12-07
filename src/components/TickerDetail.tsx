@@ -53,63 +53,51 @@ function ExplanationList({ title, items, tone }: { title: string; items: string[
   );
 }
 
-/** Name, price and score: the first screen of a ticker, above its chart. */
-export function TickerHeader({ signal }: { signal: TickerDetailProps['signal'] }) {
-  const figures = [
-    { label: 'Last hour', value: formatSignedPercent(signal.priceChange1h), tone: toneClass(signal.priceChange1h) },
-    { label: 'Last day', value: formatSignedPercent(signal.priceChange1d), tone: toneClass(signal.priceChange1d) },
-    { label: 'Last scan', value: relativeTime(signal.lastUpdated), tone: 'text-ink' },
-  ];
-  return (
-    <div className="terminal-panel rounded-panel p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="font-display text-[2.5rem] leading-none tracking-tight text-ink">{signal.symbol}</h1>
-          <p className="mt-1 text-sm text-ink-3">{signal.companyName}</p>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <SaveButton symbol={signal.symbol} label={signal.companyName} score={signal.score} price={signal.close} />
-          <ShareButton
-            title={`${signal.symbol} on Lyra`}
-            text={`${signal.symbol} (${signal.companyName}) - Lyra oversold-recovery signal, score ${signal.score}`}
-            url={`/tickers/${encodeURIComponent(signal.symbol)}`}
-          />
-        </div>
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
-        <p className="text-[2rem] font-semibold leading-none tabular-nums text-ink">{formatCurrency(signal.close)}</p>
-        <p className="text-sm text-ink-3">
-          Score <span className="text-xl font-semibold tabular-nums text-ink">{signal.score}</span>/100{' '}
-          <span className={`font-semibold ${toneClass(signal.scoreDelta)}`}>{formatSignedNumber(signal.scoreDelta, 0)}</span>
-        </p>
-      </div>
-
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <StatusBadge status={signal.status} />
-        <span className="rounded-full border border-accent-border bg-accent-tint px-2.5 py-1 text-xs font-medium text-accent">
-          {signal.actionState.replaceAll('_', ' ')}
-        </span>
-        <span className="rounded-full border border-line-strong bg-panel px-2.5 py-1 text-xs text-ink-2">
-          {signal.lifecycleState.replaceAll('_', ' ')}
-        </span>
-      </div>
-
-      <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-line pt-3">
-        {figures.map((f) => (
-          <div key={f.label} className="min-w-0">
-            <dt className="text-xs text-ink-3">{f.label}</dt>
-            <dd className={`mt-0.5 text-sm font-semibold tabular-nums ${f.tone}`}>{f.value}</dd>
-          </div>
-        ))}
-      </dl>
-    </div>
-  );
-}
-
 export function TickerDetail({ signal, intel }: TickerDetailProps) {
   return (
     <section className="space-y-3">
+      <div className="terminal-panel rounded-panel px-3 py-3">
+        <div className="grid gap-4 lg:grid-cols-[1fr_auto] lg:items-start">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-mono text-3xl font-semibold tracking-normal text-ink">{signal.symbol}</h1>
+              <StatusBadge status={signal.status} />
+              <span className="rounded border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-accent">
+                {signal.actionState.replaceAll('_', ' ')}
+              </span>
+              <span className="rounded border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-ink-2">
+                {signal.lifecycleState.replaceAll('_', ' ')}
+              </span>
+              <SaveButton symbol={signal.symbol} label={signal.companyName} score={signal.score} price={signal.close} />
+              <ShareButton
+                title={`${signal.symbol} on Lyra`}
+                text={`${signal.symbol} (${signal.companyName}) - Lyra oversold-recovery signal, score ${signal.score}`}
+                url={`/tickers/${encodeURIComponent(signal.symbol)}`}
+              />
+            </div>
+            <p className="mt-1 text-sm text-ink-3">{signal.companyName}</p>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5 text-right font-mono sm:grid-cols-4 lg:min-w-[520px]">
+            <div className="rounded-cell border border-line-strong bg-panel p-2">
+              <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">Price</p>
+              <p className="truncate text-sm font-semibold md:text-base">{formatCurrency(signal.close)}</p>
+            </div>
+            <div className="rounded-cell border border-line-strong bg-panel p-2">
+              <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">1H / 1D</p>
+              <p className={`truncate text-sm font-semibold md:text-base ${toneClass(signal.priceChange1h)}`}>{formatSignedPercent(signal.priceChange1h)} / {formatSignedPercent(signal.priceChange1d)}</p>
+            </div>
+            <div className="rounded-cell border border-line-strong bg-panel p-2">
+              <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">Score</p>
+              <p className="truncate text-sm font-semibold md:text-base">{signal.score}/100 <span className={toneClass(signal.scoreDelta)}>{formatSignedNumber(signal.scoreDelta, 0)}</span></p>
+            </div>
+            <div className="rounded-cell border border-line-strong bg-panel p-2">
+              <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">Last scan</p>
+              <p className="truncate text-sm font-semibold md:text-base">{relativeTime(signal.lastUpdated)}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div className="grid gap-3 xl:grid-cols-[1.3fr_0.7fr]">
         <TickerInsightsPanel signal={signal} {...intel} />
         <SetupScorecard signal={signal} />

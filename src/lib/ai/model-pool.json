@@ -1,0 +1,20 @@
+{
+  "$comment": "Which models Lyra uses, in one place. Open models first. `freePool` is the order the app tries when LYRA_FREE_POOL is unset (Cloudflare leads: its limit is a daily allowance, Groq's free plan is 8,000 tokens a minute per model). `candidates` are the hosted open models the bake-off scores. Paid keys are used only by the features named in `paid`.",
+  "freePool": [
+    "cloudflare:@cf/google/gemma-4-26b-a4b-it",
+    "groq:openai/gpt-oss-120b",
+    "groq:qwen/qwen3.8-27b",
+    "groq:openai/gpt-oss-20b"
+  ],
+  "candidates": [
+    "groq:openai/gpt-oss-120b",
+    "groq:qwen/qwen3.8-27b",
+    "groq:openai/gpt-oss-20b",
+    "cloudflare:@cf/google/gemma-4-26b-a4b-it",
+    "cloudflare:@cf/openai/gpt-oss-120b"
+  ],
+  "paid": {
+    "smart_money": "Lyra's Anthropic key",
+    "chat, daily_brief, explain_signal, scout_brief, findings_view, research_analyst, trade_readiness": "only the reader's own key, or a hosted key for a signed-in reader whose plan includes AI"
+  }
+}

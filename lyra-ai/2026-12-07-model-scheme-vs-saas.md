@@ -37,7 +37,7 @@ code computed, `ours` is text Lyra's authors wrote (instructions, curated docs a
 
 | Call | Prompt version | Inputs and whose words | What starts it | Model pool | Guard |
 | --- | --- | --- | --- | --- | --- |
-| Chat answer (`/api/ai/chat`) | `chat-answer-v1` | conversation: reader. profile and limits: reader. tone and rules: ours. dashboard context: engine. device book: reader. docs excerpt: ours | A reader's message | Own key, hosted key (entitled), free pool | Injection screen on every turn, `guardProse`, figures-only fallback |
+| Chat answer (`/api/ai/chat`) | `chat-answer-v2` | conversation: reader. profile and limits: reader. tone and rules: ours. dashboard context: engine. device book: reader. trade log and alerts sent: reader. docs excerpt: ours | A reader's message | Own key, hosted key (entitled), free pool | Injection screen on every turn, `guardProse`, figures-only fallback |
 | Daily brief phrasing (`/api/ai/brief`) | `daily-brief-v1` | brief facts: reader (the browser posts them back). audience: ours | Dashboard load (own or hosted key); a tap (free pool) | Own, hosted, free pool on a tap | Injection screen, `guardProse` |
 | Signal explanation (`/api/ai/explain-signal`) | `explain-signal-v1` | symbol: reader. signal facts: engine | Drawer open (own or hosted key); a tap (free pool) | Own, hosted, free pool on a tap | Symbol pattern, `guardProse` |
 | Scout card read (`/api/community/ideas/brief`) | `scout-brief-v1` | card title: engine. headlines: outlet | A tap on a scout card | Own, hosted. Cached 24 h when Lyra pays | Injection screen, `guardProse` |
@@ -82,9 +82,42 @@ The morning guide uses no model.
     would close it.
 12. **No model pass list.** Nothing stops `LYRA_FREE_POOL` naming a model that was never scored.
 
+## Landed
+
+**0.149.0 - one door.** `askModel()` in `src/lib/ai/model.ts` is the only way the app asks a model.
+A call is a `PromptSpec`: prompt version, usage feature, a label for every input
+(`src/lib/ai/whose-words.ts`), a `render` and a `check`. The specs are in `src/lib/ai/prompts/`
+(the two agents in `run-agent.ts`), listed in `prompts/index.ts`. `model-door.test.ts` fails if
+anything else reaches a provider. Closes gaps 1, 2 and 3 for the app's eight calls (the circle's two
+are listed below), 7 and 8. The agent route's own budget charge moved into the door, and an agent run
+that fails now says which kind of failure rather than repeating the provider's message.
+
+**0.149.1 - open models and eval sets.** `src/lib/ai/model-pool.json` names the free pool's order,
+the candidates and who may use a paid key. `lyra-evals/` holds a set per feature with saved good and
+known-bad answers, a runner and the founder's paid script; the bake-off runs the runner. The first
+run of the sets found one advice form the contract let through ("so consider buying"), now a rule.
+Closes gaps 5 and 6 for the app (the workers' chain stays in their environment). Gap 12 stays until
+a bake-off has produced scorecards to build a pass list from.
+
+**0.149.2 - usage you can see.** `/ai-ops`, `/api/ai/metrics` and `/api/ai/insights` read the last
+30 days of `ai_runs` (`src/lib/ai/run-history.ts`), founders only. Chat answers "what did you alert
+me to?" and "show my trades" from the reader's own rows, read with their session
+(`src/lib/ai/reader-history.ts`, `chat-answer-v2`). Closes gaps 4 and 10.
+
+### The three routes with no caller (gap 9)
+
+| Route | Recommendation |
+| --- | --- |
+| `/api/ai/agent` | **Wire** (lane B): a "What is the evidence?" button on the ticker page. It is already guarded, cited, budgeted and recorded, and it is the one AI feature a reader cannot reach |
+| `/api/ai/metrics` | **Remove**: `/ai-ops` draws the same report on the server |
+| `/api/ai/insights` | **Remove or wire into `/ai-ops`**: its question themes still come from one server's memory, so on Vercel they are almost always empty. Keeping it means giving the questions a durable store first |
+
 ## Outside this lane
 
 - `src/lib/circle/converse.ts` and `reads.ts` (principal): move both calls to the door so they get
   a prompt version, labels and a usage row.
 - `workers/` (lane A): the paid Python calls have their own versions and ledger and are left as
   they are. Their prompts are scored only by the bake-off's two tasks.
+- `src/app/api/trading/paper-bot/route.ts` (lane C): the propose path runs trade readiness on a
+  hosted key with no budget charge. Passing `creds` whole (with its `source`) to `proposeBotRun`
+  charges it in the door; the command route must then drop its own charge or it is counted twice.

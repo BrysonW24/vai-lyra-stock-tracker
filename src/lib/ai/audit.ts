@@ -15,6 +15,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import type { AiProvider } from './gateway';
+import type { AiFeature } from './model';
 import type { AiAgentName, AiToolName } from './policy';
 
 export type AiRunStatus = 'ok' | 'refused' | 'validation_failed' | 'error';
@@ -23,7 +24,10 @@ export type AiRunStatus = 'ok' | 'refused' | 'validation_failed' | 'error';
 export interface AiRunRecord {
   id: string;
   userId: string;
-  agentName: AiAgentName;
+  agentName: AiAgentName | AiFeature;
+  /** The product feature and prompt version the call was made for (src/lib/ai/model.ts). */
+  feature?: AiFeature;
+  promptVersion?: string;
   provider: AiProvider;
   model: string;
   /** sha256 of the canonicalised input payload - never the raw prompt. */
@@ -111,7 +115,9 @@ class SupabaseAiRunWriter implements AiRunWriter {
       model_provider: String(record.provider).slice(0, 32),
       model_name: String(record.model).slice(0, 96),
       input_hash: record.inputHash,
+      prompt_version: record.promptVersion ?? null,
       output_payload: {
+        feature: record.feature ?? null,
         outputHash: record.outputHash,
         toolsUsed: record.toolsUsed,
         injectionFlags: record.injectionFlags,
@@ -224,6 +230,7 @@ export async function recordAiRun(input: AiRunInput): Promise<AiRunRecord> {
       runId: record.id,
       identityHash: createHash('sha256').update(record.userId, 'utf8').digest('hex').slice(0, 16),
       agent: record.agentName,
+      promptVersion: record.promptVersion ?? null,
       provider: record.provider,
       model: safeModel,
       status: record.status,

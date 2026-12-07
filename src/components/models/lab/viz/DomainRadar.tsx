@@ -92,7 +92,7 @@ export function DomainRadar({
               textAnchor={anchor as 'start' | 'middle' | 'end'}
               dominantBaseline="middle"
               fontSize={9}
-              className={isFocus ? 'fill-sky-300' : covered ? 'fill-ink-3' : 'fill-ink-dim'}
+              className={isFocus ? 'fill-sky-300' : covered ? 'fill-white/45' : 'fill-white/20'}
               fontWeight={isFocus ? 700 : 400}
             >
               {shortDomain(d.key, d.label)}

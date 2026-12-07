@@ -24,7 +24,7 @@ function OrbitLogo({ symbol }: { symbol: string }) {
     <div className="flex flex-col items-center gap-1">
       {/* Solid white logo tile is functional, not decorative: real brand favicons need a
           neutral white ground to read clearly on the dark orb. */}
-      <div className="grid h-10 w-10 place-items-center overflow-hidden rounded-full border border-ink/20 bg-panel shadow-[0_8px_22px_-8px_rgba(0,0,0,0.8)]">
+      <div className="grid h-10 w-10 place-items-center overflow-hidden rounded-full border border-ink/20 bg-white shadow-[0_8px_22px_-8px_rgba(0,0,0,0.8)]">
         {src && !errored ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img

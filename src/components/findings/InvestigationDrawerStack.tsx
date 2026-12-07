@@ -224,7 +224,7 @@ function FindingBody({
             <div key={r.id} className="rounded-cell border border-line p-2">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-semibold text-ink-title">{r.label}</span>
-                <span className={`text-[9px] uppercase ${r.severity === 'high' ? 'text-negative' : r.severity === 'medium' ? 'text-select' : 'text-ink-3'}`}>{r.severity}</span>
+                <span className={`text-[9px] uppercase ${r.severity === 'high' ? 'text-negative' : r.severity === 'medium' ? 'text-accent' : 'text-ink-3'}`}>{r.severity}</span>
               </div>
               <p className="mt-0.5 text-[11px] leading-relaxed text-ink-2">{r.detail}</p>
             </div>
@@ -590,7 +590,7 @@ function GenUIBody({ finding, onPush }: { finding: Finding; onPush: (i: DrawerSt
                   <div key={r.id} className="rounded-cell border border-line p-2">
                     <div className="flex items-center justify-between">
                       <span className="text-[11px] font-semibold text-ink-title">{r.label}</span>
-                      <span className={`text-[9px] uppercase ${r.severity === 'high' ? 'text-negative' : r.severity === 'medium' ? 'text-select' : 'text-ink-3'}`}>{r.severity}</span>
+                      <span className={`text-[9px] uppercase ${r.severity === 'high' ? 'text-negative' : r.severity === 'medium' ? 'text-accent' : 'text-ink-3'}`}>{r.severity}</span>
                     </div>
                     <p className="mt-0.5 text-[11px] leading-relaxed text-ink-2">{r.detail}</p>
                   </div>

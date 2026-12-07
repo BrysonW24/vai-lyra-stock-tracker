@@ -28,6 +28,8 @@ import {
   buildLocalPortfolioHoldings,
   buildLocalWatchlistRows,
 } from '@/lib/local-dashboard';
+import { useSoloQuotes } from '@/lib/use-solo-quotes';
+import { bookTotals } from '@/lib/portfolio-totals';
 import {
   loadOnboardingSummary,
   ONBOARDING_SUMMARY_CHANGED_EVENT,
@@ -202,13 +204,13 @@ function SoloPortfolioExposure({
               <div className="mt-2 grid grid-cols-2 gap-1.5 font-mono text-[11px]">
                 <span className="text-ink-3">Value</span>
                 <span className="text-right text-ink-title">
-                  {formatCurrency(holding.marketValue)}
+                  {formatCurrency(holding.marketValue, holding.currency)}
                 </span>
                 <span className="text-ink-3">P/L</span>
                 <span
                   className={`text-right ${toneClass(holding.unrealisedPnl)}`}
                 >
-                  {formatCurrency(holding.unrealisedPnl)}
+                  {formatCurrency(holding.unrealisedPnl, holding.currency)}
                 </span>
                 <span className="text-ink-3">Signal</span>
                 <span className="text-right text-ink-title">
@@ -240,10 +242,12 @@ export function SoloCommandLayout({
   const [localWatchlist, setLocalWatchlist] = useState<LocalWatchItem[]>([]);
   const [summary, setSummary] = useState<OnboardingSummary | null>(null);
 
+  const quotes = useSoloQuotes(sourceData.signals);
+
   useEffect(() => {
     const syncPortfolio = () =>
       setHoldings(
-        buildLocalPortfolioHoldings(loadLocalHoldings(), sourceData.signals),
+        buildLocalPortfolioHoldings(loadLocalHoldings(), sourceData.signals, quotes),
       );
     const syncWatchlist = () => setLocalWatchlist(loadLocalWatchlist());
     const syncSummary = () => setSummary(loadOnboardingSummary());
@@ -265,11 +269,11 @@ export function SoloCommandLayout({
         syncSummary,
       );
     };
-  }, [sourceData.signals]);
+  }, [sourceData.signals, quotes]);
 
   const watchRows = useMemo(
-    () => buildLocalWatchlistRows(localWatchlist, sourceData.signals),
-    [localWatchlist, sourceData.signals],
+    () => buildLocalWatchlistRows(localWatchlist, sourceData.signals, quotes),
+    [localWatchlist, sourceData.signals, quotes],
   );
   const personalData = useMemo<DashboardData>(
     () => ({ ...sourceData, portfolio: holdings, watchlist: watchRows }),
@@ -277,23 +281,18 @@ export function SoloCommandLayout({
   );
 
   const capital = summary?.capital;
-  // Unscanned holdings carry NaN market fields - exclude, don't poison the equity sum.
-  const holdingsMarketValue = holdings.reduce(
-    (sum, holding) => sum + (Number.isFinite(holding.marketValue) ? holding.marketValue : 0),
-    0,
-  );
-  const investedBasis = holdings.reduce(
-    (sum, holding) => sum + holding.averagePrice * holding.quantity,
-    0,
-  );
   const cashAvailable =
     typeof capital?.cashAvailable === 'number' ? capital.cashAvailable : 0;
-  const equity = holdingsMarketValue + cashAvailable;
+  // One currency, priced holdings only; whatever that leaves out is said beside the total.
+  const baseCurrency = capital?.baseCurrency ?? 'USD';
+  const book = bookTotals(holdings, baseCurrency, cashAvailable);
+  const inBase = book.currency === baseCurrency;
+  const equity = book.value + cashAvailable;
   const goal = computeGoalProgress({
     equity,
-    investedBasis,
+    investedBasis: book.cost,
     cashAvailable,
-    monthlyContribution: capital?.monthlyContribution ?? null,
+    monthlyContribution: inBase ? (capital?.monthlyContribution ?? null) : null,
     targetAmount: null,
     primaryGoal: capital?.primaryOutcome ?? null,
   });
@@ -327,7 +326,8 @@ export function SoloCommandLayout({
         goal={goal}
         actions={portfolioActions}
         orientation={orientation}
-        baseCurrency={capital?.baseCurrency ?? 'USD'}
+        baseCurrency={book.currency}
+        totalsNote={book.note}
         currentTarget={null}
         canSetTarget={false}
         isEmptyState={holdings.length === 0 && cashAvailable <= 0}

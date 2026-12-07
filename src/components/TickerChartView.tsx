@@ -72,12 +72,12 @@ export function TickerChartView({
         <button
           type="button"
           onClick={goBack}
-          className="inline-flex min-h-[44px] items-center gap-1 rounded-cell border border-line-strong bg-panel px-3 py-1 text-[13px] text-ink-2 sm:min-h-0 transition hover:border-line-hair hover:text-ink"
+          className="inline-flex min-h-[44px] items-center gap-1 rounded-cell border border-line-strong bg-panel px-1.5 py-1 font-mono text-[10px] text-ink-2 sm:min-h-0 transition hover:border-line-hair hover:text-ink"
         >
           <ArrowLeft size={12} /> Back
         </button>
         <span className="mx-0.5 h-3.5 w-px bg-line-strong" />
-        <span className="text-xs text-ink-3">Indicators</span>
+        <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-ink-3">Indicators</span>
         {([
           ['bb', 'BB'],
           ['rsi', 'RSI'],
@@ -89,9 +89,9 @@ export function TickerChartView({
             onClick={() => toggle(key)}
             aria-pressed={indicators[key]}
             className={[
-              'min-h-[44px] rounded-cell border px-3 py-1 text-[13px] transition sm:min-h-0',
+              'min-h-[44px] rounded-cell border px-1.5 py-1 font-mono text-[10px] transition sm:min-h-0',
               indicators[key]
-                ? 'border-select bg-select-tint/80 text-select'
+                ? 'border-accent bg-accent-tint/80 text-accent'
                 : 'border-line-strong bg-panel text-ink-3 hover:text-ink-title',
             ].join(' ')}
           >
@@ -102,8 +102,8 @@ export function TickerChartView({
           type="button"
           onClick={() => setIndicators(ALL_ON)}
           className={[
-            'min-h-[44px] rounded-cell border px-3 py-1 text-[13px] font-medium transition sm:min-h-0',
-            allOn ? 'border-select-border bg-select-tint text-select' : 'border-line-strong bg-panel text-ink-3 hover:text-ink-title',
+            'min-h-[44px] rounded-cell border px-1.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] transition sm:min-h-0',
+            allOn ? 'border-blue-deep bg-blue-tint text-pending' : 'border-line-strong bg-panel text-ink-3 hover:text-ink-title',
           ].join(' ')}
         >
           Full setup
