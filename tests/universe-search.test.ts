@@ -10,9 +10,9 @@ describe('searchUniverse ranking', () => {
     const out = searchUniverse('S').map((t) => t.symbol);
     // The top hit is a symbol-prefix match (not a name-only match like CRM/Salesforce).
     expect(out[0].startsWith('S')).toBe(true);
-    // Shorter symbols (SQ) outrank longer ones (SHOP); both still appear.
-    expect(out.indexOf('SQ')).toBeGreaterThanOrEqual(0);
-    expect(out.indexOf('SQ')).toBeLessThan(out.indexOf('SHOP'));
+    // Shorter symbols (SE) outrank longer ones (SHOP); both still appear.
+    expect(out.indexOf('SE')).toBeGreaterThanOrEqual(0);
+    expect(out.indexOf('SE')).toBeLessThan(out.indexOf('SHOP'));
   });
 
   it('matches by company name', () => {
