@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.179.1] - 2026-12-07
+
+The track record says how old it is.
+
+### Changed
+
+- Each set of measured figures now shows the date of its newest signal and how many days ago that was.
+- The past-setups line in a signal's panel carries the same date.
+
 ## [0.153.12] - 2026-12-07
 
 Easier to tap on a phone: small caps, themes and the radar.
@@ -2281,7 +2290,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.12...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.1...HEAD
+[0.179.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.12...v0.179.1
 [0.153.12]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.11...v0.153.12
 [0.153.11]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.10...v0.153.11
 [0.153.10]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.9...v0.153.10
