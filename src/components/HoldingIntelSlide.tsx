@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import type { IntelligenceItem, Sentiment, TickerHype } from '@/lib/intelligence';
 import { SourceFavicon } from '@/components/SourceFavicon';
-import { relativeTime } from '@/lib/format';
+import { useRelativeTime } from '@/lib/use-relative-time';
 
 const SENTIMENT_DOT: Record<Sentiment, string> = {
   positive: 'bg-positive',
@@ -40,6 +40,7 @@ export function HoldingIntelSlide({
   intel?: HoldingIntel | null;
   pageMode?: 'demo' | 'solo' | 'supabase';
 }) {
+  const ago = useRelativeTime();
   const show = intel != null && (intel.source === 'live' || pageMode === 'demo');
   const isSample = show && intel.source !== 'live';
 
@@ -90,7 +91,7 @@ export function HoldingIntelSlide({
                 <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wide text-ink-3">
                   {item.category}
                 </span>
-                <span className="ml-auto font-mono text-[9px] text-ink-dim">{relativeTime(item.publishedAt)}</span>
+                <span className="ml-auto font-mono text-[9px] text-ink-dim">{ago(item.publishedAt)}</span>
               </div>
               <p className="mt-1 text-[11px] font-medium leading-snug text-ink-title">{item.headline}</p>
               <p className="mt-0.5 flex items-center gap-1 text-[10px] text-ink-3">
