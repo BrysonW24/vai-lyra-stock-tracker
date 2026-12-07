@@ -113,6 +113,7 @@ function saveToDevice(beat: Beat, state: OnboardingState, demoTour: boolean): st
           tradedBefore: state.profile?.tradedBefore === 'no' ? ('no' as const) : ('yes' as const),
           experienceLevel: state.profile?.experienceLevel,
           riskComfort: state.profile?.riskComfort,
+          profile: state.profile,
         }
       : {}),
     ...(beat === 'capital' ? { capital: state.capital } : {}),

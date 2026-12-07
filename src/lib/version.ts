@@ -28,6 +28,7 @@ export const RELEASES: Release[] = [
     title: 'Setup no longer answers questions for you',
     highlights: [
       'Fixed: account setup arrived with experience, style, goal, timeframe and risk already selected and saved them as your answers. Nothing is selected until you choose it.',
+      'Fixed: re-opening the goal and risk question now shows your saved answers, so tapping Next cannot replace them without you seeing it.',
       'A position review no longer refers to your risk comfort level if you never chose one.',
     ],
   },

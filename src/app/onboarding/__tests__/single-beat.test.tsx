@@ -48,7 +48,7 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
-    if (url !== '/api/activation') {
+    if (url !== '/api/activation' && init?.method) {
       calls.push({ url, method: init?.method ?? 'GET', body: JSON.parse(String(init?.body ?? '{}')) });
     }
     const ok = url !== failing;

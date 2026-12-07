@@ -313,6 +313,7 @@
         "src/lib/onboarding-beat.ts",
         "src/lib/onboarding-progress.ts",
         "src/lib/onboarding-summary.ts",
+        "src/lib/saved-profile.ts",
         "src/lib/sync-onboarding.ts",
         "src/lib/setup-status.ts",
         "src/lib/install-platform.ts",

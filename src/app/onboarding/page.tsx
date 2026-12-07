@@ -11,6 +11,7 @@ import {
   calculateSetupCompleteness,
   effectiveStepsFor,
 } from '@/lib/onboarding';
+import { loadSavedProfile } from '@/lib/saved-profile';
 import { syncOperatorProfile } from '@/lib/sync-onboarding';
 import { saveLocalHoldings, loadLocalHoldings } from '@/lib/local-portfolio';
 import { saveLocalWatchlist, loadLocalWatchlist } from '@/lib/local-watchlist';
@@ -111,11 +112,20 @@ export default function OnboardingPage() {
     const beatStep = beat ? BEAT_STEPS[beat as Beat] : undefined;
     if (beatStep !== undefined) {
       const resumed = loadOnboardingProgress();
-      setState(resumed?.state ?? createInitialOnboardingState('full_setup'));
-      setCurrentStep(beatStep);
-      setPhase('questionnaire');
-      setSingleBeat(beat as Beat);
-      setHydrated(true);
+      const base = resumed?.state ?? createInitialOnboardingState('full_setup');
+      const show = (loaded: OnboardingState) => {
+        setState(loaded);
+        setCurrentStep(beatStep);
+        setPhase('questionnaire');
+        setSingleBeat(beat as Beat);
+        setHydrated(true);
+      };
+      // The profile question opens on the saved answers, so Next cannot replace them unseen.
+      if (beat === 'profile') {
+        void loadSavedProfile().then((saved) => show(saved ? { ...base, profile: saved } : base));
+      } else {
+        show(base);
+      }
       return;
     }
 
@@ -490,6 +500,7 @@ export default function OnboardingPage() {
         ]).size,
         experienceLevel: state.profile?.experienceLevel,
         riskComfort: state.profile?.riskComfort,
+        profile: state.profile,
         capital: state.capital,
       });
       if (localMode && !summarySaved) {
