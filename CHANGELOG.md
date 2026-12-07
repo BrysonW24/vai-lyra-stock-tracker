@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.172.1] - 2026-12-07
+
+On a phone, your five daily screens are one tap away.
+
+### Changed
+
+- The bottom bar is now Home, Watchlist, Portfolio, Updates, Ask and Explore.
+- Ask Lyra moved into the bar, so nothing floats over what you are reading. Feedback is at the top of Explore.
+- The Solo notice is one line.
+- Desktop is unchanged.
+
 ## [0.153.1] - 2026-12-07
 
 Robotics, quantum, AI, cybersecurity and chips, worldwide.
@@ -2179,7 +2190,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.1...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.1...HEAD
+[0.172.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.1...v0.172.1
 [0.153.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.0...v0.153.1
 [0.153.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.13...v0.153.0
 [0.149.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.9...v0.149.13
