@@ -49,7 +49,7 @@ export type Checked<Value> =
 export interface PromptSpec<Input, Value> {
   feature: AiFeature;
   /** `<name>-v<n>`. Bump it whenever render() changes what a model is asked. */
-  promptVersion: `${string}-v${number}`;
+  promptVersion: string;
   /** The name usage rows are filed under, when it differs from the feature. */
   agent?: AiAgentName;
   words: Labels<Input>;

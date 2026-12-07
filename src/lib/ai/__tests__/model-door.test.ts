@@ -95,3 +95,12 @@ describe('no way round the door', () => {
     expect(importersOf(importing('answerWith'))).toEqual(MAY_CALL_ANSWER_WITH);
   });
 });
+
+describe('every prompt says which version it is', () => {
+  it('is named <name>-v<n> and no two share a name', async () => {
+    const { PROMPTS } = await import('@/lib/ai/prompts');
+    const versions = Object.values(PROMPTS).map((spec) => spec.promptVersion);
+    expect(versions.filter((version) => !/^[a-z]+(?:-[a-z]+)*-v\d+$/.test(version))).toEqual([]);
+    expect(new Set(versions).size).toBe(versions.length);
+  });
+});
