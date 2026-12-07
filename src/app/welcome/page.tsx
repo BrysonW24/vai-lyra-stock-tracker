@@ -117,7 +117,7 @@ export default async function WelcomePage() {
             </div>
 
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
-              <Link href={setupHref} className="inline-flex items-center gap-2 rounded-md bg-gradient-to-r from-[#3b5bdb] via-[#43d18b] to-[#f3a33a] px-5 py-3 text-sm font-semibold uppercase tracking-[0.12em] text-[#07090c] shadow-[0_12px_30px_-10px_rgba(67,209,139,0.6)] transition hover:brightness-110">
+              <Link href={setupHref} className="inline-flex items-center gap-2 rounded-md bg-gradient-to-r from-[#5674e3] via-[#43d18b] to-[#f3a33a] px-5 py-3 text-sm font-semibold uppercase tracking-[0.12em] text-[#07090c] shadow-[0_12px_30px_-10px_rgba(67,209,139,0.6)] transition hover:brightness-110">
                 {setupLabel} <ArrowRight size={16} />
               </Link>
               {/* Deferred onboarding: see the app first, answer the setup beats after -
