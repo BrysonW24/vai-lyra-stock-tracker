@@ -54,6 +54,7 @@ function ExplanationList({ title, items, tone }: { title: string; items: string[
 }
 
 export function TickerDetail({ signal, intel }: TickerDetailProps) {
+  const solo = intel.pageMode === 'solo';
   return (
     <section className="space-y-3">
       <div className="terminal-panel rounded-panel px-3 py-3">
@@ -91,8 +92,10 @@ export function TickerDetail({ signal, intel }: TickerDetailProps) {
               <p className="truncate text-sm font-semibold md:text-base">{signal.score}/100 <span className={toneClass(signal.scoreDelta)}>{formatSignedNumber(signal.scoreDelta, 0)}</span></p>
             </div>
             <div className="rounded-cell border border-line-strong bg-panel p-2">
-              <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">Last scan</p>
-              <p className="truncate text-sm font-semibold md:text-base">{relativeTime(signal.lastUpdated)}</p>
+              <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{solo ? 'Price read' : 'Last scan'}</p>
+              <p className="truncate text-sm font-semibold md:text-base">
+                {solo && signal.sample ? 'Sample, not read' : relativeTime(signal.lastUpdated)}
+              </p>
             </div>
           </div>
         </div>
@@ -104,7 +107,7 @@ export function TickerDetail({ signal, intel }: TickerDetailProps) {
       </div>
 
       <div className="grid gap-3 xl:grid-cols-[0.85fr_1.15fr]">
-        <ScanDeltaPanel signal={signal} />
+        <ScanDeltaPanel signal={signal} solo={solo} />
 
         <section className="terminal-panel rounded-panel p-4">
           <div className="grid gap-4 md:grid-cols-2">
