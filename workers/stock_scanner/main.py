@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 
 from workers.stock_scanner.alert_engine import (
+    in_quiet_hours,
     portfolio_alert_decisions,
     should_send_alert_to_user,
     reader_level_decisions,
@@ -109,6 +110,7 @@ def _send_and_log_alert(
     settings,
     user_id: str | None = None,
     chat_id: str | None = None,
+    silent: bool = False,
 ) -> int:
     if repository.recently_alerted(decision_symbol, alert_type, cooldown_hours, user_id=user_id):
         # The earlier implementation inserted a new "skipped" row every scan. That both bloated
@@ -122,7 +124,7 @@ def _send_and_log_alert(
         LOGGER.info("Alert not sent: that account has no delivery channel of its own")
         return 0
 
-    result = send_telegram_message(message, settings, chat_id=chat_id)
+    result = send_telegram_message(message, settings, chat_id=chat_id, silent=silent)
     count_send("alert", "telegram", result.sent_status)
     repository.save_alert(
         signal_id=signal_id,
@@ -202,13 +204,10 @@ def _route_signal_alert(repository, settings, signal_id, ticker, signal, decisio
         return 0
 
     if user_id and settings.notification_dispatch_enabled:
-        # Respect per-type toggles before dispatching, but NOT quiet hours: the JS router
-        # applies quiet hours with minute precision and HOLDS the event for release when the
-        # window ends. Gating quiet hours here would drop the alert forever (transition-fired).
+        # Respect per-type toggles before dispatching. Quiet hours are the router's: it HOLDS the
+        # event and releases it when the window ends.
         user_prefs = repository.load_user_alert_preferences(user_id)
-        can_send, gate_reason = should_send_alert_to_user(
-            user_prefs, {}, decision.alert_type, ignore_quiet_hours=True
-        )
+        can_send, gate_reason = should_send_alert_to_user(user_prefs, {}, decision.alert_type)
         if not can_send:
             LOGGER.info("Signal alert gated on %s: %s", decision.symbol, gate_reason)
             return 0
@@ -400,18 +399,15 @@ def main() -> None:
                     LOGGER.info("User alert deduped by cooldown: %s", decision.alert_type)
                     continue
 
-                # For multi-user, check per-user alert preferences before sending. When the JS
-                # router will handle delivery, skip the quiet-hours gate here - the router holds
-                # and releases; gating here would silently drop the alert (see alert_engine).
+                # For multi-user, check per-user alert preferences before sending. Quiet hours never
+                # skip: the router holds and releases, and a direct send from here goes silently.
                 chat_id = None
+                silent = False
                 if decision.user_id:
-                    dispatch_handles_delivery = bool(settings.notification_dispatch_enabled)
                     user_prefs = repository.load_user_alert_preferences(decision.user_id)
                     ticker_prefs = repository.load_ticker_alert_preferences(decision.user_id, decision.symbol)
-                    can_send, gate_reason = should_send_alert_to_user(
-                        user_prefs, ticker_prefs, decision.alert_type,
-                        ignore_quiet_hours=dispatch_handles_delivery,
-                    )
+                    silent = in_quiet_hours(user_prefs)
+                    can_send, gate_reason = should_send_alert_to_user(user_prefs, ticker_prefs, decision.alert_type)
                     if not can_send:
                         LOGGER.info("User alert gated: %s", decision.alert_type)
                         continue
@@ -485,6 +481,7 @@ def main() -> None:
                     settings,
                     user_id=decision.user_id,
                     chat_id=chat_id,
+                    silent=silent,
                 )
             except Exception as exc:  # noqa: BLE001 - counted: the run goes red once every alert is tried
                 alert_errors += 1

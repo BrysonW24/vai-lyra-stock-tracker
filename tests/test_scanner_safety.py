@@ -10,6 +10,7 @@ import pytest
 
 from tests.test_signal_engine import settings as base_settings
 from workers.stock_scanner import main as scanner
+from workers.stock_scanner.alert_engine import AlertDecision, in_quiet_hours
 from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.models import Candle, PortfolioPosition, Ticker
 from workers.stock_scanner.notification_dispatch import DispatchResult
@@ -19,6 +20,7 @@ from workers.stock_scanner.telegram import TelegramResult
 OPERATOR = "11111111-1111-1111-1111-111111111111"
 FRIEND = "22222222-2222-2222-2222-222222222222"
 SYMBOLS = ("AAA", "BBB", "CCC")
+TWO_AM_SYDNEY = datetime(2026, 6, 17, 16, 0, tzinfo=timezone.utc)
 
 
 def _candles(symbol: str, count: int = 90) -> list[Candle]:
@@ -276,3 +278,33 @@ def test_unreadable_preferences_send_nothing_and_the_run_goes_red(monkeypatch) -
         _run(monkeypatch, repo, settings=_dispatching_settings(), dispatch=_failing_dispatch, sends=sends)
 
     assert sends == [] and repo.save_alert.call_args_list == []
+
+
+# --------------------------------------------------------------------------------------------
+# Quiet hours without a router: the message still goes, without a sound.
+
+
+@pytest.mark.parametrize("saved", [{}, {"quiet_start": "00:00", "quiet_end": "23:59"}], ids=["default", "saved"])
+def test_a_message_inside_quiet_hours_is_sent_silently_never_dropped(monkeypatch, saved) -> None:
+    repo = _repo(user_ids=[OPERATOR])
+    repo.load_user_alert_preferences.return_value = saved
+    monkeypatch.setattr(scanner, "in_quiet_hours", lambda prefs: in_quiet_hours(prefs, TWO_AM_SYDNEY))
+    monkeypatch.setattr(scanner, "portfolio_alert_decisions", lambda _o: [
+        AlertDecision(True, "AAA", "portfolio_risk", "telegram", "AAA fell through your stop", 6, {}, user_id=OPERATOR),
+    ])
+    sent = []
+
+    def fake_send(message, _settings, chat_id=None, silent=False):
+        sent.append(silent)
+        return TelegramResult(sent_status="sent")
+
+    monkeypatch.setattr(scanner, "load_settings", lambda: replace(base_settings(), default_user_id=OPERATOR))
+    monkeypatch.setattr(scanner, "SupabaseRepository", lambda _s: repo)
+    monkeypatch.setattr(scanner, "create_provider", lambda _n: _Provider())
+    monkeypatch.setattr(scanner, "should_run_now", lambda _s: True)
+    monkeypatch.setattr(scanner, "_capture_market_context", lambda _r: None)
+    monkeypatch.setattr(scanner, "send_telegram_message", fake_send)
+    monkeypatch.setattr(scanner, "signal_alert_decision", lambda *a: MagicMock(should_send=False))
+    scanner.main()
+
+    assert sent == [True]

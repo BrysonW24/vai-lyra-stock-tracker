@@ -27,7 +27,7 @@ export const RELEASES: Release[] = [
     date: '2026-12-07',
     title: 'Quiet hours and message buttons, tidied',
     highlights: [
-      'With nothing saved, alerts the scanner sends itself now wait out 10pm to 7am Sydney, like the rest.',
+      'Alerts the scanner sends itself during quiet hours now arrive without a sound instead of being dropped - 10pm to 7am Sydney if you have set nothing.',
       'Changing your rating brings the Open in Lyra button back with the others.',
       'Telegram no longer states a fixed number of names followed, and a word beside a number is not saved as a ticker.',
     ],
