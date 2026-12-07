@@ -16,6 +16,17 @@ Pick when you hear from Lyra.
 - Lyra does not send at the morning and evening times yet - the screen says so and keeps your choice.
 - It says where each choice is kept: with your account, or on this device only.
 
+## [0.159.3] - 2026-12-07
+
+Fewer messages, and your own levels reported in your words.
+
+### Changed
+
+- When a watched name closes the hour across a level you set, Lyra says so in those words and nothing more.
+- Single-stock pings are now off until you choose an alert mode. A level you set still reaches you.
+- At most two scheduled summaries are sent in a day, and the daily one says when none of your levels was crossed.
+- The Updates and Briefing pages name who wrote the text in plain words, never a file on a server.
+
 ## [0.159.2] - 2026-12-07
 
 A weekly report on how messages are doing.
@@ -2387,7 +2398,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.6...HEAD
-[0.159.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.2...v0.159.6
+[0.159.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.3...v0.159.6
+[0.159.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.2...v0.159.3
 [0.159.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.1...v0.159.2
 [0.159.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.0...v0.159.1
 [0.159.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.158.0...v0.159.0
