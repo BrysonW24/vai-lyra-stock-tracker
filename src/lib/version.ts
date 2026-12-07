@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.153.0',
+    date: '2026-12-07',
+    title: 'More of Europe and Asia on the world board',
+    highlights: [
+      'The world board and the Telegram reads now cover 67 markets, shares and currencies, up from 39.',
+      'Added: more European and Asian indices, chip and technology leaders, and five currencies against the US dollar.',
+      'Lyra can save each market\'s closing price after it shuts. This starts once the database change is applied; until then prices are read live as before.',
+    ],
+  },
+  {
     version: '0.149.13',
     date: '2026-12-07',
     title: 'Plan sizes in your currency, no advice to rebalance, no prices for retired tickers',

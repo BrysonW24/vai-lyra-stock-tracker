@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.153.0] - 2026-12-07
+
+More of Europe and Asia on the world board.
+
+### Changed
+
+- The world board and the Telegram reads now cover 67 markets, shares and currencies, up from 39.
+- Added: more European and Asian indices, chip and technology leaders, and five currencies against the US dollar.
+- Lyra can save each market's closing price after it shuts. This starts once the database change is applied; until then prices are read live as before.
+
 ## [0.149.13] - 2026-12-07
 
 Plan sizes in your currency, no advice to rebalance, no prices for retired tickers.
@@ -2159,7 +2169,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.13...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.0...HEAD
+[0.153.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.13...v0.153.0
 [0.149.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.9...v0.149.13
 [0.149.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.8...v0.149.9
 [0.149.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.7...v0.149.8

@@ -572,6 +572,10 @@ nightly (in digest_job): market_calendar_events seeded + maintained   macro_cale
                            -> calendar board; loop 3 sends the earnings/IPO T-1 notices
                               and the CGT radar built on these + portfolio dates
 
+four weekday crons:      world_sessions (each market's completed daily close)  world-sessions.yml
+                           -> world board + circle reads take these first, live when the market
+                              has moved on                                  src/lib/world/stored.ts
+
 Vercel cron 13:00 UTC:   /api/ingestion/gov-awards - daily federal-award pull (6h-cached,
                            live/mixed/sample provenance) -> ingestion proof surfaces
 ```
@@ -827,6 +831,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `model-bakeoff.yml` | 3f, 8 | hand-started; its scorecards are read by a person |
 | `morning-guide.yml` | 3e |  |
 | `rba-decision-alert.yml` | 6 |  |
+| `world-sessions.yml` | 6 | records each world market's completed session |
 | `vercel:/api/ingestion/gov-awards` | 6 |  |
 | `ci.yml` | 11 |  |
 | `deploy-smoke.yml` | 11 |  |
@@ -875,6 +880,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `scout_stoplist` | 5 |  |
 | `market_calendar_events` | 6 |  |
 | `market_context_snapshots` | 6 |  |
+| `world_sessions` | 6 | the world board and circle reads take these first |
 | `company_events` | 7 |  |
 | `event_risks` | 7 | written, never read |
 | `fundamental_snapshots` | 7 |  |
