@@ -87,6 +87,10 @@ def _clean_datetime(value: object) -> datetime:
 class YFinanceProvider:
     source = "yfinance"
 
+    def __init__(self) -> None:
+        # What Yahoo says each fetched symbol is. Filled from the same response as the bars.
+        self.listings: dict[str, dict] = {}
+
     def fetch_ohlcv(self, symbol: str, timeframe: str, lookback_days: int) -> list[Candle]:
         import yfinance as yf
 
@@ -98,22 +102,28 @@ class YFinanceProvider:
         interval = interval_map.get(timeframe, timeframe)
         period = f"{lookback_days}d"
 
+        # Ticker.history is what yf.download calls underneath; going to it directly also yields the
+        # listing's name and type (see ticker_health) without a second request.
+        listing = yf.Ticker(symbol)
         frame = download_with_retry(
-            lambda: yf.download(
-                symbol,
-                period=period,
-                interval=interval,
-                progress=False,
-                auto_adjust=False,
-                threads=False,
-            )
+            lambda: listing.history(period=period, interval=interval, auto_adjust=False, actions=False)
         )
 
         if frame.empty:
             return []
 
-        if isinstance(frame.columns, pd.MultiIndex):
-            frame.columns = [str(column[0]) for column in frame.columns]
+        try:
+            meta = listing.history_metadata or {}
+            self.listings[symbol] = {
+                "name": meta.get("longName") or meta.get("shortName"),
+                "type": meta.get("instrumentType"),
+            }
+        except Exception:  # noqa: BLE001 - no description just means the name cannot be checked
+            logger.debug("yfinance: no listing metadata for %s", symbol)
+
+        # As yf.download did: daily bars are dated, not timed in the exchange's zone.
+        if not interval.endswith(("m", "h")) and getattr(frame.index, "tz", None) is not None:
+            frame.index = frame.index.tz_localize(None)
 
         frame = frame.reset_index()
         time_column = "Datetime" if "Datetime" in frame.columns else "Date"

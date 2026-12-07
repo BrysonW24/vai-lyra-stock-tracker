@@ -17,6 +17,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from workers.stock_scanner.config import Settings, load_settings
+from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.notification_dispatch import dispatch_notification
 from workers.stock_scanner.outcome_engine import (
@@ -238,9 +239,10 @@ def main() -> None:
             },
         )
     except Exception as exc:
-        LOGGER.exception("Outcome job failed")
-        repo.finish_run(run_id, status="failed", error_message=str(exc))
-        raise
+        # No traceback: this job reads accounts, the log is public and so is the run table.
+        LOGGER.error("Outcome job failed: %s", describe_error(exc))
+        repo.finish_run(run_id, status="failed", error_message=describe_error(exc))
+        raise SystemExit(1) from None
 
 
 if __name__ == "__main__":

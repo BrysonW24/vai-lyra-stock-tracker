@@ -16,6 +16,7 @@ Three things the per-worker `requests.get` calls each got wrong, fixed once here
 from __future__ import annotations
 
 import logging
+import os
 import time
 from typing import Any, Callable
 
@@ -37,6 +38,17 @@ class FinnhubError(RuntimeError):
 
 def redact(text: str, api_key: str) -> str:
     return text.replace(api_key, "[redacted]") if api_key else text
+
+
+def skip_without_key(worker: str, repo: Any) -> bool:
+    """True when a scheduled (database-connected) run has no key, so there is nothing real to do.
+
+    Without a database the workers still run on their sample providers, which is the local demo.
+    """
+    if os.getenv("FINNHUB_API_KEY") or not getattr(repo, "enabled", False):
+        return False
+    print(f"::notice::{worker} worker skipped: FINNHUB_API_KEY is not set, so there is nothing real to fetch or store.")
+    return True
 
 
 def reset_throttle() -> None:
