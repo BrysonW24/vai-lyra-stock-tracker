@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.199.3] - 2026-12-07
+
+The Solo trade log says what it sends.
+
+### Changed
+
+- The trade log is saved on your device; pricing a trade sends the ticker, and a trade you log in the chat is read by code on our server
+- Confirming a chat trade without an account no longer sends it a second time
+
 ## [0.172.9] - 2026-12-07
 
 The scanned dot follows the real scan.
@@ -3743,7 +3752,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.9...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.199.3...HEAD
+[0.199.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.9...v0.199.3
 [0.172.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.8...v0.172.9
 [0.172.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.7...v0.172.8
 [0.172.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.6...v0.172.7
