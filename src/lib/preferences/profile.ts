@@ -15,6 +15,9 @@ export const CAP_TIERS = choices.capTiers as ReadonlyArray<{ id: CapTier; label:
 export const SUBJECTS: readonly string[] = choices.subjects;
 export const REGIONS: readonly string[] = choices.regions;
 
+/** Said wherever someone chooses what to follow. */
+export const PILOT_COVERAGE = 'Lyra is in pilot. A size with nothing behind it sends nothing yet.';
+
 export const MAX_PROFILE_HOLDINGS = 20;
 /** A noticed interest stops counting after this many days. */
 export const NOTICED_DAYS = 30;
