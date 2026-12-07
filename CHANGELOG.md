@@ -19,6 +19,7 @@ Money totals that add up, live prices for every name you hold without an account
 - The IPO list drops sample companies that had been showing as real listings, and says when the calendar has not synced.
 - A government contract is tagged to a company only when the recipient is that company.
 - Searching a company name opens that company, and the paper bot explains in words why it could not run.
+- Pages with nothing synced (IPOs, Calendar, Fundamentals) say so, instead of showing example companies.
 - Companies that have stopped trading under their old symbol are gone from the lists, and Pure Storage shows as P (Everpure).
 
 ## [0.149.0] - 2026-12-07

@@ -58,7 +58,8 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
             news: intel.feed,
             newsSource: intel.source,
             events: calendar.events,
-            eventsSource: calendar.source,
+            // Hidden, not drawn as "no events", when the calendar could not be read.
+            eventsSource: calendar.unavailable ? 'sample' : calendar.source,
             pageMode: data.mode,
           }}
         />
