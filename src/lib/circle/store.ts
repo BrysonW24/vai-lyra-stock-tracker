@@ -81,6 +81,8 @@ export interface CircleMember {
   capTiers?: CapTier[];
   /** Tickers as they typed them (Yahoo style: NVDA, CBA.AX, 005930.KS), at most MAX_HOLDINGS. */
   holdings: string[];
+  /** Names they muted: still held, left out of "Your names" in their reads. */
+  muted?: string[];
   /** Which scheduled reads they get. Both on when they join. */
   reads: Record<ReadKind, boolean>;
   /** Paused = no scheduled reads; chat still works. */
@@ -147,6 +149,7 @@ function normaliseMember(raw: CircleMember | null): CircleMember | null {
     topics: asStrings(raw.topics).filter(isCircleTopic),
     capTiers: CAP_TIERS.map((tier) => tier.id).filter((id) => asStrings(raw.capTiers).includes(id)),
     holdings: asStrings(raw.holdings).slice(0, MAX_HOLDINGS),
+    muted: asStrings(raw.muted).slice(0, MAX_HOLDINGS),
     reads: { morning: raw.reads?.morning !== false, evening: raw.reads?.evening !== false },
     paused: raw.paused === true,
     pausedBy: raw.pausedBy === 'blocked' ? 'blocked' : null,

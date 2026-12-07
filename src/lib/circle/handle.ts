@@ -45,6 +45,7 @@ import {
   meText,
   membersInOrder,
   membersText,
+  muteKeyboard,
   NOT_ADVICE,
   notedKeyboard,
   OWNER_TEXT,
@@ -60,6 +61,7 @@ import {
   topicsLine,
   welcomeText,
   whyKeyboard,
+  whyThisText,
   WHY_REASONS,
 } from './ui';
 
@@ -105,6 +107,12 @@ export interface CircleIo {
   /** Run work after the response is sent (next/server after() in the route; immediate in tests). */
   later: (work: () => Promise<void>) => void;
   config: CircleConfig;
+  /** Where "Open in Lyra" points; no button without it. */
+  appUrl?: string | null;
+  /** Set (or, for null, clear) the command menu Telegram shows in one chat. */
+  setMenu?: (chatId: string, menu: 'member' | 'owner' | null) => Promise<unknown>;
+  /** Count a button tap in the messaging ledger - counts only, never who. */
+  count?: (readId: string, metric: 'rated_up' | 'rated_down' | 'asked_why' | 'muted_name') => Promise<unknown>;
   converseDeps?: ConverseDeps;
   snapshot?: () => Promise<WorldSnapshot>;
   now?: () => Date;
@@ -239,9 +247,10 @@ async function readOut(kind: 'world' | 'read', member: CircleMember | null, chat
     await io.send(chatId, personalise(read, null), key, { parseMode: 'HTML' });
     return;
   }
-  const moves = member.holdings.length ? await describeHoldings(member.holdings).catch(() => []) : [];
-  const names = yourNamesHtml(member.holdings.map((symbol, index) => ({ symbol, move: moves[index] ?? null })));
-  await io.send(chatId, personalise(read, member, names), key, { parseMode: 'HTML', replyMarkup: rateKeyboard(read.readId) });
+  const shown = member.holdings.filter((symbol) => !(member.muted ?? []).includes(symbol));
+  const moves = shown.length ? await describeHoldings(shown).catch(() => []) : [];
+  const names = yourNamesHtml(shown.map((symbol, index) => ({ symbol, move: moves[index] ?? null })));
+  await io.send(chatId, personalise(read, member, names), key, { parseMode: 'HTML', replyMarkup: rateKeyboard(read.readId, io.appUrl ?? null) });
 }
 
 // --- joining -------------------------------------------------------------------------------------
@@ -277,6 +286,7 @@ async function join(message: InboundMessage, flow: 'invite' | 'owner', code: str
       };
   await store.saveMember(member);
   console.info(JSON.stringify({ at: 'circle', event: 'joined', role: member.role, upgraded: Boolean(existing) }));
+  await io.setMenu?.(message.chatId, member.role);
   await reply(welcomeText(member, await ownerNames(store)), { replyMarkup: topicKeyboard(member.topics) });
   if (member.role === 'owner') {
     await io.send(message.chatId, OWNER_TEXT, `circle:owner:${message.updateId}`);
@@ -350,6 +360,8 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
   const owner = member.role === 'owner';
   switch (command.kind) {
     case 'help':
+      // Also gives anyone who joined before the menu existed theirs.
+      await io.setMenu?.(message.chatId, member.role);
       await reply(owner ? `${HELP_TEXT}\n\n${OWNER_TEXT}` : HELP_TEXT);
       return;
     case 'privacy':
@@ -387,7 +399,8 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
         return;
       }
       const holdings = [...new Set([...member.holdings, ...command.symbols])].slice(0, MAX_HOLDINGS);
-      await store.saveMember({ ...member, holdings });
+      // Adding a name again takes the mute off it.
+      await store.saveMember({ ...member, holdings, muted: (member.muted ?? []).filter((symbol) => !command.symbols.includes(symbol)) });
       await reply(`Added. Your names: ${holdings.join(', ')}.${command.rejected.length ? ` Not tickers I could read: ${command.rejected.join(', ')}.` : ''} They come first in your reads, and you can ask about them any time.`);
       return;
     }
@@ -421,6 +434,7 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
     case 'leave': {
       const lastOwner = owner && (await store.ownerIds()).every((id) => id === member.chatId);
       await store.removeMember(member.chatId);
+      await io.setMenu?.(member.chatId, null);
       await reply(
         `Done - you have left the circle and Lyra has forgotten you: your name, topics, sizes and names, your requests, our chat and your 👍/👎. Feedback notes you sent stay with the owners. The invite link brings you back any time.${lastOwner ? " You were the circle's only owner: notes members send now wait in /feedbacks until someone opens the owner link." : ''}`,
       );
@@ -488,6 +502,7 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
       const name = plainName(target.name, 'that member');
       if (verb === 'kick') {
         await store.removeMember(target.chatId);
+        await io.setMenu?.(target.chatId, null);
         await io.send(target.chatId, "You've been removed from Lyra's circle by one of its owners, and Lyra has forgotten your record and our chat.", `circle:kicked:${message.updateId}`);
         await reply(`Removed ${name}. The same invite link would let them back in - change CIRCLE_INVITE_CODE on the app to keep them out (that removes nobody else).`);
         await tellOwners(io, `${name} was removed from the circle by ${plainName(member.name, 'an owner')}.`, `circle:kick:${message.updateId}`, member.chatId);
@@ -498,6 +513,7 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
         return;
       }
       await store.saveMember({ ...target, role: 'member' });
+      await io.setMenu?.(target.chatId, 'member');
       await io.send(target.chatId, "You're a member of Lyra's circle now, no longer an owner.", `circle:demoted:${message.updateId}`);
       await reply(`${name} is a member now.`);
       await tellOwners(io, `${name} is no longer an owner (changed by ${plainName(member.name, 'an owner')}).`, `circle:demote:${message.updateId}`, member.chatId);
@@ -695,9 +711,35 @@ export async function handleCircleTap(tap: InboundTap, io: CircleIo): Promise<bo
         return true;
       case 'rate':
         await io.store.rate(parsed.readId, member.chatId, parsed.rating);
+        await io.count?.(parsed.readId, parsed.rating === 'u' ? 'rated_up' : 'rated_down');
         await io.answerTap(tap.id, parsed.rating === 'u' ? 'Thanks!' : 'What was off?');
         if (ownChat) await io.editMarkup(tap.chatId, tap.messageId!, parsed.rating === 'u' ? notedKeyboard(parsed.readId) : whyKeyboard(parsed.readId));
         return true;
+      case 'why_this':
+        await io.count?.(parsed.readId, 'asked_why');
+        await io.answerTap(tap.id);
+        await io.send(member.chatId, whyThisText(member), `circle:why-this:${tap.id}`);
+        return true;
+      case 'mute_menu': {
+        const open = member.holdings.filter((symbol) => !(member.muted ?? []).includes(symbol));
+        await io.answerTap(tap.id);
+        await io.send(
+          member.chatId,
+          open.length ? 'Which name should your reads leave out?' : 'There is no name to mute. Add the ones you hold with /hold NVDA.',
+          `circle:mute-menu:${tap.id}`,
+          open.length ? { replyMarkup: muteKeyboard(parsed.readId, open) } : undefined,
+        );
+        return true;
+      }
+      case 'mute_name': {
+        if (!member.holdings.includes(parsed.symbol)) break;
+        await io.store.saveMember({ ...member, muted: [...new Set([...(member.muted ?? []), parsed.symbol])] });
+        await io.count?.(parsed.readId, 'muted_name');
+        await io.answerTap(tap.id, 'Muted');
+        if (ownChat) await io.editMarkup(tap.chatId, tap.messageId!, { inline_keyboard: [] });
+        await io.send(member.chatId, `${parsed.symbol} is left out of "Your names" in your reads. /hold ${parsed.symbol} brings it back.`, `circle:muted:${tap.id}`);
+        return true;
+      }
       case 'why': {
         // One reason per member per read reaches the owners - a member cannot flood them by tapping.
         if (!(await io.store.claimOnce(`why:${parsed.readId}:${member.chatId}`, ONCE_TTL))) {
