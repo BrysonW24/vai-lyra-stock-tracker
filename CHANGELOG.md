@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.166.32] - 2026-12-07
+
+A tidier message schedule screen.
+
+### Changed
+
+- One tab is marked at a time, the Schedule link sits with the other tabs, and the buttons are easier to tap.
+
 ## [0.166.31] - 2026-12-07
 
 Chat says when a price was read.
@@ -3246,7 +3254,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.31...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.32...HEAD
+[0.166.32]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.31...v0.166.32
 [0.166.31]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.30...v0.166.31
 [0.166.30]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.29...v0.166.30
 [0.166.29]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.28...v0.166.29

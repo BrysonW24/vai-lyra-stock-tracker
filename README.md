@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.166.32  2026-12-07  A tidier message schedule screen
 0.166.31  2026-12-07  Chat says when a price was read
 0.166.30  2026-12-07  No stored Quality score when a figure is missing
 0.166.29  2026-12-07  The written reads state no fixed number of names
@@ -741,7 +742,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(305 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(306 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
