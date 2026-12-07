@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.168.14] - 2026-12-07
+
+Setup sector tiles add up to the names scanned.
+
+### Changed
+
+- The sector tiles on the setup screen are now counted from the same read as the total, so they add up to it. Where that cannot be read, they name the sectors with no figure.
+
 ## [0.168.13] - 2026-12-07
 
 An empty wire no longer says Live.
@@ -3460,7 +3468,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.13...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.14...HEAD
+[0.168.14]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.13...v0.168.14
 [0.168.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.12...v0.168.13
 [0.168.11]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.10...v0.168.11
 [0.168.10]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.9...v0.168.10
