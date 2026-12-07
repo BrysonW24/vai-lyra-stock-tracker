@@ -70,7 +70,7 @@ import { captureInteraction } from '@/lib/twin/capture';
 import { NavCustomizer } from '@/components/NavCustomizer';
 import { getPrimaryHrefs, setPrimaryHrefs, clearPrimaryHrefs, sanitizePrimaries } from '@/lib/nav-prefs';
 import { ViewModeToggle } from '@/components/simple/ViewModeToggle';
-import { DEFAULT_VIEW_MODE, SIMPLE_NAV_HREFS, type ViewMode } from '@/lib/view-mode';
+import { DEFAULT_VIEW_MODE, SHORT_NAV_HREFS, SHORT_NAV_NAMES, SIMPLE_NAV_HREFS, type ViewMode } from '@/lib/view-mode';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { openLauncher } from '@/lib/launcher-events';
 
@@ -183,13 +183,15 @@ export interface AppShellProps {
    * visitor's cookie and hands it down, so the first byte of HTML already carries the right nav.
    */
   viewMode?: ViewMode;
+  /** The reader's "Short navigation" setting. Off unless they turned it on; Simple view only. */
+  shortNav?: boolean;
 }
 
 /**
  * The interactive shell. Render it through `AppShell` (the server wrapper in ./AppShell), which
  * resolves the view mode; import this directly only where there is no request to read (tests).
  */
-export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }: AppShellProps) {
+export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, shortNav = false }: AppShellProps) {
   const pathname = usePathname();
   const isSimple = viewMode === 'simple';
   const soloMode = !isSupabaseConfigured();
@@ -218,12 +220,22 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }:
     }
   }, []);
 
-  // Simple view pins its own six; the user's custom bar belongs to Full view.
-  const primaryHrefs = isSimple ? [...SIMPLE_NAV_HREFS] : (customPrimaries ?? DEFAULT_PRIMARY_HREFS);
-  const primaryItems = primaryHrefs.map((href) => NAV_BY_HREF.get(href)).filter((i): i is NavItem => Boolean(i));
+  // Simple view pins its own six (or the short bar, if chosen); a custom bar belongs to Full view.
+  const short = isSimple && shortNav;
+  const primaryHrefs: string[] = short
+    ? [...SHORT_NAV_HREFS]
+    : isSimple
+      ? [...SIMPLE_NAV_HREFS]
+      : (customPrimaries ?? DEFAULT_PRIMARY_HREFS);
+  const named = (item: NavItem): NavItem => {
+    const name = short ? SHORT_NAV_NAMES[item.href] : undefined;
+    return name ? { ...item, label: name, short: name } : item;
+  };
+  const exploreName = short ? 'Research' : 'Explore';
+  const primaryItems = primaryHrefs.map((href) => NAV_BY_HREF.get(href)).filter((i): i is NavItem => Boolean(i)).map(named);
 
-  const phoneHrefs = !isSimple && customPrimaries ? customPrimaries : PHONE_NAV_HREFS;
-  const phoneItems = phoneHrefs.map((href) => NAV_BY_HREF.get(href)).filter((i): i is NavItem => Boolean(i));
+  const phoneHrefs = short ? primaryHrefs : !isSimple && customPrimaries ? customPrimaries : PHONE_NAV_HREFS;
+  const phoneItems = phoneHrefs.map((href) => NAV_BY_HREF.get(href)).filter((i): i is NavItem => Boolean(i)).map(named);
 
   // Persist an edited bar. Landing exactly on the defaults clears the override, so a future change to the
   // defaults still reaches the user; any other layout is saved as their explicit choice.
@@ -317,11 +329,25 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }:
               </span>
             </Link>
           ))}
+          {short && (
+            <button
+              type="button"
+              onClick={() => openLauncher('chat')}
+              aria-label="Ask Lyra"
+              aria-haspopup="dialog"
+              className="group relative grid h-11 w-11 shrink-0 place-items-center rounded-cell text-ink-2 transition hover:bg-panel"
+            >
+              <Sparkles size={18} className="text-pending opacity-75 transition group-hover:opacity-100" />
+              <span className="pointer-events-none absolute left-14 z-20 hidden whitespace-nowrap rounded-cell border border-line-strong bg-panel px-2 py-1 text-xs text-ink-title shadow-xl group-hover:block group-focus-visible:block">
+                Ask
+              </span>
+            </button>
+          )}
           <span aria-hidden className="mb-1 mt-1 h-px w-7 shrink-0 bg-line" />
           <button
             type="button"
             onClick={() => setExploreOpen(true)}
-            title="Explore everything"
+            title={short ? exploreName : 'Explore everything'}
             aria-haspopup="dialog"
             aria-expanded={exploreOpen}
             className={`group relative grid h-11 w-11 place-items-center rounded-cell transition ${
@@ -330,7 +356,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }:
           >
             <LayoutGrid size={18} className={exploreActive ? undefined : 'opacity-75 transition group-hover:opacity-100'} />
             <span className="pointer-events-none absolute left-14 z-20 hidden whitespace-nowrap rounded-cell border border-line-strong bg-panel px-2 py-1 text-xs text-ink-title shadow-xl group-hover:block group-focus-visible:block">
-              Explore everything
+              {short ? exploreName : 'Explore everything'}
             </span>
           </button>
         </nav>
@@ -538,7 +564,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }:
             }`}
           >
             <LayoutGrid size={20} className={phoneExploreActive ? undefined : 'opacity-80'} />
-            <span className="whitespace-nowrap leading-none tracking-tight">Explore</span>
+            <span className="whitespace-nowrap leading-none tracking-tight">{exploreName}</span>
           </button>
         </div>
       </nav>
@@ -546,8 +572,8 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }:
       {/* Explore drawer - every surface behind the daily-drivers, grouped by the job it does. Opens
           from the rail/bottom-bar Explore control; closes on backdrop, X, Escape, or navigation. */}
       {exploreOpen && (
-        <div className="fixed inset-0 z-50 flex" role="dialog" aria-modal="true" aria-label="Explore all surfaces">
-          <button type="button" aria-label="Close Explore" className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={closeExplore} />
+        <div className="fixed inset-0 z-50 flex" role="dialog" aria-modal="true" aria-label={short ? exploreName : 'Explore all surfaces'}>
+          <button type="button" aria-label={`Close ${exploreName}`} className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={closeExplore} />
           <div
             className="glass-chrome relative ml-auto flex h-full w-full max-w-md flex-col border-l border-line shadow-2xl"
             style={{ paddingBottom: 'env(safe-area-inset-bottom)', paddingRight: 'env(safe-area-inset-right)' }}
@@ -557,7 +583,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }:
               style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}
             >
               {customizing ? <Pin size={16} className="text-accent" /> : <LayoutGrid size={16} className="text-accent" />}
-              <h2 className="text-sm font-semibold text-ink">{customizing ? 'Customise your bar' : 'Explore'}</h2>
+              <h2 className="text-sm font-semibold text-ink">{customizing ? 'Customise your bar' : exploreName}</h2>
               <span className="hidden text-[11px] text-ink-3 sm:inline">
                 {customizing ? 'Drag to reorder, add or remove' : 'everything behind your desk'}
               </span>
@@ -566,7 +592,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }:
                 <span className="inline-flex sm:hidden">
                   <ViewModeToggle mode={viewMode} />
                 </span>
-                {/* Customising the bar is a Full-view power: Simple pins its own six and has
+                {/* Customising the bar is a Full-view power: Simple pins its own bar and has
                     nothing to configure, which is the point of it. */}
                 {!isSimple && (
                 <button
@@ -650,7 +676,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }:
                                   className="shrink-0"
                                   style={active ? undefined : { color: bucket.color, opacity: 0.9 }}
                                 />
-                                <span className="truncate">{item.label}</span>
+                                <span className="truncate">{named(item).label}</span>
                                 {onBar && !active && <Pin size={11} className="ml-auto shrink-0 text-accent" />}
                               </Link>
                             );

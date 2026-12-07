@@ -9,6 +9,7 @@ import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, format
 import { StatusBadge } from '@/components/StatusBadge';
 import { TickerLogo } from '@/components/TickerLogo';
 import { SignalDrawer } from '@/components/SignalDrawer';
+import { TrackRecordLink } from '@/components/track-record/TrackRecordLink';
 import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
 import {
   loadLocalHoldings,
@@ -211,6 +212,7 @@ export function SignalTable({
             />
           </div>
           <p className="mt-1 font-mono text-xs text-ink-2">Showing {rows.length} of {signals.length} names</p>
+          <TrackRecordLink />
         </div>
         {!compact && (
           <div className="flex flex-wrap items-center gap-2">

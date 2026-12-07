@@ -90,12 +90,15 @@ async function answer(beat: string) {
 }
 
 const finished = () => waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+const movedTo = (beat: string) => waitFor(() => expect(window.location.search).toBe(`?beat=${beat}`));
+/** Holdings and watchlist lead on to another question; the rest return home. */
+const saved = (beat: string) => (beat === 'holdings' ? movedTo('watchlist') : beat === 'watchlist' ? movedTo('profile') : finished());
 const writes = () => calls.map((call) => `${call.method} ${call.url}`);
 
 describe('answering one setup question later', () => {
   it('watchlist: leaves the saved profile, alerts and holdings alone', async () => {
     await answer('watchlist');
-    await finished();
+    await movedTo('profile');
     expect(writes()).toEqual([]);
   });
 
@@ -119,7 +122,7 @@ describe('answering one setup question later', () => {
       savedAt: '2026-12-07T00:00:00Z',
     });
     await answer('holdings');
-    await finished();
+    await movedTo('watchlist');
     expect(writes()).toEqual(['POST /api/portfolio']);
     expect(calls[0].body).toMatchObject({ symbol: 'NVDA', quantity: 2, averageBuyPrice: 100 });
   });
@@ -154,8 +157,26 @@ describe('answering one setup question later', () => {
     saveLocalHoldings([{ symbol: 'CBA.AX', quantity: 3, averageBuyPrice: 90 }]);
     saveLocalWatchlist([{ symbol: 'AMD' }]);
     await answer(beat);
-    await finished();
+    await saved(beat);
     expect(loadLocalHoldings().map((h) => h.symbol)).toEqual(['CBA.AX']);
     expect(loadLocalWatchlist().map((w) => w.symbol)).toEqual(['AMD']);
+  });
+
+  it('goes on to each next question and goes home only after the last', async () => {
+    configured = false;
+    await answer('holdings');
+    await movedTo('watchlist');
+    expect(replace).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByText(/^continue$/i));
+    await movedTo('profile');
+    expect(await screen.findByText(/^(save answers|choose an answer to continue)$/i)).toBeTruthy();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('Back on a single question returns home', async () => {
+    window.history.replaceState(null, '', '/onboarding?beat=watchlist');
+    render(<OnboardingPage />);
+    fireEvent.click(await screen.findByText(/^back$/i));
+    expect(replace).toHaveBeenCalledWith('/');
   });
 });
