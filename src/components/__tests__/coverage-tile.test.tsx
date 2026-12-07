@@ -40,6 +40,31 @@ describe('the Coverage face', () => {
     expect(seen).not.toMatch(/US tech/);
   });
 
+  // At 375 the tile is 97px wide: '11 sectors' set normally is 100px, set tighter 89px.
+  it('sets a two-digit count tighter on a phone, and a one-digit count as before', () => {
+    const symbols = Array.from({ length: 11 }, (_, i) => `S${i}`);
+    const eleven = {
+      ...account,
+      signals: symbols.map((symbol) => ({ ...first, symbol })),
+      tickers: symbols.map((symbol, i) => ticker(symbol, `category_${i}`)),
+    } as unknown as DashboardData;
+    const detail = (data: DashboardData, text: string) => {
+      vi.useFakeTimers();
+      const view = render(<MetricStrip data={data} />);
+      for (let i = 0; i < 40; i++) {
+        const found = [...view.container.querySelectorAll('p')].find((p) => p.textContent === text);
+        if (found) return found.className;
+        act(() => void vi.advanceTimersByTime(1500));
+      }
+      return '';
+    };
+    expect(detail(eleven, 'US · 11 sectors')).toContain('max-sm:tracking-tighter');
+    cleanup();
+    const two = detail(account, 'US · 2 sectors');
+    expect(two).toContain('text-ink-3');
+    expect(two).not.toContain('tracking');
+  });
+
   it('says the data is unavailable when the read failed', () => {
     expect(faces({ ...account, unavailable: true, signals: [] })).toContain('data unavailable');
   });
