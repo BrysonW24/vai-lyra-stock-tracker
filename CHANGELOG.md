@@ -16,6 +16,14 @@ See what Lyra knows about you, and correct or clear it.
 - Change any of it from the same screen, clear your setup answers or what was noticed, and download your account.
 - Facts you tell Lyra will be listed and can be forgotten once memory is switched on.
 
+## [0.180.1] - 2026-12-07
+
+The morning slot covers Saturday.
+
+### Changed
+
+- The morning and evening times now have their own days. Mornings start at Tuesday to Saturday, so Friday's US session is not missed.
+
 ## [0.180.0] - 2026-12-07
 
 Pick when you hear from Lyra.
@@ -242,6 +250,38 @@ More of Europe and Asia on the world board.
 - The world board and the Telegram reads now cover 67 markets, shares and currencies, up from 39.
 - Added: more European and Asian indices, chip and technology leaders, and five currencies against the US dollar.
 - Lyra can save each market's closing price after it shuts. This starts once the database change is applied; until then prices are read live as before.
+
+## [0.152.0] - 2026-12-07
+
+Tick the company sizes you care about when you set up.
+
+### Changed
+
+- Account setup now asks which company sizes you want to hear about, from penny stocks to ultra large. Optional, and Lyra says plainly that it is in pilot.
+- The choice is kept on your device, and with your account once that is switched on. Updates are not sorted by size yet.
+
+## [0.151.0] - 2026-12-07
+
+Set up what you follow inside Telegram, and ask Lyra to cover more.
+
+### Changed
+
+- Joining the Telegram circle now asks what you follow and then which company sizes, from penny stocks to ultra large, all by tapping. /sizes changes it. Reads are not sorted by size yet.
+- Lyra says plainly that it is in pilot: about 60 US tech names followed closely, plus news it can source.
+- /tickers asks for names or sizes you want covered. The owners see how many people asked for each, never who.
+- /bug, /idea and /praise send a note to the owners marked as that.
+
+## [0.150.0] - 2026-12-07
+
+A free evening briefing: news pages Lyra opens itself, written by an open model, your names first.
+
+### Changed
+
+- The evening briefing now has a free version that needs no database and no paid key. A scheduled job reads the open news feeds Lyra follows, opens each chosen page itself, and an open-source model writes one short item from what is on that page, with the link.
+- Every item is checked twice before you see it: each figure must be on the page it came from, with no advice and no price calls. An item that fails is left out, never edited.
+- It appears on Updates and AI Briefing. Items about names you hold or watch come first, ordered in your browser when you have no account - your holdings are not sent anywhere for this.
+- It is shown in the app only. Sending it to Telegram and email subscribers comes in a later release.
+- An old briefing says how old it is, and when none is coming Lyra says it is not running and what to read instead.
 
 ## [0.149.13] - 2026-12-07
 
@@ -2398,6 +2438,7 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...HEAD
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
+[0.180.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.180.1
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.1...v0.180.0
 [0.159.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.1...v0.159.2
 [0.159.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.0...v0.159.1
@@ -2422,6 +2463,9 @@ technology stocks. Runs on built-in demo data with zero setup.
 [0.153.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.1...v0.153.2
 [0.153.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.0...v0.153.1
 [0.153.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.13...v0.153.0
+[0.152.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.151.0...v0.152.0
+[0.151.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.150.0...v0.151.0
+[0.150.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.146.0...v0.150.0
 [0.149.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.9...v0.149.13
 [0.149.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.8...v0.149.9
 [0.149.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.7...v0.149.8

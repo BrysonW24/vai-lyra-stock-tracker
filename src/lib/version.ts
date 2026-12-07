@@ -33,6 +33,14 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.180.1',
+    date: '2026-12-07',
+    title: 'The morning slot covers Saturday',
+    highlights: [
+      'The morning and evening times now have their own days. Mornings start at Tuesday to Saturday, so Friday\'s US session is not missed.',
+    ],
+  },
+  {
     version: '0.180.0',
     date: '2026-12-07',
     title: 'Pick when you hear from Lyra',
@@ -257,6 +265,38 @@ export const RELEASES: Release[] = [
       'The world board and the Telegram reads now cover 67 markets, shares and currencies, up from 39.',
       'Added: more European and Asian indices, chip and technology leaders, and five currencies against the US dollar.',
       'Lyra can save each market\'s closing price after it shuts. This starts once the database change is applied; until then prices are read live as before.',
+    ],
+  },
+  {
+    version: '0.152.0',
+    date: '2026-12-07',
+    title: 'Tick the company sizes you care about when you set up',
+    highlights: [
+      'Account setup now asks which company sizes you want to hear about, from penny stocks to ultra large. Optional, and Lyra says plainly that it is in pilot.',
+      'The choice is kept on your device, and with your account once that is switched on. Updates are not sorted by size yet.',
+    ],
+  },
+  {
+    version: '0.151.0',
+    date: '2026-12-07',
+    title: 'Set up what you follow inside Telegram, and ask Lyra to cover more',
+    highlights: [
+      'Joining the Telegram circle now asks what you follow and then which company sizes, from penny stocks to ultra large, all by tapping. /sizes changes it. Reads are not sorted by size yet.',
+      'Lyra says plainly that it is in pilot: about 60 US tech names followed closely, plus news it can source.',
+      '/tickers asks for names or sizes you want covered. The owners see how many people asked for each, never who.',
+      '/bug, /idea and /praise send a note to the owners marked as that.',
+    ],
+  },
+  {
+    version: '0.150.0',
+    date: '2026-12-07',
+    title: 'A free evening briefing: news pages Lyra opens itself, written by an open model, your names first',
+    highlights: [
+      'The evening briefing now has a free version that needs no database and no paid key. A scheduled job reads the open news feeds Lyra follows, opens each chosen page itself, and an open-source model writes one short item from what is on that page, with the link.',
+      'Every item is checked twice before you see it: each figure must be on the page it came from, with no advice and no price calls. An item that fails is left out, never edited.',
+      'It appears on Updates and AI Briefing. Items about names you hold or watch come first, ordered in your browser when you have no account - your holdings are not sent anywhere for this.',
+      'It is shown in the app only. Sending it to Telegram and email subscribers comes in a later release.',
+      'An old briefing says how old it is, and when none is coming Lyra says it is not running and what to read instead.',
     ],
   },
   {
