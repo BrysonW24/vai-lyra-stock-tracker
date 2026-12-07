@@ -23,6 +23,12 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.180.4',
+    date: '2026-12-07',
+    title: 'No stored Quality score when a figure is missing',
+    highlights: ['The background copy of the Quality score no longer counts a missing figure as zero. Like the page, it gives no score.'],
+  },
+  {
     version: '0.180.3',
     date: '2026-12-07',
     title: 'The stored Quality score matches the one on screen',

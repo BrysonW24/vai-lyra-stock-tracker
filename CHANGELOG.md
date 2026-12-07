@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.180.4] - 2026-12-07
+
+No stored Quality score when a figure is missing.
+
+### Changed
+
+- The background copy of the Quality score no longer counts a missing figure as zero. Like the page, it gives no score.
+
 ## [0.180.3] - 2026-12-07
 
 The stored Quality score matches the one on screen.
@@ -2808,7 +2816,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.3...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.4...HEAD
+[0.180.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.3...v0.180.4
 [0.180.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.9...v0.180.3
 [0.164.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.8...v0.164.9
 [0.164.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.7...v0.164.8
