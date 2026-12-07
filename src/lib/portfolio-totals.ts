@@ -75,6 +75,61 @@ export function bookTotals(holdings: PortfolioHolding[], preferred = 'USD', cash
   };
 }
 
+/** One lookup's price and the close before it, so the two always belong to the same read. */
+export interface DayQuote {
+  price?: number | null;
+  previousClose?: number | null;
+}
+
+export interface CurrencyDayChange {
+  currency: string;
+  /** Money gained or lost over the day, in `currency`. */
+  change: number;
+  /** `change` against what the same holdings were worth at the prior close. */
+  changePct: number;
+  /** The holdings the two figures cover. */
+  symbols: string[];
+}
+
+export interface DayChange {
+  /** One entry per currency with at least one usable holding. Never added together. */
+  totals: CurrencyDayChange[];
+  /** Holdings without both a price and a prior close. */
+  leftOut: string[];
+}
+
+const usable = (value: number | null | undefined): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0;
+
+/**
+ * The book's move over the latest session, per currency. A holding missing either figure is named in
+ * `leftOut` rather than counted as unmoved; with none usable there is no total at all.
+ */
+export function dayChangeByCurrency(holdings: PortfolioHolding[], quotes: Record<string, DayQuote | undefined>): DayChange {
+  const groups = new Map<string, { now: number; before: number; symbols: string[] }>();
+  const leftOut: string[] = [];
+  for (const holding of holdings) {
+    const { price, previousClose } = quotes[holding.symbol] ?? {};
+    if (!usable(price) || !usable(previousClose) || !usable(holding.quantity)) {
+      leftOut.push(holding.symbol);
+      continue;
+    }
+    const group = groups.get(currencyOf(holding)) ?? { now: 0, before: 0, symbols: [] };
+    group.now += price * holding.quantity;
+    group.before += previousClose * holding.quantity;
+    group.symbols.push(holding.symbol);
+    groups.set(currencyOf(holding), group);
+  }
+  return {
+    totals: [...groups].map(([currency, { now, before, symbols }]) => ({
+      currency,
+      change: now - before,
+      changePct: (now / before - 1) * 100,
+      symbols,
+    })),
+    leftOut,
+  };
+}
+
 /** Weight of each priced holding within its own currency; the worker's weight wins when set. */
 export function withPortfolioWeights(holdings: PortfolioHolding[]): PortfolioHolding[] {
   const totals = new Map(totalsByCurrency(holdings).map((total) => [total.currency, total.value]));

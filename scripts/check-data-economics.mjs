@@ -58,6 +58,8 @@ const DB_FAIL_MB = 300; // DATA-ECONOMICS.md "act now" tripwire
 const MONITORED = [
   // ~172 instruments x 260 sessions a year (about 45,000 rows). The app reads the newest 100 days; older rows are history.
   // `awaitingApply`: migration 063 is applied by hand, so a missing table is not drift yet.
+  // Market moves worth a look, a few hundred rows a year. Migration 080 is applied by hand.
+  { table: 'market_events', ageColumn: 'session_date', horizonDays: 90, budgetMb: 5, prunedBy: 'none', awaitingApply: true, feeds: 'nothing yet - the message jobs, once built' },
   { table: 'world_sessions', ageColumn: 'session_date', horizonDays: 730, budgetMb: 40, prunedBy: 'none', awaitingApply: true, feeds: 'world board + circle reads (100d)' },
   // Binding reader: yearly portfolio review baseline (first_close_at_or_after Jan 1 + 5 grace
   // days ~ 371d; review_job.py). gte+asc+limit-1 returns a LATER surviving bar if pruned tighter
