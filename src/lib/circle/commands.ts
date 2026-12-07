@@ -17,7 +17,8 @@
  * pairing - while /pause pauses the circle's reads only.
  */
 import { commandMap } from '@/lib/notifications/telegram-menu';
-import { QUOTE_SYMBOL_RE } from '@/lib/world/fetch';
+import { demoDashboardData } from '@/lib/demo-data';
+import { QUOTE_SYMBOL_RE, YAHOO_SUFFIXES } from '@/lib/world/fetch';
 import type { FeedbackKind } from '@/lib/preferences/requests';
 import { MAX_HOLDINGS } from './store';
 
@@ -71,21 +72,54 @@ export function parseSymbols(text: string): { symbols: string[]; rejected: strin
   return { symbols: symbols.slice(0, MAX_HOLDINGS), rejected };
 }
 
-/** Short words people type that are shaped like tickers. A message holding one is a sentence, not a list. */
-const NOT_NAMES = new Set(
-  'A AM AN AND ANY ARE AT BE BOTH BUT BY CAN COOL DID DO DONE FOR GO GOT GREAT HAS HAVE HELLO HELP HEY HI HOLD HOW I IF IN IS IT ME MY NAH NICE NO NONE NOPE NOT NOW OF OK OKAY ON OR OWN PLS SEND SKIP SO SOON SURE TA THANKS THAT THE THEM THIS THX TO UP US WE WHAT WHEN WHERE WHICH WHO WHY WILL YEAH YEP YES YET YOU YOUR'.split(' '),
+/** Replies that mean "not now": sign-up moves on and nothing is saved. */
+const SKIP_REPLIES = new Set(
+  [
+    'skip', 'later', 'maybe', 'maybe later', 'no', 'nope', 'nah', 'none', 'nothing', 'not now', 'not yet', 'no thanks', 'no thank you',
+    'thanks', 'thank you', 'thx', 'ta', 'cheers', 'ok', 'okay', 'k', 'cool', 'sure', 'sounds good', 'idk', 'dunno', 'not sure', 'pass', 'next', 'done',
+  ],
 );
+/** Tickers Lyra follows that are also everyday words: known only when typed in capitals or with a $. */
+const WORD_TICKERS: ReadonlySet<string> = new Set(['AI', 'NOW', 'NET', 'PATH', 'S', 'SNOW', 'XYZ']);
+const KNOWN_TICKERS: ReadonlySet<string> = new Set(demoDashboardData.tickers.map((ticker) => ticker.symbol));
+/** Words that open a question, which the chat answers as before. */
+const ASKING = /^(how|what|why|when|where|which|who|is|are|can|could|does|do|did|should|will|would|tell|show)\b/i;
+/** Allowed beside a list: "100 NVDA and 20 shares CBA.AX". */
+const FILLER: ReadonlySet<string> = new Set(['i', 'hold', 'have', 'own', 'and', '&', 'x', 'shares', 'share', 'units', 'of', '@']);
+const QUANTITY = /^(x?\d[\d,]*(\.\d+)?x?)$/i;
+
+export type NamesReply = { kind: 'names'; symbols: string[] } | { kind: 'skip' } | { kind: 'unknown'; words: string[] };
 
 /**
- * A reply to "which names do you hold?", read by code only: a bare list of tickers, or null when it
- * is anything else, so a question asked half way through sign-up is still answered as a question.
+ * A reply to "which names do you hold?", read by code only. A ticker is saved when Lyra knows it, it
+ * carries a $ or a real exchange suffix, or it is typed in capitals beside a quantity - never because
+ * a word is shaped like one. Null is a question or a sentence, which the chat answers as before.
  */
-export function namesFromText(text: string): string[] | null {
+export function readNamesReply(text: string): NamesReply | null {
   if (text.includes('?')) return null;
-  const { symbols, rejected } = parseSymbols(text);
-  if (!symbols.length || rejected.length) return null;
-  const tickerShaped = symbols.every((symbol) => !NOT_NAMES.has(symbol) && symbol.replace(/\.[A-Z]{1,3}$/, '').length <= 6);
-  return tickerShaped ? symbols : null;
+  const phrase = text.toLowerCase().replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (SKIP_REPLIES.has(phrase) && !text.includes('$')) return { kind: 'skip' };
+
+  const tokens = text.split(/[\s,;]+/).map((raw) => raw.replace(/[.!:'"]+$/, '')).filter(Boolean);
+  const symbols: string[] = [];
+  const words: string[] = [];
+  // "20 shares WXYZ" puts a quantity beside WXYZ, so the filler words are taken out first.
+  tokens.filter((token) => !FILLER.has(token.toLowerCase())).forEach((token, index, kept) => {
+    if (QUANTITY.test(token)) return;
+    const dollar = token.startsWith('$');
+    const typed = token.replace(/^\$/, '');
+    const upper = typed.toUpperCase();
+    const suffix = /^[A-Z0-9]{1,8}\.([A-Z]{1,3})$/.exec(upper)?.[1];
+    const known = KNOWN_TICKERS.has(upper) && (typed === upper || !WORD_TICKERS.has(upper));
+    const besideQuantity = typed === upper && /^[A-Z]{1,6}$/.test(upper) && [kept[index - 1], kept[index + 1]].some((near) => near !== undefined && QUANTITY.test(near));
+    if (QUOTE_SYMBOL_RE.test(upper) && (dollar || known || besideQuantity || (suffix !== undefined && YAHOO_SUFFIXES.has(suffix)))) {
+      if (!symbols.includes(upper)) symbols.push(upper);
+    } else if (words.length < 5) words.push(typed.slice(0, 16));
+  });
+  if (symbols.length && !words.length) return { kind: 'names', symbols: symbols.slice(0, MAX_HOLDINGS) };
+  // A question or a longer sentence is the chat's; a short reply Lyra cannot read is asked about.
+  if (ASKING.test(text.trim()) || (!symbols.length && tokens.length > 4)) return null;
+  return words.length ? { kind: 'unknown', words } : null;
 }
 
 /** The bare words people use to stop messages - the same `stop` as /stop. */
