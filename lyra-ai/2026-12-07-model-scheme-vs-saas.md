@@ -1,0 +1,90 @@
+# Model scheme: Lyra beside the Vivacity SaaS - 7 December 2026
+
+Lyra read at `main` = `a8446f7` (v0.144.0). SaaS read from `vivacity.ai-saas` `origin/main` =
+`9e414b225`. The SaaS sources are `docs/ai/model-calls.md`, `src/lib/ai/model.server.ts`,
+`src/lib/ai/whose-words.ts`, `scripts/local-evals/`, `evals/enquiry/` and `scripts/`.
+
+This is the "before" picture. The calls table is kept current as the lane lands its changes; the
+gaps list says which are closed.
+
+## Side by side
+
+| Rule | Vivacity SaaS | Lyra before this lane |
+| --- | --- | --- |
+| One door | `requestStructured` in `src/lib/ai/model.server.ts` | Four: `answerWith`, `complete`, `completeFromPool`, and `run-agent.ts` calling `complete` itself |
+| Request | A fixed prompt, one code-built message, an answer in a fixed shape, no tools | A fixed prompt plus a code-built message. Free text for most calls, JSON for three. No model-chosen tools |
+| Prompt version | An id per call (`enquiry-reply-v13`) | Workers hash theirs (`generation_record.prompt_version`). The app's calls have none, so `ai_runs.prompt_version` is empty for them |
+| Whose words | A `words` label per input; the type check fails without it | None |
+| Usage record | A usage feature per call, one ledger row per request | Chat and the two agents write `ai_runs`. Brief, signal explanation, scout read, findings view, smart money and the circle write nothing |
+| Provider storage | The provider is told not to store the request | Not said on OpenAI's Responses call, whose default is to store |
+| Model choice | `AI_MODEL` and tiers; a model pass list | A caller's own key, then a hosted key for entitled readers, then the free pool of open models (`LYRA_FREE_POOL`) |
+| Open models | Scored on the app's own eval sets by `scripts/local-evals/run.mjs` | The bake-off scores two worker tasks. No app feature is scored |
+| Offline eval sets | Per feature, with saved reference and known-bad answers | A guardrail golden set (`src/lib/ai/eval/`). No per-feature set |
+| Live paid runs | `scripts/founder-live-evals.sh`, run by the founder only | None for the app |
+| Output checks | Holds and scorers shared by the app and the evals | `guardProse`, the advice and prediction contracts (`contracts/guardrails/advice.json`), injection screening, schema validation. Stronger than the SaaS on figures |
+
+What Lyra keeps that the SaaS does not have: a deterministic engine that owns every number and a
+guard that removes any figure the model was not shown; a free pool open without sign-in, capped per
+caller; a figures-only answer when no model can write.
+
+## Every model call in Lyra
+
+"Whose words": `reader` is what the person using Lyra typed or supplied (their book included),
+`outlet` is text a news source or other third party wrote, `engine` is what Lyra's deterministic
+code computed, `ours` is text Lyra's authors wrote (instructions, curated docs and evidence).
+
+### In the app (TypeScript)
+
+| Call | Prompt version | Inputs and whose words | What starts it | Model pool | Guard |
+| --- | --- | --- | --- | --- | --- |
+| Chat answer (`/api/ai/chat`) | `chat-answer-v1` | conversation: reader. profile and limits: reader. tone and rules: ours. dashboard context: engine. device book: reader. docs excerpt: ours | A reader's message | Own key, hosted key (entitled), free pool | Injection screen on every turn, `guardProse`, figures-only fallback |
+| Daily brief phrasing (`/api/ai/brief`) | `daily-brief-v1` | brief facts: reader (the browser posts them back). audience: ours | Dashboard load (own or hosted key); a tap (free pool) | Own, hosted, free pool on a tap | Injection screen, `guardProse` |
+| Signal explanation (`/api/ai/explain-signal`) | `explain-signal-v1` | symbol: reader. signal facts: engine | Drawer open (own or hosted key); a tap (free pool) | Own, hosted, free pool on a tap | Symbol pattern, `guardProse` |
+| Scout card read (`/api/community/ideas/brief`) | `scout-brief-v1` | card title: engine. headlines: outlet | A tap on a scout card | Own, hosted. Cached 24 h when Lyra pays | Injection screen, `guardProse` |
+| Findings view layout (`/api/findings/genui`) | `findings-view-v1` | finding: engine. framing: reader | "See what this could look like" | Own, hosted | `validateGenUIView` (no figures in prose), deterministic view fallback |
+| Research analyst (`/api/ai/agent`) | `research-analyst-v1` | symbol and question: reader. evidence: ours | **Nothing: the route has no caller** | Own, hosted | Evidence-number check, guardrails engine, strict schema, citations |
+| Trade readiness (paper bot) | `trade-readiness-v1` | symbol: reader. signal snapshot: engine. evidence: ours | `/api/trading/paper-bot` and its command route | Own, hosted | Same as research analyst; the schema cannot express an order |
+| Smart money extraction (`/smart-money`) | `smart-money-v1` | headlines: outlet | **Every view of the page**, when `ANTHROPIC_API_KEY` and `FINNHUB_API_KEY` are set | Paid Anthropic key only | Injection fencing and row shape. No check that a company is in the headlines |
+| Circle chat (`src/lib/circle/converse.ts`) | none | question and history: reader. holdings: reader. board and session read: engine. headlines: outlet | A member's Telegram message | Free pool only | Injection screen, `guardProse` against computed facts |
+| Circle read note (`src/lib/circle/reads.ts`) | none | world board: engine. headlines: outlet | The twice-daily read | Free pool only | `guardProse`, no figures at all, no contradiction of the board |
+
+### In the workers (Python)
+
+| Call | Prompt version | Inputs and whose words | What starts it | Model | Guard |
+| --- | --- | --- | --- | --- | --- |
+| Daily read (`daily_read.py`) | hash | fact sheet: engine | `daily-read.yml` (paused) | Paid: `claude-opus-5-5` | `ai_read_guard` |
+| AI briefing (`ai_briefing.py`) | hash | web pages: outlet. universe and holdings: engine, reader | `ai-briefing.yml` (paused) | Paid: Claude with web search and fetch (the one call with tools) | `briefing_guard`, each item against its page |
+| Content review (`content_judge.py`) | hash | sent message: ours. evidence: engine | `content-review.yml` (paused) | Paid: `claude-opus-5-5` | Structured scores |
+| Free daily read (`free_read.py`) | hash | fact sheet: engine | `free-daily-read.yml` | `OPEN_MODEL_CHAIN`, default the runner model | `ai_read_guard` |
+| Briefing item (`free_briefing.py`) | hash | one page: outlet | The free briefing run | `OPEN_MODEL_CHAIN` | `briefing_guard.check_item` |
+
+The morning guide uses no model.
+
+## Gaps
+
+1. **No single door** for the app's calls, so each caller repeats credentials, budget and audit.
+2. **No prompt versions and no word labels** on the app's calls.
+3. **Usage is half recorded.** Six of the ten app calls leave no row.
+4. **`/ai-ops` and `/api/ai/metrics` read one process's memory.** Production writes to `ai_runs`,
+   so both show 0 runs.
+5. **No per-feature eval set and no runner** for a candidate open model on the app's features.
+6. **The model order is spread** across `DEFAULT_POOL`, `DEFAULT_MODELS`, the workers' environment
+   and the bake-off's matrix.
+7. **Smart money calls a paid model on every page view** with no cache, cap, record or grounding
+   check.
+8. **OpenAI may keep requests**, which carry holdings: `store: false` is not sent. The Google
+   adapter puts the key in the address, where request logs can catch it.
+9. **Three routes have no caller:** `/api/ai/agent`, `/api/ai/insights`, `/api/ai/metrics`.
+10. **Chat cannot see the reader's trades or alert history**, so "what did you alert me to?" has no
+    grounded answer.
+11. **The daily brief's facts come from the browser**, so its guard checks the answer against what
+    the client sent. The result only reaches that same client; rebuilding the brief on the server
+    would close it.
+12. **No model pass list.** Nothing stops `LYRA_FREE_POOL` naming a model that was never scored.
+
+## Outside this lane
+
+- `src/lib/circle/converse.ts` and `reads.ts` (principal): move both calls to the door so they get
+  a prompt version, labels and a usage row.
+- `workers/` (lane A): the paid Python calls have their own versions and ledger and are left as
+  they are. Their prompts are scored only by the bake-off's two tasks.
