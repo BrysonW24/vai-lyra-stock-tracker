@@ -15,7 +15,9 @@ export interface Schedule {
   /** Local "HH:MM" on a half hour, or null when the person does not want that slot. */
   morning: string | null;
   evening: string | null;
-  /** Days of the week it applies to, Sunday = 0, in the person's own zone. */
+  /** Days of the week for the morning slot, Sunday = 0, in the person's own zone. */
+  morningDays: number[];
+  /** Days of the week for the evening slot, counted the same way. */
   days: number[];
   timezone: string;
   quietStart: string;
@@ -25,6 +27,8 @@ export interface Schedule {
 export const DEFAULT_SCHEDULE: Schedule = {
   morning: '09:00',
   evening: '21:00',
+  // Tuesday to Saturday: the Sydney mornings after a US session, so Saturday carries Friday's.
+  morningDays: [2, 3, 4, 5, 6],
   days: [1, 2, 3, 4, 5],
   timezone: 'Australia/Sydney',
   quietStart: '22:00',
@@ -56,13 +60,16 @@ const clock = (raw: unknown, fallback: string): string => (typeof raw === 'strin
 
 export function normaliseSchedule(raw: unknown): Schedule {
   const input = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const days = Array.isArray(input.days)
-    ? [...new Set(input.days.filter((day): day is number => Number.isInteger(day) && (day as number) >= 0 && (day as number) <= 6))].sort()
-    : DEFAULT_SCHEDULE.days;
+  const daysOf = (value: unknown, fallback: number[]) =>
+    Array.isArray(value)
+      ? [...new Set(value.filter((day): day is number => Number.isInteger(day) && (day as number) >= 0 && (day as number) <= 6))].sort()
+      : fallback;
   return {
     morning: slotTime(input.morning, DEFAULT_SCHEDULE.morning),
     evening: slotTime(input.evening, DEFAULT_SCHEDULE.evening),
-    days,
+    // A record without morning days never had them chosen, so it takes the default.
+    morningDays: daysOf(input.morningDays, DEFAULT_SCHEDULE.morningDays),
+    days: daysOf(input.days, DEFAULT_SCHEDULE.days),
     timezone: isZone(input.timezone) ? input.timezone : DEFAULT_SCHEDULE.timezone,
     quietStart: clock(input.quietStart, DEFAULT_SCHEDULE.quietStart),
     quietEnd: clock(input.quietEnd, DEFAULT_SCHEDULE.quietEnd),
@@ -115,7 +122,7 @@ export function dueSlots(schedule: Schedule, nowMs: number): Due[] {
     if (!time) continue;
     // Yesterday's slot can still be waiting: one set inside quiet hours goes when they end.
     for (const day of [now.day - 1, now.day]) {
-      if (!schedule.days.includes(new Date(day * 86_400_000).getUTCDay())) continue;
+      if (!(slot === 'morning' ? schedule.morningDays : schedule.days).includes(new Date(day * 86_400_000).getUTCDay())) continue;
       let at = day * 1440 + minutesOf(time);
       if (inQuietHours(schedule, minutesOf(time))) {
         const end = minutesOf(schedule.quietEnd);
