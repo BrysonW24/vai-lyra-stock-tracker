@@ -857,7 +857,6 @@ means no code reads it back. A pull request opened before this check is covered 
 | `nightly-maintenance.yml` | 2, 3, 5, 7, 10, 13 |  |
 | `outcome-backfill.yml` | 2 | hand-started; labels setups older than the nightly window, sends nothing |
 | `ai-briefing.yml` | 3c |  |
-| `free-briefing.yml` | 3c | the free briefing: same evening times, written by an open model |
 | `circle-reads.yml` | 3g |  |
 | `content-review.yml` | 3d |  |
 | `daily-read.yml` | 3b |  |
@@ -882,7 +881,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | --- | --- | --- |
 | `portfolio_positions` | 1, 3e | reader state the scanner and guide read |
 | `portfolio_signal_overlay` | 1 |  |
-| `preference_profiles` | none | written at setup and read back only by `/api/preferences` and the data export; no message is shaped from it yet |
+| `preference_profiles` | none | reader state: setup and the schedule screen write it, the app reads it; nothing sends on it yet |
 | `stock_alerts` | 1, 4 | cooldown dedupe reads it back |
 | `stock_candles` | 1 |  |
 | `stock_indicators` | 1 | written, never read |
@@ -951,7 +950,6 @@ means no code reads it back. A pull request opened before this check is covered 
 | `inbound_messages` | none | in the schema; no code reads or writes it |
 | `onboarding_progress` | none | reader state: the app writes and reads it |
 | `operator_profiles` | none | reader state: the app writes and reads it |
-| `preference_profiles` | none | reader state: setup and the schedule screen write it, the app reads it; nothing sends on it yet |
 | `order_approvals` | none | in the schema; no code reads or writes it |
 | `order_intents` | none | in the schema; no code reads or writes it |
 | `paper_bot_research_candidates` | none | in the schema; no code reads or writes it |
