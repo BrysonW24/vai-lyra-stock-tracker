@@ -31,6 +31,7 @@ Run: python -m workers.stock_scanner.reader_guide   (.github/workflows/reader-gu
 from __future__ import annotations
 
 import html
+import os
 import re
 import sys
 from dataclasses import dataclass, replace
@@ -200,6 +201,9 @@ def load_book(client: Any, user_id: str) -> tuple[list[mg.Holding], list[mg.Watc
 
 def guide_replaces_digest(client: Any, user_id: str) -> bool:
     """True when this reader's morning message comes from here, so the daily digest stands down."""
+    # The canary's own two slots are its day's messages: a digest on top would put it over the limit.
+    if _truthy("ENABLE_DELIVERY_CANARY") and user_id == os.getenv("CANARY_USER_ID", "").strip():
+        return True
     updates = _truthy("ENABLE_SCHEDULED_UPDATES")
     if not updates and not _truthy("ENABLE_READER_GUIDE"):
         return False
