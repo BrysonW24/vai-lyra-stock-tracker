@@ -57,7 +57,7 @@ import { CircleStore } from '@/lib/circle/store';
 import { parseMessage, type ParsedMessage } from '@/lib/notifications/telegram-commands';
 import { answerCallbackQuery, editMessageReplyMarkup, sendChatAction, sendTelegramMessage, setChatCommands } from '@/lib/notifications/telegram';
 import { menuFor } from '@/lib/notifications/telegram-menu';
-import { record as recordInLedger } from '@/lib/messaging/ledger';
+import { record as recordInLedger, typeForGenerator, METRICS, type Metric } from '@/lib/messaging/ledger';
 import { readerForChat, recordFeedback, type FeedbackOutcome } from '@/lib/feedback/store';
 import { generationFromMarkup, nextStep, NOTE_REPLY, parseFeedbackData } from '@/lib/feedback/telegram-feedback';
 import { completeTelegramPairing, disconnectChat, pairedUserForChat } from '@/lib/notifications/telegram-pairing';
@@ -233,6 +233,8 @@ async function stopReply(ctx: ReplyContext, circleNote: string | null = null): P
   if (!ctx.client) return circleNote ?? NO_DATABASE;
   const ended = await unsubscribeChat(ctx.client, ctx.chatId, 'stop', ctx.now);
   const disconnected = await disconnectChat(ctx.client, ctx.chatId, ctx.now);
+  if (ended) await recordInLedger({ type: 'briefing', channel: 'telegram', metric: 'stopped' });
+  if (disconnected) await recordInLedger({ type: 'alert', channel: 'telegram', metric: 'stopped' });
   console.info(JSON.stringify({ at: 'telegram.webhook', event: 'stop', ended, disconnected: Boolean(disconnected), circle: circleNote !== null }));
   if (!ended && !disconnected) return circleNote ?? 'This chat had no Lyra subscription or connection to end - nothing was changed.';
   const parts = circleNote ? [circleNote] : [];
@@ -357,6 +359,8 @@ async function handleFeedbackTap(query: CallbackQuery, nowMs: number): Promise<v
           telegramMessageId: query.message?.message_id ?? null,
           now: new Date(nowMs),
         });
+        // A thumb counts once as a rating; the reason picked after it counts as the reason.
+        if (outcome === 'recorded') await countRating(client, action.generationId, action.kind === 'reason' ? (action.pillar ? `why_${action.pillar}` : null) : action.rating === 'up' ? 'rated_up' : 'rated_down');
       } catch {
         outcome = 'error';
       }
@@ -382,6 +386,18 @@ async function handleFeedbackTap(query: CallbackQuery, nowMs: number): Promise<v
       outcome,
     }),
   );
+}
+
+/** Count a thumb against the kind of message it was under. Counting never gets in the way of the tap. */
+async function countRating(client: NonNullable<ReturnType<typeof createSupabaseServiceClient>>, generationId: string, metric: string | null): Promise<void> {
+  if (!metric || !(METRICS as readonly string[]).includes(metric)) return;
+  try {
+    const { data } = await client.from('ai_runs').select('agent_name').eq('id', generationId).maybeSingle();
+    const type = typeForGenerator(String((data as { agent_name?: unknown } | null)?.agent_name ?? ''));
+    if (type) await recordInLedger({ type, channel: 'telegram', metric: metric as Metric });
+  } catch {
+    // The rating itself is already kept in content_feedback.
+  }
 }
 
 /** A plain-text reply to a Lyra message: kept as a note on the generation the message came from. */
@@ -417,6 +433,7 @@ function circleIo(base: string): CircleIo {
     appUrl: `${base}/updates`,
     setMenu: (chatId, menu) => setChatCommands(chatId, menu ? menuFor(menu) : []),
     count: (readId, metric) => recordInLedger({ type: readId.startsWith('m') ? 'circle_morning' : 'circle_evening', channel: 'telegram', metric }),
+    event: (type, metric) => recordInLedger({ type, channel: 'telegram', metric }),
     store: new CircleStore(),
     send: sendTelegramMessage,
     answerTap: answerCallbackQuery,

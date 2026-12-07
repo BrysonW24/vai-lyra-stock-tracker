@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.164.0] - 2026-12-07
+
+Lyra counts what it sends, and its messaging exam covers every kind of message.
+
+### Changed
+
+- Sends, failures, ratings, pauses and stops are now counted by day, kind of message and channel, with no name or address.
+- The messaging exam names the kind of message in every case and adds quiet days, old figures, crossed levels, goals and questions.
+- An answer that tells the reader what to do with their money fails the exam.
+
 ## [0.156.0] - 2026-12-07
 
 A command menu in Telegram, and the same buttons under every circle read.
@@ -2081,7 +2091,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.156.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.0...HEAD
+[0.164.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.156.0...v0.164.0
 [0.156.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.152.0...v0.156.0
 [0.152.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.151.0...v0.152.0
 [0.151.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.150.0...v0.151.0

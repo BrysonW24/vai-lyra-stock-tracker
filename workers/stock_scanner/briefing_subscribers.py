@@ -47,6 +47,7 @@ from workers.stock_scanner.config import Settings
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.feedback import last_part_markup
 from workers.stock_scanner.fun_facts import FunFact, fact_html, fact_text
+from workers.stock_scanner.message_ledger import count_send
 from workers.stock_scanner.telegram import send_telegram_message
 
 LOGGER = get_logger("stock_scanner.briefing_subscribers")
@@ -451,6 +452,7 @@ def deliver_to_subscribers(
             subscriber, personalise(items, subscriber), day_label=day_label, desk_notes=desk_notes, settings=settings, silent=silent,
             generation_id=generation_id, fun_fact=fun_fact,
         )
+        count_send("briefing", delivery.channel, delivery.status)
         if delivery.status == "sent":
             reached += 1
             mark_sent(client, subscriber, today)
