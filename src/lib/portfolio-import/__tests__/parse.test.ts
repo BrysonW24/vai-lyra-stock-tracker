@@ -26,6 +26,21 @@ describe('parseBrokerCsv', () => {
     expect(result.notes.join(' ')).toMatch(/oldest buys first/i);
   });
 
+  it('a buy and sell file with no date column imports, and says so once', () => {
+    const result = read(
+      ['Symbol,Side,Units,Price,Currency', 'NVDA,Buy,10,100,USD', 'NVDA,Buy,5,120,USD', 'AMD,Buy,4,90,USD', 'NVDA,Sell,12,130,USD'].join('\n'),
+    );
+    expect(result.issues).toEqual([]);
+    expect(result.rows).toEqual([
+      { symbol: 'NVDA', quantity: 3, averageBuyPrice: 120, brokerageFee: 0 },
+      { symbol: 'AMD', quantity: 4, averageBuyPrice: 90, brokerageFee: 0 },
+    ]);
+    expect(result.notes.filter((note) => /no date column/.test(note))).toEqual([
+      'This file has no date column; rows are imported without a trade date.',
+    ]);
+    expect(result.notes).toContain('Sales are taken off your buys in the order the file lists them.');
+  });
+
   it('Stake: the currency column decides the listing', () => {
     const result = read(
       [
