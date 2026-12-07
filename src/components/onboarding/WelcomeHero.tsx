@@ -45,7 +45,7 @@ export function WelcomeHero({ onChoosePath }: WelcomeHeroProps) {
     <div className="space-y-3">
       <p className="text-[13px] leading-snug text-ink-2">
         {soloMode
-          ? 'Track major US tech companies, your holdings and watchlist - with momentum changes visible whenever you open the console.'
+          ? 'Track your holdings and watchlist beside the names Lyra scores, whenever you open the console.'
           : 'Track US names scanned hourly, your holdings and watchlists - with momentum signals and account-backed alerts in one console.'}
       </p>
 

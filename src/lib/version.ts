@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.24',
+    date: '2026-12-07',
+    title: 'Setup and tour name real coverage',
+    highlights: [
+      'The Solo welcome line and the Signal Radar tour card no longer claim every or major US tech stock: each mode says what it actually scores.',
+    ],
+  },
+  {
     version: '0.173.3',
     date: '2026-12-07',
     title: 'One Solo sentence across setup',
