@@ -88,9 +88,11 @@ export function setupSection(answers: SetupAnswers | null, home: Home): KnowsSec
   const facts = [
     ...fact('Name', answers.displayName, (v: string) => v),
     ...fact('Currency', answers.baseCurrency, (v: string) => v),
+    // This device keeps that one answer when the rest are cleared, so it is not offered as clearable.
+    ...(home === 'device' ? fact('Traded before', answers.tradedBefore) : []),
   ];
   const clearable = [
-    ...fact('Traded before', answers.tradedBefore),
+    ...(home === 'account' ? fact('Traded before', answers.tradedBefore) : []),
     ...fact('Experience', answers.experienceLevel),
     ...fact('Style', answers.investingStyle),
     ...fact('Time frame', answers.preferredTimeframe),
@@ -113,7 +115,9 @@ export function setupSection(answers: SetupAnswers | null, home: Home): KnowsSec
     state: 'ok',
     facts: [...facts, ...clearable],
     actions: clearable.length
-      ? [{ item: 'setup', label: 'Clear my answers', confirm: 'This removes your setup answers and money figures. Your name and currency stay.' }]
+      ? [{ item: 'setup', label: 'Clear my answers', confirm: home === 'account'
+        ? 'This removes your setup answers and money figures. Your name and currency stay.'
+        : 'This removes your setup answers and money figures. Your name and whether you have traded before stay.' }]
       : [],
   };
 }

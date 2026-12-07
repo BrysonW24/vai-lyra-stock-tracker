@@ -50,3 +50,11 @@ describe('what Lyra knows, in words', () => {
     expect(keeping.actions?.map((a) => a.item)).toEqual(['capture']);
   });
 });
+
+describe('clearing setup answers on this device', () => {
+  it('does not offer to clear the one answer the device keeps', () => {
+    const kept = setupSection({ tradedBefore: 'yes' }, 'device');
+    expect(kept.facts.map((f) => f.label)).toEqual(['Traded before']);
+    expect(kept.actions).toEqual([]);
+  });
+});
