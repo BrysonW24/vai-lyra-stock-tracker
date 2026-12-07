@@ -23,7 +23,7 @@ describe('setup states how many names are scanned', () => {
   it('states no figure, and says why, when there is no count', async () => {
     vi.stubGlobal('fetch', async () => Promise.reject(new Error('offline')));
     const { container } = show();
-    expect(await screen.findByText(/How many cannot be read right now/)).toBeTruthy();
+    expect(await screen.findByText(/The list of what is scanned could not be read/)).toBeTruthy();
     expect(container.textContent).not.toMatch(/100/);
   });
 });

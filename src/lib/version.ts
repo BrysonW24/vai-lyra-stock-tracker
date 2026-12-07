@@ -23,6 +23,36 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.173.3',
+    date: '2026-12-07',
+    title: 'One Solo sentence across setup',
+    highlights: [
+      'Every Solo setup screen now says what is scored in the same words, including the sample data used when prices cannot be read.',
+    ],
+  },
+  {
+    version: '0.173.2',
+    date: '2026-12-07',
+    title: 'Solo setup lists no sectors',
+    highlights: [
+      'Without an account the market step no longer lists sectors it cannot read: it says what Solo scores and that the account scan covers more US names.',
+    ],
+  },
+  {
+    version: '0.173.1',
+    date: '2026-12-07',
+    title: 'Setup names sectors only once read',
+    highlights: [
+      'The market step lists sectors only after the scan list is read. If it cannot be read, no sector is shown as scanned and the step says so.',
+    ],
+  },
+  {
+    version: '0.173.0',
+    date: '2026-12-07',
+    title: 'The home tiles no longer say you have no holdings when none has a price',
+    highlights: ['With holdings that Lyra cannot price, the Largest and Winner tiles now say not priced.'],
+  },
+  {
     version: '0.172.9',
     date: '2026-12-07',
     title: 'The scanned dot follows the real scan',
