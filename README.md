@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.165.19  2026-12-07  Messages: what Lyra sent you, and why
 0.165.18  2026-12-07  See what Lyra knows about you, and correct or clear it
 0.165.17  2026-12-07  Quiet hours are read the way you set them
 0.165.16  2026-12-07  The index comparison names its source and date
@@ -707,7 +708,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(271 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(272 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

@@ -7,6 +7,7 @@ import { usePathname } from 'next/navigation';
 export const ACCOUNT_SCREENS = [
   { href: '/account/schedule', label: 'Schedule' },
   { href: '/account/knows', label: 'What Lyra knows' },
+  { href: '/account/messages', label: 'Messages' },
 ] as const;
 
 export function AccountScreens() {
