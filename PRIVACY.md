@@ -8,11 +8,11 @@ what the app collects, why, and the control you have over it. It mirrors the in-
 page at `/privacy`.
 
 > **Demo mode collects nothing.** Run Lyra without a Supabase backend and there are no
-> accounts and no server: your onboarding answers, watchlist, and holdings stay in your
+> accounts and no database: your onboarding answers, watchlist, and holdings are saved in your
 > own browser's local storage, on your own device. Everything below applies only to a
 > configured **live** deployment.
 
-**Solo, prices and corporate actions.** In Solo your book stays in your browser. To price it and show dividends and splits, your browser asks our server by ticker only, with no name, account, quantity, price or date. Our server does not store the request; it asks Yahoo Finance for the same ticker.
+**Solo and your book.** In Solo your book is saved in your browser, not on our server. Setup and the add-holding form also send what you type to our server, which in Solo has no database and does not read or keep it. The chat sends your book to our server and on to the AI model that answers; with the free model it does so only when you switch on Include my book. To price it and show dividends and splits, your browser asks our server by ticker only, with no name, account, quantity, price or date. Our server does not store that request; it asks Yahoo Finance for the same ticker.
 
 ## What we collect (live mode)
 
