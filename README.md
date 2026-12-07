@@ -430,6 +430,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.163.9  2026-12-07  A decision journal on the Trade Log
 0.163.8  2026-12-07  Deleting your account now reaches every store
 0.163.7  2026-12-07  Harder examples for anything that writes your messages
 0.163.6  2026-12-07  Telegram /when says your own quiet hours
@@ -674,7 +675,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(243 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(244 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
