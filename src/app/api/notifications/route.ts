@@ -171,6 +171,8 @@ function coercePrefs(
       (prefs.muted_until ? new Date(prefs.muted_until).getTime() > Date.now() : false),
     mutedSymbols: prefs.muted_symbols ?? DEFAULT_NOTIFICATION_PREFERENCES.mutedSymbols,
     mutedThemes: prefs.muted_themes ?? DEFAULT_NOTIFICATION_PREFERENCES.mutedThemes,
+    // The same test the dispatcher makes: the column default is not a choice.
+    perStockPings: ['live', 'quiet', 'custom'].includes(prefs.alert_mode ?? ''),
     alertMode:
       prefs.alert_mode === 'quiet' || prefs.alert_mode === 'muted' || prefs.alert_mode === 'custom'
         ? prefs.alert_mode
