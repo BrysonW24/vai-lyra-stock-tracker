@@ -14,6 +14,17 @@ const hoisted = vi.hoisted(() => ({
   toasts: [] as Array<[string, string | undefined]>,
   edits: [] as Array<[string, number, unknown]>,
   sent: [] as Array<[string, string]>,
+  unlinks: [] as string[],
+  hadLink: false,
+}));
+
+vi.mock('@/lib/people/link', () => ({
+  linkIdentity: async () => {},
+  forgetChatPerson: async () => {},
+  unlinkChat: async (chatId: string) => {
+    hoisted.unlinks.push(chatId);
+    return hoisted.hadLink;
+  },
 }));
 
 vi.mock('@/lib/supabase/server', () => ({
@@ -150,6 +161,17 @@ describe('telegram webhook feedback', () => {
     expect(feedbackWrites()).toEqual([]);
     expect((hoisted.calls as Call[]).some((call) => call.table === 'briefing_subscribers' && call.op === 'update')).toBe(true);
     expect(hoisted.sent.at(-1)?.[1]).toMatch(/subscription has ended/);
+  });
+
+  it.each(['STOP', '/unsubscribe', '/stop'])('%s also takes the chat off the linked record', async (text) => {
+    hoisted.unlinks = [];
+    hoisted.hadLink = true;
+    hoisted.answer = () => ({ data: null });
+    await post({ message: { message_id: 92, text, chat: { id: 888 }, from: { id: 888 } } });
+    expect(hoisted.unlinks).toEqual(['888']);
+    // A link was removed, so the reply does not say nothing changed.
+    expect(hoisted.sent.at(-1)?.[1]).toMatch(/no longer connected to your Lyra account/);
+    hoisted.hadLink = false;
   });
 
   it('still refuses an update without the secret', async () => {

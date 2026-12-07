@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { forgetChatPerson, linkIdentity } from '../link';
+import { forgetChatPerson, linkIdentity, unlinkChat } from '../link';
 
 const client = (error: { code?: string } | null = null) => {
   const rpc = vi.fn(async () => ({ error }));
@@ -44,5 +44,16 @@ describe('linking one person', () => {
     await linkIdentity('telegram', '4242', null, client({ code: '23505' }));
     expect(warn).toHaveBeenCalledTimes(2);
     expect(JSON.stringify(warn.mock.calls)).not.toContain('4242');
+  });
+
+  it('unlinks a chat with the switch off, and is quiet where the function is not there yet', async () => {
+    vi.stubEnv('ENABLE_PEOPLE_LINKING', '');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const db = { rpc: vi.fn(async () => ({ data: true, error: null })) };
+    expect(await unlinkChat('42', db)).toBe(true);
+    expect(db.rpc.mock.calls).toEqual([['unlink_chat', { p_chat: '42' }]]);
+    for (const code of ['PGRST202', '42883']) expect(await unlinkChat('42', client({ code }))).toBe(false);
+    expect(await unlinkChat('42', null)).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
   });
 });

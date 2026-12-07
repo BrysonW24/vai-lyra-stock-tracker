@@ -63,7 +63,7 @@ import { readerForChat, recordFeedback, type FeedbackOutcome } from '@/lib/feedb
 import { generationFromMarkup, nextStep, NOTE_REPLY, parseFeedbackData } from '@/lib/feedback/telegram-feedback';
 import { completeTelegramPairing, disconnectChat, pairedAccountForChat } from '@/lib/notifications/telegram-pairing';
 import { BRIEFING_NOT_YET, BRIEFING_WHEN, briefingIsOn } from '@/lib/briefing-schedule';
-import { linkIdentity } from '@/lib/people/link';
+import { linkIdentity, unlinkChat } from '@/lib/people/link';
 import { SUBSCRIBE_TOPICS, TELEGRAM_START_PREFIX } from '@/lib/subscribe';
 import { appBaseUrl } from '@/lib/subscribe-server';
 import { activateTelegramSubscriber, activeChatSubscription, unsubscribeChat, type SupabaseLike } from '@/lib/subscribe-store';
@@ -237,13 +237,14 @@ async function stopReply(ctx: ReplyContext, circleNote: string | null = null): P
   if (!ctx.client) return circleNote ?? NO_DATABASE;
   const ended = await unsubscribeChat(ctx.client, ctx.chatId, 'stop', ctx.now);
   const disconnected = await disconnectChat(ctx.client, ctx.chatId, ctx.now);
+  const unlinked = await unlinkChat(ctx.chatId);
   if (ended) await recordInLedger({ type: 'briefing', channel: 'telegram', metric: 'stopped' });
   if (disconnected) await recordInLedger({ type: 'alert', channel: 'telegram', metric: 'stopped' });
   console.info(JSON.stringify({ at: 'telegram.webhook', event: 'stop', ended, disconnected: Boolean(disconnected), circle: circleNote !== null }));
-  if (!ended && !disconnected) return circleNote ?? 'This chat had no Lyra subscription or connection to end - nothing was changed.';
+  if (!ended && !disconnected && !unlinked) return circleNote ?? 'This chat had no Lyra subscription or connection to end - nothing was changed.';
   const parts = circleNote ? [circleNote] : [];
   if (ended) parts.push('Your evening briefing subscription has ended.');
-  if (disconnected) parts.push('This chat is no longer connected to your Lyra account.');
+  if (disconnected || unlinked) parts.push('This chat is no longer connected to your Lyra account.');
   parts.push(circleNote ? `Come back to the briefing any time at ${ctx.base}/subscribe.` : `Lyra will not message this chat again. Come back any time at ${ctx.base}/subscribe.`);
   return parts.join(' ');
 }

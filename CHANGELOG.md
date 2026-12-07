@@ -33,6 +33,7 @@ The linked record can be downloaded, and ends when a subscription does.
 - The account download now includes the identities on your linked record, once the database change that creates it is applied.
 - Ending a briefing subscription removes a linked record that is not joined to an account, once the database change that comes with it is applied.
 - The privacy page now says which linked records the download holds, and when a record is removed.
+- Replying STOP in a chat now takes that chat off your linked record too.
 
 ## [0.198.3] - 2026-12-07
 

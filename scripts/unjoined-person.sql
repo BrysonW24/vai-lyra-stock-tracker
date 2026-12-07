@@ -48,6 +48,20 @@ begin
   insert into public.briefing_subscribers (token, channel, telegram_chat_id, status) values ('t-chat', 'telegram', '434343', 'active');
   update public.briefing_subscribers set status = 'unsubscribed' where telegram_chat_id = '434343' and status = 'active';
   if exists (select 1 from public.identities where kind = 'telegram' and value = '434343') then raise exception 'the chat id outlived STOP'; end if;
+
+  -- STOP in a chat joined to an account: the chat comes off the record, the account's record stays.
+  perform public.link_identity('telegram', '454545', uid);
+  perform public.link_identity('telegram', '464646', uid);
+  perform public.save_circle_member('{"chatId": "464646", "name": "Test"}'::jsonb);
+  if not public.unlink_chat('454545') then raise exception 'unlink_chat did not report the link'; end if;
+  if exists (select 1 from public.identities where kind = 'telegram' and value = '454545') then raise exception 'the chat stayed linked after STOP'; end if;
+  if not exists (select 1 from public.people where auth_user_id = uid) then raise exception 'the account lost its record'; end if;
+  perform public.unlink_chat('464646');
+  if exists (select 1 from public.circle_members m join public.people p on p.id = m.person_id where m.chat_id = '464646' and p.auth_user_id is not null) then
+    raise exception 'a circle member stayed on the account after STOP';
+  end if;
+  if not exists (select 1 from public.circle_members where chat_id = '464646' and person_id is not null) then raise exception 'the member lost their record'; end if;
+  if public.unlink_chat('454545') then raise exception 'unlinking twice reported a link'; end if;
 end $$;
 
 rollback;
