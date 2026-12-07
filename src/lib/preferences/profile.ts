@@ -1,0 +1,96 @@
+/**
+ * One person's messaging preferences - the same shape for an account, a /subscribe reader, a circle
+ * member and a no-account device. Pure and client-safe: types and validation only.
+ *
+ * Two layers. What the person CHOSE (only they change it) and what code NOTICED (it may change the
+ * order of an update, never remove anything, and it expires). No model reads or writes either.
+ * A preference decides what Lyra reports on, never what anyone should do about it.
+ */
+import choices from '../../../contracts/preferences/choices.json';
+
+export type CapTier = 'micro' | 'small' | 'mid' | 'large' | 'mega';
+
+export const CAP_TIERS = choices.capTiers as ReadonlyArray<{ id: CapTier; label: string; plain: string; minUsd: number; maxUsd: number | null }>;
+export const SUBJECTS: readonly string[] = choices.subjects;
+export const REGIONS: readonly string[] = choices.regions;
+
+export const MAX_PROFILE_HOLDINGS = 20;
+/** A noticed interest stops counting after this many days. */
+export const NOTICED_DAYS = 30;
+
+export type Detail = 'short' | 'full';
+
+export interface Noticed {
+  /** A ticker the person has been asking about. */
+  symbol: string;
+  /** ISO time it was last noticed. */
+  at: string;
+}
+
+export interface PreferenceProfile {
+  version: 1;
+  /** Empty = every size. */
+  capTiers: CapTier[];
+  /** Empty = every subject. */
+  subjects: string[];
+  /** Empty = every region. */
+  regions: string[];
+  holdings: string[];
+  detail: Detail;
+  learning: boolean;
+  noticed: Noticed[];
+}
+
+export const EMPTY_PROFILE: PreferenceProfile = {
+  version: 1,
+  capTiers: [],
+  subjects: [],
+  regions: [],
+  holdings: [],
+  detail: 'full',
+  learning: true,
+  noticed: [],
+};
+
+const SYMBOL_RE = /^[A-Z0-9][A-Z0-9.-]{0,11}$/;
+const TIER_IDS: ReadonlySet<string> = new Set(CAP_TIERS.map((tier) => tier.id));
+
+const known = (raw: unknown, allowed: ReadonlySet<string>): string[] =>
+  Array.isArray(raw) ? [...new Set(raw.filter((value): value is string => typeof value === 'string' && allowed.has(value)))] : [];
+
+function symbol(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const value = raw.trim().replace(/^\$/, '').toUpperCase();
+  return SYMBOL_RE.test(value) ? value : null;
+}
+
+/** Anything stored or posted, cleaned to the shape above. Unknown values are dropped, never kept. */
+export function normaliseProfile(raw: unknown, nowMs: number = Date.now()): PreferenceProfile {
+  const input = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const holdings = Array.isArray(input.holdings) ? input.holdings.map(symbol).filter((value): value is string => value !== null) : [];
+  const learning = input.learning !== false;
+  const oldest = nowMs - NOTICED_DAYS * 86_400_000;
+  const noticed = learning && Array.isArray(input.noticed)
+    ? input.noticed.flatMap((entry) => {
+        const item = (entry && typeof entry === 'object' ? entry : {}) as Record<string, unknown>;
+        const name = symbol(item.symbol);
+        const at = typeof item.at === 'string' ? Date.parse(item.at) : Number.NaN;
+        return name && Number.isFinite(at) && at >= oldest ? [{ symbol: name, at: item.at as string }] : [];
+      })
+    : [];
+  return {
+    version: 1,
+    capTiers: known(input.capTiers, TIER_IDS) as CapTier[],
+    subjects: known(input.subjects, new Set(SUBJECTS)),
+    regions: known(input.regions, new Set(REGIONS)),
+    holdings: [...new Set(holdings)].slice(0, MAX_PROFILE_HOLDINGS),
+    detail: input.detail === 'short' ? 'short' : 'full',
+    learning,
+    noticed: noticed.slice(0, MAX_PROFILE_HOLDINGS),
+  };
+}
+
+/** Whether the person has chosen anything an update could be matched against. */
+export function hasPicks(profile: PreferenceProfile): boolean {
+  return profile.capTiers.length > 0 || profile.subjects.length > 0 || profile.holdings.length > 0;
+}
