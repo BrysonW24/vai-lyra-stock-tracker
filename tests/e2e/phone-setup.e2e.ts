@@ -8,10 +8,6 @@ import { expect, stubTickerLookup, test } from './support';
  */
 test.use({ viewport: { width: 375, height: 812 } });
 
-// Known faults, reported to Lyra-comms. Remove each with its fix; never add one to go green.
-const ART_TEXT_STEP = 'primer 2'; // chart axis labels drawn inside the momentum animation
-const SMALL_SWITCH = '"Enable portfolio simulations"'; // 26px switch on the context step
-
 async function fits(page: Page, step: string) {
   await page.waitForTimeout(700); // let the step finish sliding in
   const found = await page.evaluate(measureMobile, {
@@ -21,9 +17,8 @@ async function fits(page: Page, step: string) {
     bodyFloor: 14,
   });
   expect.soft(found.overflow, `${step}: sideways scroll ${found.wide.join(' | ')}`).toBeLessThanOrEqual(0);
-  if (step !== ART_TEXT_STEP) expect.soft(found.small, `${step}: text under 11px`).toEqual([]);
-  const short = found.short.filter((item) => !item.includes(SMALL_SWITCH));
-  expect.soft(short, `${step}: controls drawn under 28px`).toEqual([]);
+  expect.soft(found.small, `${step}: text under 11px`).toEqual([]);
+  expect.soft(found.short, `${step}: controls drawn under 28px`).toEqual([]);
 }
 
 test('phone fit: every setup step for a newcomer', async ({ page }) => {
