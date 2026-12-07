@@ -148,9 +148,9 @@ export async function saveBriefing(briefing: StoredBriefing): Promise<void> {
   await setJson(`briefing:${briefing.date}`, briefing, BRIEFING_TTL);
   const dates = await listBriefingDates();
   const index = [briefing.date, ...dates.filter((date) => date !== briefing.date)].sort((a, b) => (a < b ? 1 : -1)).slice(0, BRIEFING_INDEX_MAX);
-  await command(['SET', `${PREFIX}briefing-dates`, JSON.stringify(index)]);
-  const latest = await command(['GET', `${PREFIX}latest-briefing`]);
-  if (typeof latest !== 'string' || latest < briefing.date) await command(['SET', `${PREFIX}latest-briefing`, briefing.date]);
+  await command(['SET', `${prefix()}briefing-dates`, JSON.stringify(index)]);
+  const latest = await command(['GET', `${prefix()}latest-briefing`]);
+  if (typeof latest !== 'string' || latest < briefing.date) await command(['SET', `${prefix()}latest-briefing`, briefing.date]);
 }
 
 export const saveBriefingRehearsal = (briefing: StoredBriefing) => setJson(`rehearsal:briefing:${briefing.date}`, briefing, REHEARSAL_TTL);
