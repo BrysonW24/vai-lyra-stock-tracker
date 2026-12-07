@@ -438,6 +438,26 @@ BUILD    DATE        FEATURE THEME
 0.195.9  2026-12-07  Chat says when a price was read
 0.196.2  2026-12-07  Chat never calls your buy price a current price
 0.196.1  2026-12-07  Chat no longer adds Australian and US dollars together
+0.165.21  2026-12-07  Fundamentals no longer calls a slow read a failed one
+0.165.20  2026-12-07  Your morning days, on what Lyra knows about you
+0.165.19  2026-12-07  Messages: what Lyra sent you, and why
+0.165.18  2026-12-07  See what Lyra knows about you, and correct or clear it
+0.165.17  2026-12-07  Quiet hours are read the way you set them
+0.165.16  2026-12-07  The index comparison names its source and date
+0.165.15  2026-12-07  Edit your holdings on a phone, one question at a time
+0.165.14  2026-12-07  Earnings notices stay when the evening update is off
+0.165.13  2026-12-07  Small labels at 12px
+0.165.12  2026-12-07  Holdings open on your plan
+0.165.11  2026-12-07  The morning slot covers Saturday
+0.165.10  2026-12-07  A stock split no longer reads as a fall
+0.165.9  2026-12-07  Groundwork for a record of what Lyra sent you and why
+0.165.8  2026-12-07  Choose your alert mode where you set up messages
+0.165.7  2026-12-07  Groundwork: circle members can live in the database
+0.165.6  2026-12-07  Groundwork: one record for each person
+0.165.4  2026-12-07  The privacy page shows when it really changed
+0.165.3  2026-12-07  The privacy page names your holding and trade notes
+0.165.1  2026-12-07  The feedback question no longer covers the phone menu
+0.165.0  2026-12-07  Subscribe says what is true today
 0.164.9  2026-12-07  Two notes that now say what is true
 0.164.8  2026-12-07  Who has sat the messaging exam
 0.164.7  2026-12-07  A send queue so a scheduled message goes once, and a missed one shows
@@ -693,7 +713,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(257 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(277 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

@@ -87,6 +87,25 @@ def test_one_unreadable_symbol_is_named_and_costs_nothing_else() -> None:
     assert (written, unread) == (2, ["BROKEN"]) and {r["symbol"] for r in store} == {"^N225"}
 
 
+def test_a_split_rewrites_the_older_days_it_restated() -> None:
+    # A 4-for-1 split: the source now quotes every earlier day at a quarter of what was stored.
+    stored = [{"session_date": f"2026-11-{day}", "close": close} for day, close in (("02", 400.0), ("20", 404.0), ("30", 408.0))]
+
+    class Stored(Table):
+        def execute(self):
+            return SimpleNamespace(data=stored)
+
+    def record(closes: list[float]) -> list[str]:
+        written: list = []
+        days = [datetime(2026, 11, day, 9, tzinfo=ZONE) for day in (2, 20, 30)]
+        data = {"meta": {}, "timestamp": [int(d.timestamp()) for d in days], "indicators": {"quote": [{"close": closes}]}}
+        job.record(SimpleNamespace(table=lambda name: Stored(written)), {**CONTRACT, "instruments": [NIKKEI]}, utc(8, 0), lambda symbol: data)
+        return [row["session_date"] for row in written]
+
+    assert record([400.0, 404.0, 408.0]) == ["2026-11-30"]  # nothing restated: only the recent days
+    assert record([100.0, 101.0, 102.0]) == ["2026-11-02", "2026-11-20", "2026-11-30"]
+
+
 def test_the_contract_is_complete() -> None:
     symbols = [i["symbol"] for i in CONTRACT["instruments"]]
     assert len(symbols) == len(set(symbols))
