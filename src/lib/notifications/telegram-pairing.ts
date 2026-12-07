@@ -87,13 +87,13 @@ export async function completeTelegramPairing(
 }
 
 /** The account a chat is connected to, if any (an active Telegram channel row with that chat id). */
-export async function pairedUserForChat(client: SupabaseLike, chatId: string): Promise<string | null> {
-  return (await pairedAccountForChat(client, chatId))?.userId ?? null;
+export async function pairedUserForChat(client: SupabaseLike, chatId: string, onUnreadable?: () => void): Promise<string | null> {
+  return (await pairedAccountForChat(client, chatId, onUnreadable))?.userId ?? null;
 }
 
 /** The account a chat speaks for: when two are connected to it, the one connected most recently. */
-export async function pairedAccountForChat(client: SupabaseLike, chatId: string): Promise<{ userId: string; note: string | null } | null> {
-  const { data } = await client
+export async function pairedAccountForChat(client: SupabaseLike, chatId: string, onUnreadable?: () => void): Promise<{ userId: string; note: string | null } | null> {
+  const { data, error } = await client
     .from('notification_channels')
     .select('user_id, updated_at')
     .eq('channel_type', 'telegram')
@@ -101,6 +101,8 @@ export async function pairedAccountForChat(client: SupabaseLike, chatId: string)
     .eq('is_active', true)
     .order('updated_at', { ascending: false })
     .limit(2);
+  // "Could not read" and "not connected" are both null; a caller that must not confuse them asks to be told.
+  if (error) onUnreadable?.();
   const rows = (Array.isArray(data) ? data : data ? [data] : []) as { user_id?: string; updated_at?: string }[];
   const userId = rows[0]?.user_id;
   if (!userId) return null;

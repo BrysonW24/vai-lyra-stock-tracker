@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.176.17] - 2026-12-07
+
+A read that fails is said to have failed.
+
+### Changed
+
+- The Telegram message buttons no longer answer that you have no names, no settings or no account when Lyra only failed to read them.
+
 ## [0.176.16] - 2026-12-07
 
 Muting a name keeps your earlier mutes.
@@ -2847,7 +2855,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.16...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.17...HEAD
+[0.176.17]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.16...v0.176.17
 [0.176.16]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.14...v0.176.16
 [0.176.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.9...v0.176.13
 [0.164.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.8...v0.164.9
