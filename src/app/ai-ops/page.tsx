@@ -4,6 +4,7 @@ import { loadRunHistory, HISTORY_DAYS } from '@/lib/ai/run-history';
 import { aggregateAiRuns } from '@/lib/ai/metrics';
 import { providerBreakerStatus } from '@/lib/ai/gateway';
 import { loadPoolTally } from '@/lib/ai/pool-tally';
+import { examLines } from '@/lib/messaging/exam-sittings';
 import { RECOVERY_MODEL_META } from '@/lib/ml/recovery-probability';
 
 export const dynamic = 'force-dynamic';
@@ -192,6 +193,14 @@ export default async function AiOpsPage() {
             {!pool.shared && <p className="mt-1 text-[9px] text-ink-dim">No shared store: these are this server instance&apos;s counts only.</p>}
           </>
         )}
+      </Panel>
+
+      <Panel title="Messaging exam">
+        <ul className="space-y-1 text-[10px] text-ink-title">
+          {examLines().map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
       </Panel>
 
       <section className="grid gap-3 sm:grid-cols-2">
