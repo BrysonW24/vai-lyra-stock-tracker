@@ -27,20 +27,27 @@ function ownDay(move: InstrumentMove, against: string | null | undefined): strin
   return against && move.session !== against ? move.session : null;
 }
 
+/**
+ * One set of columns for the header and every row. Tighter on a phone, to leave the name room: there
+ * a change column is as narrow as 3rem and grows for a long figure, so none is ever cut.
+ */
+const COLUMNS = 'grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-2 sm:gap-x-3';
+const CHANGE = 'min-w-12 text-right sm:w-14';
+
 function Row({ move, against }: { move: InstrumentMove; against: string | null }) {
   const own = ownDay(move, against);
   const since = dayChangeSince(move);
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-baseline gap-x-3 py-1 text-xs">
-      <span className="min-w-0 truncate text-ink" title={`${move.label} (${move.market})`}>
+    <li className={`${COLUMNS} items-baseline py-1 text-xs`}>
+      <span className="min-w-0 break-words text-ink" title={`${move.label} (${move.market})`}>
         {move.label}
         {move.trading ? <span className="ml-1.5 text-[10px] uppercase tracking-wide text-ink-3">live</span> : null}
         {own ? <span className="ml-1.5 text-[10px] text-ink-3">{sessionLabel(own)}</span> : null}
         {since ? <span className="ml-1.5 text-[10px] text-ink-3">day column since {sessionLabel(since)}</span> : null}
       </span>
       <span className="text-right tabular-nums text-ink-2">{formatLevel(move)}</span>
-      <span className={`w-14 text-right tabular-nums ${tone(move, move.change1d)}`}>{formatChange(move.change1d, move.unit)}</span>
-      <span className={`w-14 text-right tabular-nums ${tone(move, move.change5d)}`}>{formatChange(move.change5d, move.unit)}</span>
+      <span className={`${CHANGE} tabular-nums ${tone(move, move.change1d)}`}>{formatChange(move.change1d, move.unit)}</span>
+      <span className={`${CHANGE} tabular-nums ${tone(move, move.change5d)}`}>{formatChange(move.change5d, move.unit)}</span>
     </li>
   );
 }
@@ -71,11 +78,11 @@ function RegionCard({ region }: { region: RegionMoves }) {
         <h3 className="text-xs font-semibold text-ink">{region.label}</h3>
         <span className="text-[11px] text-ink-3">{status}</span>
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-3 border-b border-line pb-1 text-[10px] uppercase tracking-wide text-ink-3">
+      <div className={`${COLUMNS} border-b border-line pb-1 text-[10px] uppercase tracking-wide text-ink-3`}>
         <span>Market</span>
         <span className="text-right">Level</span>
-        <span className="w-14 text-right">Day</span>
-        <span className="w-14 text-right">5 days</span>
+        <span className={CHANGE}>Day</span>
+        <span className={CHANGE}>5 days</span>
       </div>
       {current.length ? (
         <ul className="divide-y divide-line/50">

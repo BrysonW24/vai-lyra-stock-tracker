@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.171.8] - 2026-12-07
+
+Long market names show in full.
+
+### Changed
+
+- On a phone, long names on The world right now board wrap onto a second line instead of being cut off.
+
 ## [0.171.7] - 2026-12-07
 
 Clearer rank numbers on the Models page.
@@ -3652,7 +3660,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.7...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.8...HEAD
+[0.171.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.7...v0.171.8
 [0.171.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.6...v0.171.7
 [0.171.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.5...v0.171.6
 [0.171.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.171.4...v0.171.5
