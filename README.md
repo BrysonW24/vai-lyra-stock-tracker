@@ -438,8 +438,8 @@ BUILD    DATE        FEATURE THEME
 0.171.8  2026-12-07  Long market names show in full
 0.171.7  2026-12-07  Clearer rank numbers on the Models page
 0.171.6  2026-12-07  The setup summary states real coverage
-0.171.5  2026-12-07  A STOP that failed no longer says you were disconnected
-0.171.4  2026-12-07  STOP says what stays in the circle
+0.171.5  2026-12-07  STOP says what stays in the circle
+0.171.4  2026-12-07  A failed STOP only says what was saved
 0.171.3  2026-12-07  No price for a name Lyra no longer covers
 0.171.2  2026-12-07  Your own lists no longer load ticker pages in advance
 0.171.1  2026-12-07  The trade journal keeps tickers out of web addresses

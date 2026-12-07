@@ -32,20 +32,20 @@ The setup summary states real coverage.
 
 ## [0.171.5] - 2026-12-07
 
-A STOP that failed no longer says you were disconnected.
-
-### Changed
-
-- When STOP cannot be saved, the reply now says only that it did not go through completely and to send STOP again, without also saying the chat is no longer connected.
-
-## [0.171.4] - 2026-12-07
-
 STOP says what stays in the circle.
 
 ### Changed
 
 - After STOP in a connected chat, your circle record is not part of your account download or deletion: the reply, the delete prompt, the download and the privacy page now say so
 - Send /leave in that chat to delete the circle record
+
+## [0.171.4] - 2026-12-07
+
+A failed STOP only says what was saved.
+
+### Changed
+
+- When part of a STOP fails the reply says so, and says the chat is no longer connected only when the disconnect itself was saved.
 
 ## [0.171.3] - 2026-12-07
 

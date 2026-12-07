@@ -47,18 +47,18 @@ export const RELEASES: Release[] = [
   {
     version: '0.171.5',
     date: '2026-12-07',
-    title: 'A STOP that failed no longer says you were disconnected',
+    title: 'STOP says what stays in the circle',
     highlights: [
-      'When STOP cannot be saved, the reply now says only that it did not go through completely and to send STOP again, without also saying the chat is no longer connected.',
+      'After STOP in a connected chat, your circle record is not part of your account download or deletion: the reply, the delete prompt, the download and the privacy page now say so',
+      'Send /leave in that chat to delete the circle record',
     ],
   },
   {
     version: '0.171.4',
     date: '2026-12-07',
-    title: 'STOP says what stays in the circle',
+    title: 'A failed STOP only says what was saved',
     highlights: [
-      'After STOP in a connected chat, your circle record is not part of your account download or deletion: the reply, the delete prompt, the download and the privacy page now say so',
-      'Send /leave in that chat to delete the circle record',
+      'When part of a STOP fails the reply says so, and says the chat is no longer connected only when the disconnect itself was saved.',
     ],
   },
   {
