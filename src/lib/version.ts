@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.163.6',
+    date: '2026-12-07',
+    title: 'Telegram /when says your own quiet hours',
+    highlights: [
+      'It was answering 22:00 to 07:00 whatever you had set. It now reads your own quiet hours.',
+    ],
+  },
+  {
     version: '0.163.5',
     date: '2026-12-07',
     title: 'Lyra asks before it assumes',
