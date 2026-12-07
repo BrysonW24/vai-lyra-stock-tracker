@@ -57,3 +57,33 @@ def test_ignore_quiet_hours_still_respects_type_toggles():
     can_send, reason = should_send_alert_to_user(prefs, {}, "strong_setup", ignore_quiet_hours=True)
     assert can_send is False
     assert "strong-setup" in reason.lower()
+
+
+def _sends(prefs, hour, minute):
+    instant = datetime(2026, 6, 18, hour, minute, tzinfo=timezone.utc)
+    return should_send_alert_to_user({"alerts_enabled": True, "timezone": "UTC", **prefs}, {}, "strong_setup", current_time=instant)[0]
+
+
+def test_quiet_hours_switched_off_never_holds():
+    prefs = {"quiet_hours_enabled": False, "quiet_start": "22:00:00", "quiet_end": "07:00:00"}
+    assert _sends(prefs, 2, 0) is True
+    assert _sends({**prefs, "quiet_hours_enabled": True}, 2, 0) is False
+
+
+def test_the_minutes_of_the_window_count():
+    prefs = {"quiet_start": "22:30:00", "quiet_end": "07:15:00"}
+    assert _sends(prefs, 22, 29) is True
+    assert _sends(prefs, 22, 30) is False
+    assert _sends(prefs, 7, 14) is False
+    assert _sends(prefs, 7, 15) is True
+
+
+def test_a_window_across_midnight_holds_both_sides_and_nothing_between():
+    prefs = {"quiet_start": "22:00", "quiet_end": "07:00"}
+    assert _sends(prefs, 23, 59) is False
+    assert _sends(prefs, 0, 0) is False
+    assert _sends(prefs, 12, 0) is True
+
+
+def test_a_window_that_starts_when_it_ends_is_empty():
+    assert _sends({"quiet_start": "08:00", "quiet_end": "08:00"}, 12, 0) is True
