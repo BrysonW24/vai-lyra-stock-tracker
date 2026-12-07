@@ -1,0 +1,66 @@
+name: Delivery Canary
+
+# A test account goes the way a reader does, in each of its two slots, and the records are read back:
+# due, claimed once, sent, recorded (workers/stock_scanner/delivery_canary.py). It messages only the
+# account in the CANARY_USER_ID secret, and refuses unless that account is plainly a test one.
+#
+# OFF until the repository variable ENABLE_DELIVERY_CANARY is 'true'. A manual run defaults to a
+# rehearsal, which checks the account and sends nothing.
+#
+# This repository is public, so its logs are: the worker logs stages and counts only.
+on:
+  schedule:
+    - cron: '33 * * * *'
+  workflow_dispatch:
+    inputs:
+      rehearsal:
+        description: Rehearse - check the test account, send nothing
+        type: boolean
+        default: true
+
+# Least privilege. `actions: write` is only for the keepalive step (see its action for why).
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: delivery-canary
+  cancel-in-progress: false
+
+jobs:
+  canary:
+    if: vars.ENABLE_DELIVERY_CANARY == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-worker
+
+      - name: Delivery canary
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          DEFAULT_USER_ID: ${{ secrets.DEFAULT_USER_ID }}
+          CANARY_USER_ID: ${{ secrets.CANARY_USER_ID }}
+          APP_BASE_URL: ${{ vars.APP_BASE_URL || secrets.APP_BASE_URL }}
+          NOTIFICATION_DISPATCH_SECRET: ${{ secrets.NOTIFICATION_DISPATCH_SECRET }}
+          ENABLE_SEND_QUEUE: ${{ vars.ENABLE_SEND_QUEUE || 'false' }}
+          ENABLE_DELIVERY_CANARY: ${{ vars.ENABLE_DELIVERY_CANARY || 'false' }}
+          LYRA_REHEARSAL: ${{ inputs.rehearsal && '1' || '' }}
+        run: python -m workers.stock_scanner.delivery_canary
+
+      - name: Keepalive (reset the 60-day cron auto-disable clock)
+        if: always()
+        uses: ./.github/actions/keepalive
+        with:
+          token: ${{ github.token }}
+
+      - name: Notify on failure
+        if: failure()
+        uses: ./.github/actions/notify-failure
+        with:
+          title: Lyra delivery canary FAILED
+          telegram-bot-token: ${{ secrets.OPS_TELEGRAM_BOT_TOKEN }}
+          telegram-chat-id: ${{ secrets.OPS_TELEGRAM_CHAT_ID }}
+          slack-webhook: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}

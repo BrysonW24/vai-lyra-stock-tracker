@@ -7,7 +7,7 @@ import { MODEL_GROUPS } from '@/lib/models/registry';
 /**
  * Models & methods (the catalogue, now living behind the Lab's third tab) is Lyra's public honesty
  * statement about its model stack - so the render is pinned: every registered model appears, stages
- * render as chips, and the shadow-live framing is visible. A registry entry silently dropped by the
+ * render as chips, and the not-switched-on framing is visible. A registry entry silently dropped by the
  * view would ship a lie of omission.
  */
 
@@ -34,7 +34,7 @@ describe('ModelsView (Models & methods catalogue)', () => {
 
   it('shows the four honest availability states', () => {
     render(<ModelsView />);
-    expect(screen.getAllByText('Beta').length).toBeGreaterThanOrEqual(6);
+    expect(screen.getAllByText('Built, not switched on').length).toBeGreaterThanOrEqual(6);
     expect(screen.getAllByText('Planned').length).toBeGreaterThanOrEqual(5);
     expect(screen.getAllByText('Live').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Reference').length).toBeGreaterThanOrEqual(1);

@@ -171,7 +171,15 @@
         "workers/stock_scanner/read_meaning.py",
         "workers/stock_scanner/summary_columns.json",
         "workers/stock_scanner/morning_guide.py",
-        ".github/workflows/morning-guide.yml"
+        ".github/workflows/morning-guide.yml",
+        "workers/stock_scanner/reader_guide.py",
+        ".github/workflows/reader-guide.yml",
+        "workers/stock_scanner/trading_facts.py",
+        "content/trading-facts.jsonl",
+        "workers/stock_scanner/delivery_canary.py",
+        ".github/workflows/delivery-canary.yml",
+        "workers/stock_scanner/send_queue.py",
+        "supabase/migrations/077_send_queue.sql"
       ],
       "chains": [
         "ai-quality",
@@ -293,6 +301,7 @@
       "section": "AI routes + founder ops surface",
       "paths": [
         "src/app/api/ai/",
+        "src/app/api/memory/",
         "src/app/ai-ops/"
       ],
       "chains": [
@@ -787,7 +796,7 @@
     {
       "name": "Deploy smoke",
       "command": "npm run check:deploy",
-      "enforces": "the LIVE SITE serves the version just pushed and its surfaces respond (health + content + middleware liveness). CI proves the build; this proves the deployment - six live-only bugs once shipped behind green CI",
+      "enforces": "the LIVE SITE serves the version just pushed and its surfaces respond (health + content + middleware liveness); a deploy still pending is waited for, and fails once main has been 45 minutes ahead. CI proves the build; this proves the deployment - six live-only bugs once shipped behind green CI",
       "runsIn": "deploy-smoke workflow on every push to main"
     },
     {
