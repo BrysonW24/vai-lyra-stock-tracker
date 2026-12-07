@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.165.10] - 2026-12-07
+
+A stock split no longer reads as a fall.
+
+### Changed
+
+- Fixed: after a split, older stored world closes kept their old price, so the 20-day move and three-month high could show a fall that never happened.
+
 ## [0.165.9] - 2026-12-07
 
 Groundwork for a record of what Lyra sent you and why.
@@ -2867,7 +2875,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.9...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.10...HEAD
+[0.165.10]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.9...v0.165.10
 [0.165.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.8...v0.165.9
 [0.165.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.7...v0.165.8
 [0.165.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.6...v0.165.7
