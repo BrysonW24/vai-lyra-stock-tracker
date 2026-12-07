@@ -67,8 +67,8 @@ export function BrandHeroGlass() {
 
         {/* Central engine card */}
         <div
-          className="absolute left-1/2 top-1/2 w-[210px] -translate-x-[38%] -translate-y-1/2 overflow-hidden rounded-2xl border border-white/80 bg-white/65 p-3.5 shadow-[0_50px_90px_-40px_rgba(14,30,58,0.6)] backdrop-blur-xl"
-          style={{ transform: 'translateX(-38%) translateY(-50%) translateZ(70px)' }}
+          className="absolute left-1/2 top-1/2 w-[210px] -translate-y-1/2 [--engine-x:-30%] sm:[--engine-x:-38%] overflow-hidden rounded-2xl border border-white/80 bg-white/65 p-3.5 shadow-[0_50px_90px_-40px_rgba(14,30,58,0.6)] backdrop-blur-xl"
+          style={{ transform: 'translateX(var(--engine-x)) translateY(-50%) translateZ(70px)' }}
         >
           <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent" />
           <div className="flex items-center justify-between">

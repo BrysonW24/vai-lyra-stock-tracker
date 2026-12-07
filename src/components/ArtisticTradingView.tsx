@@ -55,7 +55,7 @@ export function ArtisticTradingView() {
   const { candles, bodyW, line, area, signal, last } = buildChart();
 
   return (
-    <div className="relative" style={{ perspective: '1400px' }}>
+    <div className="relative lg:self-start" style={{ perspective: '1400px' }}>
       {/* soft brand glow behind the panel */}
       <div className="pointer-events-none absolute -inset-2 rounded-[28px] bg-gradient-to-tr from-[#1E63FF]/15 via-transparent to-[#5BC8FF]/20 blur-2xl" />
 
@@ -64,20 +64,23 @@ export function ArtisticTradingView() {
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent" />
 
         {/* header */}
-        <div className="mb-3 flex items-center gap-2.5">
+        <div className="mb-3 flex items-center gap-2.5 pr-20 sm:pr-0">
           <span className="grid h-9 w-9 place-items-center overflow-hidden rounded-xl border border-black/5 bg-white shadow-sm">
             {/* eslint-disable-next-line @next/next/no-img-element -- favicon CDN, not a bundled asset */}
             <img src={tickerLogoUrl('NVDA', 24) ?? ''} alt="NVIDIA" width={24} height={24} />
           </span>
-          <div className="leading-tight">
-            <p className="font-mono text-[13px] font-semibold text-[#0E1E3A]">NVDA <span className="ml-1 text-[#1FA971]">▲ 2.1%</span></p>
+          <div className="min-w-0 leading-tight">
+            <p className="flex flex-wrap items-center gap-x-1.5 font-mono text-[13px] font-semibold text-[#0E1E3A]">
+              NVDA <span className="text-[#1FA971]">▲ 2.1%</span>
+              {/* Honesty chip: the candles, percent, score and RSI on this panel are an authored
+                  illustration of the product, not a live NVDA reading (2026-08-11 audit). It sits
+                  beside the figure so the floating score chip can never cover it. */}
+              <span className="rounded-full border border-[#B7893B]/40 bg-[#F5E9D2]/80 px-1.5 py-0.5 text-[8px] font-normal uppercase tracking-[0.06em] text-[#8A6420]">
+                Illustrative
+              </span>
+            </p>
             <p className="font-mono text-[9px] uppercase tracking-wider text-[#5A6B82]">1H · momentum recovery</p>
           </div>
-          {/* Honesty chip: the candles, percent, score and RSI on this panel are an authored
-              illustration of the product, not a live NVDA reading (2026-08-11 audit). */}
-          <span className="ml-auto rounded-full border border-[#B7893B]/40 bg-[#F5E9D2]/80 px-2 py-0.5 font-mono text-[8px] uppercase tracking-[0.12em] text-[#8A6420]">
-            Illustrative
-          </span>
         </div>
 
         {/* chart */}
@@ -151,7 +154,7 @@ export function ArtisticTradingView() {
         <p className="font-mono text-sm font-semibold text-[#1E63FF]">84 · strong</p>
       </div>
       <div
-        className="absolute -bottom-3 left-6 inline-flex items-center gap-1.5 rounded-xl border border-white/80 bg-white/85 px-3 py-1.5 shadow-[0_18px_40px_-18px_rgba(14,30,58,0.5)] backdrop-blur-md"
+        className="absolute -bottom-5 left-6 inline-flex items-center gap-1.5 rounded-xl border border-white/80 bg-white/85 px-3 py-1.5 shadow-[0_18px_40px_-18px_rgba(14,30,58,0.5)] backdrop-blur-md"
         style={{ transform: 'translateZ(40px)' }}
       >
         <span className="h-2 w-2 rounded-full bg-[#1E63FF]" />
