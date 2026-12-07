@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.166.15',
+    date: '2026-12-07',
+    title: 'A short navigation you can turn on',
+    highlights: [
+      'Settings has a new "Short navigation" choice for Simple view: Today, Portfolio, Watchlist and Ask, with every other page under Research.',
+      'It is off until you turn it on.',
+    ],
+  },
+  {
     version: '0.166.14',
     date: '2026-12-07',
     title: 'The stored Quality score matches the one on screen',

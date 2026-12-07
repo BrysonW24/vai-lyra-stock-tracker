@@ -39,3 +39,20 @@ export function parseViewMode(raw: string | undefined | null): ViewMode {
  * list resolves to real routes, instead of a copy that can silently disagree with it.
  */
 export const SIMPLE_NAV_HREFS = ['/', '/portfolio', '/intelligence', '/awards', '/small-caps', '/themes'] as const;
+
+/**
+ * "Short navigation": a setting inside Simple view, OFF until the reader turns it on. The bar
+ * holds where they start, what they own and what they follow; Ask sits beside them (a button,
+ * not a page) and every other page is under Research. A cookie, for the same first-paint
+ * reason as the view choice.
+ */
+export const SHORT_NAV_COOKIE = 'lyra_short_nav';
+export const SHORT_NAV_HREFS = ['/', '/portfolio', '/watchlist'] as const;
+
+/** Where the short bar calls a page something plainer than the rest of the app does. */
+export const SHORT_NAV_NAMES: Readonly<Record<string, string>> = { '/': 'Today' };
+
+/** Only the exact stored "on" turns it on. */
+export function parseShortNav(raw: string | undefined | null): boolean {
+  return raw === '1';
+}
