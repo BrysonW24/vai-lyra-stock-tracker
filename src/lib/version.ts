@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.166.11',
+    date: '2026-12-07',
+    title: 'Watch rule fields stay on screen',
+    highlights: [
+      'On a wide screen the Signal score field on the Watchlist no longer runs past the edge.',
+    ],
+  },
+  {
     version: '0.166.10',
     date: '2026-12-07',
     title: 'A level alert says when you set the level',

@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.166.11  2026-12-07  Watch rule fields stay on screen
 0.166.10  2026-12-07  A level alert says when you set the level
 0.166.9  2026-12-07  Setup moves on to the next question
 0.166.8  2026-12-07  Take a look: what happened to your names
@@ -720,7 +721,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(284 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(285 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
