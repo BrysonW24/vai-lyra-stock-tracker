@@ -238,3 +238,14 @@ export function briefingDayLabel(date: string): string {
   if (Number.isNaN(parsed.getTime()) || !MONTHS[month - 1]) return date;
   return `${WEEKDAYS[parsed.getUTCDay()]} ${day} ${MONTHS[month - 1]}`;
 }
+
+/**
+ * How old a briefing is, in the words shown beside its date - nothing for today's. Counted in whole
+ * Sydney days, because that is what a briefing's date is.
+ */
+export function briefingAgeLabel(date: string, nowMs: number): string | null {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit' }).format(nowMs);
+  const days = Math.round((Date.parse(today) - Date.parse(date)) / 86_400_000);
+  if (!Number.isFinite(days) || days < 1) return null;
+  return days === 1 ? 'from yesterday' : `${days} days old`;
+}
