@@ -18,6 +18,11 @@ afterEach(cleanup);
 const report = (symbol: string, over: Partial<FundamentalsReport>): FundamentalsReport => ({
   symbol,
   companyName: `${symbol} Inc`,
+  sector: 'Technology',
+  industry: 'Software',
+  netIncome: 150,
+  ebitda: 250,
+  evToRevenue: 4,
   marketCap: 100,
   revenue: 1000,
   revenueGrowthYoY: 10,
