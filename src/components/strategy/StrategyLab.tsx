@@ -15,6 +15,7 @@ import { formatNumber, formatSignedNumber, toneClass } from '@/lib/format';
 import { StatusBadge } from '@/components/StatusBadge';
 import { pageTitleClass } from '@/lib/ui';
 import { stateLabel } from '@/lib/portfolio-actions';
+import { useDirectCalls } from '@/components/DirectCalls';
 
 interface StrategyLabProps {
   signals: SignalRow[];
@@ -26,6 +27,7 @@ interface ThresholdOverride {
 }
 
 export function StrategyLab({ signals }: StrategyLabProps) {
+  const direct = useDirectCalls();
   const [selectedStrategyId, setSelectedStrategyId] = useState(PRESET_STRATEGIES[0].id);
   const [thresholds, setThresholds] = useState<ThresholdOverride>({});
 
@@ -230,7 +232,7 @@ export function StrategyLab({ signals }: StrategyLabProps) {
                         <td className="px-3 py-2">
                           <StatusBadge status={signal.status} />
                         </td>
-                        <td className="px-3 py-2 text-blue-focus">{stateLabel(signal.actionState)}</td>
+                        <td className="px-3 py-2 text-blue-focus">{stateLabel(signal.actionState, direct)}</td>
                       </tr>
                     ))
                   ) : (

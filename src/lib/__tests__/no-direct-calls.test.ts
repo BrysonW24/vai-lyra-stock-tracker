@@ -12,6 +12,10 @@ const DIRECTIVE =
   /\b(?:consider (?:trimming|exiting|selling|cutting|reducing|taking|banking)|bank (?:it|them|some)\b|(?:trim|exit|sell|cut|reduce|tighten) (?:it|them|now|some|your|back|or|before|the (?:position|loss|risk))\b|trimming (?:back|locks)|bank some|take (?:some )?profits?\b|(?:trim|exit|sell) (?:· )?review|exit plan|or trim|(?:time to|you should) (?:sell|trim|exit|bank)|(?:bank|take|lock in) (?:(?:the|your|some) )?(?:gains?|profits?)\b)/i;
 /** A string that opens on the order: 'Sell NVDA', `Trim ${symbol} now`, 'NVDA: sell'. */
 const ORDER = /^[`'">]\s*(?:(?:Trim|Sell|Exit|Bank)\s+\S|(?:[A-Z.]{2,6}|\$\{[^}]+\}):\s*(?:trim|sell|exit)\b)/;
+/** Four lines judged to read as instructions. Checked everywhere, lessons included. */
+const JUDGED = /\bdo not add\b|paper-test .{0,60}before risking|trimming into strength/i;
+/** 'Hold' as a label. Case matters: 'hold' is the engine's stored value. */
+const HOLD = /^[`'">]\s*Hold\s*[`'"<]$/;
 /** A bare label: 'Trim', 'SELL', >Exit review<. Lower-case enum values are not labels. */
 const BARE = /^[`'">]\s*(?:Trim|Sell|Exit|TRIM|SELL|EXIT)(?: (?:·\s*)?[Rr]eview)?\s*[`'"<]$/;
 const STRINGS = /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`|>[^<>{}=;()]+</g;
@@ -20,10 +24,12 @@ const STRINGS = /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`|>[^<>
  * Not read here: the gated direct forms (tested by what they return, in facts-only-actions), general
  * lessons that name no holding, and the AI's own rules, which quote the words in order to ban them.
  */
-const SKIP = /__tests__|\.test\.|version\.ts$|generated\/|portfolio-actions\.ts$|education|src\/lib\/ai\/|guard|content_judge/;
+const SKIP = /__tests__|\.test\.|version\.ts$|generated\/|portfolio-actions\.ts$|src\/lib\/ai\/|guard|content_judge/;
+/** General lessons name no holding, so only the judged lines are read in them. */
+const LESSONS = /education/;
 
 /** Sentences that use the words without telling anyone to act on a holding. */
-const NOT_A_CALL = [/We do not sell your data/, /never tell them to buy, sell, hold/];
+const NOT_A_CALL = [/Buy Review \/ Watch \/ Do Not Add/, /We do not sell your data/, /never tell them to buy, sell, hold/];
 
 const filesUnder = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -36,9 +42,10 @@ function directStrings(path: string, source: string): string[] {
   const text = path.endsWith('lib/data.ts') ? source.replace(/const ACTION_SUGGESTION[^}]*};/, '') : source;
   const code = text
     .split('\n')
-    .filter((line) => !/^\s*(?:\/\/|\*|\/\*|#|\{\/\*)/.test(line))
+    // `direct ? ... : ...` is the gate itself; what each side says is tested in facts-only-actions.
+    .filter((line) => !/^\s*(?:\/\/|\*|\/\*|#|\{\/\*)|\bdirect (?:\?|&&) /.test(line))
     .join('\n');
-  return (code.match(STRINGS) ?? []).filter((found) => (DIRECTIVE.test(found) || BARE.test(found) || ORDER.test(found)) && !NOT_A_CALL.some((fine) => fine.test(found)));
+  return (code.match(STRINGS) ?? []).filter((found) => (JUDGED.test(found) || HOLD.test(found) || (!LESSONS.test(path) && (DIRECTIVE.test(found) || BARE.test(found) || ORDER.test(found)))) && !NOT_A_CALL.some((fine) => fine.test(found)));
 }
 
 describe('no direct calls outside the gate', () => {
@@ -55,9 +62,22 @@ describe('no direct calls outside the gate', () => {
     }
   });
 
+  it('catches each of the four judged lines', () => {
+    for (const bad of ["'Do not add'", "'Hold'", '`Paper-test ${s.symbol} before risking real money`']) {
+      expect(directStrings('x.ts', bad), bad).toHaveLength(1);
+    }
+    const lesson = "'Trimming into strength locks in real profit instead of hoping for more.'";
+    expect(directStrings('src/components/education/Lesson.tsx', lesson)).toHaveLength(1);
+  });
+
   it('labels every engine state without one of those words', () => {
     const states: ActionState[] = ['buy_review', 'watch', 'hold', 'do_not_add', 'trim_review', 'sell_review', 'invalidated'];
     for (const state of states) expect(stateLabel(state)).not.toMatch(/trim|sell|exit|bank|profit|cut/i);
-    expect(stateLabel('do_not_add')).toBe('do not add');
+    expect(stateLabel('do_not_add')).toBe('weakening');
+    expect(stateLabel('hold')).toBe('no signal');
+    expect(stateLabel('watch')).toBe('watch');
+    expect(stateLabel('invalidated')).toBe('invalidated');
+    expect(stateLabel('do_not_add', true)).toBe('do not add');
+    expect(stateLabel('hold', true)).toBe('hold');
   });
 });

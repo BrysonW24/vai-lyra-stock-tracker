@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.179.14] - 2026-12-07
+
+States read as measurements.
+
+### Changed
+
+- Signal tables, the drawer, home tiles and the holding slide say weakening or no signal where they said do not add or hold.
+- The Paper Bot card and a lesson line no longer tell you what to do.
+
 ## [0.179.13] - 2026-12-07
 
 No instructions to trade outside your own account.
@@ -2819,7 +2828,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.13...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.14...HEAD
+[0.179.14]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.13...v0.179.14
 [0.179.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.12...v0.179.13
 [0.179.12]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.9...v0.179.12
 [0.164.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.8...v0.164.9

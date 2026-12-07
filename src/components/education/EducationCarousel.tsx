@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, GraduationCap } from 'lucide-react';
+import { useDirectCalls } from '@/components/DirectCalls';
 
 interface Lesson {
   title: string;
@@ -89,7 +90,7 @@ const LESSONS: Lesson[] = [
     title: 'Taking profit: have a plan for the upside too',
     lead: 'Just as important as cutting losses - decide in advance where you would take some gains.',
     points: [
-      'Trimming into strength locks in real profit instead of hoping for more.',
+      'Selling part of a position turns the gain on that part into cash.',
       'You can sell part of a position and let the rest run.',
       'A plan beats reacting to every wiggle on the screen.',
     ],
@@ -110,7 +111,12 @@ const LESSONS: Lesson[] = [
 
 const TOTAL = LESSONS.length;
 
+/** The one lesson line that is a step to take, shown only where a direct call is allowed. */
+const forReader = (point: string, direct: boolean): string =>
+  direct && point.startsWith('Selling part of a position') ? 'Trimming into strength locks in real profit instead of hoping for more.' : point;
+
 function LessonSlide({ lesson, index }: { lesson: Lesson; index: number }) {
+  const direct = useDirectCalls();
   return (
     <div className="terminal-panel glass-hero rounded-lg p-4">
       <div className="flex items-center gap-2">
@@ -129,7 +135,7 @@ function LessonSlide({ lesson, index }: { lesson: Lesson; index: number }) {
         {lesson.points.map((p) => (
           <li key={p} className="flex gap-2 text-sm leading-6 text-[#dbe5ee]">
             <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#60a5fa]" />
-            {p}
+            {forReader(p, direct)}
           </li>
         ))}
       </ul>

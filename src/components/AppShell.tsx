@@ -1,6 +1,9 @@
 import { cookies } from 'next/headers';
 import { AppShellClient, type AppShellProps } from '@/components/AppShellClient';
 import { parseViewMode, VIEW_MODE_COOKIE } from '@/lib/view-mode';
+import { DirectCallsProvider } from '@/components/DirectCalls';
+import { directCallsAllowed } from '@/lib/ai/recommend/levels';
+import { getSessionUser } from '@/lib/supabase/server';
 
 /**
  * The app shell every signed-in page renders.
@@ -16,5 +19,12 @@ import { parseViewMode, VIEW_MODE_COOKIE } from '@/lib/view-mode';
  */
 export async function AppShell({ viewMode, ...props }: AppShellProps) {
   const resolved = viewMode ?? parseViewMode((await cookies()).get(VIEW_MODE_COOKIE)?.value);
-  return <AppShellClient {...props} viewMode={resolved} />;
+  // The user is read only where an operator is named, so other deployments pay nothing for it.
+  const solo = !(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+  const user = process.env.FOUNDER_EMAILS && !solo ? await getSessionUser().catch(() => null) : null;
+  return (
+    <DirectCallsProvider value={directCallsAllowed({ email: user?.email, solo })}>
+      <AppShellClient {...props} viewMode={resolved} />
+    </DirectCallsProvider>
+  );
 }

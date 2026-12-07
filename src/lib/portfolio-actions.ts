@@ -91,13 +91,19 @@ export const RISK_READ: Record<PortfolioHolding['riskState'], string> = {
 };
 
 /**
- * The engine's state on a name, as a label. The engine never writes `trim_review` or `sell_review`;
- * if a stored row carries one, it reads as what was measured, never as "trim" or "sell".
+ * The engine's state on a name. Without `direct`, each reads as what was measured: "do not add" and
+ * "hold" read as steps to take, and a stored `trim_review` or `sell_review` (the engine writes
+ * neither) as an order.
  */
-export function stateLabel(state: ActionState): string {
-  if (state === 'trim_review') return 'extended';
-  if (state === 'sell_review') return 'setup broken';
-  return state.replaceAll('_', ' ');
+const STATE_FACT: Partial<Record<ActionState, string>> = {
+  do_not_add: 'weakening',
+  hold: 'no signal',
+  trim_review: 'extended',
+  sell_review: 'setup broken',
+};
+
+export function stateLabel(state: ActionState, direct = false): string {
+  return (direct ? undefined : STATE_FACT[state]) ?? state.replaceAll('_', ' ');
 }
 
 const pct = (n: number) => `${n >= 0 ? '+' : ''}${Math.round(n * 10) / 10}%`;
