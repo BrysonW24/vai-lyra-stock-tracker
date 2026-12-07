@@ -163,9 +163,10 @@ export function PortfolioView({ data }: { data: DashboardData }) {
         {notPriced && <p className="px-1 font-mono text-[11px] text-accent">{notPriced} - left out of value, cost and P/L.</p>}
         <section className="grid grid-cols-3 gap-1.5">
           {gridStats.map(([label, value, tone]) => (
-            <div className="terminal-panel rounded-cell p-2" key={label}>
-              <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{label}</p>
-              <p className={`numeric mt-0.5 truncate font-mono text-sm font-semibold md:text-base ${tone}`}>{value}</p>
+            // Cost basis can hold one amount per currency: a full row on a phone, and it wraps, never cuts.
+            <div className={`terminal-panel rounded-cell p-2 ${label === 'Cost basis' ? 'col-span-3 md:col-span-1' : label === 'Scan timeframe' ? 'col-span-2 md:col-span-1' : ''}`} key={label}>
+              <p className="text-[9px] uppercase tracking-[0.12em] text-ink-3">{label}</p>
+              <p className={`numeric mt-0.5 font-mono text-sm font-semibold md:text-base ${label === 'Cost basis' ? 'break-words' : 'truncate'} ${tone}`}>{value}</p>
             </div>
           ))}
         </section>
