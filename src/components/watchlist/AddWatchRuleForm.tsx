@@ -198,7 +198,7 @@ export function AddWatchRuleForm() {
         <label className="grid gap-1">
           <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Buy under ($)</span>
           <input
-            className="h-9 rounded-cell border border-line-strong bg-panel px-2.5 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30 transition-all"
+            className="w-full min-w-0 h-9 rounded-cell border border-line-strong bg-panel px-2.5 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30 transition-all"
             placeholder="optional"
             name="targetPrice"
             inputMode="decimal"
@@ -209,7 +209,7 @@ export function AddWatchRuleForm() {
         <label className="grid gap-1">
           <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Signal score ≥</span>
           <input
-            className="h-9 rounded-cell border border-line-strong bg-panel px-2.5 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30 transition-all"
+            className="w-full min-w-0 h-9 rounded-cell border border-line-strong bg-panel px-2.5 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30 transition-all"
             placeholder="60"
             name="targetSignalScore"
             inputMode="numeric"
