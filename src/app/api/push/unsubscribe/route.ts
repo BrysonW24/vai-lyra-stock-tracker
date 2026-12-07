@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { record } from '@/lib/messaging/ledger';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 interface UnsubscribeBody {
@@ -44,6 +45,7 @@ export async function POST(request: NextRequest) {
     await supabase
       .from('user_alert_preferences')
       .upsert({ user_id: user.id, push_enabled: false, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+    await record({ type: 'alert', channel: 'app', metric: 'stopped' });
 
     return NextResponse.json({ ok: true });
   } catch (error) {
