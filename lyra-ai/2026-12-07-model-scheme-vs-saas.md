@@ -92,6 +92,13 @@ anything else reaches a provider. Closes gaps 1, 2 and 3 for the app's eight cal
 are listed below), 7 and 8. The agent route's own budget charge moved into the door, and an agent run
 that fails now says which kind of failure rather than repeating the provider's message.
 
+**0.149.1 - open models and eval sets.** `src/lib/ai/model-pool.json` names the free pool's order,
+the candidates and who may use a paid key. `lyra-evals/` holds a set per feature with saved good and
+known-bad answers, a runner and the founder's paid script; the bake-off runs the runner. The first
+run of the sets found one advice form the contract let through ("so consider buying"), now a rule.
+Closes gaps 5 and 6 for the app (the workers' chain stays in their environment). Gap 12 stays until
+a bake-off has produced scorecards to build a pass list from.
+
 ## Outside this lane
 
 - `src/lib/circle/converse.ts` and `reads.ts` (principal): move both calls to the door so they get

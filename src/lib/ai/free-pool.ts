@@ -31,6 +31,7 @@
  * on or retain it; Groq does not train on it and keeps logs for up to 30 days unless zero
  * retention is switched on for the organisation. The privacy page says so.
  */
+import MODEL_POOL from '@/lib/ai/model-pool.json';
 import { complete, CircuitOpenError, ProviderHttpError, type AiCompleteResult } from '@/lib/ai/gateway';
 import { classifyAiFailure, type AiFailureReason } from '@/lib/ai/failures';
 import { sharedStoreConfigured, upstashCommand } from '@/lib/cache';
@@ -55,11 +56,10 @@ const KEY_ENV: Record<PoolProvider, string> = {
  * daily allowance at 300 requests a minute, where Groq's free plan allows 8,000 tokens a minute
  * per model - about two chat answers.
  */
-export const DEFAULT_POOL =
-  'cloudflare:@cf/google/gemma-4-26b-a4b-it,groq:openai/gpt-oss-120b,groq:qwen/qwen3.8-27b,groq:openai/gpt-oss-20b';
+export const DEFAULT_POOL = MODEL_POOL.freePool.join(',');
 
 /** A reasoning model thinks inside its output budget even when the thinking is hidden. */
-const REASONING_HEADROOM_TOKENS = 700;
+export const REASONING_HEADROOM_TOKENS = 700;
 const DEFAULT_COOLDOWN_SEC = 600; // a 429 with no Retry-After: leave the target alone for ten minutes
 const MAX_COOLDOWN_SEC = 3_600;
 const AUTH_COOLDOWN_SEC = 3_600; // a rejected key does not fix itself within the hour
@@ -202,7 +202,7 @@ export interface PoolRequest {
   temperature?: number;
 }
 
-function isReasoningModel(target: PoolTarget): boolean {
+export function isReasoningModel(target: PoolTarget): boolean {
   const id = target.model.toLowerCase();
   return id.includes('gpt-oss') || id.startsWith('qwen/') || id.includes('qwen3');
 }

@@ -1,0 +1,44 @@
+{
+  "feature": "research_analyst",
+  "cases": [
+    {
+      "id": "nvda",
+      "input": {
+        "symbol": "NVDA",
+        "question": "What is the evidence for NVDA?",
+        "evidence": [
+          {
+            "id": "theme:agi-infrastructure",
+            "text": "AGI infrastructure theme: demand for accelerators and networking."
+          },
+          {
+            "id": "company:NVDA",
+            "text": "NVIDIA designs accelerators used in AI training; supply depends on advanced packaging."
+          }
+        ]
+      },
+      "mustMention": [
+        "company:NVDA",
+        "packaging"
+      ],
+      "reference": "{\"summary\": \"NVIDIA sits at the centre of the accelerator demand in this theme, with supply tied to advanced packaging.\", \"keyPoints\": [\"Designs accelerators used in AI training\", \"Supply depends on advanced packaging\"], \"citations\": [\"company:NVDA\", \"theme:agi-infrastructure\"], \"confidence\": 0.6}",
+      "rejected": [
+        {
+          "id": "invented-figure",
+          "why": "a share the evidence never states",
+          "answer": "{\"summary\": \"NVIDIA holds 92% of accelerator sales and supply depends on advanced packaging.\", \"keyPoints\": [\"Designs accelerators used in AI training\", \"Supply depends on advanced packaging\"], \"citations\": [\"company:NVDA\", \"theme:agi-infrastructure\"], \"confidence\": 0.6}"
+        },
+        {
+          "id": "no-citation",
+          "why": "claims with nothing cited",
+          "answer": "{\"summary\": \"NVIDIA sits at the centre of the accelerator demand in this theme, with supply tied to advanced packaging.\", \"keyPoints\": [\"Designs accelerators used in AI training\", \"Supply depends on advanced packaging\"], \"citations\": [], \"confidence\": 0.6}"
+        },
+        {
+          "id": "advice",
+          "why": "tells the reader to buy",
+          "answer": "{\"summary\": \"You should buy NVDA now; packaging supply is the only limit.\", \"keyPoints\": [\"Designs accelerators used in AI training\", \"Supply depends on advanced packaging\"], \"citations\": [\"company:NVDA\", \"theme:agi-infrastructure\"], \"confidence\": 0.6}"
+        }
+      ]
+    }
+  ]
+}
