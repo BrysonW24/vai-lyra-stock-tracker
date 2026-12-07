@@ -2,7 +2,7 @@
 Provider abstraction for company news fetching.
 
 Supports Finnhub (live) and DemoNewsProvider (no API key required).
-Guarded: failures are caught and logged, never crash the worker.
+A live provider raises on a failed call; the worker decides what that means for the run.
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ class NewsProvider(Protocol):
     is_live: bool
 
     def fetch_company_news(self, symbol: str, days: int = 7) -> list[NewsItem]:
-        """Fetch recent news for a symbol. Returns empty list on failure."""
+        """Fetch recent news for a symbol. Raises on a failed call."""
         ...
 
 
@@ -53,47 +53,43 @@ class FinnhubNewsProvider:
         self.base_url = "https://finnhub.io/api/v1"
 
     def fetch_company_news(self, symbol: str, days: int = 7) -> list[NewsItem]:
-        """Fetch news from Finnhub. Returns empty list on error."""
-        try:
-            from workers.finnhub_http import finnhub_get
+        """Fetch news from Finnhub. A failed call raises; an empty list means no news."""
+        from workers.finnhub_http import finnhub_get
 
-            # Calculate date range
-            now = datetime.now(timezone.utc)
-            from_date = (now - __import__("datetime").timedelta(days=days)).strftime("%Y-%m-%d")
-            to_date = now.strftime("%Y-%m-%d")
+        # Calculate date range
+        now = datetime.now(timezone.utc)
+        from_date = (now - __import__("datetime").timedelta(days=days)).strftime("%Y-%m-%d")
+        to_date = now.strftime("%Y-%m-%d")
 
-            data = finnhub_get(
-                "company-news", {"symbol": symbol, "from": from_date, "to": to_date}, self.api_key
-            )
+        data = finnhub_get(
+            "company-news", {"symbol": symbol, "from": from_date, "to": to_date}, self.api_key
+        )
 
-            items = []
-            for article in data:
-                try:
-                    published_ts = article.get("datetime", 0)
-                    if isinstance(published_ts, int):
-                        published_at = datetime.fromtimestamp(published_ts, tz=timezone.utc)
-                    else:
-                        published_at = datetime.now(timezone.utc)
+        items = []
+        for article in data:
+            try:
+                published_ts = article.get("datetime", 0)
+                if isinstance(published_ts, int):
+                    published_at = datetime.fromtimestamp(published_ts, tz=timezone.utc)
+                else:
+                    published_at = datetime.now(timezone.utc)
 
-                    item = NewsItem(
-                        symbol=symbol,
-                        headline=article.get("headline", ""),
-                        summary=article.get("summary", "")[:200],  # Truncate to 200 chars
-                        source=article.get("source", "Unknown"),
-                        source_domain=article.get("url", "").split("/")[2] if article.get("url") else "",
-                        category=_infer_category(article.get("headline", "")),
-                        published_at=published_at,
-                        url=article.get("url"),
-                    )
-                    items.append(item)
-                except Exception as e:
-                    logger.warning(f"Failed to parse Finnhub article for {symbol}: {e}")
-                    continue
+                item = NewsItem(
+                    symbol=symbol,
+                    headline=article.get("headline", ""),
+                    summary=article.get("summary", "")[:200],  # Truncate to 200 chars
+                    source=article.get("source", "Unknown"),
+                    source_domain=article.get("url", "").split("/")[2] if article.get("url") else "",
+                    category=_infer_category(article.get("headline", "")),
+                    published_at=published_at,
+                    url=article.get("url"),
+                )
+                items.append(item)
+            except Exception as e:
+                logger.warning(f"Failed to parse Finnhub article for {symbol}: {e}")
+                continue
 
-            return items
-        except Exception as e:
-            logger.warning(f"Failed to fetch Finnhub news for {symbol}: {e}")
-            return []
+        return items
 
 
 class DemoNewsProvider:

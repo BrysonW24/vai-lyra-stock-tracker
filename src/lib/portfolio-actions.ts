@@ -146,8 +146,9 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
         urgency: 'opportunity',
         priority: 55 + Math.min(30, h.unrealisedPnlPercent),
         symbol: sym,
-        title: `${sym} is ${move} and extended - bank some?`,
-        detail: `${sym} is up into extended territory. Taking a portion off locks in the win and lets the rest run risk-free - a way to be greedy and safe at once. Your call, at your broker.`,
+        // An unscanned name has no signal, so nothing here may claim to know it is stretched.
+        title: h.scanned === false ? `${sym} is ${move} on what you paid - bank some?` : `${sym} is ${move} and extended - bank some?`,
+        detail: `${h.scanned === false ? `Lyra does not score ${sym}, so it has no read on where it goes next.` : `${sym} is up into extended territory.`} Taking a portion off locks in the win and lets the rest run risk-free - a way to be greedy and safe at once. Your call, at your broker.`,
         href,
       });
       continue;

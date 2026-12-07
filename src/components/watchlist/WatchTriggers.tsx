@@ -1,0 +1,165 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { ArrowUpRight } from 'lucide-react';
+import { StatusBadge } from '@/components/StatusBadge';
+import { TickerLogo } from '@/components/TickerLogo';
+import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, toneClass } from '@/lib/format';
+import { buildLocalWatchlistRows } from '@/lib/local-dashboard';
+import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT, type LocalWatchItem } from '@/lib/local-watchlist';
+import { currencyForSymbol } from '@/lib/symbols';
+import { useSoloQuotes } from '@/lib/use-solo-quotes';
+import type { SignalRow, WatchlistRow } from '@/types/scanner';
+
+interface Props {
+  /** Account rows from the server; ignored in Solo, where the rules live in this browser. */
+  rows: WatchlistRow[];
+  signals: SignalRow[];
+  soloMode: boolean;
+}
+
+/** The server's rows, or Solo's rules from this device with the same gates applied. */
+function useTriggerRows({ rows, signals, soloMode }: Props): WatchlistRow[] {
+  const [items, setItems] = useState<LocalWatchItem[]>([]);
+  const quotes = useSoloQuotes(signals, soloMode);
+
+  useEffect(() => {
+    if (!soloMode) return;
+    const sync = () => setItems(loadLocalWatchlist());
+    sync();
+    window.addEventListener(WATCHLIST_CHANGED_EVENT, sync);
+    return () => window.removeEventListener(WATCHLIST_CHANGED_EVENT, sync);
+  }, [soloMode]);
+
+  return soloMode ? buildLocalWatchlistRows(items, signals, quotes) : rows;
+}
+
+export function WatchTriggers(props: Props) {
+  const watchlist = useTriggerRows(props);
+
+  if (props.soloMode && watchlist.length === 0) {
+    return (
+      <p className="px-3 py-6 text-center text-xs text-ink-3">
+        No names with a target price yet. Add one with the watch rule form to see its trigger here.
+      </p>
+    );
+  }
+
+  return (
+    <>
+      <div className="hidden overflow-x-auto md:block">
+        <table className="min-w-[1120px] text-left text-xs">
+          <thead className="bg-chrome font-mono uppercase text-ink-3">
+            <tr>
+              <th className="px-3 py-2">Ticker</th>
+              <th className="px-3 py-2">Company</th>
+              <th className="px-3 py-2">Category</th>
+              <th className="px-3 py-2">Target Zone</th>
+              <th className="px-3 py-2">Current</th>
+              <th className="px-3 py-2">Distance</th>
+              <th
+                className="px-3 py-2"
+                title="Setup score 0-100 (RSI reset + improving MACD histogram + price near 60-day low + trend + volume). 60+ watchlist, 75+ alert. A high score = a beaten-down name showing an early turn, not buying strength."
+              >
+                Setup
+              </th>
+              <th className="px-3 py-2">Status</th>
+              <th className="px-3 py-2">Trigger</th>
+              <th className="px-3 py-2">RSI</th>
+              <th className="px-3 py-2">Hist</th>
+              <th className="px-3 py-2">Vol</th>
+              <th className="px-3 py-2">Note</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {watchlist.map((item) => (
+              <tr className="font-mono text-ink-title hover:bg-line/30" key={item.symbol}>
+                <td className="px-3 py-2 font-semibold text-ink">
+                  <Link href={`/tickers/${item.symbol}`} className="inline-flex items-center gap-1.5">
+                    <TickerLogo symbol={item.symbol} companyName={item.companyName} size={16} />
+                    {item.symbol} <ArrowUpRight size={11} />
+                  </Link>
+                </td>
+                <td className="px-3 py-2">{item.companyName}</td>
+                <td className="px-3 py-2">{item.category}</td>
+                <td className="px-3 py-2">
+                  {item.targetBuyZone === null
+                    ? `score ≥${item.targetSignalScore}`
+                    : formatCurrency(item.targetBuyZone, currencyForSymbol(item.symbol))}
+                </td>
+                <td className="px-3 py-2">{formatCurrency(item.currentPrice, currencyForSymbol(item.symbol))}</td>
+                <td className="px-3 py-2">{formatPercent(item.distanceToTarget)}</td>
+                <td className="px-3 py-2">
+                  {item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span>
+                </td>
+                <td className="px-3 py-2">
+                  <StatusBadge status={item.signalStatus} />
+                </td>
+                <td className="px-3 py-2 text-accent">{item.triggerState.replaceAll('_', ' ')}</td>
+                <td className="px-3 py-2">{formatNumber(item.rsi)}</td>
+                <td className="px-3 py-2">{formatNumber(item.macdHistogram, 2)}</td>
+                <td className="px-3 py-2">{formatNumber(item.volumeRatio, 2)}x</td>
+                <td className="max-w-[260px] truncate px-3 py-2 text-ink-3">{item.notes}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="divide-y divide-line md:hidden">
+        {watchlist.map((item) => (
+          <Link href={`/tickers/${item.symbol}`} className="block px-3 py-3" key={item.symbol}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <TickerLogo symbol={item.symbol} companyName={item.companyName} size={22} />
+                <div>
+                  <p className="font-mono text-lg font-semibold">{item.symbol}</p>
+                  <p className="font-mono text-xs text-ink-3">
+                    {formatCurrency(item.currentPrice, currencyForSymbol(item.symbol))} | target{' '}
+                    {item.targetBuyZone === null
+                      ? `score ≥${item.targetSignalScore}`
+                      : formatCurrency(item.targetBuyZone, currencyForSymbol(item.symbol))}
+                  </p>
+                </div>
+              </div>
+              <div className="text-right font-mono">
+                <p className="text-[8px] uppercase tracking-[0.12em] text-ink-dim">Setup</p>
+                <p>
+                  {item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span>
+                </p>
+                <p className="text-xs text-accent">{item.triggerState.replaceAll('_', ' ')}</p>
+              </div>
+            </div>
+            <p className="mt-2 font-mono text-xs text-ink-2">
+              RSI {formatNumber(item.rsi)} | Hist {formatNumber(item.macdHistogram, 2)} | Vol {formatNumber(item.volumeRatio, 2)}x
+              | {formatPercent(item.distanceToTarget)}
+            </p>
+          </Link>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** xl-only: on mobile this re-listed the whole watchlist directly under the card list. */
+export function TriggerExplanations(props: Props) {
+  const watchlist = useTriggerRows(props);
+
+  return (
+    <section className="terminal-panel hidden rounded-panel p-3 xl:block">
+      <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Trigger explanations</h2>
+      <div className="mt-3 space-y-3">
+        {watchlist.map((item) => (
+          <div className="border-b border-line pb-3 last:border-b-0 last:pb-0" key={item.symbol}>
+            <div className="flex justify-between font-mono text-xs">
+              <span className="font-semibold text-ink">{item.symbol}</span>
+              <span className="text-accent">{item.triggerState.replaceAll('_', ' ')}</span>
+            </div>
+            <p className="mt-1 text-xs leading-5 text-ink-2">{item.explanation.missingConfirmation[0] ?? item.notes}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}

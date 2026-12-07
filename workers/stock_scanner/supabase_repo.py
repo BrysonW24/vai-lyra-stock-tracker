@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 from datetime import date, datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Callable
 
 from postgrest.types import ReturnMethod
 from supabase import Client, create_client
@@ -29,6 +29,22 @@ logger = logging.getLogger("stock_scanner.supabase_repo")
 # restricted (2026-09-26 to 2026-09-30, every scan 402'd). So: every write whose response is unused
 # asks for `return=minimal`, and the two writes that need an id ask for the id column only.
 _NO_ECHO = ReturnMethod.minimal
+
+
+# The API answers at most 1,000 rows per request however many are asked for, and says nothing
+# when it cuts a result off. The outcome job once labelled only the oldest 1,000 setups a night.
+_PAGE_ROWS = 1000
+_WRITE_BATCH = 500
+
+
+def _every_row(query: Callable[[], Any]) -> list[dict[str, Any]]:
+    """Every row of an ordered select, page by page. `query` builds a fresh request each time."""
+    rows: list[dict[str, Any]] = []
+    while True:
+        page = query().range(len(rows), len(rows) + _PAGE_ROWS - 1).execute().data or []
+        if not page:
+            return rows
+        rows.extend(page)
 
 
 class SupabaseRepository:
@@ -219,36 +235,28 @@ class SupabaseRepository:
         return None
 
     def load_active_user_ids(self) -> list[str]:
-        """Load distinct active user_ids from portfolio_positions and watchlist_items.
-        Returns empty list if not connected or no multi-user rows exist."""
+        """Distinct account ids with an active position or watchlist row.
+
+        Raises when the read fails. An empty list means "no accounts" and switches the scanner to
+        single-operator mode, so a swallowed error here once pooled every account's book into the
+        operator's - an outage must look like an outage.
+        """
         if not self.client:
             return []
 
-        try:
-            portfolio_result = (
-                self.client.table("portfolio_positions")
+        user_ids: set[str] = set()
+        for table in ("portfolio_positions", "watchlist_items"):
+            result = (
+                self.client.table(table)
                 .select("user_id")
                 .eq("is_active", True)
                 .not_.is_("user_id", "null")
                 .execute()
             )
-            portfolio_user_ids = {row["user_id"] for row in (portfolio_result.data or []) if row.get("user_id")}
+            user_ids |= {row["user_id"] for row in (result.data or []) if row.get("user_id")}
+        return sorted(user_ids)
 
-            watchlist_result = (
-                self.client.table("watchlist_items")
-                .select("user_id")
-                .eq("is_active", True)
-                .not_.is_("user_id", "null")
-                .execute()
-            )
-            watchlist_user_ids = {row["user_id"] for row in (watchlist_result.data or []) if row.get("user_id")}
-
-            return sorted(list(portfolio_user_ids | watchlist_user_ids))
-        except Exception:
-            # If the column doesn't exist yet (legacy schema), return empty
-            return []
-
-    def load_portfolio_positions(self, user_id: str | None = None) -> list[PortfolioPosition]:
+    def load_portfolio_positions(self, user_id: str | None = None, *, unowned_only: bool = False) -> list[PortfolioPosition]:
         if not self.client:
             return []
         query = (
@@ -258,6 +266,8 @@ class SupabaseRepository:
         )
         if user_id is not None:
             query = query.eq("user_id", user_id)
+        elif unowned_only:
+            query = query.is_("user_id", "null")
         result = query.execute()
         return [
             PortfolioPosition(
@@ -276,7 +286,7 @@ class SupabaseRepository:
             for row in result.data or []
         ]
 
-    def load_watchlist_items(self, user_id: str | None = None) -> list[WatchlistItem]:
+    def load_watchlist_items(self, user_id: str | None = None, *, unowned_only: bool = False) -> list[WatchlistItem]:
         if not self.client:
             return []
         query = (
@@ -286,6 +296,8 @@ class SupabaseRepository:
         )
         if user_id is not None:
             query = query.eq("user_id", user_id)
+        elif unowned_only:
+            query = query.is_("user_id", "null")
         result = query.execute()
         return [
             WatchlistItem(
@@ -384,45 +396,39 @@ class SupabaseRepository:
 
     def load_user_alert_preferences(self, user_id: str) -> dict[str, Any]:
         """Load user-level alert preferences (alerts_enabled, alert_mode, quiet_hours, per-type toggles).
-        Returns a dict; missing keys indicate defaults should be used."""
+        Returns a dict; missing keys indicate defaults should be used. A failed read raises: the
+        defaults send, so treating an error as "no preferences" would override someone's opt-out."""
         if not self.client:
             return {}
 
-        try:
-            result = (
-                self.client.table("user_alert_preferences")
-                .select("*")
-                .eq("user_id", user_id)
-                .limit(1)
-                .execute()
-            )
-            if result.data:
-                return dict(result.data[0])
-        except Exception as exc:
-            # Log, don't swallow silently: a transient DB/auth error here would otherwise make a
-            # real user look like they have no preferences, dropping their alerts.
-            logger.warning("load_user_alert_preferences(%s) failed: %s", user_id, exc)
+        result = (
+            self.client.table("user_alert_preferences")
+            .select("*")
+            .eq("user_id", user_id)
+            .limit(1)
+            .execute()
+        )
+        if result.data:
+            return dict(result.data[0])
         return {}
 
     def load_ticker_alert_preferences(self, user_id: str, symbol: str) -> dict[str, Any]:
         """Load ticker-level alert preferences for a given user+symbol.
-        Returns a dict; missing keys indicate defaults should be used."""
+        Returns a dict; missing keys indicate defaults should be used. A failed read raises: the
+        defaults send, so treating an error as "no preferences" would override someone's opt-out."""
         if not self.client:
             return {}
 
-        try:
-            result = (
-                self.client.table("ticker_alert_preferences")
-                .select("*")
-                .eq("user_id", user_id)
-                .eq("symbol", symbol)
-                .limit(1)
-                .execute()
-            )
-            if result.data:
-                return dict(result.data[0])
-        except Exception as exc:
-            logger.warning("load_ticker_alert_preferences(%s, %s) failed: %s", user_id, symbol, exc)
+        result = (
+            self.client.table("ticker_alert_preferences")
+            .select("*")
+            .eq("user_id", user_id)
+            .eq("symbol", symbol)
+            .limit(1)
+            .execute()
+        )
+        if result.data:
+            return dict(result.data[0])
         return {}
 
     def load_notification_channel(self, user_id: str, channel_type: str = "telegram") -> dict[str, Any] | None:
@@ -445,7 +451,7 @@ class SupabaseRepository:
                 return dict(result.data[0])
         except Exception as exc:
             # A swallowed error here silently drops the user's Telegram/WhatsApp channel -> no alert.
-            logger.warning("load_notification_channel(%s, %s) failed: %s", user_id, channel_type, exc)
+            logger.warning("load_notification_channel(%s) failed: %s", channel_type, type(exc).__name__)
         return None
 
     def load_company_events_window(self, start: date, end: date) -> list[dict[str, Any]]:
@@ -564,19 +570,19 @@ class SupabaseRepository:
         statuses: tuple[str, ...],
         timeframe: str,
     ) -> list[dict[str, Any]]:
-        """Signals worth labeling with forward returns: setups within the lookback window."""
+        """Signals worth labeling with forward returns: every setup within the lookback window."""
         if not self.client:
             return []
-        result = (
-            self.client.table("stock_signals")
+        rows = _every_row(
+            lambda: self.client.table("stock_signals")
             .select("symbol, candle_time, signal_type, signal_status, signal_score")
             .in_("signal_status", list(statuses))
             .eq("timeframe", timeframe)
             .gte("candle_time", since.isoformat())
             .order("candle_time", desc=False)
-            .execute()
+            .order("symbol", desc=False)
         )
-        return [dict(row) for row in (result.data or [])]
+        return [dict(row) for row in rows]
 
     def load_existing_outcome_keys(self, since: datetime) -> set[tuple[str, str, str, str]]:
         """Keys already labeled, so the nightly job stays idempotent and cheap."""
@@ -640,17 +646,16 @@ class SupabaseRepository:
         SAME stored candles the score used, so every published number is reproducible."""
         if not self.client:
             return []
-        result = (
-            self.client.table("stock_candles")
+        rows = _every_row(
+            lambda: self.client.table("stock_candles")
             .select("symbol, timeframe, candle_time, open, high, low, close, adjusted_close, volume, source")
             .eq("symbol", symbol)
             .eq("timeframe", timeframe)
             .gte("candle_time", start.isoformat())
             .order("candle_time", desc=False)
-            .execute()
         )
         candles: list[Candle] = []
-        for row in result.data or []:
+        for row in rows:
             candles.append(
                 Candle(
                     symbol=str(row["symbol"]),
@@ -670,11 +675,12 @@ class SupabaseRepository:
     def save_signal_outcomes(self, records: list[dict[str, Any]]) -> int:
         if not self.client or not records:
             return 0
-        self.client.table("signal_outcomes").upsert(
-            records,
-            on_conflict="symbol,signal_candle_time,signal_type,signal_status",
-            returning=_NO_ECHO,
-        ).execute()
+        for start in range(0, len(records), _WRITE_BATCH):
+            self.client.table("signal_outcomes").upsert(
+                records[start : start + _WRITE_BATCH],
+                on_conflict="symbol,signal_candle_time,signal_type,signal_status",
+                returning=_NO_ECHO,
+            ).execute()
         return len(records)
 
     def followup_already_sent(self, symbol: str, signal_candle_time_iso: str) -> bool:

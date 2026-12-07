@@ -21,12 +21,14 @@ SYDNEY = ZoneInfo("Australia/Sydney")
 # The Monetary Policy Board announces at 2:30pm Sydney time.
 DECISION_TIME = time(hour=14, minute=30)
 
-# Decision-announcement dates = meeting day 2. Verified 2026-07-17 from the RBA's published schedule.
+# Decision-announcement dates = meeting day 2. Verified 2026-12-07 from the RBA's published schedule.
 RBA_DECISION_DATES: tuple[str, ...] = (
     "2026-02-03", "2026-03-17", "2026-05-05", "2026-06-16",
     "2026-08-11", "2026-09-29", "2026-11-03", "2026-12-08",
     "2027-02-09", "2027-03-23", "2027-05-04", "2027-06-22",
     "2027-08-10", "2027-09-28", "2027-11-02", "2027-12-14",
+    "2028-02-08", "2028-03-28", "2028-05-02", "2028-06-20",
+    "2028-08-01", "2028-09-19", "2028-11-07", "2028-12-12",
 )
 
 

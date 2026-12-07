@@ -12,7 +12,7 @@ interface WelcomeHeroProps {
 // These four boxes are feature highlights, not a choice - everyone goes through full
 // setup. Each just gets an ambient pulsing glow so they read as live, not selectable.
 const FEATURES: { title: string; description: string; icon: LucideIcon }[] = [
-  { title: 'Scan the market', description: 'Start with the US tech 100 and explore signals now.', icon: Radar },
+  { title: 'Scan the market', description: 'Start with the scanned US tech names and explore signals now.', icon: Radar },
   { title: 'Build a watchlist', description: 'Track names you care about and get setup alerts.', icon: Star },
   { title: 'Add your portfolio', description: 'Bring in your holdings, P/L and risk.', icon: BriefcaseBusiness },
   { title: 'Full setup', description: 'Watchlist, portfolio, goals and alerts in one go.', icon: Sparkles },

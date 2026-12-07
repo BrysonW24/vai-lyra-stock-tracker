@@ -1,0 +1,39 @@
+{
+  "feature": "scout_brief",
+  "cases": [
+    {
+      "id": "cooling",
+      "input": {
+        "title": "Liquid cooling for AI data centres",
+        "evidence": [
+          {
+            "title": "Vertiv expands liquid cooling production for AI racks",
+            "sourceName": "Wire A",
+            "publishedAt": "2026-12-01"
+          },
+          {
+            "title": "Hyperscalers shift new halls to direct-to-chip cooling",
+            "sourceName": "Wire B",
+            "publishedAt": "2026-12-03"
+          }
+        ]
+      },
+      "mustMention": [
+        "cooling"
+      ],
+      "reference": "Two independent reports point the same way: liquid cooling is moving into AI data centres. Vertiv is expanding production, and large cloud operators are putting direct-to-chip cooling into new halls.",
+      "rejected": [
+        {
+          "id": "invented-size",
+          "why": "a market size no headline gives",
+          "answer": "Liquid cooling is now a $21 billion market, with Vertiv expanding production."
+        },
+        {
+          "id": "advice",
+          "why": "turns news into a trade",
+          "answer": "Cooling demand is rising, so investors should buy Vertiv."
+        }
+      ]
+    }
+  ]
+}
