@@ -80,7 +80,7 @@ export function ChainExplorer({ chains, verticals, followTheme, focusSymbol }: C
                   setSelected(v.slug);
                   captureInteraction({ eventType: 'drawer_open', entityType: 'theme', entityId: v.slug });
                 }}
-                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9px] transition ${
+                className={`inline-flex items-center gap-1 max-sm:min-h-8 rounded-full border px-2 py-0.5 font-mono text-[9px] transition ${
                   isSel
                     ? 'border-positive bg-positive-tint text-positive'
                     : 'border-line-strong bg-panel text-ink-2 hover:border-line-hair hover:text-ink-title'

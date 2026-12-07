@@ -8,11 +8,14 @@
 import Link from 'next/link';
 import { useEffect } from 'react';
 import { BrandLogo } from '@/components/BrandLogo';
+import { claimReload } from '@/lib/chunk-reload';
 
 export default function ErrorBoundary({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     // Server logs carry the stack; the digest ties this render to that log line.
     console.error('[lyra] route error boundary:', error.digest ?? '', error);
+    // A page file that went away in a deploy: one full reload fetches the new ones.
+    if (claimReload(error)) window.location.reload();
   }, [error]);
 
   return (

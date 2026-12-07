@@ -42,7 +42,7 @@ export default async function ThemeDetailPage({ params }: { params: Promise<{ sl
         <TwinCaptureBeacon eventType="theme_open" entityType="theme" entityId={slug} />
         <Link
           href="/themes"
-          className="inline-flex items-center gap-1 font-mono text-xs text-ink-3 transition hover:text-ink"
+          className="inline-flex items-center gap-1 max-sm:min-h-11 font-mono text-xs text-ink-3 transition hover:text-ink"
         >
           <ArrowLeft size={12} /> World Radar
         </Link>

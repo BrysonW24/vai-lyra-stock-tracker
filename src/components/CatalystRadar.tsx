@@ -1,6 +1,7 @@
 import { Banknote, CalendarClock, Cpu, DollarSign, Landmark, Link2, Radar as RadarIcon, Rocket, Timer, type LucideIcon } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
 import { SourceFavicon } from '@/components/SourceFavicon';
+import { SampleNote } from '@/components/SampleNote';
 import { CatalystRadarHelp } from '@/components/CatalystRadarHelp';
 import { catalystRadarState, type CatalystCategory, type CatalystTier, type ScoredCatalyst } from '@/lib/catalysts';
 
@@ -190,6 +191,9 @@ export function CatalystRadar() {
         </div>
       ) : (
         <div className="divide-y divide-line/70">
+          <div className="p-2">
+            <SampleNote label="Curated by hand">Last updated {asOf}. Dates and details can have moved since.</SampleNote>
+          </div>
           {catalysts.map((catalyst) => (
             <CatalystCard key={catalyst.id} catalyst={catalyst} />
           ))}
@@ -197,7 +201,7 @@ export function CatalystRadar() {
       )}
 
       <p className="border-t border-line px-3 py-1.5 font-mono text-[10px] text-ink-dim">
-        Deterministic priority: timing x impact x attention. Curated list as of {asOf}. Research context for what is coming - never a buy/sell instruction.
+        Deterministic priority: timing x impact x attention. Research context for what is coming - never a buy/sell instruction.
       </p>
     </section>
   );
