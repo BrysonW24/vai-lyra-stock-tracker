@@ -4,6 +4,16 @@ All notable changes to Lyra are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project aims to follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [0.180.8] - 2026-12-07
+
+The trade journal keeps tickers out of web addresses.
+
+### Changed
+
+- The trade journal and the signal panel now send a ticker inside the request, so it is not kept in server logs as part of a web address. The privacy page now says a watchlist name added in the chat is sent too.
+
 ## [0.192.0] - 2026-12-07
 
 Dividends for your holdings, and splits no longer read as losses.
@@ -14,15 +24,227 @@ Dividends for your holdings, and splits no longer read as losses.
 - A holding with a purchase date, recorded in old shares before a split, is counted in new shares once the split history has been read, so the split no longer shows as a large loss or sends a loss alert.
 - When a dated record fits neither the old shares nor the new, Lyra shows no value or gain and says why. A holding with no purchase date is checked only against splits from the last year.
 
-## [Unreleased]
+## [0.168.15] - 2026-12-07
 
-## [0.180.8] - 2026-12-07
-
-The trade journal keeps tickers out of web addresses.
+Your download and account deletion use confirmed details only.
 
 ### Changed
 
-- The trade journal and the signal panel now send a ticker inside the request, so it is not kept in server logs as part of a web address. The privacy page now says a watchlist name added in the chat is sent too.
+- Account download and delete match other records by confirmed details only
+- What is held under a Telegram chat is not part of either: /leave and STOP in that chat remove the circle record and end the briefings
+
+## [0.168.14] - 2026-12-07
+
+Setup sector tiles add up to the names scanned.
+
+### Changed
+
+- The sector tiles on the setup screen are now counted from the same read as the total, so they add up to it. Where that cannot be read, they name the sectors with no figure.
+
+## [0.168.13] - 2026-12-07
+
+An empty wire no longer says Live.
+
+### Changed
+
+- The Live Wire shows its Live badge only when it holds a live row. When it is empty it says nothing has been recorded yet, or that it could not be read if a read failed.
+
+## [0.168.12] - 2026-12-07
+
+The empty wire in Solo says what is true.
+
+### Changed
+
+- In Solo the Live Wire is no longer badged as a sample or promises rows that never arrive.
+
+## [0.168.11] - 2026-12-07
+
+Buttons you tap are the full size.
+
+### Changed
+
+- Buttons and fields meant to be easy to tap were a few points short. They are now full size.
+
+## [0.168.10] - 2026-12-07
+
+Long theme names show in full.
+
+### Changed
+
+- On a phone, a long name in By theme now wraps onto a second line, so the name and its fund tag can be read.
+
+## [0.168.9] - 2026-12-07
+
+By theme says what Solo can show.
+
+### Changed
+
+- On Solo, the By theme section now says theme closes need an account site instead of saying they are on the way.
+- Theme rows are a size larger on desktop.
+
+## [0.168.8] - 2026-12-07
+
+Fewer made-up counts get past the read check.
+
+### Changed
+
+- The check on AI-written reads now also catches counts such as a dozen, forty-odd, eighty companies, or forty have fallen, when they are not in the facts.
+
+## [0.168.7] - 2026-12-07
+
+STOP from an operator chat says what still arrives.
+
+### Changed
+
+- STOP sent from a chat the server is set up to message now says which messages can still arrive there, in place of saying Lyra will not message it again.
+
+## [0.168.6] - 2026-12-07
+
+A setting STOP could not save is now recorded.
+
+### Changed
+
+- If STOP disconnects a chat but cannot save the matching setting, Lyra records that failure. The chat is still disconnected.
+
+## [0.168.5] - 2026-12-07
+
+The circle database copy keeps your choices.
+
+### Changed
+
+- With the database copy of the circle switched on, turning noticing off now stays off, and a removal that has not finished cannot be undone with /resume. With the copy off nothing changes.
+
+## [0.168.4] - 2026-12-07
+
+A failed circle delete now says so.
+
+### Changed
+
+- With the database copy of the circle switched on, a delete that does not go through is reported on /leave, /kick and account deletion, with the way to try again, instead of saying the copy is deleted. With the copy off nothing changes.
+
+## [0.168.3] - 2026-12-07
+
+The account menu keeps your snooze too.
+
+### Changed
+
+- Picking an alert mode in the account menu no longer ends a snooze. The menu says when it ends. A snooze ended on another device stops showing here.
+
+## [0.168.2] - 2026-12-07
+
+The Models page is readable in the light theme.
+
+### Changed
+
+- Text on the Models page now uses the app theme colours, so it can be read in light as well as dark.
+- The banner at the top now says the Emerging Winner engine is built and not switched on, in place of saying it scans the market.
+
+## [0.168.1] - 2026-12-07
+
+No instructions to trade outside your own account.
+
+### Changed
+
+- State chips, the holding slide and manager moves now read as what was measured or filed, never as a step to take.
+- The scanner's Telegram alert says what it does not cover instead of suggesting an action.
+
+## [0.168.0] - 2026-12-07
+
+Action cards state facts.
+
+### Changed
+
+- The home screen's cards, holding labels and chips now say what Lyra measured: risk state, move, score and the line crossed, with no instruction to trim, exit or take profit.
+- The direct wording shows only on the operator's own signed-in account, and never in Solo.
+- The words risk-free are gone.
+
+## [0.167.10] - 2026-12-07
+
+What Lyra knows now lists everything kept.
+
+### Changed
+
+- The page now shows your holding plans and trade reasons, and counts every other record kept on your account. Signed out, it asks you to sign in and offers no download.
+
+## [0.167.9] - 2026-12-07
+
+The privacy page describes the linked record.
+
+### Changed
+
+- It now says what the one-record-per-person feature would hold, when records are created, who could read them and how they are deleted. Nothing is in the database today.
+- It also says where circle members would be kept if the database is switched on for the circle.
+
+## [0.167.8] - 2026-12-07
+
+A made-up count written in words is dropped too.
+
+### Changed
+
+- The check on AI-written reads now treats a count written in words, such as a hundred or sixty, like one written in digits: if it is not in the facts, the sentence is removed.
+
+## [0.167.7] - 2026-12-07
+
+The portfolio page no longer scrolls sideways.
+
+### Changed
+
+- On tablet and laptop screens the holdings table scrolls in its own box, not the whole page.
+- Three long dashes in setup, Simulation and Filings are now plain hyphens.
+- The small labels on the portfolio boxes are larger and show in full on a phone.
+
+## [0.167.6] - 2026-12-07
+
+Choosing an alert mode keeps your snooze.
+
+### Changed
+
+- Picking a mode while alerts are snoozed no longer ends the snooze. The screen says when it ends.
+
+## [0.167.4] - 2026-12-07
+
+STOP tells the truth, and quiet hours cover the last direct alert.
+
+### Changed
+
+- If STOP cannot be saved, Lyra says it did not go through and asks you to send it again, instead of saying you are disconnected.
+- A signal alert the scanner sends straight to its operator now arrives without a sound during quiet hours.
+
+## [0.167.3] - 2026-12-07
+
+Telegram commands say when your account could not be read.
+
+### Changed
+
+- A command no longer asks a connected reader to connect again, or answers as though nothing is saved, when Lyra only failed to read it.
+- STOP that could not be read asks you to send it again instead of saying there was nothing to end.
+
+## [0.167.2] - 2026-12-07
+
+A read that fails is said to have failed.
+
+### Changed
+
+- The Telegram message buttons no longer answer that you have no names, no settings or no account when Lyra only failed to read them.
+
+## [0.167.1] - 2026-12-07
+
+Muting a name keeps your earlier mutes.
+
+### Changed
+
+- If your muted names cannot be read, a mute is not saved and Lyra asks you to try again.
+- Switching the daily summary off now says it also stops the evening AI briefing.
+
+## [0.167.0] - 2026-12-07
+
+Quiet hours and message buttons, tidied.
+
+### Changed
+
+- Alerts the scanner sends itself during quiet hours now arrive without a sound instead of being dropped - 10pm to 7am Sydney if you have set nothing.
+- Changing your rating brings the Open in Lyra button back with the others.
+- Telegram no longer states a fixed number of names followed, and a word beside a number is not saved as a ticker.
 
 ## [0.166.32] - 2026-12-07
 
@@ -3272,8 +3494,34 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.8...HEAD
-[0.180.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.32...v0.180.8
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.0...HEAD
+[0.192.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.15...v0.192.0
+[0.168.15]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.14...v0.168.15
+[0.168.14]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.13...v0.168.14
+[0.168.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.12...v0.168.13
+[0.168.12]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.11...v0.168.12
+[0.168.11]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.10...v0.168.11
+[0.168.10]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.9...v0.168.10
+[0.168.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.8...v0.168.9
+[0.168.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.7...v0.168.8
+[0.168.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.6...v0.168.7
+[0.168.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.5...v0.168.6
+[0.168.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.4...v0.168.5
+[0.168.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.3...v0.168.4
+[0.168.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.2...v0.168.3
+[0.168.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.1...v0.168.2
+[0.168.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.0...v0.168.1
+[0.168.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.10...v0.168.0
+[0.167.10]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.9...v0.167.10
+[0.167.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.8...v0.167.9
+[0.167.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.7...v0.167.8
+[0.167.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.6...v0.167.7
+[0.167.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.4...v0.167.6
+[0.167.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.3...v0.167.4
+[0.167.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.2...v0.167.3
+[0.167.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.1...v0.167.2
+[0.167.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.0...v0.167.1
+[0.167.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.32...v0.167.0
 [0.166.32]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.31...v0.166.32
 [0.166.31]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.30...v0.166.31
 [0.166.30]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.29...v0.166.30

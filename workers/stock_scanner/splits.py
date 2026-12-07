@@ -11,8 +11,10 @@ The same rules run in the web app: src/lib/holding-splits.ts.
 """
 from __future__ import annotations
 
+import io
 import logging
 import math
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from dataclasses import replace
 from datetime import date, timedelta
 
@@ -79,6 +81,18 @@ def split_state(
     return ("after" if _near(ratio, 1.0, factor) else "unknown"), factor
 
 
+@contextmanager
+def _silent():
+    """The source names the symbol in its own errors, a held name can be private, and these logs are public."""
+    muted = logging.root.manager.disable
+    logging.disable(logging.CRITICAL)
+    try:
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            yield
+    finally:
+        logging.disable(muted)
+
+
 def adjust_positions_for_splits(
     positions: list[PortfolioPosition],
     current_prices: dict[str, float | None],
@@ -93,7 +107,8 @@ def adjust_positions_for_splits(
             adjusted.append(position)
             continue
         try:
-            state, factor = split_state(position, history.splits(position.symbol), history.close_on, today, current_prices[position.symbol])
+            with _silent():
+                state, factor = split_state(position, history.splits(position.symbol), history.close_on, today, current_prices[position.symbol])
         except Exception:  # noqa: BLE001 - counted below; no history is not a reason to drop a holding
             unread += 1
             adjusted.append(position)

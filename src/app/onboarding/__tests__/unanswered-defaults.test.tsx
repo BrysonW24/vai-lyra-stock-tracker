@@ -40,6 +40,6 @@ describe('untouched setup defaults', () => {
       profile: {},
     });
     expect(action.detail).not.toMatch(/balanced|comfort zone/i);
-    expect(action.detail).toMatch(/past the 8% review line/i);
+    expect(action.detail).toMatch(/past the 8% line by lyra's default/i);
   });
 });

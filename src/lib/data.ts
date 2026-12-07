@@ -3,6 +3,8 @@ import { applyLiveSignals } from '@/lib/live-signals';
 import { DEFAULT_TARGET_SIGNAL_SCORE } from '@/lib/watchlist-rule';
 import { buildSoloMarketDashboard } from '@/lib/local-dashboard';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { directCallsAllowed } from '@/lib/ai/recommend/levels';
+import { RISK_READ } from '@/lib/portfolio-actions';
 import { lookupMarketQuote, type MarketQuote } from '@/lib/market/quote';
 import { currencyForSymbol } from '@/lib/symbols';
 import { withSplits } from '@/lib/holding-splits-server';
@@ -305,6 +307,7 @@ function mapAlerts(records: AlertRecord[]): AlertRow[] {
   }));
 }
 
+/** Direct wording, for `directCallsAllowed` only. Everyone else sees RISK_READ. */
 const ACTION_SUGGESTION: Record<string, string> = {
   buy_review: 'Add review',
   do_not_add: 'Hold / avoid adding',
@@ -354,6 +357,7 @@ function mapPortfolio(
   overlays: PortfolioOverlayRecord[],
   signalsBySymbol: Map<string, SignalRow>,
   quotes: Map<string, MarketQuote>,
+  direct = false,
 ): PortfolioHolding[] {
   const overlayBySymbol = latestPerSymbol(overlays);
 
@@ -370,6 +374,8 @@ function mapPortfolio(
       const readings = signal ? null : readingsFrom(overlay);
       const quote = quotes.get(position.symbol);
       const action = (overlay?.action_state ?? 'hold') as ActionState;
+      const riskState = (overlay?.risk_state ?? 'neutral') as PortfolioHolding['riskState'];
+      const suggestion = direct ? (ACTION_SUGGESTION[action] ?? action.replaceAll('_', ' ')) : RISK_READ[riskState];
 
       // No price is NaN (renders '-'), never the user's own buy price - that read as a
       // measured 0% P/L.
@@ -398,8 +404,8 @@ function mapPortfolio(
         actionState: action,
         rsi: signal?.rsi ?? readings?.rsi ?? 0,
         macdState: signal?.macdState ?? readings?.macdState ?? 'Not scanned',
-        riskState: (overlay?.risk_state ?? 'neutral') as PortfolioHolding['riskState'],
-        suggestedAction: scanned ? (ACTION_SUGGESTION[action] ?? action.replaceAll('_', ' ')) : 'Price only',
+        riskState,
+        suggestedAction: scanned ? suggestion : 'Price only',
         scanned,
         currency: currencyForSymbol(position.symbol, quote?.currency),
         explanation: explanationFromPayload(overlay?.explanation ?? null, action),
@@ -742,7 +748,9 @@ export async function getDashboardData(): Promise<DashboardData> {
           ((portfolioOverlayResult.data ?? []) as PortfolioOverlayRecord[]).filter((row) => !retired.has(row.symbol)),
           signalsBySymbol,
           quotes,
+          directCallsAllowed({ email: userData.user?.email, solo: false }),
         ),
+        retired,
       )
     ).map((holding) => (retired.has(holding.symbol) ? { ...holding, suggestedAction: 'No longer covered' } : holding));
     const watchlist = mapWatchlist(

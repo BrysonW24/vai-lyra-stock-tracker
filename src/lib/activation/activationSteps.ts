@@ -35,7 +35,7 @@ export const ACTIVATION_SCENES: Record<string, ActivationScene> = {
   paperBot: {
     id: 'paper-bot',
     title: 'Trade on paper, before it counts',
-    description: 'The AI proposes. You approve. Every fill is simulated — no real money, no regrets.',
+    description: 'The AI proposes. You approve. Every fill is simulated - no real money, no regrets.',
     step: 4,
     totalSteps: 6,
   },

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { bookSection, messageSection, noticedSection, setupSection, type KnowsSection } from '@/lib/knows/sections';
+import { KEPT_GROUPS, SHOWN_IN_SECTIONS, type KeptGroup } from '@/lib/knows/coverage';
+import { bookSection, messageSection, noticedSection, recordsSection, setupSection, type KnowsSection } from '@/lib/knows/sections';
+import { PERSON_TABLES } from '@/lib/person-data';
 import { normaliseProfile } from '@/lib/preferences/profile';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -28,6 +30,25 @@ async function session() {
   return { supabase, userId: data.user?.id ?? null };
 }
 
+/**
+ * Rows per kind for everything no other section speaks for, read from the export's own table list.
+ * Some of these have no owner read policy, so they are counted with the service key, fenced to the id
+ * from the verified session. Null when any count could not be read.
+ */
+async function otherRecords(userId: string) {
+  const admin = createSupabaseAdminClient();
+  if (!admin) return null;
+  const rest = PERSON_TABLES.filter(({ table }) => !SHOWN_IN_SECTIONS.includes(table));
+  const results = (await Promise.all(
+    rest.map(({ table, column }) => admin.from(table).select(column, { count: 'exact' }).eq(column, userId).limit(1)),
+  )) as Result[];
+  if (results.some((result) => result.error && !missingTable(result.error.code))) return null;
+  const counts = new Map(rest.map(({ table }, i) => [table, results[i].count ?? 0]));
+  const grouped = new Set(KEPT_GROUPS.flatMap((group) => group.tables));
+  const other: KeptGroup = { label: 'Other records', tables: rest.map(({ table }) => table).filter((table) => !grouped.has(table)) };
+  return [...KEPT_GROUPS, other].map((group) => ({ group, count: group.tables.reduce((sum, table) => sum + (counts.get(table) ?? 0), 0) }));
+}
+
 const text = (value: unknown) => (typeof value === 'string' ? value : null);
 const num = (value: unknown) => (value === null || value === undefined || value === '' ? null : Number(value));
 const list = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
@@ -41,7 +62,11 @@ export async function GET() {
   const one = (table: string, key = 'user_id') => supabase.from(table).select('*').eq(key, userId).maybeSingle();
   const count = (table: string) => supabase.from(table).select('id', { count: 'exact', head: true }).eq('user_id', userId);
 
-  const [profile, operator, settings, alerts, channels, preferences, holdings, watchlist, levels, trades, activity, chat] = (await Promise.all([
+  // Neither table has an `id`, and either may not be applied yet.
+  const written = (table: string) => supabase.from(table).select('user_id', { count: 'exact' }).eq('user_id', userId).limit(1);
+
+  const kept = otherRecords(userId);
+  const [profile, operator, settings, alerts, channels, preferences, holdings, watchlist, levels, trades, activity, chat, plans, reasons] = (await Promise.all([
     one('profiles', 'id'),
     one('operator_profiles'),
     one('user_settings'),
@@ -54,6 +79,8 @@ export async function GET() {
     count('user_trade_logs'),
     count('interaction_events'),
     count('chat_turns'),
+    written('holding_plans'),
+    written('trade_reasons'),
   ])) as Result[];
 
   const failed = (...results: Result[]) => results.some((result) => result.error);
@@ -66,6 +93,9 @@ export async function GET() {
   const p = (profile.data ?? {}) as Row;
   const a = (alerts.data ?? {}) as Row;
   const hasSchedule = Boolean(stored && (stored as Row).schedule);
+
+  const absent = (result: Result) => Boolean(result.error && missingTable(result.error.code));
+  const writtenCount = (result: Result) => (absent(result) ? null : (result.count ?? 0));
 
   const sections: KnowsSection[] = [
     setupSection(
@@ -95,9 +125,16 @@ export async function GET() {
       'account',
     ),
     bookSection(
-      failed(holdings, watchlist, levels, trades)
+      failed(holdings, watchlist, levels, trades) || [plans, reasons].some((result) => result.error && !absent(result))
         ? null
-        : { holdings: holdings.count ?? 0, watchlist: watchlist.count ?? 0, levels: levels.count ?? 0, trades: trades.count ?? 0 },
+        : {
+            holdings: holdings.count ?? 0,
+            watchlist: watchlist.count ?? 0,
+            levels: levels.count ?? 0,
+            trades: trades.count ?? 0,
+            plans: writtenCount(plans),
+            reasons: writtenCount(reasons),
+          },
       'account',
     ),
     messageSection(
@@ -131,6 +168,7 @@ export async function GET() {
           },
       'account',
     ),
+    recordsSection(await kept),
   ];
 
   return NextResponse.json({ ok: true, sections });

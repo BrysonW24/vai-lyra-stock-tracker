@@ -134,38 +134,34 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
 
   return (
     <div className="mx-auto w-full max-w-[100rem] px-4 pt-6 pb-[calc(env(safe-area-inset-bottom)+6rem)] xl:pb-10">
-      {/* Real-universe note - honest about capability and current data state. */}
-      <div className="rounded-xl border border-sky-400/20 bg-sky-500/[0.06] p-3 text-[12px] leading-relaxed text-sky-200/90">
-        The Emerging Winner engine scans the <span className="font-semibold">real SEC-listed universe</span> - every US
-        company that files with the SEC (~10,400, small-caps included), refreshed dynamically so new listings are picked
-        up automatically - using free public data (SEC + market data).{' '}
+      {/* What the engine is today. It is off (EMERGING_WINNER_HAS_RUN), so nothing here says it scans. */}
+      <div className="rounded-xl border border-blue-info/20 bg-blue-info/[0.06] p-3 text-[12px] leading-relaxed text-ink-2">
+        The Emerging Winner engine is <span className="font-semibold">built, not switched on</span>: it has not scored a
+        real company and it is not scanning the market.{' '}
         {ew.unavailable
           ? 'The latest run is unavailable right now - it could not be loaded.'
           : ew.demo
-          ? 'This surface currently shows illustrative examples; a live run populates the ledger.'
+          ? 'The names shown for it are an illustrative set.'
           : 'This surface shows the latest logged run.'}{' '}
-        Real <span className="font-semibold">SEC EDGAR fundamentals</span> (margin trend + share dilution, keyed by the
-        authoritative CIK) are wired for live runs, and the winner classifier is now{' '}
-        <span className="font-semibold">trained on real historical outcomes</span> (a survivor-biased 2016-2025 backtest
-        corpus - delisted names still absent); the remaining deep domains (government contracts, insider flow and
-        sponsorship, adoption) are still the data gate, so those read{' '}
-        <span className="font-mono text-[11px]">unavailable</span> rather than a guessed value.
+        Its winner classifier is trained on real historical outcomes, from a survivor-biased 2016-2025 backtest set
+        (delisted companies are still missing). Government contracts, insider flow and sponsorship, and adoption data are
+        not in yet, so those read <span className="font-mono text-[11px]">unavailable</span> rather than a guessed value.
       </div>
 
       {/* Tabs */}
-      <div className="no-scrollbar mt-4 flex gap-1 overflow-x-auto border-b border-white/10">
+      <div className="no-scrollbar mt-4 flex gap-1 overflow-x-auto border-b border-ink/10">
         {TABS.map((t) => (
           <button
             key={t.key}
             type="button"
             onClick={() => setTab(t.key)}
             className={`relative flex shrink-0 items-center gap-1.5 px-3 py-2 text-[13px] font-medium transition-colors ${
-              tab === t.key ? 'text-white' : 'text-white/45 hover:text-white/70'
+              tab === t.key ? 'text-ink-title' : 'text-ink-3 hover:text-ink-2'
             }`}
           >
-            {t.icon ? <Play size={12} className={tab === t.key ? 'text-sky-400' : 'text-white/35'} /> : null}
+            {t.icon ? <Play size={12} className={tab === t.key ? 'text-blue-info' : 'text-ink-dim'} /> : null}
             {t.label}
-            {tab === t.key ? <span className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-sky-400" /> : null}
+            {tab === t.key ? <span className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-blue-info" /> : null}
           </button>
         ))}
       </div>

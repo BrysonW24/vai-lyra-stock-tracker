@@ -65,6 +65,14 @@ describe('ModelLab', () => {
     expect(screen.getByRole('button', { name: 'Models & methods' })).toBeTruthy();
   });
 
+  it('says in the banner only what is true while the engine is off', () => {
+    renderLab();
+    const banner = screen.getByText(/it has not scored a/);
+    expect(banner.textContent).toContain('built, not switched on');
+    expect(banner.textContent).toContain('it is not scanning the market');
+    expect(banner.textContent).not.toMatch(/engine scans|refreshed dynamically|wired for live runs/);
+  });
+
   it('offers the four runnable models with their true availability via the Model selector', () => {
     renderLab();
     // Model is a compact dropdown; open it to reveal all four options.

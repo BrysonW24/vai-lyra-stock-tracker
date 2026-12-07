@@ -85,7 +85,7 @@ describe('a split never reads as a loss', () => {
     });
 
     it('is counted in new shares', async () => {
-      const [row] = await withSplits([holding], NOW);
+      const [row] = await withSplits([holding], new Set(), NOW);
       expect(row).toMatchObject({ quantity: 100, averagePrice: 40, marketValue: 12000, unrealisedPnl: 8000 });
       expect(row!.splitNote).toContain('10-for-1');
     });
@@ -93,13 +93,31 @@ describe('a split never reads as a loss', () => {
     it('takes a fresh price just after a split, not the saved one', async () => {
       readHoldingActions.mockResolvedValue({ NVDA: { ...NVDA, splits: [{ date: '2026-12-04', factor: 10, label: '10-for-1' }] } });
       lookupMarketQuote.mockResolvedValue({ valid: true, price: 41 });
-      const [row] = await withSplits([{ ...holding, currentPrice: 400 }], NOW);
+      const [row] = await withSplits([{ ...holding, currentPrice: 400 }], new Set(), NOW);
       expect(row).toMatchObject({ currentPrice: 41, marketValue: 4100, unrealisedPnl: 100 });
+    });
+
+    it('never asks about a retired symbol, even just after a split under those letters', async () => {
+      const recent = { ...NVDA, splits: [{ date: '2026-12-04', factor: 10, label: '10-for-1' }] };
+      readHoldingActions.mockResolvedValue({ NVDA: recent });
+      lookupMarketQuote.mockResolvedValue({ valid: true, price: 41 });
+      const gone = { ...holding, currentPrice: Number.NaN, marketValue: Number.NaN };
+      expect(await withSplits([gone], new Set(['NVDA']), NOW)).toEqual([gone]);
+      expect(readHoldingActions).not.toHaveBeenCalled();
+      expect(lookupMarketQuote).not.toHaveBeenCalled();
+
+      // Beside a name that did split: only that one is asked about, and the retired row keeps its figures.
+      readHoldingActions.mockResolvedValue({ MSFT: NVDA });
+      const [other, kept] = await withSplits([{ ...holding, id: 'b', symbol: 'MSFT' }, gone], new Set(['NVDA']), NOW);
+      expect(readHoldingActions).toHaveBeenCalledWith(['MSFT'], NOW);
+      expect(other).toMatchObject({ quantity: 100 });
+      expect(kept).toMatchObject({ quantity: holding.quantity, currentPrice: Number.NaN });
+      expect(kept!.splitNote).toBeUndefined();
     });
 
     it('is left alone when the history cannot be read', async () => {
       readHoldingActions.mockRejectedValue(new Error('down'));
-      expect(await withSplits([holding], NOW)).toEqual([holding]);
+      expect(await withSplits([holding], new Set(), NOW)).toEqual([holding]);
     });
   });
 });
