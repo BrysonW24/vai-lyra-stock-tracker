@@ -6,6 +6,7 @@ import { MarketReadView } from '@/components/updates/MarketReadView';
 import { WorldBoardLoader } from '@/components/updates/WorldBoardView';
 import { getBriefings } from '@/lib/briefing-live';
 import { getDashboardData } from '@/lib/data';
+import { checkInOn } from '@/lib/preferences/check-in';
 import { bookFor } from '@/lib/updates/book';
 import { loadLatestRead, updatesAvailable, type PublishedRead } from '@/lib/updates/store';
 
@@ -34,7 +35,7 @@ export default async function UpdatesPage() {
     <AppShell data={data}>
       <div className="space-y-6 pb-28 xl:pb-6">
         <MarketReadView read={read} available={available} />
-        <CheckInCard />
+        {checkInOn() && <CheckInCard />}
         <LatestBriefing briefing={briefings.briefings[0]} book={bookFor(data)} />
         <Suspense fallback={null}>
           <WorldBoardLoader />

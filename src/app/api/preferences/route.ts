@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { checkInOn } from '@/lib/preferences/check-in';
 import { recordAnswer } from '@/lib/preferences/floor';
 import { z } from 'zod';
 import { EMPTY_PROFILE, normaliseProfile } from '@/lib/preferences/profile';
@@ -47,7 +48,8 @@ export async function PUT(request: NextRequest) {
   if (current.error) return missingTable(current.error.code) ? unavailable() : NextResponse.json({ ok: false }, { status: 500 });
   const kept = normaliseProfile(current.data?.profile);
   const now = Date.now();
-  const { capTiers, checkIn } = change.data;
+  const { capTiers } = change.data;
+  const checkIn = checkInOn() ? change.data.checkIn : undefined;
   const profile = normaliseProfile({
     ...(current.data?.profile as object | undefined),
     ...(capTiers ? { capTiers } : {}),

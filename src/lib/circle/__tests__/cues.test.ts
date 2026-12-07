@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Briefing } from '@/lib/briefing';
 import type { DeliveryRecord } from '@/lib/notifications/types';
 import { buildWorldSnapshot, type DailyBars } from '@/lib/world/compute';
@@ -18,7 +18,15 @@ const member = (overrides: Partial<CircleMember> = {}): CircleMember => ({
 const event = (symbol: string, n = 1, date = TODAY): CueEvent => ({ symbol, headline: `${symbol} filed its quarterly report`, date, url: `https://example.test/${symbol}/${n}` });
 const events = [event('NVDA'), event('AMD'), event('ARM'), event('MU'), event('TSLA')];
 
+beforeEach(() => void vi.stubEnv('CUES_ENABLED', '1'));
+afterEach(() => vi.unstubAllEnvs());
+
 describe('take a look cues', () => {
+  it('sends nothing while switched off', () => {
+    vi.stubEnv('CUES_ENABLED', '');
+    expect(planCues(member(), events, TODAY, APP)).toBeNull();
+  });
+
   it('says what happened to at most three names they hold, with the date, source and a link', () => {
     const plan = planCues(member(), events, TODAY, APP)!;
     expect(plan.text).toContain('NVDA - you hold it');

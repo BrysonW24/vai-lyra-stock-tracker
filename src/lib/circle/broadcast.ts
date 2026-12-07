@@ -18,7 +18,7 @@
  * "Your names" line is then cut from that one set of prices.
  */
 import { FEWER_CUES_KEYBOARD, planCues, type CueEvent } from './cues';
-import { checkInDue } from '@/lib/preferences/check-in';
+import { checkInDue, checkInOn } from '@/lib/preferences/check-in';
 import { CHECK_IN_TEXT, checkInKeyboard } from './ui';
 import type { DeliveryRecord } from '@/lib/notifications/types';
 import type { SendTelegramOptions } from '@/lib/notifications/telegram';
@@ -172,7 +172,7 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
       if (told.status === 'sent' || told.status === 'failed') await io.cues!.count?.(told.status === 'sent' ? 'accepted' : 'failed');
     }
     // After the first week, the check-in follows one read. Once, whether or not they answer.
-    if (result && delivered(result) && !rehearsal && checkInDue({ asked: Boolean(member.checkIn), since: member.joinedAt }, nowMs)) {
+    if (checkInOn() && result && delivered(result) && !rehearsal && checkInDue({ asked: Boolean(member.checkIn), since: member.joinedAt }, nowMs)) {
       await io.store.saveMember({ ...member, checkIn: { at: new Date(nowMs).toISOString(), ticks: [] } });
       await io.send(member.chatId, CHECK_IN_TEXT, `circle:checkin:${member.chatId}`, { replyMarkup: checkInKeyboard([]) });
     }

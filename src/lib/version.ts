@@ -30,6 +30,7 @@ export const RELEASES: Release[] = [
       'If you ticked it at the check-in, Telegram follows a read with what happened to names you hold, the date, the source and a link into Lyra.',
       'At most one a day and three names, never the same event twice, and a later note refers back to the earlier one.',
       'Fewer of these makes it weekly. It reports; it never says what to buy or sell.',
+      'Switched off until the owner turns it on.',
     ],
   },
   {
@@ -40,6 +41,7 @@ export const RELEASES: Release[] = [
       'After your first week or fifth visit, Lyra asks once what would be useful, with tick boxes: on the Updates page and on Telegram.',
       'Ignore it and it does not come back. On Telegram, /checkin changes your ticks any time.',
       'Direct calls are listed as not offered yet; a tick there only records interest.',
+      'Switched off until the owner turns it on.',
     ],
   },
   {
@@ -50,6 +52,7 @@ export const RELEASES: Release[] = [
       'Ask about a ticker three times in two weeks and your Telegram reads show it, after your own names, for 30 days.',
       'The bot asks once whether to add it, at most one such question a week.',
       '/me shows what was noticed, clears it or switches it off. It is counted by code, not by a model.',
+      'Switched off until the owner turns it on: until then nothing is recorded and nothing changes.',
     ],
   },
   {

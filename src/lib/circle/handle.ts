@@ -25,6 +25,7 @@
  * answered twice. The update id is claimed once in the shared store for the same reason, and so is
  * every button tap.
  */
+import { checkInOn } from '@/lib/preferences/check-in';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { DeliveryRecord } from '@/lib/notifications/types';
 import type { SendTelegramOptions, TelegramCallResult } from '@/lib/notifications/telegram';
@@ -35,7 +36,7 @@ import type { WorldSnapshot } from '@/lib/world/compute';
 import { notableHtml, regionHtml, regionsFor, techPulseHtml } from '@/lib/world/text';
 import { circleStartFlow, parseCircleMessage, parseCircleTap, readIdFor, type CircleCommand, namesFromText } from './commands';
 import { converse, liveConverseDeps, tickersAsked, type ConverseDeps } from './converse';
-import { learnFrom, noticedNames } from './learning';
+import { learnFrom, noticedNames, noticingOn } from './learning';
 import { personalise, sydneyDate, type ComposedRead, namesBlocks } from './reads';
 import { CircleStore, CircleStoreUnavailable, isCircleTopic, MAX_HOLDINGS, type CircleMember, type FeedbackNote } from './store';
 import { CIRCLE_STOPPED, feedbackForOwnerHtml, feedbacksHtml, HELP_TEXT, meText, membersInOrder, membersText, muteKeyboard, NOT_ADVICE, notedKeyboard, OWNER_TEXT, ownersLabel, privacyText, rateKeyboard, READ_TIMES, requestsText, sizeKeyboard, sizesLine, SIZES_QUESTION, topicKeyboard, topicsLine, welcomeText, whyKeyboard, whyThisText, WHY_REASONS, namesQuestion, skipNamesKeyboard, READS_QUESTION, READS_KEYBOARD, understoodText, UNDERSTOOD_KEYBOARD, meKeyboard, offerNoticedText, offerNoticedKeyboard, CHECK_IN_TEXT, checkInKeyboard } from './ui';
@@ -388,9 +389,13 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
       await reply(privacyText(await ownerNames(store)));
       return;
     case 'me':
-      await reply(meText(member, noticedNames(member, nowOf(io).getTime())), { replyMarkup: meKeyboard(member) });
+      await reply(meText(member, noticedNames(member, nowOf(io).getTime())), noticingOn() ? { replyMarkup: meKeyboard(member) } : undefined);
       return;
     case 'checkin': {
+      if (!checkInOn()) {
+        await reply('The check-in is not switched on yet.');
+        return;
+      }
       const checkIn = member.checkIn ?? { at: nowOf(io).toISOString(), ticks: [] };
       await store.saveMember({ ...member, checkIn });
       await reply(CHECK_IN_TEXT, { replyMarkup: checkInKeyboard(checkIn.ticks) });
@@ -583,6 +588,7 @@ async function answer(member: CircleMember, message: InboundMessage, text: strin
 
 /** Count the tickers in a question they asked; offer to add one asked about often. Code only. */
 async function notice(message: InboundMessage, text: string, io: CircleIo): Promise<void> {
+  if (!noticingOn()) return;
   // Read again: a /hold or a button may have changed the record while the answer was written.
   const member = await io.store.getMember(message.chatId);
   if (!member) return;

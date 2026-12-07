@@ -42,8 +42,12 @@ export function eventsFromBriefing(briefing: Pick<Briefing, 'date' | 'items'> | 
   });
 }
 
-/** Today's one cue message for a member, or null: below the floor, nothing new, or sent already. */
+/** Off until the owner switches it on: before then no cue is sent or recorded. */
+export const cuesOn = (): boolean => process.env.CUES_ENABLED?.trim() === '1';
+
+/** Today's one cue message for a member, or null: switched off, below the floor, nothing new, or sent already. */
 export function planCues(member: CircleMember, events: readonly CueEvent[], today: string, appUrl: string): { text: string; sent: CueSent[] } | null {
+  if (!cuesOn()) return null;
   const nowMs = Date.parse(`${today}T00:00:00Z`);
   const checkIn = member.checkIn;
   const answers = checkIn?.ticks.includes('look') ? { cues: { value: 'yes', at: checkIn.at } } : {};

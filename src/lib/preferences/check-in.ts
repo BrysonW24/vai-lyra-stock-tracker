@@ -19,6 +19,9 @@ export interface CheckIn {
   ticks: CheckInItem[];
 }
 
+/** Off until the owner switches it on: before then nothing is asked, sent or recorded. Server side only. */
+export const checkInOn = (): boolean => process.env.CHECK_IN_ENABLED?.trim() === '1';
+
 export const CHECK_IN_AFTER_DAYS = 7;
 export const CHECK_IN_AFTER_VISITS = 5;
 
