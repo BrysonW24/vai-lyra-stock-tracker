@@ -331,6 +331,7 @@
         "src/lib/onboarding-beat.ts",
         "src/lib/onboarding-progress.ts",
         "src/lib/onboarding-summary.ts",
+        "src/lib/saved-profile.ts",
         "src/lib/sync-onboarding.ts",
         "src/lib/setup-status.ts",
         "src/lib/install-platform.ts",
@@ -402,6 +403,7 @@
         "src/lib/fx.ts",
         "src/lib/retired-symbols.ts",
         "src/lib/portfolio-totals.ts",
+        "src/lib/portfolio-import/",
         "src/lib/ipos-demo-rows.ts",
         "src/lib/use-solo-quotes.ts"
       ],
@@ -674,6 +676,7 @@
       "paths": [
         "src/components/",
         "src/lib/brand.ts",
+        "src/lib/chunk-reload.ts",
         "src/lib/calculators.ts",
         "src/lib/chart-pack.ts",
         "src/lib/command-layout.ts",

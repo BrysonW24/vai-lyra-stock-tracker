@@ -336,7 +336,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }:
             <Link href="/" className="hidden min-w-[150px] items-center md:flex">
               <BrandLogo size={26} showWordmark />
             </Link>
-            <Link href="/" aria-label="Lyra home" className="flex shrink-0 items-center md:hidden">
+            <Link href="/" aria-label="Lyra home" className="flex min-h-11 min-w-8 shrink-0 items-center justify-center md:hidden">
               <BrandLogo size={24} />
             </Link>
             <TickerQuickSearch />

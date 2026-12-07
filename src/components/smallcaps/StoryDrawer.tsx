@@ -244,20 +244,20 @@ export function StoryDrawer({ candidate: c, position }: StoryDrawerProps) {
         <button
           type="button"
           onClick={() => document.getElementById('chain-explorer')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-          className="inline-flex items-center gap-1 rounded border border-positive/40 bg-positive-tint px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-positive transition hover:bg-positive/15"
+          className="inline-flex items-center gap-1 max-sm:min-h-8 rounded border border-positive/40 bg-positive-tint px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-positive transition hover:bg-positive/15"
           title="Jump to the end-to-end value chain with this name highlighted"
         >
           Trace the full chain <ArrowDown size={9} />
         </button>
         <Link
           href={`/tickers/${c.symbol}`}
-          className="rounded border border-blue-info/40 bg-blue-tint px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-blue-info transition hover:bg-blue/15"
+          className="rounded border border-blue-info/40 bg-blue-tint max-sm:inline-flex max-sm:min-h-8 max-sm:items-center px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-blue-info transition hover:bg-blue/15"
         >
           Ticker detail {'->'}
         </Link>
         <Link
           href={`/themes/${c.theme}`}
-          className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-ink-2 transition hover:text-ink-title"
+          className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-ink-2 transition max-sm:inline-flex max-sm:min-h-8 max-sm:items-center hover:text-ink-title"
         >
           Theme dossier {'->'}
         </Link>
