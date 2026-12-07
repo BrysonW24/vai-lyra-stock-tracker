@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.170.4] - 2026-12-07
+
+What Lyra knows lists your Telegram circle and signed-out sign-ups.
+
+### Changed
+
+- The page now lists what the Telegram circle holds for you, and briefing sign-ups made while signed out. Both were already in the download.
+- Telegram is listed as a channel only for a chat confirmed with the Connect Telegram button. Where that cannot be checked, the page says so.
+
 ## [0.170.3] - 2026-12-07
 
 Red, violet and the sign-in button are easier to read.
@@ -3567,7 +3576,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.3...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.4...HEAD
+[0.170.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.3...v0.170.4
 [0.170.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.2...v0.170.3
 [0.170.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.1...v0.170.2
 [0.170.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.0...v0.170.1

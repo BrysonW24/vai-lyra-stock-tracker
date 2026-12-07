@@ -5,6 +5,7 @@ import type { KnowsSection } from '@/lib/knows/sections';
 type Result = { data?: unknown; count?: number; error?: { code: string } | null };
 const db = {
   user: 'u1' as string | null,
+  email: null as string | null,
   tables: {} as Record<string, Result>,
   writes: [] as Array<{ client: string; table: string; op: string; value?: unknown; filters: unknown[][] }>,
 };
@@ -12,12 +13,16 @@ const db = {
 /** A query that records its filters and resolves to the table's answer. */
 function client(name: 'session' | 'admin') {
   return {
-    auth: { getUser: async () => ({ data: { user: db.user ? { id: db.user } : null } }) },
+    auth: {
+      getUser: async () => ({
+        data: { user: db.user ? { id: db.user, email: db.email, email_confirmed_at: db.email ? '2026-12-01' : null } : null },
+      }),
+    },
     from: (table: string) => {
       const filters: unknown[][] = [];
       let write: (typeof db.writes)[number] | null = null;
       const query: Record<string, unknown> = {};
-      for (const method of ['select', 'maybeSingle', 'eq', 'not', 'limit']) {
+      for (const method of ['select', 'maybeSingle', 'eq', 'in', 'not', 'limit']) {
         query[method] = (...args: unknown[]) => {
           if (method === 'eq') filters.push(args);
           return query;
@@ -36,6 +41,16 @@ function client(name: 'session' | 'admin') {
   };
 }
 
+/** The Telegram circle store: what each key holds. */
+const redis = { keys: null as Record<string, unknown> | null, down: false };
+vi.mock('@/lib/cache', () => ({
+  sharedStoreConfigured: () => redis.keys !== null,
+  upstashCommand: async ([, key]: string[]) => {
+    if (redis.down) throw new Error('store down');
+    return redis.keys?.[key] ?? null;
+  },
+}));
+
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => client('session') }));
 vi.mock('@/lib/supabase/admin', () => ({ createSupabaseAdminClient: () => client('admin') }));
 
@@ -46,7 +61,10 @@ const section = (sections: KnowsSection[], id: string) => sections.find((s) => s
 const erase = async (body: unknown) =>
   (await DELETE(new NextRequest('http://lyra.test/api/account/knows', { method: 'DELETE', body: JSON.stringify(body) }))).status;
 
-beforeEach(() => Object.assign(db, { user: 'u1', tables: {}, writes: [] }));
+beforeEach(() => {
+  Object.assign(db, { user: 'u1', email: null, tables: {}, writes: [] });
+  Object.assign(redis, { keys: null, down: false });
+});
 
 describe('/api/account/knows', () => {
   it('refuses a stranger', async () => {
@@ -116,5 +134,56 @@ describe('/api/account/knows - everything else kept', () => {
   it('says data unavailable, never "nothing else", when a count fails', async () => {
     db.tables = { ai_runs: { error: { code: '57014' } } };
     expect(section((await read()).sections, 'records').state).toBe('unavailable');
+  });
+});
+
+describe('/api/account/knows - found by a linked chat or confirmed email, as the download finds them', () => {
+  const where = "Lyra's Telegram circle store, in the download";
+
+  it('lists sign-ups made signed out and what the Telegram circle holds', async () => {
+    db.email = 'reader@example.com';
+    db.tables = { telegram_chat_proofs: { data: [{ chat_id: '42' }] }, briefing_subscribers: { data: [{ id: 's1' }] } };
+    redis.keys = {
+      'lyra:circle:member:42': JSON.stringify({ chatId: '42', name: 'A', holdings: ['NVDA'] }),
+      'lyra:circle:feedback': [JSON.stringify({ chatId: '42', text: 'mine' }), JSON.stringify({ chatId: '7', text: 'not mine' })],
+    };
+    expect(section((await read()).sections, 'records').facts).toEqual([
+      { label: 'Evening briefing sign-ups, also ones made signed out', value: "1 kept in Lyra's database, in the download" },
+      { label: 'Telegram circle membership: name, topics and holdings', value: `1 kept in ${where}` },
+      { label: 'Telegram circle notes you sent', value: `1 kept in ${where}` },
+    ]);
+  });
+
+  it('says data unavailable when the circle store cannot be read', async () => {
+    db.tables = { telegram_chat_proofs: { data: [{ chat_id: '42' }] } };
+    Object.assign(redis, { keys: {}, down: true });
+    expect(section((await read()).sections, 'records').facts).toContainEqual({ label: 'Telegram circle', value: 'data unavailable' });
+  });
+});
+
+describe('/api/account/knows - Telegram is listed only for a confirmed chat', () => {
+  const rows = { data: [{ channel_type: 'email', destination: 'a@example.com' }, { channel_type: 'telegram', destination: '42' }] };
+  const messages = async () => section((await read()).sections, 'messages').facts;
+
+  it('lists it when this account confirmed that chat', async () => {
+    db.tables = { notification_channels: rows, telegram_chat_proofs: { data: [{ chat_id: '42' }] } };
+    expect(await messages()).toContainEqual({ label: 'Channels', value: 'email, telegram' });
+  });
+
+  it.each([
+    ['no chat is confirmed', []],
+    ['a different chat is confirmed', [{ chat_id: '7' }]],
+  ])('leaves it out when %s', async (_why, proofs) => {
+    db.tables = { notification_channels: rows, telegram_chat_proofs: { data: proofs } };
+    const facts = await messages();
+    expect(facts).toContainEqual({ label: 'Channels', value: 'email' });
+    expect(facts.map((fact) => fact.label)).not.toContain('Telegram');
+  });
+
+  it.each(['PGRST205', '42501', '57014'])('says it cannot be confirmed when the record cannot be read (%s)', async (code) => {
+    db.tables = { notification_channels: { data: [rows.data[1]] }, telegram_chat_proofs: { error: { code } } };
+    const facts = await messages();
+    expect(facts).toContainEqual({ label: 'Channels', value: 'none confirmed' });
+    expect(facts).toContainEqual({ label: 'Telegram', value: 'the connection cannot be confirmed' });
   });
 });

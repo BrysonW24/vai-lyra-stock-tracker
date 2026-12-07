@@ -155,6 +155,20 @@ async function circleNotes(redis: RedisCommand, chatId: string): Promise<string[
   });
 }
 
+/** What the Telegram circle holds for these chats. The download and the "what Lyra knows" page both read it here. */
+export async function circleRecords(redis: RedisCommand, chats: string[]) {
+  const store = new CircleStore(redis);
+  const records = [];
+  for (const chatId of chats) {
+    const member = await store.getMember(chatId);
+    const turns = await store.turns(chatId);
+    const requests = await store.requestsFrom(chatId);
+    const feedback = (await circleNotes(redis, chatId)).map((note) => JSON.parse(note) as Row);
+    if (member || turns.length || requests.length || feedback.length) records.push({ chatId, member, turns, requests, feedback });
+  }
+  return records;
+}
+
 export interface PersonDeps {
   redis?: RedisCommand;
   sharedStore?: boolean;
@@ -201,17 +215,7 @@ export async function exportPerson(admin: SupabaseClient, person: Person, deps: 
     incomplete.push(...LINKED_TABLES.map((entry) => entry.table));
   }
 
-  const circle: Row[] = [];
-  if (deps.sharedStore ?? circleStoreConfigured()) {
-    const store = new CircleStore(redis);
-    for (const chatId of chats) {
-      const member = await store.getMember(chatId);
-      const turns = await store.turns(chatId);
-      const requests = await store.requestsFrom(chatId);
-      const feedback = (await circleNotes(redis, chatId)).map((note) => JSON.parse(note) as Row);
-      if (member || turns.length || requests.length || feedback.length) circle.push({ chatId, member, turns, requests, feedback });
-    }
-  }
+  const circle = (deps.sharedStore ?? circleStoreConfigured()) ? await circleRecords(redis, chats) : [];
   return { tables, circle, incomplete, notIncluded: HELD_BY_CHAT, onYourDevice: ON_YOUR_DEVICE };
 }
 

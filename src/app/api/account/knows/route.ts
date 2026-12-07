@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { circleStoreConfigured, upstashRedis } from '@/lib/circle/store';
 import { KEPT_GROUPS, SHOWN_IN_SECTIONS, type KeptGroup } from '@/lib/knows/coverage';
-import { bookSection, messageSection, noticedSection, recordsSection, setupSection, type KnowsSection } from '@/lib/knows/sections';
-import { PERSON_TABLES } from '@/lib/person-data';
+import { bookSection, messageSection, noticedSection, recordsSection, setupSection, type KnowsSection, type LinkedCounts } from '@/lib/knows/sections';
+import { chatProofAvailable } from '@/lib/notifications/chat-proof';
+import { circleRecords, otherSubscriberIds, pairedChats, PERSON_TABLES, type Person } from '@/lib/person-data';
 import { normaliseProfile } from '@/lib/preferences/profile';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -25,9 +27,46 @@ const missingTable = (code: string | undefined) => code === '42P01' || code === 
 
 async function session() {
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return { supabase: null, userId: null };
+  if (!supabase) return { supabase: null, userId: null, email: null };
   const { data } = await supabase.auth.getUser();
-  return { supabase, userId: data.user?.id ?? null };
+  // Only a confirmed address finds an emailed sign-up, as in the download.
+  const email = data.user?.email_confirmed_at ? (data.user.email ?? null) : null;
+  return { supabase, userId: data.user?.id ?? null, email };
+}
+
+/** Counted by the download's own matching: a confirmed Telegram chat, a confirmed email or the account id. */
+async function linkedRecords(person: Person): Promise<LinkedCounts> {
+  const admin = createSupabaseAdminClient();
+  const chats = admin ? await pairedChats(admin, person.userId).catch(() => null) : null;
+  if (!admin || !chats) return { signups: null, circle: null };
+  const circle = async () => {
+    const records = circleStoreConfigured() ? await circleRecords(upstashRedis, chats) : [];
+    return {
+      members: records.filter((record) => record.member).length,
+      messages: records.reduce((sum, record) => sum + record.turns.length, 0),
+      requests: records.reduce((sum, record) => sum + record.requests.length, 0),
+      notes: records.reduce((sum, record) => sum + record.feedback.length, 0),
+    };
+  };
+  const [signups, held] = await Promise.all([
+    otherSubscriberIds(admin, person, chats).then((ids) => ids.length).catch(() => null),
+    circle().catch(() => null),
+  ]);
+  return { signups, circle: held };
+}
+
+/**
+ * The channel names to list. Telegram only for a chat this account has confirmed; when that record
+ * cannot be read, nothing is claimed either way.
+ */
+async function listedChannels(userId: string, rows: Row[]) {
+  const telegram = rows.filter((row) => row.channel_type === 'telegram');
+  const channels = [...new Set(rows.filter((row) => row.channel_type !== 'telegram').map((row) => String(row.channel_type)))];
+  if (telegram.length === 0) return { channels, telegramUnconfirmed: false };
+  const admin = createSupabaseAdminClient();
+  const proven = admin && (await chatProofAvailable(admin)) ? await pairedChats(admin, userId).catch(() => null) : null;
+  if (proven?.some((chat) => telegram.some((row) => String(row.destination) === chat))) channels.push('telegram');
+  return { channels, telegramUnconfirmed: proven === null };
 }
 
 /**
@@ -55,7 +94,7 @@ const list = (value: unknown) => (Array.isArray(value) ? value.map(String) : [])
 const hhmm = (value: unknown, fallback: string) => (typeof value === 'string' ? value.slice(0, 5) : fallback);
 
 export async function GET() {
-  const { supabase, userId } = await session();
+  const { supabase, userId, email } = await session();
   if (!supabase) return NextResponse.json({ ok: false, demo: true });
   if (!userId) return NextResponse.json({ ok: false }, { status: 401 });
 
@@ -66,12 +105,13 @@ export async function GET() {
   const written = (table: string) => supabase.from(table).select('user_id', { count: 'exact' }).eq('user_id', userId).limit(1);
 
   const kept = otherRecords(userId);
+  const linked = linkedRecords({ userId, email });
   const [profile, operator, settings, alerts, channels, preferences, holdings, watchlist, levels, trades, activity, chat, plans, reasons] = (await Promise.all([
     one('profiles', 'id'),
     one('operator_profiles'),
     one('user_settings'),
     one('user_alert_preferences'),
-    supabase.from('notification_channels').select('channel_type').eq('user_id', userId).eq('is_active', true),
+    supabase.from('notification_channels').select('channel_type, destination').eq('user_id', userId).eq('is_active', true),
     supabase.from('preference_profiles').select('profile').eq('user_id', userId).maybeSingle(),
     count('portfolio_positions').eq('is_active', true),
     count('watchlist_items').eq('is_active', true),
@@ -96,6 +136,8 @@ export async function GET() {
 
   const absent = (result: Result) => Boolean(result.error && missingTable(result.error.code));
   const writtenCount = (result: Result) => (absent(result) ? null : (result.count ?? 0));
+
+  const listed = await listedChannels(userId, (channels.data ?? []) as Row[]);
 
   const sections: KnowsSection[] = [
     setupSection(
@@ -146,7 +188,7 @@ export async function GET() {
             quietEnd: hhmm(a.quiet_end, '07:00'),
             timezone: text(a.timezone),
             alertMode: text(a.alert_mode),
-            channels: [...new Set(((channels.data ?? []) as Row[]).map((row) => String(row.channel_type)))],
+            ...listed,
             mutedSymbols: list(a.muted_symbols),
             mutedThemes: list(a.muted_themes),
             dailyDigest: a.digest_enabled !== false,
@@ -168,7 +210,7 @@ export async function GET() {
           },
       'account',
     ),
-    recordsSection(await kept),
+    recordsSection(await kept, await linked),
   ];
 
   return NextResponse.json({ ok: true, sections });
