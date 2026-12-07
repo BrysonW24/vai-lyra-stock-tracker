@@ -56,6 +56,7 @@ import { circleConfigFromEnv, handleCircleMessage, handleCircleTap, type CircleI
 import { CircleStore } from '@/lib/circle/store';
 import { parseMessage, type ParsedMessage } from '@/lib/notifications/telegram-commands';
 import { answerCallbackQuery, editMessageReplyMarkup, sendChatAction, sendTelegramMessage, setChatCommands } from '@/lib/notifications/telegram';
+import { accountAnswer } from '@/lib/notifications/telegram-account-replies';
 import { menuFor } from '@/lib/notifications/telegram-menu';
 import { record as recordInLedger, typeForGenerator, METRICS, type Metric } from '@/lib/messaging/ledger';
 import { readerForChat, recordFeedback, type FeedbackOutcome } from '@/lib/feedback/store';
@@ -270,8 +271,16 @@ async function buildReply(parsed: ParsedMessage, ctx: ReplyContext): Promise<str
   if (parsed.kind === 'start') return startReply(parsed.args, ctx);
   if (parsed.command === 'stop') return stopReply(ctx);
 
-  const paired = ctx.client ? Boolean(await pairedUserForChat(ctx.client, ctx.chatId)) : false;
+  const userId = ctx.client ? await pairedUserForChat(ctx.client, ctx.chatId) : null;
+  const paired = Boolean(userId);
   switch (parsed.command) {
+    case 'why':
+    case 'level':
+    case 'goal':
+    case 'week':
+    case 'when':
+      if (!userId || !ctx.client) return `That needs a connected account. ${pairingPrompt(ctx.base)}`;
+      return accountAnswer(parsed.command, parsed.args, { client: ctx.client, userId, base: ctx.base, now: ctx.now });
     case 'status':
       return statusReply(ctx, paired);
     case 'portfolio':
@@ -305,6 +314,9 @@ async function buildReply(parsed: ParsedMessage, ctx: ReplyContext): Promise<str
       return [
         'Lyra commands:',
         '/status - system, connection and subscription status',
+        '/why and /when - why you get messages and when they arrive (requires a connected account)',
+        '/level NVDA 120 - set a price level on a watched name; /level lists them',
+        '/goal and /week - your goal, and your levels crossed this week',
         '/stop (or STOP) - end the evening briefing for this chat and disconnect it from an account',
         '/portfolio - portfolio summary (requires a connected account)',
         '/watchlist - watchlist summary (requires a connected account)',

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { AccountScreens } from '@/components/account/AccountScreens';
 import { AppShell } from '@/components/AppShell';
 import { SettingsTabs } from '@/components/account/SettingsTabs';
 import { getDashboardData } from '@/lib/data';
@@ -15,6 +16,7 @@ export default async function AccountLayout({ children }: { children: ReactNode 
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
         <SettingsTabs />
+        <AccountScreens />
         {children}
       </div>
     </AppShell>
