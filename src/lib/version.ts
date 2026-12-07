@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.149.2',
+    date: '2026-12-07',
+    title: 'Ask Lyra what it alerted you to, and see real AI usage',
+    highlights: [
+      'Signed in, you can ask chat "what did you alert me to?" or "show my trades" and it answers from your own alert history and trade log.',
+      'The AI Ops page now shows the last 30 days of real AI runs from every server, instead of an empty count.',
+    ],
+  },
+  {
     version: '0.149.1',
     date: '2026-12-07',
     title: 'Every AI feature now has a test of its answers, and open models can be scored against it',

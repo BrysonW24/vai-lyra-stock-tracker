@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.149.2] - 2026-12-07
+
+Ask Lyra what it alerted you to, and see real AI usage.
+
+### Changed
+
+- Signed in, you can ask chat "what did you alert me to?" or "show my trades" and it answers from your own alert history and trade log.
+- The AI Ops page now shows the last 30 days of real AI runs from every server, instead of an empty count.
+
 ## [0.149.1] - 2026-12-07
 
 Every AI feature now has a test of its answers, and open models can be scored against it.
@@ -2072,7 +2081,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.1...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.2...HEAD
+[0.149.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.1...v0.149.2
 [0.149.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.0...v0.149.1
 [0.149.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.148.1...v0.149.0
 [0.148.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.148.0...v0.148.1
