@@ -8,6 +8,8 @@ interface OperatorProfileFormProps {
   profile: OperatorProfile;
   onChange: (profile: OperatorProfile) => void;
   onNext: () => void;
+  /** What the button says once everything is answered. */
+  nextLabel?: string;
 }
 
 type QKey =
@@ -151,7 +153,7 @@ const BEGINNER_QUESTIONS: Question[] = [
   },
 ];
 
-export function OperatorProfileForm({ profile, onChange, onNext }: OperatorProfileFormProps) {
+export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Next: Market universe' }: OperatorProfileFormProps) {
   // Only reveal the branch once the gate question is answered.
   const branchQuestions =
     profile.tradedBefore === 'yes' ? EXPERIENCED_QUESTIONS : profile.tradedBefore === 'no' ? BEGINNER_QUESTIONS : [];
@@ -230,7 +232,7 @@ export function OperatorProfileForm({ profile, onChange, onNext }: OperatorProfi
         }`}
       >
         {allAnswered
-          ? 'Next: Market universe'
+          ? nextLabel
           : !profile.tradedBefore
             ? 'Choose an answer to continue'
             : `Answer ${activeQuestions.length - answeredCount} more to continue`}

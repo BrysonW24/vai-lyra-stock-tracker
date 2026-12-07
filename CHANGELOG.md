@@ -32,6 +32,108 @@ Groundwork: one summary of each reader.
 - Lyra can now put together one summary of a signed-in reader from their own records: holdings and their plans, goal, watchlist and recent messages.
 - It is built by code, never by an AI. The chat and scheduled messages do not use it yet.
 
+## [0.153.12] - 2026-12-07
+
+Easier to tap on a phone: small caps, themes and the radar.
+
+### Changed
+
+- Filter chips, theme links and the "what does this mean" buttons are bigger on phones.
+- The Lyra mark in the header is easier to hit to get home.
+- On the demo tour, "Sign in" and "Create account" are easier to tap.
+- Desktop is unchanged.
+
+## [0.153.11] - 2026-12-07
+
+A link from an update takes you to that screen, even if you have to sign in first.
+
+### Changed
+
+- Tap a link to a ticker, your portfolio or your watchlist while signed out, and you land there after signing in or setting up.
+
+## [0.153.10] - 2026-12-07
+
+Solo ticker pages say what they know.
+
+### Changed
+
+- Fixed: without an account, the page for a company Lyra no longer covers now says so instead of saying it was not in the latest run.
+- Without an account, a ticker page shows the daily move only, because there are no hourly prices.
+
+## [0.153.9] - 2026-12-07
+
+A page left open through an update reloads itself.
+
+### Changed
+
+- If Lyra was updated while a page was open and the page then broke, it now reloads once to fetch the new version.
+
+## [0.153.8] - 2026-12-07
+
+Telegram updates open the right screen in Lyra.
+
+### Changed
+
+- Alerts sent to Telegram now carry an Open in Lyra link to the screen they are about. The link was being left off.
+- Both daily circle reads carry an Open in Lyra link to Updates.
+
+## [0.153.7] - 2026-12-07
+
+When news, market or economy figures cannot be loaded, Lyra says so instead of showing examples.
+
+### Changed
+
+- A failed read of the news or the market tape now says it is unavailable. An empty news feed says nothing has synced yet.
+- The economy strip shows only figures that actually loaded, never stored examples beside them.
+- The daily brief no longer describes a market backdrop it could not read.
+
+## [0.153.6] - 2026-12-07
+
+Hand-written research says so at the top.
+
+### Changed
+
+- Small caps, supply chains and the catalyst radar now say above the first row that they were written by hand, and up to when.
+- Fixed: during setup, the step you had just left could stay on the page underneath the new one.
+
+## [0.153.5] - 2026-12-07
+
+Solo setup ticks off, and says what its buttons do.
+
+### Changed
+
+- Fixed: without an account, Set your goal and risk stayed unticked after you answered it.
+- Answering that one question now ends on Save answers, not Next: Market universe.
+- Without an account, the watchlist form no longer says a rule will fire, because this build sends no alerts.
+
+## [0.153.4] - 2026-12-07
+
+Setup no longer answers questions for you.
+
+### Changed
+
+- Fixed: account setup arrived with experience, style, goal, timeframe and risk already selected and saved them as your answers. Nothing is selected until you choose it.
+- Fixed: re-opening the goal and risk question now shows your saved answers, so tapping Next cannot replace them without you seeing it.
+- A position review no longer refers to your risk comfort level if you never chose one.
+
+## [0.153.3] - 2026-12-07
+
+Groundwork: one summary of each reader.
+
+### Changed
+
+- Lyra can now put together one summary of a signed-in reader from their own records: holdings and their plans, goal, watchlist and recent messages.
+- It is built by code, never by an AI. The chat and scheduled messages do not use it yet.
+
+## [0.153.2] - 2026-12-07
+
+A safe way to clear old scan data.
+
+### Changed
+
+- Lyra can now clear old scan rows that nothing reads, so the database does not fill up. It is switched off and has deleted nothing.
+- It refuses to delete while any older setup has not had its result measured.
+
 ## [0.153.1] - 2026-12-07
 
 Robotics, quantum, AI, cybersecurity and chips, worldwide.
@@ -2205,10 +2307,21 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.173.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.12...HEAD
 [0.173.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.0...v0.173.0
 [0.163.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.157.0...v0.163.0
-[0.157.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.1...v0.157.0
+[0.157.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.12...v0.157.0
+[0.153.12]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.11...v0.153.12
+[0.153.11]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.10...v0.153.11
+[0.153.10]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.9...v0.153.10
+[0.153.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.8...v0.153.9
+[0.153.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.7...v0.153.8
+[0.153.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.6...v0.153.7
+[0.153.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.5...v0.153.6
+[0.153.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.4...v0.153.5
+[0.153.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.3...v0.153.4
+[0.153.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.2...v0.153.3
+[0.153.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.1...v0.153.2
 [0.153.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.0...v0.153.1
 [0.153.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.13...v0.153.0
 [0.149.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.9...v0.149.13
@@ -2345,8 +2458,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 [0.47.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.46.0...v0.47.0
 [0.46.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.45.0...v0.46.0
 [0.45.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.44.1...v0.45.0
-[0.43.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.44.0...v0.43.1
 [0.44.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.43.0...v0.44.0
+[0.43.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.44.0...v0.43.1
 [0.43.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.42.0...v0.43.0
 [0.42.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.41.0...v0.42.0
 [0.41.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.40.0...v0.41.0
