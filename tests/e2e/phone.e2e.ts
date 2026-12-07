@@ -1,0 +1,51 @@
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { CONTROL_FLOOR_PX, measureMobile, TAP_FLOOR_PX } from '../../lyra-ux/mobile-measure.mjs';
+import { asReturningVisitor, expect, test } from './support';
+
+/**
+ * Phone guard: at 375px no page scrolls sideways, sets text under 11px or draws a control under
+ * 28px. The measurement is the walker's, so the test and the report cannot disagree.
+ */
+const TEXT_GUARD_PX = 11;
+
+/** Pages that still fail, with why. Remove a line when the page is fixed; never add one to go green. */
+const KNOWN: Record<string, string> = {
+  '/welcome': 'labels under 11px inside the landing art; the page belongs to the design lane',
+};
+
+const DYNAMIC: Record<string, string> = {
+  '/tickers/[symbol]': '/tickers/NVDA',
+  '/ipos/[symbol]': '/ipos/FIGR',
+  '/themes/[slug]': '/themes/agi-infrastructure',
+};
+
+function routes(dir = join(process.cwd(), 'src/app'), prefix = ''): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.isDirectory()) {
+      if (entry.name === 'api' || entry.name.startsWith('_')) return [];
+      return routes(join(dir, entry.name), `${prefix}/${entry.name}`);
+    }
+    return entry.name === 'page.tsx' ? [prefix || '/'] : [];
+  });
+}
+
+test.use({ viewport: { width: 375, height: 812 } });
+
+for (const route of routes()) {
+  test(`phone fit: ${route}`, async ({ page }) => {
+    test.skip(route in KNOWN, KNOWN[route]);
+    await asReturningVisitor(page);
+    await page.goto(DYNAMIC[route] ?? route);
+    await page.waitForLoadState('networkidle', { timeout: 6_000 }).catch(() => {});
+    const found = await page.evaluate(measureMobile, {
+      textFloor: TEXT_GUARD_PX,
+      tapFloor: TAP_FLOOR_PX,
+      controlFloor: CONTROL_FLOOR_PX,
+      bodyFloor: 14,
+    });
+    expect.soft(found.overflow, `sideways scroll: ${found.wide.join(' | ')}`).toBeLessThanOrEqual(0);
+    expect.soft(found.small, 'text under 11px').toEqual([]);
+    expect.soft(found.short, 'controls drawn under 28px').toEqual([]);
+  });
+}

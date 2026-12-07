@@ -541,3 +541,25 @@ textarea {
     min-height: 24px;
   }
 }
+
+/*
+ * Phone floors (lyra-ux/walk-mobile.mjs measures them; tests/e2e/phone.e2e.ts guards them).
+ * Appended at the end on purpose. Desktop is untouched.
+ */
+@media (max-width: 640px) {
+  /* Running copy reads at 14px. Labels and figures outside paragraphs keep the 12px floor. */
+  main :is(p, li):is(.text-sm, .text-xs, .text-\[9px\], .text-\[10px\], .text-\[11px\], .text-\[12px\], .text-\[13px\]),
+  main :is(p, li) > :is(.text-xs, .text-\[10px\], .text-\[11px\]):only-child,
+  main li :is(p):is(.text-xs, .text-\[10px\], .text-\[11px\]),
+  /* Pages that set the small size on a wrapper (privacy, terms, the AI card). */
+  main :is(.text-sm, .text-xs) :is(p, li):not([class*='text-']) {
+    font-size: 14px;
+  }
+  /* No control is drawn under 28px. Zero specificity, so a component can still say otherwise. */
+  :where(button:not([role='switch']), summary, [role='tab'], select, input:not([type='checkbox'], [type='radio'], [type='hidden'])) {
+    min-height: 28px;
+  }
+  :where(a[class*='flex'], a[class*='rounded'], a[class*='block']) {
+    min-height: 28px;
+  }
+}
