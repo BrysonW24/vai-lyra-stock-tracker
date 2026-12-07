@@ -94,3 +94,78 @@ def test_the_contract_is_complete() -> None:
         assert instrument["exchange"] is None or instrument["exchange"] in CONTRACT["markets"], instrument
         round_the_clock = instrument["kind"] in {"future", "fx", "commodity", "crypto"}
         assert (instrument["exchange"] is None) == round_the_clock, instrument
+
+
+class Stored:
+    """world_sessions with its rows, enough of the query builder for the job."""
+
+    def __init__(self, closes: dict[str, float]) -> None:
+        self.rows = {day: {"session_date": day, "close": close} for day, close in closes.items()}
+        self.removed: list[str] = []
+        self.deleting = False
+
+    def __getattr__(self, name):
+        return lambda *args, **kwargs: self
+
+    def upsert(self, rows, **kwargs):
+        self.rows.update({row["session_date"]: row for row in rows})
+        return self
+
+    def delete(self):
+        self.deleting = True
+        return self
+
+    def in_(self, column, days):
+        self.removed = days
+        return self
+
+    def execute(self):
+        if self.deleting:
+            for day in self.removed:
+                self.rows.pop(day, None)
+            self.deleting = False
+        return SimpleNamespace(data=[self.rows[day] for day in sorted(self.rows, reverse=True)])
+
+
+def run(table: Stored, fetch) -> tuple[int, list[str]]:
+    contract = {**CONTRACT, "instruments": [NIKKEI]}
+    return job.record(SimpleNamespace(table=lambda name: table), contract, utc(18, 0), fetch)
+
+
+def days(*numbers: int) -> list[str]:
+    return [date(2026, 12, n).isoformat() for n in numbers]
+
+
+def test_a_split_rewrites_the_whole_stored_history_not_just_the_last_week() -> None:
+    table = Stored(dict(zip(days(2, 3, 4, 7, 15, 16), [1000.0, 1010.0, 1005.0, 1020.0, 1030.0, 1040.0])))
+    asked: list = []
+
+    def fetch(symbol: str, since: date | None = None) -> dict:
+        asked.append(since)
+        # ten for one: every day is a tenth now, and the 4th is no longer listed
+        wanted = [2, 3, 7, 15, 16, 17] if since is None else [1, 2, 3, 7, 15, 16, 17]
+        return chart(wanted, [{1: 99.0, 2: 100.0, 3: 101.0, 7: 102.0, 15: 103.0, 16: 104.0, 17: 105.0}[d] for d in wanted])
+
+    assert run(table, fetch)[1] == []
+    assert asked == [None, date(2026, 11, 18)]
+    assert sorted(table.rows) == days(2, 3, 7, 15, 16, 17)
+    assert [table.rows[d]["close"] for d in days(2, 3, 7)] == [100.0, 101.0, 102.0]
+    assert table.rows["2026-12-02"]["previous_close"] == 99.0
+
+
+def test_an_ordinary_correction_rewrites_only_recent_days() -> None:
+    table = Stored(dict(zip(days(2, 16), [100.0, 104.0])))
+    written, _ = run(table, lambda symbol: chart([2, 16, 17], [100.5, 104.0, 105.0]))
+    assert written == 2 and table.rows["2026-12-02"]["close"] == 100.0
+
+
+def test_a_restated_name_whose_full_history_cannot_be_read_is_left_to_try_again() -> None:
+    table = Stored(dict(zip(days(2, 16), [1000.0, 1040.0])))
+
+    def fetch(symbol: str, since: date | None = None) -> dict:
+        if since is not None:
+            raise RuntimeError("429")
+        return chart([2, 16, 17], [100.0, 104.0, 105.0])
+
+    assert run(table, fetch) == (0, ["^N225"])
+    assert table.rows["2026-12-02"]["close"] == 1000.0

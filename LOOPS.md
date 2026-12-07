@@ -607,6 +607,7 @@ nightly (in digest_job): market_calendar_events seeded + maintained   macro_cale
 four weekday crons:      world_sessions (each market's completed daily close)  world-sessions.yml
                            -> world board + circle reads take these first, live when the market
                               has moved on                                  src/lib/world/stored.ts
+                           a restated old close (a split) rewrites that name's whole history
 
 Vercel cron 13:00 UTC:   /api/ingestion/gov-awards - daily federal-award pull (6h-cached,
                            live/mixed/sample provenance) -> ingestion proof surfaces

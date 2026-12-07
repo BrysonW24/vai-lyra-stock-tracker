@@ -16,6 +16,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 CONTRACT = Path(__file__).resolve().parents[2] / "contracts" / "world" / "instruments.json"
+RESTATED = 0.02  # the smallest ordinary stock split is well above this; a late correction is below it
 
 
 def load_contract(path: Path = CONTRACT) -> dict[str, Any]:
@@ -68,6 +69,18 @@ def completed_sessions(chart: dict[str, Any], market: dict[str, str] | None, now
 
     finished = [s for day, s in sorted(by_day.items()) if now >= closed_at(day, market, zone, settle_minutes)]
     return finished, zone_name
+
+
+def restated_days(stored: dict[date, float], sessions: list[Session]) -> list[date]:
+    """Stored days whose close the source now gives differently: a split or another restatement.
+
+    Yahoo's close is restated for splits and not for dividends, so a day that has already been
+    stored does not otherwise move.
+    """
+    return [
+        s.session_date for s in sessions
+        if s.session_date in stored and abs(stored[s.session_date] / s.close - 1) > RESTATED
+    ]
 
 
 def rows_for(instrument: dict[str, Any], sessions: list[Session], zone_name: str, after: date | None, now: datetime) -> list[dict[str, Any]]:
