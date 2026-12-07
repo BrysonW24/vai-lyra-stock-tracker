@@ -95,6 +95,11 @@ describe('a retired name', () => {
       expect(tile).not.toContain('No holdings');
     }
     for (const tile of tiles([])) expect(tile).toContain('No holdings');
+    // A priced holding saved with no cost has nothing to rank, and is not a 0% winner.
+    const free = buildLocalPortfolioHoldings([{ symbol: 'KEPT', quantity: 1, averageBuyPrice: 0 }], NONE, { KEPT: { price: 12, currency: 'USD' } });
+    const [largest, winner] = tiles(free);
+    expect(largest).toContain('KEPT');
+    expect(winner).toContain('No cost saved');
   });
 
   it('is not logged as a trade in Solo, and says why', async () => {

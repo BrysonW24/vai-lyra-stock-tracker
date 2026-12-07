@@ -73,12 +73,13 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
 
   const book = bookTotals(data.portfolio);
   const topHolding = [...book.holdings].sort((a, b) => b.marketValue - a.marketValue)[0];
-  // An unpriced holding has no gain to rank: left in, it was named the winner.
-  const bestPerformer = data.portfolio.filter((h) => Number.isFinite(h.unrealisedPnlPercent)).sort((a, b) => b.unrealisedPnlPercent - a.unrealisedPnlPercent)[0];
+  // An unpriced holding has no gain to rank: left in, it was named the winner. Nor has one saved with
+  // no cost, which Solo carries as 0%.
+  const bestPerformer = data.portfolio.filter((h) => Number.isFinite(h.unrealisedPnlPercent) && h.averagePrice > 0).sort((a, b) => b.unrealisedPnlPercent - a.unrealisedPnlPercent)[0];
 
   const pnlTone = book.pnl >= 0 ? 'text-positive' : 'text-negative';
   // Why a holdings tile has no name: "No holdings" is only true of an empty book.
-  const noName = (priced: boolean) => (data.portfolio.length === 0 ? 'No holdings' : priced ? 'No cost to compare' : 'Not priced');
+  const noName = (priced: boolean) => (data.portfolio.length === 0 ? 'No holdings' : priced ? 'No cost saved' : 'Not priced');
 
   // Scan health: demo data is always treated as fresh; a live run is stale once it
   // failed/skipped or has aged past the freshness window. Drives the scan tile colour
