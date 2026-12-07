@@ -14,6 +14,17 @@ const hoisted = vi.hoisted(() => ({
   toasts: [] as Array<[string, string | undefined]>,
   edits: [] as Array<[string, number, unknown]>,
   sent: [] as Array<[string, string]>,
+  unlinks: [] as string[],
+  hadLink: false,
+}));
+
+vi.mock('@/lib/people/link', () => ({
+  linkIdentity: async () => {},
+  forgetChatPerson: async () => {},
+  unlinkChat: async (chatId: string) => {
+    hoisted.unlinks.push(chatId);
+    return hoisted.hadLink;
+  },
 }));
 
 vi.mock('@/lib/supabase/server', () => ({
@@ -152,6 +163,17 @@ describe('telegram webhook feedback', () => {
     expect(hoisted.sent.at(-1)?.[1]).toMatch(/subscription has ended/);
   });
 
+  it.each(['STOP', '/unsubscribe', '/stop'])('%s also takes the chat off the linked record', async (text) => {
+    hoisted.unlinks = [];
+    hoisted.hadLink = true;
+    hoisted.answer = () => ({ data: null });
+    await post({ message: { message_id: 92, text, chat: { id: 888 }, from: { id: 888 } } });
+    expect(hoisted.unlinks).toEqual(['888']);
+    // A link was removed, so the reply does not say nothing changed.
+    expect(hoisted.sent.at(-1)?.[1]).toMatch(/no longer connected to your Lyra account/);
+    hoisted.hadLink = false;
+  });
+
   it('still refuses an update without the secret', async () => {
     const res = await POST(
       new NextRequest('https://lyra.example/api/webhooks/telegram', { method: 'POST', body: JSON.stringify({ update_id: 1, callback_query: { id: 'x', from: { id: 1 }, data: `fb:${ID}:u` } }) }),
@@ -163,7 +185,7 @@ describe('telegram webhook feedback', () => {
 
 describe('telegram webhook: the buttons under a scheduled message', () => {
   const writes = () => (hoisted.calls as Call[]).filter((call) => call.op === 'upsert');
-  const account = (call: unknown) => ((call as Call).table === 'notification_channels' ? { data: { user_id: 'u1' } } : { data: { muted_symbols: ['TSLA'] } });
+  const account = (call: unknown) => (['notification_channels', 'telegram_chat_proofs'].includes((call as Call).table) ? { data: { user_id: 'u1' } } : { data: { muted_symbols: ['TSLA'] } });
 
   beforeEach(() => {
     process.env.TELEGRAM_WEBHOOK_SECRET = SECRET;

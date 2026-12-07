@@ -23,6 +23,59 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.170.5',
+    date: '2026-12-07',
+    title: 'Your thumbs on circle reads are in the download',
+    highlights: ['Your thumbs up or down on Telegram circle reads are now in your account download and listed on what Lyra knows about you.'],
+  },
+  {
+    version: '0.170.4',
+    date: '2026-12-07',
+    title: 'What Lyra knows lists your Telegram circle and signed-out sign-ups',
+    highlights: [
+      'The page now lists what the Telegram circle holds for you, and briefing sign-ups made while signed out. Both were already in the download.',
+      'Telegram is listed as a channel only for a chat confirmed with the Connect Telegram button. Where that cannot be checked, the page says so.',
+    ],
+  },
+  {
+    version: '0.170.3',
+    date: '2026-12-07',
+    title: 'Red, violet and the sign-in button are easier to read',
+    highlights: [
+      'In the light theme, red and violet text is a shade deeper, so it reads clearly on tinted cards and badges.',
+      'The blue end of the sign-in and subscribe button is a shade lighter, so its dark lettering can be read.',
+    ],
+  },
+  {
+    version: '0.170.2',
+    date: '2026-12-07',
+    title: 'The linked record can be downloaded, and ends when a subscription does',
+    highlights: [
+      'The account download now includes the identities on your linked record, once the database change that creates it is applied.',
+      'Ending a briefing subscription removes a linked record that is not joined to an account, once the database change that comes with it is applied.',
+      'The privacy page now says which linked records the download holds, and when a record is removed.',
+      'Replying STOP in a chat now takes that chat off your linked record too.',
+    ],
+  },
+  {
+    version: '0.170.1',
+    date: '2026-12-07',
+    title: 'Lyra is in pilot beside every count of names',
+    highlights: [
+      'The home tiles, the radar table and the setup market step now say Lyra is in pilot beside their counts.',
+    ],
+  },
+  {
+    version: '0.170.0',
+    date: '2026-12-07',
+    title: 'Telegram connects with the Connect Telegram button only',
+    highlights: [
+      'Account messages and chat commands work only for a chat confirmed by that button; typing a chat ID is no longer offered',
+      'A confirmed chat is part of your download and deletion again, and STOP in the chat takes it out',
+      'Connecting stays unavailable until the new database change is applied, and the screen says so',
+    ],
+  },
+  {
     version: '0.169.8',
     date: '2026-12-07',
     title: 'Setup sector figures are clearer in the dark theme',

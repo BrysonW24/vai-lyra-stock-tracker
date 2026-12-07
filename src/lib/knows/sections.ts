@@ -167,6 +167,8 @@ export interface MessageFacts {
   alertMode?: string | null;
   /** Channel names only, never an address. */
   channels?: string[];
+  /** A Telegram channel is saved but whether this account confirmed the chat cannot be read. */
+  telegramUnconfirmed?: boolean;
   mutedSymbols?: string[];
   mutedThemes?: string[];
   dailyDigest?: boolean;
@@ -194,7 +196,8 @@ export function messageSection(prefs: MessageFacts | null, home: Home): KnowsSec
     ...base,
     state: 'ok',
     facts: [
-      ...(home === 'account' ? [{ label: 'Channels', value: list(prefs.channels) ?? 'none connected' }] : []),
+      ...(home === 'account' ? [{ label: 'Channels', value: list(prefs.channels) ?? (prefs.telegramUnconfirmed ? 'none confirmed' : 'none connected') }] : []),
+      ...(prefs.telegramUnconfirmed ? [{ label: 'Telegram', value: 'the connection cannot be confirmed' }] : []),
       ...fact('Alert mode', prefs.alertMode),
       { label: 'Quiet hours', value: prefs.quietHoursEnabled ? `${prefs.quietStart} to ${prefs.quietEnd}` : 'off' },
       ...fact('Time zone', prefs.timezone),
@@ -260,13 +263,40 @@ export function noticedSection(noticed: NoticedFacts | null, home: Home): KnowsS
   };
 }
 
-/** Everything else on the account, counted by kind. A null list means a read failed. */
-export function recordsSection(kept: Array<{ group: KeptGroup; count: number }> | null): KnowsSection {
+/** What the download finds by a confirmed Telegram chat or a confirmed email. Null means that read failed. */
+export interface LinkedCounts {
+  signups: number | null;
+  circle: { members: number; messages: number; requests: number; notes: number; ratings: number } | null;
+}
+
+function linkedFacts({ signups, circle }: LinkedCounts): Fact[] {
+  const kept = (label: string, count: number, where: string): Fact[] =>
+    count ? [{ label, value: `${count} kept in ${where}, in the download` }] : [];
+  const store = "Lyra's Telegram circle store";
+  return [
+    ...(signups === null
+      ? [{ label: 'Evening briefing sign-ups', value: 'data unavailable' }]
+      : kept('Evening briefing sign-ups, also ones made signed out', signups, "Lyra's database")),
+    ...(circle === null
+      ? [{ label: 'Telegram circle', value: 'data unavailable' }]
+      : [
+          ...kept('Telegram circle membership: name, topics and holdings', circle.members, store),
+          ...kept('Telegram circle chat messages from the last 7 days', circle.messages, store),
+          ...kept('Telegram circle ticker requests', circle.requests, store),
+          ...kept('Telegram circle notes you sent', circle.notes, store),
+          ...kept('Your thumbs up or down on Telegram circle reads', circle.ratings, store),
+        ]),
+  ];
+}
+
+/** Everything else kept, counted by kind. A null list means a read failed. */
+export function recordsSection(kept: Array<{ group: KeptGroup; count: number }> | null, linked: LinkedCounts): KnowsSection {
   const base = {
     id: 'records' as const,
-    title: 'Also kept on your account',
+    title: 'Also kept about you',
     home: 'account' as const,
-    empty: 'Nothing else is kept.',
+    // Not "nothing is kept": a circle chat that was never connected cannot be matched to this account.
+    empty: 'Nothing else was found for your account, connected chats or confirmed email.',
     links: [] as KnowsSection['links'],
   };
   if (kept === null) return unavailable(base);
@@ -274,7 +304,10 @@ export function recordsSection(kept: Array<{ group: KeptGroup; count: number }> 
   return {
     ...base,
     state: 'ok',
-    facts: some.map(({ group, count }) => ({ label: group.label, value: `${count} kept, ${group.page ? `shown on ${group.page.label}` : 'in the download'}` })),
+    facts: [
+      ...some.map(({ group, count }) => ({ label: group.label, value: `${count} kept, ${group.page ? `shown on ${group.page.label}` : 'in the download'}` })),
+      ...linkedFacts(linked),
+    ],
     links: some.flatMap(({ group }) => (group.page ? [group.page] : [])),
   };
 }

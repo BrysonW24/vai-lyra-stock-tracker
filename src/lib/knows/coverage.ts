@@ -9,6 +9,8 @@ export const SHOWN_IN_SECTIONS: readonly string[] = [
   'profiles', 'operator_profiles', 'portfolio_positions', 'watchlist_items', 'user_trade_logs', 'holding_plans', 'trade_reasons',
   'user_alert_preferences', 'notification_channels', 'preference_profiles', 'user_settings', 'interaction_events', 'chat_turns',
   'person_facts',
+  // Counted the way the download finds them, which includes sign-ups made while signed out.
+  'briefing_subscribers',
 ];
 
 export interface KeptGroup {
@@ -23,19 +25,19 @@ export const KEPT_GROUPS: readonly KeptGroup[] = [
   { label: 'Findings made for you', tables: ['findings'], page: { href: '/findings', label: 'Findings' } },
   {
     label: 'Paper trading records',
-    tables: ['paper_accounts', 'paper_orders', 'paper_positions', 'paper_trades'],
+    tables: ['paper_accounts', 'paper_equity_snapshots', 'paper_positions', 'paper_trades'],
     page: { href: '/paper-bot', label: 'Paper Bot' },
   },
   {
-    label: 'Trading settings, order checks and notes',
+    label: 'Paper orders, trading settings, checks and notes',
     tables: [
-      'paper_bot_research_candidates', 'paper_equity_snapshots', 'paper_trade_journal', 'trading_settings', 'order_intents', 'order_approvals',
+      'paper_bot_research_candidates', 'paper_orders', 'paper_trade_journal', 'trading_settings', 'order_intents', 'order_approvals',
       'execution_audit_logs',
     ],
   },
   { label: 'Alerts and messages made for you', tables: ['stock_alerts', 'notification_events', 'notification_deliveries', 'notification_engagements', 'outbound_messages', 'send_queue', 'message_log', 'message_events'] },
   { label: 'Messages you sent Lyra and ratings you gave', tables: ['inbound_messages', 'content_feedback'] },
-  { label: 'Browser alerts, chat links, sign-ups and linked identity', tables: ['push_subscriptions', 'channel_pairing_codes', 'briefing_subscribers', 'people'] },
+  { label: 'Browser alerts, chat links and linked identity', tables: ['push_subscriptions', 'channel_pairing_codes', 'telegram_chat_proofs', 'people'] },
   { label: 'Readings worked out for your names', tables: ['portfolio_signal_overlay', 'watchlist_signal_overlay', 'trade_day_snapshots'] },
   { label: 'Notes, strategies and research', tables: ['user_research_notes', 'user_strategies', 'simulation_runs', 'research_tasks', 'trade_journal_entries'] },
   { label: 'Ideas you posted and votes', tables: ['community_ideas', 'community_idea_votes'] },

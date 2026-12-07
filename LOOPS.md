@@ -270,7 +270,9 @@ live subscription per chat and per inbox. The worker reads only `status = active
 tonight's briefing?" has one answer. The same deep-link mechanism now connects ACCOUNTS too:
 Settings > Notifications > Connect Telegram mints a `channel_pairing_codes` row (hash only, 10
 minutes) and the bot's `/start p<code>` writes the chat into `notification_channels` as a verified
-channel - the step that none of the four production accounts had completed by hand.
+channel - the step that none of the four production accounts had completed by hand. The same
+act writes `telegram_chat_proofs` (server only, private chats; STOP removes it), which is what the
+account download and deletion trust for records held under a chat.
 
 The spine (v0.136.0, the founder: "call out groups ... robotics, semiconductors, AI, minerals,
 quantum ... new filings, IPOs, venture capital, small caps, government spending"): every item
@@ -941,6 +943,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `content_feedback` | 3d | written, never read |
 | `channel_pairing_codes` | 4 |  |
 | `notification_channels` | 4 |  |
+| `telegram_chat_proofs` | 4 | written by the connect link, read by the account download and deletion |
 | `notification_deliveries` | 4 |  |
 | `notification_engagements` | 4 | written, never read |
 | `notification_events` | 4 |  |

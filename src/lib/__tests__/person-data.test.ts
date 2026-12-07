@@ -1,13 +1,15 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { erasePerson, exportPerson, PERSON_TABLES } from '@/lib/person-data';
+import { erasePerson, exportPerson, LINKED_TABLES, PERSON_TABLES } from '@/lib/person-data';
 import { PAIRING_CHANNEL_LABEL } from '@/lib/notifications/telegram-pairing';
+import { CircleStore } from '@/lib/circle/store';
+import { fakeRedis as circleRedis } from '@/lib/circle/__tests__/fake-redis';
 
 /** Every table a migration gives a user id, or a link to a person. */
 function tablesNamingAPerson(): string[] {
   const found = new Set<string>();
-  const names = /(^|\n)\s*(add column (if not exists )?)?user_id\b|references\s+(public\.profiles|auth\.users)/i;
+  const names = /(^|\n)\s*(add column (if not exists )?)?user_id\b|references\s+(public\.(profiles|people)|auth\.users)/i;
   for (const file of readdirSync('supabase/migrations').filter((name) => name.endsWith('.sql'))) {
     const sql = readFileSync(`supabase/migrations/${file}`, 'utf8').replace(/--[^\n]*/g, '');
     for (const [, table, body] of sql.matchAll(/create table (?:if not exists )?(?:public\.)?(\w+)\s*\(([\s\S]*?)\n\s*\);/gi)) {
@@ -22,7 +24,7 @@ function tablesNamingAPerson(): string[] {
 
 describe('the list of what is held about a person', () => {
   it('has every table a migration links to a person', () => {
-    const listed = new Set(PERSON_TABLES.map((entry) => entry.table));
+    const listed = new Set([...PERSON_TABLES, ...LINKED_TABLES].map((entry) => entry.table));
     const missing = tablesNamingAPerson().filter((table) => !listed.has(table));
     expect(missing, 'add these to PERSON_TABLES in src/lib/person-data.ts').toEqual([]);
     expect(tablesNamingAPerson().length).toBeGreaterThan(40);
@@ -115,6 +117,26 @@ describe('exporting an account', () => {
   });
 });
 
+describe('a confirmed chat', () => {
+  const proven: Rows = {
+    ...rows,
+    telegram_chat_proofs: [
+      { chat_id: '111', user_id: 'me' },
+      { chat_id: '222', user_id: 'someone else' },
+    ],
+  };
+
+  it('is in the download and the deletion, and only that chat', async () => {
+    const result = await exportPerson(fakeAdmin(proven, []), me, { redis: fakeRedis([]), sharedStore: true });
+    expect(result.circle).toEqual([expect.objectContaining({ chatId: '111', feedback: [{ chatId: '111', text: 'mine' }] })]);
+    const commands: string[][] = [];
+    await erasePerson(fakeAdmin(proven, []), me, { redis: fakeRedis(commands), sharedStore: true });
+    expect(JSON.stringify(commands)).toContain('lyra:circle:member:111');
+    expect(commands.filter((c) => c[0] === 'LREM').map((c) => c[3])).toEqual([JSON.stringify({ chatId: '111', text: 'mine' })]);
+    expect(JSON.stringify(commands)).not.toMatch(/222|999/);
+  });
+});
+
 describe('a channel on the account is not a confirmed detail', () => {
   const withOthers: Rows = {
     ...rows,
@@ -143,5 +165,76 @@ describe('a channel on the account is not a confirmed detail', () => {
     await erasePerson(admin, me, { redis: fakeRedis(commands), sharedStore: true });
     expect(commands).toEqual([['DEL', 'lyra:msg:once:traded:d1']]);
     expect(JSON.stringify(deleted)).not.toMatch(/111|999|reader_ref|s3/);
+  });
+
+  it("gives the reader's own thumbs on circle reads and nobody else's", async () => {
+    const { redis, commands } = circleRedis();
+    const store = new CircleStore(redis, null);
+    await store.rate('m20261204', '111', 'u');
+    await store.rate('e20261204', '111', 'd');
+    await store.rate('m20261204', '222', 'd');
+    await store.rate('m20261205', '222', 'u');
+    commands.length = 0;
+    const confirmed = { ...rows, telegram_chat_proofs: [{ chat_id: '111', user_id: 'me' }] };
+    const result = await exportPerson(fakeAdmin(confirmed, []), me, { redis, sharedStore: true });
+    expect(result.circle).toEqual([
+      expect.objectContaining({
+        chatId: '111',
+        ratings: [
+          { readId: 'e20261204', rating: 'down' },
+          { readId: 'm20261204', rating: 'up' },
+        ],
+      }),
+    ]);
+    expect(JSON.stringify(commands)).not.toContain('222');
+    expect(commands.map((command) => command[0])).not.toContain('HGETALL');
+  });
+});
+
+describe('the linked person record', () => {
+  const linked: Rows = {
+    ...rows,
+    people: [
+      { id: 'p-me', auth_user_id: 'me' },
+      { id: 'p-address', auth_user_id: null },
+      { id: 'p-chat', auth_user_id: null },
+      { id: 'p-other', auth_user_id: 'someone' },
+    ],
+    identities: [
+      { id: 'i1', person_id: 'p-me', kind: 'account', value: 'me' },
+      { id: 'i2', person_id: 'p-address', kind: 'email', value: 'me@example.com' },
+      // Someone else's records, with and without an account.
+      { id: 'i3', person_id: 'p-chat', kind: 'telegram', value: '111' },
+      { id: 'i4', person_id: 'p-other', kind: 'email', value: 'someone@example.com' },
+    ],
+    circle_members: [{ person_id: 'p-chat', chat_id: '111', name: 'Stranger' }],
+  };
+  const local = { redis: fakeRedis([]), sharedStore: false };
+
+  it('is in the download: the account\'s own, and one holding the confirmed address', async () => {
+    const result = await exportPerson(fakeAdmin(linked, []), me, local);
+    expect(result.tables.people!.map((row) => row.id)).toEqual(['p-me', 'p-address']);
+    expect(result.tables.identities!.map((row) => row.id)).toEqual(['i1', 'i2']);
+  });
+
+  it('gets and deletes nothing of a record that only a chat id points at', async () => {
+    const theirs: Rows = { ...linked, people: linked.people!.filter((row) => row.id !== 'p-address'), identities: linked.identities!.filter((row) => row.id !== 'i2') };
+    const result = await exportPerson(fakeAdmin(theirs, []), me, local);
+    expect(result.tables.people!.map((row) => row.id)).toEqual(['p-me']);
+    expect(result.tables.identities!.map((row) => row.id)).toEqual(['i1']);
+    expect(result.tables.circle_members).toBeUndefined();
+    const log: string[] = [];
+    await erasePerson(fakeAdmin(theirs, log), me, local);
+    expect(log).not.toContain('delete people');
+    expect(log.at(-1)).toBe('delete account');
+  });
+
+  it('takes the record holding the confirmed address when the account is deleted, and only with a confirmed address', async () => {
+    const log: string[] = [];
+    await erasePerson(fakeAdmin(linked, log), me, local);
+    expect(log).toContain('delete people');
+    const unconfirmed: string[] = [];
+    await erasePerson(fakeAdmin(linked, unconfirmed), { userId: 'me', email: null }, local);
+    expect(unconfirmed).not.toContain('delete people');
   });
 });

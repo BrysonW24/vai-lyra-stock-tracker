@@ -1,5 +1,5 @@
 /*
- * LYRA DESIGN TOKENS - v1.1.2 (2026-12-07)
+ * LYRA DESIGN TOKENS - v1.1.3 (2026-12-07)
  *
  * SINGLE SOURCE OF TRUTH: lyra-ux/TOKENS.md carries the same version and the canonical table.
  * The Tailwind theme (tailwind.config.ts) mirrors these values for utility classes; plain-CSS
@@ -109,8 +109,8 @@
   --lyra-positive: #047857;      --lyra-positive-rgb: 4 120 87;
   --lyra-positive-tint: #d1fae5; --lyra-positive-tint-rgb: 209 250 229;
   --lyra-negative: #dc2626;      --lyra-negative-rgb: 220 38 38;
-  --lyra-negative-soft: #e11d48; --lyra-negative-soft-rgb: 225 29 72;
-  --lyra-pending: #4f46e5;       --lyra-pending-rgb: 79 70 229;
+  --lyra-negative-soft: #be123c; --lyra-negative-soft-rgb: 190 18 60;
+  --lyra-pending: #4a41dd;       --lyra-pending-rgb: 74 65 221;
 
   /* Blues - deepened for AA on light; tint becomes a pale fill */
   --lyra-blue: #2563eb;          --lyra-blue-rgb: 37 99 235;

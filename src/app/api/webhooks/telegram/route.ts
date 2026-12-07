@@ -62,9 +62,10 @@ import { parseActionData, runAction } from '@/lib/notifications/telegram-actions
 import { record as recordInLedger, typeForGenerator, METRICS, type Metric } from '@/lib/messaging/ledger';
 import { readerForChat, recordFeedback, type FeedbackOutcome } from '@/lib/feedback/store';
 import { generationFromMarkup, nextStep, NOTE_REPLY, parseFeedbackData } from '@/lib/feedback/telegram-feedback';
+import { CONNECT_UNAVAILABLE } from '@/lib/notifications/chat-proof';
 import { completeTelegramPairing, disconnectChat, pairedAccountForChat } from '@/lib/notifications/telegram-pairing';
 import { BRIEFING_NOT_YET, BRIEFING_WHEN, briefingIsOn } from '@/lib/briefing-schedule';
-import { linkIdentity } from '@/lib/people/link';
+import { linkIdentity, unlinkChat } from '@/lib/people/link';
 import { SUBSCRIBE_TOPICS, TELEGRAM_START_PREFIX } from '@/lib/subscribe';
 import { appBaseUrl } from '@/lib/subscribe-server';
 import { activateTelegramSubscriber, activeChatSubscription, unsubscribeChat, type SupabaseLike } from '@/lib/subscribe-store';
@@ -213,7 +214,11 @@ async function startReply(args: string, ctx: ReplyContext): Promise<string> {
     console.info(JSON.stringify({ at: 'telegram.webhook', event: 'pairing', outcome }));
     switch (outcome) {
       case 'paired':
-        return `Connected. Lyra alerts${briefingIsOn() ? ' and the evening briefing' : ''} for your account will arrive in this chat. ${briefingIsOn() ? '' : 'The evening briefing is not being sent yet. '}Manage them under Settings > Notifications; reply STOP to disconnect.`;
+        return `If you did not just tap Connect Telegram in your own Lyra account, reply STOP now.\n\nConnected. Lyra alerts${briefingIsOn() ? ' and the evening briefing' : ''} for your account will arrive in this chat. ${briefingIsOn() ? '' : 'The evening briefing is not being sent yet. '}Manage them under Settings > Notifications; reply STOP to disconnect. That account can also download and delete what Lyra holds under this chat.`;
+      case 'unavailable':
+        return CONNECT_UNAVAILABLE;
+      case 'not_private':
+        return 'Connect Telegram from a private chat with this bot, not a group.';
       case 'expired':
         return 'That connect link has expired (they last 10 minutes). Open Lyra > Settings > Notifications and tap Connect Telegram again.';
       case 'invalid':
@@ -262,19 +267,21 @@ async function endForChat(ctx: ReplyContext, circleNote: string | null): Promise
   const failed = () => (incomplete = true);
   const ended = await unsubscribeChat(ctx.client, ctx.chatId, 'stop', ctx.now, failed);
   const disconnected = await disconnectChat(ctx.client, ctx.chatId, ctx.now, failed);
+  // The linked record's own link to this chat (078). Nothing there yet is not a failure.
+  const unlinked = await unlinkChat(ctx.chatId, undefined, failed);
   if (ended) await recordInLedger({ type: 'briefing', channel: 'telegram', metric: 'stopped' });
   if (disconnected) await recordInLedger({ type: 'alert', channel: 'telegram', metric: 'stopped' });
   console.info(JSON.stringify({ at: 'telegram.webhook', event: 'stop', ended, disconnected: Boolean(disconnected), circle: circleNote !== null }));
   // A STOP that could not be read or saved never claims it worked, nor that there was nothing to end.
   if (incomplete) {
-    return [circleNote, ended ? 'Your evening briefing subscription has ended.' : null, disconnected ? 'This chat is no longer connected to your Lyra account.' : null, 'Your STOP did not go through completely, so something may still be on. Send STOP again in a minute.']
+    return [circleNote, ended ? 'Your evening briefing subscription has ended.' : null, disconnected || unlinked ? 'This chat is no longer connected to your Lyra account.' : null, 'Your STOP did not go through completely, so something may still be on. Send STOP again in a minute.']
       .filter(Boolean)
       .join(' ');
   }
-  if (!ended && !disconnected) return circleNote ?? 'This chat had no Lyra subscription or connection to end - nothing was changed.';
+  if (!ended && !disconnected && !unlinked) return circleNote ?? 'This chat had no Lyra subscription or connection to end - nothing was changed.';
   const parts = circleNote ? [circleNote] : [];
   if (ended) parts.push('Your evening briefing subscription has ended.');
-  if (disconnected) parts.push('This chat is no longer connected to your Lyra account.');
+  if (disconnected || unlinked) parts.push('This chat is no longer connected to your Lyra account.');
   const silence = isOperatorChat(ctx.chatId) ? '' : 'Lyra will not message this chat again. ';
   parts.push(circleNote ? `Come back to the briefing any time at ${ctx.base}/subscribe.` : `${silence}Come back any time at ${ctx.base}/subscribe.`);
   return parts.join(' ');

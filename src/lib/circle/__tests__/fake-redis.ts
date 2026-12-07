@@ -60,6 +60,8 @@ export function fakeRedis(): FakeRedis {
       case 'HSET':
         hash(args[0]!).set(args[1]!, args[2]!);
         return 1;
+      case 'HGET':
+        return hashes.get(args[0]!)?.get(args[1]!) ?? null;
       case 'HDEL':
         return hash(args[0]!).delete(args[1]!) ? 1 : 0;
       case 'HGETALL':

@@ -12,6 +12,7 @@
  * Functions take the client as a parameter (service role in production) so the unit tests use a
  * small fake, the same convention as subscribe-store.ts and notifications/dispatch.ts.
  */
+import { proofOwner } from './chat-proof';
 import { buildPairingCode, hashPairingCode } from './telegram';
 import type { SupabaseLike } from '@/lib/subscribe-store';
 
@@ -34,7 +35,7 @@ export async function startTelegramPairing(client: SupabaseLike, userId: string,
   return { code: pairing.code, expiresAt: pairing.expiresAt };
 }
 
-export type PairingOutcome = 'paired' | 'invalid' | 'expired' | 'error';
+export type PairingOutcome = 'paired' | 'invalid' | 'expired' | 'error' | 'unavailable' | 'not_private';
 
 interface PairingRow {
   id: string;
@@ -65,7 +66,17 @@ export async function completeTelegramPairing(
   if (!row) return { outcome: 'invalid' };
   if (new Date(row.expires_at).getTime() < now.getTime()) return { outcome: 'expired' };
 
+  // Only a private chat can be confirmed as one person's.
+  if (!/^\d+$/.test(chatId)) return { outcome: 'not_private' };
+
   const stamp = now.toISOString();
+  // The proof first: without it the chat would look connected and nothing would ever arrive.
+  const { error: unproven } = await client.from('telegram_chat_proofs').upsert({ chat_id: chatId, user_id: row.user_id, proven_at: stamp }, { onConflict: 'chat_id' });
+  if (unproven) {
+    const reason = (unproven as { code?: string }).code ?? 'error';
+    console.warn(JSON.stringify({ at: 'telegram.pairing', event: 'proof_not_saved', code: reason }));
+    return { outcome: reason === 'PGRST205' || reason === '42P01' ? 'unavailable' : 'error' };
+  }
   // One active Telegram channel per account: whatever was saved by hand before is retired.
   await client.from('notification_channels').update({ is_active: false, updated_at: stamp }).eq('user_id', row.user_id).eq('channel_type', 'telegram').neq('destination', chatId);
   const { error } = await client.from('notification_channels').upsert(
@@ -87,36 +98,39 @@ export async function completeTelegramPairing(
   return { outcome: 'paired', userId: row.user_id };
 }
 
-/** The account a chat is connected to, if any (an active Telegram channel row with that chat id). */
+/** The account a chat is connected to, if any: it confirmed the chat and still has it switched on. */
 export async function pairedUserForChat(client: SupabaseLike, chatId: string, onUnreadable?: () => void): Promise<string | null> {
   return (await pairedAccountForChat(client, chatId, onUnreadable))?.userId ?? null;
 }
 
-/** The account a chat speaks for: when two are connected to it, the one connected most recently. */
+/** The account a chat speaks for: the one that confirmed it, while it still has the chat switched on. */
 export async function pairedAccountForChat(client: SupabaseLike, chatId: string, onUnreadable?: () => void): Promise<{ userId: string; note: string | null } | null> {
+  const { userId, unreadable } = await proofOwner(client, chatId);
+  // "Could not read" and "not connected" are both null; a caller that must not confuse them asks to be told.
+  if (unreadable) onUnreadable?.();
+  if (!userId) return null;
   const { data, error } = await client
     .from('notification_channels')
-    .select('user_id, updated_at')
+    .select('user_id')
+    .eq('user_id', userId)
     .eq('channel_type', 'telegram')
     .eq('destination', chatId)
     .eq('is_active', true)
-    .order('updated_at', { ascending: false })
-    .limit(2);
-  // "Could not read" and "not connected" are both null; a caller that must not confuse them asks to be told.
+    .limit(1);
   if (error) onUnreadable?.();
-  const rows = (Array.isArray(data) ? data : data ? [data] : []) as { user_id?: string; updated_at?: string }[];
-  const userId = rows[0]?.user_id;
-  if (!userId) return null;
-  const shared = rows.some((row) => row.user_id && row.user_id !== userId);
-  const since = rows[0]?.updated_at?.slice(0, 10);
-  return { userId, note: shared ? `This chat is connected to more than one Lyra account. This is the one connected most recently${since ? `, on ${since}` : ''}.` : null };
+  const active = Array.isArray(data) ? data.length > 0 : Boolean(data);
+  return active ? { userId, note: null } : null;
 }
 
-/** STOP from a paired chat: retire the channel and switch the preference off, so nothing else is sent there. */
+/** STOP from a chat: retire its channels, withdraw its proof and switch the preference off. */
 export async function disconnectChat(client: SupabaseLike, chatId: string, now: Date = new Date(), onFailed?: () => void): Promise<string | null> {
   const userId = await pairedUserForChat(client, chatId, onFailed);
-  if (!userId) return null;
   const stamp = now.toISOString();
+  // Whether or not an account is connected, the chat's own STOP withdraws what was recorded for it.
+  const { error: kept } = await client.from('telegram_chat_proofs').delete().eq('chat_id', chatId);
+  // A table not yet applied holds nothing to withdraw.
+  if (kept && !['PGRST205', '42P01'].includes((kept as { code?: string }).code ?? '')) onFailed?.();
+  if (!userId) return null;
   const { error } = await client.from('notification_channels').update({ is_active: false, updated_at: stamp }).eq('channel_type', 'telegram').eq('destination', chatId);
   // Still connected: the caller must not say otherwise.
   if (error) {

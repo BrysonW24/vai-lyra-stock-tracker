@@ -1,7 +1,7 @@
 # Lyra Design Tokens
 
 ```
-version: 1.1.2
+version: 1.1.3
 date: 2026-08-05
 mirrors: src/styles/lyra-tokens.css · tailwind.config.ts (both carry this version)
 check:   node lyra-ux/check-tokens.mjs
@@ -48,8 +48,8 @@ translucent gradients in `globals.css`) carry their own light overrides there.
 | `--lyra-positive` | `positive` | `#43d18b` | `#047857` | Green: gain, available, verified |
 | `--lyra-positive-tint` | `positive-tint` | `#0d251b` | `#d1fae5` | Green tint fill |
 | `--lyra-negative` | `negative` | `#ff6b6b` | `#dc2626` | Red: loss, blocked, danger |
-| `--lyra-negative-soft` | `negative-soft` | `#f0758a` | `#e11d48` | Softer red |
-| `--lyra-pending` | `pending` | `#8aa2ff` | `#4f46e5` | Violet: queued, pending, in-flight |
+| `--lyra-negative-soft` | `negative-soft` | `#f0758a` | `#be123c` | Softer red |
+| `--lyra-pending` | `pending` | `#8aa2ff` | `#4a41dd` | Violet: queued, pending, in-flight |
 | `--lyra-blue` | `blue` | `#1e63ff` | `#2563eb` | Primary blue |
 | `--lyra-blue-deep` | `blue-deep` | `#3b5bdb` | `#1d4ed8` | Deep blue |
 | `--lyra-blue-info` | `blue-info` | `#7fb0ff` | `#1d4ed8` | Info text blue |
@@ -88,6 +88,8 @@ chip vocabulary, ONE gradient CTA - expressed through THESE tokens.
 
 ## Changelog
 
+- **1.1.3 (2026-12-07)** - light contrast. `negative-soft` #e11d48 -> #be123c and `pending`
+  #4f46e5 -> #4a41dd: both fell under 4.5:1 on their own tints. Dark values unchanged.
 - **1.1.1 (2026-12-07)** - contrast. `ink-dim` measured 2.7-3.7:1 on dark surfaces and `ink-3` sat
   close behind it. Both lifted so dim text reads at 4.5:1 or better in either theme.
 - **1.1.0 (2026-08-05)** - app-wide theming. Every palette token gains a `--lyra-x-rgb` channel

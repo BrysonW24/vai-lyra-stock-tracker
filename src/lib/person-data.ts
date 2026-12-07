@@ -34,7 +34,7 @@ export const PERSON_TABLES: readonly PersonTable[] = [
     'operator_profiles', 'order_approvals', 'order_intents', 'outbound_messages', 'paper_accounts',
     'paper_bot_research_candidates', 'paper_equity_snapshots', 'paper_orders', 'paper_positions',
     'paper_trade_journal', 'paper_trades', 'portfolio_positions', 'portfolio_signal_overlay', 'preference_profiles',
-    'push_subscriptions', 'research_tasks', 'simulation_runs', 'stock_alerts', 'ticker_alert_preferences',
+    'push_subscriptions', 'research_tasks', 'simulation_runs', 'stock_alerts', 'telegram_chat_proofs', 'ticker_alert_preferences',
     'trade_day_snapshots', 'trade_journal_entries', 'trading_settings', 'user_alert_preferences',
     'user_education_progress', 'user_research_notes', 'user_settings', 'user_strategies', 'user_trade_logs',
     'watchlist_items', 'watchlist_signal_overlay',
@@ -46,13 +46,22 @@ export const PERSON_TABLES: readonly PersonTable[] = [
   ...explicit('api_usage_logs', 'briefing_subscribers', 'community_ideas', 'notification_engagements'),
 ];
 
+/**
+ * Tables that hang off the person record, not the account id (069, 070). The database removes their
+ * rows with the person.
+ */
+export const LINKED_TABLES: ReadonlyArray<{ table: string; order: string }> = [
+  { table: 'identities', order: 'id' },
+  { table: 'circle_members', order: 'chat_id' },
+];
+
 /** What only the reader can clear, said plainly in the export and by the delete. */
 export const ON_YOUR_DEVICE =
   `This browser keeps its own copy of some things (holdings, watchlist, notes, settings and any AI key you entered) under names starting with 'lyra'. Lyra's server cannot reach them: use \"${CLEAR_LOCAL_LABEL}\" in Account on each device you used.`;
 
 /** What the download and the deletion do not reach, said in the download itself. */
 export const HELD_BY_CHAT =
-  'Not included: what Lyra holds under a Telegram chat rather than under your account (the invite-only circle, and briefings you signed up for on Telegram without signing in). In that chat, /leave deletes your circle record and STOP ends the briefings.';
+  'What Lyra holds under a Telegram chat (the invite-only circle, and briefings you signed up for on Telegram without signing in) is included only for a chat connected with the Connect Telegram button in the app. For any other chat, /leave there deletes your circle record and STOP ends the briefings.';
 
 export interface Person {
   userId: string;
@@ -69,6 +78,7 @@ const ORDER_COLUMNS: Record<string, string[]> = {
   holding_plans: ['symbol'],
   trade_reasons: ['trade_log_id'],
   send_queue: ['kind', 'slot', 'slot_date'],
+  telegram_chat_proofs: ['chat_id'],
 };
 const SECRET_COLUMNS = new Set(['verification_code', 'code_hash', 'token', 'p256dh', 'auth', 'endpoint_secret']);
 
@@ -87,15 +97,17 @@ function redact(table: string, row: Row): Row {
 }
 
 /**
- * Records kept under a Telegram chat are included only for a chat confirmed as this person's, and
- * nothing the server holds confirms one yet. Records with no account are matched by confirmed email.
+ * The chats this account confirmed, from the server's own record (migration 071). No table, or no
+ * right to read it, means no chats.
  */
-async function provenChats(): Promise<string[]> {
-  return [];
+export async function pairedChats(admin: SupabaseClient, userId: string): Promise<string[]> {
+  const { data, error } = await admin.from('telegram_chat_proofs').select('chat_id').eq('user_id', userId);
+  if (error && !NO_TABLE.has(error.code) && error.code !== '42501') throw new Error(`telegram_chat_proofs: ${error.message}`);
+  return [...new Set((data ?? []).map((row) => String(row.chat_id ?? '')).filter(Boolean))];
 }
 
 /** Subscriptions made without signing in, matched by confirmed details. */
-async function otherSubscriberIds(admin: SupabaseClient, person: Person, chats: string[]): Promise<string[]> {
+export async function otherSubscriberIds(admin: SupabaseClient, person: Person, chats: string[]): Promise<string[]> {
   const matches: Array<[string, string[]]> = [
     ['user_id', [person.userId]],
     ['telegram_chat_id', chats],
@@ -111,6 +123,26 @@ async function otherSubscriberIds(admin: SupabaseClient, person: Person, chats: 
   return [...ids];
 }
 
+/**
+ * The reader's person records: the account's own, and any joined to no account that holds their
+ * confirmed sign-in address. Another account's record is never taken, whatever it holds.
+ */
+async function personRecords(admin: SupabaseClient, person: Person): Promise<{ own: string[]; unjoined: string[] }> {
+  const rows = async (query: PromiseLike<{ data: unknown; error: { code: string; message: string } | null }>) => {
+    const { data, error } = await query;
+    if (error && !NO_TABLE.has(error.code)) throw new Error(`person record: ${error.message}`);
+    return (data ?? []) as Row[];
+  };
+  const own = (await rows(admin.from('people').select('id').eq('auth_user_id', person.userId))).map((row) => String(row.id));
+  const email = person.email?.toLowerCase();
+  const held = email ? await rows(admin.from('identities').select('person_id').eq('kind', 'email').eq('value', email)) : [];
+  const found = new Set(held.map((row) => String(row.person_id)));
+  const others = [...found].filter((id) => !own.includes(id));
+  if (others.length === 0) return { own, unjoined: [] };
+  const loose = await rows(admin.from('people').select('id, auth_user_id').in('id', others));
+  return { own, unjoined: loose.filter((row) => !row.auth_user_id).map((row) => String(row.id)) };
+}
+
 async function circleNotes(redis: RedisCommand, chatId: string): Promise<string[]> {
   const raw = await redis(['LRANGE', 'lyra:circle:feedback', 0, -1]);
   return (Array.isArray(raw) ? raw : []).filter((entry): entry is string => {
@@ -121,6 +153,21 @@ async function circleNotes(redis: RedisCommand, chatId: string): Promise<string[
       return false;
     }
   });
+}
+
+/** What the Telegram circle holds for these chats. The download and the "what Lyra knows" page both read it here. */
+export async function circleRecords(redis: RedisCommand, chats: string[]) {
+  const store = new CircleStore(redis);
+  const records = [];
+  for (const chatId of chats) {
+    const member = await store.getMember(chatId);
+    const turns = await store.turns(chatId);
+    const requests = await store.requestsFrom(chatId);
+    const feedback = (await circleNotes(redis, chatId)).map((note) => JSON.parse(note) as Row);
+    const ratings = await store.ratingsBy(chatId);
+    if (member || turns.length || requests.length || feedback.length || ratings.length) records.push({ chatId, member, turns, requests, feedback, ratings });
+  }
+  return records;
 }
 
 export interface PersonDeps {
@@ -146,24 +193,30 @@ export async function exportPerson(admin: SupabaseClient, person: Person, deps: 
     if (rows.length > 0) tables[table] = rows.map((row) => redact(table, row));
   }
 
-  const chats = await provenChats();
+  const chats = await pairedChats(admin, person.userId);
   const subscribers = await otherSubscriberIds(admin, person, chats);
   if (subscribers.length > 0) {
     const { data } = await admin.from('briefing_subscribers').select('*').in('id', subscribers);
     tables.briefing_subscribers = (data ?? []).map((row) => redact('briefing_subscribers', row));
   }
 
-  const circle: Row[] = [];
-  if (deps.sharedStore ?? circleStoreConfigured()) {
-    const store = new CircleStore(redis);
-    for (const chatId of chats) {
-      const member = await store.getMember(chatId);
-      const turns = await store.turns(chatId);
-      const requests = await store.requestsFrom(chatId);
-      const feedback = (await circleNotes(redis, chatId)).map((note) => JSON.parse(note) as Row);
-      if (member || turns.length || requests.length || feedback.length) circle.push({ chatId, member, turns, requests, feedback });
+  try {
+    const { own, unjoined } = await personRecords(admin, person);
+    if (unjoined.length > 0) {
+      const { data } = await admin.from('people').select('*').in('id', unjoined);
+      tables.people = [...(tables.people ?? []), ...((data ?? []) as Row[])];
     }
+    const ids = [...own, ...unjoined];
+    for (const { table, order } of ids.length ? LINKED_TABLES : []) {
+      const { rows, complete } = await fetchAllRows<Row>((from, to) => admin.from(table).select('*').in('person_id', ids).order(order, { ascending: true }).range(from, to));
+      if (!complete) incomplete.push(table);
+      if (rows.length > 0) tables[table] = rows;
+    }
+  } catch {
+    incomplete.push(...LINKED_TABLES.map((entry) => entry.table));
   }
+
+  const circle = (deps.sharedStore ?? circleStoreConfigured()) ? await circleRecords(redis, chats) : [];
   return { tables, circle, incomplete, notIncluded: HELD_BY_CHAT, onYourDevice: ON_YOUR_DEVICE };
 }
 
@@ -178,8 +231,10 @@ export async function erasePerson(admin: SupabaseClient, person: Person, deps: P
     if (error && !NO_TABLE.has(error.code)) throw new Error(`${what}: ${error.message}`);
   };
 
-  const chats = await provenChats();
+  const chats = await pairedChats(admin, person.userId);
   const subscribers = await otherSubscriberIds(admin, person, chats);
+  // Looked up before anything goes: the account's own record goes with the account, the others do not.
+  const { unjoined } = await personRecords(admin, person);
 
   // The messaging counter's only per-person keys: a two-day marker named after a delivery.
   const { data: deliveries } = await admin
@@ -208,6 +263,7 @@ export async function erasePerson(admin: SupabaseClient, person: Person, deps: P
     if (erase === 'delete') await gone(table, admin.from(table).delete().eq(column, person.userId));
   }
   if (subscribers.length > 0) await gone('briefing_subscribers', admin.from('briefing_subscribers').delete().in('id', subscribers));
+  if (unjoined.length > 0) await gone('people', admin.from('people').delete().in('id', unjoined));
 
   const { error } = await admin.auth.admin.deleteUser(person.userId);
   if (error) throw new Error(`account: ${error.message}`);

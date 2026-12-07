@@ -6,6 +6,61 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.170.5] - 2026-12-07
+
+Your thumbs on circle reads are in the download.
+
+### Changed
+
+- Your thumbs up or down on Telegram circle reads are now in your account download and listed on what Lyra knows about you.
+
+## [0.170.4] - 2026-12-07
+
+What Lyra knows lists your Telegram circle and signed-out sign-ups.
+
+### Changed
+
+- The page now lists what the Telegram circle holds for you, and briefing sign-ups made while signed out. Both were already in the download.
+- Telegram is listed as a channel only for a chat confirmed with the Connect Telegram button. Where that cannot be checked, the page says so.
+
+## [0.170.3] - 2026-12-07
+
+Red, violet and the sign-in button are easier to read.
+
+### Changed
+
+- In the light theme, red and violet text is a shade deeper, so it reads clearly on tinted cards and badges.
+- The blue end of the sign-in and subscribe button is a shade lighter, so its dark lettering can be read.
+
+## [0.170.2] - 2026-12-07
+
+The linked record can be downloaded, and ends when a subscription does.
+
+### Changed
+
+- The account download now includes the identities on your linked record, once the database change that creates it is applied.
+- Ending a briefing subscription removes a linked record that is not joined to an account, once the database change that comes with it is applied.
+- The privacy page now says which linked records the download holds, and when a record is removed.
+- Replying STOP in a chat now takes that chat off your linked record too.
+
+## [0.170.1] - 2026-12-07
+
+Lyra is in pilot beside every count of names.
+
+### Changed
+
+- The home tiles, the radar table and the setup market step now say Lyra is in pilot beside their counts.
+
+## [0.170.0] - 2026-12-07
+
+Telegram connects with the Connect Telegram button only.
+
+### Changed
+
+- Account messages and chat commands work only for a chat confirmed by that button; typing a chat ID is no longer offered
+- A confirmed chat is part of your download and deletion again, and STOP in the chat takes it out
+- Connecting stays unavailable until the new database change is applied, and the screen says so
+
 ## [0.169.8] - 2026-12-07
 
 Setup sector figures are clearer in the dark theme.
@@ -3529,7 +3584,13 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.8...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.5...HEAD
+[0.170.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.4...v0.170.5
+[0.170.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.3...v0.170.4
+[0.170.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.2...v0.170.3
+[0.170.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.1...v0.170.2
+[0.170.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.0...v0.170.1
+[0.170.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.8...v0.170.0
 [0.169.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.7...v0.169.8
 [0.169.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.6...v0.169.7
 [0.169.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.169.2...v0.169.6
