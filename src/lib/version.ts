@@ -28,7 +28,7 @@ export const RELEASES: Release[] = [
     title: 'Red, violet and the sign-in button are easier to read',
     highlights: [
       'In the light theme, red and violet text is a shade deeper, so it reads clearly on tinted cards and badges.',
-      'The blue end of the sign-in, welcome and subscribe button is a shade lighter, so its dark lettering can be read.',
+      'The blue end of the sign-in and subscribe button is a shade lighter, so its dark lettering can be read.',
     ],
   },
   {
