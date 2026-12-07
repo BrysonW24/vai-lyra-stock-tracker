@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.196.11',
+    date: '2026-12-07',
+    title: 'A trade has to start the sentence',
+    highlights: [
+      'Lyra now offers to log a trade only when your message starts with it, so wording such as perhaps I bought goes to the chat.',
+      'A price written as apiece is treated as a price, not an amount.',
+    ],
+  },
+  {
     version: '0.196.10',
     date: '2026-12-07',
     title: 'A question or a price is no longer logged as a trade',

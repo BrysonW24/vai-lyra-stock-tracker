@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.196.11] - 2026-12-07
+
+A trade has to start the sentence.
+
+### Changed
+
+- Lyra now offers to log a trade only when your message starts with it, so wording such as perhaps I bought goes to the chat.
+- A price written as apiece is treated as a price, not an amount.
+
 ## [0.196.10] - 2026-12-07
 
 A question or a price is no longer logged as a trade.
@@ -3765,7 +3774,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.10...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.11...HEAD
+[0.196.11]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.10...v0.196.11
 [0.196.10]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.9...v0.196.10
 [0.196.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.9...v0.196.9
 [0.172.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.172.8...v0.172.9

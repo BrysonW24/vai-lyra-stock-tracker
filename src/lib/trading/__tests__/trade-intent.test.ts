@@ -168,6 +168,37 @@ describe('trade intent parser', () => {
     }
   });
 
+  it.each([
+    'Are we sure I bought $500 of NVDA',
+    "Let's say I bought $500 of NVDA",
+    'Pretend I bought $500 of NVDA',
+    'Perhaps I bought $500 of NVDA',
+    'I hope I bought $500 of NVDA',
+    'Please confirm I bought $500 of NVDA',
+    'Perhaps I sold $500 of NVDA',
+    'I added a note: no need to record a buy of $500 in NVDA',
+    'Today I bought $500 of NVDA',
+  ])('takes no trade from "%s", which does not start with one', (text) => {
+    expect(parseTradeLogIntent(text)).toBeNull();
+    expect(detectSellLogIntent(text)).toBe(false);
+    expect(detectPriceWithoutAmount(text)).toBeNull();
+  });
+
+  it.each([
+    'ok, I bought $500 of NVDA',
+    'Hey Lyra, bought $500 of NVDA',
+    'so I just bought $500 of NVDA',
+    "and I've bought $500 of NVDA",
+    'ok log a $500 buy of NVDA',
+  ])('still reads "%s" after a short filler', (text) => {
+    expect(parseTradeLogIntent(text)).toMatchObject({ symbol: 'NVDA', notional: 500 });
+  });
+
+  it.each(['I bought NVDA $180 apiece', 'I bought NVDA for $180 a piece'])('takes the figure in "%s" as a price', (text) => {
+    expect(parseTradeLogIntent(text)).toBeNull();
+    expect(detectPriceWithoutAmount(text)).toBe('NVDA');
+  });
+
   it('matches the log-a-sale form only as a whole sentence', () => {
     expect(detectSellLogIntent('log a $500 sale of NVDA')).toBe(true);
     expect(detectSellLogIntent('tell me how to log a $500 sale of NVDA')).toBe(false);
