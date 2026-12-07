@@ -127,7 +127,9 @@ export function LiveWire({
           ? intelligenceIsSample
             ? 'Signal changes are live from the engine. The news + macro/policy wire is an illustrative sample until live newsflow (Finnhub + AI) lands - sample items are tagged "· sample".'
             : 'Signal changes and ticker news are live; the macro/policy wire is a sample until it wires in - sample items are tagged "· sample".'
-          : 'No live signal changes recorded yet. Everything tagged "· sample" is illustrative - nothing untagged is invented.'}
+          : shown.some((item) => item.sample)
+            ? 'No live signal changes recorded yet. Everything tagged "· sample" is illustrative - nothing untagged is invented.'
+            : 'No live signal changes recorded yet.'}
       </p>
     </section>
   );
