@@ -17,7 +17,7 @@
  */
 import { completeFromPool, freePoolAvailable } from '@/lib/ai/free-pool';
 import { isolateExternalContent } from '@/lib/ai/guardrails/injection';
-import { guardProse, splitSentences, stripFabricatedSentences } from '@/lib/ai/guardrails/prose';
+import { guardProse, stripFabricatedSentences } from '@/lib/ai/guardrails/prose';
 import { composeSystem, LYRA_GUARDRAILS, LYRA_IDENTITY } from '@/lib/ai/system-prompt';
 import { escapeHtml } from '@/lib/notifications/telegram-templates';
 import type { InstrumentMove, WorldSnapshot } from '@/lib/world/compute';
@@ -99,6 +99,53 @@ function withoutNames(sentence: string, labelsLongestFirst: readonly string[]): 
   return out;
 }
 
+/** A figure written in words, or the unit a figure comes with: in a note that carries no figures, either drops the sentence. */
+const FIGURE_WORDS_RE =
+  /\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|trillion|half|quarter|dozen)\b|\bper\s?cent\b|\bpercent(?:age)?\b|\bpoints?\b|\bbps\b|\bbasis\s+points?\b/i;
+const UP_RE = /\b(?:rose|rise|rises|rising|rallied|rally|rallies|gained|gain|gains|climbed|climbs|jumped|jumps|surged|surges|advanced|advances|higher|rebounded|rebounds|recovered|firmer)\b/i;
+const DOWN_RE = /\b(?:fell|fall|falls|falling|slid|slide|slides|dropped|drops|lost|loses|declined|declines|tumbled|tumbles|sank|sinks|slumped|slumps|lower|weaker|retreated|retreats|sold off|sell-?off)\b/i;
+/** Where a sentence turns from one market to the next. */
+const CLAUSE_BREAK_RE = /,|;|\bwhile\b|\bwhereas\b|\bbut\b|\band\b/i;
+
+export interface NoteInstrument {
+  label: string;
+  change1d: number | null;
+  change5d: number | null;
+}
+
+/**
+ * Whether a sentence says a market went the other way from both of its own figures: a clause naming
+ * exactly one instrument and only rising (or only falling) words, when that instrument fell (rose)
+ * on the day AND over five sessions. One period up and one down is left alone - the sentence may
+ * mean either.
+ */
+function contradictsTheBoard(sentence: string, instruments: readonly NoteInstrument[]): boolean {
+  for (const clause of sentence.split(CLAUSE_BREAK_RE)) {
+    const named = instruments.filter((instrument) => instrument.label && clause.includes(instrument.label));
+    if (named.length !== 1) continue;
+    const up = UP_RE.test(clause);
+    const down = DOWN_RE.test(clause);
+    if (up === down) continue;
+    const { change1d, change5d } = named[0]!;
+    if (change1d === null || change5d === null) continue;
+    if (up && change1d < 0 && change5d < 0) return true;
+    if (down && change1d > 0 && change5d > 0) return true;
+  }
+  return false;
+}
+
+/**
+ * The note's sentences, split where a sentence really ends - after . ! or ? and before a capital -
+ * so "U.S. futures" stays one sentence. A last fragment with no full stop (a reply cut off by its
+ * token limit) is dropped, never shown half-finished.
+ */
+function noteSentences(text: string): string[] {
+  return text
+    .split(/(?<=[.!?]["')\]]?)\s+(?=["'(\[]?[A-Z])/)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => /[.!?]["')\]]?$/.test(sentence));
+}
+
 export interface NoteWriter {
   ready: () => boolean;
   write: (system: string, prompt: string) => Promise<{ text: string; model: string } | null>;
@@ -114,10 +161,18 @@ export const poolNoteWriter: NoteWriter = {
 
 /**
  * The shared note, guarded and figure-free. Null when there is no pool, no answer, advice anywhere in
- * it, or nothing left once every sentence with a number in it is gone. `labels` are the instruments'
- * names, so the digits inside a name do not count as a figure.
+ * it, or nothing left once every sentence with a figure in it (in digits or in words) - or a market
+ * said to move against both of its own figures - is gone. `labels` are the instruments' names, so the
+ * digits inside a name do not count as a figure; `instruments` carry each one's own moves.
  */
-export async function writeNote(kind: ReadKind, facts: string, writer: NoteWriter, labels: readonly string[] = [], reported = ''): Promise<{ text: string; model: string } | null> {
+export async function writeNote(
+  kind: ReadKind,
+  facts: string,
+  writer: NoteWriter,
+  labels: readonly string[] = [],
+  reported = '',
+  instruments: readonly NoteInstrument[] = [],
+): Promise<{ text: string; model: string } | null> {
   if (!writer.ready()) return null;
   const system = composeSystem([
     LYRA_IDENTITY,
@@ -135,12 +190,13 @@ export async function writeNote(kind: ReadKind, facts: string, writer: NoteWrite
   const longestFirst = [...labels].sort((a, b) => b.length - a.length);
   const kept: string[] = [];
   let length = 0;
-  for (const sentence of splitSentences(guarded.text)) {
-    if (stripFabricatedSentences(withoutNames(sentence, longestFirst), []).fabricated.length > 0) continue;
-    const trimmed = sentence.trim();
-    if (length + trimmed.length + (kept.length ? 1 : 0) > NOTE_CHARS) break;
-    kept.push(trimmed);
-    length += trimmed.length + (kept.length > 1 ? 1 : 0);
+  for (const sentence of noteSentences(guarded.text)) {
+    const masked = withoutNames(sentence, longestFirst);
+    if (stripFabricatedSentences(masked, []).fabricated.length > 0 || FIGURE_WORDS_RE.test(masked)) continue;
+    if (contradictsTheBoard(sentence, instruments)) continue;
+    if (length + sentence.length + (kept.length ? 1 : 0) > NOTE_CHARS) break;
+    kept.push(sentence);
+    length += sentence.length + (kept.length > 1 ? 1 : 0);
   }
   const text = kept.join(' ');
   return text ? { text, model: written.model } : null;
@@ -165,6 +221,7 @@ export async function composeRead(inputs: ComposeInputs, writer: NoteWriter = po
     writer,
     snapshot.moves.map((move) => move.label),
     newsFactsText(inputs.headlines, inputs.ipos),
+    snapshot.moves,
   );
   const title = kind === 'morning' ? '☀️ <b>Lyra morning read</b>' : '🌆 <b>Lyra evening read</b>';
   return {

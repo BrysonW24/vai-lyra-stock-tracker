@@ -40,8 +40,8 @@ export type CircleCommand =
   | { kind: 'feedbacks' }
   | { kind: 'invite' }
   | { kind: 'announce'; text: string }
-  | { kind: 'kick'; index: number | null }
-  | { kind: 'demote'; index: number | null }
+  | { kind: 'kick'; index: number | null; name: string | null }
+  | { kind: 'demote'; index: number | null; name: string | null }
   | { kind: 'ask'; text: string }
   | { kind: 'unknown'; name: string };
 
@@ -104,9 +104,10 @@ export function parseCircleMessage(text: string): CircleCommand {
   if (name === 'feedback' || name === 'idea' || name === 'bug') return { kind: 'feedback', text: args };
   if (name === 'announce') return { kind: 'announce', text: args };
   if (name === 'kick' || name === 'demote') {
-    // The number from /members; anything else is no number, and the command says how to use it.
+    // The number from /members, or a first name (matched in full, ignoring case).
     const index = /^\d{1,3}$/.test(args) ? Number(args) : null;
-    return { kind: name, index };
+    const who = index === null && args ? args.slice(0, 64) : null;
+    return { kind: name, index, name: who };
   }
   if (name === 'ask') return args ? { kind: 'ask', text: args } : { kind: 'help' };
   const simple = SIMPLE[name];

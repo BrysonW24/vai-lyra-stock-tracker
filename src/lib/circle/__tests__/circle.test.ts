@@ -102,10 +102,11 @@ describe('circle commands', () => {
     expect(parseCircleMessage('/sell NVDA')).toEqual({ kind: 'unknown', name: 'sell' });
   });
 
-  it('reads the member number for /kick and /demote, and nothing else', () => {
-    expect(parseCircleMessage('/kick 3')).toEqual({ kind: 'kick', index: 3 });
-    expect(parseCircleMessage('/demote 2')).toEqual({ kind: 'demote', index: 2 });
-    expect(parseCircleMessage('/kick Sam')).toEqual({ kind: 'kick', index: null });
+  it('reads the member number or a name for /kick and /demote', () => {
+    expect(parseCircleMessage('/kick 3')).toEqual({ kind: 'kick', index: 3, name: null });
+    expect(parseCircleMessage('/demote 2')).toEqual({ kind: 'demote', index: 2, name: null });
+    expect(parseCircleMessage('/kick Sam')).toEqual({ kind: 'kick', index: null, name: 'Sam' });
+    expect(parseCircleMessage('/kick')).toEqual({ kind: 'kick', index: null, name: null });
   });
 
   it('knows the circle start links and nothing else', () => {
@@ -324,27 +325,43 @@ describe('circle on the webhook', () => {
     expect(h.sent).toHaveLength(1);
   });
 
-  it("files a reply to a read the member rated as their own note - never a model's words, never a question", async () => {
-    let asked = false;
-    const h = harness({ converseDeps: fakeDeps({ complete: async () => ((asked = true), { ok: true, text: 'x', model: 'm' }) }) });
-    await h.store.saveMember(owner());
-    await h.store.saveMember(member());
-    await handleCircleMessage(message('the Asia part was a day late', '1001', 'Sam', 'private', { kind: 'read', readId: 'm20261118', rated: true }), h.io);
-    await h.flush();
-    expect(asked).toBe(false);
-    expect((await h.store.recentFeedback())[0]).toMatchObject({ via: 'reply', readId: 'm20261118', text: 'the Asia part was a day late', name: 'Sam' });
-    expect(h.sent.find((entry) => entry.chatId === '9000')!.text).toContain('replied to a read');
-    expect(h.sent.find((entry) => entry.chatId === '1001')!.text).toContain('as a note on that read');
-  });
-
-  it('answers a reply to a read nobody has rated as a question about that read', async () => {
+  it('answers a reply to a read as a question about it, even after rating it - nothing reaches the owners', async () => {
     let prompt = '';
     const h = harness({ converseDeps: fakeDeps({ complete: async (request) => ((prompt = request.prompt), { ok: true, text: 'Tech fell across Asia.', model: 'm' }) }) });
+    await h.store.saveMember(owner());
     await h.store.saveMember(member());
-    await handleCircleMessage(message('why?', '1001', 'Sam', 'private', { kind: 'read', readId: 'm20261118', rated: false }), h.io);
+    await handleCircleMessage(message('why is korea down so much this week?', '1001', 'Sam', 'private', { kind: 'read', readId: 'm20261118' }), h.io);
     await h.flush();
-    expect(prompt).toContain('(Replying to the read m20261118) why?');
+    expect(prompt).toContain('(Replying to the read m20261118) why is korea down so much this week?');
     expect(await h.store.recentFeedback()).toEqual([]);
+    expect(h.sent.some((entry) => entry.chatId === '9000')).toBe(false);
+  });
+
+  it('pauses the circle reads when STOP is sent as a reply to a briefing, and lets the route end the briefing too', async () => {
+    const h = harness();
+    await h.store.saveMember(member());
+    const outcome = await handleCircleMessage(message('STOP', '1001', 'Sam', 'private', { kind: 'feedback' }), h.io);
+    expect(outcome.handled).toBe(false);
+    expect(outcome.stop?.note).toBeTruthy();
+    expect((await h.store.getMember('1001'))!.paused).toBe(true);
+  });
+
+  it('still hands free text sent as a reply to a briefing to the route as that flow\'s note', async () => {
+    const h = harness();
+    await h.store.saveMember(member());
+    expect(await handleCircleMessage(message('too long today', '1001', 'Sam', 'private', { kind: 'feedback' }), h.io)).toEqual({ handled: false });
+  });
+
+  it('tells a member once why their reads stopped when they come back after blocking the bot', async () => {
+    const h = harness();
+    await h.store.saveMember({ ...member(), paused: true, pausedBy: 'blocked' });
+    await handleCircleMessage(message('/me'), h.io);
+    await handleCircleMessage(message('/me'), h.io);
+    const notes = h.sent.filter((entry) => entry.text.includes('had blocked me'));
+    expect(notes).toHaveLength(1);
+    const saved = (await h.store.getMember('1001'))!;
+    expect(saved.paused).toBe(true);
+    expect(saved.pausedBy).toBeNull();
   });
 
   it("never relays a model's FEEDBACK line, and cuts it from the answer", async () => {
@@ -709,6 +726,7 @@ describe('circle broadcast', () => {
     const send: BroadcastIo['send'] = async () => ({ status: 'failed', errorMessage: 'telegram sendMessage 403: Forbidden: bot was blocked by the user' }) as DeliveryRecord;
     expect(await sendCircleRead('morning', NOW_MS, broadcastIo(h, { send }))).toMatchObject({ delivered: 0, failed: 0, blocked: 1 });
     expect((await h.store.getMember('1001'))!.paused).toBe(true);
+    expect((await h.store.getMember('1001'))!.pausedBy).toBe('blocked');
   });
 
   it('re-sends on purpose with force, past the sender\'s own record of the first copy', async () => {
@@ -730,6 +748,15 @@ describe('circle broadcast', () => {
     expect(h.sent.map((entry) => entry.chatId)).toEqual(['9000']);
     expect(h.sent[0]!.text).toContain('Rehearsal');
     expect((await sendCircleRead('evening', EVENING_MS, broadcastIo(h))).recipients).toBe(2);
+  });
+
+  it('a rehearsal with force ticked still leaves the owners their real copy of the read', async () => {
+    const h = harness();
+    await h.store.saveMember(member());
+    await h.store.saveMember(owner());
+    await sendCircleRead('evening', EVENING_MS, broadcastIo(h), { rehearsal: true, force: true });
+    const real = await sendCircleRead('evening', EVENING_MS, broadcastIo(h));
+    expect(real).toMatchObject({ status: 'sent', delivered: 2, skipped: 0 });
   });
 
   it("sends the group a copy with nobody's names and no buttons", async () => {

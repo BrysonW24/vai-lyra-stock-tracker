@@ -126,8 +126,9 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
       skipped += 1;
       return null;
     }
-    // A forced re-send still marks the copy as delivered for the firings after it.
-    if (force) await io.store.claimOnce(claim, ONCE_TTL);
+    // A forced re-send still marks the copy as delivered for the firings after it. A rehearsal never
+    // touches the real claims, so a rehearsal with force ticked cannot make the owners miss the read.
+    if (force && !rehearsal) await io.store.holdOnce(claim, ONCE_TTL);
     const result = await send();
     if (delivered(result)) sent += 1;
     else if (refused(result)) blocked += 1;
@@ -148,7 +149,7 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
     const result = await sendOnce(`read:${readId}:${member.chatId}`, () =>
       io.send(member.chatId, html, `circle:${rehearsal ? 'rehearsal' : 'read'}:${readId}:${member.chatId}${keySuffix}`, { parseMode: 'HTML', replyMarkup: rateKeyboard(readId) }),
     );
-    if (result && refused(result) && !rehearsal) await io.store.saveMember({ ...member, paused: true });
+    if (result && refused(result) && !rehearsal) await io.store.saveMember({ ...member, paused: true, pausedBy: 'blocked' });
   }
   if (toGroup && io.groupChatId) {
     const group = io.groupChatId;

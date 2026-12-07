@@ -41,6 +41,16 @@ const COMPLETE_SHARE = 0.75;
 /** A ticker as people type it, including Yahoo's exchange suffixes: NVDA, CBA.AX, 005930.KS, ES=F, ^N225. */
 export const QUOTE_SYMBOL_RE = /^\^?[A-Z0-9][A-Z0-9.=-]{0,14}$/;
 
+/**
+ * Exchange suffixes Yahoo really uses (CBA.AX, 7203.T, BP.L, RY.TO ...). A word with a dot in it is
+ * read as a ticker only when its suffix is one of these - "afr.com" and "fell.Why" are not tickers.
+ */
+export const YAHOO_SUFFIXES: ReadonlySet<string> = new Set([
+  'AX', 'NZ', 'T', 'KS', 'KQ', 'HK', 'SS', 'SZ', 'TW', 'TWO', 'SI', 'JK', 'BK', 'KL', 'NS', 'BO',
+  'L', 'IR', 'DE', 'F', 'PA', 'AS', 'BR', 'SW', 'MI', 'MC', 'LS', 'VI', 'ST', 'CO', 'OL', 'HE',
+  'TO', 'V', 'NE', 'SA', 'MX', 'TA', 'JO', 'SR',
+]);
+
 interface ChartResponse {
   chart?: {
     result?: Array<{

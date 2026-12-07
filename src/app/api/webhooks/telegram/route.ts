@@ -423,15 +423,15 @@ function circleIo(): CircleIo {
 }
 
 /**
- * What a message replies to, from the replied-to message's buttons: a circle read (`cl:r:` - not yet
- * rated; `cl:y:` or `cl:n:` - rated, so a reply is the reader's note on it), or another Lyra message
- * carrying the feedback flow's buttons, whose reply is that flow's note.
+ * What a message replies to, from the replied-to message's buttons: a circle read (`cl:r:`, `cl:y:` or
+ * `cl:n:` - a reply to it is a question about it, rated or not), or another Lyra message carrying the
+ * feedback flow's buttons, whose reply is that flow's note.
  */
 function replyTargetOf(markup: z.infer<typeof inlineKeyboardSchema>): ReplyTarget {
   for (const row of markup?.inline_keyboard ?? []) {
     for (const button of row) {
       const match = /^cl:([ryn]):([me]\d{8})(?::|$)/.exec(button.callback_data ?? '');
-      if (match) return { kind: 'read', readId: match[2]!, rated: match[1] !== 'r' };
+      if (match) return { kind: 'read', readId: match[2]! };
     }
   }
   return generationFromMarkup(markup) ? { kind: 'feedback' } : null;

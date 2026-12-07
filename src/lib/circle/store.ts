@@ -80,6 +80,8 @@ export interface CircleMember {
   reads: Record<ReadKind, boolean>;
   /** Paused = no scheduled reads; chat still works. */
   paused: boolean;
+  /** Set when the pause was Lyra's, because Telegram said the chat had blocked the bot - so they are told once when they are back. */
+  pausedBy?: 'blocked' | null;
 }
 
 export interface Turn {
@@ -138,7 +140,15 @@ function normaliseMember(raw: CircleMember | null): CircleMember | null {
     holdings: asStrings(raw.holdings).slice(0, MAX_HOLDINGS),
     reads: { morning: raw.reads?.morning !== false, evening: raw.reads?.evening !== false },
     paused: raw.paused === true,
+    pausedBy: raw.pausedBy === 'blocked' ? 'blocked' : null,
   };
+}
+
+/** Epoch seconds a read's ratings expire: 90 days after the read's own Sydney date (m20261118 -> 2027-02-16). */
+function ratingsExpireAt(readId: string, nowMs: number): number {
+  const match = /^[me](\d{4})(\d{2})(\d{2})$/.exec(readId);
+  const readDay = match ? Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : nowMs;
+  return Math.floor(readDay / 1000) + RATING_TTL + 86_400;
 }
 
 export class CircleStore {
@@ -150,11 +160,16 @@ export class CircleStore {
     return normaliseMember(parseJson<CircleMember>(await this.redis(['GET', `${PREFIX}member:${chatId}`])));
   }
 
+  /**
+   * Separate REST calls, so the order is the safety: a right is taken away FIRST and given LAST. A
+   * write cut off part-way then leaves someone with less than they should have, never with an
+   * owner's view they should not (ownerIds also checks each record's own role).
+   */
   async saveMember(member: CircleMember): Promise<void> {
+    if (member.role !== 'owner') await this.redis(['SREM', `${PREFIX}owners`, member.chatId]);
     await this.redis(['SET', `${PREFIX}member:${member.chatId}`, JSON.stringify(normaliseMember(member))]);
     await this.redis(['SADD', `${PREFIX}members`, member.chatId]);
     if (member.role === 'owner') await this.redis(['SADD', `${PREFIX}owners`, member.chatId]);
-    else await this.redis(['SREM', `${PREFIX}owners`, member.chatId]);
   }
 
   async memberCount(): Promise<number> {
@@ -166,8 +181,11 @@ export class CircleStore {
     return asStrings(await this.redis(['SMEMBERS', `${PREFIX}members`])).sort();
   }
 
+  /** The owners: in the owners set AND an owner on their own record - the two are written separately. */
   async ownerIds(): Promise<string[]> {
-    return asStrings(await this.redis(['SMEMBERS', `${PREFIX}owners`])).sort();
+    const ids = asStrings(await this.redis(['SMEMBERS', `${PREFIX}owners`])).sort();
+    const records = await Promise.all(ids.map((id) => this.getMember(id)));
+    return ids.filter((_, index) => records[index]?.role === 'owner');
   }
 
   async members(): Promise<CircleMember[]> {
@@ -181,12 +199,14 @@ export class CircleStore {
    * kept, and the set entries. Feedback notes they sent stay with the owners (the privacy text says so).
    */
   async removeMember(chatId: string): Promise<void> {
+    // Out of the sets first: if a later call fails, they get no read and no note, and their record is
+    // still there for a second /leave to finish the job.
+    await this.redis(['SREM', `${PREFIX}owners`, chatId]);
+    await this.redis(['SREM', `${PREFIX}members`, chatId]);
+    await this.bumpEpoch(chatId);
     const rated = asStrings(await this.redis(['SMEMBERS', `${PREFIX}rated:${chatId}`]));
     for (const readId of rated) await this.redis(['HDEL', `${PREFIX}ratings:${readId}`, chatId]);
     await this.redis(['DEL', `${PREFIX}member:${chatId}`, `${PREFIX}turns:${chatId}`, `${PREFIX}rated:${chatId}`]);
-    await this.redis(['SREM', `${PREFIX}members`, chatId]);
-    await this.redis(['SREM', `${PREFIX}owners`, chatId]);
-    await this.bumpEpoch(chatId);
   }
 
   /** Bumped whenever the conversation is wiped; an answer compares it before saving its turns. */
@@ -241,17 +261,28 @@ export class CircleStore {
     await this.redis(['LTRIM', key, 0, FEEDBACK_KEPT - 1]);
   }
 
+  /** How many notes are kept in all, for "N older notes not shown". */
+  async feedbackCount(): Promise<number> {
+    const count = await this.redis(['LLEN', `${PREFIX}feedback`]);
+    return typeof count === 'number' ? count : Number(count) || 0;
+  }
+
   async recentFeedback(limit = 10): Promise<FeedbackNote[]> {
     const raw = asStrings(await this.redis(['LRANGE', `${PREFIX}feedback`, 0, Math.max(0, limit - 1)]));
     return raw.map((entry) => parseJson<FeedbackNote>(entry)).filter((note): note is FeedbackNote => Boolean(note && typeof note.text === 'string'));
   }
 
-  /** One reader's thumbs on one read - a second tap replaces the first. */
-  async rate(readId: string, chatId: string, rating: 'u' | 'd'): Promise<void> {
+  /**
+   * One reader's thumbs on one read - a second tap replaces the first. The read's ratings expire on a
+   * fixed date (its own date plus 90 days), so a late tap from someone else never keeps one reader's
+   * thumbs past that; their own list of rated reads is refreshed by each tap and so always outlives
+   * the ratings it points at, which is what lets /leave find and delete every one.
+   */
+  async rate(readId: string, chatId: string, rating: 'u' | 'd', nowMs: number = Date.now()): Promise<void> {
     await this.redis(['HSET', `${PREFIX}ratings:${readId}`, chatId, rating]);
-    await this.redis(['EXPIRE', `${PREFIX}ratings:${readId}`, RATING_TTL]);
+    await this.redis(['EXPIREAT', `${PREFIX}ratings:${readId}`, ratingsExpireAt(readId, nowMs)]);
     await this.redis(['SADD', `${PREFIX}rated:${chatId}`, readId]);
-    await this.redis(['EXPIRE', `${PREFIX}rated:${chatId}`, RATING_TTL]);
+    await this.redis(['EXPIRE', `${PREFIX}rated:${chatId}`, RATING_TTL + 2 * 86_400]);
   }
 
   /** How each of these reads was rated, for the owners: counts only, never who. */
@@ -286,6 +317,11 @@ export class CircleStore {
 
   async releaseOnce(key: string): Promise<void> {
     await this.redis(['DEL', `${PREFIX}once:${key}`]);
+  }
+
+  /** Hold `key` for `ttlSeconds` from now, whether or not it was claimed before (a claim made good). */
+  async holdOnce(key: string, ttlSeconds: number): Promise<void> {
+    await this.redis(['SET', `${PREFIX}once:${key}`, '1', 'EX', ttlSeconds]);
   }
 
   /** Whether `key` has been claimed and is still held. */

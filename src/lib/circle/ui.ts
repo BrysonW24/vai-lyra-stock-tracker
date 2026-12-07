@@ -36,7 +36,7 @@ export function welcomeText(member: CircleMember, ownerNames: readonly string[])
     '- Twice a day I send a short read: about 8:45am Sydney (how Wall Street and Europe closed) and about 7:15pm (how Asia closed and Europe opened).',
     '- Ask me anything, any time, in your own words. Only you see this chat.',
     '- Tell me what you hold, like /hold NVDA CBA.AX 005930.KS, and your names come first.',
-    `- Feedback on Lyra: /feedback and your note, or rate a read and reply to it. That goes to ${ownersLabel(ownerNames)}, with your first name. /privacy says exactly what is kept.`,
+    `- Feedback on Lyra: /feedback and your note, or tap a reason under a read. That goes to ${ownersLabel(ownerNames)}, with your first name. /privacy says exactly what is kept.`,
     '',
     'First - what do you follow? Tap any, then Done.',
     '',
@@ -52,7 +52,7 @@ export const HELP_TEXT = [
   '/hold NVDA CBA.AX - add what you hold (/drop to remove)',
   '/topics - choose what you follow',
   '/me - what I know about you',
-  '/feedback your note - straight to the owner (or rate a read, then reply to it)',
+  '/feedback your note - straight to the owners (or tap a reason under a read)',
   '/pause and /resume - the twice-daily reads',
   'STOP - pause the reads and end any other Lyra messages to this chat',
   '/forget - wipe our conversation',
@@ -68,8 +68,8 @@ export function privacyText(ownerNames: readonly string[]): string {
     '',
     '- Your first name, the topics you follow and the tickers you added. Kept until you /leave.',
     '- The last 12 messages of this chat, so I can follow a conversation. Each is used for 7 days at most, and /forget wipes them.',
-    '- Your 👍/👎 on each read, kept 90 days. The owners see only how many of each a read got, never who.',
-    `- Feedback: what you send with /feedback, a reason you tap under a read, and a reply to a read you rated - your own words, with your first name. ${ownersLabel(ownerNames)} sees those, and nothing else you write here.`,
+    "- Your 👍/👎 on each read, kept 90 days. The owners see how many of each a read got, not who gave them - but a reason you tap after a 👎 reaches them with your first name.",
+    `- Feedback: what you send with /feedback and a reason you tap under a read - your own words or the reason's label, with your first name. ${ownersLabel(ownerNames)} ${ownerNames.length > 1 ? 'see' : 'sees'} those, and nothing else you write here. A reply to a read is a question for me, and only you see the answer.`,
     '- Your question, our recent messages and the market figures it needs (including your tickers, never your name) are sent to the free AI service that writes the answer (Groq or Cloudflare, running open-source models). Cloudflare says it does not keep them; Groq keeps logs for up to 30 days and does not train on them.',
     '',
     'Other members never see your chat, your tickers or your feedback. /leave deletes your record, your chat and your 👍/👎; feedback notes you sent stay with the owners.',
@@ -90,9 +90,9 @@ export function topicKeyboard(selected: readonly CircleTopic[]): { inline_keyboa
   return { inline_keyboard: rows };
 }
 
-/** What a read's buttons become once it is rated: the read id stays, so a reply to it is filed as a note on that read. */
+/** What a read's buttons become once it is rated. The read id stays on the button, so a reply to the read still says which read it is about. */
 export function notedKeyboard(readId: string): { inline_keyboard: Array<Array<{ text: string; callback_data: string }>> } {
-  return { inline_keyboard: [[{ text: '✓ Noted - reply to say more', callback_data: `cl:n:${readId}` }]] };
+  return { inline_keyboard: [[{ text: '✓ Noted - thank you', callback_data: `cl:n:${readId}` }]] };
 }
 
 export function rateKeyboard(readId: string): { inline_keyboard: Array<Array<{ text: string; callback_data: string }>> } {
@@ -157,7 +157,11 @@ const LISTED_NOTE_CHARS = 400;
  * The owners' view of feedback: how the recent reads were rated (counts only), then the newest notes
  * that fit - each cut to a few hundred characters, whole notes only, never a cut inside a tag.
  */
-export function feedbacksHtml(notes: ReadonlyArray<{ name: string; text: string; via: string; readId: string | null }>, ratings: ReadonlyArray<{ readId: string; up: number; down: number }>): string {
+export function feedbacksHtml(
+  notes: ReadonlyArray<{ name: string; text: string; via: string; readId: string | null }>,
+  ratings: ReadonlyArray<{ readId: string; up: number; down: number }>,
+  total: number = notes.length,
+): string {
   const parts: string[] = [];
   const rated = ratings.filter((entry) => entry.up + entry.down > 0);
   if (rated.length) parts.push(`<b>Recent reads</b>\n${rated.map((entry) => `${escapeHtml(entry.readId)}: 👍 ${entry.up} · 👎 ${entry.down}`).join('\n')}`);
@@ -172,6 +176,7 @@ export function feedbacksHtml(notes: ReadonlyArray<{ name: string; text: string;
     shown += 1;
   }
   if (!parts.length) return 'No feedback yet.';
-  if (shown < notes.length) parts.push(`<i>${notes.length - shown} older note${notes.length - shown === 1 ? '' : 's'} not shown.</i>`);
+  const hidden = Math.max(total, notes.length) - shown;
+  if (hidden > 0) parts.push(`<i>${hidden} older note${hidden === 1 ? '' : 's'} not shown.</i>`);
   return parts.join('\n\n');
 }

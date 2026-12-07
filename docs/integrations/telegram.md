@@ -296,12 +296,12 @@ tickers and Lyra's engine score, checked by `guardProse`), a morning read at abo
 and an evening read at about 7:15pm, each with 👍/👎, and commands: `/world`, `/read`, `/hold`,
 `/drop`, `/topics`, `/me`, `/feedback`, `/pause`, `/resume`, `/forget`, `/privacy`, `/leave`.
 Every owner also has `/members` (numbered, names only), `/feedbacks` (the latest notes and how the
-recent reads were rated - counts, never who), `/invite`, `/announce`, `/kick <n>` and `/demote <n>`,
+recent reads were rated - counts, never who), `/invite`, `/announce`, `/kick <n or name>` and `/demote <n or name>`,
 and hears every join, every new owner and every feedback note as it happens.
 
-**Feedback is always the member's own words** - `/feedback`, a reason tapped under a read, or a reply
-to a read they have rated (the "Noted - reply to say more" button keeps the read id). No model writes
-or picks out feedback. **STOP is shared with the rest of the bot**: from a member it pauses the circle's
+**Feedback is always the member's own words** - `/feedback`, or a reason tapped under a read. A reply
+to a read is a question for Lyra, rated or not, and only the member sees the answer: it never reaches
+the owners. No model writes or picks out feedback. **STOP is shared with the rest of the bot**: from a member, typed or sent as a reply to a briefing, it pauses the circle's
 reads AND ends any evening-briefing subscription and account pairing for the chat, in one reply;
 `/pause` pauses the circle's reads only. A subscribe or pairing link, a reply to a briefing's or an
 alert's buttons, and any command the circle does not know go to the bot's own flows for members too.

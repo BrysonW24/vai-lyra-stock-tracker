@@ -31,7 +31,7 @@ import type { SendTelegramOptions, TelegramCallResult } from '@/lib/notification
 import { describeHoldings, getWorldSnapshot } from '@/lib/world/fetch';
 import type { WorldSnapshot } from '@/lib/world/compute';
 import { notableHtml, regionHtml, regionsFor, techPulseHtml } from '@/lib/world/text';
-import { circleStartFlow, MAX_TEXT_CHARS, parseCircleMessage, parseCircleTap, readIdFor, type CircleCommand } from './commands';
+import { circleStartFlow, parseCircleMessage, parseCircleTap, readIdFor, type CircleCommand } from './commands';
 import { converse, liveConverseDeps, type ConverseDeps } from './converse';
 import { personalise, sydneyDate, yourNamesHtml, type ComposedRead } from './reads';
 import { CircleStore, CircleStoreUnavailable, isCircleTopic, MAX_HOLDINGS, type CircleMember, type FeedbackNote } from './store';
@@ -105,11 +105,12 @@ export interface CircleIo {
 }
 
 /**
- * What a message replies to, read by the route from the replied-to message's buttons: a circle read
- * (and whether the member had already rated it - the "Noted" button), or another Lyra message that
- * carries the feedback flow's buttons (the briefing, an alert).
+ * What a message replies to, read by the route from the replied-to message's buttons: a circle read,
+ * or another Lyra message that carries the feedback flow's buttons (the briefing, an alert). A reply
+ * to a read is a question about it - the read says "Reply with any question - only you see the
+ * answer", so it is never passed to anyone.
  */
-export type ReplyTarget = { kind: 'read'; readId: string; rated: boolean } | { kind: 'feedback' } | null;
+export type ReplyTarget = { kind: 'read'; readId: string } | { kind: 'feedback' } | null;
 
 export interface InboundMessage {
   updateId: number;
@@ -167,6 +168,14 @@ async function ownerNames(store: CircleStore): Promise<string[]> {
   const records = await Promise.all(owners.map((id) => store.getMember(id)));
   return records.map((record) => record?.name ?? '');
 }
+
+/** "Thanks - passed to ..." for a note just filed, or what happens to it when the circle has no owner. */
+async function passedTo(store: CircleStore): Promise<string> {
+  const names = await ownerNames(store);
+  return names.length ? `passed to ${ownersLabel(names)}, with your first name` : 'kept for the circle\'s owners - there is none right now, and the next one will see it';
+}
+
+const BLOCKED_NOTE = "Welcome back - your reads were paused because Telegram told me this chat had blocked me. Send /resume to start them again.";
 
 async function tellOwners(io: CircleIo, html: string, key: string, exceptChatId: string | null = null): Promise<void> {
   const owners = await io.store.ownerIds();
@@ -265,10 +274,16 @@ async function join(message: InboundMessage, flow: 'invite' | 'owner', code: str
   await reply(welcomeText(member, await ownerNames(store)), { replyMarkup: topicKeyboard(member.topics) });
   if (member.role === 'owner') {
     await io.send(message.chatId, OWNER_TEXT, `circle:owner:${message.updateId}`);
-    // Every owner sees every note and can remove anyone, so the others are told when one is added.
-    await tellOwners(io, `🔑 <b>${plainName(member.name, 'Someone')}</b> is now an owner of the circle.`, `circle:new-owner:${message.chatId}:${message.updateId}`, message.chatId);
+    // Every owner sees every note and can remove anyone, so everyone is told when one is added -
+    // a member's next note goes to this person too.
+    const name = plainName(member.name, 'Someone');
+    await tellOwners(io, `🔑 <b>${name}</b> is now an owner of the circle.`, `circle:new-owner:${message.chatId}:${message.updateId}`, message.chatId);
+    const owners = new Set(await store.ownerIds());
+    const others = (await store.memberIds()).filter((id) => id !== message.chatId && !owners.has(id));
+    await Promise.all(others.map((id) => io.send(id, `🔑 ${name} is now also an owner of the circle - owners see the feedback you send (/privacy).`, `circle:new-owner-note:${message.updateId}:${id}`)));
   } else {
-    await tellOwners(io, `👋 <b>${plainName(member.name, 'Someone')}</b> joined the circle.`, `circle:joined:${message.chatId}`);
+    // Keyed by the update, so a member who was removed and comes back is announced again.
+    await tellOwners(io, `👋 <b>${plainName(member.name, 'Someone')}</b> joined the circle.`, `circle:joined:${message.chatId}:${message.updateId}`);
   }
 }
 
@@ -338,7 +353,7 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
         return;
       }
       await recordFeedback(io, { chatId: member.chatId, name: member.name, text: command.text.trim(), via: 'command', readId: null, at: nowOf(io).toISOString() });
-      await reply(`Thanks - passed to ${ownersLabel(await ownerNames(store))}, with your first name.`);
+      await reply(`Thanks - ${await passedTo(store)}.`);
       return;
     }
     case 'pause':
@@ -349,19 +364,23 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
       await store.saveMember({ ...member, paused: false });
       await reply(`Back on - the next read arrives ${READ_TIMES}.`);
       return;
-    case 'leave':
+    case 'leave': {
+      const lastOwner = owner && (await store.ownerIds()).every((id) => id === member.chatId);
       await store.removeMember(member.chatId);
-      await reply('Done - you have left the circle and Lyra has forgotten you: your name, topics and names, our chat and your 👍/👎. Feedback notes you sent stay with the owners. The invite link brings you back any time.');
+      await reply(
+        `Done - you have left the circle and Lyra has forgotten you: your name, topics and names, our chat and your 👍/👎. Feedback notes you sent stay with the owners. The invite link brings you back any time.${lastOwner ? " You were the circle's only owner: notes members send now wait in /feedbacks until someone opens the owner link." : ''}`,
+      );
       await tellOwners(io, `${plainName(member.name, 'A member')}${owner ? ' (an owner)' : ''} left the circle.`, `circle:left:${member.chatId}:${message.updateId}`, member.chatId);
       return;
+    }
     case 'members':
       if (!owner) break;
       await reply(membersText(await store.members()));
       return;
     case 'feedbacks': {
       if (!owner) break;
-      const [notes, ratings] = await Promise.all([store.recentFeedback(10), store.ratingCounts(recentReadIds(nowOf(io).getTime()))]);
-      await reply(feedbacksHtml(notes, ratings), { parseMode: 'HTML' });
+      const [notes, ratings, total] = await Promise.all([store.recentFeedback(10), store.ratingCounts(recentReadIds(nowOf(io).getTime())), store.feedbackCount()]);
+      await reply(feedbacksHtml(notes, ratings, total), { parseMode: 'HTML' });
       return;
     }
     case 'invite':
@@ -387,14 +406,26 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
     case 'demote': {
       if (!owner) break;
       const verb = command.kind;
-      if (command.index === null) {
-        await reply(`Send the number from /members after the command: /${verb} 3`);
+      if (command.index === null && command.name === null) {
+        await reply(`Send the number from /members, or the name, after the command: /${verb} 3`);
         return;
       }
-      const target = membersInOrder(await store.members())[command.index - 1];
-      if (!target) {
-        await reply(`There is no member number ${command.index} - send /members for the list.`);
-        return;
+      const everyone = membersInOrder(await store.members());
+      let target: CircleMember | undefined;
+      if (command.index !== null) {
+        target = everyone[command.index - 1];
+        if (!target) {
+          await reply(`There is no member number ${command.index} - send /members for the list.`);
+          return;
+        }
+      } else {
+        const wanted = command.name!.toLowerCase();
+        const named = everyone.filter((entry) => entry.name.trim().toLowerCase() === wanted);
+        if (named.length !== 1) {
+          await reply(named.length ? `More than one member is called that - use the number from /members: /${verb} 3` : `No member is called that - send /members for the list.`);
+          return;
+        }
+        target = named[0];
       }
       if (target.chatId === member.chatId) {
         await reply(verb === 'kick' ? "You can't remove yourself - /leave does that." : "You can't demote yourself here - another owner can, or /leave.");
@@ -404,7 +435,7 @@ async function runCommand(command: MemberCommand, member: CircleMember, message:
       if (verb === 'kick') {
         await store.removeMember(target.chatId);
         await io.send(target.chatId, "You've been removed from Lyra's circle by one of its owners, and Lyra has forgotten your record and our chat.", `circle:kicked:${message.updateId}`);
-        await reply(`Removed ${name}.`);
+        await reply(`Removed ${name}. The same invite link would let them back in - change CIRCLE_INVITE_CODE on the app to keep them out (that removes nobody else).`);
         await tellOwners(io, `${name} was removed from the circle by ${plainName(member.name, 'an owner')}.`, `circle:kick:${message.updateId}`, member.chatId);
         return;
       }
@@ -446,18 +477,6 @@ async function answer(member: CircleMember, message: InboundMessage, text: strin
   }
   // Counts, outcome and timing only - never the question or the answer.
   console.info(JSON.stringify({ at: 'circle', event: 'answer', outcome: result.outcome, model: result.model, sent: sent.status, ms: Date.now() - started, saved: keep }));
-}
-
-/** A reply to a read the member rated: their own words, filed as a note on that read - never sent to a model. */
-async function fileReply(member: CircleMember, message: InboundMessage, readId: string, text: string, io: CircleIo): Promise<void> {
-  const note = text.trim().slice(0, MAX_TEXT_CHARS);
-  if (!note || !(await io.store.claimOnce(`update:${message.updateId}`, ONCE_TTL))) return;
-  await recordFeedback(io, { chatId: member.chatId, name: member.name, text: note, via: 'reply', readId, at: nowOf(io).toISOString() });
-  await io.send(
-    message.chatId,
-    `Thanks - passed to ${ownersLabel(await ownerNames(io.store))} as a note on that read, with your first name. To ask me something, send it as a new message.`,
-    `circle:reply-note:${message.updateId}`,
-  );
 }
 
 // --- groups --------------------------------------------------------------------------------------------
@@ -509,24 +528,27 @@ export async function handleCircleMessage(message: InboundMessage, io: CircleIo)
 
     const member = await io.store.getMember(message.chatId);
     if (!member) return NOT_OURS;
-    // A reply to the briefing's or an alert's feedback buttons is that flow's note, not a question.
-    if (message.replyTo?.kind === 'feedback') return NOT_OURS;
 
     const command = parseCircleMessage(text);
+    // STOP first, however it arrives - typed, or sent with Telegram's Reply on a briefing that says
+    // "Reply STOP": the circle's reads pause and the route's stop runs too.
     if (command.kind === 'stop') {
-      await io.store.saveMember({ ...member, paused: true });
+      await io.store.saveMember({ ...member, paused: true, pausedBy: null });
       return { handled: false, stop: { note: CIRCLE_STOPPED } };
     }
     // A command the circle does not know is one of the route's (/status, /mute ...).
     if (command.kind === 'unknown') return NOT_OURS;
+    if (member.pausedBy === 'blocked') {
+      // Back after blocking the bot: say once why the reads stopped. They stay paused until /resume.
+      await io.store.saveMember({ ...member, pausedBy: null });
+      await io.send(message.chatId, BLOCKED_NOTE, `circle:unblocked:${message.updateId}`);
+    }
     if (command.kind !== 'ask') {
       await runCommand(command, member, message, io);
       return HANDLED;
     }
-    if (message.replyTo?.kind === 'read' && message.replyTo.rated) {
-      await fileReply(member, message, message.replyTo.readId, command.text, io);
-      return HANDLED;
-    }
+    // Free text sent with Reply on a briefing's or an alert's feedback buttons is that flow's note.
+    if (message.replyTo?.kind === 'feedback') return NOT_OURS;
     // A question: claimed once (a Telegram redelivery must not be answered twice), then answered
     // after the webhook has returned.
     if (!(await io.store.claimOnce(`update:${message.updateId}`, ONCE_TTL))) return HANDLED;
@@ -548,7 +570,8 @@ export async function handleCircleMessage(message: InboundMessage, io: CircleIo)
     console.warn(JSON.stringify({ at: 'circle', event: 'store_error', error: error instanceof Error ? error.name : 'unknown' }));
     const command = parseCircleMessage(text);
     if (command.kind === 'stop') return { handled: false, stop: { note: "Lyra couldn't pause your circle reads just now - send STOP again in a minute." } };
-    if (command.kind === 'unknown' || message.chatType !== 'private') return NOT_OURS;
+    // The route's own flows stay the route's: its commands, groups, and a note on a briefing or alert.
+    if (command.kind === 'unknown' || message.chatType !== 'private' || message.replyTo?.kind === 'feedback') return NOT_OURS;
     await io.send(message.chatId, STORE_DOWN, `circle:error:${message.updateId}`).catch(() => undefined);
     return HANDLED;
   }
@@ -564,7 +587,7 @@ export async function handleCircleTap(tap: InboundTap, io: CircleIo): Promise<bo
       return true;
     }
     if (!parsed || parsed.kind === 'noted') {
-      await io.answerTap(tap.id, parsed ? 'Reply to the read to say more.' : undefined);
+      await io.answerTap(tap.id, parsed ? 'Thanks - /feedback says more.' : undefined);
       return true;
     }
     // A redelivered tap is acted on once.
@@ -607,12 +630,19 @@ export async function handleCircleTap(tap: InboundTap, io: CircleIo): Promise<bo
       case 'why': {
         // One reason per member per read reaches the owners - a member cannot flood them by tapping.
         if (!(await io.store.claimOnce(`why:${parsed.readId}:${member.chatId}`, ONCE_TTL))) {
-          await io.answerTap(tap.id, 'Already noted - reply to the read to say more.');
+          await io.answerTap(tap.id, 'Already noted - /feedback says more.');
           return true;
         }
         const label = WHY_REASONS.find((reason) => reason.id === parsed.reason)?.label ?? parsed.reason;
-        await recordFeedback(io, { chatId: member.chatId, name: member.name, text: `Not for me: ${label}`, via: 'rating', readId: parsed.readId, at });
-        await io.answerTap(tap.id, 'Noted - reply to the read to say more.');
+        try {
+          await recordFeedback(io, { chatId: member.chatId, name: member.name, text: `Not for me: ${label}`, via: 'rating', readId: parsed.readId, at });
+        } catch (error) {
+          // Not saved: give the claim back, so trying again works instead of answering "already noted".
+          await io.store.releaseOnce(`why:${parsed.readId}:${member.chatId}`).catch(() => undefined);
+          throw error;
+        }
+        const names = await ownerNames(io.store);
+        await io.answerTap(tap.id, names.length ? `Noted - passed to ${ownersLabel(names)}. /feedback says more.` : 'Noted - kept for the owners. /feedback says more.');
         if (ownChat) await io.editMarkup(tap.chatId, tap.messageId!, notedKeyboard(parsed.readId));
         return true;
       }

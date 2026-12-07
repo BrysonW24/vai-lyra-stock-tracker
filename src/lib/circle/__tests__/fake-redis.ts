@@ -87,7 +87,10 @@ export function fakeRedis(): FakeRedis {
         return items.slice(Number(args[1]), Number(args[2]) + 1);
       }
       case 'EXPIRE':
+      case 'EXPIREAT':
         return 1;
+      case 'LLEN':
+        return list(args[0]!).length;
       default:
         throw new Error(`fake redis: ${name} not implemented`);
     }
