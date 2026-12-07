@@ -435,6 +435,16 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.167.10  2026-12-07  What Lyra knows now lists everything kept
+0.167.9  2026-12-07  The privacy page describes the linked record
+0.167.8  2026-12-07  A made-up count written in words is dropped too
+0.167.7  2026-12-07  The portfolio page no longer scrolls sideways
+0.167.6  2026-12-07  Choosing an alert mode keeps your snooze
+0.167.4  2026-12-07  STOP tells the truth, and quiet hours cover the last direct alert
+0.167.3  2026-12-07  Telegram commands say when your account could not be read
+0.167.2  2026-12-07  A read that fails is said to have failed
+0.167.1  2026-12-07  Muting a name keeps your earlier mutes
+0.167.0  2026-12-07  Quiet hours and message buttons, tidied
 0.166.32  2026-12-07  A tidier message schedule screen
 0.166.31  2026-12-07  Chat says when a price was read
 0.166.30  2026-12-07  No stored Quality score when a figure is missing
@@ -742,7 +752,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(306 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(316 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

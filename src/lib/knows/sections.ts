@@ -3,6 +3,7 @@
  * rows and the screen builds the same ones from this device, so both read the same way. A read that
  * failed is `unavailable` - never an empty list, which would read as "Lyra holds nothing".
  */
+import type { KeptGroup } from '@/lib/knows/coverage';
 import { CAP_TIERS, NOTICED_DAYS, type PreferenceProfile } from '@/lib/preferences/profile';
 import { WEEK } from '@/lib/preferences/schedule-settings';
 
@@ -22,7 +23,7 @@ export interface Fact {
 }
 
 export interface KnowsSection {
-  id: 'setup' | 'book' | 'messages' | 'noticed' | 'ai';
+  id: 'setup' | 'book' | 'messages' | 'noticed' | 'records' | 'ai';
   title: string;
   home: Home;
   state: 'ok' | 'unavailable';
@@ -127,6 +128,9 @@ export interface BookCounts {
   watchlist: number;
   levels: number;
   trades: number;
+  /** Null while the account has nowhere to keep them, so they stay on the device that wrote them. */
+  plans: number | null;
+  reasons: number | null;
 }
 
 export function bookSection(counts: BookCounts | null, home: Home): KnowsSection {
@@ -142,14 +146,17 @@ export function bookSection(counts: BookCounts | null, home: Home): KnowsSection
     ],
   };
   if (counts === null) return unavailable(base);
-  const rows: Array<[string, number]> = [
-    ['Holdings', counts.holdings],
-    ['Names you watch', counts.watchlist],
-    ['Price levels you set', counts.levels],
-    ['Trades you logged', counts.trades],
+  const written = (n: number | null, page: string) => (n === null ? 'kept on the device you wrote them on' : n ? `${n}, shown on ${page}` : '0');
+  const facts: Fact[] = [
+    { label: 'Holdings', value: String(counts.holdings) },
+    { label: 'Names you watch', value: String(counts.watchlist) },
+    { label: 'Price levels you set', value: String(counts.levels) },
+    { label: 'Trades you logged', value: String(counts.trades) },
+    { label: 'Holding plans you wrote', value: written(counts.plans, 'Portfolio') },
+    { label: 'Reasons you wrote for trades', value: written(counts.reasons, 'Trade Log') },
   ];
-  const any = rows.some(([, n]) => n > 0);
-  return { ...base, state: 'ok', facts: any ? rows.map(([label, n]) => ({ label, value: String(n) })) : [] };
+  const any = [counts.holdings, counts.watchlist, counts.levels, counts.trades, counts.plans, counts.reasons].some(Boolean);
+  return { ...base, state: 'ok', facts: any ? facts : [] };
 }
 
 export interface MessageFacts {
@@ -250,6 +257,25 @@ export function noticedSection(noticed: NoticedFacts | null, home: Home): KnowsS
         ? [{ item: 'capture' as const, label: 'Stop keeping it', confirm: 'Lyra will stop keeping what you open and ask. What is already kept stays until you clear it.' }]
         : []),
     ],
+  };
+}
+
+/** Everything else on the account, counted by kind. A null list means a read failed. */
+export function recordsSection(kept: Array<{ group: KeptGroup; count: number }> | null): KnowsSection {
+  const base = {
+    id: 'records' as const,
+    title: 'Also kept on your account',
+    home: 'account' as const,
+    empty: 'Nothing else is kept.',
+    links: [] as KnowsSection['links'],
+  };
+  if (kept === null) return unavailable(base);
+  const some = kept.filter(({ count }) => count > 0);
+  return {
+    ...base,
+    state: 'ok',
+    facts: some.map(({ group, count }) => ({ label: group.label, value: `${count} kept, ${group.page ? `shown on ${group.page.label}` : 'in the download'}` })),
+    links: some.flatMap(({ group }) => (group.page ? [group.page] : [])),
   };
 }
 
