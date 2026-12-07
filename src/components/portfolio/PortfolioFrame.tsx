@@ -73,12 +73,15 @@ export function PortfolioFrame({ holdings }: { holdings: PortfolioHolding[] }) {
         <p className="mt-2 text-xs leading-5 text-ink-2" key={row.currency}>
           Your {row.currency} holdings: {formatPercent(row.yoursPct)} since you bought. The same money in the {row.index} on the same dates:{' '}
           {formatPercent(row.indexPct)}.
-          <span className="text-ink-3">
-            {' '}
-            Price only, no dividends.{row.skipped > 0 ? ` ${row.skipped} without a price or a usable purchase date left out.` : ''}
-          </span>
+          {row.skipped > 0 ? <span className="text-ink-3"> {row.skipped} without a price or a usable purchase date left out.</span> : null}
         </p>
       ))}
+      {compared.length > 0 && (
+        <p className="mt-1 text-[11px] leading-4 text-ink-3">
+          US dollar holdings are set against the S&amp;P 500 and Australian dollar holdings against the ASX 200. Both are price only, with no
+          dividends, so this is not a like-for-like return.
+        </p>
+      )}
     </section>
   );
 }

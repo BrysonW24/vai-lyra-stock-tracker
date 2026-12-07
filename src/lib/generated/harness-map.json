@@ -385,6 +385,7 @@
         "src/lib/fx.ts",
         "src/lib/retired-symbols.ts",
         "src/lib/portfolio-totals.ts",
+        "src/lib/portfolio-frame.ts",
         "src/lib/ipos-demo-rows.ts",
         "src/lib/use-solo-quotes.ts"
       ],

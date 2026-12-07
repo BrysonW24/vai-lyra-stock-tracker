@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.178.2',
+    date: '2026-12-07',
+    title: 'Your portfolio as a whole',
+    highlights: [
+      'The portfolio page shows how your book is spread by name, theme and currency, in Australian dollars.',
+      'It also sets the same money, on the same dates, against the S&P 500 or ASX 200. Price only, so not a like-for-like return.',
+    ],
+  },
+  {
     version: '0.153.12',
     date: '2026-12-07',
     title: 'Easier to tap on a phone: small caps, themes and the radar',
