@@ -26,6 +26,7 @@ export function AddWatchRuleForm() {
     type: 'idle',
   });
   const [focused, setFocused] = useState(false);
+  const [more, setMore] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
 
   const query = formData.symbol.trim().toUpperCase();
@@ -181,20 +182,9 @@ export function AddWatchRuleForm() {
         )}
       </label>
       
-      <label className="grid gap-1">
-        <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Custom alert note</span>
-        <input
-          className="h-9 rounded-cell border border-line-strong bg-panel px-2.5 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30 transition-all"
-          placeholder="Review add zone"
-          name="notes"
-          value={formData.notes}
-          onChange={handleChange}
-        />
-      </label>
-
       {/* Trigger thresholds - what turns this rule from 'watching' into 'triggered'. Both
           optional: leave them and the rule fires when the score reaches 60 (a strong setup). */}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2 [&>label]:min-w-0 [&_input]:w-full [&_input]:min-w-0">
         <label className="grid gap-1">
           <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Buy under ($)</span>
           <input
@@ -223,6 +213,27 @@ export function AddWatchRuleForm() {
           ? `Triggers when the signal score reaches your threshold${formData.targetPrice ? ' and price is at/under your buy level' : ''}. Leave as-is to fire on a strong setup (60+).`
           : 'Your threshold is saved with the name. Left as-is it means a strong setup (60+). This build sends no alerts.'}
       </p>
+
+      <button
+        type="button"
+        onClick={() => setMore((v) => !v)}
+        aria-expanded={more}
+        className="min-h-[44px] text-left text-sm text-blue-info sm:hidden"
+      >
+        {more ? 'Hide' : 'Add'} a note (optional)
+      </button>
+      <div className={more ? 'grid gap-2' : 'hidden gap-2 sm:grid'}>
+      <label className="grid gap-1">
+        <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Note</span>
+        <input
+          className="h-9 rounded-cell border border-line-strong bg-panel px-2.5 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30 transition-all"
+          placeholder="Review add zone"
+          name="notes"
+          value={formData.notes}
+          onChange={handleChange}
+        />
+      </label>
+      </div>
 
       <button
         className="mt-1 rounded-cell border border-accent-border bg-accent-tint px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:brightness-110 disabled:opacity-50"
