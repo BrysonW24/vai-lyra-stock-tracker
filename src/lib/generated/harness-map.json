@@ -346,6 +346,7 @@
         "src/lib/local-dashboard.ts",
         "src/lib/local-watchlist.ts",
         "src/lib/local-portfolio.ts",
+        "src/lib/holding-plans.ts",
         "src/lib/local-trades.ts",
         "src/lib/demo-carryover.ts",
         "src/lib/activation/"
@@ -702,7 +703,8 @@
         "src/lib/usage.ts",
         "src/lib/usage-store.ts",
         "src/lib/native/",
-        "public/"
+        "public/",
+        "src/lib/launcher-events.ts"
       ],
       "chains": [
         "ux-surface"

@@ -26,6 +26,8 @@ export const CIRCLE_START_PREFIX = { invite: 'c', owner: 'o' } as const;
 export type CircleCommand =
   | { kind: 'help' }
   | { kind: 'world' }
+  | { kind: 'why' }
+  | { kind: 'when' }
   | { kind: 'read' }
   | { kind: 'me' }
   | { kind: 'topics' }

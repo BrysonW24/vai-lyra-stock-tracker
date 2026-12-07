@@ -41,4 +41,14 @@ describe('readability floors', () => {
     const config = readFileSync(join(src, '../tailwind.config.ts'), 'utf8');
     expect(config).toMatch(/xs: \['0\.8rem'/);
   });
+
+  it('keeps the phone floors for running copy and drawn controls', () => {
+    const phone = css.slice(css.lastIndexOf('Phone floors'));
+    expect(phone).toContain('@media (max-width: 640px)');
+    for (const cls of ['text-xs', 'text-[10px]', 'text-[11px]', 'text-[12px]', 'text-[13px]']) {
+      expect(phone).toContain(escape(cls));
+    }
+    expect(phone).toMatch(/font-size: 14px/);
+    expect(phone).toMatch(/min-height: 28px/);
+  });
 });

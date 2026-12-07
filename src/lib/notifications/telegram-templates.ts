@@ -13,6 +13,7 @@
  * real alert. Every interpolated value goes through escapeHtml(), and only the tags Telegram
  * actually supports are emitted - see https://core.telegram.org/bots/api#html-style.
  */
+import { isReaderLevel } from './router';
 import type { NotificationEvent, NotificationSeverity, NotificationType, VoiceId } from './types';
 import { RESEARCH_SUFFIX } from './templates';
 import { renderVoiceFraming } from './voice';
@@ -234,6 +235,12 @@ export function buildTelegramTextForEvent(
   event: NotificationEvent,
   options: { voice?: VoiceId; name?: string } = {},
 ): string {
+  // The reader's own rule reads as exactly that: no framing, score meter or action line around it.
+  if (isReaderLevel(event)) {
+    const url = safeUrl(event.url);
+    const symbol = event.relatedEntityId ? ` · <code>$${escapeHtml(event.relatedEntityId.toUpperCase())}</code>` : '';
+    return [`📍 <b>Your level</b>${symbol}`, escapeHtml(event.body.trim()), url ? `🔗 <a href="${escapeHtml(url)}">Open in Lyra</a>` : '', `<i>${RESEARCH_SUFFIX}</i>`].filter(Boolean).join('\n');
+  }
   const style = TYPE_STYLE[event.type];
   const severity = event.severity ? SEVERITY_TAG[event.severity] : '';
   // Voice controls the framing prose only - null keeps the house line, '' omits it.

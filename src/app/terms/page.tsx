@@ -108,10 +108,10 @@ export default function TermsPage() {
             </a>
           </p>
           <p className="flex gap-4 pt-1">
-            <Link href="/privacy" className="text-blue-info underline underline-offset-2 transition hover:text-blue-focus">
+            <Link href="/privacy" className="max-sm:inline-flex max-sm:min-h-[44px] max-sm:items-center text-blue-info underline underline-offset-2 transition hover:text-blue-focus">
               Privacy Policy
             </Link>
-            <Link href="/support" className="text-blue-info underline underline-offset-2 transition hover:text-blue-focus">
+            <Link href="/support" className="max-sm:inline-flex max-sm:min-h-[44px] max-sm:items-center text-blue-info underline underline-offset-2 transition hover:text-blue-focus">
               Support
             </Link>
           </p>
