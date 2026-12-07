@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.173.1',
+    date: '2026-12-07',
+    title: 'Setup names sectors only once read',
+    highlights: [
+      'The market step lists sectors only after the scan list is read. If it cannot be read, no sector is shown as scanned and the step says so.',
+    ],
+  },
+  {
     version: '0.173.0',
     date: '2026-12-07',
     title: 'The home tiles no longer say you have no holdings when none has a price',

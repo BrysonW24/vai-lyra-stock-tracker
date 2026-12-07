@@ -53,11 +53,33 @@ describe('the sector tiles', () => {
     expect(figure.className.split(' ')).toContain('[[data-theme=light]_&]:opacity-70');
   });
 
-  it('carry no figure when the count cannot be read', async () => {
+  it('are not drawn, and no sector is named as scanned, when the list cannot be read', async () => {
     const { container } = show({ count: null, categories: null });
-    await waitFor(() => expect(screen.getByText(/How many cannot be read right now/)).toBeTruthy());
-    expect(tileFigures(container)).toEqual([]);
-    expect(screen.getByTitle('Semiconductors')).toBeTruthy();
+    await waitFor(() => expect(screen.getByText(/The list of what is scanned could not be read/)).toBeTruthy());
+    expect(container.textContent).not.toMatch(/sectors|Semiconductors|Emerging small caps/i);
+  });
+
+  it('are not drawn while the list is loading', () => {
+    vi.stubGlobal('fetch', () => new Promise(() => {}));
+    const { container } = render(<MarketUniverseSelector selection={{} as never} onChange={() => {}} onNext={() => {}} />);
+    expect(container.textContent).not.toMatch(/sectors|Semiconductors|Emerging small caps/i);
+  });
+
+  it('hold their space while loading and say so when the read fails', async () => {
+    vi.stubGlobal('fetch', () => new Promise(() => {}));
+    const loading = render(<MarketUniverseSelector selection={{} as never} onChange={() => {}} onNext={() => {}} />);
+    expect(loading.container.querySelectorAll('[data-holds-tiles] .grid > div')).toHaveLength(10);
+    expect(screen.queryByText('Data unavailable')).toBeNull();
+    cleanup();
+    const failed = show({ count: null, categories: null });
+    await waitFor(() => expect(screen.getByText('Data unavailable')).toBeTruthy());
+    expect(failed.container.querySelector('[data-holds-tiles]')).toBeTruthy();
+  });
+
+  it('name only the sectors the read returns', async () => {
+    show({ count: 3, categories: { semiconductor: 3 } });
+    await waitFor(() => expect(screen.getByTitle('Semiconductors · 3 names')).toBeTruthy());
+    expect(screen.queryByText('Emerging small caps')).toBeNull();
   });
 
   it('carry no figure without an account', () => {
