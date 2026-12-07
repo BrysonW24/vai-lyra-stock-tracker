@@ -266,7 +266,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                         )}
                         <td className="px-3 py-2">{holding.macdState}</td>
                         <td className="px-3 py-2">{holding.riskState.replaceAll('_', ' ')}</td>
-                        <td className="px-3 py-2 text-accent">{holding.scanned === false ? '-' : holding.actionState.replaceAll('_', ' ')}</td>
+                        <td className="px-3 py-2 text-accent">{holding.scanned === false ? '-' : holding.suggestedAction}</td>
                         <td className="px-2 py-2 text-right">
                           <button
                             type="button"
@@ -299,7 +299,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                         </div>
                         <div className="shrink-0 text-right font-mono">
                           <p className={`text-sm ${toneClass(holding.unrealisedPnl)}`}>{formatPercent(holding.unrealisedPnlPercent)}</p>
-                          <p className="text-[10px] text-accent">{holding.scanned === false ? 'price only' : holding.actionState.replaceAll('_', ' ')}</p>
+                          <p className="text-[10px] text-accent">{holding.scanned === false ? 'price only' : holding.suggestedAction}</p>
                           {(() => {
                             const cgt = cgtStatusFor(holding.purchaseDate, todayIso);
                             // Mobile keeps only the states worth a glance - quiet while building.

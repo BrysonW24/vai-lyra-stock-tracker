@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.179.12] - 2026-12-07
+
+Action cards state facts.
+
+### Changed
+
+- The home screen's cards, holding labels and chips now say what Lyra measured: risk state, move, score and the line crossed, with no instruction to trim, exit or take profit.
+- The direct wording shows only on the operator's own signed-in account, and never in Solo.
+- The words risk-free are gone.
+
 ## [0.164.9] - 2026-12-07
 
 Two notes that now say what is true.
@@ -2800,7 +2810,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.9...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.12...HEAD
+[0.179.12]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.9...v0.179.12
 [0.164.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.8...v0.164.9
 [0.164.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.7...v0.164.8
 [0.164.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.6...v0.164.7

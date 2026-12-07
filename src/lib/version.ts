@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.12',
+    date: '2026-12-07',
+    title: 'Action cards state facts',
+    highlights: [
+      'The home screen\'s cards, holding labels and chips now say what Lyra measured: risk state, move, score and the line crossed, with no instruction to trim, exit or take profit.',
+      'The direct wording shows only on the operator\'s own signed-in account, and never in Solo.',
+      'The words risk-free are gone.',
+    ],
+  },
+  {
     version: '0.164.9',
     date: '2026-12-07',
     title: 'Two notes that now say what is true',
