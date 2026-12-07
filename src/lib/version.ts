@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.182.0',
+    date: '2026-12-07',
+    title: 'Messages: what Lyra sent you, and why',
+    highlights: [
+      'A new screen under your account lists what Lyra sent you, newest first, each with the rule or schedule that sent it.',
+      'It shows how each one went out, whether you opened it, and what is still waiting on quiet hours or your hourly limit.',
+      'Messages that scheduled jobs send straight to Telegram are not listed yet, and the screen says so.',
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-12-07',
     title: 'See what Lyra knows about you, and correct or clear it',

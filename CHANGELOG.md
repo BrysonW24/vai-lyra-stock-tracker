@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.182.0] - 2026-12-07
+
+Messages: what Lyra sent you, and why.
+
+### Changed
+
+- A new screen under your account lists what Lyra sent you, newest first, each with the rule or schedule that sent it.
+- It shows how each one went out, whether you opened it, and what is still waiting on quiet hours or your hourly limit.
+- Messages that scheduled jobs send straight to Telegram are not listed yet, and the screen says so.
+
 ## [0.181.0] - 2026-12-07
 
 See what Lyra knows about you, and correct or clear it.
@@ -2396,7 +2406,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...HEAD
+[0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.182.0
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.1...v0.180.0
 [0.159.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.1...v0.159.2
