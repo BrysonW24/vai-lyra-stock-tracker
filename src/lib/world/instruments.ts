@@ -35,9 +35,19 @@ export interface WorldInstrument {
   aliases?: readonly string[];
   /** Its row in the contract's `markets`; null or absent = trades round the clock. */
   exchange?: string | null;
+  /** Ids from the contract's `themes`. */
+  themes?: readonly string[];
+  /** Counted in its theme and answered about, but not on the regional board or in the tech pulse. */
+  themeOnly?: boolean;
 }
 
 export const WORLD_INSTRUMENTS: readonly WorldInstrument[] = contract.instruments as WorldInstrument[];
+
+/** The regional board: every instrument that is not there only for a theme. */
+export const BOARD_INSTRUMENTS: readonly WorldInstrument[] = WORLD_INSTRUMENTS.filter((instrument) => !instrument.themeOnly);
+
+/** Theme id -> the name a reader sees, in the order they are listed. */
+export const WORLD_THEMES: Readonly<Record<string, string>> = contract.themes;
 
 export const REGION_LABEL: Record<WorldRegion, string> = {
   asia: 'Asia',
@@ -53,8 +63,12 @@ export const REGION_ORDER: readonly WorldRegion[] = ['asia', 'europe', 'us', 'au
 /** The instruments a reader means by a word they typed ("how is korea", "tsmc", "semis"). */
 export function instrumentsMentioned(text: string): WorldInstrument[] {
   const lower = ` ${text.toLowerCase().replace(/[^a-z0-9&.\- ]+/g, ' ')} `;
+  // The theme names include words like Meta, Intel and Eaton, so they match whole words only.
+  const words = lower.replace(/\.(?= )/g, ' ').replace(/ +/g, ' ');
   return WORLD_INSTRUMENTS.filter((instrument) =>
-    [instrument.label.toLowerCase(), instrument.symbol.toLowerCase(), ...(instrument.aliases ?? [])].some((alias) => {
+    instrument.themeOnly
+      ? [instrument.label, instrument.symbol].some((name) => name.length >= 2 && words.includes(` ${name.toLowerCase()} `))
+      : [instrument.label.toLowerCase(), instrument.symbol.toLowerCase(), ...(instrument.aliases ?? [])].some((alias) => {
       const needle = alias.toLowerCase();
       return needle.length >= 2 && lower.includes(` ${needle} `.replace(/\s+/g, ' ')) ? true : needle.length >= 4 && lower.includes(needle);
     }),

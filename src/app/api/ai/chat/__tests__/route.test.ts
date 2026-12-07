@@ -190,7 +190,7 @@ describe('POST /api/ai/chat with the free pool', () => {
 
 describe("POST /api/ai/chat and the reader's card", () => {
   beforeEach(() => {
-    mocks.data = { ...demoDashboardData, mode: 'live' } as DashboardData;
+    mocks.data = { ...demoDashboardData, mode: 'supabase' } satisfies DashboardData;
     mocks.authenticated = true;
     mocks.loadReaderCard.mockReset();
     mocks.loadReaderCard.mockResolvedValue(madeUpCard);

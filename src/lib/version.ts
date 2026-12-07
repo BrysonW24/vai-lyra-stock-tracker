@@ -49,6 +49,16 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.153.1',
+    date: '2026-12-07',
+    title: 'Robotics, quantum, AI, cybersecurity and chips, worldwide',
+    highlights: [
+      'Lyra now follows 105 more companies and funds across those themes and the AI supply chain, in the US, Europe, Asia and Australia.',
+      'Ask the Telegram bot about a theme or one of these companies and it answers from the last saved closing prices, with their dates.',
+      'These figures start once the daily closing prices are being saved.',
+    ],
+  },
+  {
     version: '0.153.0',
     date: '2026-12-07',
     title: 'More of Europe and Asia on the world board',
