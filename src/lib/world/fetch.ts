@@ -16,7 +16,7 @@
  * read already running, and across instances a short lock in the shared store lets one request read
  * while the others wait for its copy - or, if none comes, serve the last one.
  */
-import { cacheGet, cacheSet, sharedStoreConfigured, upstashCommand } from '@/lib/cache';
+import { cacheGet, cacheSet, sharedStoreConfigured, storePrefix, upstashCommand } from '@/lib/cache';
 import { isRetired } from '@/lib/retired-symbols';
 import { buildWorldSnapshot, dayIn, describeMove, type DailyBars, type InstrumentMove, type WorldSnapshot } from './compute';
 import { BOARD_INSTRUMENTS, WORLD_INSTRUMENTS, type WorldInstrument } from './instruments';
@@ -33,8 +33,8 @@ const FRESH_SECONDS = 600;
 const DEGRADED_FRESH_SECONDS = 60;
 /** How long the last copy stays in the store, to serve while another request reads the board. */
 const KEEP_SECONDS = 1_800;
-/** A raw store command, so the app's `lyra:` prefix is written here. Outlives one board read. */
-const REFILL_LOCK_KEY = 'lyra:world:v2:refill';
+/** A raw store command, so the store prefix is added at the call. Outlives one board read. */
+const REFILL_LOCK_KEY = 'world:v2:refill';
 const REFILL_LOCK_SECONDS = 15;
 /** How long a request waits for another instance's read: its deadline, the store write and a margin. */
 const REFILL_WAIT_MS = BOARD_DEADLINE_MS + 2_000;
@@ -167,7 +167,7 @@ export async function readWorldSnapshot(
       if (!instrument.themeOnly) recorded++;
       return kept.bars;
     }
-    // Theme-only names are never read live here: 170 requests do not fit the board's eight seconds.
+    // Theme-only names are never read live here: a couple of hundred requests do not fit the board's eight seconds.
     // They are as recent as the last recorded close, and each carries its date.
     if (instrument.themeOnly) return kept?.bars ?? null;
     const left = stopAt - Date.now();
@@ -211,7 +211,7 @@ export function resetWorldSnapshotForTests(): void {
 async function takeRefillLock(): Promise<boolean> {
   if (!sharedStoreConfigured()) return true;
   try {
-    return (await upstashCommand(['SET', REFILL_LOCK_KEY, '1', 'NX', 'EX', REFILL_LOCK_SECONDS])) === 'OK';
+    return (await upstashCommand(['SET', storePrefix() + REFILL_LOCK_KEY, '1', 'NX', 'EX', REFILL_LOCK_SECONDS])) === 'OK';
   } catch {
     return true;
   }

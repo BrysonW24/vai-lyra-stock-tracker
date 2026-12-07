@@ -16,7 +16,9 @@
  * /unsubscribe are a `stop` - the circle pauses its reads AND the route ends the briefing and the
  * pairing - while /pause pauses the circle's reads only.
  */
+import { commandMap } from '@/lib/notifications/telegram-menu';
 import { QUOTE_SYMBOL_RE } from '@/lib/world/fetch';
+import type { FeedbackKind } from '@/lib/preferences/requests';
 import { MAX_HOLDINGS } from './store';
 
 export const CIRCLE_START_PREFIX = { invite: 'c', owner: 'o' } as const;
@@ -24,13 +26,18 @@ export const CIRCLE_START_PREFIX = { invite: 'c', owner: 'o' } as const;
 export type CircleCommand =
   | { kind: 'help' }
   | { kind: 'world' }
+  | { kind: 'why' }
+  | { kind: 'when' }
   | { kind: 'read' }
   | { kind: 'me' }
   | { kind: 'topics' }
+  | { kind: 'sizes' }
+  | { kind: 'tickers'; text: string }
+  | { kind: 'requests' }
   | { kind: 'hold'; symbols: string[]; rejected: string[] }
   | { kind: 'drop'; symbols: string[] }
   | { kind: 'forget' }
-  | { kind: 'feedback'; text: string }
+  | { kind: 'feedback'; text: string; about: FeedbackKind }
   | { kind: 'pause' }
   | { kind: 'stop' }
   | { kind: 'resume' }
@@ -45,27 +52,7 @@ export type CircleCommand =
   | { kind: 'ask'; text: string }
   | { kind: 'unknown'; name: string };
 
-const SIMPLE: Record<string, CircleCommand['kind']> = {
-  help: 'help',
-  start: 'help',
-  world: 'world',
-  markets: 'world',
-  read: 'read',
-  update: 'read',
-  me: 'me',
-  topics: 'topics',
-  follow: 'topics',
-  forget: 'forget',
-  pause: 'pause',
-  stop: 'stop',
-  unsubscribe: 'stop',
-  resume: 'resume',
-  leave: 'leave',
-  privacy: 'privacy',
-  members: 'members',
-  feedbacks: 'feedbacks',
-  invite: 'invite',
-};
+const CIRCLE_COMMANDS = commandMap('circle') as ReadonlyMap<string, CircleCommand['kind']>;
 
 /** Free text and feedback are kept to this many characters - a question, not an essay. */
 export const MAX_TEXT_CHARS = 1_000;
@@ -84,6 +71,23 @@ export function parseSymbols(text: string): { symbols: string[]; rejected: strin
   return { symbols: symbols.slice(0, MAX_HOLDINGS), rejected };
 }
 
+/** Short words people type that are shaped like tickers. A message holding one is a sentence, not a list. */
+const NOT_NAMES = new Set(
+  'A AM AN AND ANY ARE AT BE BOTH BUT BY CAN COOL DID DO DONE FOR GO GOT GREAT HAS HAVE HELLO HELP HEY HI HOLD HOW I IF IN IS IT ME MY NAH NICE NO NONE NOPE NOT NOW OF OK OKAY ON OR OWN PLS SEND SKIP SO SOON SURE TA THANKS THAT THE THEM THIS THX TO UP US WE WHAT WHEN WHERE WHICH WHO WHY WILL YEAH YEP YES YET YOU YOUR'.split(' '),
+);
+
+/**
+ * A reply to "which names do you hold?", read by code only: a bare list of tickers, or null when it
+ * is anything else, so a question asked half way through sign-up is still answered as a question.
+ */
+export function namesFromText(text: string): string[] | null {
+  if (text.includes('?')) return null;
+  const { symbols, rejected } = parseSymbols(text);
+  if (!symbols.length || rejected.length) return null;
+  const tickerShaped = symbols.every((symbol) => !NOT_NAMES.has(symbol) && symbol.replace(/\.[A-Z]{1,3}$/, '').length <= 6);
+  return tickerShaped ? symbols : null;
+}
+
 /** The bare words people use to stop messages - the same `stop` as /stop. */
 const STOP_WORDS = new Set(['STOP', 'UNSUBSCRIBE', 'CANCEL']);
 
@@ -96,23 +100,34 @@ export function parseCircleMessage(text: string): CircleCommand {
   const [head = '', ...rest] = trimmed.slice(1).split(/\s+/);
   const name = (head.split('@')[0] ?? '').toLowerCase();
   const args = rest.join(' ').trim();
-  if (name === 'hold' || name === 'add') {
-    const { symbols, rejected } = parseSymbols(args);
-    return { kind: 'hold', symbols, rejected };
+  // `/start` with no code is the circle's help; a /start link is read by circleStartFlow.
+  const kind = name === 'start' ? 'help' : CIRCLE_COMMANDS.get(name);
+  switch (kind) {
+    case undefined:
+      return { kind: 'unknown', name: name.slice(0, 32) };
+    case 'hold': {
+      const { symbols, rejected } = parseSymbols(args);
+      return { kind, symbols, rejected };
+    }
+    case 'drop':
+      return { kind, symbols: parseSymbols(args).symbols };
+    case 'feedback':
+      return { kind, text: args, about: name === 'idea' || name === 'bug' || name === 'praise' ? name : 'other' };
+    case 'tickers':
+    case 'announce':
+      return { kind, text: args };
+    case 'kick':
+    case 'demote': {
+      // The number from /members, or a first name (matched in full, ignoring case).
+      const index = /^\d{1,3}$/.test(args) ? Number(args) : null;
+      const who = index === null && args ? args.slice(0, 64) : null;
+      return { kind, index, name: who };
+    }
+    case 'ask':
+      return args ? { kind, text: args } : { kind: 'help' };
+    default:
+      return { kind } as CircleCommand;
   }
-  if (name === 'drop' || name === 'remove') return { kind: 'drop', symbols: parseSymbols(args).symbols };
-  if (name === 'feedback' || name === 'idea' || name === 'bug') return { kind: 'feedback', text: args };
-  if (name === 'announce') return { kind: 'announce', text: args };
-  if (name === 'kick' || name === 'demote') {
-    // The number from /members, or a first name (matched in full, ignoring case).
-    const index = /^\d{1,3}$/.test(args) ? Number(args) : null;
-    const who = index === null && args ? args.slice(0, 64) : null;
-    return { kind: name, index, name: who };
-  }
-  if (name === 'ask') return args ? { kind: 'ask', text: args } : { kind: 'help' };
-  const simple = SIMPLE[name];
-  if (simple) return { kind: simple } as CircleCommand;
-  return { kind: 'unknown', name: name.slice(0, 32) };
 }
 
 /** A /start argument for the circle: which flow, and the code it carries (bounded, never logged). */
@@ -129,6 +144,15 @@ export function circleStartFlow(args: string): { flow: 'invite' | 'owner'; code:
 export type CircleTap =
   | { kind: 'topic'; topic: string }
   | { kind: 'topics_done' }
+  | { kind: 'size'; tier: string }
+  | { kind: 'sizes_done' }
+  | { kind: 'setup_skip_names' }
+  | { kind: 'setup_reads'; which: 'b' | 'm' | 'e' }
+  | { kind: 'setup_ok' }
+  | { kind: 'setup_change' }
+  | { kind: 'why_this'; readId: string }
+  | { kind: 'mute_menu'; readId: string }
+  | { kind: 'mute_name'; readId: string; symbol: string }
   | { kind: 'rate'; readId: string; rating: 'u' | 'd' }
   | { kind: 'why'; readId: string; reason: string }
   | { kind: 'noted'; readId: string | null };
@@ -141,6 +165,14 @@ export function parseCircleTap(data: string | undefined): CircleTap | null {
   const parts = data.split(':');
   if (parts[1] === 't' && parts[2] && /^[a-z_]{2,16}$/.test(parts[2])) return { kind: 'topic', topic: parts[2] };
   if (parts[1] === 'td' && parts.length === 2) return { kind: 'topics_done' };
+  if (parts[1] === 'c' && parts[2] && /^[a-z]{2,8}$/.test(parts[2])) return { kind: 'size', tier: parts[2] };
+  if (parts[1] === 'cd' && parts.length === 2) return { kind: 'sizes_done' };
+  if (parts[1] === 'sn' && parts.length === 2) return { kind: 'setup_skip_names' };
+  if (parts[1] === 'sr' && (parts[2] === 'b' || parts[2] === 'm' || parts[2] === 'e')) return { kind: 'setup_reads', which: parts[2] };
+  if (parts[1] === 'ok' && parts.length === 2) return { kind: 'setup_ok' };
+  if (parts[1] === 'ch' && parts.length === 2) return { kind: 'setup_change' };
+  if ((parts[1] === 'w' || parts[1] === 'm') && parts[2] && READ_ID_RE.test(parts[2])) return { kind: parts[1] === 'w' ? 'why_this' : 'mute_menu', readId: parts[2] };
+  if (parts[1] === 'x' && parts[2] && READ_ID_RE.test(parts[2]) && parts[3] && QUOTE_SYMBOL_RE.test(parts[3])) return { kind: 'mute_name', readId: parts[2], symbol: parts[3] };
   if (parts[1] === 'r' && parts[2] && READ_ID_RE.test(parts[2]) && (parts[3] === 'u' || parts[3] === 'd')) return { kind: 'rate', readId: parts[2], rating: parts[3] };
   if (parts[1] === 'y' && parts[2] && READ_ID_RE.test(parts[2]) && parts[3] && REASONS.has(parts[3])) return { kind: 'why', readId: parts[2], reason: parts[3] };
   // The "Noted" button left after a rating carries its read, so a reply to that read is filed as

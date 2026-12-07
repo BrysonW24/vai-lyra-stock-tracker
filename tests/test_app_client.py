@@ -204,3 +204,32 @@ def test_the_sheet_and_the_figures_from_the_apps_facts_carry_no_first_hour_and_n
     sections = dr.figure_sections(facts)
     joined = "\n".join(sections)
     assert "AMD" in joined and "CRM" in joined
+
+
+# --- what the app holds for the evening briefing -------------------------------------------------
+
+
+def test_fetch_briefing_recent_asks_for_the_date_and_reads_what_recent_briefings_cited():
+    get = Getter(FakeResponse(payload={"ok": True, "date": "2026-11-19", "published": False, "latest": "2026-11-18", "covered": ["https://a.example/1", 7, "https://b.example/2"], "headlines": ["Lumen Foundry (2026-11-18)"]}))
+    recent = ac.fetch_briefing_recent("https://solo.example/", "2026-11-19", get=get)
+    assert get.calls[0]["url"] == "https://solo.example/api/updates/briefing" and get.calls[0]["params"] == {"date": "2026-11-19"}
+    assert recent.published is False and recent.latest == "2026-11-18"
+    assert recent.covered == ("https://a.example/1", "https://b.example/2"), "anything that is not a string is dropped"
+    assert recent.headlines == ("Lumen Foundry (2026-11-18)",)
+    empty = ac.fetch_briefing_recent("https://solo.example", "2026-11-19", get=Getter(FakeResponse(payload={"ok": True, "published": True, "latest": None})))
+    assert (empty.published, empty.covered, empty.headlines, empty.latest) == (True, (), (), None)
+
+
+@pytest.mark.parametrize(
+    "response, reason, status",
+    [
+        (FakeResponse(status=503, payload={"ok": False, "reason": "not_configured"}), "not_configured", 503),
+        (FakeResponse(status=429, payload={"ok": False, "reason": "rate_limited"}), "rate_limited", 429),
+        (FakeResponse(status=500, payload=None), "unparsable", 500),
+        (requests.ConnectionError("refused"), "connection", None),
+    ],
+)
+def test_fetch_briefing_recent_turns_every_refusal_into_a_short_reason(response, reason, status):
+    with pytest.raises(ac.AppError) as caught:
+        ac.fetch_briefing_recent("https://solo.example", "2026-11-19", get=Getter(response))
+    assert (caught.value.reason, caught.value.status) == (reason, status)
