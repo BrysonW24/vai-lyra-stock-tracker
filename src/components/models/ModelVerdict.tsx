@@ -403,8 +403,8 @@ export function ModelVerdict({ evidence = loadModelEvidence() }: { evidence?: Ev
         Does this model genuinely predict success?
       </h3>
       <p className="mt-2 max-w-[62ch] text-[13px] leading-relaxed text-ink-2">
-        Tested against real matured outcomes, not a demo. Two models anti-predict winners; one, retrained on real
-        outcomes and confirmed on untouched data, shows genuine calibrated skill and is the deployed champion.
+        Tested against real matured outcomes, not a demo. The model retrained on real outcomes stays the deployed
+        champion: its challenger was refused and the hand-built scorecard is unproven.
       </p>
 
       {ch ? (
@@ -436,7 +436,7 @@ export function ModelVerdict({ evidence = loadModelEvidence() }: { evidence?: Ev
               </div>
               <p className="font-mono text-[11px] leading-relaxed text-ink-2">
                 Research only {'–'} a resemblance score for a research queue. Never advice, never a price target.
-                Surfacing stays shadow-live / Beta, monitor + founder gated.
+                The engine is not switched on; surfacing stays monitor + founder gated.
               </p>
             </div>
           </div>

@@ -76,7 +76,7 @@ export function SettingsPanel({ data }: SettingsPanelProps) {
             <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Appearance</h2>
           </div>
           <p className="mt-2 text-xs leading-5 text-ink-3">
-            Lyra is dark by nature. Switch the whole app to the light theme - it applies everywhere and is remembered on this device.
+            Light is the default and dark is a choice. Your pick applies to the whole app and is remembered on this device.
           </p>
           <div className="mt-3">
             <ThemeToggle />

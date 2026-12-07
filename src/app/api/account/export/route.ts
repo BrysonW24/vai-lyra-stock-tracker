@@ -32,12 +32,14 @@ export async function GET() {
     const admin = createSupabaseAdminClient();
     const everything = await exportPerson(admin ?? supabase, { userId: user.id, email: user.email_confirmed_at ? (user.email ?? null) : null });
 
-    const [profile, settings, operator, preferences, twin] = await Promise.all([
+    const [profile, settings, operator, preferences, memory, twin] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', user.id).maybeSingle(),
       supabase.from('user_settings').select('*').eq('user_id', user.id).maybeSingle(),
       supabase.from('operator_profiles').select('*').eq('user_id', user.id).maybeSingle(),
       // Null until migration 062 is applied.
       supabase.from('preference_profiles').select('profile, updated_at').eq('user_id', user.id).maybeSingle(),
+      // Null until migration 083 is applied.
+      supabase.from('person_facts').select('fact, source, created_at, expires_at').eq('user_id', user.id),
       loadTwinReflection().catch(() => null),
     ]);
 
@@ -55,6 +57,7 @@ export async function GET() {
       settings: settings.data ?? null,
       operatorProfile: operator.data ?? null,
       updatePreferences: preferences.data ?? null,
+      remembered: memory.data ?? null,
       // The portable twin: deterministic reflection (interests, habits, revealed risk), not raw logs.
       twin: twin
         ? {
