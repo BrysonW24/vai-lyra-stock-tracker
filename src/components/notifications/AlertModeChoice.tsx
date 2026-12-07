@@ -1,6 +1,6 @@
 'use client';
 
-import type { AlertMode } from '@/lib/alert-prefs';
+import { snoozeEndLabel, type AlertMode } from '@/lib/alert-prefs';
 
 export type ChoosableMode = Exclude<AlertMode, 'muted'>;
 
@@ -32,9 +32,7 @@ export function AlertModeChoice({
   onChoose: (mode: ChoosableMode) => void;
 }) {
   const selected = chosen && (!muted || snoozedUntil) ? mode : null;
-  const snoozeEnds = snoozedUntil
-    ? new Date(snoozedUntil).toLocaleString('en-AU', { weekday: 'short', hour: 'numeric', minute: '2-digit' })
-    : null;
+  const snoozeEnds = snoozedUntil ? snoozeEndLabel(snoozedUntil) : null;
   return (
     <section className="space-y-2 border-t border-line pt-3" aria-labelledby="alert-mode-heading">
       <h3 id="alert-mode-heading" className="text-sm font-semibold text-ink-title">

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fakeSupabase, type Call } from '@/lib/__tests__/fake-supabase';
 import { hashPairingCode } from '../telegram';
 import { PAIRING_CHANNEL_LABEL, PAIRING_TOKEN_LENGTH, completeTelegramPairing, disconnectChat, pairedUserForChat, startTelegramPairing } from '../telegram-pairing';
@@ -85,5 +85,19 @@ describe('Telegram account pairing by deep link', () => {
     });
     expect((await completeTelegramPairing(unapplied.client, 'ABCDEFGHJKMNPQRSTUVW', '777', NOW)).outcome).toBe('unavailable');
     expect(writes(unapplied.calls).map((call) => call.table)).toEqual(['telegram_chat_proofs']);
+  });
+
+  it('still disconnects when the preference cannot be saved, and logs it without saying who', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const db = fakeSupabase((call) => {
+      if (call.table === 'user_alert_preferences') return { data: null, error: { code: '57014', message: 'timeout for user-1 777' } };
+      return call.op === 'select' ? { data: { user_id: 'user-1' } } : { data: null };
+    });
+    const failed = vi.fn();
+    expect(await disconnectChat(db.client, '777', NOW, failed)).toBe('user-1');
+    expect(failed).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]).toEqual([JSON.stringify({ at: 'telegram.pairing', event: 'disconnect_preference_not_saved', code: '57014' })]);
+    warn.mockRestore();
   });
 });

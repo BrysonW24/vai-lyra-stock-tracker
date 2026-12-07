@@ -14,6 +14,7 @@ import { TickerLogo } from '@/components/TickerLogo';
 import { loadAi } from '@/lib/account';
 import { buildScoreBreakdown } from '@/lib/score-breakdown';
 import { formatNumber, formatSignedNumber, toneClass, trendArrow } from '@/lib/format';
+import { stateLabel } from '@/lib/portfolio-actions';
 
 // Plain-English "what is this" for the metrics that drive the score.
 const HELP = {
@@ -275,7 +276,7 @@ export function SignalDrawer({ signal: snapshot, onClose }: { signal: SignalRow 
 
       <div className="flex items-center justify-between rounded-cell border border-line-strong bg-panel px-3 py-2 font-mono text-xs">
         <span className="text-ink-3">Action state</span>
-        <span className="text-accent">{signal.actionState.replaceAll('_', ' ')}</span>
+        <span className="text-accent">{stateLabel(signal.actionState)}</span>
       </div>
 
       {/* How similar setups resolved - live rows are engine-measured, sample rows are illustrative; the badge says which. */}

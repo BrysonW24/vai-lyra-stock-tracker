@@ -46,9 +46,9 @@ const DRIVER_CAPS: Record<string, number> = { RSI: 25, MACD: 30, Price: 15, Tren
 type SortKey = 'run' | 'probability' | 'resemblance';
 
 function toneClass(t: ResultTone): string {
-  if (t === 'strong') return 'text-emerald-300';
-  if (t === 'moderate') return 'text-amber-300';
-  return 'text-white/55';
+  if (t === 'strong') return 'text-positive';
+  if (t === 'moderate') return 'text-accent';
+  return 'text-ink-2';
 }
 
 function nf(n: number): string {
@@ -142,15 +142,15 @@ export function ResultsView({
     <section className="terminal-panel rounded-2xl p-4">
       {/* Header */}
       <div>
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-ink-title">
           Surfaced candidates
           {run ? (
-            <span className="rounded-full bg-violet-500/15 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-violet-300 ring-1 ring-violet-400/30">
+            <span className="rounded-full bg-pending/[0.07] px-2 py-0.5 text-[10px] font-semibold tabular-nums text-pending ring-1 ring-pending/30">
               {nf(results.length)}
             </span>
           ) : null}
         </h2>
-        <p className="mt-1 text-[11px] text-white/45">{run ? subtitle : 'Results land here when a run completes.'}</p>
+        <p className="mt-1 text-[11px] text-ink-3">{run ? subtitle : 'Results land here when a run completes.'}</p>
       </div>
 
       {run ? (
@@ -158,11 +158,11 @@ export function ResultsView({
           {/* Provenance + scope - honest about what this run was */}
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
             {run.summary.illustrative ? (
-              <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-medium text-sky-300 ring-1 ring-sky-400/30">
+              <span className="rounded-full bg-blue-tint px-2 py-0.5 text-[10px] font-medium text-blue-info ring-1 ring-blue-info/30">
                 illustrative
               </span>
             ) : (
-              <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300 ring-1 ring-emerald-400/30">
+              <span className="rounded-full bg-positive-tint px-2 py-0.5 text-[10px] font-medium text-positive ring-1 ring-positive/30">
                 real
               </span>
             )}
@@ -172,9 +172,9 @@ export function ResultsView({
           </div>
 
           {run.summary.notes?.length ? (
-            <ul className="mt-2 space-y-1 rounded-xl border border-amber-400/15 bg-amber-500/[0.05] px-3 py-2">
+            <ul className="mt-2 space-y-1 rounded-xl border border-accent/15 bg-accent/[0.05] px-3 py-2">
               {run.summary.notes.map((n, i) => (
-                <li key={i} className="flex items-start gap-1.5 text-[11px] leading-relaxed text-amber-200/80">
+                <li key={i} className="flex items-start gap-1.5 text-[11px] leading-relaxed text-accent">
                   <Info size={12} className="mt-0.5 shrink-0" /> {n}
                 </li>
               ))}
@@ -185,7 +185,7 @@ export function ResultsView({
             <>
               {/* Sort */}
               <div className="mt-3 flex items-center justify-between gap-2">
-                <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-white/40">Sort by</span>
+                <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-ink-3">Sort by</span>
                 <div className="w-52 max-w-full">
                   <LabSelect compact value={sort} options={sortOptions} onChange={(v) => setSort(v as SortKey)} ariaLabel="Sort candidates" />
                 </div>
@@ -209,7 +209,7 @@ export function ResultsView({
               </ul>
 
               {hasEw ? (
-                <p className="mt-2 text-[10px] leading-relaxed text-white/35">
+                <p className="mt-2 text-[10px] leading-relaxed text-ink-dim">
                   Winner probability is the real-v1 classifier&apos;s logged output; resemblance is the logged 0-100 score.
                   Research only - not advice.
                 </p>
@@ -219,7 +219,7 @@ export function ResultsView({
                 <button
                   type="button"
                   onClick={() => setShowAll((v) => !v)}
-                  className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.03] px-3 py-2 text-[12px] font-medium text-white/70 transition hover:border-white/25 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
+                  className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-ink/12 bg-ink/[0.03] px-3 py-2 text-[12px] font-medium text-ink-2 transition hover:border-ink/25 hover:text-ink-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
                 >
                   {showAll ? 'Show top 3' : `View all surfaced candidates (${nf(sorted.length)})`}
                   <ChevronDown size={13} className={`transition-transform ${showAll ? 'rotate-180' : ''}`} />
@@ -227,18 +227,18 @@ export function ResultsView({
               ) : null}
             </>
           ) : (
-            <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.02] p-5 text-center">
-              <p className="text-[13px] text-white/70">No candidates matched this run.</p>
-              <p className="mt-1 text-[11px] text-white/45">
+            <div className="mt-4 rounded-xl border border-ink/10 bg-ink/[0.02] p-5 text-center">
+              <p className="text-[13px] text-ink-2">No candidates matched this run.</p>
+              <p className="mt-1 text-[11px] text-ink-3">
                 Widen the market or cap band, clear the verticals or focus, or remove the ticker list and run again.
               </p>
             </div>
           )}
         </>
       ) : (
-        <div className="mt-4 rounded-xl border border-dashed border-white/10 bg-white/[0.02] p-6 text-center">
-          <p className="text-[13px] text-white/60">{pending ? 'Run in progress.' : 'No candidates yet.'}</p>
-          <p className="mt-1 text-[11px] leading-relaxed text-white/40">
+        <div className="mt-4 rounded-xl border border-dashed border-ink/10 bg-ink/[0.02] p-6 text-center">
+          <p className="text-[13px] text-ink-2">{pending ? 'Run in progress.' : 'No candidates yet.'}</p>
+          <p className="mt-1 text-[11px] leading-relaxed text-ink-3">
             {pending
               ? 'Candidates appear here the moment the pipeline completes.'
               : 'Configure a run on the left and press Run - surfaced names appear here with the full why behind each one.'}
@@ -253,10 +253,10 @@ function ScopeChip({ k, v, tone }: { k: string; v: string; tone?: 'sky' }) {
   return (
     <span
       className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] ${
-        tone === 'sky' ? 'border-sky-400/30 bg-sky-500/10 text-sky-200' : 'border-white/12 bg-white/[0.03] text-white/60'
+        tone === 'sky' ? 'border-blue-info/30 bg-blue-tint text-blue-info' : 'border-ink/12 bg-ink/[0.03] text-ink-2'
       }`}
     >
-      <span className="uppercase tracking-wide text-white/35">{k}</span> {v}
+      <span className="uppercase tracking-wide text-ink-dim">{k}</span> {v}
     </span>
   );
 }
@@ -264,7 +264,7 @@ function ScopeChip({ k, v, tone }: { k: string; v: string; tone?: 'sky' }) {
 function RankChip({ n, size = 'md' }: { n: number; size?: 'sm' | 'md' }) {
   return (
     <span
-      className={`flex shrink-0 items-center justify-center rounded-lg bg-violet-500/15 font-mono font-semibold text-violet-300 ring-1 ring-violet-400/25 ${
+      className={`flex shrink-0 items-center justify-center rounded-lg bg-pending/15 font-mono font-semibold text-pending ring-1 ring-pending/25 ${
         size === 'md' ? 'h-7 w-7 text-[12px]' : 'h-6 w-6 text-[11px]'
       }`}
     >
@@ -276,7 +276,7 @@ function RankChip({ n, size = 'md' }: { n: number; size?: 'sm' | 'md' }) {
 function Monogram({ symbol, size = 'md' }: { symbol: string; size?: 'sm' | 'md' }) {
   return (
     <span
-      className={`flex shrink-0 items-center justify-center rounded-lg bg-white/[0.07] font-semibold text-white/75 ring-1 ring-white/10 ${
+      className={`flex shrink-0 items-center justify-center rounded-lg bg-ink/[0.07] font-semibold text-ink-2 ring-1 ring-ink/10 ${
         size === 'md' ? 'h-9 w-9 text-[12px]' : 'h-7 w-7 text-[10px]'
       }`}
       aria-hidden
@@ -288,7 +288,7 @@ function Monogram({ symbol, size = 'md' }: { symbol: string; size?: 'sm' | 'md' 
 
 function TagPill({ children }: { children: React.ReactNode }) {
   return (
-    <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] text-white/60">{children}</span>
+    <span className="rounded-full border border-ink/10 bg-ink/[0.04] px-2 py-0.5 text-[10px] text-ink-2">{children}</span>
   );
 }
 
@@ -321,8 +321,8 @@ function SaveGhost({ result }: { result: LabResult }) {
       title={saved ? 'Saved to your research queue' : 'Save to your research queue'}
       className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 ${
         saved
-          ? 'border-amber-400/40 bg-amber-500/10 text-amber-300'
-          : 'border-white/12 bg-white/[0.03] text-white/70 hover:border-white/25 hover:text-white'
+          ? 'border-accent/40 bg-accent-tint text-accent'
+          : 'border-ink/12 bg-ink/[0.03] text-ink-2 hover:border-ink/25 hover:text-ink-title'
       }`}
     >
       {saved ? <BookmarkCheck size={12} /> : <Bookmark size={12} />} {saved ? 'Saved' : 'Save'}
@@ -334,7 +334,7 @@ function GhostLink({ href, icon, label }: { href: string; icon: React.ReactNode;
   return (
     <Link
       href={href}
-      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.03] px-2.5 py-1.5 text-[11px] font-medium text-white/70 transition hover:border-white/25 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
+      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-ink/12 bg-ink/[0.03] px-2.5 py-1.5 text-[11px] font-medium text-ink-2 transition hover:border-ink/25 hover:text-ink-title focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
     >
       {icon} {label}
     </Link>
@@ -347,7 +347,7 @@ function GhostDisabled({ icon, label, title }: { icon: React.ReactNode; label: s
       type="button"
       disabled
       title={title}
-      className="inline-flex cursor-not-allowed items-center justify-center gap-1.5 rounded-lg border border-white/8 bg-white/[0.02] px-2.5 py-1.5 text-[11px] font-medium text-white/30"
+      className="inline-flex cursor-not-allowed items-center justify-center gap-1.5 rounded-lg border border-ink/8 bg-ink/[0.02] px-2.5 py-1.5 text-[11px] font-medium text-ink-dim"
     >
       {icon} {label}
     </button>
@@ -360,14 +360,14 @@ function CollapsedRow({ result, rank, onSelect }: { result: LabResult; rank: num
     <button
       type="button"
       onClick={onSelect}
-      className="flex w-full items-center gap-2.5 rounded-xl border border-white/8 bg-white/[0.03] p-2.5 text-left transition-all duration-200 hover:border-white/20 hover:bg-white/[0.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
+      className="flex w-full items-center gap-2.5 rounded-xl border border-ink/8 bg-ink/[0.03] p-2.5 text-left transition-all duration-200 hover:border-ink/20 hover:bg-ink/[0.05] focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400"
     >
       <RankChip n={rank} size="sm" />
       <Monogram symbol={r.symbol} size="sm" />
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-1.5">
-          <span className="text-[13px] font-semibold text-white">{r.symbol}</span>
-          {r.companyName !== r.symbol ? <span className="truncate text-[11px] text-white/40">{r.companyName}</span> : null}
+          <span className="text-[13px] font-semibold text-ink-title">{r.symbol}</span>
+          {r.companyName !== r.symbol ? <span className="truncate text-[11px] text-ink-3">{r.companyName}</span> : null}
         </span>
         <span className="mt-0.5 flex flex-wrap gap-1">
           <TagPill>{r.group}</TagPill>
@@ -377,17 +377,17 @@ function CollapsedRow({ result, rank, onSelect }: { result: LabResult; rank: num
       <span className="shrink-0 text-right">
         {r.ew ? (
           <>
-            <span className="block text-[14px] font-bold tabular-nums text-white">{pctOf(r.ew.probability)}</span>
-            <span className="block text-[9px] uppercase tracking-wide text-white/35">Winner probability</span>
+            <span className="block text-[14px] font-bold tabular-nums text-ink-title">{pctOf(r.ew.probability)}</span>
+            <span className="block text-[9px] uppercase tracking-wide text-ink-dim">Winner probability</span>
           </>
         ) : (
           <>
             <span className={`block text-[14px] font-bold tabular-nums ${toneClass(r.tone)}`}>{r.headlineValue}</span>
-            <span className="block text-[9px] uppercase tracking-wide text-white/35">{r.headlineLabel}</span>
+            <span className="block text-[9px] uppercase tracking-wide text-ink-dim">{r.headlineLabel}</span>
           </>
         )}
       </span>
-      <ChevronDown size={14} className="shrink-0 text-white/30" />
+      <ChevronDown size={14} className="shrink-0 text-ink-dim" />
     </button>
   );
 }
@@ -402,20 +402,20 @@ function CandidateCard({ result, rank, focus }: { result: LabResult; rank: numbe
   const riskVerdict = ew?.risk.verdict;
 
   return (
-    <article className="rounded-2xl border border-violet-400/35 bg-violet-500/[0.04] p-3 shadow-[0_0_28px_rgba(139,92,246,0.14)] ring-1 ring-violet-400/15">
+    <article className="rounded-2xl border border-pending/35 bg-pending/[0.04] p-3 shadow-[0_0_28px_rgba(139,92,246,0.14)] ring-1 ring-pending/15">
       {/* Identity row */}
       <div className="flex items-start gap-2.5">
         <RankChip n={rank} />
         <Monogram symbol={r.symbol} />
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-2">
-            <span className="text-[16px] font-bold text-white">{r.symbol}</span>
-            {r.companyName !== r.symbol ? <span className="truncate text-[11px] text-white/45">{r.companyName}</span> : null}
+            <span className="text-[16px] font-bold text-ink-title">{r.symbol}</span>
+            {r.companyName !== r.symbol ? <span className="truncate text-[11px] text-ink-3">{r.companyName}</span> : null}
           </div>
-          <p className="truncate text-[11px] text-white/40">{r.subtitle}</p>
+          <p className="truncate text-[11px] text-ink-3">{r.subtitle}</p>
         </div>
         {r.tone === 'strong' ? (
-          <span className="shrink-0 rounded-full border border-emerald-400/40 bg-emerald-500/[0.06] px-2 py-0.5 text-[10px] font-medium text-emerald-300">
+          <span className="shrink-0 rounded-full border border-positive/40 bg-positive-tint px-2 py-0.5 text-[10px] font-medium text-positive">
             Strong candidate
           </span>
         ) : null}
@@ -431,7 +431,7 @@ function CandidateCard({ result, rank, focus }: { result: LabResult; rank: numbe
 
       {/* Distinguishing trait (real: the engine's present_traits) */}
       {trait ? (
-        <p className="mt-2 w-full rounded-lg border border-emerald-400/20 bg-emerald-500/[0.07] px-2.5 py-1.5 text-[11px] text-emerald-200/85">
+        <p className="mt-2 w-full rounded-lg border border-positive/20 bg-positive-tint px-2.5 py-1.5 text-[11px] text-positive">
           {trait}
         </p>
       ) : null}
@@ -456,7 +456,7 @@ function CandidateCard({ result, rank, focus }: { result: LabResult; rank: numbe
       {/* Strongest domains */}
       {strongest.length ? (
         <div className="mt-2.5">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-white/40">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">
             {ew ? 'Strongest domains' : 'Strongest drivers'}
           </p>
           <div className="mt-1 flex flex-wrap gap-1">
@@ -465,7 +465,7 @@ function CandidateCard({ result, rank, focus }: { result: LabResult; rank: numbe
               return (
                 <span
                   key={d}
-                  className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[10px] text-emerald-200/80"
+                  className="inline-flex items-center gap-1 rounded-md bg-positive-tint px-1.5 py-0.5 text-[10px] text-positive"
                 >
                   <IconCmp size={10} /> {d}
                 </span>
@@ -476,18 +476,18 @@ function CandidateCard({ result, rank, focus }: { result: LabResult; rank: numbe
       ) : null}
 
       {/* Primary risk */}
-      <div className="mt-2.5 flex items-start justify-between gap-2 rounded-lg border border-white/8 bg-white/[0.02] px-2.5 py-1.5">
-        <span className="flex min-w-0 items-start gap-1.5 text-[11px] text-white/65">
-          <AlertTriangle size={12} className="mt-0.5 shrink-0 text-amber-400" />
+      <div className="mt-2.5 flex items-start justify-between gap-2 rounded-lg border border-ink/8 bg-ink/[0.02] px-2.5 py-1.5">
+        <span className="flex min-w-0 items-start gap-1.5 text-[11px] text-ink-2">
+          <AlertTriangle size={12} className="mt-0.5 shrink-0 text-accent" />
           <span className="min-w-0">
-            <span className="mr-1 text-[9px] font-semibold uppercase tracking-wide text-white/35">Primary risk</span>
+            <span className="mr-1 text-[9px] font-semibold uppercase tracking-wide text-ink-3">Primary risk</span>
             {r.primaryRisk}
           </span>
         </span>
         {riskVerdict ? (
           <span
             className={`shrink-0 text-[10px] font-semibold uppercase tracking-wide ${
-              riskVerdict === 'block' ? 'text-rose-300' : riskVerdict === 'review' ? 'text-amber-300' : 'text-emerald-300'
+              riskVerdict === 'block' ? 'text-negative-soft' : riskVerdict === 'review' ? 'text-accent' : 'text-positive'
             }`}
           >
             {riskVerdict}
@@ -501,7 +501,7 @@ function CandidateCard({ result, rank, focus }: { result: LabResult; rank: numbe
           type="button"
           onClick={() => setDetailOpen((v) => !v)}
           aria-expanded={detailOpen}
-          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-violet-500 px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-lg shadow-violet-500/25 transition hover:bg-violet-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+          className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-pending px-2.5 py-1.5 text-[11px] font-semibold text-panel shadow-lg shadow-pending/25 transition hover:bg-pending/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-focus"
         >
           {detailOpen ? 'Close finding' : 'Open finding'}
         </button>
@@ -519,7 +519,7 @@ function CandidateCard({ result, rank, focus }: { result: LabResult; rank: numbe
 
       {/* Full finding decode */}
       {detailOpen ? (
-        <div className="mt-3 border-t border-white/10 pt-1">
+        <div className="mt-3 border-t border-ink/10 pt-1">
           {ew ? <EwDetail r={ew} focus={focus} /> : r.radar ? <RadarDetail s={r.radar} /> : null}
         </div>
       ) : null}
@@ -530,16 +530,16 @@ function CandidateCard({ result, rank, focus }: { result: LabResult; rank: numbe
 function StatCell({ value, label, big }: { value: string; label: string; big?: boolean }) {
   return (
     <div className="glass-well rounded-lg px-2 py-1.5 text-center">
-      <div className={`font-bold tabular-nums text-white ${big ? 'text-[17px]' : 'text-[14px]'}`}>{value}</div>
-      <div className="mt-0.5 text-[8px] uppercase tracking-wide text-white/40">{label}</div>
+      <div className={`font-bold tabular-nums text-ink-title ${big ? 'text-[17px]' : 'text-[14px]'}`}>{value}</div>
+      <div className="mt-0.5 text-[8px] uppercase tracking-wide text-ink-3">{label}</div>
     </div>
   );
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="mt-3 border-t border-white/5 pt-3 first:mt-0 first:border-t-0 first:pt-2">
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-white/40">{title}</p>
+    <div className="mt-3 border-t border-ink/5 pt-3 first:mt-0 first:border-t-0 first:pt-2">
+      <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-3">{title}</p>
       <div className="mt-1.5">{children}</div>
     </div>
   );
@@ -549,11 +549,11 @@ function Bar({ label, value, cap, tone = 'sky' }: { label: string; value: number
   const pct = Math.max(0, Math.min(100, (value / cap) * 100));
   return (
     <div className="flex items-center gap-2">
-      <span className="w-24 shrink-0 truncate text-[11px] text-white/50">{label}</span>
-      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
-        <div className={`h-full rounded-full ${tone === 'emerald' ? 'bg-emerald-400/70' : 'bg-sky-400/70'}`} style={{ width: `${pct}%` }} />
+      <span className="w-24 shrink-0 truncate text-[11px] text-ink-3">{label}</span>
+      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-ink/10">
+        <div className={`h-full rounded-full ${tone === 'emerald' ? 'bg-positive/70' : 'bg-blue-info/70'}`} style={{ width: `${pct}%` }} />
       </div>
-      <span className="w-9 shrink-0 text-right font-mono text-[10px] text-white/45">{Math.round(value)}</span>
+      <span className="w-9 shrink-0 text-right font-mono text-[10px] text-ink-3">{Math.round(value)}</span>
     </div>
   );
 }
@@ -563,8 +563,8 @@ function RadarDetail({ s }: { s: SignalRow }) {
   return (
     <>
       <div className="mt-2 flex items-baseline gap-2">
-        <span className="text-2xl font-bold text-white">{s.score}</span>
-        <span className="text-[11px] text-white/45">recovery score</span>
+        <span className="text-2xl font-bold text-ink-title">{s.score}</span>
+        <span className="text-[11px] text-ink-3">recovery score</span>
       </div>
 
       <Section title="What drove the score">
@@ -578,7 +578,7 @@ function RadarDetail({ s }: { s: SignalRow }) {
       </Section>
 
       <Section title="Evidence">
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-white/55">
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-ink-2">
           <span>RSI {s.rsi.toFixed(1)}</span>
           <span>{s.distanceFromLow.toFixed(1)}% off 60-low</span>
           <span>vol {s.volumeRatio.toFixed(2)}x</span>
@@ -592,7 +592,7 @@ function RadarDetail({ s }: { s: SignalRow }) {
 
       {s.explanation.triggeredBecause.length ? (
         <Section title="Why it surfaced">
-          <ul className="space-y-1 text-[11px] text-white/60">
+          <ul className="space-y-1 text-[11px] text-ink-2">
             {s.explanation.triggeredBecause.map((t, i) => (
               <li key={i}>· {t}</li>
             ))}
@@ -602,7 +602,7 @@ function RadarDetail({ s }: { s: SignalRow }) {
 
       {s.explanation.missingConfirmation.length ? (
         <Section title="Missing confirmation">
-          <ul className="space-y-1 text-[11px] text-amber-200/70">
+          <ul className="space-y-1 text-[11px] text-accent">
             {s.explanation.missingConfirmation.map((t, i) => (
               <li key={i}>· {t}</li>
             ))}
@@ -612,7 +612,7 @@ function RadarDetail({ s }: { s: SignalRow }) {
 
       {s.explanation.riskNotes.length ? (
         <Section title="Risks">
-          <ul className="space-y-1 text-[11px] text-rose-200/70">
+          <ul className="space-y-1 text-[11px] text-negative-soft">
             {s.explanation.riskNotes.map((t, i) => (
               <li key={i}>· {t}</li>
             ))}
@@ -621,8 +621,8 @@ function RadarDetail({ s }: { s: SignalRow }) {
       ) : null}
 
       <Section title="Provenance">
-        <p className="text-[11px] text-white/45">Deterministic score (TS + Python golden-vector parity). Last updated {s.lastUpdated}.</p>
-        <Link href={`/tickers/${s.symbol}`} className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-sky-300 hover:underline">
+        <p className="text-[11px] text-ink-3">Deterministic score (TS + Python golden-vector parity). Last updated {s.lastUpdated}.</p>
+        <Link href={`/tickers/${s.symbol}`} className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-blue-info hover:underline">
           Open full ticker view <ArrowRight size={12} />
         </Link>
       </Section>
@@ -656,10 +656,10 @@ function EwDetail({ r, focus }: { r: EmergingWinnerResult; focus: string[] }) {
   return (
     <>
       <div className="mt-2 flex items-baseline gap-2">
-        <span className="text-2xl font-bold text-white">{Math.round(r.winner_similarity)}</span>
-        <span className="text-[11px] text-white/45">winner resemblance (0-100, not a probability)</span>
+        <span className="text-2xl font-bold text-ink-title">{Math.round(r.winner_similarity)}</span>
+        <span className="text-[11px] text-ink-3">winner resemblance (0-100, not a probability)</span>
       </div>
-      <p className="mt-1 text-[11px] text-white/50">
+      <p className="mt-1 text-[11px] text-ink-3">
         {r.stage_label} · {r.confidence} confidence · {Math.round(r.completeness * 100)}% data complete
       </p>
 
@@ -692,16 +692,16 @@ function EwDetail({ r, focus }: { r: EmergingWinnerResult; focus: string[] }) {
         <div className="space-y-1.5">
           {r.domains.map((d) => (
             <div key={d.key} className="flex items-center gap-2">
-              <span className={`w-24 shrink-0 truncate text-[11px] ${focus.includes(d.key) ? 'font-semibold text-sky-300' : 'text-white/50'}`}>
+              <span className={`w-24 shrink-0 truncate text-[11px] ${focus.includes(d.key) ? 'font-semibold text-blue-info' : 'text-ink-3'}`}>
                 {d.label}
               </span>
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-ink/10">
                 <div
-                  className={`h-full rounded-full ${d.coverage === 'unavailable' ? 'bg-white/15' : 'bg-sky-400/70'}`}
+                  className={`h-full rounded-full ${d.coverage === 'unavailable' ? 'bg-ink/15' : 'bg-blue-info/70'}`}
                   style={{ width: `${d.coverage === 'unavailable' ? 0 : Math.round(d.score ?? 0)}%` }}
                 />
               </div>
-              <span className="w-16 shrink-0 text-right text-[9px] uppercase tracking-wide text-white/35">{d.coverage}</span>
+              <span className="w-16 shrink-0 text-right text-[9px] uppercase tracking-wide text-ink-dim">{d.coverage}</span>
             </div>
           ))}
         </div>
@@ -712,10 +712,10 @@ function EwDetail({ r, focus }: { r: EmergingWinnerResult; focus: string[] }) {
           <div className="space-y-1">
             {funds.map((f, i) => (
               <div key={i} className="flex items-baseline justify-between gap-2 text-[11px]">
-                <span className="truncate text-white/55">{f.label}</span>
+                <span className="truncate text-ink-2">{f.label}</span>
                 <span className="flex shrink-0 items-baseline gap-2">
-                  <span className="font-mono text-white/70">{f.value}</span>
-                  {f.score != null ? <span className="w-8 text-right font-mono text-[10px] text-white/35">{Math.round(f.score)}</span> : null}
+                  <span className="font-mono text-ink-2">{f.value}</span>
+                  {f.score != null ? <span className="w-8 text-right font-mono text-[10px] text-ink-dim">{Math.round(f.score)}</span> : null}
                 </span>
               </div>
             ))}
@@ -737,24 +737,24 @@ function EwDetail({ r, focus }: { r: EmergingWinnerResult; focus: string[] }) {
       <Section title="What it resembles">
         <div className="space-y-1 text-[11px]">
           {r.analogues.nearest_winners.slice(0, 2).map((a, i) => (
-            <p key={`w${i}`} className="text-emerald-200/70">
+            <p key={`w${i}`} className="text-positive">
               ↑ {a.name} · {a.archetype} · {Math.round(a.similarity)}
             </p>
           ))}
           {r.analogues.nearest_failures.slice(0, 1).map((a, i) => (
-            <p key={`f${i}`} className="text-rose-200/70">
+            <p key={`f${i}`} className="text-negative-soft">
               ↓ {a.name} · {a.archetype} · {Math.round(a.similarity)}
             </p>
           ))}
           {r.analogues.missing_vs_top_winner.length ? (
-            <p className="text-white/45">Missing vs top winner: {r.analogues.missing_vs_top_winner.slice(0, 3).join(', ')}</p>
+            <p className="text-ink-3">Missing vs top winner: {r.analogues.missing_vs_top_winner.slice(0, 3).join(', ')}</p>
           ) : null}
         </div>
       </Section>
 
       {r.risks.length ? (
         <Section title="Risks / what's missing">
-          <ul className="space-y-1 text-[11px] text-rose-200/70">
+          <ul className="space-y-1 text-[11px] text-negative-soft">
             {r.risks.slice(0, 4).map((t, i) => (
               <li key={i}>· {t}</li>
             ))}
@@ -763,11 +763,11 @@ function EwDetail({ r, focus }: { r: EmergingWinnerResult; focus: string[] }) {
       ) : null}
 
       <Section title="Provenance">
-        <p className="text-[11px] leading-relaxed text-white/45">{r.analogues.provenance}</p>
-        <p className="mt-1 text-[10px] text-white/35">
+        <p className="text-[11px] leading-relaxed text-ink-3">{r.analogues.provenance}</p>
+        <p className="mt-1 text-[10px] text-ink-dim">
           {r.engine_version} · {Number.isNaN(new Date(r.generated_at).getTime()) ? r.generated_at : new Date(r.generated_at).toLocaleString()}
         </p>
-        <Link href="/emerging-winners" className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-sky-300 hover:underline">
+        <Link href="/emerging-winners" className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-blue-info hover:underline">
           Open the full card in Emerging Winners <ArrowRight size={12} />
         </Link>
       </Section>
@@ -777,9 +777,9 @@ function EwDetail({ r, focus }: { r: EmergingWinnerResult; focus: string[] }) {
 
 function Stat({ k, v, danger }: { k: string; v: string; danger?: boolean }) {
   return (
-    <div className="rounded-lg border border-white/5 bg-white/[0.03] px-2 py-1.5">
-      <div className={`text-[15px] font-bold ${danger ? 'text-rose-300' : 'text-white'}`}>{v}</div>
-      <div className="text-[10px] text-white/40">{k}</div>
+    <div className="rounded-lg border border-ink/5 bg-ink/[0.03] px-2 py-1.5">
+      <div className={`text-[15px] font-bold ${danger ? 'text-negative-soft' : 'text-ink-title'}`}>{v}</div>
+      <div className="text-[10px] text-ink-3">{k}</div>
     </div>
   );
 }
