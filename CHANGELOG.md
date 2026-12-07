@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.164.8] - 2026-12-07
+
+Who has sat the messaging exam.
+
+### Changed
+
+- The AI operations page says which writers have sat the messaging exam and when. Today only the code-only writer has.
+- One command lists who has no score and why, without calling any model.
+
 ## [0.164.7] - 2026-12-07
 
 A send queue so a scheduled message goes once, and a missed one shows.
@@ -2782,7 +2791,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.7...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.8...HEAD
+[0.164.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.7...v0.164.8
 [0.164.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.6...v0.164.7
 [0.164.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.5...v0.164.6
 [0.164.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.4...v0.164.5
