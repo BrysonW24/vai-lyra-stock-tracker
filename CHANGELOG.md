@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.165.16] - 2026-12-07
+
+The index comparison names its source and date.
+
+### Changed
+
+- The index figures on your portfolio now say they come from Yahoo Finance and the date of the latest one.
+- The By name, By theme and By currency labels are easier to read.
+
 ## [0.165.15] - 2026-12-07
 
 Edit your holdings on a phone, one question at a time.
@@ -2918,7 +2927,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.15...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.16...HEAD
+[0.165.16]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.15...v0.165.16
 [0.165.15]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.14...v0.165.15
 [0.165.14]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.13...v0.165.14
 [0.165.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.12...v0.165.13
