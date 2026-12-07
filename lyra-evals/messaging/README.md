@@ -29,3 +29,7 @@ A model sits the same exam with `modelPrompt(case)` and is marked by `grade(case
 bake-off does with no change; `--sets messaging_exam` for it alone). The scorecard sets the model
 beside the code-only message type by type (`src/lib/messaging/exam-score.ts`), and says "offer" only
 when the model passed every case of a type three times over.
+
+`npm run exam:status` lists which configured writers have no current score and why, without calling
+any model. `-- --run` seats those that have a key (the founder's call); `-- --record FILE` records a
+`scorecard.json` from elsewhere. Sittings are kept in `exam/sittings.json` and shown on `/ai-ops`.

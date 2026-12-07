@@ -37,21 +37,24 @@ concurrency:
 jobs:
   smoke:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 100 # to find when main first moved ahead of the live version
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
 
       # Deploys are manual (the Vercel project is deliberately not connected to git), so this is
-      # also the check that a push to main was actually followed by a deploy: if nobody deploys
-      # within the window, the live version stays behind this commit's and the run goes red.
+      # also the check that a push to main was actually followed by a deploy. While a healthy site
+      # is on an older version the deploy is "pending" and the run keeps waiting; once main has been
+      # ahead for 45 minutes it is "missed" and the run goes red. A down site still fails in 10.
       - name: Wait for deploy + probe live surfaces
         env:
           APP_BASE_URL: ${{ vars.APP_BASE_URL || secrets.APP_BASE_URL || 'https://vai-lyra-stock-tracker.vercel.app' }}
-        run: node scripts/check-deploy-health.mjs --timeout 600 --interval 15
+        run: node scripts/check-deploy-health.mjs --timeout 600 --grace 2700 --interval 15
 
       - name: Notify on failure
         if: failure()

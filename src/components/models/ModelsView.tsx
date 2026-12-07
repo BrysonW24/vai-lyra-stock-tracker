@@ -23,7 +23,7 @@ import { ModelVerdict } from '@/components/models/ModelVerdict';
 
 const STAGE_STYLE: Record<ModelStage, string> = {
   live: 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/30',
-  'shadow-live': 'bg-sky-500/15 text-sky-300 ring-1 ring-sky-400/30',
+  'not-on': 'bg-sky-500/15 text-sky-300 ring-1 ring-sky-400/30',
   built: 'bg-amber-400/15 text-amber-300 ring-1 ring-amber-300/40',
   designed: 'bg-white/10 text-white/60',
 };
@@ -108,8 +108,8 @@ export function ModelsView() {
         role="note"
         className="mt-4 rounded-2xl border border-sky-400/20 bg-sky-500/[0.06] p-3 text-[12px] leading-relaxed text-sky-200/90"
       >
-        A model earns its way to a surface: Beta first (runs for real, logged to an immutable ledger), promoted to Live
-        only after its track record supports it. Stages and provenance below are stated exactly as they are.
+        A model earns its way to a surface: built first, then switched on and logged to an immutable ledger, and promoted
+        to Live only after its track record supports it. The Emerging Winner Engine is at the first step.
       </div>
 
       {MODEL_GROUPS.map((group) => (

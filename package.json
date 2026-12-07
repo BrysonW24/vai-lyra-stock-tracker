@@ -21,6 +21,7 @@
     "worker:emerging-winner-backtest": "node scripts/py.mjs -m workers.emerging_winner.backtest",
     "worker:emerging-winner-outcomes": "node scripts/py.mjs -m workers.emerging_winner.outcome_job",
     "scout:queue": "node scripts/scout-queue.mjs",
+    "exam:status": "node lyra-evals/exam-status.mjs",
     "check:ledgers": "node scripts/check-ledgers.mjs",
     "check:loops": "node scripts/check-loops.mjs",
     "check:model-registry": "node scripts/check-model-registry.mjs",

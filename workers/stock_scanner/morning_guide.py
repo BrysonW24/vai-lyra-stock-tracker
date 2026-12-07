@@ -337,7 +337,7 @@ def priorities(inputs: GuideInputs) -> list[str]:
         # A watchlist target is Lyra's "Buy under" level (watchlist_engine: price at or under it), so it
         # is reached from above, whatever price the name was added at.
         if price <= item.target:
-            ranked.append((1, 0.0, f"{item.symbol} closed at {money(price)}, at or under the {money(item.target)} buy level on your watchlist."))
+            ranked.append((1, 0.0, f"{item.symbol} closed at {money(price)}, at or under the {money(item.target)} buy level you set."))
 
     ranked.sort(key=lambda entry: (entry[0], -entry[1]))
     seen: set[str] = set()

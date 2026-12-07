@@ -28,7 +28,7 @@ const FILE_PATH = /^[/~.]|\\|\.gguf$/i;
 /** "Written by ..." in a reader's words: never a server path, and plain "Lyra" when the writer is unknown. */
 export function writtenBy(model: string, provider: string): string {
   const named = model.trim() && !FILE_PATH.test(model.trim()) ? modelName(model.trim()) : null;
-  if (provider === 'local') return named ? `Written by ${named}, ${modelHost(provider)}` : "Written by Lyra's own model";
+  if (provider === 'local') return named ? `Written by ${named}, ${modelHost(provider)}` : "Written by an open model running on Lyra's own machine";
   return named && HOSTED.has(provider) ? `Written by ${named}, ${modelHost(provider)}` : 'Written by Lyra';
 }
 
