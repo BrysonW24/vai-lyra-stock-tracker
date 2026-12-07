@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.195.6] - 2026-12-07
+
+Four small labels at 12px.
+
+### Changed
+
+- A few labels on the portfolio, track record and schedule screens are now 12px on every screen size.
+
 ## [0.161.3] - 2026-12-07
 
 Your portfolio total comes first.
@@ -2538,7 +2546,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.3...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.6...HEAD
+[0.195.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.3...v0.195.6
 [0.161.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.2...v0.161.3
 [0.161.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.1...v0.161.2
 [0.161.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.161.0...v0.161.1
