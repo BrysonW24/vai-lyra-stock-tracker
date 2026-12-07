@@ -1,6 +1,6 @@
 'use client';
 
-import { bookTotals, totalsByCurrency, unpricedNote, type CurrencyTotal } from '@/lib/portfolio-totals';
+import { bookTotals, totalsByCurrency, unpricedNote, weightText, type CurrencyTotal } from '@/lib/portfolio-totals';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -230,7 +230,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                           </Link>
                         </td>
                         <td className={`min-w-[12rem] px-3 py-2 ${statusFor(holding).due ? 'text-accent' : 'text-ink-2'}`}>{statusFor(holding).text}</td>
-                        <td className="px-3 py-2">{formatPercent(holding.portfolioWeight)}</td>
+                        <td className="px-3 py-2">{weightText(holding)}</td>
                         <td className="px-3 py-2">{formatQuantity(holding.quantity)}</td>
                         <td className="px-3 py-2">{formatCurrency(holding.averagePrice, holding.currency)}</td>
                         <td className="px-3 py-2">{formatCurrency(holding.currentPrice, holding.currency)}</td>
@@ -306,7 +306,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                       {/* The reader's own plan first, then weight; gain against cost last. */}
                       <p className={`mt-1 break-words text-xs leading-5 ${statusFor(holding).due ? 'text-accent' : 'text-ink'}`}>{statusFor(holding).text}</p>
                       <p className="font-mono text-[11px] text-ink-3">
-                        Weight {formatPercent(holding.portfolioWeight)} | {formatCurrency(holding.marketValue, holding.currency)}{holding.scanned === false ? ' | not scanned, price only' : ''}
+                        Weight {weightText(holding)} | {formatCurrency(holding.marketValue, holding.currency)}{holding.scanned === false ? ' | not scanned, price only' : ''}
                       </p>
                       <div className="mt-0.5 flex items-center justify-between gap-3 font-mono text-[11px]">
                         <p className={toneClass(holding.unrealisedPnl)}>{formatPercent(holding.unrealisedPnlPercent)} on cost</p>

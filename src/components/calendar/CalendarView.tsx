@@ -19,14 +19,16 @@ import { CalendarEventDrawer } from '@/components/calendar/CalendarEventDrawer';
 
 interface CalendarViewProps {
   signals: SignalRow[];
-  /** Server-fetched set: live nightly-synced tables when configured, re-anchored sample otherwise. */
+  /** Server-fetched set: the synced tables when configured, re-anchored sample otherwise. */
   events: CalendarEvent[];
   source: 'live' | 'sample';
+  /** When the events were last synced (ISO), where the rows say. */
+  updatedAt?: string | null;
   /** Server-computed ISO day so SSR and hydration agree on what "today" is. */
   todayIso: string;
 }
 
-export function CalendarView({ signals, events: allEvents, source, todayIso }: CalendarViewProps) {
+export function CalendarView({ signals, events: allEvents, source, updatedAt, todayIso }: CalendarViewProps) {
   const [viewMode, setViewMode] = useState<'agenda' | 'month'>('agenda');
   const [filterType, setFilterType] = useState<string | null>(null);
   const [showPortfolioOnly, setShowPortfolioOnly] = useState(false);
@@ -157,7 +159,7 @@ export function CalendarView({ signals, events: allEvents, source, todayIso }: C
           <div className="text-right text-xs text-ink-3">
             {filteredEvents.length} event{filteredEvents.length !== 1 ? 's' : ''} upcoming
             <span className="block font-mono text-[9px] uppercase tracking-[0.1em] text-ink-dim">
-              {source === 'live' ? 'Live - synced nightly' : 'Sample set - live sync lights up with Supabase + Finnhub'}
+              {source === 'sample' ? 'Sample set - not live events' : updatedAt ? `Last synced ${updatedAt.slice(0, 10)}` : 'Sync date not recorded'}
             </span>
           </div>
         </div>

@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.166.27  2026-12-07  Screens stop promising a nightly job, and weights show again
 0.166.26  2026-12-07  The privacy page says who can read your notes
 0.166.25  2026-12-07  The phone browser bar matches the theme
 0.166.24  2026-12-07  One failed lookup no longer stops other notices
@@ -736,7 +737,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(300 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(301 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
