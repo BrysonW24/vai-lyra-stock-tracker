@@ -85,6 +85,8 @@ const WORD_TICKERS: ReadonlySet<string> = new Set(['AI', 'APP', 'ARM', 'MAR', 'N
 const KNOWN_TICKERS: ReadonlySet<string> = new Set([...SCANNED_NAMES.map(([symbol]) => symbol), ...demoDashboardData.tickers.map((ticker) => ticker.symbol)]);
 /** Words that open a question, which the chat answers as before. */
 const ASKING = /^(how|what|why|when|where|which|who|is|are|can|could|does|do|did|should|will|would|tell|show)\b/i;
+/** Short words that, typed in capitals beside a number ("AT 5"), are still words. */
+const SMALL_WORDS: ReadonlySet<string> = new Set('A AM AN AND AT BE BY DO FOR GO IF IN IS IT ME MY NO OF OK ON OR SO TO UP US WE'.split(' '));
 /** Allowed beside a list: "100 NVDA and 20 shares CBA.AX". */
 const FILLER: ReadonlySet<string> = new Set(['i', 'hold', 'have', 'own', 'and', '&', 'x', 'shares', 'share', 'units', 'of', '@']);
 const QUANTITY = /^(x?\d[\d,]*(\.\d+)?x?)$/i;
@@ -112,7 +114,7 @@ export function readNamesReply(text: string): NamesReply | null {
     const upper = typed.toUpperCase();
     const suffix = /^[A-Z0-9]{1,8}\.([A-Z]{1,3})$/.exec(upper)?.[1];
     const known = KNOWN_TICKERS.has(upper) && (typed === upper || !WORD_TICKERS.has(upper));
-    const besideQuantity = typed === upper && /^[A-Z]{1,6}$/.test(upper) && [kept[index - 1], kept[index + 1]].some((near) => near !== undefined && QUANTITY.test(near));
+    const besideQuantity = typed === upper && /^[A-Z]{1,6}$/.test(upper) && !SMALL_WORDS.has(upper) && [kept[index - 1], kept[index + 1]].some((near) => near !== undefined && QUANTITY.test(near));
     if (QUOTE_SYMBOL_RE.test(upper) && (dollar || known || besideQuantity || (suffix !== undefined && YAHOO_SUFFIXES.has(suffix)))) {
       if (!symbols.includes(upper)) symbols.push(upper);
     } else if (words.length < 5) words.push(typed.slice(0, 16));

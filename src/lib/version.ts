@@ -29,6 +29,7 @@ export const RELEASES: Release[] = [
     highlights: [
       'With nothing saved, alerts the scanner sends itself now wait out 10pm to 7am Sydney, like the rest.',
       'Changing your rating brings the Open in Lyra button back with the others.',
+      'Telegram no longer states a fixed number of names followed, and a word beside a number is not saved as a ticker.',
     ],
   },
   {
