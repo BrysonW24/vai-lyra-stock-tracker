@@ -1,6 +1,8 @@
 /**
- * Reading the world board: Yahoo's daily chart for every instrument in instruments.ts - the same
- * source the live signals read - turned into a snapshot by compute.ts.
+ * Reading the world board: for every instrument in instruments.ts, the recorded session when it is
+ * still the newest there can be (stored.ts), else Yahoo's daily chart - the same source the live
+ * signals read - turned into a snapshot by compute.ts. When Yahoo does not answer, the last recorded
+ * session is shown under its own date.
  *
  * Bounded everywhere: each symbol has its own deadline, at most eight are in flight at once, and the
  * whole board has one too - a symbol not read by then is missing, like one that failed (and named as
@@ -17,6 +19,7 @@
 import { cacheGet, cacheSet, sharedStoreConfigured, upstashCommand } from '@/lib/cache';
 import { buildWorldSnapshot, dayIn, describeMove, type DailyBars, type InstrumentMove, type WorldSnapshot } from './compute';
 import { WORLD_INSTRUMENTS, type WorldInstrument } from './instruments';
+import { isCurrent, readStoredSessions } from './stored';
 
 const YAHOO_CHART = 'https://query1.finance.yahoo.com/v8/finance/chart/';
 const SYMBOL_TIMEOUT_MS = 8_000;
@@ -144,21 +147,37 @@ async function inBatches<T, R>(items: readonly T[], limit: number, work: (item: 
 }
 
 /**
- * Read the whole board now, uncached, within `budgetMs`: each symbol gets what is left of it (at
- * most its own eight seconds), and a symbol not started by then is missing rather than waited for.
+ * Read the whole board now, uncached, within `budgetMs`: the recorded sessions first, then each
+ * remaining symbol with what is left of the budget (at most its own eight seconds). A symbol with
+ * neither a live answer nor a recorded session is missing rather than waited for.
  */
-export async function readWorldSnapshot(nowMs: number = Date.now(), fetchImpl: typeof fetch = fetch, budgetMs: number = BOARD_DEADLINE_MS): Promise<WorldSnapshot> {
+export async function readWorldSnapshot(
+  nowMs: number = Date.now(),
+  fetchImpl: typeof fetch = fetch,
+  budgetMs: number = BOARD_DEADLINE_MS,
+  readStored: typeof readStoredSessions = readStoredSessions,
+): Promise<WorldSnapshot> {
   const stopAt = Date.now() + budgetMs;
-  const series = await inBatches(WORLD_INSTRUMENTS, CONCURRENCY, (instrument) => {
+  const stored = await readStored(nowMs);
+  let recorded = 0;
+  const series = await inBatches(WORLD_INSTRUMENTS, CONCURRENCY, async (instrument) => {
+    const kept = stored.get(instrument.symbol);
+    if (kept && isCurrent(instrument, kept.latest, nowMs)) {
+      recorded++;
+      return kept.bars;
+    }
     const left = stopAt - Date.now();
-    return left > 0 ? fetchDailyBars(instrument.symbol, fetchImpl, Math.min(SYMBOL_TIMEOUT_MS, left)) : Promise.resolve(null);
+    const live = left > 0 ? await fetchDailyBars(instrument.symbol, fetchImpl, Math.min(SYMBOL_TIMEOUT_MS, left)) : null;
+    if (live || !kept) return live;
+    recorded++;
+    return kept.bars;
   });
   const bars = new Map<string, DailyBars>();
   WORLD_INSTRUMENTS.forEach((instrument, index) => {
     const found = series[index];
     if (found) bars.set(instrument.symbol, found);
   });
-  return buildWorldSnapshot(bars, nowMs);
+  return { ...buildWorldSnapshot(bars, nowMs), recorded };
 }
 
 function complete(snapshot: WorldSnapshot): boolean {

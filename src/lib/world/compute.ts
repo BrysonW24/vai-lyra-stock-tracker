@@ -112,6 +112,8 @@ export interface WorldSnapshot {
   /** When this snapshot was computed (ISO). */
   asOf: string;
   moves: InstrumentMove[];
+  /** How many moves come from recorded sessions rather than a read made just now. */
+  recorded?: number;
   /** Labels of the instruments that could not be read this time. */
   missing: string[];
   regions: RegionMoves[];
