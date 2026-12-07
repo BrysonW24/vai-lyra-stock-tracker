@@ -24,10 +24,12 @@ export async function GET() {
     const user = userData.user;
     if (!user) return NextResponse.json({ ok: false, error: 'Sign in to export your data.' }, { status: 401 });
 
-    const [profile, settings, operator, twin] = await Promise.all([
+    const [profile, settings, operator, preferences, twin] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', user.id).maybeSingle(),
       supabase.from('user_settings').select('*').eq('user_id', user.id).maybeSingle(),
       supabase.from('operator_profiles').select('*').eq('user_id', user.id).maybeSingle(),
+      // Null until migration 062 is applied.
+      supabase.from('preference_profiles').select('profile, updated_at').eq('user_id', user.id).maybeSingle(),
       loadTwinReflection().catch(() => null),
     ]);
 
@@ -40,6 +42,7 @@ export async function GET() {
       profile: profile.data ?? null,
       settings: settings.data ?? null,
       operatorProfile: operator.data ?? null,
+      updatePreferences: preferences.data ?? null,
       // The portable twin: deterministic reflection (interests, habits, revealed risk), not raw logs.
       twin: twin
         ? {

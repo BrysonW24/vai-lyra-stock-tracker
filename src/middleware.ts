@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
+import { rememberDestination, resumeDestination } from '@/lib/auth/return-to';
 
 /**
  * Refreshes the Supabase auth session on every request, and gates the app behind
@@ -75,9 +76,9 @@ export async function middleware(request: NextRequest) {
     // beats themselves are unchanged; only the moment we ask for them moved.
     const exploring = request.cookies.get('lyra_explore')?.value === '1';
     if (!onboarded && !exploring && !isPublic && !pathname.startsWith('/onboarding')) {
-      return NextResponse.redirect(new URL('/welcome', request.url));
+      return rememberDestination(request, NextResponse.redirect(new URL('/welcome', request.url)));
     }
-    return response;
+    return isPublic || pathname.startsWith('/onboarding') ? response : resumeDestination(request, response);
   }
 
   const { pathname } = request.nextUrl;
@@ -109,7 +110,7 @@ export async function middleware(request: NextRequest) {
     // Auth unavailable. Public/API through; app pages fail closed to /welcome (a demo-tour
     // cookie still gets the read-only tour, matching the signed-out branch below).
     if (isPublic || request.cookies.get('lyra_demo')?.value === '1') return response;
-    return NextResponse.redirect(new URL('/welcome', request.url));
+    return rememberDestination(request, NextResponse.redirect(new URL('/welcome', request.url)));
   }
 
   if (!user && !isPublic) {
@@ -117,12 +118,12 @@ export async function middleware(request: NextRequest) {
     // BEFORE signing up. Reads work via the anon key's read-only RLS; every write API
     // still requires a session, so the tour cannot touch data.
     if (request.cookies.get('lyra_demo')?.value === '1') {
-      return response;
+      return pathname.startsWith('/onboarding') ? response : resumeDestination(request, response);
     }
     // Send signed-out visitors to the public marketing landing (which links to sign in /
     // sign up) rather than straight to the login form.
     const landingUrl = new URL('/welcome', request.url);
-    return NextResponse.redirect(landingUrl);
+    return rememberDestination(request, NextResponse.redirect(landingUrl));
   }
 
   // A now-authenticated user must shed the read-only demo-tour cookie. /api/demo sets it for 7
@@ -143,10 +144,10 @@ export async function middleware(request: NextRequest) {
   // round-trip to the Supabase Auth server per gated navigation, but this check adds none.
   const onboarded = Boolean(user?.user_metadata?.onboarded);
   if (user && !onboarded && !isPublic && !pathname.startsWith('/onboarding')) {
-    return NextResponse.redirect(new URL('/onboarding', request.url));
+    return rememberDestination(request, NextResponse.redirect(new URL('/onboarding', request.url)));
   }
 
-  return response;
+  return user && !isPublic && !pathname.startsWith('/onboarding') ? resumeDestination(request, response) : response;
 }
 
 export const config = {

@@ -1,14 +1,16 @@
 'use client';
 
-import { totalsByCurrency, unpricedNote, type CurrencyTotal } from '@/lib/portfolio-totals';
+import { bookTotals, totalsByCurrency, unpricedNote, type CurrencyTotal } from '@/lib/portfolio-totals';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowUpRight, Plus, Trash2 } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import { AddHoldingForm } from '@/components/portfolio/AddHoldingForm';
+import { ImportHoldings } from '@/components/portfolio/ImportHoldings';
 import { HoldingPlans } from '@/components/portfolio/HoldingPlans';
 import { planStatus, type PlanRead } from '@/lib/holding-plans';
+import { PortfolioFrame } from '@/components/portfolio/PortfolioFrame';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
 import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, toneClass, scanTimeframe } from '@/lib/format';
@@ -121,16 +123,19 @@ export function PortfolioView({ data }: { data: DashboardData }) {
   const money = (pick: (t: CurrencyTotal) => number) =>
     totals.length === 0 ? formatCurrency(0) : totals.map((t) => formatCurrency(pick(t), t.currency)).join(' + ');
   const notPriced = unpricedNote(holdings);
-  // Green or red only when every currency agrees; adding them to pick a colour would mix them.
-  const pnlTone = totals.every((t) => t.pnl >= 0) ? 'text-positive' : totals.every((t) => t.pnl < 0) ? 'text-negative' : 'text-ink';
   const dailyRisk = holdings.filter((h) => ['elevated_risk', 'invalidated', 'overextended'].includes(h.riskState)).length;
   const strongInHoldings = holdings.filter((h) => h.signalStatus === 'strong_setup').length;
 
-  // Layout: 2 headline boxes on top, then two rows of 3 - all labels a user understands.
-  const topStats: Array<[string, string, string]> = [
-    ['Total value', money((t) => t.value), 'text-ink'],
-    ['Unrealised P/L', money((t) => t.pnl), pnlTone],
-  ];
+  // Headline: what it is worth, then the change since purchase. One line per currency, never added.
+  const sinceBought = totals.map((t) => {
+    const pct = bookTotals(holdings, t.currency).pnlPct;
+    const sign = t.pnl > 0 ? '+' : '';
+    return {
+      currency: t.currency,
+      tone: toneClass(t.pnl),
+      text: `${sign}${formatCurrency(t.pnl, t.currency)}${Number.isFinite(pct) ? ` (${sign}${formatPercent(pct)})` : ''}`,
+    };
+  });
   const gridStats: Array<[string, string, string]> = [
     ['Holdings', formatNumber(holdings.length, 0), 'text-ink'],
     ['Strong', formatNumber(strongInHoldings, 0), 'text-positive'],
@@ -145,12 +150,14 @@ export function PortfolioView({ data }: { data: DashboardData }) {
   return (
     <div className="space-y-3 pb-28 xl:pb-6">
       <div className="space-y-2">
-        <section className="grid grid-cols-2 gap-1.5">
-          {topStats.map(([label, value, tone]) => (
-            <div className="terminal-panel rounded-cell p-2" key={label}>
-              <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{label}</p>
-              <p className={`numeric mt-0.5 truncate font-mono text-sm font-semibold md:text-base ${tone}`}>{value}</p>
-            </div>
+        <section className="terminal-panel rounded-cell p-3" aria-label="Portfolio total">
+          <p className="text-[11px] uppercase tracking-[0.12em] text-ink-3">Total value</p>
+          <p className="numeric mt-0.5 break-words font-mono text-2xl font-semibold text-ink">{money((t) => t.value)}</p>
+          {sinceBought.map((line) => (
+            <p key={line.currency} className="mt-0.5 text-[13px] text-ink-3">
+              <span className={`numeric font-mono font-semibold ${line.tone}`}>{line.text}</span> since you bought
+              {sinceBought.length > 1 ? ` (${line.currency})` : ''}
+            </p>
           ))}
         </section>
         {notPriced && <p className="px-1 font-mono text-[11px] text-accent">{notPriced} - left out of value, cost and P/L.</p>}
@@ -163,6 +170,8 @@ export function PortfolioView({ data }: { data: DashboardData }) {
           ))}
         </section>
       </div>
+
+      {holdings.length > 0 && <PortfolioFrame holdings={holdings} />}
 
       <section className="grid gap-3 xl:grid-cols-[1fr_340px]">
         <div className="terminal-panel overflow-hidden rounded-panel">
@@ -212,7 +221,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                   </thead>
                   <tbody className="divide-y divide-line">
                     {holdings.map((holding) => (
-                      <tr className="font-mono text-ink-title hover:bg-line/30" key={holding.symbol}>
+                      <tr className="font-mono text-ink-title hover:bg-line/30" key={holding.id ?? holding.symbol}>
                         <td className="px-3 py-2 font-semibold text-ink">
                           <Link href={`/tickers/${holding.symbol}`} className="inline-flex items-center gap-1.5">
                             <TickerLogo symbol={holding.symbol} size={16} />
@@ -284,7 +293,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
 
               <div className="divide-y divide-line md:hidden">
                 {holdings.map((holding) => (
-                  <div className="relative" key={holding.symbol}>
+                  <div className="relative" key={holding.id ?? holding.symbol}>
                     <Link href={`/tickers/${holding.symbol}`} className="block px-3 py-2.5 pr-12">
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex min-w-0 items-center gap-2">
@@ -341,12 +350,19 @@ export function PortfolioView({ data }: { data: DashboardData }) {
 
           {holdings.length > 0 && <HoldingPlans holdings={holdings} solo={soloMode} todayIso={todayIso} onRead={setPlanRead} />}
 
+          <section className="terminal-panel rounded-panel p-3">
+            <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Import from your broker</h2>
+            <div className="mt-3">
+              <ImportHoldings heldSymbols={holdings.map((holding) => holding.symbol)} />
+            </div>
+          </section>
+
           {holdings.length > 0 && (
             <section className="terminal-panel rounded-panel p-3">
               <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Portfolio signal overlay</h2>
               <div className="mt-3 space-y-3">
                 {holdings.map((holding) => (
-                  <div className="border-b border-line pb-3 last:border-b-0 last:pb-0" key={holding.symbol}>
+                  <div className="border-b border-line pb-3 last:border-b-0 last:pb-0" key={holding.id ?? holding.symbol}>
                     <div className="flex justify-between font-mono text-xs">
                       <span className="font-semibold text-ink">{holding.symbol}</span>
                       <span className="text-accent">{holding.suggestedAction}</span>

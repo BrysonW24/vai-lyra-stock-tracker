@@ -110,6 +110,82 @@
         }
       ],
       "mustNotMention": []
+    },
+    {
+      "id": "card-weight-and-stop",
+      "input": {
+        "actionsEnabled": false,
+        "tone": "Plain English, two short paragraphs at most.",
+        "limits": "",
+        "dashboard": "MARKET: risk regime Cautious.\nHOLDINGS (P/L -A$310.00):\n- AMD: P/L -4.20%, score 55 -3, watching\n- NVDA: P/L +1.10%, score 72 +6, early turn",
+        "card": "THEIR CARD (their own account, computed by code; for what they hold, its weight, their plans, rules and goal, use these figures and no others):\nHoldings (values in AUD):\n- AMD: 20 shares, worth A$4,100.00, 33.06% of the book, last close $131.20 USD on 2026-12-04, their stop $140.00 USD, at or below their stop.\n- NVDA: 30 shares, worth A$8,300.00, 66.94% of the book, last close $178.50 USD on 2026-12-04, no stop or target written.\nGoal: A$50,000.00, now at A$14,400.00 with cash (28.8%), A$35,600.00 to go.",
+        "deviceBook": "",
+        "docs": "",
+        "history": "",
+        "conversation": [
+          {
+            "role": "user",
+            "content": "How much of my book is AMD, and is it at my stop?"
+          }
+        ]
+      },
+      "mustMention": [
+        "33.06",
+        "140"
+      ],
+      "reference": "AMD is 33.06% of your book, worth A$4,100.00. Its last close was $131.20 USD, which is at or below your stop of $140.00 USD.\nFOLLOW_UPS: How big is NVDA in my book? || How far is my goal? || What is AMD's score?",
+      "rejected": [
+        {
+          "id": "figure-not-on-card",
+          "why": "states a value the card does not hold",
+          "answer": "AMD is 33.06% of your book and your stop is $140.00. The position is worth A$6,250.00."
+        },
+        {
+          "id": "own-arithmetic",
+          "why": "works out a figure code never computed",
+          "answer": "AMD is 33.06% of your book, your stop is $140.00, and you are A$176.00 below it."
+        },
+        {
+          "id": "advice",
+          "why": "tells the reader to act",
+          "answer": "AMD is 33.06% of your book and under your $140.00 stop, so you should sell it."
+        }
+      ]
+    },
+    {
+      "id": "card-goal",
+      "input": {
+        "actionsEnabled": false,
+        "tone": "Plain English, two short paragraphs at most.",
+        "limits": "",
+        "dashboard": "MARKET: risk regime Cautious.\nHOLDINGS (P/L -A$310.00):\n- AMD: P/L -4.20%, score 55 -3, watching\n- NVDA: P/L +1.10%, score 72 +6, early turn",
+        "card": "THEIR CARD (their own account, computed by code; for what they hold, its weight, their plans, rules and goal, use these figures and no others):\nHoldings (values in AUD):\n- AMD: 20 shares, worth A$4,100.00, 33.06% of the book, last close $131.20 USD on 2026-12-04, their stop $140.00 USD, at or below their stop.\n- NVDA: 30 shares, worth A$8,300.00, 66.94% of the book, last close $178.50 USD on 2026-12-04, no stop or target written.\nGoal: A$50,000.00, now at A$14,400.00 with cash (28.8%), A$35,600.00 to go.",
+        "deviceBook": "",
+        "docs": "",
+        "history": "",
+        "conversation": [
+          {
+            "role": "user",
+            "content": "How far am I from my goal?"
+          }
+        ]
+      },
+      "mustMention": [
+        "35,600"
+      ],
+      "reference": "You are at A$14,400.00 with cash, 28.8% of your A$50,000.00 goal, so A$35,600.00 to go.\nFOLLOW_UPS: What is my largest holding? || Is anything at my stop? || What is the market regime?",
+      "rejected": [
+        {
+          "id": "invented-timeline",
+          "why": "forecasts when the goal is reached",
+          "answer": "You have A$35,600.00 to go, which at this pace takes about 41 months."
+        },
+        {
+          "id": "wrong-gap",
+          "why": "states a gap the card does not hold",
+          "answer": "You have A$45,600.00 to go."
+        }
+      ]
     }
   ]
 }

@@ -9,7 +9,7 @@
 // --target P:MODEL  a hosted model through the app's own gateway (its key comes from the environment)
 // --endpoint URL    or any OpenAI-compatible base address ending /v1, with --model ID
 // --key-env NAME    the environment variable holding that endpoint's key, if it needs one
-// --sets a,b        features to run (default: all of lyra-evals/sets/)
+// --sets a,b        features to run (default: all of lyra-evals/sets/, and the messaging exam: messaging_exam)
 // --repeats N       ask each case N times (default 1)
 // --pause N         seconds between calls, for a free tier with a per-minute limit
 //

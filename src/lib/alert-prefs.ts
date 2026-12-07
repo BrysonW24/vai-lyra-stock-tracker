@@ -85,7 +85,7 @@ export function loadAlertPrefs(): AlertPrefs {
  * previously onboarding alert choices went nowhere in demo mode). Read-modify-write against
  * storage so other listeners see the committed value; returns the committed prefs.
  */
-function commitAlertPrefs(patch: Partial<AlertPrefs>): { prefs: AlertPrefs; storageOk: boolean } {
+function commitAlertPrefs(patch: Partial<AlertPrefs>, sync = true): { prefs: AlertPrefs; storageOk: boolean } {
   const next = { ...loadAlertPrefs(), ...patch };
   let storageOk = false;
   try {
@@ -100,7 +100,7 @@ function commitAlertPrefs(patch: Partial<AlertPrefs>): { prefs: AlertPrefs; stor
   // sends the fields the patch touched; fire-and-forget (a 401 in demo/signed-out is expected).
   const touchesMute = 'mode' in patch || 'mutedUntil' in patch;
   const touchesQuiet = 'quietHoursEnabled' in patch || 'quietStart' in patch || 'quietEnd' in patch;
-  if (touchesMute || touchesQuiet) {
+  if (sync && (touchesMute || touchesQuiet)) {
     const preferences: Record<string, unknown> = {};
     if (touchesMute) {
       preferences.muteAll = next.mode === 'muted';
@@ -136,6 +136,11 @@ export function saveAlertPrefs(patch: Partial<AlertPrefs>): AlertPrefs {
 /** Onboarding uses this stricter variant so Solo never claims completion after a rejected write. */
 export function saveAlertPrefsWithStatus(patch: Partial<AlertPrefs>): boolean {
   return commitAlertPrefs(patch).storageOk;
+}
+
+/** The device half only, for a caller that writes the account itself and reports what happened. */
+export function saveAlertPrefsOnDevice(patch: Partial<AlertPrefs>): boolean {
+  return commitAlertPrefs(patch, false).storageOk;
 }
 
 /** Shared alert-prefs state: read, update, and the derived status used by the header badge. */

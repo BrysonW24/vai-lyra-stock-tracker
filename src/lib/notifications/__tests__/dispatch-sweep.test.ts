@@ -4,7 +4,7 @@
  * failed chat delivery is retried exactly once (never looping, never re-retrying).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { sweepNotifications } from '../dispatch';
+import { dispatchNotificationEvent, sweepNotifications } from '../dispatch';
 import { baseTables, eventRow, fakeSupabase } from './fake-supabase';
 
 describe('sweepNotifications', () => {
@@ -123,5 +123,19 @@ describe('sweepNotifications', () => {
     expect(
       tables.notification_deliveries.some((row) => String(row.idempotency_key ?? '').endsWith(':retry1')),
     ).toBe(false);
+  });
+});
+
+describe('the day budget of scheduled messages', () => {
+  beforeEach(() => void vi.stubGlobal('fetch', vi.fn(async () => new Response('ok', { status: 200 }))));
+  afterEach(() => void vi.unstubAllGlobals());
+  const digest = (id: string) => ({ userId: 'u1', type: 'daily_digest' as const, title: `Summary ${id}`, body: 'Figures.', dedupeKey: id });
+
+  it('sends two scheduled summaries on one day and holds back the third', async () => {
+    const tables = baseTables();
+    const client = fakeSupabase(tables);
+    const results = [];
+    for (const id of ['a', 'b', 'c']) results.push(await dispatchNotificationEvent(client, digest(id)));
+    expect(results.map((result) => result.routeReason ?? 'sent')).toEqual(['sent', 'sent', "the day's 2 scheduled messages have gone"]);
   });
 });
