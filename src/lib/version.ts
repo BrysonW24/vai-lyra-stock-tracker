@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.172.3',
+    date: '2026-12-07',
+    title: 'The Signals list says ago once',
+    highlights: [
+      'On the home screen, the age of a pinned signal no longer reads ago twice.',
+    ],
+  },
+  {
     version: '0.172.2',
     date: '2026-12-07',
     title: 'Times that read as ago no longer break the first load',
