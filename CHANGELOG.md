@@ -14,35 +14,43 @@ A read that fails is said to have failed.
 
 - The Telegram message buttons no longer answer that you have no names, no settings or no account when Lyra only failed to read them.
 
-## [0.176.16] - 2026-12-07
+## [0.165.21] - 2026-12-07
 
-Muting a name keeps your earlier mutes.
-
-### Changed
-
-- If your muted names cannot be read, a mute is not saved and Lyra asks you to try again.
-- Switching the daily summary off now says it also stops the evening AI briefing.
-
-## [0.176.14] - 2026-12-07
-
-Quiet hours and message buttons, tidied.
+Fundamentals no longer calls a slow read a failed one.
 
 ### Changed
 
-- Alerts the scanner sends itself during quiet hours now arrive without a sound instead of being dropped - 10pm to 7am Sydney if you have set nothing.
-- Changing your rating brings the Open in Lyra button back with the others.
-- Telegram no longer states a fixed number of names followed, and a word beside a number is not saved as a ticker.
+- A company Lyra ran out of time for is shown as still to be read, never as failed.
 
-## [0.176.13] - 2026-12-07
+## [0.165.20] - 2026-12-07
 
-Sign-up no longer saves everyday words as holdings.
+Your morning days, on what Lyra knows about you.
 
 ### Changed
 
-- Replying later, maybe or cheers when asked for your names moves on and saves nothing.
-- A word Lyra does not recognise is asked about, never saved as a ticker.
+- The page now shows the days for your morning message and your evening message separately.
 
-## [0.176.12] - 2026-12-07
+## [0.165.19] - 2026-12-07
+
+Messages: what Lyra sent you, and why.
+
+### Changed
+
+- A new screen under your account lists what Lyra sent you, newest first, each with the rule or schedule that sent it.
+- It shows how each one went out, whether you opened it, and what is still waiting on quiet hours or your hourly limit.
+- Messages that scheduled jobs send straight to Telegram are not listed yet, and the screen says so.
+
+## [0.165.18] - 2026-12-07
+
+See what Lyra knows about you, and correct or clear it.
+
+### Changed
+
+- A new screen under your account lists your setup answers, holdings and watchlist counts, message choices and what Lyra noticed, and says whether each is kept with your account or on this device.
+- Change any of it from the same screen, clear your setup answers or what was noticed, and download your account.
+- Facts you tell Lyra will be listed and can be forgotten once memory is switched on.
+
+## [0.165.17] - 2026-12-07
 
 Quiet hours are read the way you set them.
 
@@ -51,15 +59,132 @@ Quiet hours are read the way you set them.
 - Switching quiet hours off now switches them off for alerts the scanner sends itself.
 - A start or end with minutes, like 10:30pm, is honoured to the minute.
 
-## [0.176.9] - 2026-12-07
+## [0.165.16] - 2026-12-07
 
-The same buttons under every scheduled message.
+The index comparison names its source and date.
 
 ### Changed
 
-- Why?, Mute a name, Less like this and Open in Lyra now sit under every scheduled Telegram message, not only the circle reads.
-- Mute a name offers your own watchlist and can be undone: tap Undo, or send /muted to see and unmute each name.
-- Less like this lets you switch off the daily summary or the weekly report.
+- The index figures on your portfolio now say they come from Yahoo Finance and the date of the latest one.
+- The By name, By theme and By currency labels are easier to read.
+
+## [0.165.15] - 2026-12-07
+
+Edit your holdings on a phone, one question at a time.
+
+### Changed
+
+- A new screen to add, change or remove a holding with large buttons, reached from the portfolio page.
+- Importing a broker file is on the same screen.
+
+## [0.165.14] - 2026-12-07
+
+Earnings notices stay when the evening update is off.
+
+### Changed
+
+- If you turn off daily summaries or the evening time, or leave a weekday out, you still get a notice before a name of yours reports.
+- The same applies to names the evening update does not list, such as holdings on another market.
+- The pilot line on these messages no longer gives a count of names covered.
+
+## [0.165.13] - 2026-12-07
+
+Small labels at 12px.
+
+### Changed
+
+- A few labels on the portfolio, track record and schedule screens are now 12px on every screen size.
+
+## [0.165.12] - 2026-12-07
+
+Holdings open on your plan.
+
+### Changed
+
+- Each holding now leads with where it stands against the level and review date you set, then its weight, with gain against cost last.
+
+## [0.165.11] - 2026-12-07
+
+The morning slot covers Saturday.
+
+### Changed
+
+- The morning and evening times now have their own days. Mornings start at Tuesday to Saturday, so Friday's US session is not missed.
+
+## [0.165.10] - 2026-12-07
+
+A stock split no longer reads as a fall.
+
+### Changed
+
+- Fixed: after a split, older stored world closes kept their old price, so the 20-day move and three-month high could show a fall that never happened.
+
+## [0.165.9] - 2026-12-07
+
+Groundwork for a record of what Lyra sent you and why.
+
+### Changed
+
+- Lyra can now keep, for your account only, when each message went, on which channel and why. It never keeps the wording there.
+- The record starts once its database tables are added. Sending is unchanged either way.
+
+## [0.165.8] - 2026-12-07
+
+Choose your alert mode where you set up messages.
+
+### Changed
+
+- The notification settings now say that alerts about a single stock are off until you choose Live, Quiet or Custom, and what each one sends.
+- Saving other settings or snoozing alerts no longer picks a mode for you.
+
+## [0.165.7] - 2026-12-07
+
+Groundwork: circle members can live in the database.
+
+### Changed
+
+- Circle member records can now be copied to the database and read from there when switched on. Nothing changes until then.
+
+## [0.165.6] - 2026-12-07
+
+Groundwork: one record for each person.
+
+### Changed
+
+- Lyra can now tell that an account, a Telegram chat and an email address belong to one person, but only when each is proven. Nothing sends differently yet.
+
+## [0.165.4] - 2026-12-07
+
+The privacy page shows when it really changed.
+
+### Changed
+
+- The privacy page's Last updated date no longer shows today's date on every visit.
+
+## [0.165.3] - 2026-12-07
+
+The privacy page names your holding and trade notes.
+
+### Changed
+
+- The privacy policy now lists the plan you can write for a holding and your reason for a trade, and where they are kept.
+
+## [0.165.1] - 2026-12-07
+
+The feedback question no longer covers the phone menu.
+
+### Changed
+
+- On a phone the "Has Lyra helped you trade?" card now sits above the bottom buttons.
+
+## [0.165.0] - 2026-12-07
+
+Subscribe says what is true today.
+
+### Changed
+
+- The free evening briefing is not being sent yet, and the subscribe page, form, email and bot replies now say so, with no time promised.
+- Subscribing still holds your place: you get it when it starts.
 
 ## [0.164.9] - 2026-12-07
 
@@ -2857,8 +2982,26 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.17...HEAD
 [0.176.17]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.16...v0.176.17
-[0.176.16]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.14...v0.176.16
-[0.176.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.9...v0.176.13
+[0.165.21]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.20...v0.165.21
+[0.165.20]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.19...v0.165.20
+[0.165.19]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.18...v0.165.19
+[0.165.18]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.17...v0.165.18
+[0.165.17]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.16...v0.165.17
+[0.165.16]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.15...v0.165.16
+[0.165.15]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.14...v0.165.15
+[0.165.14]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.13...v0.165.14
+[0.165.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.12...v0.165.13
+[0.165.12]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.11...v0.165.12
+[0.165.11]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.10...v0.165.11
+[0.165.10]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.9...v0.165.10
+[0.165.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.8...v0.165.9
+[0.165.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.7...v0.165.8
+[0.165.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.6...v0.165.7
+[0.165.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.4...v0.165.6
+[0.165.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.3...v0.165.4
+[0.165.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.1...v0.165.3
+[0.165.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.0...v0.165.1
+[0.165.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.9...v0.165.0
 [0.164.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.8...v0.164.9
 [0.164.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.7...v0.164.8
 [0.164.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.6...v0.164.7

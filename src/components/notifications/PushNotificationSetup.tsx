@@ -1,5 +1,7 @@
 'use client';
 
+import { AlertModeChoice, type ChoosableMode } from '@/components/notifications/AlertModeChoice';
+import { saveAlertPrefsOnDevice } from '@/lib/alert-prefs';
 import { deviceTimezone } from '@/lib/timezone';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, BellRing, Check, ExternalLink, Save, Smartphone, X } from 'lucide-react';
@@ -297,7 +299,9 @@ export function PushNotificationSetup() {
       const response = await fetch('/api/notifications', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ preferences: { ...nextPrefs, timezone: deviceTimezone() } }),
+        // The mode is left out: what is loaded for a reader who never chose is the default, and sending
+        // it back would choose it for them and start single-stock alerts.
+        body: JSON.stringify({ preferences: { ...nextPrefs, alertMode: undefined, timezone: deviceTimezone() } }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || data.ok === false) throw new Error(data.error || 'Could not save alert preferences.');
@@ -305,6 +309,26 @@ export function PushNotificationSetup() {
       setTimeout(() => setNotice(null), 2200);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save alert preferences.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function chooseMode(mode: ChoosableMode) {
+    setBusy('prefs');
+    setError(null);
+    try {
+      const response = await fetch('/api/notifications', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ preferences: { alertMode: mode, muteAll: false, mutedUntil: null, timezone: deviceTimezone() } }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data.ok === false) throw new Error(data.error || 'Could not save your alert mode.');
+      updatePrefs({ alertMode: mode, perStockPings: true, muteAll: false });
+      saveAlertPrefsOnDevice({ mode, mutedUntil: null });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save your alert mode.');
     } finally {
       setBusy(null);
     }
@@ -457,6 +481,16 @@ export function PushNotificationSetup() {
           label={slackWebhook && !slackVerified ? 'Slack unverified' : `Slack ${prefs.slackEnabled && slackVerified ? 'on' : 'off'}`}
         />
       </div>
+
+      {settingsLoaded && (
+        <AlertModeChoice
+          mode={prefs.alertMode}
+          chosen={prefs.perStockPings === true}
+          muted={prefs.muteAll}
+          busy={busy !== null}
+          onChoose={(mode) => void chooseMode(mode)}
+        />
+      )}
 
       <section className="space-y-2 border-t border-line pt-3">
         <div className="flex items-start justify-between gap-3">

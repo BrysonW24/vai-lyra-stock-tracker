@@ -17,7 +17,7 @@ const share = (value: number) => `${value.toFixed(0)}%`;
 function Shares({ title, rows }: { title: string; rows: Share[] }) {
   return (
     <div>
-      <p className="text-[10px] uppercase tracking-[0.12em] text-ink-3">{title}</p>
+      <p className="text-[12px] uppercase tracking-[0.12em] text-ink-3">{title}</p>
       <ul className="mt-1 space-y-0.5 font-mono text-xs text-ink-2">
         {rows.slice(0, TOP).map((row) => (
           <li className="flex justify-between gap-3" key={row.name}>
@@ -58,21 +58,21 @@ export function PortfolioFrame({ holdings }: { holdings: PortfolioHolding[] }) {
         <>
           <p className="mt-2 font-mono text-xs text-ink-2">
             About {formatCurrency(totalAud, 'AUD')}
-            {known?.audPerUsd && byCurrency.some((c) => c.name === 'USD') ? ` at ${known.audPerUsd} AUD per USD (${known.rateSession})` : ''}
+            {known?.audPerUsd && byCurrency.some((c) => c.name === 'USD') ? ` at ${known.audPerUsd} AUD per USD (Yahoo Finance, ${known.rateSession})` : ''}
           </p>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <Shares title="By name" rows={byName} />
             <Shares title="By theme" rows={byTheme} />
             <Shares title="By currency" rows={byCurrency} />
           </div>
-          <p className="mt-2 text-[11px] text-ink-3">A company can sit in more than one theme.</p>
+          <p className="mt-2 text-[12px] text-ink-3">A company can sit in more than one theme.</p>
         </>
       )}
-      {leftOut.length > 0 && <p className="mt-1 text-[11px] text-ink-3">Not counted: {leftOut.join(', ')}</p>}
+      {leftOut.length > 0 && <p className="mt-1 text-[12px] text-ink-3">Not counted: {leftOut.join(', ')}</p>}
       {compared.map((row) => (
         <p className="mt-2 text-xs leading-5 text-ink-2" key={row.currency}>
           Your {row.currency} holdings: {formatPercent(row.yoursPct)} since you bought. The same money in the {row.index} on the same dates:{' '}
-          {formatPercent(row.indexPct)}.
+          {formatPercent(row.indexPct)} (Yahoo Finance, as at {row.indexDate}).
           {row.skipped > 0 ? <span className="text-ink-3"> {row.skipped} without a price or a usable purchase date left out.</span> : null}
         </p>
       ))}

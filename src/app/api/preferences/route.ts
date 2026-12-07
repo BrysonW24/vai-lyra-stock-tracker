@@ -17,6 +17,7 @@ const Change = z
       .object({
         morning: z.string().max(5).nullable(),
         evening: z.string().max(5).nullable(),
+        morningDays: z.array(z.number().int().min(0).max(6)).max(7),
         days: z.array(z.number().int().min(0).max(6)).max(7),
         timezone: z.string().max(64),
         quietStart: z.string().max(5),

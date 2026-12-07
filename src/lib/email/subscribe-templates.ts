@@ -4,6 +4,7 @@
  * the gradient button so the CTA renders in clients that strip gradients. Every value that came
  * from the form is escaped before it is placed in markup.
  */
+import { BRIEFING_NOT_YET, BRIEFING_WHEN, briefingIsOn } from '@/lib/briefing-schedule';
 import { escapeHtml } from '@/lib/notifications/telegram-templates';
 
 export interface ConfirmEmailInput {
@@ -21,6 +22,8 @@ export interface EmailContent {
 export function confirmSubscriptionEmail({ confirmUrl, summary }: ConfirmEmailInput): EmailContent {
   const url = escapeHtml(confirmUrl);
   const what = escapeHtml(summary);
+  const live = briefingIsOn();
+  const intro = live ? `One tap and the AI briefing starts arriving ${BRIEFING_WHEN}` : `${BRIEFING_NOT_YET} One tap confirms your place for it`;
   const html = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F7F6F2;padding:32px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
   <tr>
     <td align="center">
@@ -35,7 +38,7 @@ export function confirmSubscriptionEmail({ confirmUrl, summary }: ConfirmEmailIn
         <tr>
           <td style="padding:6px 32px 0;">
             <h1 style="margin:0;font-size:22px;line-height:1.25;color:#0E1E3A;font-weight:600;">Confirm your evening briefing</h1>
-            <p style="margin:12px 0 0;font-size:15px;line-height:1.6;color:#5A6B82;">One tap and the AI briefing starts arriving around 8pm Sydney, Tuesday to Saturday: what moved in AI for investors, every item checked against the source it came from. You asked for ${what}.</p>
+            <p style="margin:12px 0 0;font-size:15px;line-height:1.6;color:#5A6B82;">${intro}: what moved in AI for investors, every item checked against the source it came from. You asked for ${what}.</p>
           </td>
         </tr>
         <tr>
@@ -62,7 +65,7 @@ export function confirmSubscriptionEmail({ confirmUrl, summary }: ConfirmEmailIn
   const text = [
     'Confirm your Lyra evening briefing',
     '',
-    `Open this link to start receiving the AI briefing around 8pm Sydney, Tuesday to Saturday (${summary}):`,
+    live ? `Open this link to start receiving the AI briefing ${BRIEFING_WHEN} (${summary}):` : `${BRIEFING_NOT_YET} Open this link to confirm (${summary}):`,
     confirmUrl,
     '',
     "If you didn't ask for this, ignore it - nothing is sent until the link is opened. Every briefing carries an unsubscribe link.",
