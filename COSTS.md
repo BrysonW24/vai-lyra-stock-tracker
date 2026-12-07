@@ -133,6 +133,10 @@ review measured; the first forced run after the credit is topped up is the measu
 | Telegram Bot API | One message a morning to the operator | Free | Through the app's bot, like the read |
 
 No model call: the guide costs nothing and still goes out on a morning after the AI could not run.
+
+Reader guides (`reader-guide.yml`, off by default) use the same two free sources, once per distinct
+symbol per run across all readers, and add no paid service. The hourly job runs only while
+`ENABLE_READER_GUIDE` is true (Actions minutes are free on a public repository).
 The evening fun fact is free too - it comes from Lyra's own sourced facts library, not a model.
 
 #### The nightly content review (v0.137.0: `content-review.yml`, Claude on the repo's own key)

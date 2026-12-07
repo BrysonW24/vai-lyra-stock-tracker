@@ -38,8 +38,8 @@ export const PERSON_TABLES: readonly PersonTable[] = [
     'trade_day_snapshots', 'trade_journal_entries', 'trading_settings', 'user_alert_preferences',
     'user_education_progress', 'user_research_notes', 'user_settings', 'user_strategies', 'user_trade_logs',
     'watchlist_items', 'watchlist_signal_overlay',
-    // Written before their migrations are on main or applied (067, 068, 083); a missing table is skipped.
-    'holding_plans', 'trade_reasons', 'person_facts',
+    // Written before their migrations are on main or applied (067, 068, 077, 083); a missing table is skipped.
+    'holding_plans', 'trade_reasons', 'person_facts', 'send_queue',
   ),
   ...explicit('api_usage_logs', 'briefing_subscribers', 'community_ideas', 'notification_engagements'),
 ];
