@@ -52,6 +52,46 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.159.7',
+    date: '2026-12-07',
+    title: 'Ask Lyra in Telegram about your levels, your goal and your week',
+    highlights: [
+      'New commands: /why, /level, /goal, /week and /when.',
+      'Send /level NVDA 120 to set a price level on a name you watch, or /level to list them.',
+      'Each answer is read from your own account. None of them suggests what to do.',
+    ],
+  },
+  {
+    version: '0.159.6',
+    date: '2026-12-07',
+    title: 'Pick when you hear from Lyra',
+    highlights: [
+      'A new Message schedule screen under your account: a morning time, an evening time, the days, and your quiet hours in one place.',
+      'Lyra does not send at the morning and evening times yet - the screen says so and keeps your choice.',
+      'It says where each choice is kept: with your account, or on this device only.',
+    ],
+  },
+  {
+    version: '0.159.4',
+    date: '2026-12-07',
+    title: 'Chat answers from your own account summary',
+    highlights: [
+      'Signed in, Ask Lyra now reads one code-built summary of your account: what you hold, each weight, your stops, targets and watch levels, and your goal.',
+      'Each of those figures has one source. The AI cannot work out or add figures of its own.',
+    ],
+  },
+  {
+    version: '0.159.3',
+    date: '2026-12-07',
+    title: 'Fewer messages, and your own levels reported in your words',
+    highlights: [
+      'When a watched name closes the hour across a level you set, Lyra says so in those words and nothing more.',
+      'Single-stock pings are now off until you choose an alert mode. A level you set still reaches you.',
+      'At most two scheduled summaries are sent in a day, and the daily one says when none of your levels was crossed.',
+      'The Updates and Briefing pages name who wrote the text in plain words, never a file on a server.',
+    ],
+  },
+  {
     version: '0.159.2',
     date: '2026-12-07',
     title: 'A weekly report on how messages are doing',
