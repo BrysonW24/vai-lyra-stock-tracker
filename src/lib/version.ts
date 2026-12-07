@@ -23,6 +23,12 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.176.3',
+    date: '2026-12-07',
+    title: 'The largest holding is not named from an unchecked share count',
+    highlights: ['While share splits are loading, the Largest tile and the portfolio shares say Checking splits. If they cannot be read, both say the split is unchecked.'],
+  },
+  {
     version: '0.176.2',
     date: '2026-12-07',
     title: 'Coverage tile states real sectors',

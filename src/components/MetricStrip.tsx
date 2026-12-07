@@ -1,6 +1,6 @@
 'use client';
 
-import { bookTotals, weightText, isPriced, noGainWords } from '@/lib/portfolio-totals';
+import { bookTotals, weightText, isPriced, noGainWords, splitsUnchecked } from '@/lib/portfolio-totals';
 import { Activity, BellRing, BriefcaseBusiness, Radar, TrendingDown, TrendingUp, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { DashboardData } from '@/types/scanner';
@@ -37,6 +37,10 @@ function scanHoursAgo(finishedAt: string): number {
   if (!Number.isFinite(finished)) return Infinity;
   return (Date.now() - finished) / 3_600_000;
 }
+
+// A phone tile cuts off "Checking splits" and "Split unchecked", so the tiles say it shorter.
+const tileWords = (words: string) => (words === 'Checking splits' ? 'Reading splits' : words);
+const SPLITS_UNREAD = 'Splits unread';
 
 function FaceBlock({ face, icon: Icon }: { face: Face; icon: LucideIcon }) {
   return (
@@ -78,6 +82,8 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
 
   const book = bookTotals(data.portfolio);
   const topHolding = [...book.holdings].sort((a, b) => b.marketValue - a.marketValue)[0];
+  // An old share count can put the wrong holding on top.
+  const unchecked = splitsUnchecked(book.holdings);
   // An unpriced holding has no gain to rank: left in, it was named the winner. Nor has one saved with
   // no cost, which Solo carries as 0%.
   const bestPerformer = data.portfolio.filter((h) => Number.isFinite(h.unrealisedPnlPercent) && h.averagePrice > 0 && !h.splitCheck).sort((a, b) => b.unrealisedPnlPercent - a.unrealisedPnlPercent)[0];
@@ -85,7 +91,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
   const doubted = book.holdings.some((h) => h.splitCheck === 'failed');
   const pnlTone = doubted || !Number.isFinite(book.pnl) ? 'text-ink-3' : book.pnl >= 0 ? 'text-positive' : 'text-negative';
   // Why a holdings tile has no name: "No holdings" is only true of an empty book.
-  const noName = (priced: boolean) => (data.portfolio.length === 0 ? 'No holdings' : priced ? (data.portfolio.some((h) => h.splitCheck === 'failed') ? 'Splits unchecked' : noGainWords(data.portfolio)) : 'Not priced');
+  const noName = (priced: boolean) => (data.portfolio.length === 0 ? 'No holdings' : priced ? (data.portfolio.some((h) => h.splitCheck === 'failed') ? SPLITS_UNREAD : tileWords(noGainWords(data.portfolio))) : 'Not priced');
 
   // Scan health: demo data is always treated as fresh; a live run is stale once it
   // failed/skipped or has aged past the freshness window. Drives the scan tile colour
@@ -122,8 +128,12 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
       key: 'portfolio',
       icon: BriefcaseBusiness,
       faces: [
-        { label: book.note ? `${book.currency} priced only` : 'Portfolio', value: formatCurrency(book.value, book.currency), detail: doubted ? 'Splits unchecked' : Number.isFinite(book.pnl) ? `${formatCurrency(book.pnl, book.currency)} ${formatSignedPercent(book.pnlPct)}` : book.noGain, tone: !doubted && Number.isFinite(book.pnl) ? pnlTone : 'text-ink-title', detailTone: pnlTone },
-        topHolding
+        { label: book.note ? `${book.currency} priced only` : 'Portfolio', value: formatCurrency(book.value, book.currency), detail: doubted ? SPLITS_UNREAD : Number.isFinite(book.pnl) ? `${formatCurrency(book.pnl, book.currency)} ${formatSignedPercent(book.pnlPct)}` : tileWords(book.noGain), tone: !doubted && Number.isFinite(book.pnl) ? pnlTone : 'text-ink-title', detailTone: pnlTone },
+        unchecked === 'pending'
+          ? { label: 'Largest', value: '-', detail: 'Reading splits', tone: 'text-ink-3' }
+          : topHolding && unchecked
+          ? { label: 'Largest', value: topHolding.symbol, detail: SPLITS_UNREAD, tone: 'text-ink-title' }
+          : topHolding
           ? { label: 'Largest', value: topHolding.symbol, detail: `${weightText(topHolding)} · ${formatCurrency(topHolding.marketValue, topHolding.currency)}`, tone: 'text-ink-title' }
           : { label: 'Largest', value: '-', detail: noName(false), tone: 'text-ink-3' },
         bestPerformer

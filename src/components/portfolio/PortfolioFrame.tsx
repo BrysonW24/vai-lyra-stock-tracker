@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { formatCurrency, formatPercent } from '@/lib/format';
 import { compareWithIndex, spread, type IndexSeries, type Share } from '@/lib/portfolio-frame';
+import { splitsUnchecked } from '@/lib/portfolio-totals';
 import type { PortfolioHolding } from '@/types/scanner';
 
 interface Market {
@@ -14,12 +15,13 @@ interface Market {
 const TOP = 5;
 const share = (value: number) => `${value.toFixed(0)}%`;
 
-function Shares({ title, rows }: { title: string; rows: Share[] }) {
+function Shares({ title, rows, unchecked }: { title: string; rows: Share[]; unchecked: 'pending' | 'failed' | null }) {
   return (
     <div>
       <p className="text-[12px] uppercase tracking-[0.12em] text-ink-3">{title}</p>
+      {unchecked && <p className="mt-0.5 text-[11px] text-accent">{unchecked === 'pending' ? 'Checking splits' : 'split unchecked'}</p>}
       <ul className="mt-1 space-y-0.5 font-mono text-xs text-ink-2">
-        {rows.slice(0, TOP).map((row) => (
+        {(unchecked === 'pending' ? [] : rows.slice(0, TOP)).map((row) => (
           <li className="flex justify-between gap-3" key={row.name}>
             <span className="truncate">{row.name}</span>
             <span className="text-ink">{share(row.percent)}</span>
@@ -49,6 +51,7 @@ export function PortfolioFrame({ holdings }: { holdings: PortfolioHolding[] }) {
   const known = market === 'unreadable' ? null : market;
   const { totalAud, byName, byTheme, byCurrency, leftOut } = spread(holdings, known?.audPerUsd ?? null);
   const compared = known ? compareWithIndex(holdings, known.indices) : [];
+  const unchecked = splitsUnchecked(holdings);
 
   return (
     <section className="terminal-panel rounded-panel p-3" aria-label="Your portfolio as a whole">
@@ -61,9 +64,9 @@ export function PortfolioFrame({ holdings }: { holdings: PortfolioHolding[] }) {
             {known?.audPerUsd && byCurrency.some((c) => c.name === 'USD') ? ` at ${known.audPerUsd} AUD per USD (Yahoo Finance, ${known.rateSession})` : ''}
           </p>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
-            <Shares title="By name" rows={byName} />
-            <Shares title="By theme" rows={byTheme} />
-            <Shares title="By currency" rows={byCurrency} />
+            <Shares title="By name" rows={byName} unchecked={unchecked} />
+            <Shares title="By theme" rows={byTheme} unchecked={unchecked} />
+            <Shares title="By currency" rows={byCurrency} unchecked={unchecked} />
           </div>
           <p className="mt-2 text-[12px] text-ink-3">A company can sit in more than one theme.</p>
         </>
