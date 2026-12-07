@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.149.13',
+    date: '2026-12-07',
+    title: 'Plan sizes in your currency, no advice to rebalance, no prices for retired tickers',
+    highlights: [
+      'The AI trade plan now converts a share price into your own currency before sizing, at a dated exchange rate. With no recent rate it sizes nothing.',
+      'AI answers that tell you to rebalance, reduce or resize a holding are now blocked, like advice to buy or sell.',
+      'Lyra no longer prices tickers that have been retired, in signal explanations or the Telegram circle.',
+    ],
+  },
+  {
     version: '0.149.8',
     date: '2026-12-07',
     title: 'The track record measures every setup, not just the oldest thousand',
