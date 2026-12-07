@@ -1,7 +1,9 @@
-# Supabase project config — required for the CLI and the GitHub branching integration.
-# Replace project_id with your project ref (Supabase dashboard → Settings → General).
-# Migrations in supabase/migrations/ are applied to preview branches on every PR and to
-# production on merge. See docs/MULTI-USER-GO-LIVE.md.
+# Supabase project config - required for the CLI.
+# Replace project_id with your project ref (Supabase dashboard -> Settings -> General).
+#
+# Merging applies NOTHING to a database: this repo has no Supabase GitHub integration. Migrations
+# in supabase/migrations/ are applied by hand (SQL editor, or psql against the pooler URL), and the
+# nightly schema-drift check reports what has not been applied. CI only proves they apply from zero.
 
 project_id = "droqoofjbclszlceowrp"
 

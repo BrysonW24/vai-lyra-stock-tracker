@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import os
 import sys
 
 from . import history_source as hs
@@ -74,6 +75,12 @@ def main() -> int:
     repo = EmergingWinnerRepo()
     if not repo.enabled:
         logger.info("Supabase not configured - demo mode, nothing to mature.")
+        return 0
+
+    # Not set up is not broken: until the ledger exists and someone has turned the engine on, there
+    # is nothing to mature. The schema-drift job still reports the missing tables.
+    if os.environ.get("EW_REAL_UNIVERSE") != "1" and repo.ledger_missing():
+        print("::notice::Emerging Winner outcomes skipped: the ledger tables are not applied (migrations 056 + 057).")
         return 0
 
     predictions = repo.fetch_predictions(limit=1000)

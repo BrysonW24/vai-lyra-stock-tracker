@@ -655,7 +655,10 @@ def load_user_ids(client: Any, repository: SupabaseRepository, default_user_id: 
     except Exception as exc:  # noqa: BLE001 - a profiles read failure must not stop the briefing
         LOGGER.warning("could not list profiles (%s) - using the active-user list", type(exc).__name__)
     if not ids:
-        ids = list(repository.load_active_user_ids())
+        try:
+            ids = list(repository.load_active_user_ids())
+        except Exception as exc:  # noqa: BLE001 - the operator and subscribers still get tonight's briefing
+            LOGGER.warning("could not list active users (%s) - no account fan-out tonight", type(exc).__name__)
     if default_user_id and default_user_id not in ids:
         ids.append(default_user_id)
     return ids

@@ -51,10 +51,27 @@ jobs:
     outputs:
       summary: ${{ steps.summary.outputs.text }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
+      # Asked first, so an unreachable database says so once, in plain words, instead of three
+      # gates each failing with a driver error.
+      - name: Production database is reachable
+        id: db
+        shell: bash
+        run: |
+          fix='gh secret set SUPABASE_POOLER_URL --repo ${{ github.repository }}'
+          if [ -z "$SUPABASE_POOLER_URL" ]; then
+            echo "::error::SUPABASE_POOLER_URL is not set. Copy the Session pooler string from Supabase (Connect), then run: $fix"
+            exit 1
+          fi
+          if ! PGCONNECT_TIMEOUT=20 psql "$SUPABASE_POOLER_URL" -Atc 'select 1' > "$RUNNER_TEMP/db.log" 2>&1; then
+            grep -oE '(FATAL|error): .*' "$RUNNER_TEMP/db.log" | head -3 || true
+            echo "::error::Cannot connect to the production database: the SUPABASE_POOLER_URL secret is stale or the Supabase project is paused. Check the project is running, then copy the Session pooler string from Supabase (Connect) and run: $fix"
+            exit 1
+          fi
+
       - name: Live schema vs migrations
         # --require-db so a missing secret FAILS instead of skipping quietly. A check that silently
         # skips is the same lie as a check that always passes.
@@ -71,14 +88,14 @@ jobs:
       # Runs even when the drift check above failed. It used to be skipped whenever drift was
       # red, which is every night since 2026-07-17 - so the budget gate never ran at all.
       - name: Data economics vs budgets (free-tier runway)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.db.outcome == 'success' }}
         shell: bash
         run: node scripts/check-data-economics.mjs --require-db 2>&1 | tee "$RUNNER_TEMP/data-economics.log"
 
       # And the read side of drift: a column the app names that production does not have turns
       # every dashboard read into a 400 and the app into its demo dataset.
       - name: Every column the app names exists in production
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.db.outcome == 'success' }}
         run: node scripts/check-app-columns.mjs
 
       # One line for the failure page, so it names the problem instead of just saying "failed".
@@ -90,6 +107,10 @@ jobs:
           missing=$(grep -cE '^\s+- [a-z_]+\s*$' "$RUNNER_TEMP/schema-drift.log" 2>/dev/null || true)
           breaches=$(grep -cE '^\s+FAIL: ' "$RUNNER_TEMP/data-economics.log" 2>/dev/null || true)
           size=$(grep -oE 'database: [0-9.]+ MB of [0-9]+ MB' "$RUNNER_TEMP/data-economics.log" 2>/dev/null | head -1 || true)
+          if [ "${{ steps.db.outcome }}" != "success" ]; then
+            echo "text=database unreachable - SUPABASE_POOLER_URL stale or project paused" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           echo "text=schema drift items: ${missing:-0}; budget breaches: ${breaches:-0}; ${size:-database size not measured}" >> "$GITHUB_OUTPUT"
 
   maintain:
@@ -112,7 +133,7 @@ jobs:
     outputs:
       failed: ${{ steps.report.outputs.failed }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/setup-worker
 
@@ -136,17 +157,21 @@ jobs:
       - name: Scout worker (broad signal -> ideas board)
         run: python -m workers.scout.main || echo "scout" >> "$RUNNER_TEMP/worker-failures"
 
+      # These three run even when an earlier step failed: a broken outcome pass must not also
+      # cost the digest and the delivery sweep. The job still ends red.
       - name: Label signal outcomes + send follow-ups
+        if: ${{ !cancelled() }}
         run: python -m workers.stock_scanner.outcome_job
 
       - name: Send daily digest (weekly report on Fridays)
+        if: ${{ !cancelled() }}
         run: python -m workers.stock_scanner.digest_job
 
       # Not `curl -sf`: that exits 22 on any 4xx/5xx while hiding the status, body, and
       # response headers - a 0.2s edge rejection and a 401 from the route look identical.
       # The response carries no secrets, so print all of it and judge the status explicitly.
       - name: Sweep notification deliveries (release held, retry failed)
-        if: env.APP_BASE_URL != '' && env.NOTIFICATION_DISPATCH_SECRET != ''
+        if: ${{ !cancelled() && env.APP_BASE_URL != '' && env.NOTIFICATION_DISPATCH_SECRET != '' }}
         run: |
           STATUS=$(curl -s -m 120 -o "$RUNNER_TEMP/sweep-body" -D "$RUNNER_TEMP/sweep-headers" \
             -w '%{http_code}' -X POST "$APP_BASE_URL/api/notifications/dispatch" \
@@ -208,7 +233,7 @@ jobs:
     outputs:
       failed: ${{ steps.report.outputs.failed }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/setup-worker
 
@@ -248,7 +273,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/notify-failure
         with:
           title: Lyra nightly maintenance FAILED
