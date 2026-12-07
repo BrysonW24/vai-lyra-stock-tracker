@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.167.9',
+    date: '2026-12-07',
+    title: 'The privacy page describes the linked record',
+    highlights: [
+      'It now says what the one-record-per-person feature would hold, when records are created, who could read them and how they are deleted. Nothing is in the database today.',
+      'It also says where circle members would be kept if the database is switched on for the circle.',
+    ],
+  },
+  {
     version: '0.167.8',
     date: '2026-12-07',
     title: 'A made-up count written in words is dropped too',

@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.167.9] - 2026-12-07
+
+The privacy page describes the linked record.
+
+### Changed
+
+- It now says what the one-record-per-person feature would hold, when records are created, who could read them and how they are deleted. Nothing is in the database today.
+- It also says where circle members would be kept if the database is switched on for the circle.
+
 ## [0.167.8] - 2026-12-07
 
 A made-up count written in words is dropped too.
@@ -3325,7 +3334,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.8...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.9...HEAD
+[0.167.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.8...v0.167.9
 [0.167.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.7...v0.167.8
 [0.167.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.6...v0.167.7
 [0.167.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.4...v0.167.6
