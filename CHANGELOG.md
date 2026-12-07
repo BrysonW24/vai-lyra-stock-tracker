@@ -29,6 +29,15 @@ A free evening briefing: news pages Lyra opens itself, written by an open model,
 - It is shown in the app only. Sending it to Telegram and email subscribers comes in a later release.
 - An old briefing says how old it is, and when none is coming Lyra says it is not running and what to read instead.
 
+## [0.154.1] - 2026-12-07
+
+Import your holdings from a broker file.
+
+### Changed
+
+- The portfolio page takes a CommSec, Stake or Interactive Brokers CSV, shows the rows it read and the ones it left out with the reason, and saves only what you confirm.
+- A name you already hold stays as it is unless you choose to replace it.
+
 ## [0.154.0] - 2026-12-07
 
 Groundwork for importing your holdings from a broker file.
@@ -37,6 +46,14 @@ Groundwork for importing your holdings from a broker file.
 
 - Lyra can now read CommSec, Stake and Interactive Brokers trade files and save the rows you confirm. The upload screen is still to come.
 - A name already in your book is not added twice, and one the file cannot fully account for is left out and explained.
+
+## [0.153.13] - 2026-12-07
+
+Solo shows only what it knows.
+
+### Changed
+
+- Fixed: the no-account site could show the other site's saved market board and written market read, because both used the same cache.
 
 ## [0.153.12] - 2026-12-07
 
@@ -2315,8 +2332,10 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.156.0...HEAD
 [0.156.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.155.0...v0.156.0
-[0.155.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.154.0...v0.155.0
-[0.154.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.12...v0.154.0
+[0.155.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.154.1...v0.155.0
+[0.154.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.154.0...v0.154.1
+[0.154.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.13...v0.154.0
+[0.153.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.12...v0.153.13
 [0.153.12]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.11...v0.153.12
 [0.153.11]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.10...v0.153.11
 [0.153.10]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.9...v0.153.10
@@ -2464,8 +2483,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 [0.47.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.46.0...v0.47.0
 [0.46.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.45.0...v0.46.0
 [0.45.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.44.1...v0.45.0
-[0.43.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.44.0...v0.43.1
 [0.44.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.43.0...v0.44.0
+[0.43.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.44.0...v0.43.1
 [0.43.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.42.0...v0.43.0
 [0.42.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.41.0...v0.42.0
 [0.41.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.40.0...v0.41.0

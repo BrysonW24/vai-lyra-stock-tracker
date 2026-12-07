@@ -46,12 +46,29 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.154.1',
+    date: '2026-12-07',
+    title: 'Import your holdings from a broker file',
+    highlights: [
+      'The portfolio page takes a CommSec, Stake or Interactive Brokers CSV, shows the rows it read and the ones it left out with the reason, and saves only what you confirm.',
+      'A name you already hold stays as it is unless you choose to replace it.',
+    ],
+  },
+  {
     version: '0.154.0',
     date: '2026-12-07',
     title: 'Groundwork for importing your holdings from a broker file',
     highlights: [
       'Lyra can now read CommSec, Stake and Interactive Brokers trade files and save the rows you confirm. The upload screen is still to come.',
       'A name already in your book is not added twice, and one the file cannot fully account for is left out and explained.',
+    ],
+  },
+  {
+    version: '0.153.13',
+    date: '2026-12-07',
+    title: 'Solo shows only what it knows',
+    highlights: [
+      'Fixed: the no-account site could show the other site\'s saved market board and written market read, because both used the same cache.',
     ],
   },
   {
