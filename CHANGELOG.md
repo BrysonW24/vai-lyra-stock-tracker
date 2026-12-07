@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.167.3] - 2026-12-07
+
+Telegram commands say when your account could not be read.
+
+### Changed
+
+- A command no longer asks a connected reader to connect again, or answers as though nothing is saved, when Lyra only failed to read it.
+- STOP that could not be read asks you to send it again instead of saying there was nothing to end.
+
 ## [0.167.2] - 2026-12-07
 
 A read that fails is said to have failed.
@@ -3281,7 +3290,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.2...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.3...HEAD
+[0.167.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.2...v0.167.3
 [0.167.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.1...v0.167.2
 [0.167.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.167.0...v0.167.1
 [0.167.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.32...v0.167.0

@@ -153,18 +153,20 @@ export async function unsubscribeById(client: SupabaseLike, id: string, reason: 
 }
 
 /** STOP from a chat ends every live subscription that chat holds. Returns how many it ended. */
-export async function unsubscribeChat(client: SupabaseLike, chatId: string, reason: string, now: Date = new Date()): Promise<number> {
+export async function unsubscribeChat(client: SupabaseLike, chatId: string, reason: string, now: Date = new Date(), onUnreadable?: () => void): Promise<number> {
   const stamp = now.toISOString();
-  const { data } = await client
+  const { data, error } = await client
     .from(TABLE)
     .update({ status: 'unsubscribed', unsubscribe_reason: reason, unsubscribed_at: stamp, updated_at: stamp })
     .eq('telegram_chat_id', chatId)
     .eq('status', 'active')
     .select('id');
+  if (error) onUnreadable?.();
   return Array.isArray(data) ? data.length : 0;
 }
 
-export async function activeChatSubscription(client: SupabaseLike, chatId: string): Promise<SubscriberRow | null> {
-  const { data } = await client.from(TABLE).select(SUBSCRIBER_COLUMNS).eq('telegram_chat_id', chatId).eq('status', 'active').limit(1).maybeSingle();
+export async function activeChatSubscription(client: SupabaseLike, chatId: string, onUnreadable?: () => void): Promise<SubscriberRow | null> {
+  const { data, error } = await client.from(TABLE).select(SUBSCRIBER_COLUMNS).eq('telegram_chat_id', chatId).eq('status', 'active').limit(1).maybeSingle();
+  if (error) onUnreadable?.();
   return (data as SubscriberRow | null) || null;
 }

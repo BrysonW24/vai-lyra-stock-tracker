@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.167.3',
+    date: '2026-12-07',
+    title: 'Telegram commands say when your account could not be read',
+    highlights: [
+      'A command no longer asks a connected reader to connect again, or answers as though nothing is saved, when Lyra only failed to read it.',
+      'STOP that could not be read asks you to send it again instead of saying there was nothing to end.',
+    ],
+  },
+  {
     version: '0.167.2',
     date: '2026-12-07',
     title: 'A read that fails is said to have failed',
