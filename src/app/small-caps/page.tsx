@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { AppShell } from '@/components/AppShell';
+import { SampleNote } from '@/components/SampleNote';
 import { SmallCapDiscovery } from '@/components/smallcaps/SmallCapDiscovery';
 import { EmergenceShortlist } from '@/components/smallcaps/EmergenceShortlist';
 import { SignalIntelligenceBoard } from '@/components/smallcaps/SignalIntelligenceBoard';
@@ -52,6 +53,10 @@ export default async function SmallCapsPage() {
   return (
     <AppShell data={data}>
       <div className="space-y-4 pb-28 xl:pb-6">
+        <SampleNote label="Written research, not a live feed">
+          Backing, capital and supply-chain facts here were written up to June 2026. Only the momentum part of a score
+          comes from the scanner.
+        </SampleNote>
         <section className="terminal-panel glass-hero rounded-panel p-3">
           <h1 className="text-sm font-semibold text-ink">Small caps - catch the emerging markets early</h1>
           <p className="mt-1 max-w-3xl text-[11px] leading-relaxed text-ink-2">
@@ -65,7 +70,7 @@ export default async function SmallCapsPage() {
               <Link
                 key={v.slug}
                 href={`/themes/${v.slug}`}
-                className="inline-flex items-center gap-1 rounded-full border border-line-strong bg-panel px-2 py-0.5 font-mono text-[9px] text-ink-2 transition hover:border-line-hair hover:text-ink-title"
+                className="inline-flex items-center gap-1 max-sm:min-h-8 rounded-full border border-line-strong bg-panel px-2 py-0.5 font-mono text-[9px] text-ink-2 transition hover:border-line-hair hover:text-ink-title"
                 title={`${v.name} - ${v.smallCaps} small caps tracked - open the theme dossier`}
               >
                 <span aria-hidden>{v.emoji}</span> {v.name}

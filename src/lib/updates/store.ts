@@ -9,14 +9,14 @@
  * So with no shared store configured every function below throws StoreUnavailableError, and the
  * routes say plainly that updates are not switched on.
  *
- * Keys (all under `lyra:updates:`):
+ * Keys (all under `lyra:updates:`, or `lyra:demo:updates:` on a copy with no database):
  *   facts:<session>        the rows served for a session, with their hash        kept 14 days
  *   read:<session>         the published market read for a session                kept 400 days
  *   latest-read            the session of the newest published read
  *   rehearsal:<session>    what a rehearsal run would have published              kept 2 days
  * A session is its New York day, YYYY-MM-DD.
  */
-import { sharedStoreConfigured, upstashCommand } from '@/lib/cache';
+import { sharedStoreConfigured, storePrefix, upstashCommand } from '@/lib/cache';
 import type { SessionFacts } from '@/lib/updates/facts';
 
 export class StoreUnavailableError extends Error {
@@ -26,7 +26,8 @@ export class StoreUnavailableError extends Error {
   }
 }
 
-const PREFIX = 'lyra:updates:';
+/** Per site: a read published to one is not shown by the other. */
+const prefix = () => `${storePrefix()}updates:`;
 const DAY = 86_400;
 const FACTS_TTL = 14 * DAY;
 const READ_TTL = 400 * DAY;
@@ -66,7 +67,7 @@ async function command(cmd: (string | number)[]): Promise<unknown | null> {
 }
 
 async function getJson<T>(key: string): Promise<T | null> {
-  const raw = await command(['GET', PREFIX + key]);
+  const raw = await command(['GET', prefix() + key]);
   if (typeof raw !== 'string' || raw === '') return null;
   try {
     return JSON.parse(raw) as T;
@@ -76,7 +77,7 @@ async function getJson<T>(key: string): Promise<T | null> {
 }
 
 async function setJson(key: string, value: unknown, ttlSeconds: number): Promise<void> {
-  await command(['SET', PREFIX + key, JSON.stringify(value), 'EX', ttlSeconds]);
+  await command(['SET', prefix() + key, JSON.stringify(value), 'EX', ttlSeconds]);
 }
 
 /** Whether updates can be stored and read on this deployment at all. */
@@ -92,8 +93,8 @@ export const loadRead = (session: string) => getJson<PublishedRead>(`read:${sess
 /** Publish a read: store it, and point "latest" at it unless a newer session is already there. */
 export async function saveRead(read: PublishedRead): Promise<void> {
   await setJson(`read:${read.session}`, read, READ_TTL);
-  const latest = await command(['GET', `${PREFIX}latest-read`]);
-  if (typeof latest !== 'string' || latest < read.session) await command(['SET', `${PREFIX}latest-read`, read.session]);
+  const latest = await command(['GET', `${prefix()}latest-read`]);
+  if (typeof latest !== 'string' || latest < read.session) await command(['SET', `${prefix()}latest-read`, read.session]);
 }
 
 export const saveRehearsal = (read: PublishedRead) => setJson(`rehearsal:${read.session}`, read, REHEARSAL_TTL);
@@ -104,10 +105,59 @@ export const saveRehearsal = (read: PublishedRead) => setJson(`rehearsal:${read.
  * True when this caller holds it. It expires by itself: nothing needs to release it.
  */
 export async function tryLock(name: string, ttlSeconds: number): Promise<boolean> {
-  return (await command(['SET', `${PREFIX}lock:${name}`, '1', 'NX', 'EX', ttlSeconds])) === 'OK';
+  return (await command(['SET', `${prefix()}lock:${name}`, '1', 'NX', 'EX', ttlSeconds])) === 'OK';
 }
 
 export async function loadLatestRead(): Promise<PublishedRead | null> {
-  const session = await command(['GET', `${PREFIX}latest-read`]);
+  const session = await command(['GET', `${prefix()}latest-read`]);
   return typeof session === 'string' && SESSION_RE.test(session) ? loadRead(session) : null;
+}
+
+// --- The evening briefing ------------------------------------------------------------------------
+//
+//   briefing:<date>            the published briefing for a reader-local date       kept 400 days
+//   briefing-dates             the dates that have one, newest first (JSON array)
+//   latest-briefing            the date of the newest published briefing
+//   rehearsal:briefing:<date>  what a rehearsal run would have published            kept 2 days
+//
+// The payload is stored in the shape `briefingFromRow` (src/lib/briefing.ts) already reads - the
+// shape the paid briefing's database rows carry - so the /briefing page shows both the same way.
+
+const BRIEFING_TTL = 400 * DAY;
+const BRIEFING_INDEX_MAX = 90;
+
+export interface StoredBriefing {
+  kind: 'briefing';
+  /** The reader-local date the briefing is for (YYYY-MM-DD). */
+  date: string;
+  publishedAt: string;
+  /** The row payload: date, items (snake_case, as the worker writes them), desk_notes, model, fun_fact ... */
+  payload: Record<string, unknown>;
+}
+
+export const loadBriefing = (date: string) => getJson<StoredBriefing>(`briefing:${date}`);
+
+/** The dates that have a published briefing, newest first. */
+export async function listBriefingDates(): Promise<string[]> {
+  const dates = await getJson<unknown>('briefing-dates');
+  return Array.isArray(dates) ? dates.filter((date): date is string => typeof date === 'string' && SESSION_RE.test(date)) : [];
+}
+
+/** Publish a briefing: store it, index its date, and point "latest" at it unless a newer one is there. */
+export async function saveBriefing(briefing: StoredBriefing): Promise<void> {
+  await setJson(`briefing:${briefing.date}`, briefing, BRIEFING_TTL);
+  const dates = await listBriefingDates();
+  const index = [briefing.date, ...dates.filter((date) => date !== briefing.date)].sort((a, b) => (a < b ? 1 : -1)).slice(0, BRIEFING_INDEX_MAX);
+  await command(['SET', `${prefix()}briefing-dates`, JSON.stringify(index)]);
+  const latest = await command(['GET', `${prefix()}latest-briefing`]);
+  if (typeof latest !== 'string' || latest < briefing.date) await command(['SET', `${prefix()}latest-briefing`, briefing.date]);
+}
+
+export const saveBriefingRehearsal = (briefing: StoredBriefing) => setJson(`rehearsal:briefing:${briefing.date}`, briefing, REHEARSAL_TTL);
+
+/** The newest `limit` published briefings, newest first. */
+export async function loadRecentBriefings(limit = 7): Promise<StoredBriefing[]> {
+  const dates = (await listBriefingDates()).slice(0, limit);
+  const loaded = await Promise.all(dates.map((date) => loadBriefing(date)));
+  return loaded.filter((briefing): briefing is StoredBriefing => briefing !== null);
 }

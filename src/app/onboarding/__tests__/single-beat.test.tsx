@@ -48,7 +48,7 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
-    if (url !== '/api/activation') {
+    if (url !== '/api/activation' && init?.method) {
       calls.push({ url, method: init?.method ?? 'GET', body: JSON.parse(String(init?.body ?? '{}')) });
     }
     const ok = url !== failing;
@@ -64,11 +64,21 @@ afterEach(() => {
 
 async function answer(beat: string) {
   window.history.replaceState(null, '', `/onboarding?beat=${beat}`);
-  // The profile question keeps Next disabled until its first answer is given.
+  // The profile question keeps Next disabled until every question has been answered.
   if (beat === 'profile') {
     const state = createInitialOnboardingState('full_setup');
     saveOnboardingProgress({
-      state: { ...state, profile: { ...state.profile!, tradedBefore: 'yes' } },
+      state: {
+        ...state,
+        profile: {
+          tradedBefore: 'yes',
+          experienceLevel: 'advanced',
+          investingStyle: 'swing_trader',
+          primaryGoal: 'manage_risk',
+          preferredTimeframe: 'weekly',
+          riskComfort: 'conservative',
+        },
+      },
       currentStep: 2,
       phase: 'questionnaire',
       savedAt: '2026-12-07T00:00:00Z',
@@ -76,7 +86,7 @@ async function answer(beat: string) {
   }
   render(<OnboardingPage />);
   // By text, not role: jsdom's computed-style walk chokes on env() padding.
-  fireEvent.click(await screen.findByText(/^(continue|next:)/i));
+  fireEvent.click(await screen.findByText(/^(continue|next:|save answers$)/i));
 }
 
 const finished = () => waitFor(() => expect(replace).toHaveBeenCalledWith('/'));

@@ -430,6 +430,22 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.156.0  2026-12-07  Set up what you follow inside Telegram, and ask Lyra to cover more
+0.155.0  2026-12-07  A free evening briefing: news pages Lyra opens itself, written by an open model, your names first
+0.154.1  2026-12-07  Import your holdings from a broker file
+0.154.0  2026-12-07  Groundwork for importing your holdings from a broker file
+0.153.13  2026-12-07  Solo shows only what it knows
+0.153.12  2026-12-07  Easier to tap on a phone: small caps, themes and the radar
+0.153.11  2026-12-07  A link from an update takes you to that screen, even if you have to sign in first
+0.153.10  2026-12-07  Solo ticker pages say what they know
+0.153.9  2026-12-07  A page left open through an update reloads itself
+0.153.8  2026-12-07  Telegram updates open the right screen in Lyra
+0.153.7  2026-12-07  When news, market or economy figures cannot be loaded, Lyra says so instead of showing examples
+0.153.6  2026-12-07  Hand-written research says so at the top
+0.153.5  2026-12-07  Solo setup ticks off, and says what its buttons do
+0.153.4  2026-12-07  Setup no longer answers questions for you
+0.153.3  2026-12-07  Groundwork: one summary of each reader
+0.153.2  2026-12-07  A safe way to clear old scan data
 0.153.1  2026-12-07  Robotics, quantum, AI, cybersecurity and chips, worldwide
 0.153.0  2026-12-07  More of Europe and Asia on the world board
 0.149.13  2026-12-07  Plan sizes in your currency, no advice to rebalance, no prices for retired tickers
@@ -618,7 +634,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(187 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(203 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

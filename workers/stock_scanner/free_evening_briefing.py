@@ -1,0 +1,450 @@
+"""The free evening briefing: free news feeds in, pages the job opens itself, one open-model item
+per page, published to the app.
+
+    LYRA_APP_URL=https://solo.lyra.vivacityai.com.au UPDATES_PUBLISH_SECRET=... \\
+    OPEN_MODEL_CHAIN="local:gemma-4-e4b-qat" python -m workers.stock_scanner.free_evening_briefing
+
+Runs from `.github/workflows/free-briefing.yml` each evening. The paid briefing (ai_briefing.py)
+hands a frontier model a web-search tool and a budget; this one costs nothing and gives a model
+nothing to search with. The research is code:
+
+  1. CODE reads the open news feeds Lyra already follows (content/scout-sources.jsonl), ranks what
+     they carry - fresh, on one of Lyra's themes, naming a scanned company - and leaves out any page
+     a recent briefing already cited (the app says which).
+  2. CODE opens each chosen page and keeps its readable text (page_text.py). A page that will not
+     be read - a paywall, a script-only shell - is dropped here, never replaced by the feed's blurb.
+  3. A MODEL writes ONE item from ONE page, as JSON, or says the page is not an item
+     (free_briefing.write_item). The source is attached by code from the page that was opened.
+  4. THE GUARD decides (briefing_guard.check_item, in write_item): every figure on the page, no
+     advice, no price call, a ticker only where the page prints it.
+  5. THE APP checks it again. `POST /api/updates/publish` is signed, re-checks every item against
+     the very window of text the model was shown (sent along, not stored), and keeps what passes.
+     Code adds the evening's fun fact from Lyra's own facts library.
+
+The log carries counts, labels and reasons only - never an item, a page, a URL or a key: this
+repository's Actions logs are public.
+
+Env: LYRA_APP_URL, UPDATES_PUBLISH_SECRET, OPEN_MODEL_CHAIN (default: Lyra's own model),
+FREE_BRIEFING_REHEARSAL=1, FREE_BRIEFING_REPLACE=1, FREE_BRIEFING_CHECK=1 (only ask the app
+whether tonight's briefing is still owed, for the workflow), FREE_BRIEFING_MAX_PAGES (14),
+FREE_BRIEFING_MAX_ITEMS (6), FREE_BRIEFING_DEADLINE_SECONDS (3000: stop opening pages after this).
+"""
+from __future__ import annotations
+
+import os
+import re
+import sys
+import time
+import logging
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta, timezone
+from typing import Any, Callable
+from zoneinfo import ZoneInfo
+
+from workers.scout.providers import ScoutItem, fetch_rss
+from workers.scout.sources import ScoutSource, load_sources
+from workers.stock_scanner.app_client import AppError, RecentBriefings, fetch_briefing_recent, publish
+from workers.stock_scanner.briefing_guard import THEMES, BriefingItem, canonical_url
+from workers.stock_scanner.free_briefing import Article, ItemOutcome, article_window, write_item
+from workers.stock_scanner.free_daily_read import DEFAULT_APP_URL, DEFAULT_CHAIN, needs_read, write_outputs
+from workers.stock_scanner.fun_facts import fact_for
+from workers.stock_scanner.logger import get_logger
+from workers.stock_scanner.open_model import Target, chain_from_env, parse_chain
+from workers.stock_scanner.page_text import PageText, fetch_page
+from workers.stock_scanner.universe import NASDAQ_TECH_UNIVERSE
+
+LOGGER = get_logger("stock_scanner.free_evening_briefing")
+
+JOB_NAME = "free_briefing"
+READER_TIMEZONE = ZoneInfo("Australia/Sydney")
+DEFAULT_MAX_PAGES = 14
+DEFAULT_MAX_ITEMS = 6
+DEFAULT_DEADLINE_SECONDS = 3000
+# A feed item older than this is not news for an evening briefing; younger than FRESH_HOURS it is
+# the news of the day.
+MAX_AGE_HOURS = 7 * 24
+FRESH_HOURS = 36
+PER_SOURCE_CAP = 2
+FEED_WORKERS = 8
+# A hosted free tier that answers 429 is given this long before the next model is tried.
+RATE_LIMIT_WAIT_SECONDS = 20.0
+
+# Words in a title or blurb that place it on one of Lyra's themes. Plain words, lower case; a
+# theme's own name in the feed's niches counts too. The point is ranking, not truth: the model
+# and the guard decide what an item is about.
+THEME_WORDS: dict[str, tuple[str, ...]] = {
+    "agi-infrastructure": ("data centre", "data center", "hyperscaler", "gpu cluster", "ai model", "foundation model", "openai", "anthropic", "inference", "frontier model", "llm"),
+    "semiconductors": ("chip", "semiconductor", "wafer", "foundry", "gpu", "tsmc", "lithography", "fab ", "memory maker", "hbm"),
+    "power-grid": ("grid", "transformer", "transmission line", "utility", "power plant", "electricity demand", "substation", "gigawatt"),
+    "nuclear-uranium": ("nuclear", "uranium", "reactor", "smr", "enrichment", "fuel cycle"),
+    "fusion-energy": ("fusion", "tokamak", "plasma", "stellarator"),
+    "critical-minerals": ("lithium", "rare earth", "critical mineral", "gallium", "graphite", "cobalt", "niobium", "antimony", "tungsten"),
+    "robotics-automation": ("robot", "humanoid", "automation", "autonomous", "warehouse robot"),
+    "quantum-computing": ("quantum", "qubit"),
+    "space-economy": ("satellite", "orbit", "spacex", "rocket", "lunar", "launch vehicle", "constellation"),
+    "defence-drones": ("drone", "defence", "defense", "missile", "pentagon", "army", "navy", "air force", "counter-uas", "munition"),
+    "cybersecurity": ("ransomware", "breach", "vulnerability", "cyber", "zero-day", "malware", "hack", "cve-"),
+}
+
+
+@dataclass(frozen=True)
+class Candidate:
+    """One feed entry worth opening, and why."""
+
+    item: ScoutItem
+    source: ScoutSource
+    score: float
+    reasons: tuple[str, ...]
+
+    @property
+    def url(self) -> str:
+        return self.item.url or ""
+
+
+@dataclass(frozen=True)
+class Written:
+    """One item the guard let through, with the text the model was shown - the app checks against it."""
+
+    item: BriefingItem
+    grounding: str
+    writer: Target | None
+
+
+@dataclass
+class Tally:
+    """What the run did, as counts - the only thing the log and the published record carry."""
+
+    feeds: int = 0
+    feeds_failed: int = 0
+    entries: int = 0
+    candidates: int = 0
+    opened: int = 0
+    not_opened: int = 0
+    outcomes: Counter[str] = field(default_factory=Counter)
+    reasons: Counter[str] = field(default_factory=Counter)
+
+    @property
+    def removed(self) -> int:
+        return self.outcomes.get("removed", 0)
+
+
+def reader_today(now: datetime | None = None) -> date:
+    """The briefing's date: the reader's day in Sydney."""
+    return (now or datetime.now(timezone.utc)).astimezone(READER_TIMEZONE).date()
+
+
+def open_feeds(sources: list[ScoutSource] | None = None) -> list[ScoutSource]:
+    """The open RSS feeds in the registry - no key, nothing gated."""
+    return [source for source in (sources if sources is not None else load_sources()) if source.kind == "rss" and source.access == "open"]
+
+
+def _quietly(fetch: Callable[[ScoutSource], list[ScoutItem]]) -> Callable[[ScoutSource], list[ScoutItem]]:
+    """The scout's fetcher logs a dead feed with its error, which can carry the feed's URL. This job's
+    log is public and carries counts only, so a failure here is counted, never printed."""
+
+    def run(source: ScoutSource) -> list[ScoutItem]:
+        try:
+            return fetch(source)
+        except Exception:  # noqa: BLE001 - one dead feed must not stop the evening
+            return []
+
+    return run
+
+
+def fetch_feeds(sources: list[ScoutSource], *, fetch: Callable[[ScoutSource], list[ScoutItem]] = fetch_rss, tally: Tally | None = None) -> list[tuple[ScoutSource, ScoutItem]]:
+    """Every entry of every feed, a few feeds at a time. A dead feed contributes nothing."""
+    entries: list[tuple[ScoutSource, ScoutItem]] = []
+    scout_logger = logging.getLogger("workers.scout.providers")
+    previous = scout_logger.level
+    scout_logger.setLevel(logging.CRITICAL)
+    try:
+        with ThreadPoolExecutor(max_workers=FEED_WORKERS) as pool:
+            results = list(pool.map(_quietly(fetch), sources))
+    finally:
+        scout_logger.setLevel(previous)
+    for source, items in zip(sources, results):
+        if tally is not None:
+            tally.feeds += 1
+            tally.feeds_failed += 0 if items else 1
+            tally.entries += len(items)
+        entries.extend((source, item) for item in items)
+    return entries
+
+
+def _universe_terms() -> list[tuple[str, re.Pattern[str]]]:
+    terms: list[tuple[str, re.Pattern[str]]] = []
+    for ticker in NASDAQ_TECH_UNIVERSE:
+        terms.append((ticker.symbol, re.compile(rf"\b{re.escape(ticker.symbol)}\b")))
+        name = ticker.company_name.lower()
+        for suffix in (" class a", " class c", " holdings", " holding", " technologies", " technology", " inc", " group"):
+            if name.endswith(suffix):
+                name = name[: -len(suffix)]
+        if len(name) >= 4:
+            terms.append((ticker.symbol, re.compile(rf"\b{re.escape(name)}\b", re.IGNORECASE)))
+    return terms
+
+
+_UNIVERSE_TERMS = _universe_terms()
+
+
+def universe_mentions(text: str) -> set[str]:
+    """Scanned symbols a title or blurb names - by symbol in capitals, or by company name."""
+    return {symbol for symbol, pattern in _UNIVERSE_TERMS if pattern.search(text)}
+
+
+def theme_mentions(text: str) -> set[str]:
+    lowered = text.lower()
+    return {theme for theme, words in THEME_WORDS.items() if any(word in lowered for word in words)}
+
+
+_EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
+
+
+def published_utc(item: ScoutItem) -> datetime | None:
+    """The entry's date in UTC. Feeds write dates with and without an offset (RSS "-0000", ISO
+    without a zone); one without is read as UTC, so every date compares with every other."""
+    when = item.published_at
+    if when is None:
+        return None
+    return when.astimezone(timezone.utc) if when.tzinfo else when.replace(tzinfo=timezone.utc)
+
+
+def score_entry(source: ScoutSource, item: ScoutItem, *, now: datetime) -> tuple[float, tuple[str, ...]] | None:
+    """How worth opening one entry is, and why - None when it is not news for tonight."""
+    if not item.url or not item.url.startswith(("http://", "https://")):
+        return None
+    reasons: list[str] = []
+    score = 0.0
+    published = published_utc(item)
+    if published is not None:
+        age = now - published
+        if age > timedelta(hours=MAX_AGE_HOURS):
+            return None
+        if age <= timedelta(hours=FRESH_HOURS):
+            score += 3
+            reasons.append("fresh")
+        else:
+            score += 1
+            reasons.append("recent")
+    text = f"{item.title} {item.summary}"
+    niches = {niche for niche in source.niches if niche in THEMES}
+    if niches:
+        score += 1
+        reasons.append("specialist")
+    themes = theme_mentions(text)
+    if themes:
+        score += 2
+        reasons.append("theme")
+    if universe_mentions(text):
+        score += 3
+        reasons.append("universe")
+    return score, tuple(reasons)
+
+
+def story_keys(urls: set[str] | tuple[str, ...] | list[str]) -> set[str]:
+    """URLs in the one spelling the guard compares (canonical_url): full URLs are canonicalised,
+    ones already canonical are kept as they are."""
+    keys = {canonical_url(url) if url.startswith(("http://", "https://")) else url for url in urls if url}
+    keys.discard("")
+    return keys
+
+
+def rank_candidates(entries: list[tuple[ScoutSource, ScoutItem]], *, now: datetime, covered: set[str], max_pages: int, per_source: int = PER_SOURCE_CAP) -> list[Candidate]:
+    """The pages to open, best first: scored, one per story, none a recent briefing cited, at most
+    `per_source` from one feed so one busy outlet cannot fill the evening."""
+    scored: list[Candidate] = []
+    for source, item in entries:
+        result = score_entry(source, item, now=now)
+        if result is None:
+            continue
+        score, reasons = result
+        scored.append(Candidate(item, source, score, reasons))
+    scored.sort(key=lambda candidate: (candidate.score, published_utc(candidate.item) or _EPOCH), reverse=True)
+    chosen: list[Candidate] = []
+    seen: set[str] = set()
+    cited = story_keys(covered)
+    per_source_count: Counter[str] = Counter()
+    for candidate in scored:
+        key = canonical_url(candidate.url)
+        if not key or key in seen or key in cited:
+            continue
+        if per_source_count[candidate.source.id] >= per_source:
+            continue
+        seen.add(key)
+        per_source_count[candidate.source.id] += 1
+        chosen.append(candidate)
+        if len(chosen) >= max_pages:
+            break
+    return chosen
+
+
+def article_from_page(candidate: Candidate, page: PageText) -> Article:
+    return Article(candidate.url, page.final_url, page.title or candidate.item.title, article_window(page.text), candidate.source.name)
+
+
+def write_items(
+    candidates: list[Candidate],
+    chain: list[Target],
+    *,
+    covered: set[str],
+    universe: list[str],
+    max_items: int,
+    deadline: float,
+    tally: Tally,
+    get_page: Callable[[str], PageText | None] = fetch_page,
+    write: Callable[..., tuple[ItemOutcome, list[tuple[str, str]]]] = write_item,
+    clock: Callable[[], float] = time.monotonic,
+) -> list[Written]:
+    """Open pages in rank order and ask the chain for an item from each, until the briefing has
+    `max_items` or the deadline passes. Every outcome is counted; nothing else is kept."""
+    written: list[Written] = []
+    seen_stories = story_keys(covered)
+    for candidate in candidates:
+        if len(written) >= max_items or clock() >= deadline:
+            break
+        page = get_page(candidate.url)
+        if page is None:
+            tally.not_opened += 1
+            continue
+        tally.opened += 1
+        story = canonical_url(page.final_url)
+        if story and story in seen_stories:
+            tally.outcomes["duplicate"] += 1
+            continue
+        article = article_from_page(candidate, page)
+        outcome, tried = write(article, chain, covered=set(seen_stories), universe=universe, rate_limit_wait=RATE_LIMIT_WAIT_SECONDS)
+        for spec, reason in tried:
+            LOGGER.info("writer %s: %s", spec, reason)
+        tally.outcomes[outcome.outcome] += 1
+        for category in outcome.categories:
+            tally.reasons[category] += 1
+        if story:
+            seen_stories.add(story)
+        if outcome.item is not None:
+            written.append(Written(outcome.item, article.shown, outcome.completion.target if outcome.completion else None))
+    return written
+
+
+def main_writer(written: list[Written]) -> dict[str, str] | None:
+    """The model that wrote most of the items - the one the page names."""
+    targets = [entry.writer for entry in written if entry.writer is not None]
+    if not targets:
+        return None
+    spec, _count = Counter(target.spec for target in targets).most_common(1)[0]
+    target = next(target for target in targets if target.spec == spec)
+    return {"provider": target.provider.name, "model": target.model}
+
+
+def compose_briefing(day: date, written: list[Written], tally: Tally, *, rehearsal: bool, replace: bool) -> dict[str, Any]:
+    """Everything the app is sent for one evening. Each item carries the text the model was shown
+    (`grounding`) so the app can run its own check; the app does not store it."""
+    fact = fact_for(day)
+    return {
+        "kind": "briefing",
+        "date": day.isoformat(),
+        "items": [{**entry.item.to_dict(), "grounding": entry.grounding} for entry in written],
+        "writer": main_writer(written),
+        "removed": tally.removed,
+        "pagesOpened": tally.opened,
+        "candidates": tally.candidates,
+        "feeds": tally.feeds - tally.feeds_failed,
+        "funFact": {"id": fact.id, "text": fact.text, "source": fact.source, "url": fact.url} if fact else None,
+        "rehearsal": rehearsal,
+        "replace": replace,
+    }
+
+
+def _int_env(name: str, default: int) -> int:
+    try:
+        return max(1, int(os.environ.get(name, "") or default))
+    except ValueError:
+        return default
+
+
+def main(
+    *,
+    now: datetime | None = None,
+    recent: Callable[[str, str], RecentBriefings] = fetch_briefing_recent,
+    feeds: Callable[[], list[ScoutSource]] = open_feeds,
+    fetch_feed: Callable[[ScoutSource], list[ScoutItem]] = fetch_rss,
+    get_page: Callable[[str], PageText | None] = fetch_page,
+    write: Callable[..., tuple[ItemOutcome, list[tuple[str, str]]]] = write_item,
+    publish_fn: Callable[[str, str, dict[str, Any]], dict[str, Any]] = publish,
+    clock: Callable[[], float] = time.monotonic,
+) -> int:
+    started = clock()
+    base_url = os.environ.get("LYRA_APP_URL", "").strip() or DEFAULT_APP_URL
+    secret = os.environ.get("UPDATES_PUBLISH_SECRET", "").strip()
+    rehearsal = os.environ.get("FREE_BRIEFING_REHEARSAL") == "1"
+    replace = os.environ.get("FREE_BRIEFING_REPLACE") == "1"
+    check_only = os.environ.get("FREE_BRIEFING_CHECK") == "1"
+    max_pages = _int_env("FREE_BRIEFING_MAX_PAGES", DEFAULT_MAX_PAGES)
+    max_items = _int_env("FREE_BRIEFING_MAX_ITEMS", DEFAULT_MAX_ITEMS)
+    deadline = started + _int_env("FREE_BRIEFING_DEADLINE_SECONDS", DEFAULT_DEADLINE_SECONDS)
+    if not secret:
+        LOGGER.error("UPDATES_PUBLISH_SECRET is not set - nothing can be published")
+        return 2
+
+    moment = now or datetime.now(timezone.utc)
+    today = reader_today(moment)
+    try:
+        held = recent(base_url, today.isoformat())
+    except AppError as exc:
+        LOGGER.error("the app did not say what it holds: %s (status %s)", exc.reason, exc.status)
+        return 1
+    needed = needs_read(held.published, rehearsal=rehearsal, replace=replace)
+    LOGGER.info("briefing for %s: published already=%s, %d recent sources to avoid", today.isoformat(), held.published, len(held.covered))
+    if check_only:
+        write_outputs({"needed": "true" if needed else "false", "date": today.isoformat()}, os.environ.get("GITHUB_OUTPUT"))
+        LOGGER.info("check only: a briefing is %s for %s", "needed" if needed else "not needed", today.isoformat())
+        return 0
+    if not needed:
+        LOGGER.info("tonight's briefing is already published - nothing to do")
+        return 0
+
+    covered = story_keys(held.covered)
+    tally = Tally()
+    entries = fetch_feeds(feeds(), fetch=fetch_feed, tally=tally)
+    candidates = rank_candidates(entries, now=moment, covered=covered, max_pages=max_pages)
+    tally.candidates = len(candidates)
+    LOGGER.info("%d feeds read (%d gave nothing), %d entries, %d pages chosen", tally.feeds, tally.feeds_failed, tally.entries, tally.candidates)
+    if not candidates:
+        LOGGER.error("no page worth opening tonight - no briefing")
+        return 1
+
+    chain = chain_from_env() or parse_chain(DEFAULT_CHAIN)
+    universe = sorted(ticker.symbol for ticker in NASDAQ_TECH_UNIVERSE)
+    written = write_items(candidates, chain, covered=covered, universe=universe, max_items=max_items, deadline=deadline, tally=tally, get_page=get_page, write=write, clock=clock)
+    LOGGER.info(
+        "%d pages opened (%d would not open), outcomes %s, guard reasons %s, %d items written, %.0fs so far",
+        tally.opened,
+        tally.not_opened,
+        dict(tally.outcomes),
+        dict(tally.reasons),
+        len(written),
+        clock() - started,
+    )
+
+    body = compose_briefing(today, written, tally, rehearsal=rehearsal, replace=replace)
+    try:
+        answer = publish_fn(base_url, secret, body)
+    except AppError as exc:
+        LOGGER.error("the app refused the briefing: %s (status %s)", exc.reason, exc.status)
+        return 1
+    LOGGER.info(
+        "%s for %s: %s items sent, %s kept by the app, %s dropped by its check, stored=%s, %.0fs in all",
+        "rehearsed" if rehearsal else "published",
+        answer.get("date"),
+        len(written),
+        answer.get("items"),
+        answer.get("dropped"),
+        answer.get("stored"),
+        clock() - started,
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -17,6 +17,7 @@
  * pairing - while /pause pauses the circle's reads only.
  */
 import { QUOTE_SYMBOL_RE } from '@/lib/world/fetch';
+import type { FeedbackKind } from '@/lib/preferences/requests';
 import { MAX_HOLDINGS } from './store';
 
 export const CIRCLE_START_PREFIX = { invite: 'c', owner: 'o' } as const;
@@ -27,10 +28,13 @@ export type CircleCommand =
   | { kind: 'read' }
   | { kind: 'me' }
   | { kind: 'topics' }
+  | { kind: 'sizes' }
+  | { kind: 'tickers'; text: string }
+  | { kind: 'requests' }
   | { kind: 'hold'; symbols: string[]; rejected: string[] }
   | { kind: 'drop'; symbols: string[] }
   | { kind: 'forget' }
-  | { kind: 'feedback'; text: string }
+  | { kind: 'feedback'; text: string; about: FeedbackKind }
   | { kind: 'pause' }
   | { kind: 'stop' }
   | { kind: 'resume' }
@@ -55,6 +59,8 @@ const SIMPLE: Record<string, CircleCommand['kind']> = {
   me: 'me',
   topics: 'topics',
   follow: 'topics',
+  sizes: 'sizes',
+  requests: 'requests',
   forget: 'forget',
   pause: 'pause',
   stop: 'stop',
@@ -101,7 +107,9 @@ export function parseCircleMessage(text: string): CircleCommand {
     return { kind: 'hold', symbols, rejected };
   }
   if (name === 'drop' || name === 'remove') return { kind: 'drop', symbols: parseSymbols(args).symbols };
-  if (name === 'feedback' || name === 'idea' || name === 'bug') return { kind: 'feedback', text: args };
+  if (name === 'feedback') return { kind: 'feedback', text: args, about: 'other' };
+  if (name === 'idea' || name === 'bug' || name === 'praise') return { kind: 'feedback', text: args, about: name };
+  if (name === 'tickers' || name === 'ticker') return { kind: 'tickers', text: args };
   if (name === 'announce') return { kind: 'announce', text: args };
   if (name === 'kick' || name === 'demote') {
     // The number from /members, or a first name (matched in full, ignoring case).
@@ -129,6 +137,8 @@ export function circleStartFlow(args: string): { flow: 'invite' | 'owner'; code:
 export type CircleTap =
   | { kind: 'topic'; topic: string }
   | { kind: 'topics_done' }
+  | { kind: 'size'; tier: string }
+  | { kind: 'sizes_done' }
   | { kind: 'rate'; readId: string; rating: 'u' | 'd' }
   | { kind: 'why'; readId: string; reason: string }
   | { kind: 'noted'; readId: string | null };
@@ -141,6 +151,8 @@ export function parseCircleTap(data: string | undefined): CircleTap | null {
   const parts = data.split(':');
   if (parts[1] === 't' && parts[2] && /^[a-z_]{2,16}$/.test(parts[2])) return { kind: 'topic', topic: parts[2] };
   if (parts[1] === 'td' && parts.length === 2) return { kind: 'topics_done' };
+  if (parts[1] === 'c' && parts[2] && /^[a-z]{2,8}$/.test(parts[2])) return { kind: 'size', tier: parts[2] };
+  if (parts[1] === 'cd' && parts.length === 2) return { kind: 'sizes_done' };
   if (parts[1] === 'r' && parts[2] && READ_ID_RE.test(parts[2]) && (parts[3] === 'u' || parts[3] === 'd')) return { kind: 'rate', readId: parts[2], rating: parts[3] };
   if (parts[1] === 'y' && parts[2] && READ_ID_RE.test(parts[2]) && parts[3] && REASONS.has(parts[3])) return { kind: 'why', readId: parts[2], reason: parts[3] };
   // The "Noted" button left after a rating carries its read, so a reply to that read is filed as

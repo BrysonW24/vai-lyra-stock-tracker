@@ -97,6 +97,23 @@ export interface Briefing {
   costUsd: number | null;
   /** Items the worker's checks removed before anyone saw them. */
   removed: number;
+  /** Who served the writer: '' for the paid briefing (Claude), 'local' for Lyra's own machine, else a free hosted tier. */
+  provider: string;
+  /** The evening's fact from Lyra's own facts library, when the briefing carried one. */
+  funFact: FunFact | null;
+}
+
+export interface FunFact {
+  text: string;
+  source: string;
+  url: string;
+}
+
+export function funFactFromPayload(raw: unknown): FunFact | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const record = raw as Record<string, unknown>;
+  const fact = { text: text(record.text), source: text(record.source), url: text(record.url) };
+  return fact.text && fact.source && /^https:\/\//.test(fact.url) ? fact : null;
 }
 
 /** A row from public.stock_scanner_runs as the briefing page selects it. */
@@ -178,6 +195,8 @@ export function briefingFromRow(row: BriefingRunRow): Briefing | null {
     pagesOpened: count(payload.fetches),
     costUsd: typeof cost === 'number' && Number.isFinite(cost) ? cost : null,
     removed: count(payload.removed),
+    provider: text(payload.provider),
+    funFact: funFactFromPayload(payload.fun_fact),
   };
 }
 
@@ -218,4 +237,22 @@ export function briefingDayLabel(date: string): string {
   const parsed = new Date(Date.UTC(year, month - 1, day));
   if (Number.isNaN(parsed.getTime()) || !MONTHS[month - 1]) return date;
   return `${WEEKDAYS[parsed.getUTCDay()]} ${day} ${MONTHS[month - 1]}`;
+}
+
+/** Whole Sydney days between a briefing's date and now; NaN for a date that cannot be read. */
+function briefingDays(date: string, nowMs: number): number {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit' }).format(nowMs);
+  return Math.round((Date.parse(today) - Date.parse(date)) / 86_400_000);
+}
+
+/** How old a briefing is, in the words shown beside its date - nothing for today's. */
+export function briefingAgeLabel(date: string, nowMs: number): string | null {
+  const days = briefingDays(date, nowMs);
+  if (!Number.isFinite(days) || days < 1) return null;
+  return days === 1 ? 'from yesterday' : `${days} days old`;
+}
+
+/** It runs Tuesday to Saturday, so a gap longer than a weekend and a day means it is not running. */
+export function briefingHasStopped(date: string, nowMs: number): boolean {
+  return briefingDays(date, nowMs) > 4;
 }
