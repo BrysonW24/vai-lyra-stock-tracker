@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.149.5',
+    date: '2026-12-07',
+    title: 'No alert offers without an account, old records say how old they are, and two phone pages fit',
+    highlights: [
+      'Without an account Lyra no longer offers alerts it cannot send, and it says its scores come from daily bars.',
+      'The track record and the scout now say when what they show is old.',
+      'Small caps fits a phone screen, and the sample-data banner is shorter there.',
+    ],
+  },
+  {
     version: '0.149.3',
     date: '2026-12-07',
     title: 'Money totals that add up, live prices for every name you hold without an account, and no demo listings',
