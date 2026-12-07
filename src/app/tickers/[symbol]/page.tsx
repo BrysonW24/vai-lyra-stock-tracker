@@ -1,5 +1,5 @@
 import { AppShell } from '@/components/AppShell';
-import { TickerDetail } from '@/components/TickerDetail';
+import { TickerDetail, TickerHeader } from '@/components/TickerDetail';
 import { TickerChartView } from '@/components/TickerChartView';
 import { TickerNotScanned } from '@/components/TickerNotScanned';
 import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
@@ -46,6 +46,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
         <TwinCaptureBeacon eventType="ticker_open" entityType="ticker" entityId={signal.symbol} meta={{ stage: signal.status }} />
+        <TickerHeader signal={signal} />
         <TickerChartView
           symbol={signal.symbol}
           exchange={exchange}

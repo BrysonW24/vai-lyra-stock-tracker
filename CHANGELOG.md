@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.149.7] - 2026-12-07
+
+Home and ticker pages read top down on a phone.
+
+### Changed
+
+- The simple home opens with Today and shows three rows a section, with nothing cut off.
+- A ticker page shows the name, price and score before the chart.
+
 ## [0.149.3] - 2026-12-07
 
 Money totals that add up, live prices for every name you hold without an account, and no demo listings.
@@ -2097,7 +2106,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.3...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.7...HEAD
+[0.149.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.3...v0.149.7
 [0.149.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.2...v0.149.3
 [0.149.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.1...v0.149.2
 [0.149.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.0...v0.149.1
