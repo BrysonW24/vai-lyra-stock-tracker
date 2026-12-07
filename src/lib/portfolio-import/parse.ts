@@ -1,0 +1,314 @@
+/**
+ * Reads a broker's CSV export into holdings a person can check before saving.
+ *
+ * Brokers do not publish a fixed layout, so columns are matched by name and anything that cannot be
+ * accounted for is reported, never guessed. A name with one unreadable trade, or more sold than
+ * bought, is left out whole: half a position is a wrong position.
+ */
+import type { LocalHolding } from '@/lib/local-portfolio';
+import { normaliseSymbol } from '@/lib/symbols';
+
+export type Broker = 'commsec' | 'stake' | 'ibkr' | 'unknown';
+
+export interface ImportRow {
+  symbol: string;
+  quantity: number;
+  averageBuyPrice: number;
+  brokerageFee: number;
+  purchaseDate?: string;
+}
+
+export interface ImportIssue {
+  /** Line in the file, or null when the problem is the name as a whole. */
+  line: number | null;
+  symbol?: string;
+  reason: string;
+}
+
+export type ParseResult =
+  | { ok: true; broker: Broker; rows: ImportRow[]; issues: ImportIssue[]; notes: string[] }
+  | { ok: false; error: string };
+
+export const MAX_IMPORT_ROWS = 500;
+const MAX_FILE_LINES = 5000;
+
+const COLUMNS = {
+  symbol: ['code', 'symbol', 'ticker', 'stockcode', 'securitycode', 'asxcode'],
+  quantity: ['quantity', 'qty', 'units', 'volume'],
+  price: ['unitprice', 'tradeprice', 'tprice', 'averageprice', 'avgprice', 'costprice', 'price'],
+  date: ['tradedate', 'contractdate', 'datetime', 'date'],
+  side: ['buysell', 'side', 'type', 'action', 'activity'],
+  fee: ['brokerage', 'ibcommission', 'commfee', 'commission', 'fees', 'fee'],
+  currency: ['currencyprimary', 'currency'],
+  market: ['listingexchange', 'market', 'exchange'],
+  assetClass: ['assetclass', 'assetcategory'],
+} as const;
+
+type Column = keyof typeof COLUMNS;
+type Table = { columns: Partial<Record<Column, number>>; rows: { line: number; cells: string[] }[] };
+
+const key = (header: string) => header.toLowerCase().replace(/[^a-z]/g, '');
+
+function splitCsv(text: string): string[][] {
+  const lines: string[][] = [];
+  let cells: string[] = [];
+  let cell = '';
+  let quoted = false;
+  const src = text.replace(/^﻿/, '');
+  for (let i = 0; i < src.length; i += 1) {
+    const char = src[i];
+    if (quoted) {
+      if (char === '"' && src[i + 1] === '"') {
+        cell += '"';
+        i += 1;
+      } else if (char === '"') quoted = false;
+      else cell += char;
+    } else if (char === '"') quoted = true;
+    else if (char === ',') {
+      cells.push(cell.trim());
+      cell = '';
+    } else if (char === '\n') {
+      cells.push(cell.trim());
+      lines.push(cells);
+      cells = [];
+      cell = '';
+    } else if (char !== '\r') cell += char;
+  }
+  if (cell || cells.length) lines.push([...cells, cell.trim()]);
+  return lines;
+}
+
+function columnsOf(header: string[]): Table['columns'] {
+  const names = header.map(key);
+  const found: Table['columns'] = {};
+  for (const column of Object.keys(COLUMNS) as Column[]) {
+    const index = COLUMNS[column].map((alias) => names.indexOf(alias)).find((i) => i >= 0);
+    if (index !== undefined) found[column] = index;
+  }
+  return found;
+}
+
+const usable = (columns: Table['columns']) =>
+  columns.symbol !== undefined && columns.quantity !== undefined && columns.price !== undefined;
+
+/** An Interactive Brokers activity statement names its section in the first cell of every line. */
+function ibkrSection(lines: string[][], section: string, discriminator: string): Table | null {
+  const header = lines.find((cells) => cells[0] === section && cells[1] === 'Header');
+  if (!header) return null;
+  const columns = columnsOf(header);
+  const kind = header.findIndex((cell) => key(cell) === 'datadiscriminator');
+  const rows = lines
+    .map((cells, index) => ({ line: index + 1, cells }))
+    .filter(({ cells }) => cells[0] === section && cells[1] === 'Data' && (kind < 0 || cells[kind] === discriminator));
+  return usable(columns) && rows.length ? { columns, rows } : null;
+}
+
+function amount(raw: string | undefined): number {
+  const text = (raw ?? '').replace(/[$,\s]/g, '').replace(/^\((.*)\)$/, '-$1');
+  return text === '' ? NaN : Number(text);
+}
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+/** ISO date, or null. Slash dates are day first, except from IBKR where they could be either. */
+function isoDate(raw: string, broker: Broker): string | null {
+  const text = raw.split(/[;,]|T(?=\d)/)[0].trim();
+  let parts: [number, number, number] | null = null;
+  let match = /^(\d{4})-?(\d{2})-?(\d{2})$/.exec(text);
+  if (match) parts = [Number(match[1]), Number(match[2]), Number(match[3])];
+  else if ((match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text))) {
+    const [a, b, year] = [Number(match[1]), Number(match[2]), Number(match[3])];
+    if (broker !== 'ibkr' || a > 12) parts = [year, b, a];
+    else if (b > 12) parts = [year, a, b];
+  } else if ((match = /^(\d{1,2})[ -]([A-Za-z]{3})[A-Za-z]*[ -](\d{4})$/.exec(text))) {
+    parts = [Number(match[3]), MONTHS.indexOf(match[2].toLowerCase()) + 1, Number(match[1])];
+  }
+  if (!parts) return null;
+  const [year, month, day] = parts;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? date.toISOString().slice(0, 10) : null;
+}
+
+/** Why a row cannot be saved, or null. The import route applies the same rule to what it is sent. */
+export function rowProblem(row: Partial<ImportRow>): string | null {
+  if (!row.symbol || !/^[A-Z0-9][A-Z0-9.-]{0,11}$/.test(row.symbol)) return 'That is not a share code.';
+  if (!(typeof row.quantity === 'number' && row.quantity > 0 && Number.isFinite(row.quantity))) return 'The quantity must be more than zero.';
+  if (!(typeof row.averageBuyPrice === 'number' && row.averageBuyPrice > 0 && Number.isFinite(row.averageBuyPrice)))
+    return 'The buy price must be more than zero.';
+  if (!(typeof row.brokerageFee === 'number' && row.brokerageFee >= 0 && Number.isFinite(row.brokerageFee))) return 'The brokerage cannot be negative.';
+  if (row.purchaseDate !== undefined && isoDate(String(row.purchaseDate), 'unknown') !== row.purchaseDate) return 'The date is not readable.';
+  return null;
+}
+
+const round = (value: number) => Math.round(value * 1e6) / 1e6;
+
+/** One lot per name, date and price - the shape the book stores. */
+export const lotKey = (symbol: string, date: string | null | undefined, price: number) =>
+  `${symbol.toUpperCase()}|${date ?? ''}|${Number(price).toFixed(4)}`;
+
+interface Trade extends ImportRow {
+  sell: boolean;
+  line: number;
+}
+
+export function parseBrokerCsv(text: string): ParseResult {
+  const lines = splitCsv(text);
+  if (lines.length > MAX_FILE_LINES) return { ok: false, error: 'That file is too long. Export a shorter date range.' };
+
+  const statement = lines.some((cells) => cells[1] === 'Header');
+  let table: Table | null = null;
+  let broker: Broker = 'unknown';
+
+  if (statement) {
+    broker = 'ibkr';
+    table = ibkrSection(lines, 'Open Positions', 'Summary') ?? ibkrSection(lines, 'Trades', 'Order');
+  } else {
+    const at = lines.slice(0, 30).findIndex((cells) => usable(columnsOf(cells)));
+    if (at >= 0) {
+      const names = lines[at].map(key);
+      const has = (name: string) => names.includes(name);
+      broker = has('ibcommission') || has('currencyprimary') ? 'ibkr'
+        : has('code') && has('reference') ? 'commsec'
+        : has('side') && (has('symbol') || has('ticker')) ? 'stake'
+        : 'unknown';
+      table = {
+        columns: columnsOf(lines[at]),
+        rows: lines.slice(at + 1).map((cells, i) => ({ line: at + i + 2, cells })).filter(({ cells }) => cells.some(Boolean)),
+      };
+    }
+  }
+  if (!table || table.rows.length === 0) {
+    return { ok: false, error: 'No share rows found. The file needs a column for the code, the quantity and the price.' };
+  }
+
+  const { columns } = table;
+  const issues: ImportIssue[] = [];
+  const notes: string[] = [];
+  const broken = new Set<string>();
+  const trades: Trade[] = [];
+  const isHistory = columns.side !== undefined || (statement && columns.date !== undefined);
+  let ignored = 0;
+  let unplaced = false;
+
+  for (const { line, cells } of table.rows) {
+    const cell = (column: Column) => (columns[column] === undefined ? '' : (cells[columns[column]!] ?? ''));
+    // Interactive Brokers writes a share class with a space (BRK B); the quote source uses a hyphen.
+    const code = normaliseSymbol(cell('symbol').replace(/^([A-Z]+) ([A-Z])$/, '$1-$2'));
+    if (!code) continue;
+
+    const side = cell('side').toLowerCase();
+    const quantity = amount(cell('quantity'));
+    let sell = quantity < 0;
+    if (columns.side !== undefined) {
+      if (/^(s|sell|sold)\b/.test(side)) sell = true;
+      else if (/^(b|buy|bought)\b/.test(side)) sell = false;
+      else {
+        ignored += 1;
+        continue;
+      }
+    }
+
+    const assetClass = cell('assetClass').toLowerCase();
+    if (assetClass && !['stk', 'stocks', 'shares', 'equity', 'etf'].includes(assetClass)) {
+      issues.push({ line, symbol: code, reason: 'Lyra imports shares only, not options, futures or currency.' });
+      continue;
+    }
+
+    const currency = cell('currency').toUpperCase();
+    const market = cell('market').toUpperCase();
+    const asx = broker === 'commsec' || currency === 'AUD' || /^(ASX|AUS|XASX)$/.test(market);
+    if (currency && currency !== 'AUD' && currency !== 'USD') {
+      issues.push({ line, symbol: code, reason: `Lyra covers US and ASX listings, not ${currency} ones.` });
+      continue;
+    }
+    if (!asx && !currency && !market && !code.includes('.')) unplaced = true;
+    const symbol = asx && !code.endsWith('.AX') ? `${code}.AX` : code;
+
+    const date = columns.date === undefined ? null : isoDate(cell('date'), broker);
+    const fee = Math.abs(amount(cell('fee')) || 0);
+    const row: ImportRow = {
+      symbol,
+      quantity: Math.abs(quantity),
+      averageBuyPrice: amount(cell('price')),
+      brokerageFee: fee,
+      ...(date ? { purchaseDate: date } : {}),
+    };
+    const problem = isHistory && !date ? 'The date is not readable.' : rowProblem(row);
+    if (problem) {
+      issues.push({ line, symbol, reason: `${problem} ${symbol} is left out so it is not half counted.` });
+      broken.add(symbol);
+      continue;
+    }
+    trades.push({ ...row, sell, line });
+  }
+
+  // Sales come off the oldest buys; on one day the buy is counted first.
+  trades.sort((a, b) => (a.purchaseDate ?? '').localeCompare(b.purchaseDate ?? '') || Number(a.sell) - Number(b.sell) || a.line - b.line);
+  const lots = new Map<string, ImportRow[]>();
+  let sold = false;
+  for (const { sell, line, ...trade } of trades) {
+    const held = lots.get(trade.symbol) ?? [];
+    lots.set(trade.symbol, held);
+    if (!sell) {
+      held.push({ ...trade });
+      continue;
+    }
+    sold = true;
+    let left = trade.quantity;
+    while (left > 1e-9 && held.length) {
+      const oldest = held[0];
+      const taken = Math.min(oldest.quantity, left);
+      oldest.brokerageFee = round(oldest.brokerageFee * (1 - taken / oldest.quantity));
+      oldest.quantity = round(oldest.quantity - taken);
+      left = round(left - taken);
+      if (oldest.quantity <= 1e-9) held.shift();
+    }
+    if (left > 1e-9 && !broken.has(trade.symbol)) {
+      broken.add(trade.symbol);
+      issues.push({
+        line,
+        symbol: trade.symbol,
+        reason: `The file sells more ${trade.symbol} than it shows bought. Export a longer date range.`,
+      });
+    }
+  }
+
+  const merged = new Map<string, ImportRow>();
+  for (const [symbol, held] of lots) {
+    if (broken.has(symbol)) continue;
+    for (const lot of held) {
+      const id = lotKey(symbol, lot.purchaseDate, lot.averageBuyPrice);
+      const same = merged.get(id);
+      if (same) {
+        same.quantity = round(same.quantity + lot.quantity);
+        same.brokerageFee = round(same.brokerageFee + lot.brokerageFee);
+      } else merged.set(id, lot);
+    }
+  }
+  const rows = [...merged.values()];
+  if (rows.length > MAX_IMPORT_ROWS) return { ok: false, error: `That is more than ${MAX_IMPORT_ROWS} lots. Export fewer names at a time.` };
+
+  if (isHistory) notes.push('Only the trades in this file are counted. Check each quantity against your broker before saving.');
+  if (sold) notes.push('Sales are taken off your oldest buys first.');
+  if (ignored) notes.push(`${ignored} line${ignored === 1 ? '' : 's'} that were not a buy or a sell were skipped.`);
+  if (unplaced) notes.push('The file does not say which exchange each code is on. Check the codes before saving.');
+  return { ok: true, broker, rows, issues, notes };
+}
+
+export type IfHeld = 'skip' | 'replace';
+
+/**
+ * The device book plus confirmed rows. A name already held is left alone (so importing twice, or
+ * after typing some in, never doubles it) unless the person chose to replace it.
+ */
+export function mergeImported(
+  existing: LocalHolding[],
+  rows: ImportRow[],
+  ifHeld: IfHeld,
+): { holdings: LocalHolding[]; added: number; held: string[] } {
+  const owned = new Set(existing.map((h) => normaliseSymbol(h.symbol)));
+  const held = [...new Set(rows.map((r) => r.symbol).filter((s) => owned.has(s)))];
+  const adding = ifHeld === 'replace' ? rows : rows.filter((r) => !owned.has(r.symbol));
+  const kept = ifHeld === 'replace' ? existing.filter((h) => !held.includes(normaliseSymbol(h.symbol))) : existing;
+  return { holdings: [...kept, ...adding], added: adding.length, held };
+}
