@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.160.3] - 2026-12-07
+
+A plan for each holding.
+
+### Changed
+
+- On the portfolio page you can now note why you own each holding, your price level and a date to look again.
+- Without an account, or until account storage is switched on, plans are saved on that device only, and the page says so.
+
 ## [0.160.2] - 2026-12-07
 
 Synced pages stop promising a nightly job.
@@ -2445,7 +2454,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.2...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.3...HEAD
+[0.160.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.2...v0.160.3
 [0.160.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.1...v0.160.2
 [0.160.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.160.0...v0.160.1
 [0.160.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.7...v0.160.0

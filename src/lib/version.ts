@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.160.3',
+    date: '2026-12-07',
+    title: 'A plan for each holding',
+    highlights: [
+      'On the portfolio page you can now note why you own each holding, your price level and a date to look again.',
+      'Without an account, or until account storage is switched on, plans are saved on that device only, and the page says so.',
+    ],
+  },
+  {
     version: '0.160.2',
     date: '2026-12-07',
     title: 'Synced pages stop promising a nightly job',
