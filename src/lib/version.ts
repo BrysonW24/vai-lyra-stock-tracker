@@ -23,6 +23,12 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.180.1',
+    date: '2026-12-07',
+    title: 'The Quality figure states its real range',
+    highlights: ['Fundamentals said Quality ran from 0 to 100. It tops out at 80, and the page now says so. No score changed.'],
+  },
+  {
     version: '0.164.9',
     date: '2026-12-07',
     title: 'Two notes that now say what is true',
