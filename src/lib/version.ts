@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.159.0',
+    date: '2026-12-07',
+    title: 'A Today page about your own holdings',
+    highlights: [
+      'A new page at /today: what changed on your holdings, what is scheduled, and anything that has reached a level or limit. When nothing has, it says so.',
+      'Your goal and the ranked list sit below, written as facts rather than instructions.',
+    ],
+  },
+  {
     version: '0.149.7',
     date: '2026-12-07',
     title: 'Answering one setup question no longer overwrites the rest of your setup',

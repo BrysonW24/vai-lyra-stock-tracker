@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.159.0] - 2026-12-07
+
+A Today page about your own holdings.
+
+### Changed
+
+- A new page at /today: what changed on your holdings, what is scheduled, and anything that has reached a level or limit. When nothing has, it says so.
+- Your goal and the ranked list sit below, written as facts rather than instructions.
+
 ## [0.149.7] - 2026-12-07
 
 Answering one setup question no longer overwrites the rest of your setup.
@@ -2127,7 +2136,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.7...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.0...HEAD
+[0.159.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.7...v0.159.0
 [0.149.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.6...v0.149.7
 [0.149.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.4...v0.149.6
 [0.149.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.3...v0.149.4
