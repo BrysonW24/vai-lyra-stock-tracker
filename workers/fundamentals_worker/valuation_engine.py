@@ -30,7 +30,7 @@ class ValuationMetrics:
     rule_of_40: float | None  # revenue growth % + fcf margin %
     valuation_flag: str  # 'rich' | 'fair' | 'cheap'
     growth_durability_flag: str  # 'growth_durable' | 'challenged' | 'unsustainable'
-    quality_score: float  # 0-100
+    quality_score: float  # 0-80, the same blend as src/lib/fundamentals.ts
 
 
 def compute_valuation(fundamentals: Fundamentals) -> ValuationMetrics:
@@ -104,9 +104,10 @@ def compute_valuation(fundamentals: Fundamentals) -> ValuationMetrics:
     rule_of_40 = rev_growth + fcf_m
 
     # === Quality Score ===
-    # Components: revenue growth (capped 50), gross margin, fcf margin
+    # Components: revenue growth (capped 50), gross margin (capped 100), fcf margin (0-100). The growth
+    # cap is why the top is 80: 20 from growth, 30 and 30 from the margins.
     rev_growth_component = min(fundamentals.revenue_growth_yoy or 0, 50)
-    gross_margin_component = fundamentals.gross_margin or 0
+    gross_margin_component = min(fundamentals.gross_margin or 0, 100)
     fcf_margin_component = min(max(fcf_margin or 0, 0), 100)
 
     quality_score = (

@@ -649,3 +649,15 @@ class TestMultiplesEdgeCases:
         metrics = compute_valuation(fundamentals)
         # P/E check skipped (None EPS); P/S=1.5 < 2 => cheap; EV/EBITDA=4.75 < 12 => also cheap
         assert metrics.valuation_flag == "cheap"
+
+
+def test_quality_score_tops_out_at_eighty() -> None:
+    """Every part at its limit, with a gross margin a filing has tagged above 100%."""
+    fundamentals = Fundamentals(
+        symbol="TOP", company_name="Top Co", sector="Technology", industry="Software",
+        market_cap=1.0, enterprise_value=1.0, revenue=100.0, revenue_growth_yoy=900.0, gross_margin=140.0,
+        operating_margin=0.0, net_income=0.0, free_cash_flow=500.0, ebitda=0.0, cash=0.0, debt=0.0,
+        pe=None, forward_pe=None, price_to_sales=None, ev_to_ebitda=None, ev_to_revenue=None, eps_growth=None,
+    )
+
+    assert compute_valuation(fundamentals).quality_score == pytest.approx(80.0)
