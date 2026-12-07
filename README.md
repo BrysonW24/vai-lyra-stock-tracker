@@ -435,6 +435,8 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.168.13  2026-12-07  An empty wire no longer says Live
+0.168.12  2026-12-07  The empty wire in Solo says what is true
 0.168.11  2026-12-07  Buttons you tap are the full size
 0.168.10  2026-12-07  Long theme names show in full
 0.168.9  2026-12-07  By theme says what Solo can show
@@ -765,7 +767,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(329 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(331 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

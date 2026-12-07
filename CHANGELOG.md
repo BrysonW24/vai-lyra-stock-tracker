@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.168.13] - 2026-12-07
+
+An empty wire no longer says Live.
+
+### Changed
+
+- The Live Wire shows its Live badge only when it holds a live row. When it is empty it says nothing has been recorded yet, or that it could not be read if a read failed.
+
 ## [0.168.11] - 2026-12-07
 
 Buttons you tap are the full size.
@@ -3452,7 +3460,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.11...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.13...HEAD
+[0.168.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.12...v0.168.13
 [0.168.11]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.10...v0.168.11
 [0.168.10]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.9...v0.168.10
 [0.168.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.168.8...v0.168.9

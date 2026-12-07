@@ -23,6 +23,18 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.168.13',
+    date: '2026-12-07',
+    title: 'An empty wire no longer says Live',
+    highlights: ['The Live Wire shows its Live badge only when it holds a live row. When it is empty it says nothing has been recorded yet, or that it could not be read if a read failed.'],
+  },
+  {
+    version: '0.168.12',
+    date: '2026-12-07',
+    title: 'The empty wire in Solo says what is true',
+    highlights: ['In Solo the Live Wire is no longer badged as a sample or promises rows that never arrive.'],
+  },
+  {
     version: '0.168.11',
     date: '2026-12-07',
     title: 'Buttons you tap are the full size',
