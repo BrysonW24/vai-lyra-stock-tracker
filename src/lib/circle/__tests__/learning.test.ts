@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InstrumentMove } from '@/lib/world/compute';
 import { parseCircleTap } from '../commands';
 import { learnFrom, noticedNames, type Learned } from '../learning';
@@ -14,6 +14,16 @@ const asks = (member: Member, symbol: string, atMs: number) => {
 };
 
 describe('noticing what a member asks about', () => {
+  beforeEach(() => {
+    vi.stubEnv('NOTICED_INTERESTS_ENABLED', '1');
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('adds nothing to a read while switched off, which is the default', () => {
+    vi.stubEnv('NOTICED_INTERESTS_ENABLED', '');
+    expect(noticedNames({ holdings: [], noticed: [{ symbol: 'AMD', at: new Date(NOW).toISOString() }] }, NOW)).toEqual([]);
+  });
+
   it('notices a name on the third question in two weeks and offers to add it once', () => {
     let member: Member = { holdings: [] };
     member = asks(member, 'AMD', NOW - 3 * DAY).member;

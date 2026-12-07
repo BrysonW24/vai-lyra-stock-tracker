@@ -15,6 +15,7 @@ One check-in about what is useful.
 - After your first week or fifth visit, Lyra asks once what would be useful, with tick boxes: on the Updates page and on Telegram.
 - Ignore it and it does not come back. On Telegram, /checkin changes your ticks any time.
 - Direct calls are listed as not offered yet; a tick there only records interest.
+- Switched off until the owner turns it on.
 
 ## [0.176.0] - 2026-12-07
 
@@ -25,6 +26,7 @@ Your reads pick up what you keep asking about.
 - Ask about a ticker three times in two weeks and your Telegram reads show it, after your own names, for 30 days.
 - The bot asks once whether to add it, at most one such question a week.
 - /me shows what was noticed, clears it or switches it off. It is counted by code, not by a model.
+- Switched off until the owner turns it on: until then nothing is recorded and nothing changes.
 
 ## [0.175.1] - 2026-12-07
 
