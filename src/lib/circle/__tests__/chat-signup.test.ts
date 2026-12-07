@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vitest';
+import type { SendTelegramOptions } from '@/lib/notifications/telegram';
+import type { DeliveryRecord } from '@/lib/notifications/types';
+import { namesFromText } from '../commands';
+import { handleCircleMessage, handleCircleTap, type CircleIo } from '../handle';
+import { CircleStore } from '../store';
+import { fakeRedis } from './fake-redis';
+
+const NOW = new Date('2026-12-07T01:00:00Z');
+
+function harness() {
+  const store = new CircleStore(fakeRedis().redis);
+  const sent: Array<{ text: string; options?: SendTelegramOptions }> = [];
+  const taps: Array<string | undefined> = [];
+  const later: Array<() => Promise<void>> = [];
+  let clock = NOW;
+  let id = 0;
+  const io: CircleIo = {
+    store,
+    send: async (_chatId, text, _key, options) => {
+      sent.push({ text, options });
+      return { status: 'sent' } as DeliveryRecord;
+    },
+    answerTap: async (_id, text) => {
+      taps.push(text);
+      return { ok: true };
+    },
+    editMarkup: async () => ({ ok: true }),
+    typing: async () => ({ ok: true }),
+    later: (work) => {
+      later.push(work);
+    },
+    config: { inviteCode: 'invite-code-123456', ownerCode: 'owner-code-1234567', maxMembers: 4, botUsername: 'lyra_test_bot', groupChatId: null },
+    now: () => clock,
+  };
+  const say = async (text: string) => {
+    id += 1;
+    await handleCircleMessage({ updateId: id, chatId: '1001', chatType: 'private', fromId: '1001', firstName: 'Sam', text, replyTo: null, repliesToBot: false }, io);
+  };
+  const tap = async (data: string) => {
+    id += 1;
+    await handleCircleTap({ id: `t${id}`, fromId: '1001', chatId: '1001', messageId: 1, data }, io);
+  };
+  const toNames = async () => {
+    await say('/start cinvite-code-123456');
+    await tap('cl:td');
+    await tap('cl:cd');
+  };
+  const last = () => sent[sent.length - 1].text;
+  const buttons = () => JSON.stringify(sent[sent.length - 1].options?.replyMarkup ?? {});
+  const me = async () => (await store.getMember('1001'))!;
+  const wait = (hours: number) => {
+    clock = new Date(clock.getTime() + hours * 3_600_000);
+  };
+  return { store, sent, taps, later, say, tap, toNames, last, buttons, me, wait };
+}
+
+describe('sign-up inside the chat', () => {
+  it('asks names, then reads, shows what it understood, and says plainly when no read has gone out', async () => {
+    const h = harness();
+    await h.toNames();
+    expect(h.last()).toContain('Which names do you hold?');
+    expect(h.buttons()).toContain('cl:sn');
+
+    await h.say('nvda, cba.ax 005930.KS');
+    expect((await h.me()).holdings).toEqual(['NVDA', 'CBA.AX', '005930.KS']);
+    expect(h.last()).toContain('Which reads do you want?');
+    expect(h.later).toHaveLength(0); // read by code: no model was asked
+
+    await h.tap('cl:sr:e');
+    expect((await h.me()).reads).toEqual({ morning: false, evening: true });
+    expect(h.last()).toContain('Your names: NVDA, CBA.AX, 005930.KS');
+    expect(h.last()).toContain('Reads: evening only');
+    expect(h.buttons()).toContain('Looks right');
+
+    await h.tap('cl:ok');
+    expect(h.last()).toContain('No read has gone out yet');
+    expect((await h.me()).setup).toBeNull();
+  });
+
+  it('ends with the latest published read and its date', async () => {
+    const h = harness();
+    await h.store.saveLastRead({ readId: 'e20261206', kind: 'evening', date: '2026-12-06', heading: 'Evening read', note: null, writer: null, pulse: 'Asia closed lower.', regions: [], notable: '', ipos: '', news: '', footer: '', missing: [] });
+    await h.toNames();
+    await h.tap('cl:sn');
+    await h.tap('cl:sr:b');
+    await h.tap('cl:ok');
+    expect(h.sent[h.sent.length - 2].text).toContain('from Sunday 6 December');
+    expect(h.last()).toContain('Asia closed lower.');
+  });
+
+  it('answers a question asked half way, and still takes the names afterwards', async () => {
+    const h = harness();
+    await h.toNames();
+    await h.say('why is korea down?');
+    expect(h.later).toHaveLength(1);
+    expect((await h.me()).holdings).toEqual([]);
+    await h.say('NVDA');
+    expect((await h.me()).holdings).toEqual(['NVDA']);
+  });
+
+  it('stops reading a bare list as names a day later, and Change goes back to the top', async () => {
+    const h = harness();
+    await h.toNames();
+    h.wait(25);
+    await h.say('NVDA');
+    expect((await h.me()).holdings).toEqual([]);
+
+    await h.tap('cl:sn');
+    await h.tap('cl:sr:b');
+    await h.tap('cl:ch');
+    expect(h.last()).toContain('What do you follow?');
+    await h.tap('cl:td');
+    await h.tap('cl:cd');
+    expect(h.last()).toContain('Which names do you hold?');
+  });
+
+  it('STOP works at the names step', async () => {
+    const h = harness();
+    await h.toNames();
+    await h.say('STOP');
+    await h.say('NVDA');
+    expect((await h.store.getMember('1001'))?.holdings ?? []).toEqual([]);
+  });
+
+  it('leaves /sizes for a signed-up member as it was, and old setup buttons change nothing', async () => {
+    const h = harness();
+    await h.toNames();
+    await h.tap('cl:sn');
+    await h.tap('cl:sr:b');
+    await h.tap('cl:ok');
+    await h.say('/sizes');
+    await h.tap('cl:cd');
+    expect(h.last()).toContain('Saved:');
+    await h.tap('cl:sr:m');
+    expect((await h.me()).reads).toEqual({ morning: true, evening: true });
+    expect(h.taps[h.taps.length - 1]).toContain('Sign-up is done');
+  });
+
+  it('reads only a bare ticker list as names', () => {
+    expect(namesFromText('$nvda cba.ax')).toEqual(['NVDA', 'CBA.AX']);
+    for (const sentence of ['thanks', 'yes', 'i hold nvda', 'how is nvda', 'NVDA?', 'brilliant', 'ok']) expect(namesFromText(sentence)).toBeNull();
+  });
+});
