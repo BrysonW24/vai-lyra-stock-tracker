@@ -23,6 +23,8 @@ import { OnboardingShell } from '@/components/onboarding/OnboardingShell';
 import { WelcomeHero } from '@/components/onboarding/WelcomeHero';
 import { OperatorProfileForm } from '@/components/onboarding/OperatorProfileForm';
 import { MarketUniverseSelector } from '@/components/onboarding/MarketUniverseSelector';
+import { InterestChecklist } from '@/components/preferences/InterestChecklist';
+import { saveDeviceProfile } from '@/lib/preferences/device';
 import { WatchlistBuilder } from '@/components/onboarding/WatchlistBuilder';
 import { PortfolioBuilderTable } from '@/components/onboarding/PortfolioBuilderTable';
 import { CapitalContextForm } from '@/components/onboarding/CapitalContextForm';
@@ -305,25 +307,6 @@ export default function OnboardingPage() {
         }
       }
 
-      // Mark the account onboarded so the mandatory-onboarding gate releases.
-      if (isSupabaseConfigured() && !demoTour) {
-        try {
-          const supabase = createSupabaseBrowserClient();
-          if (!supabase) {
-            realFailures.push('your onboarding status');
-          } else {
-            const { error } = await supabase.auth.updateUser({ data: { onboarded: true } });
-            if (error) {
-              console.warn('Failed to mark account onboarded:', error.message);
-              realFailures.push('your onboarding status');
-            }
-          }
-        } catch (error) {
-          console.warn('Failed to mark account onboarded:', error);
-          realFailures.push('your onboarding status');
-        }
-      }
-
       // Submit watchlist items, capturing each HTTP result so a 401 is not swallowed.
       let watchlistFailures = 0;
       for (const item of state.watchlist) {
@@ -374,6 +357,9 @@ export default function OnboardingPage() {
           if (classifySaveResponse({ ok: res.ok, body }) === 'failed') {
             console.error('Failed to replace portfolio:', body?.error || `HTTP ${res.status}`);
             realFailures.push('your portfolio holdings');
+          } else if (Array.isArray(body.skipped) && body.skipped.length > 0) {
+            // The server saved the rest; these never landed, so say which.
+            realFailures.push(`holdings for ${body.skipped.join(', ')} (check the ticker, quantity and price)`);
           }
         } catch (error) {
           console.error('Failed to replace portfolio:', error);
@@ -432,6 +418,19 @@ export default function OnboardingPage() {
         if (localMode && !alertPrefsSaved) realFailures.push('your alert preferences on this device');
       }
 
+      // Company sizes, last and never blocking: optional, kept on this device, and with the account
+      // once there is somewhere to put them.
+      if (state.capTiers) {
+        saveDeviceProfile({ capTiers: state.capTiers });
+        if (isSupabaseConfigured() && !demoTour) {
+          await fetch('/api/preferences', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ capTiers: state.capTiers }),
+          }).catch((error) => console.warn('[onboarding] company sizes did not save to the account:', error));
+        }
+      }
+
       // Any real save failure: do NOT advance to the success beat and do NOT clear the resumable
       // checkpoint. Surface an inline retry message so the user can press Finish again - their
       // entered data is still in state and still checkpointed.
@@ -440,6 +439,24 @@ export default function OnboardingPage() {
           `We could not save ${realFailures.join(', ')}. Your entries are kept - check your connection and tap Finish to retry.`,
         );
         return;
+      }
+
+      // Mark the account onboarded LAST: this releases the mandatory-onboarding gate, so it must
+      // only happen once the profile, watchlist and portfolio have all landed.
+      if (isSupabaseConfigured() && !demoTour) {
+        let markError: string | null = null;
+        try {
+          const supabase = createSupabaseBrowserClient();
+          if (!supabase) markError = 'no client';
+          else markError = (await supabase.auth.updateUser({ data: { onboarded: true } })).error?.message ?? null;
+        } catch (error) {
+          markError = error instanceof Error ? error.message : String(error);
+        }
+        if (markError) {
+          console.warn('Failed to mark account onboarded:', markError);
+          setSaveError('Your setup saved, but we could not mark it complete. Tap Finish to retry.');
+          return;
+        }
       }
 
       // Snapshot the choices so the command centre personalises (no perpetual "New here?").
@@ -538,11 +555,14 @@ export default function OnboardingPage() {
 
       case 3: // Market Universe
         return (
-          <MarketUniverseSelector
-            selection={state.marketUniverse!}
-            onChange={(selection) => setState({ ...state, marketUniverse: selection })}
-            onNext={handleNext}
-          />
+          <>
+            <InterestChecklist value={state.capTiers ?? []} onChange={(capTiers) => setState({ ...state, capTiers })} />
+            <MarketUniverseSelector
+              selection={state.marketUniverse!}
+              onChange={(selection) => setState({ ...state, marketUniverse: selection })}
+              onNext={handleNext}
+            />
+          </>
         );
 
       case 10: // Trading Strategy

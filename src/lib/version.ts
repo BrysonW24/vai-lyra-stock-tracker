@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.152.0',
+    date: '2026-12-07',
+    title: 'Tick the company sizes you care about when you set up',
+    highlights: [
+      'Account setup now asks which company sizes you want to hear about, from penny stocks to ultra large. Optional, and Lyra says plainly that it is in pilot.',
+      'The choice is kept on your device, and with your account once that is switched on. Updates are not sorted by size yet.',
+    ],
+  },
+  {
     version: '0.151.0',
     date: '2026-12-07',
     title: 'Set up what you follow inside Telegram, and ask Lyra to cover more',
@@ -42,6 +51,19 @@ export const RELEASES: Release[] = [
       'Every item is checked twice before you see it: each figure must be on the page it came from, with no advice and no price calls. An item that fails is left out, never edited.',
       'It appears on Updates and AI Briefing. Items about names you hold or watch come first, ordered in your browser when you have no account - your holdings are not sent anywhere for this.',
       'It is shown in the app only. Sending it to Telegram and email subscribers comes in a later release.',
+    ],
+  },
+  {
+    version: '0.148.0',
+    date: '2026-12-07',
+    title: 'Honest states: no sample data passed off as yours, saves that say when they failed, and prices for names outside the scan',
+    highlights: [
+      'When Lyra cannot load your data it now says "Data unavailable". It no longer fills the screen with a sample portfolio, and it does not claim you hold nothing. Findings and Emerging Winners do the same instead of showing example rows.',
+      'Holdings and watchlist names outside the hourly scan show a live price marked "not scanned, price only", in their own currency. They are no longer valued at your buy price, which read as 0% profit and loss. Australian and US dollar totals are shown side by side, not added together.',
+      'ASX tickers are saved one way: CBA, ASX:CBA and CBA.AX all become CBA.AX.',
+      'Setup is marked complete only after your profile, watchlist and holdings have saved, and it names what did not. A failed alert-preference save is reported as a failure.',
+      'Quiet hours now follow your device timezone, saved with setup and whenever you save alert settings. They previously always ran on Sydney time.',
+      'AI Ops is limited to the operator accounts and says plainly when it has no run data. The Trading page is labelled as a demo.',
     ],
   },
   {

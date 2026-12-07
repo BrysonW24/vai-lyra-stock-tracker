@@ -43,6 +43,7 @@ export default function PrivacyPage() {
         <Section title="What we collect">
           <p>Account details you provide at sign-up: email address and display name.</p>
           <p>Preferences you set: profile/onboarding answers, base currency, dashboard settings, and any optional community membership flag.</p>
+          <p>Company sizes you tick at setup (optional), to shape what Lyra tells you about. Kept with your account and in your data export; without an account, only in your browser.</p>
           <p>Data you enter: your portfolio holdings and watchlist items.</p>
           <p>Delivery destination, only if you set up alerts: a Telegram chat ID or WhatsApp number. This is where alerts are sent and is visible only to you.</p>
           <p>Anonymous, aggregate usage analytics (via Vercel Web Analytics) - page views and interaction counts. No cookies, and no profiling of individuals.</p>

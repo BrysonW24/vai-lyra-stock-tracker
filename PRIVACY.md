@@ -17,6 +17,8 @@ page at `/privacy`.
 - **Account details** you provide at sign-up: email address and display name.
 - **Preferences** you set: profile/onboarding answers, base currency, dashboard settings,
   and any optional community membership flag.
+- **Company sizes you tick at setup** (optional), to shape what Lyra tells you about. Kept
+  with your account and in your data export; without an account, only in your browser.
 - **Data you enter:** your portfolio holdings and watchlist items.
 - **Delivery destination, only if you set up alerts:** a Telegram chat ID or WhatsApp
   number. This is where alerts are sent and is visible only to you.

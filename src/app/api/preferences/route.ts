@@ -1,0 +1,52 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { EMPTY_PROFILE, normaliseProfile } from '@/lib/preferences/profile';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * A signed-in person's preference profile (migration 062), through their own session so RLS holds
+ * them to their own row. `unavailable` means there is nowhere to keep it yet (demo mode, or the
+ * migration is not applied) - a caller carries on without it and never reports that as their failure.
+ */
+const Change = z.object({ capTiers: z.array(z.string().max(16)).max(12) });
+
+const unavailable = () => NextResponse.json({ ok: false, unavailable: true });
+/** Postgres and PostgREST's two ways of saying the table is not there. */
+const missingTable = (code: string | undefined) => code === '42P01' || code === 'PGRST205';
+
+async function session() {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { supabase: null, userId: null };
+  const { data } = await supabase.auth.getUser();
+  return { supabase, userId: data.user?.id ?? null };
+}
+
+export async function GET() {
+  const { supabase, userId } = await session();
+  if (!supabase) return unavailable();
+  if (!userId) return NextResponse.json({ ok: false }, { status: 401 });
+  const { data, error } = await supabase.from('preference_profiles').select('profile').eq('user_id', userId).maybeSingle();
+  if (error) return missingTable(error.code) ? unavailable() : NextResponse.json({ ok: false }, { status: 500 });
+  return NextResponse.json({ ok: true, profile: data ? normaliseProfile(data.profile) : EMPTY_PROFILE });
+}
+
+export async function PUT(request: NextRequest) {
+  const { supabase, userId } = await session();
+  if (!supabase) return unavailable();
+  if (!userId) return NextResponse.json({ ok: false }, { status: 401 });
+  const change = Change.safeParse(await request.json().catch(() => null));
+  if (!change.success) return NextResponse.json({ ok: false }, { status: 400 });
+
+  // What is already kept stays; only what was sent changes.
+  const current = await supabase.from('preference_profiles').select('profile').eq('user_id', userId).maybeSingle();
+  if (current.error) return missingTable(current.error.code) ? unavailable() : NextResponse.json({ ok: false }, { status: 500 });
+  const profile = normaliseProfile({ ...(current.data?.profile as object | undefined), ...change.data });
+
+  const { error } = await supabase
+    .from('preference_profiles')
+    .upsert({ user_id: userId, profile, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+  if (error) return missingTable(error.code) ? unavailable() : NextResponse.json({ ok: false }, { status: 500 });
+  return NextResponse.json({ ok: true, profile });
+}

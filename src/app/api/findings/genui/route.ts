@@ -27,7 +27,7 @@ interface GenUIRequest {
 async function resolveFinding(findingId: string): Promise<Finding | null> {
   const demo = getDemoFinding(findingId);
   if (demo) return demo;
-  const live = await getLiveFindings().catch(() => [] as Finding[]);
+  const { findings: live } = await getLiveFindings();
   return live.find((f) => f.id === findingId) ?? null;
 }
 

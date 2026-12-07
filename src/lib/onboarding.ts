@@ -5,6 +5,8 @@
 
 // ====== TYPES ======
 
+import type { CapTier } from '@/lib/preferences/profile';
+
 export type SetupPath = 'quick_start' | 'watchlist_first' | 'portfolio_first' | 'full_setup';
 
 export type ExperienceLevel = 'beginner' | 'intermediate' | 'advanced' | 'professional';
@@ -131,6 +133,8 @@ export interface OnboardingState {
   path: SetupPath;
   profile?: OperatorProfile;
   marketUniverse?: MarketUniverseSelection;
+  /** Company sizes ticked in the market-universe step. Absent = never touched. */
+  capTiers?: CapTier[];
   strategy?: StrategySelection;
   watchlist: WatchlistItem[];
   portfolio: PortfolioHolding[];

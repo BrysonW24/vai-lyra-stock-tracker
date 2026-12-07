@@ -1,5 +1,6 @@
 'use client';
 
+import { deviceTimezone } from '@/lib/timezone';
 import { useEffect, useState } from 'react';
 
 /**
@@ -119,7 +120,7 @@ function commitAlertPrefs(patch: Partial<AlertPrefs>): { prefs: AlertPrefs; stor
       void fetch('/api/notifications', {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ preferences }),
+        body: JSON.stringify({ preferences: { ...preferences, timezone: deviceTimezone() } }),
       }).catch(() => {});
     } catch {
       /* never let a sync failure break the local save */
