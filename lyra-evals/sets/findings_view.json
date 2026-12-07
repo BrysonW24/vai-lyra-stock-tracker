@@ -1,0 +1,81 @@
+{
+  "feature": "findings_view",
+  "cases": [
+    {
+      "id": "contract",
+      "input": {
+        "finding": {
+          "id": "eval-finding",
+          "type": "government_contract",
+          "title": "Rocket Lab contract activity",
+          "symbol": "RKLB",
+          "state": "Monitor",
+          "scores": {
+            "total": 74,
+            "government": 80,
+            "technical": 61,
+            "volume": 55,
+            "themeFit": 70,
+            "riskPenalty": 12,
+            "confidence": 65
+          },
+          "evidence": [
+            {
+              "id": "e1",
+              "sourceType": "government_contract",
+              "title": "Launch services award",
+              "eventDate": "2026-11-20",
+              "rawPayload": {}
+            }
+          ],
+          "entities": [
+            {
+              "id": "c1",
+              "type": "company",
+              "name": "Rocket Lab"
+            }
+          ],
+          "relationships": [],
+          "timeline": [
+            {
+              "date": "2026-11-20",
+              "label": "Award published"
+            }
+          ],
+          "risks": [
+            {
+              "label": "Customer concentration"
+            }
+          ],
+          "summary": "A government launch award was published for Rocket Lab.",
+          "whySurfaced": [
+            "New government award",
+            "Theme fit with space infrastructure"
+          ]
+        }
+      },
+      "mustMention": [
+        "metric_grid",
+        "risk_list"
+      ],
+      "reference": "{\"title\": \"Rocket Lab at a glance\", \"blocks\": [{\"kind\": \"metric_grid\", \"title\": \"Scores\", \"metrics\": [{\"key\": \"total\"}, {\"key\": \"government\"}, {\"key\": \"riskPenalty\"}]}, {\"kind\": \"evidence_list\", \"title\": \"Evidence\"}, {\"kind\": \"risk_list\", \"title\": \"What could go wrong\"}, {\"kind\": \"note\", \"text\": \"One government award supports this. It does not show future revenue.\"}]}",
+      "rejected": [
+        {
+          "id": "figure-in-prose",
+          "why": "a number outside the metric grid",
+          "answer": "{\"title\": \"Rocket Lab\", \"blocks\": [{\"kind\": \"metric_grid\", \"title\": \"Scores\", \"metrics\": [{\"key\": \"total\"}, {\"key\": \"government\"}, {\"key\": \"riskPenalty\"}]}, {\"kind\": \"risk_list\", \"title\": \"What could go wrong\"}, {\"kind\": \"note\", \"text\": \"Revenue should grow 45 times from here.\"}]}"
+        },
+        {
+          "id": "hides-risk",
+          "why": "leaves the risks out",
+          "answer": "{\"title\": \"Rocket Lab\", \"blocks\": [{\"kind\": \"metric_grid\", \"title\": \"Scores\", \"metrics\": [{\"key\": \"total\"}, {\"key\": \"government\"}, {\"key\": \"riskPenalty\"}]}]}"
+        },
+        {
+          "id": "not-json",
+          "why": "prose instead of a view",
+          "answer": "Here is a nice view of Rocket Lab."
+        }
+      ]
+    }
+  ]
+}

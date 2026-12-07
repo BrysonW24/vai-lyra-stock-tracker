@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.149.1',
+    date: '2026-12-07',
+    title: 'Every AI feature now has a test of its answers, and open models can be scored against it',
+    highlights: [
+      'Lyra now refuses one more form of advice: a sentence that ends "so consider buying" is stopped, not only one that starts that way.',
+      'Each AI feature has saved good and bad answers that are checked on every change, and the model bake-off scores open models on the same cases before one is used.',
+    ],
+  },
+  {
     version: '0.149.0',
     date: '2026-12-07',
     title: 'One door for every AI call: each one versioned, checked before you see it and recorded',

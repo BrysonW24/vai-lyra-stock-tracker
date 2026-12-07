@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.149.1] - 2026-12-07
+
+Every AI feature now has a test of its answers, and open models can be scored against it.
+
+### Changed
+
+- Lyra now refuses one more form of advice: a sentence that ends "so consider buying" is stopped, not only one that starts that way.
+- Each AI feature has saved good and bad answers that are checked on every change, and the model bake-off scores open models on the same cases before one is used.
+
 ## [0.149.0] - 2026-12-07
 
 One door for every AI call: each one versioned, checked before you see it and recorded.
@@ -2022,7 +2031,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.1...HEAD
+[0.149.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.0...v0.149.1
 [0.149.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.144.0...v0.149.0
 [0.144.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.143.0...v0.144.0
 [0.143.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.142.0...v0.143.0
