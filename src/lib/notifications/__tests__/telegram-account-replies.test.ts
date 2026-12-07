@@ -32,16 +32,6 @@ describe('/why /level /goal /week /when', () => {
     expect(await ask('level', 'AMD 90', () => ({ data: [] })).reply).toContain('not on your watchlist');
   });
 
-  it('lists muted names with a way to unmute each, and unmutes only that one', async () => {
-    const two = () => ({ data: { muted_symbols: ['NVDA', 'CBA.AX'] } });
-    expect(await ask('muted', '', two).reply).toBe('Alerts are muted for:\nNVDA - /unmute NVDA\nCBA.AX - /unmute CBA.AX');
-    expect(await ask('muted', '').reply).toBe('You have no muted names.');
-    const off = ask('unmute', '$nvda', two);
-    expect(await off.reply).toBe('Alerts about NVDA are on again.');
-    expect(off.db.calls.find((call) => call.op === 'upsert')).toMatchObject({ payload: { muted_symbols: ['CBA.AX'] } });
-    expect(parseMessage('/muted')).toMatchObject({ command: 'muted' });
-  });
-
   // The columns of supabase/migrations/009: quiet_start and quiet_end.
   it('says the quiet hours the reader set', async () => {
     const set = ask('when', '', () => ({ data: { quiet_hours_enabled: true, quiet_start: '23:30:00', quiet_end: '06:15:00' } }));
@@ -57,6 +47,16 @@ describe('/why /level /goal /week /when', () => {
     expect(unscanned).not.toContain('tells you when');
     expect(await ask('level', '', answers([])).reply).toContain('saved, not yet checked');
     for (const question of ['when', 'week'] as const) expect(await ask(question, '').reply).toContain('names Lyra scans');
+  });
+
+  it('lists muted names with a way to unmute each, and unmutes only that one', async () => {
+    const two = () => ({ data: { muted_symbols: ['NVDA', 'CBA.AX'] } });
+    expect(await ask('muted', '', two).reply).toBe('Alerts are muted for:\nNVDA - /unmute NVDA\nCBA.AX - /unmute CBA.AX');
+    expect(await ask('muted', '').reply).toBe('You have no muted names.');
+    const off = ask('unmute', '$nvda', two);
+    expect(await off.reply).toBe('Alerts about NVDA are on again.');
+    expect(off.db.calls.find((call) => call.op === 'upsert')).toMatchObject({ payload: { muted_symbols: ['CBA.AX'] } });
+    expect(parseMessage('/muted')).toMatchObject({ command: 'muted' });
   });
 
   it('never tells the reader what to do', async () => {
