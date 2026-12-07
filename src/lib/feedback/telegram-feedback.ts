@@ -90,14 +90,14 @@ export function notedKeyboard(generationId: string): InlineKeyboard {
 }
 
 /** The toast Telegram shows for a tap, and the keyboard the message should carry next. */
-export function nextStep(action: FeedbackAction): { toast: string; keyboard: InlineKeyboard } {
+export function nextStep(action: FeedbackAction, openUrl: string | null = null): { toast: string; keyboard: InlineKeyboard } {
   switch (action.kind) {
     case 'rate':
       return { toast: contract.reasons[STEP_OF[action.rating]].toast, keyboard: reasonKeyboard(action.generationId, action.rating) };
     case 'reason':
       return { toast: contract.done_toast, keyboard: notedKeyboard(action.generationId) };
     case 'change':
-      return { toast: '', keyboard: voteKeyboard(action.generationId) };
+      return { toast: '', keyboard: voteKeyboard(action.generationId, openUrl) };
   }
 }
 

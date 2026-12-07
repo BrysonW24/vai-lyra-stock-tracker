@@ -34,6 +34,17 @@ describe('the buttons under a scheduled message', () => {
     expect(muting.db.calls.find((call) => call.op === 'upsert')).toMatchObject({ table: 'user_alert_preferences', payload: { user_id: 'u1', muted_symbols: ['TSLA', 'NVDA'] } });
   });
 
+  it('undoes a mute from the button, and says so plainly when the name is not muted', async () => {
+    const reply = await run({ what: 'x', symbol: 'NVDA' }, paired).reply;
+    expect(reply.text).toBe('Alerts about NVDA are muted. /muted lists your muted names.');
+    expect(reply.keyboard?.inline_keyboard[0][0]).toEqual({ text: 'Undo', callback_data: 'act:u:NVDA' });
+    expect(parseActionData('act:u:NVDA')).toEqual({ what: 'u', symbol: 'NVDA' });
+    const undo = run({ what: 'u', symbol: 'TSLA' }, paired);
+    expect((await undo.reply).text).toBe('Alerts about TSLA are on again.');
+    expect(undo.db.calls.find((call) => call.op === 'upsert')).toMatchObject({ payload: { user_id: 'u1', muted_symbols: [] } });
+    expect((await run({ what: 'u', symbol: 'AMD' }, paired).reply).text).toContain('AMD is not muted');
+  });
+
   it('turns off the summary the reader picks', async () => {
     const off = run({ what: 'noweekly' }, paired);
     expect((await off.reply).text).toBe('The weekly report is off.');

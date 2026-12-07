@@ -5,7 +5,7 @@
  */
 import type { SupabaseLike } from '@/lib/subscribe-store';
 
-export type AccountQuestion = 'why' | 'level' | 'goal' | 'week' | 'when';
+export type AccountQuestion = 'why' | 'level' | 'goal' | 'week' | 'when' | 'muted' | 'unmute';
 
 export interface AccountContext {
   client: SupabaseLike;
@@ -86,6 +86,30 @@ async function when(ctx: AccountContext): Promise<string> {
   return `A level you set is checked hourly while the US market is scanned. Scheduled summaries follow the US close, at most two in a day. ${quiet}`;
 }
 
+/** The names this account muted. Null when the read failed, so an unknown list is never shown as empty. */
+export async function mutedNames(ctx: AccountContext): Promise<string[] | null> {
+  const { data, error } = await ctx.client.from('user_alert_preferences').select('muted_symbols').eq('user_id', ctx.userId).maybeSingle();
+  return error ? null : ((data as { muted_symbols?: string[] | null } | null)?.muted_symbols ?? []);
+}
+
+async function muted(ctx: AccountContext): Promise<string> {
+  const names = await mutedNames(ctx);
+  if (!names) return 'Your muted names could not be read - try again in a minute.';
+  if (!names.length) return 'You have no muted names.';
+  return ['Alerts are muted for:', ...names.map((name) => `${name} - /unmute ${name}`)].join('\n');
+}
+
+export async function unmuteName(ctx: AccountContext, raw: string): Promise<string> {
+  const symbol = raw.trim().replace(/^\$/, '').toUpperCase();
+  const names = await mutedNames(ctx);
+  if (!names) return 'That could not be saved - try again in a minute.';
+  if (!names.includes(symbol)) return `${symbol.slice(0, 12)} is not muted. /muted lists the names that are.`;
+  const { error } = await ctx.client
+    .from('user_alert_preferences')
+    .upsert({ user_id: ctx.userId, muted_symbols: names.filter((name) => name !== symbol), updated_at: ctx.now.toISOString() }, { onConflict: 'user_id' });
+  return error ? 'That could not be saved - try again in a minute.' : `Alerts about ${symbol} are on again.`;
+}
+
 export async function accountAnswer(question: AccountQuestion, args: string, ctx: AccountContext): Promise<string> {
   switch (question) {
     case 'why':
@@ -98,5 +122,9 @@ export async function accountAnswer(question: AccountQuestion, args: string, ctx
       return week(ctx);
     case 'when':
       return when(ctx);
+    case 'muted':
+      return muted(ctx);
+    case 'unmute':
+      return unmuteName(ctx, args);
   }
 }

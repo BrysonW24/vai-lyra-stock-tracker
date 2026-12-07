@@ -6,13 +6,13 @@
  */
 import contract from '../../../contracts/feedback/telegram-feedback.json';
 import { pairedUserForChat } from '@/lib/notifications/telegram-pairing';
-import { accountAnswer } from '@/lib/notifications/telegram-account-replies';
+import { accountAnswer, unmuteName } from '@/lib/notifications/telegram-account-replies';
 import type { SupabaseLike } from '@/lib/subscribe-store';
 
 type Button = { text: string; callback_data?: string; url?: string };
 export type ActionKeyboard = { inline_keyboard: Button[][] };
 
-export type Action = { what: 'why' | 'mute' | 'less' | 'nodaily' | 'noweekly' } | { what: 'x'; symbol: string };
+export type Action = { what: 'why' | 'mute' | 'less' | 'nodaily' | 'noweekly' } | { what: 'x' | 'u'; symbol: string };
 
 const PREFIX = contract.action_prefix;
 const SYMBOL_RE = /^[A-Z0-9][A-Z0-9.-]{0,11}$/;
@@ -21,7 +21,7 @@ const MUTE_CHOICES = 12;
 export function parseActionData(data: string | undefined | null): Action | null {
   const [prefix, what, symbol, extra] = (data ?? '').split(':');
   if (prefix !== PREFIX || extra !== undefined) return null;
-  if (what === 'x') return symbol && SYMBOL_RE.test(symbol) ? { what, symbol } : null;
+  if (what === 'x' || what === 'u') return symbol && SYMBOL_RE.test(symbol) ? { what, symbol } : null;
   return symbol === undefined && (what === 'why' || what === 'mute' || what === 'less' || what === 'nodaily' || what === 'noweekly') ? { what } : null;
 }
 
@@ -61,8 +61,14 @@ export async function runAction(action: Action, ctx: { client: SupabaseLike | nu
       const { data } = await client.from('user_alert_preferences').select('muted_symbols').eq('user_id', userId).maybeSingle();
       const muted = [...new Set([...(((data as { muted_symbols?: string[] | null } | null)?.muted_symbols) ?? []), action.symbol])];
       const { error } = await client.from('user_alert_preferences').upsert({ user_id: userId, muted_symbols: muted, updated_at: ctx.now.toISOString() }, { onConflict: 'user_id' });
-      return { text: error ? 'That could not be saved - try again in a minute.' : `Alerts about ${action.symbol} are muted. Your muted names are in Lyra's settings.` };
+      if (error) return { text: 'That could not be saved - try again in a minute.' };
+      return {
+        text: `Alerts about ${action.symbol} are muted. /muted lists your muted names.`,
+        keyboard: { inline_keyboard: [[{ text: 'Undo', callback_data: `${PREFIX}:u:${action.symbol}` }]] },
+      };
     }
+    case 'u':
+      return { text: await unmuteName({ client, userId, base: ctx.base, now: ctx.now }, action.symbol) };
     case 'less':
       return {
         text: 'Which should stop? You can turn either back on in Lyra.',
