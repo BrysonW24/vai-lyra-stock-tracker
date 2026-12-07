@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.12',
+    date: '2026-12-07',
+    title: 'The circle database copy keeps your choices',
+    highlights: [
+      'With the database copy of the circle switched on, turning noticing off now stays off, and a removal that has not finished cannot be undone with /resume. With the copy off nothing changes.',
+    ],
+  },
+  {
     version: '0.195.11',
     date: '2026-12-07',
     title: 'A failed circle delete now says so',

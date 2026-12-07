@@ -77,6 +77,31 @@ describe.each(['copy', 'postgres'])('the database delete fails with CIRCLE_STORE
     expect(await h.store.getMember('1001')).toBeNull();
   });
 
+  it('a kicked member cannot resume, take the owner link or get announcements until the delete goes through', async () => {
+    process.env.CIRCLE_STORE = mode;
+    const h = setUp();
+    await h.store.saveMember(owner);
+    await h.store.saveMember(sam);
+    await h.say('9000', '/kick Sam');
+
+    expect(await h.say('1001', '/resume')).toContain('your reads stay off');
+    expect(await h.say('1001', '/start oowner-code-1234567')).toContain('your reads stay off');
+    expect(await h.store.getMember('1001')).toMatchObject({ paused: true, removing: true, role: 'member' });
+    await h.say('9000', '/announce quiet week');
+    expect(h.sent.some((entry) => entry.chatId === '1001' && entry.text.includes('quiet week'))).toBe(false);
+  });
+
+  it('someone whose /leave failed stays off the reads, whatever they send next', async () => {
+    process.env.CIRCLE_STORE = mode;
+    const h = setUp();
+    await h.store.saveMember(sam);
+    await h.say('1001', '/leave');
+
+    expect(await h.say('1001', '/resume')).toContain('your reads stay off');
+    await h.say('1001', '/add AMD');
+    expect((await h.store.members()).every((entry) => entry.paused)).toBe(true);
+  });
+
   it('account deletion stops before the account is deleted', async () => {
     process.env.CIRCLE_STORE = mode;
     const fake = fakeRedis();

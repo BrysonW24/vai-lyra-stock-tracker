@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.195.12] - 2026-12-07
+
+The circle database copy keeps your choices.
+
+### Changed
+
+- With the database copy of the circle switched on, turning noticing off now stays off, and a removal that has not finished cannot be undone with /resume. With the copy off nothing changes.
+
 ## [0.195.11] - 2026-12-07
 
 A failed circle delete now says so.
@@ -3262,7 +3270,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.32...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.12...HEAD
+[0.195.12]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.11...v0.195.12
 [0.195.11]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.32...v0.195.11
 [0.166.32]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.31...v0.166.32
 [0.166.31]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.30...v0.166.31
