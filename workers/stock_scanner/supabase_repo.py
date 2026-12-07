@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 from datetime import date, datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Callable
 
 from postgrest.types import ReturnMethod
 from supabase import Client, create_client
@@ -29,6 +29,22 @@ logger = logging.getLogger("stock_scanner.supabase_repo")
 # restricted (2026-09-26 to 2026-09-30, every scan 402'd). So: every write whose response is unused
 # asks for `return=minimal`, and the two writes that need an id ask for the id column only.
 _NO_ECHO = ReturnMethod.minimal
+
+
+# The API answers at most 1,000 rows per request however many are asked for, and says nothing
+# when it cuts a result off. The outcome job once labelled only the oldest 1,000 setups a night.
+_PAGE_ROWS = 1000
+_WRITE_BATCH = 500
+
+
+def _every_row(query: Callable[[], Any]) -> list[dict[str, Any]]:
+    """Every row of an ordered select, page by page. `query` builds a fresh request each time."""
+    rows: list[dict[str, Any]] = []
+    while True:
+        page = query().range(len(rows), len(rows) + _PAGE_ROWS - 1).execute().data or []
+        if not page:
+            return rows
+        rows.extend(page)
 
 
 class SupabaseRepository:
@@ -554,19 +570,19 @@ class SupabaseRepository:
         statuses: tuple[str, ...],
         timeframe: str,
     ) -> list[dict[str, Any]]:
-        """Signals worth labeling with forward returns: setups within the lookback window."""
+        """Signals worth labeling with forward returns: every setup within the lookback window."""
         if not self.client:
             return []
-        result = (
-            self.client.table("stock_signals")
+        rows = _every_row(
+            lambda: self.client.table("stock_signals")
             .select("symbol, candle_time, signal_type, signal_status, signal_score")
             .in_("signal_status", list(statuses))
             .eq("timeframe", timeframe)
             .gte("candle_time", since.isoformat())
             .order("candle_time", desc=False)
-            .execute()
+            .order("symbol", desc=False)
         )
-        return [dict(row) for row in (result.data or [])]
+        return [dict(row) for row in rows]
 
     def load_existing_outcome_keys(self, since: datetime) -> set[tuple[str, str, str, str]]:
         """Keys already labeled, so the nightly job stays idempotent and cheap."""
@@ -630,17 +646,16 @@ class SupabaseRepository:
         SAME stored candles the score used, so every published number is reproducible."""
         if not self.client:
             return []
-        result = (
-            self.client.table("stock_candles")
+        rows = _every_row(
+            lambda: self.client.table("stock_candles")
             .select("symbol, timeframe, candle_time, open, high, low, close, adjusted_close, volume, source")
             .eq("symbol", symbol)
             .eq("timeframe", timeframe)
             .gte("candle_time", start.isoformat())
             .order("candle_time", desc=False)
-            .execute()
         )
         candles: list[Candle] = []
-        for row in result.data or []:
+        for row in rows:
             candles.append(
                 Candle(
                     symbol=str(row["symbol"]),
@@ -660,11 +675,12 @@ class SupabaseRepository:
     def save_signal_outcomes(self, records: list[dict[str, Any]]) -> int:
         if not self.client or not records:
             return 0
-        self.client.table("signal_outcomes").upsert(
-            records,
-            on_conflict="symbol,signal_candle_time,signal_type,signal_status",
-            returning=_NO_ECHO,
-        ).execute()
+        for start in range(0, len(records), _WRITE_BATCH):
+            self.client.table("signal_outcomes").upsert(
+                records[start : start + _WRITE_BATCH],
+                on_conflict="symbol,signal_candle_time,signal_type,signal_status",
+                returning=_NO_ECHO,
+            ).execute()
         return len(records)
 
     def followup_already_sent(self, symbol: str, signal_candle_time_iso: str) -> bool:

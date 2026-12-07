@@ -54,11 +54,12 @@ function ExplanationList({ title, items, tone }: { title: string; items: string[
 }
 
 /** Name, price and score: the first screen of a ticker, above its chart. */
-export function TickerHeader({ signal }: { signal: TickerDetailProps['signal'] }) {
+export function TickerHeader({ signal, solo = false }: { signal: TickerDetailProps['signal']; solo?: boolean }) {
+  // Without a database there is no hourly scan, only a price read once a day.
   const figures = [
-    { label: 'Last hour', value: formatSignedPercent(signal.priceChange1h), tone: toneClass(signal.priceChange1h) },
+    ...(solo ? [] : [{ label: 'Last hour', value: formatSignedPercent(signal.priceChange1h), tone: toneClass(signal.priceChange1h) }]),
     { label: 'Last day', value: formatSignedPercent(signal.priceChange1d), tone: toneClass(signal.priceChange1d) },
-    { label: 'Last scan', value: relativeTime(signal.lastUpdated), tone: 'text-ink' },
+    { label: solo ? 'Price read' : 'Last scan', value: solo && signal.sample ? 'Sample, not read' : relativeTime(signal.lastUpdated), tone: 'text-ink' },
   ];
   return (
     <div className="terminal-panel rounded-panel p-4">
@@ -95,7 +96,7 @@ export function TickerHeader({ signal }: { signal: TickerDetailProps['signal'] }
         </span>
       </div>
 
-      <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-line pt-3">
+      <dl className={`mt-3 grid gap-2 border-t border-line pt-3 ${solo ? 'grid-cols-2' : 'grid-cols-3'}`}>
         {figures.map((f) => (
           <div key={f.label} className="min-w-0">
             <dt className="text-xs text-ink-3">{f.label}</dt>
@@ -108,6 +109,7 @@ export function TickerHeader({ signal }: { signal: TickerDetailProps['signal'] }
 }
 
 export function TickerDetail({ signal, intel }: TickerDetailProps) {
+  const solo = intel.pageMode === 'solo';
   return (
     <section className="space-y-3">
       <div className="grid gap-3 xl:grid-cols-[1.3fr_0.7fr]">
@@ -116,7 +118,7 @@ export function TickerDetail({ signal, intel }: TickerDetailProps) {
       </div>
 
       <div className="grid gap-3 xl:grid-cols-[0.85fr_1.15fr]">
-        <ScanDeltaPanel signal={signal} />
+        <ScanDeltaPanel signal={signal} solo={solo} />
 
         <section className="terminal-panel rounded-panel p-4">
           <div className="grid gap-4 md:grid-cols-2">

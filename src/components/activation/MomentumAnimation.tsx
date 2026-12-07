@@ -93,12 +93,9 @@ export function MomentumAnimation({ onComplete }: MomentumAnimationProps) {
                 <stop offset="100%" stopColor="var(--lyra-positive)" stopOpacity="0" />
               </linearGradient>
             </defs>
-            {/* gridlines + price ticks */}
-            {[30, 70, 110, 150].map((y, i) => (
-              <g key={y}>
-                <line x1="16" x2="560" y1={y} y2={y} stroke="var(--lyra-line)" strokeWidth="1" shapeRendering="crispEdges" />
-                <text x="566" y={y + 3} fontSize="9" fill="var(--lyra-ink-dim)" fontFamily="monospace">{180 - i * 8}</text>
-              </g>
+            {/* gridlines */}
+            {[30, 70, 110, 150].map((y) => (
+              <line key={y} x1="16" x2="560" y1={y} y2={y} stroke="var(--lyra-line)" strokeWidth="1" shapeRendering="crispEdges" />
             ))}
             {/* area + MA + price (draw on stage>=1) */}
             <path d={`${pricePath} L560,170 L16,170 Z`} fill="url(#momFill)" opacity={stage >= 1 ? 1 : 0} style={{ transition: 'opacity 600ms ease 500ms' }} />
@@ -116,14 +113,21 @@ export function MomentumAnimation({ onComplete }: MomentumAnimationProps) {
               vectorEffect="non-scaling-stroke"
             />
             <circle cx="560" cy="34" r="4" fill="var(--lyra-accent)" opacity={stage >= 1 ? 1 : 0} style={{ transition: 'opacity 300ms ease 1000ms' }} />
-            {/* x ticks */}
-            {['12M', '9M', '6M', '3M', 'Now'].map((lbl, i) => (
-              <text key={lbl} x={16 + i * 136} y="185" fontSize="9" fill="var(--lyra-ink-dim)" fontFamily="monospace">{lbl}</text>
-            ))}
           </svg>
+          {/* Axis labels are HTML: the chart stretches, so SVG text would shrink with it. */}
+          {[30, 70, 110, 150].map((y, i) => (
+            <span key={y} className="absolute right-0 -translate-y-1/2 font-mono text-[11px] leading-none text-ink-dim" style={{ top: `${(y / 190) * 100}%` }}>
+              {180 - i * 8}
+            </span>
+          ))}
+          {['12M', '9M', '6M', '3M', 'Now'].map((lbl, i) => (
+            <span key={lbl} className="absolute -bottom-1 font-mono text-[11px] leading-none text-ink-dim" style={{ left: `${((16 + i * 136) / 600) * 100}%` }}>
+              {lbl}
+            </span>
+          ))}
           {/* recovery annotation */}
           <div
-            className="absolute right-2 top-1 rounded border border-positive/50 bg-positive-tint/90 px-2 py-1 font-mono text-[10px] text-positive transition-all duration-500"
+            className="absolute right-8 top-1 rounded border border-positive/50 bg-positive-tint/90 px-2 py-1 font-mono text-[10px] text-positive transition-all duration-500"
             style={{ opacity: stage >= 1 ? 1 : 0, transform: stage >= 1 ? 'translateY(0)' : 'translateY(-4px)', transitionDelay: '900ms' }}
           >
             Momentum recovering ↑
@@ -139,14 +143,12 @@ export function MomentumAnimation({ onComplete }: MomentumAnimationProps) {
             <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-3">RSI (14)</p>
             <p className="text-sm text-pending">46 <span className="text-positive">↑</span></p>
           </div>
-          <svg viewBox="0 0 280 86" width="100%" height="64" className="w-full" shapeRendering="geometricPrecision">
+          <div className="relative">
+          <svg viewBox="0 0 280 86" width="100%" height="64" className="block w-full" shapeRendering="geometricPrecision">
             <rect x="0" y="0" width="280" height="22" fill="var(--lyra-positive)" opacity="0.05" />
             <rect x="0" y="64" width="280" height="22" fill="var(--lyra-negative)" opacity="0.06" />
             {[['70', 22], ['50', 43], ['30', 64]].map(([lbl, y]) => (
-              <g key={lbl as string}>
-                <line x1="0" x2="280" y1={y as number} y2={y as number} stroke="var(--lyra-line-strong)" strokeDasharray="3 3" strokeWidth="1" />
-                <text x="2" y={(y as number) - 2} fontSize="8" fill="var(--lyra-ink-dim)" fontFamily="monospace">{lbl}</text>
-              </g>
+              <line key={lbl as string} x1="0" x2="280" y1={y as number} y2={y as number} stroke="var(--lyra-line-strong)" strokeDasharray="3 3" strokeWidth="1" />
             ))}
             <path
               d="M6,70 L60,66 L110,60 L160,55 L210,50 L262,48"
@@ -162,6 +164,13 @@ export function MomentumAnimation({ onComplete }: MomentumAnimationProps) {
             />
             <circle cx="262" cy="48" r="3.2" fill="var(--lyra-pending)" opacity={stage >= 2 ? 1 : 0} style={{ transition: 'opacity 300ms ease 1000ms' }} />
           </svg>
+          {/* The drawing is centred and 208px wide at this height, so its left edge is 104px off centre. */}
+          {[['70', 22], ['50', 43], ['30', 64]].map(([lbl, y]) => (
+            <span key={lbl} className="absolute -translate-y-full font-mono text-[11px] leading-none text-ink-dim" style={{ left: 'calc(50% - 102px)', top: `${((y as number) / 86) * 64}px` }}>
+              {lbl}
+            </span>
+          ))}
+          </div>
           <p className="mt-1 font-mono text-[10px] text-ink-2">Rising from below 50 - momentum recovering.</p>
         </div>
 

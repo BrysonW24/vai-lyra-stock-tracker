@@ -29,6 +29,7 @@ Two conventions carry the whole design:
 | Migrations from zero | `scripts/migrate-from-zero.sh` | **the whole schema BUILDS on an empty database** - every migration in order plus the sql/ reconcile, against throwaway Postgres. Kills the fresh-clone-cannot-build class (0.36.0). First run found one fossil seed + 8 fossil indexes | CI `migrations-from-zero` job |
 | Deploy smoke | `npm run check:deploy` | **the LIVE SITE serves the version just pushed** and its surfaces respond (health + content + middleware liveness). CI proves the build; this proves the deployment - six live-only bugs once shipped behind green CI | `deploy-smoke` workflow on every push to main |
 | Learning ledgers | `npm run check:ledgers` | `harness-incidents.jsonl` + `.claude/content-rules.jsonl` parse clean (valid JSONL, required fields, unique ids) - a ledger that stops parsing stops teaching, silently | CI |
+| Loop map | `npm run check:loops` | every table and scheduled job has a row in the `LOOPS.md` register, and every row still exists | CI (through `gates-go-red.test.mjs`) |
 | Data economics | `npm run check:data-economics` | **the database stays on course to remain FREE** - DB size vs the DATA-ECONOMICS.md tripwires (warn 250 MB / fail 300 MB of the 500 MB free tier), each table vs its budget, sunk rows past each benefit horizon (reporting only - a check never deletes). Needs a DB URL; `--require-db` in the nightly | nightly `schema-drift` job |
 
 Adding a gate: name it `scripts/check-<thing>.mjs`, give it a `check:<thing>` npm
@@ -104,6 +105,26 @@ first in every session.
   inside the Vitest suite - eval regressions fail CI like any other red test.
 - **Contracts as tests:** `contracts/notifications/` is pinned by a test, so a template
   or type added without its counterparts fails immediately.
+
+### Rules the harness holds itself to
+
+- **Every gate has a red-proof.** version, migrations and schema-drift are pinned on their logic
+  (`scripts/lib/__tests__/gate-logic.test.mjs`); onboarding parity, onboarding contract, skill chains,
+  ledgers and data economics are run for real on a clone of the repo, clean and with a defect planted
+  (`gates-go-red.test.mjs`). A new gate lands with its red case.
+- **A new check does not cover pull requests that are already open** until they take in `main`. When a
+  check lands, bring `main` into each open pull request before merging it (the browser smoke suite
+  landed mid-queue and the next merge broke it unseen).
+- **No new test that only matches source text.** It can pass while the product is wrong.
+  `scripts/source-text-tests.mjs` finds them; the ones that exist are listed in
+  `tests/source-text-tests.json` and a new one fails CI. A deliberate structural guard is added with
+  `node scripts/source-text-tests.mjs --write`, which makes it a visible line in the diff.
+- **No test touches a hosted database.** `tests/setup/local-database-only.ts` runs before every vitest
+  file and refuses to start if a database or Redis address in the environment is not this machine.
+- **No way round the model door.** The app asks a model only through `askModel()`
+  (`src/lib/ai/model.ts`); `model-door.test.ts` and `policy-invariants.test.ts` fail otherwise.
+- **A prompt cannot change silently.** Each AI feature has saved good and bad answers in
+  `lyra-evals/sets/` and a pinned fingerprint in `lyra-evals/prompt-pins.json`.
 
 ## Layer 4 - Runtime guards (the product protects itself)
 

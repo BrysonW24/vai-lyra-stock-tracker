@@ -30,7 +30,7 @@ import { SourceFavicon } from '@/components/SourceFavicon';
 export interface SimpleHomeProps {
   data: DashboardData;
   news: IntelligenceItem[];
-  newsSource: 'live' | 'sample';
+  newsSource: 'live' | 'sample' | 'unavailable';
   awards: GovAward[];
   awardsSource: 'live' | 'mixed' | 'sample';
   /** Small caps whose backing profile names a government body. */
@@ -88,7 +88,11 @@ export function SimpleHome({
       >
         {shownNews.length === 0 ? (
           <SimpleEmpty>
-            Live news feed not connected. Lyra shows nothing here rather than sample headlines.
+            {newsSource === 'unavailable'
+              ? 'News unavailable just now. Lyra shows nothing here rather than sample headlines.'
+              : newsSource === 'live'
+                ? 'No news synced yet.'
+                : 'Live news feed not connected. Lyra shows nothing here rather than sample headlines.'}
           </SimpleEmpty>
         ) : (
           <ul className="divide-y divide-line/70">

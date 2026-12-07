@@ -1,6 +1,8 @@
 /**
- * Reading the world board: Yahoo's daily chart for every instrument in instruments.ts - the same
- * source the live signals read - turned into a snapshot by compute.ts.
+ * Reading the world board: for every instrument in instruments.ts, the recorded session when it is
+ * still the newest there can be (stored.ts), else Yahoo's daily chart - the same source the live
+ * signals read - turned into a snapshot by compute.ts. When Yahoo does not answer, the last recorded
+ * session is shown under its own date.
  *
  * Bounded everywhere: each symbol has its own deadline, at most eight are in flight at once, and the
  * whole board has one too - a symbol not read by then is missing, like one that failed (and named as
@@ -14,9 +16,11 @@
  * read already running, and across instances a short lock in the shared store lets one request read
  * while the others wait for its copy - or, if none comes, serve the last one.
  */
-import { cacheGet, cacheSet, sharedStoreConfigured, upstashCommand } from '@/lib/cache';
+import { cacheGet, cacheSet, sharedStoreConfigured, storePrefix, upstashCommand } from '@/lib/cache';
+import { isRetired } from '@/lib/retired-symbols';
 import { buildWorldSnapshot, dayIn, describeMove, type DailyBars, type InstrumentMove, type WorldSnapshot } from './compute';
-import { WORLD_INSTRUMENTS, type WorldInstrument } from './instruments';
+import { BOARD_INSTRUMENTS, WORLD_INSTRUMENTS, type WorldInstrument } from './instruments';
+import { isCurrent, readStoredSessions } from './stored';
 
 const YAHOO_CHART = 'https://query1.finance.yahoo.com/v8/finance/chart/';
 const SYMBOL_TIMEOUT_MS = 8_000;
@@ -29,8 +33,8 @@ const FRESH_SECONDS = 600;
 const DEGRADED_FRESH_SECONDS = 60;
 /** How long the last copy stays in the store, to serve while another request reads the board. */
 const KEEP_SECONDS = 1_800;
-/** A raw store command, so the app's `lyra:` prefix is written here. Outlives one board read. */
-const REFILL_LOCK_KEY = 'lyra:world:v2:refill';
+/** A raw store command, so the store prefix is added at the call. Outlives one board read. */
+const REFILL_LOCK_KEY = 'world:v2:refill';
 const REFILL_LOCK_SECONDS = 15;
 /** How long a request waits for another instance's read: its deadline, the store write and a margin. */
 const REFILL_WAIT_MS = BOARD_DEADLINE_MS + 2_000;
@@ -144,25 +148,45 @@ async function inBatches<T, R>(items: readonly T[], limit: number, work: (item: 
 }
 
 /**
- * Read the whole board now, uncached, within `budgetMs`: each symbol gets what is left of it (at
- * most its own eight seconds), and a symbol not started by then is missing rather than waited for.
+ * Read the whole board now, uncached, within `budgetMs`: the recorded sessions first, then each
+ * remaining symbol with what is left of the budget (at most its own eight seconds). A symbol with
+ * neither a live answer nor a recorded session is missing rather than waited for.
  */
-export async function readWorldSnapshot(nowMs: number = Date.now(), fetchImpl: typeof fetch = fetch, budgetMs: number = BOARD_DEADLINE_MS): Promise<WorldSnapshot> {
+export async function readWorldSnapshot(
+  nowMs: number = Date.now(),
+  fetchImpl: typeof fetch = fetch,
+  budgetMs: number = BOARD_DEADLINE_MS,
+  readStored: typeof readStoredSessions = readStoredSessions,
+): Promise<WorldSnapshot> {
   const stopAt = Date.now() + budgetMs;
-  const series = await inBatches(WORLD_INSTRUMENTS, CONCURRENCY, (instrument) => {
+  const stored = await readStored(nowMs);
+  let recorded = 0;
+  const series = await inBatches(WORLD_INSTRUMENTS, CONCURRENCY, async (instrument) => {
+    const kept = stored.get(instrument.symbol);
+    if (kept && isCurrent(instrument, kept.latest, nowMs)) {
+      if (!instrument.themeOnly) recorded++;
+      return kept.bars;
+    }
+    // Theme-only names are never read live here: a couple of hundred requests do not fit the board's eight seconds.
+    // They are as recent as the last recorded close, and each carries its date.
+    if (instrument.themeOnly) return kept?.bars ?? null;
     const left = stopAt - Date.now();
-    return left > 0 ? fetchDailyBars(instrument.symbol, fetchImpl, Math.min(SYMBOL_TIMEOUT_MS, left)) : Promise.resolve(null);
+    const live = left > 0 ? await fetchDailyBars(instrument.symbol, fetchImpl, Math.min(SYMBOL_TIMEOUT_MS, left)) : null;
+    if (live || !kept) return live;
+    recorded++;
+    return kept.bars;
   });
   const bars = new Map<string, DailyBars>();
   WORLD_INSTRUMENTS.forEach((instrument, index) => {
     const found = series[index];
     if (found) bars.set(instrument.symbol, found);
   });
-  return buildWorldSnapshot(bars, nowMs);
+  return { ...buildWorldSnapshot(bars, nowMs), recorded };
 }
 
 function complete(snapshot: WorldSnapshot): boolean {
-  return snapshot.moves.length >= Math.ceil(WORLD_INSTRUMENTS.length * COMPLETE_SHARE);
+  const board = snapshot.moves.filter((move) => !move.themeOnly).length;
+  return board >= Math.ceil(BOARD_INSTRUMENTS.length * COMPLETE_SHARE);
 }
 
 /** Still good to serve at `nowMs`: ten minutes for a complete board, one for a partial one. */
@@ -187,7 +211,7 @@ export function resetWorldSnapshotForTests(): void {
 async function takeRefillLock(): Promise<boolean> {
   if (!sharedStoreConfigured()) return true;
   try {
-    return (await upstashCommand(['SET', REFILL_LOCK_KEY, '1', 'NX', 'EX', REFILL_LOCK_SECONDS])) === 'OK';
+    return (await upstashCommand(['SET', storePrefix() + REFILL_LOCK_KEY, '1', 'NX', 'EX', REFILL_LOCK_SECONDS])) === 'OK';
   } catch {
     return true;
   }
@@ -257,7 +281,7 @@ const SUFFIX_MARKET: Record<string, { region: WorldInstrument['region']; market:
  */
 export async function describeHolding(symbol: string, nowMs: number = Date.now(), fetchImpl: typeof fetch = fetch): Promise<InstrumentMove | null> {
   const upper = symbol.trim().toUpperCase();
-  if (!QUOTE_SYMBOL_RE.test(upper)) return null;
+  if (!QUOTE_SYMBOL_RE.test(upper) || (await isRetired(upper))) return null;
   const known = WORLD_INSTRUMENTS.find((instrument) => instrument.symbol === upper);
   const suffix = upper.includes('.') ? upper.split('.').pop() ?? '' : '';
   const where = SUFFIX_MARKET[suffix] ?? { region: 'us' as const, market: 'US' };

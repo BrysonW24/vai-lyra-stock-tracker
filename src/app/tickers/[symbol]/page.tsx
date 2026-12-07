@@ -6,6 +6,7 @@ import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
 import { getDashboardData } from '@/lib/data';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
+import { isRetired } from '@/lib/retired-symbols';
 
 interface TickerPageProps {
   params: Promise<{
@@ -27,11 +28,14 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   // Not a bare 404: a name the user typed but Lyra has not scanned gets an honest destination -
   // "not in the current scan set", plus the names it IS covering - rather than a dead end
   // (the 2026-07-27 audit V3 fix for the autocomplete -> 404 flow).
-  if (!signal) {
+  // isRetired also knows the names retired by hand, which is all a copy with no database has.
+  const retired = (data.retiredSymbols?.includes(symbol.toUpperCase()) ?? false) || (await isRetired(symbol));
+  if (!signal || retired) {
     return (
       <AppShell data={data}>
         <TickerNotScanned
           symbol={symbol}
+          retired={retired}
           scannedCount={data.signals.length}
           examples={data.signals.slice(0, 6).map((s) => ({ symbol: s.symbol, companyName: s.companyName }))}
         />
@@ -46,7 +50,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
         <TwinCaptureBeacon eventType="ticker_open" entityType="ticker" entityId={signal.symbol} meta={{ stage: signal.status }} />
-        <TickerHeader signal={signal} />
+        <TickerHeader signal={signal} solo={data.mode === 'solo'} />
         <TickerChartView
           symbol={signal.symbol}
           exchange={exchange}

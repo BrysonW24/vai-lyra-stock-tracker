@@ -13,6 +13,7 @@
  * real alert. Every interpolated value goes through escapeHtml(), and only the tags Telegram
  * actually supports are emitted - see https://core.telegram.org/bots/api#html-style.
  */
+import { isReaderLevel } from './router';
 import type { NotificationEvent, NotificationSeverity, NotificationType, VoiceId } from './types';
 import { RESEARCH_SUFFIX } from './templates';
 import { renderVoiceFraming } from './voice';
@@ -163,11 +164,19 @@ export function scoreBar(score: number, cells = 10): string {
   return fill.repeat(filled) + '⬜'.repeat(cells - filled);
 }
 
-/** Only http(s) links are emitted - anything else is dropped rather than rendered as a tag. */
+/**
+ * Only http(s) links are emitted - anything else is dropped rather than rendered as a tag. A path
+ * inside the app (`/tickers/NVDA`, what dispatch builds) becomes a full address on the app's public
+ * URL, because Telegram cannot open a bare path. With no public URL configured there is no link.
+ */
 function safeUrl(url: string | undefined): string | null {
   if (!url) return null;
   try {
-    const parsed = new URL(url);
+    // One leading slash only: `//host` and `/\host` both leave the app.
+    const inApp = /^\/(?![/\\])/.test(url);
+    const origin = process.env.NEXT_PUBLIC_APP_URL || process.env.APP_BASE_URL;
+    if (inApp && !origin) return null;
+    const parsed = inApp ? new URL(url, origin) : new URL(url);
     return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.toString() : null;
   } catch {
     return null;
@@ -226,6 +235,12 @@ export function buildTelegramTextForEvent(
   event: NotificationEvent,
   options: { voice?: VoiceId; name?: string } = {},
 ): string {
+  // The reader's own rule reads as exactly that: no framing, score meter or action line around it.
+  if (isReaderLevel(event)) {
+    const url = safeUrl(event.url);
+    const symbol = event.relatedEntityId ? ` · <code>$${escapeHtml(event.relatedEntityId.toUpperCase())}</code>` : '';
+    return [`📍 <b>Your level</b>${symbol}`, escapeHtml(event.body.trim()), url ? `🔗 <a href="${escapeHtml(url)}">Open in Lyra</a>` : '', `<i>${RESEARCH_SUFFIX}</i>`].filter(Boolean).join('\n');
+  }
   const style = TYPE_STYLE[event.type];
   const severity = event.severity ? SEVERITY_TAG[event.severity] : '';
   // Voice controls the framing prose only - null keeps the house line, '' omits it.

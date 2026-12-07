@@ -45,7 +45,8 @@ export function TickerLogo({ symbol, companyName, size = 18 }: TickerLogoProps) 
         title={companyName ?? symbol}
         aria-label={companyName ?? symbol}
       >
-        {symbol.charAt(0)}
+        {/* The mark is a picture of a logo; the ticker is printed beside it. */}
+        <span aria-hidden="true">{symbol.charAt(0)}</span>
       </span>
     );
   }

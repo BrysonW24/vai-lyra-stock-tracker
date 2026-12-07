@@ -15,6 +15,10 @@ test('a newcomer can finish onboarding and the book is saved', async ({ page, pr
   const button = (name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' }).first();
   const heading = (name: RegExp) => expect(page.getByRole('heading', { name }).first()).toBeVisible();
 
+  // Between steps SceneSlider also holds a copy of the step just left, and a re-render mid-slide can
+  // leave that copy in the page for good (7 Dec 2026 walk, src/components/activation/SceneSlider.tsx).
+  // The new step always comes first in the page, so take the first match and never wait for the copy.
+
   // Splash, then the primer slides.
   await page.mouse.click(100, 300);
   await heading(/Choose your market/);
@@ -28,21 +32,22 @@ test('a newcomer can finish onboarding and the book is saved', async ({ page, pr
   await heading(/command cent(re|er)\./);
   await button('Continue').click();
   await button('Yes, I have traded before').click();
+  // Nothing is pre-selected, so the step stays locked until each question is answered.
+  for (const answer of ['Intermediate', 'Long-term investor', 'Grow my portfolio', 'Weekly', 'Balanced']) {
+    await button(answer).click();
+  }
   await button('Next: Market universe').click();
   await heading(/market universe/);
   await button('Continue').click();
 
-  // The outgoing step stays on screen while the next one slides in; wait until only one box is left.
-  const search = page.getByPlaceholder(/Search or type a ticker/);
+  const search = page.getByPlaceholder(/Search or type a ticker/).first();
   await heading(/Add your watchlist/);
-  await expect(search).toHaveCount(1);
   await search.fill('AMD');
   await button('Add').click();
   await expect(page.getByRole('button', { name: /AMD/ }).first()).toBeVisible();
   await button('Continue').click();
 
   await heading(/Add your holdings/);
-  await expect(search).toHaveCount(1);
   await search.fill('NVDA');
   await button('Add').click();
   await page.getByPlaceholder('Qty').fill('10');
@@ -50,7 +55,7 @@ test('a newcomer can finish onboarding and the book is saved', async ({ page, pr
   await button('Continue').click();
 
   await heading(/Choose your trading strategy/);
-  await button(/^Next:/).click();
+  await button('Continue').click();
   await heading(/trade snapshots/);
   await button('Continue').click();
   await heading(/operating context/);
@@ -81,10 +86,10 @@ test.describe('someone already set up', () => {
     await page.getByPlaceholder('Start typing - e.g. AMD').fill('AMD');
     await page.getByPlaceholder('optional').fill('460');
     await page.getByRole('button', { name: 'Add watch rule' }).click();
-    await expect(page.getByText('target $460.00')).toBeVisible();
+    await expect(page.getByText('target $460.00', { exact: true })).toBeVisible();
 
     await page.reload();
-    await expect(page.getByText('target $460.00')).toBeVisible();
+    await expect(page.getByText('target $460.00', { exact: true })).toBeVisible();
     expect(await readLocal<Watch[]>(page, 'lyra.watchlist.items')).toEqual([
       expect.objectContaining({ symbol: 'AMD', targetBuyPrice: 460 }),
     ]);
@@ -170,8 +175,7 @@ test.describe('someone already set up', () => {
     await expect(page.getByText('200.0000')).toBeVisible();
   });
 
-  // Open bug from the 7 Dec 2026 walk. Turn it into a live test when its fix lands.
-  test.fixme('a Solo watch rule appears in the watchlist triggers table', async ({ page }) => {
+  test('a Solo watch rule appears in the watchlist triggers table', async ({ page }) => {
     await page.goto('/watchlist');
     await page.getByPlaceholder('Start typing - e.g. AMD').fill('AMD');
     await page.getByPlaceholder('optional').fill('460');

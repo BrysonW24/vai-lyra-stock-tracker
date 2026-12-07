@@ -72,6 +72,7 @@ import { getPrimaryHrefs, setPrimaryHrefs, clearPrimaryHrefs, sanitizePrimaries 
 import { ViewModeToggle } from '@/components/simple/ViewModeToggle';
 import { DEFAULT_VIEW_MODE, SIMPLE_NAV_HREFS, type ViewMode } from '@/lib/view-mode';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
+import { openLauncher } from '@/lib/launcher-events';
 
 // The full section map, grouped BY JOB (what you're trying to do), not by data type. A slim set of
 // daily-drivers (`primary`) stays permanently on the rail / bottom bar; everything else lives one
@@ -128,6 +129,10 @@ const navItems: NavItem[] = [
   { href: '/whats-new', label: "What's New", short: 'New', icon: Sparkles, bucket: 'learn' },
   { href: '/models', label: 'Models', short: 'Models', icon: BrainCircuit, bucket: 'learn' },
 ];
+
+// The phone bar: the screens a trader opens every day, one tap each, plus Ask and Explore. A bar
+// the reader customised in Full view is theirs and is used instead. Desktop keeps its own rail.
+const PHONE_NAV_HREFS = ['/', '/watchlist', '/portfolio', '/updates'];
 
 // Each job gets a Lyra accent - the drawer reads in colour, not a grey wall, and the colour codes the
 // job so the eye learns "amber = my desk, blue = discover, violet = research, green = practice".
@@ -217,6 +222,9 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }:
   const primaryHrefs = isSimple ? [...SIMPLE_NAV_HREFS] : (customPrimaries ?? DEFAULT_PRIMARY_HREFS);
   const primaryItems = primaryHrefs.map((href) => NAV_BY_HREF.get(href)).filter((i): i is NavItem => Boolean(i));
 
+  const phoneHrefs = !isSimple && customPrimaries ? customPrimaries : PHONE_NAV_HREFS;
+  const phoneItems = phoneHrefs.map((href) => NAV_BY_HREF.get(href)).filter((i): i is NavItem => Boolean(i));
+
   // Persist an edited bar. Landing exactly on the defaults clears the override, so a future change to the
   // defaults still reaches the user; any other layout is saved as their explicit choice.
   const applyPrimaries = (hrefs: string[]) => {
@@ -238,6 +246,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }:
   };
 
   const exploreActive = !primaryItems.some((item) => isActive(item.href));
+  const phoneExploreActive = !phoneItems.some((item) => isActive(item.href));
   useEffect(() => {
     closeExplore();
   }, [pathname]);
@@ -336,7 +345,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }:
             <Link href="/" className="hidden min-w-[150px] items-center md:flex">
               <BrandLogo size={26} showWordmark />
             </Link>
-            <Link href="/" aria-label="Lyra home" className="flex shrink-0 items-center md:hidden">
+            <Link href="/" aria-label="Lyra home" className="flex min-h-11 min-w-8 shrink-0 items-center justify-center md:hidden">
               <BrandLogo size={24} />
             </Link>
             <TickerQuickSearch />
@@ -459,7 +468,10 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }:
         {data.generatedFrom === 'demo' && (
           <div className="flex items-center justify-center gap-1.5 border-b border-accent-border/50 bg-accent-tint/60 px-3 py-1.5 text-center text-[11px] text-accent md:px-5">
             <span className="inline-flex h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
-            <span>
+            <span className="sm:hidden">
+              {soloMode ? 'Solo - saved on this device. Samples are labelled.' : 'Demo data - sample signals, not a live scan.'}
+            </span>
+            <span className="hidden sm:inline">
               {soloMode
                 ? 'Solo mode - your book, watchlist and trade log stay on this device. Market scores refresh from public prices when available; seeded context panels are labelled Sample.'
                 : 'Demo data - signals shown are illustrative samples, not a live market scan. Connect a live data source to go live.'}
@@ -493,7 +505,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }:
         aria-label="Primary"
       >
         <div ref={navScrollRef} className="flex items-stretch gap-0.5 px-1.5 pt-2 pb-1">
-          {primaryItems.map((item, i) => (
+          {phoneItems.map((item, i) => (
             <Link
               href={item.href}
               key={item.href}
@@ -508,14 +520,24 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }:
           ))}
           <button
             type="button"
+            onClick={() => openLauncher('chat')}
+            aria-label="Ask Lyra"
+            aria-haspopup="dialog"
+            className="flex flex-1 flex-col items-center gap-1 rounded-cell px-0.5 py-1.5 text-[10px] font-medium text-ink-3 transition active:bg-panel"
+          >
+            <Sparkles size={20} className="text-pending" />
+            <span className="whitespace-nowrap leading-none tracking-tight">Ask</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setExploreOpen(true)}
             aria-haspopup="dialog"
             aria-expanded={exploreOpen}
             className={`flex flex-1 flex-col items-center gap-1 rounded-cell px-0.5 py-1.5 text-[10px] font-medium transition ${
-              exploreActive ? 'bg-accent-tint text-accent ring-1 ring-accent/40' : 'text-ink-3 active:bg-panel'
+              phoneExploreActive ? 'bg-accent-tint text-accent ring-1 ring-accent/40' : 'text-ink-3 active:bg-panel'
             }`}
           >
-            <LayoutGrid size={20} className={exploreActive ? undefined : 'opacity-80'} />
+            <LayoutGrid size={20} className={phoneExploreActive ? undefined : 'opacity-80'} />
             <span className="whitespace-nowrap leading-none tracking-tight">Explore</span>
           </button>
         </div>
@@ -585,6 +607,17 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }:
                 />
               ) : (
                 <div className="space-y-4">
+                  {/* Phones have no floating pill, so feedback is reached from here. */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeExplore();
+                      openLauncher('feedback');
+                    }}
+                    className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-cell border border-line-strong bg-panel text-sm text-ink-2 xl:hidden"
+                  >
+                    <Megaphone size={15} className="text-accent" /> Send feedback
+                  </button>
                   {NAV_BUCKETS.map((bucket) => (
                     <div key={bucket.id}>
                       <div className="mb-1.5 flex items-center gap-2">

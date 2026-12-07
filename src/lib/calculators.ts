@@ -215,7 +215,8 @@ export function calculateCAGR(startValue: number, endValue: number, years: numbe
  * Rule of 72 Result
  */
 export interface Rule72Result {
-  doublingTimeYears: number;
+  /** Null when the money never doubles (no growth, or a loss). */
+  doublingTimeYears: number | null;
 }
 
 /**
@@ -227,8 +228,16 @@ export function calculateRule72(annualRatePercent: number): Rule72Result {
   const doublingTime = annualRatePercent > 0 ? 72 / annualRatePercent : Infinity;
 
   return {
-    doublingTimeYears: isFinite(doublingTime) ? Math.round(doublingTime * 100) / 100 : 0,
+    doublingTimeYears: isFinite(doublingTime) ? Math.round(doublingTime * 100) / 100 : null,
   };
+}
+
+/** The Rule of 72 read in words - an impossible doubling prints no figure. */
+export function doublingSentence(annualRatePercent: number): string {
+  const { doublingTimeYears } = calculateRule72(annualRatePercent);
+  return doublingTimeYears === null
+    ? 'At this rate the money does not double.'
+    : `At ${annualRatePercent.toFixed(2)}%, money doubles roughly every ${doublingTimeYears.toFixed(1)} years.`;
 }
 
 /**

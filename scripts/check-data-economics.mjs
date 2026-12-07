@@ -56,23 +56,26 @@ const DB_FAIL_MB = 300; // DATA-ECONOMICS.md "act now" tripwire
 // window, then adversarially verified. The binding reader is named per table - tighten a horizon
 // past its binding reader and that feature silently corrupts or degrades, it does not error.
 const MONITORED = [
+  // ~172 instruments x 260 sessions a year (about 45,000 rows). The app reads the newest 100 days; older rows are history.
+  // `awaitingApply`: migration 063 is applied by hand, so a missing table is not drift yet.
+  { table: 'world_sessions', ageColumn: 'session_date', horizonDays: 730, budgetMb: 40, prunedBy: 'none', awaitingApply: true, feeds: 'world board + circle reads (100d)' },
   // Binding reader: yearly portfolio review baseline (first_close_at_or_after Jan 1 + 5 grace
   // days ~ 371d; review_job.py). gte+asc+limit-1 returns a LATER surviving bar if pruned tighter
   // - a wrong performance %, not an error. Indicators/charts never read this table (scanner
   // fetches yfinance directly; frontend synthesizes candles).
-  { table: 'stock_candles', ageColumn: 'candle_time', horizonDays: 380, budgetMb: 200, prunedBy: 'none', feeds: 'yearly/quarterly review baselines + outcome labeling (90d) + latest close' },
+  { table: 'stock_candles', ageColumn: 'candle_time', horizonDays: 380, budgetMb: 200, prunedBy: 'nightly prune-old-rows.sql (off until PRUNE_OLD_ROWS is set)', feeds: 'yearly/quarterly review baselines + outcome labeling (90d) + latest close' },
   // Binding reader: 30-day price-move threshold dedupe cooldown (recently_alerted) - prune
   // younger and already-sent portfolio/watchlist alerts re-fire.
-  { table: 'stock_alerts', ageColumn: 'created_at', horizonDays: 31, budgetMb: 30, prunedBy: 'none', feeds: 'alert feed + digest (7d) + 30d threshold-dedupe memory' },
+  { table: 'stock_alerts', ageColumn: 'created_at', horizonDays: 31, budgetMb: 30, prunedBy: 'nightly prune-old-rows.sql (off until PRUNE_OLD_ROWS is set)', feeds: 'alert feed + digest (7d) + 30d threshold-dedupe memory' },
   // Binding reader: outcome_job LOOKBACK_DAYS=90. Caveat for any future pruning job: never
   // delete a symbol's newest row (get_previous_signal needs it for lifecycle continuity).
-  { table: 'stock_signals', ageColumn: 'created_at', horizonDays: 120, budgetMb: 40, prunedBy: 'none', feeds: 'signal lifecycle + 90d outcome labeling window' },
+  { table: 'stock_signals', ageColumn: 'created_at', horizonDays: 120, budgetMb: 40, prunedBy: 'nightly prune-old-rows.sql (off until PRUNE_OLD_ROWS is set)', feeds: 'signal lifecycle + 90d outcome labeling window' },
   // KEEP: nightly component_efficacy rebuild joins FULL history of scores x outcomes by design
   // (read caps exist only to be raised). The future lever if this ever gets heavy: persist an
   // all-time rollup, then cap raw rows at ~365d - requires changing both unbounded readers first.
   { table: 'stock_signal_scores', ageColumn: 'created_at', horizonDays: null, budgetMb: 60, prunedBy: 'keep', feeds: 'component efficacy evidence base (engine correctness) - full history by design' },
   // Audited: ZERO readers anywhere - write-only archive. 30d kept for incident debugging only.
-  { table: 'stock_indicators', ageColumn: 'created_at', horizonDays: 30, budgetMb: 10, prunedBy: 'none', feeds: 'nothing reads this table (audited 2026-07-18) - debugging archive only' },
+  { table: 'stock_indicators', ageColumn: 'created_at', horizonDays: 30, budgetMb: 10, prunedBy: 'nightly prune-old-rows.sql (off until PRUNE_OLD_ROWS is set)', feeds: 'nothing reads this table (audited 2026-07-18) - debugging archive only' },
   // KEEP: public track record is an ALL-TIME aggregate computed from raw rows - no persisted
   // stand-in exists. Pruning shrinks measured history and flips the UI back to "still measuring".
   { table: 'signal_outcomes', ageColumn: 'created_at', horizonDays: null, budgetMb: 60, prunedBy: 'keep', feeds: 'all-time public track record + efficacy (engine correctness) - the distilled learning' },
@@ -97,7 +100,7 @@ const MONITORED = [
   { table: 'content_feedback', ageColumn: 'created_at', horizonDays: null, budgetMb: 5, prunedBy: 'keep', feeds: 'reader ratings, reasons and notes per message' },
   { table: 'component_efficacy', ageColumn: 'updated_at', horizonDays: null, budgetMb: 5, prunedBy: 'nightly full rebuild (bounded)', feeds: 'engine correctness per score component/band/horizon' },
   // Binding reader: yearly review benchmark/AUD baselines (earliest snapshot at/after Jan 1).
-  { table: 'market_context_snapshots', ageColumn: 'captured_at', horizonDays: 372, budgetMb: 10, prunedBy: 'none', feeds: 'macro strip latest + yearly/quarterly review benchmark baselines' },
+  { table: 'market_context_snapshots', ageColumn: 'captured_at', horizonDays: 372, budgetMb: 10, prunedBy: 'nightly prune-old-rows.sql (off until PRUNE_OLD_ROWS is set)', feeds: 'macro strip latest + yearly/quarterly review benchmark baselines' },
   // Emerging Winner Engine (shadow-live). predictions is the IMMUTABLE append-only ledger (a trigger
   // blocks UPDATE/DELETE) - kept by design so the track record can be earned over the 12mo horizon; it
   // is small (one row per surfaced candidate per nightly run over a bounded universe). Runs = headers;
@@ -172,6 +175,7 @@ try {
 const drift = [];
 const measurable = [];
 for (const m of MONITORED) {
+  if (!live[m.table] && m.awaitingApply) continue;
   if (!live[m.table]) drift.push(`${m.table}: table missing from live schema`);
   else if (!live[m.table].includes(m.ageColumn)) drift.push(`${m.table}.${m.ageColumn}: age column missing`);
   else measurable.push(m);

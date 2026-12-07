@@ -115,17 +115,17 @@ function LifecycleArc({ distribution, active }: { distribution: Record<Lifecycle
   return (
     <div className="flex items-stretch gap-1">
       {LIFECYCLE_ORDER.map((stage, i) => (
-        <div key={stage} className="flex flex-1 items-center gap-1">
+        <div key={stage} className="flex min-w-0 flex-1 items-center gap-1">
           <div
-            className={`flex-1 rounded-cell border p-1.5 text-center transition ${STAGE_TONE[stage]} ${
+            className={`min-w-0 flex-1 rounded-cell border px-0.5 py-1.5 text-center transition sm:px-1.5 ${STAGE_TONE[stage]} ${
               active === stage ? 'ring-1 ring-inset ring-current' : 'opacity-90'
             }`}
             title={LIFECYCLE_BLURB[stage]}
           >
-            <p className="font-mono text-[9px] uppercase tracking-[0.1em]">{LIFECYCLE_LABEL[stage]}</p>
+            <p className="break-words font-mono text-[9px] uppercase leading-tight sm:tracking-[0.1em]">{LIFECYCLE_LABEL[stage]}</p>
             <p className="numeric font-mono text-sm font-semibold">{distribution[stage]}</p>
           </div>
-          {i < LIFECYCLE_ORDER.length - 1 && <span className="shrink-0 text-[10px] text-line-hair">{'->'}</span>}
+          {i < LIFECYCLE_ORDER.length - 1 && <span className="hidden shrink-0 text-[10px] text-line-hair sm:inline">{'->'}</span>}
         </div>
       ))}
     </div>

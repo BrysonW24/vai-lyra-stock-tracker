@@ -106,6 +106,17 @@ export function predictionFindings(sentence: string): string[] {
   return [...new Set(PREDICTION_PATTERNS.filter((p) => p.re.test(sentence)).map((p) => p.why))];
 }
 
+// A forecast of a SHARE PRICE - the one kind of forecast a news item is held to. A briefing item
+// reports what a company said, which may be about the future ("shares will begin trading on
+// Friday"); only a call on where the price goes is removed, the same rule the workers' briefing
+// guard applies (briefing_guard.check_item, via ai_read_guard.price_call_findings).
+const PRICE_CALL_PATTERNS = compile(adviceContract.price_call);
+
+/** Why a piece of text predicts a share price - empty when it reports without calling the price. */
+export function priceCallFindings(text: string): string[] {
+  return [...new Set(PRICE_CALL_PATTERNS.filter((p) => p.re.test(text)).map((p) => p.why))];
+}
+
 /** Advice/recommendation/guarantee language -> block (research only, never advice). */
 const regulatedAdvice: Guard = ({ text }) => {
   const findings = adviceFindings(text);
@@ -180,7 +191,7 @@ export const STOCK_OPS_GUARDS = [
 ] as const;
 
 /** Bumped whenever the guard set or a guard's behaviour changes - recorded in audit + surfaced in evals. */
-export const GUARDRAILS_VERSION = 3; // 3 = the shared advice contract, advice checked on the whole answer, forecasts removed
+export const GUARDRAILS_VERSION = 4; // 4 = advice to rebalance, reduce or resize; 3 = the shared advice contract, advice checked on the whole answer, forecasts removed
 
 const worst = (a: GuardStatus, b: GuardStatus): GuardStatus => {
   const rank: Record<GuardStatus, number> = { pass: 0, warn: 1, fail: 2 };
