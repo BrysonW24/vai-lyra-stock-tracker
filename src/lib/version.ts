@@ -23,13 +23,125 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.161.5',
+    version: '0.185.0',
     date: '2026-12-07',
     title: 'A morning guide for your own holdings, and tonight\'s events for your names',
     highlights: [
       'The morning guide can now be written for every account with holdings: your levels, the last US session and closing quotes, in your own time zone.',
       'An evening message lists earnings and calendar events for your names, and says nothing on a night with none.',
       'Both stay switched off until Lyra turns them on.',
+    ],
+  },
+  {
+    version: '0.162.8',
+    date: '2026-12-07',
+    title: 'Chat shows your money in your currency',
+    highlights: [
+      'Ask Lyra now reads your cash, trade sizes, monthly top-up and goal in your own currency, not in US dollars.',
+    ],
+  },
+  {
+    version: '0.162.7',
+    date: '2026-12-07',
+    title: 'Finish signing up inside Telegram',
+    highlights: [
+      'After topics and company sizes, the bot asks which names you hold and which reads you want. Names are read by code only.',
+      'It shows what it understood, with Looks right or Change, then sends the latest read with its date so you see what arrives.',
+      'A question asked half way is still answered, and STOP works at any step.',
+    ],
+  },
+  {
+    version: '0.162.6',
+    date: '2026-12-07',
+    title: 'Where you stand against your goal, in the weekly and monthly review',
+    highlights: [
+      'If you set a money goal, your weekly report and monthly review can say where your holdings and cash stand against it.',
+      'If any holding cannot be priced, no total is given rather than a partial one.',
+      'It stays switched off until Lyra turns it on.',
+    ],
+  },
+  {
+    version: '0.162.5',
+    date: '2026-12-07',
+    title: 'Solo has its own market read',
+    highlights: [
+      'The Updates page in Solo now shows the last US session: how many names rose and fell, the biggest moves and which setups changed.',
+      'Solo works these out itself from public daily prices. There is no written commentary there, and the page says so.',
+    ],
+  },
+  {
+    version: '0.162.4',
+    date: '2026-12-07',
+    title: 'The world board groups names by theme',
+    highlights: [
+      'Updates now has a By theme section: robotics, quantum, AI, cybersecurity, chips and the AI supply chain, each name with its last recorded close and the day it belongs to.',
+    ],
+  },
+  {
+    version: '0.162.2',
+    date: '2026-12-07',
+    title: 'Groundwork: your account summary for messages',
+    highlights: [
+      'Lyra can now write a line about your own book for a message: whether a name is yours, whether it is past your stop or target, and how far your goal is. No money amounts, and no AI. Messages do not carry it yet.',
+    ],
+  },
+  {
+    version: '0.162.1',
+    date: '2026-12-07',
+    title: 'A weekend move says which days it covers',
+    highlights: [
+      'When Bitcoin has no price for the day before, its change now says which close it is measured from instead of "on the day".',
+      'The macro card names the day its undated rows are from, and every "worth knowing" line on the Updates page carries its date.',
+    ],
+  },
+  {
+    version: '0.162.0',
+    date: '2026-12-07',
+    title: 'One loop report a Friday',
+    highlights: [
+      'The once-a-day guard on the weekly loop report now uses the Sydney date, so it cannot go twice on one Friday.',
+    ],
+  },
+  {
+    version: '0.161.4',
+    date: '2026-12-07',
+    title: 'The weekly message report is off until switched on',
+    highlights: [
+      'The Friday report to the circle owners now sends only when it has been switched on.',
+    ],
+  },
+  {
+    version: '0.161.3',
+    date: '2026-12-07',
+    title: 'Your portfolio total comes first',
+    highlights: [
+      'The portfolio page now opens on what your holdings are worth, with the change since you bought them directly under it.',
+    ],
+  },
+  {
+    version: '0.161.2',
+    date: '2026-12-07',
+    title: 'Emerging winners loads without a page error',
+    highlights: [
+      'Fixed: the Emerging Winners page raised an error as it loaded, because the run time was written differently by the server and your browser. It now shows Sydney time.',
+    ],
+  },
+  {
+    version: '0.161.1',
+    date: '2026-12-07',
+    title: 'The track record says how old it is',
+    highlights: [
+      'Each set of measured figures now shows the date of its newest signal and how many days ago that was.',
+      'The past-setups line in a signal\'s panel carries the same date.',
+    ],
+  },
+  {
+    version: '0.161.0',
+    date: '2026-12-07',
+    title: 'Your portfolio as a whole',
+    highlights: [
+      'The portfolio page shows how your book is spread by name, theme and currency, in Australian dollars.',
+      'It also sets the same money, on the same dates, against the S&P 500 or ASX 200. Price only, so not a like-for-like return.',
     ],
   },
   {

@@ -243,6 +243,7 @@ def test_the_guide_stands_in_for_the_daily_digest(app, monkeypatch):
         load_latest_signals_snapshot=lambda *_: [],
         load_alerts_since=lambda *_a, **_k: [],
         save_alert=lambda **_: None,
+        load_watchlist_items=lambda user_id=None: [],
     )
     settings = _settings(notification_dispatch_url="https://app.test/d", notification_dispatch_secret="s")
     wednesday = datetime(2026, 10, 7, 22, 5, tzinfo=timezone.utc)
