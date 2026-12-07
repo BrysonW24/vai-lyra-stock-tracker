@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.166.20] - 2026-12-07
+
+A snooze stays a snooze.
+
+### Changed
+
+- Saving your notification settings while alerts are snoozed no longer mutes them for good.
+
 ## [0.166.19] - 2026-12-07
 
 Chat never calls your buy price a current price.
@@ -3144,7 +3152,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.19...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.20...HEAD
+[0.166.20]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.19...v0.166.20
 [0.166.19]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.18...v0.166.19
 [0.166.18]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.17...v0.166.18
 [0.166.17]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.166.16...v0.166.17

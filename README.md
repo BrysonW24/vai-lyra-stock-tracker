@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.166.20  2026-12-07  A snooze stays a snooze
 0.166.19  2026-12-07  Chat never calls your buy price a current price
 0.166.18  2026-12-07  Chat no longer adds Australian and US dollars together
 0.166.17  2026-12-07  Sign-up no longer saves everyday words as holdings
@@ -729,7 +730,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(293 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(294 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
