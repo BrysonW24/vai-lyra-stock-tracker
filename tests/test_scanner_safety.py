@@ -52,6 +52,7 @@ def _repo(user_ids=(), positions=()):
     repo.load_active_user_ids.return_value = list(user_ids)
     repo.load_portfolio_positions.return_value = list(positions)
     repo.load_watchlist_items.return_value = []
+    repo.load_added_tickers.return_value = []
     repo.save_portfolio_overlays.side_effect = len
     repo.save_watchlist_overlays.side_effect = len
     repo.recently_alerted.return_value = False

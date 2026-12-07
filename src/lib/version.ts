@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.193.1',
+    date: '2026-12-07',
+    title: 'Names you add yourself are now scored',
+    highlights: [
+      'A holding or watched name outside the scanned list gets a score from the hourly scan, shown on your own portfolio and watchlist.',
+      'Only you see it. These names are not added to the shared radar, digest or track record.',
+    ],
+  },
+  {
     version: '0.159.2',
     date: '2026-12-07',
     title: 'A weekly report on how messages are doing',

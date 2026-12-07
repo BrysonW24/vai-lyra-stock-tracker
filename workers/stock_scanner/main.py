@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 
+from workers.stock_scanner.added_names import read_added_names, with_readings
 from workers.stock_scanner.alert_engine import (
     portfolio_alert_decisions,
     should_send_alert_to_user,
@@ -286,6 +287,8 @@ def main() -> None:
     signal_by_symbol: dict[str, SignalResult] = {}
     signal_id_by_symbol: dict[str, str | None] = {}
     ticker_by_symbol: dict[str, Ticker] = {}
+    # Kept apart from signal_by_symbol, which is written to the public run record.
+    signal_by_symbol_added: dict[str, SignalResult] = {}
 
     try:
         if not should_run_now(settings):
@@ -350,6 +353,23 @@ def main() -> None:
         active_user_ids = repository.load_active_user_ids()
         if active_user_ids:
             LOGGER.info("Multi-user mode: processing %s active users", len(active_user_ids))
+        # Names people added by hand: scored for their owners' own rows only (see added_names).
+        added: dict = {}
+        added_failed = False
+        try:
+            extra = repository.load_added_tickers({t.symbol for t in tickers}, unowned_only=not active_user_ids)
+            if extra:
+                added = read_added_names(provider, settings, extra)
+                LOGGER.info("Added names: scored=%s not_scored=%s", len(added), len(extra) - len(added))
+        except Exception as exc:  # noqa: BLE001 - counted; the universe's overlays still run
+            added_failed = True
+            LOGGER.error("Added names could not be read: %s", type(exc).__name__)
+        for symbol, read in added.items():
+            latest_by_symbol[symbol] = read.latest
+            signal_by_symbol_added[symbol] = read.signal
+            ticker_by_symbol[symbol] = read.ticker
+        overlay_signals = {**signal_by_symbol, **signal_by_symbol_added}
+
         # None = single-operator mode: only rows that belong to no account.
         for user_id in active_user_ids or [None]:
             try:
@@ -360,8 +380,8 @@ def main() -> None:
                     positions = repository.load_portfolio_positions(user_id=user_id)
                     items = repository.load_watchlist_items(user_id=user_id)
 
-                portfolio_overlays = calculate_portfolio_overlays(positions, latest_by_symbol, signal_by_symbol)
-                watchlist_overlays = calculate_watchlist_overlays(items, latest_by_symbol, signal_by_symbol)
+                portfolio_overlays = with_readings(calculate_portfolio_overlays(positions, latest_by_symbol, overlay_signals), added)
+                watchlist_overlays = with_readings(calculate_watchlist_overlays(items, latest_by_symbol, overlay_signals), added)
 
                 owner = user_id or settings.default_user_id
                 if owner:
@@ -413,7 +433,7 @@ def main() -> None:
                     if channel:
                         chat_id = channel.get("destination")
 
-                signal = signal_by_symbol.get(decision.symbol)
+                signal = overlay_signals.get(decision.symbol)
                 ticker = ticker_by_symbol.get(decision.symbol, Ticker(symbol=decision.symbol, provider_symbol=decision.symbol, company_name=decision.symbol))
                 signal_id = signal_id_by_symbol.get(decision.symbol)
                 if signal:
@@ -484,6 +504,8 @@ def main() -> None:
                 f"scan coverage too low: scored {tickers_scanned} of {len(tickers)} tickers "
                 f"({tickers_with_history} returned data, {len(failed_symbols)} raised)"
             )
+        if added_failed:
+            problems.append("hand-added names could not be read")
         if account_errors:
             problems.append(f"{account_errors} account(s) failed")
         if alert_errors:
