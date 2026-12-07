@@ -258,7 +258,8 @@ export function buildTelegramTextForEvent(
     .join(' · ');
 
   // No <code> wrapper - emoji need no monospace, and Telegram's mono face mangles them.
-  const meter = Number.isFinite(event.relevanceScore)
+  // A reader's guide is not a scored signal, so it carries no meter.
+  const meter = Number.isFinite(event.relevanceScore) && !event.dedupeKey.startsWith('reader_guide:')
     ? `${scoreBar(event.relevanceScore)}  <b>${Math.round(event.relevanceScore)}</b>/100`
     : '';
 

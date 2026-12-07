@@ -1,0 +1,70 @@
+name: Reader Guide
+
+# The morning guide and tonight's calendar for every reader with holdings
+# (workers/stock_scanner/reader_guide.py). Code only, no model call, sent through the notification
+# router so each reader's channels, mutes and digest switch apply.
+#
+# OFF until the founder sets the repository variable ENABLE_READER_GUIDE to 'true': with it unset the
+# hourly schedule skips the job and nothing sends. A manual run rehearses by default - it builds every
+# reader's messages, records them on ai_runs and sends none.
+#
+# Hourly because readers choose their own time and zone; the worker sends inside a four hour window
+# from that time, once per reader, slot and Sydney date.
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      rehearsal:
+        description: Rehearse - build every reader's messages and record them, send nothing
+        type: boolean
+        default: true
+
+# Least privilege. `actions: write` is only for the keepalive step (see its action for why).
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: reader-guide
+  cancel-in-progress: false
+
+jobs:
+  guide:
+    if: vars.ENABLE_READER_GUIDE == 'true' || vars.ENABLE_SCHEDULED_UPDATES == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-worker
+
+      - name: Reader guides
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          DEFAULT_USER_ID: ${{ secrets.DEFAULT_USER_ID }}
+          DEFAULT_TIMEFRAME: ${{ vars.DEFAULT_TIMEFRAME || '1h' }}
+          APP_BASE_URL: ${{ vars.APP_BASE_URL || secrets.APP_BASE_URL }}
+          NOTIFICATION_DISPATCH_SECRET: ${{ secrets.NOTIFICATION_DISPATCH_SECRET }}
+          ENABLE_READER_GUIDE: ${{ vars.ENABLE_READER_GUIDE || 'false' }}
+          ENABLE_SCHEDULED_UPDATES: ${{ vars.ENABLE_SCHEDULED_UPDATES || 'false' }}
+          # While the operator's own guide is on, the operator is not sent a second one.
+          ENABLE_MORNING_GUIDE: ${{ vars.ENABLE_MORNING_GUIDE || 'true' }}
+          LYRA_REHEARSAL: ${{ inputs.rehearsal && '1' || '' }}
+        run: python -m workers.stock_scanner.reader_guide
+
+      - name: Keepalive (reset the 60-day cron auto-disable clock)
+        if: always()
+        uses: ./.github/actions/keepalive
+        with:
+          token: ${{ github.token }}
+
+      - name: Notify on failure
+        if: failure()
+        uses: ./.github/actions/notify-failure
+        with:
+          title: Lyra reader guide FAILED
+          telegram-bot-token: ${{ secrets.OPS_TELEGRAM_BOT_TOKEN }}
+          telegram-chat-id: ${{ secrets.OPS_TELEGRAM_CHAT_ID }}
+          slack-webhook: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}

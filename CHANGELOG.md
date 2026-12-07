@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.186.0] - 2026-12-07
+
+A short update morning and evening, with one fact about how markets work.
+
+### Changed
+
+- Accounts that hold or watch names can get an update at their own morning and evening times, even on a quiet day.
+- Each one ends on a trading fact with its source, and none comes round again until you have had them all.
+- It stays switched off until Lyra turns it on.
+
 ## [0.159.2] - 2026-12-07
 
 A weekly report on how messages are doing.
@@ -2376,7 +2386,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.2...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...HEAD
+[0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0
 [0.159.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.1...v0.159.2
 [0.159.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.0...v0.159.1
 [0.159.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.158.0...v0.159.0
