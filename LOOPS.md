@@ -609,6 +609,8 @@ four weekday crons:      world_sessions (each market's completed daily close)  w
                               has moved on                                  src/lib/world/stored.ts
                            size: 243 instruments x ~260 sessions = ~63,000 rows a year, about
                            19 MB with the key; nothing prunes it yet
+                           then, if MARKET_EVENTS_ENABLED=1: index and chip moves -> market_events
+                              (no reader yet)                               workers/market_events
 
 Vercel cron 13:00 UTC:   /api/ingestion/gov-awards - daily federal-award pull (6h-cached,
                            live/mixed/sample provenance) -> ingestion proof surfaces
@@ -866,7 +868,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `model-bakeoff.yml` | 3f, 8 | hand-started; its scorecards are read by a person |
 | `morning-guide.yml` | 3e |  |
 | `rba-decision-alert.yml` | 6 |  |
-| `world-sessions.yml` | 6 | records each world market's completed session |
+| `world-sessions.yml` | 6 | records each world market's completed session; then market moves, when switched on |
 | `vercel:/api/ingestion/gov-awards` | 6 |  |
 | `ci.yml` | 11 |  |
 | `deploy-smoke.yml` | 11 |  |
@@ -918,6 +920,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `market_context_snapshots` | 6 |  |
 | `holding_plans` | none | a person's own notes on their holdings, shown back to them on the portfolio page; no job reads them |
 | `world_sessions` | 6 | the world board and circle reads take these first |
+| `market_events` | 6 | open half-loop: written when switched on, no message job reads it yet |
 | `company_events` | 7 |  |
 | `event_risks` | 7 | written, never read |
 | `fundamental_snapshots` | 7 |  |

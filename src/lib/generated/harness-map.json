@@ -503,7 +503,10 @@
         "workers/world_sessions/",
         "contracts/world/",
         ".github/workflows/world-sessions.yml",
-        "supabase/migrations/063_world_sessions.sql"
+        "supabase/migrations/063_world_sessions.sql",
+        "workers/market_events/",
+        "contracts/market-events.json",
+        "supabase/migrations/080_market_events.sql"
       ],
       "chains": [
         "data-integrity"
