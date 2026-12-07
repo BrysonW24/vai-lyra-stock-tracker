@@ -27,7 +27,7 @@
 
 | | Value | As of |
 |---|---|---|
-| **Current** | **1.69x** (CI90 [1.39, 2.10]) — holdout top-5% picks were 22.7% doublers vs 13.4% random | 2026-08-03, corpus `a09b4310...` (generation 3), champion `real-v1` |
+| **Current** | **1.69x** (CI90 [1.39, 2.10]) - holdout top-5% picks were 22.7% doublers vs 13.4% random | 2026-08-03, corpus `a09b4310...` (generation 3), champion `real-v1` |
 | **Interim waypoint** | **≥ 2.0x** (CI lower bound ≥ 1.5x) | - |
 | **Arrived** (canonical, [`NORTH-STAR.md`](../lyra-modelling/NORTH-STAR.md)) | **≥ 3.0x (CI90 floor ≥ 2.0x)** on a *delisted-inclusive* holdout, **≥90% of quarters beat null**, **ECE ≤ 0.03** at deployment prevalence, live calibration sustained 2 quarters | - |
 

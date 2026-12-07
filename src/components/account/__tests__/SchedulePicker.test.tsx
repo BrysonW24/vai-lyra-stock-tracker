@@ -26,7 +26,10 @@ describe('the schedule screen in Solo', () => {
     render(<SchedulePicker />);
     expect(await screen.findByText(/does not send at these times yet/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Morning'), { target: { value: '06:30' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Saturday' }));
+    const [morningSaturday, eveningSaturday] = screen.getAllByRole('button', { name: 'Saturday' });
+    expect([morningSaturday.getAttribute('aria-pressed'), eveningSaturday.getAttribute('aria-pressed')]).toEqual(['true', 'false']);
+    expect(screen.getByText(/when Friday's US session is reported/)).toBeTruthy();
+    fireEvent.click(eveningSaturday);
     fireEvent.click(screen.getByRole('button', { name: 'Save schedule' }));
     expect(await screen.findByText('Saved on this device only.', { selector: '[role="status"]' })).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Morning'), { target: { value: '' } });
