@@ -23,7 +23,7 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.145.0',
+    version: '0.150.0',
     date: '2026-12-07',
     title: 'A free evening briefing: news pages Lyra opens itself, written by an open model, your names first',
     highlights: [
@@ -31,6 +31,20 @@ export const RELEASES: Release[] = [
       'Every item is checked twice before you see it: each figure must be on the page it came from, with no advice and no price calls. An item that fails is left out, never edited.',
       'It appears on Updates and AI Briefing. Items about names you hold or watch come first, ordered in your browser when you have no account - your holdings are not sent anywhere for this.',
       'It is shown in the app only. Sending it to Telegram and email subscribers comes in a later release.',
+    ],
+  },
+  {
+    version: '0.146.0',
+    date: '2026-12-07',
+    title: 'Easier to read on every screen, and the calculators now show the right answer',
+    highlights: [
+      'Fixed: every calculator showed the answer for your previous setting, and nothing until you moved a slider. The answer now matches what is on screen.',
+      'No text is smaller than 12px on a phone (11px on a computer), and dim grey text is brighter, in both the dark and light themes.',
+      'Buttons and links take a finger-sized tap without the screens getting any airier, and the demo banner is now one row.',
+      'Filings, insider flow, government awards, investor positions and themes say at the top that they are written examples or research, not a live feed.',
+      'No more sideways scroll on Watchlist, Simulation and Strategy Lab, and company names wrap on a phone instead of being cut off.',
+      'Fixed: three Fusion Energy companies showed "NaN" for a score, two dead links on Your Activity, and a broken line on the welcome page.',
+      'The trade log no longer says both "sign in" and "no trades yet", and example filings and insider trades are not labelled as if they came from the SEC.',
     ],
   },
   {

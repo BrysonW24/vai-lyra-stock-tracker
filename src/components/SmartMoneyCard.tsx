@@ -48,7 +48,7 @@ export function SmartMoneyCard({ items = SMART_MONEY, live = false }: { items?: 
               <div className="flex min-w-0 items-center gap-1.5">
                 <TickerLogo symbol={item.ticker} size={16} />
                 <span className="font-mono text-sm font-semibold text-ink">{item.ticker}</span>
-                <span className="truncate text-[10px] text-ink-3">{item.company}</span>
+                <span className="sm:truncate text-[10px] text-ink-3">{item.company}</span>
               </div>
               <span className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] ${BACKER_STYLE[item.backer]}`}>
                 {BACKER_KIND[item.backer]} · {item.backerName}
