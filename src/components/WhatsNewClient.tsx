@@ -40,7 +40,7 @@ export function WhatsNewClient() {
       <section className="terminal-panel glass-hero overflow-hidden rounded-lg">
         <div className="flex items-start justify-between gap-3 px-3.5 pt-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-accent-border/70 bg-gradient-to-br from-[#2e2010] to-[#191108] text-accent shadow-[0_8px_20px_-10px_rgba(243,163,58,0.65)]">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-accent-border/70 bg-accent-tint text-accent shadow-[0_8px_20px_-10px_rgba(243,163,58,0.65)]">
               <Sparkles size={16} />
             </span>
             <div className="min-w-0">
@@ -72,7 +72,7 @@ export function WhatsNewClient() {
                   aria-selected={active}
                   onClick={() => setTab(id)}
                   className={`relative z-10 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md px-2 text-[12px] font-semibold transition-colors ${
-                    active ? 'text-accent' : 'text-ink-3 hover:text-ink-title'
+                    active ? 'text-select' : 'text-ink-3 hover:text-ink-title'
                   }`}
                 >
                   <Icon size={14} /> {label}

@@ -148,7 +148,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
       faces: [
         { label: 'Total raised', value: billions(totalRaisedM), detail: 'All tracked deals', tone: 'text-accent' },
         largestRaise
-          ? { label: 'Largest raise', value: largestRaise.symbol, detail: billions(largestRaise.proceedsUsdM), tone: 'text-accent' }
+          ? { label: 'Largest raise', value: largestRaise.symbol, detail: billions(largestRaise.proceedsUsdM), tone: 'text-select' }
           : { label: 'Largest raise', value: '-', detail: '-', tone: 'text-ink-3' },
         { label: 'Average raise', value: billions(all.length ? totalRaisedM / all.length : 0), detail: 'Per deal', tone: 'text-ink-title' },
       ],

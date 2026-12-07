@@ -149,7 +149,7 @@ export function FeedbackWidget({ open: controlledOpen, onClose }: FeedbackWidget
                       onClick={() => setType(v)}
                       className={`flex-1 rounded-cell border px-2 py-1.5 text-xs font-semibold transition ${
                         type === v
-                          ? 'border-accent bg-accent-tint text-accent'
+                          ? 'border-select bg-select-tint text-select'
                           : 'border-line-strong bg-panel text-ink-2 hover:border-line-hair'
                       }`}
                     >

@@ -82,7 +82,7 @@ export function IpoDrawer({ ipo, source = 'sample', onClose }: IpoDrawerProps) {
           <span className="text-ink-3">Net income</span>
           <span className={`text-right ${toneClass(ipo.netIncomeUsdM ?? 0)}`}>{ipo.netIncomeUsdM !== undefined ? formatCurrency(ipo.netIncomeUsdM) + 'M' : 'n/a'}</span>
           <span className="text-ink-3">Profitable</span>
-          <span className={`text-right ${ipo.profitable ? 'text-positive' : 'text-accent'}`}>{ipo.profitable ? 'Yes' : 'Not yet'}</span>
+          <span className={`text-right ${ipo.profitable ? 'text-positive' : 'text-select'}`}>{ipo.profitable ? 'Yes' : 'Not yet'}</span>
           <span className="text-ink-3">Employees</span>
           <span className="text-right text-ink-title">{ipo.employees ? formatNumber(ipo.employees, 0) : 'n/a'}</span>
         </div>

@@ -103,7 +103,7 @@ export function ChartsTabs({ portfolio, pageMode = 'demo' }: { portfolio: ReactN
             type="button"
             onClick={() => setTab(t)}
             className={`shrink-0 rounded-cell border px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.1em] transition ${
-              tab === t ? 'border-accent bg-accent-tint text-accent' : 'border-line-strong bg-panel text-ink-3 hover:text-ink'
+              tab === t ? 'border-select bg-select-tint text-select' : 'border-line-strong bg-panel text-ink-3 hover:text-ink'
             }`}
           >
             {t}

@@ -62,10 +62,14 @@ export function SimpleHome({
   const isDemo = data.mode === 'demo';
   // Sample rows may only render on the demo tour (standing honesty rule).
   const showNews = newsSource === 'live' || isDemo;
-  const shownNews = showNews ? news.slice(0, 5) : [];
+  const shownNews = showNews ? news.slice(0, 3) : [];
 
   return (
     <div className="mx-auto max-w-2xl space-y-3 pb-28 xl:pb-6">
+      <header className="px-1 pt-1">
+        <h1 className="font-display text-[2.25rem] leading-none tracking-tight text-ink">Today</h1>
+        <p className="mt-1.5 text-[13px] text-ink-3">Your book, what moved and what to watch. Research, not advice.</p>
+      </header>
       <AlertsMutedNotice alerts={setupStatus.alerts} />
       <SimpleSetup status={setupStatus} />
 
@@ -94,7 +98,7 @@ export function SimpleHome({
                   <SourceFavicon domain={item.sourceDomain} sourceName={item.sourceName} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] leading-snug text-ink-title">{item.headline}</span>
+                  <span className="block text-[15px] leading-snug text-ink-title">{item.headline}</span>
                   <span className="mt-0.5 block text-[11px] text-ink-3">
                     {item.tickers.length > 0 && (
                       <span className="font-mono font-semibold text-ink-2">{item.tickers.join(' ')} · </span>
@@ -123,20 +127,20 @@ export function SimpleHome({
           <SimpleEmpty>No awards on file yet. Nothing is shown rather than an invented one.</SimpleEmpty>
         ) : (
           <ul className="divide-y divide-line/70">
-            {awards.slice(0, 5).map((award) => (
+            {awards.slice(0, 3).map((award) => (
               <li key={award.id} className="py-2.5">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0 text-[13px] font-medium leading-snug text-ink-title">
                     {award.recipient}
                   </span>
-                  <span className="shrink-0 font-mono text-[13px] font-semibold tabular-nums text-accent">
+                  <span className="shrink-0 font-mono text-[13px] font-semibold tabular-nums text-ink">
                     {award.amount}
                   </span>
                 </div>
                 {/* The award's OWN description - what the money is actually for. The `why`
                     field is a templated sentence that reads identically on every row, so
                     five of them stacked up is noise, not information. */}
-                <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-ink-2">{award.summary}</p>
+                <p className="mt-0.5 text-[13px] leading-snug text-ink-2">{award.summary}</p>
                 <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-3">
                   <span>{award.agency}</span>
                   {award.tickers.length > 0 && (
@@ -162,7 +166,7 @@ export function SimpleHome({
           </SimpleEmpty>
         ) : (
           <ul className="divide-y divide-line/70">
-            {govBackedCaps.slice(0, 5).map((cap) => {
+            {govBackedCaps.slice(0, 3).map((cap) => {
               const backer = cap.backing.sources.find((s) => s.kind === 'government');
               return (
                 <li key={cap.symbol}>
@@ -172,7 +176,7 @@ export function SimpleHome({
                   >
                     <div className="flex items-baseline gap-2">
                       <span className="font-mono text-[13px] font-semibold text-ink">{cap.symbol}</span>
-                      <span className="min-w-0 truncate text-[12px] text-ink-2">{cap.name}</span>
+                      <span className="min-w-0 text-[13px] text-ink-2">{cap.name}</span>
                       <span className="ml-auto shrink-0 text-[11px] text-ink-3">
                         {cap.themeEmoji} {cap.themeName}
                       </span>
@@ -181,7 +185,7 @@ export function SimpleHome({
                         The lifecycle engine's whyNow line is templated and reads the same
                         on every row, so it is left to the /small-caps page. */}
                     {backer ? (
-                      <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-ink-3">
+                      <p className="mt-1 text-[13px] leading-snug text-ink-3">
                         <span className="text-ink-2">{backer.name}</span>
                         {backer.detail ? ` - ${backer.detail}` : ''}
                       </p>
@@ -206,7 +210,7 @@ export function SimpleHome({
           <SimpleEmpty>No themes on file.</SimpleEmpty>
         ) : (
           <ul className="divide-y divide-line/70">
-            {themes.map((theme) => (
+            {themes.slice(0, 3).map((theme) => (
               <li key={theme.slug}>
                 <Link
                   href={`/themes/${theme.slug}`}
@@ -232,7 +236,7 @@ export function SimpleHome({
       <div className="px-1 pt-1">
         <Link
           href="/radar"
-          className="inline-flex items-center gap-1.5 text-[12px] font-medium text-ink-3 transition hover:text-accent"
+          className="inline-flex items-center gap-1.5 text-[12px] font-medium text-ink-3 hover:text-blue-info hover:underline"
         >
           Explore everything Lyra tracks <ArrowRight size={13} />
         </Link>

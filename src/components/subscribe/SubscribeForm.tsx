@@ -26,17 +26,17 @@ interface SubscribeResponse {
 const POLL_MS = 3_000;
 const POLL_LIMIT_MS = 15 * 60_000;
 
-const labelClass = 'text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5A6B82]';
+const labelClass = 'text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3';
 const inputClass =
-  'w-full rounded-xl border border-[#0E1E3A]/15 bg-white/80 px-4 py-3 text-sm text-[#0E1E3A] placeholder:text-[#9AA6B6] outline-none transition focus:border-[#1E63FF] focus:ring-2 focus:ring-[#1E63FF]/20';
+  'w-full rounded-xl border border-ink/15 bg-panel/80 px-4 py-3 text-sm text-ink placeholder:text-ink-dim outline-none transition focus:border-blue focus:ring-2 focus:ring-blue/20';
 const chipBase = 'rounded-full border px-3 py-1.5 text-xs font-medium transition';
-const chipOn = `${chipBase} border-[#1E63FF] bg-[#1E63FF] text-white shadow-[0_6px_16px_-8px_rgba(30,99,255,0.8)]`;
-const chipOff = `${chipBase} border-[#0E1E3A]/15 bg-white/70 text-[#0E1E3A] hover:border-[#1E63FF]/50`;
+const chipOn = `${chipBase} border-blue bg-blue text-white shadow-[0_6px_16px_-8px_rgba(30,99,255,0.8)]`;
+const chipOff = `${chipBase} border-ink/15 bg-panel/70 text-ink hover:border-blue/50`;
 const channelBase = 'flex flex-1 items-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition';
-const channelOn = `${channelBase} border-[#1E63FF] bg-[#1E63FF]/8 text-[#0E1E3A]`;
-const channelOff = `${channelBase} border-[#0E1E3A]/15 bg-white/70 text-[#5A6B82] hover:border-[#1E63FF]/40`;
+const channelOn = `${channelBase} border-blue bg-blue/8 text-ink`;
+const channelOff = `${channelBase} border-ink/15 bg-panel/70 text-ink-3 hover:border-blue/40`;
 const ctaClass =
-  'inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#3b5bdb] via-[#43d18b] to-[#f3a33a] px-5 py-3 text-sm font-semibold uppercase tracking-[0.12em] text-[#07090c] shadow-[0_12px_30px_-10px_rgba(67,209,139,0.6)] transition hover:brightness-110 disabled:opacity-50';
+  'inline-flex items-center justify-center gap-2 rounded-xl bg-blue px-5 py-3 text-sm font-semibold uppercase tracking-[0.12em] text-white shadow-[0_12px_30px_-10px_rgba(67,209,139,0.6)] transition hover:brightness-110 disabled:opacity-50';
 
 /**
  * Three questions, one button. No account, no password: the API answers with either a Telegram
@@ -120,11 +120,11 @@ export function SubscribeForm({ telegram, email }: SubscribeFormProps) {
 
   if (stage.kind === 'telegram' && stage.status === 'active') {
     return (
-      <div className="rounded-2xl border border-[#43d18b]/40 bg-[#43d18b]/10 p-5">
-        <p className="flex items-center gap-2 text-base font-semibold text-[#0E1E3A]">
-          <Check size={18} className="text-[#1a9b62]" /> You&apos;re in.
+      <div className="rounded-2xl border border-positive/40 bg-positive/10 p-5">
+        <p className="flex items-center gap-2 text-base font-semibold text-ink">
+          <Check size={18} className="text-positive" /> You&apos;re in.
         </p>
-        <p className="mt-2 text-sm leading-relaxed text-[#5A6B82]">
+        <p className="mt-2 text-sm leading-relaxed text-ink-3">
           The first briefing arrives in Telegram around 8pm Sydney on the next weekday evening. Reply STOP to the bot any time to end it.
         </p>
       </div>
@@ -133,16 +133,16 @@ export function SubscribeForm({ telegram, email }: SubscribeFormProps) {
 
   if (stage.kind === 'telegram') {
     return (
-      <div className="space-y-4 rounded-2xl border border-[#1E63FF]/25 bg-white/70 p-5">
-        <p className="text-base font-semibold text-[#0E1E3A]">One tap left: open Telegram and press Start.</p>
-        <p className="text-sm leading-relaxed text-[#5A6B82]">
+      <div className="space-y-4 rounded-2xl border border-blue/25 bg-panel/70 p-5">
+        <p className="text-base font-semibold text-ink">One tap left: open Telegram and press Start.</p>
+        <p className="text-sm leading-relaxed text-ink-3">
           The button opens Lyra&apos;s bot. Pressing Start tells it which chat is yours - you never have to find or type a chat ID.
         </p>
         <a href={stage.url} target="_blank" rel="noopener noreferrer" className={ctaClass}>
           <Send size={16} /> Open Telegram
         </a>
-        <p className="flex items-center gap-2 text-xs text-[#5A6B82]" aria-live="polite">
-          <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[#1E63FF]" /> Waiting for Start... this page updates by itself.
+        <p className="flex items-center gap-2 text-xs text-ink-3" aria-live="polite">
+          <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-blue" /> Waiting for Start... this page updates by itself.
         </p>
       </div>
     );
@@ -150,11 +150,11 @@ export function SubscribeForm({ telegram, email }: SubscribeFormProps) {
 
   if (stage.kind === 'email') {
     return (
-      <div className="rounded-2xl border border-[#1E63FF]/25 bg-white/70 p-5">
-        <p className="flex items-center gap-2 text-base font-semibold text-[#0E1E3A]">
-          <Mail size={18} className="text-[#1E63FF]" /> Check your inbox.
+      <div className="rounded-2xl border border-blue/25 bg-panel/70 p-5">
+        <p className="flex items-center gap-2 text-base font-semibold text-ink">
+          <Mail size={18} className="text-blue-info" /> Check your inbox.
         </p>
-        <p className="mt-2 text-sm leading-relaxed text-[#5A6B82]">
+        <p className="mt-2 text-sm leading-relaxed text-ink-3">
           We sent a confirmation link to {address.trim()}. Nothing is sent until you open it; every briefing after that carries an unsubscribe link.
         </p>
       </div>
@@ -165,7 +165,7 @@ export function SubscribeForm({ telegram, email }: SubscribeFormProps) {
     <form onSubmit={submit} className="space-y-6" aria-describedby="subscribe-note">
       <div className="space-y-2">
         <label htmlFor="holdings" className={labelClass}>
-          1 · What do you hold? <span className="font-normal normal-case tracking-normal text-[#9AA6B6]">(optional)</span>
+          1 · What do you hold? <span className="font-normal normal-case tracking-normal text-ink-dim">(optional)</span>
         </label>
         <input
           id="holdings"
@@ -177,7 +177,7 @@ export function SubscribeForm({ telegram, email }: SubscribeFormProps) {
           autoCapitalize="characters"
           spellCheck={false}
         />
-        <p className="text-xs text-[#5A6B82]">
+        <p className="text-xs text-ink-3">
           {holdings.length ? `Flagged first: ${holdings.join(', ')}` : `Tickers, separated by commas - up to ${MAX_HOLDINGS}. Items that touch them come first.`}
         </p>
       </div>
@@ -189,7 +189,7 @@ export function SubscribeForm({ telegram, email }: SubscribeFormProps) {
           {(['theme', 'desk', 'holdings'] as const).map((group) => (
             <div key={group} className="flex flex-wrap items-center gap-2">
               {group !== 'holdings' && (
-                <span className="w-14 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#9AA6B6]">{group === 'theme' ? 'Themes' : 'Desks'}</span>
+                <span className="w-14 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-dim">{group === 'theme' ? 'Themes' : 'Desks'}</span>
               )}
               {SUBSCRIBE_TOPICS.filter((topic) => topic.group === group).map((topic) => {
                 const on = topics.includes(topic.id);
@@ -202,7 +202,7 @@ export function SubscribeForm({ telegram, email }: SubscribeFormProps) {
             </div>
           ))}
         </div>
-        <p className="text-xs text-[#5A6B82]">
+        <p className="text-xs text-ink-3">
           {topics.length === 0
             ? 'Nothing picked = every theme and every desk. Your themes lead; a chosen desk is the only desk you get.'
             : SUBSCRIBE_TOPICS.filter((topic) => topics.includes(topic.id))
@@ -238,11 +238,11 @@ export function SubscribeForm({ telegram, email }: SubscribeFormProps) {
             aria-label="Email address"
           />
         )}
-        {channel === 'telegram' && telegram && <p className="text-xs text-[#5A6B82]">Next you&apos;ll tap one button to open Lyra&apos;s bot - no chat ID, no code.</p>}
+        {channel === 'telegram' && telegram && <p className="text-xs text-ink-3">Next you&apos;ll tap one button to open Lyra&apos;s bot - no chat ID, no code.</p>}
       </div>
 
       {error && (
-        <p className="rounded-xl border border-[#f3a33a]/50 bg-[#f3a33a]/10 px-4 py-3 text-sm text-[#8a5a10]" role="alert">
+        <p className="rounded-xl border border-accent/50 bg-accent/10 px-4 py-3 text-sm text-accent" role="alert">
           {error}
         </p>
       )}
@@ -250,8 +250,8 @@ export function SubscribeForm({ telegram, email }: SubscribeFormProps) {
       <button type="submit" className={ctaClass} disabled={busy || !available}>
         {busy ? 'One moment...' : channel === 'telegram' ? 'Continue to Telegram' : 'Send me the briefing'} <ArrowRight size={16} />
       </button>
-      {!available && <p className="text-xs text-[#8a5a10]">Subscriptions are not switched on in this environment yet.</p>}
-      <p id="subscribe-note" className="text-xs leading-relaxed text-[#9AA6B6]">
+      {!available && <p className="text-xs text-accent">Subscriptions are not switched on in this environment yet.</p>}
+      <p id="subscribe-note" className="text-xs leading-relaxed text-ink-dim">
         Around 8pm Sydney, Tuesday to Saturday. Every item is checked against the source it links to. Research, not advice - Lyra never recommends. Stop any time: reply STOP in Telegram or use the link in any email.
       </p>
     </form>

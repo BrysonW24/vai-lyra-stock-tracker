@@ -160,7 +160,7 @@ export function CalculatorsView() {
               onClick={() => setActiveTab(tab)}
               className={`rounded-cell px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] transition ${
                 activeTab === tab
-                  ? 'border border-accent-border bg-accent-tint text-accent'
+                  ? 'border border-select-border bg-select-tint text-select'
                   : 'border border-line-strong bg-panel text-ink-2 hover:text-ink'
               }`}
             >

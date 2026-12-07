@@ -23,8 +23,8 @@ export function BrandHeroGlass() {
   return (
     <div className="relative mx-auto w-full max-w-[420px] select-none" style={{ perspective: '1500px' }}>
       {/* Glowing plinth */}
-      <div className="pointer-events-none absolute inset-x-10 bottom-3 h-24 rounded-[50%] bg-[#1E63FF]/25 blur-[40px]" />
-      <div className="pointer-events-none absolute inset-x-20 bottom-7 h-14 rounded-[50%] bg-[#5BC8FF]/40 blur-[30px]" />
+      <div className="pointer-events-none absolute inset-x-10 bottom-3 h-24 rounded-[50%] bg-blue/25 blur-[40px]" />
+      <div className="pointer-events-none absolute inset-x-20 bottom-7 h-14 rounded-[50%] bg-blue-focus/40 blur-[30px]" />
 
       {/* Tilted stage */}
       <div
@@ -55,39 +55,39 @@ export function BrandHeroGlass() {
           {MODULES.map((m) => (
             <div
               key={m.label}
-              className="flex items-center gap-2 rounded-xl border border-white/70 bg-white/70 px-2.5 py-2 shadow-[0_10px_24px_-14px_rgba(14,30,58,0.5)] backdrop-blur-md"
+              className="flex items-center gap-2 rounded-xl border border-line-strong bg-panel/70 px-2.5 py-2 shadow-[0_10px_24px_-14px_rgba(14,30,58,0.5)] backdrop-blur-md"
             >
               <span className="grid h-6 w-6 place-items-center rounded-md text-white" style={{ background: m.tone }}>
                 <m.icon size={13} />
               </span>
-              <span className="text-[11px] font-semibold text-[#0E1E3A]">{m.label}</span>
+              <span className="text-[11px] font-semibold text-ink">{m.label}</span>
             </div>
           ))}
         </div>
 
         {/* Central engine card */}
         <div
-          className="absolute left-1/2 top-1/2 w-[210px] -translate-x-[38%] -translate-y-1/2 overflow-hidden rounded-2xl border border-white/80 bg-white/65 p-3.5 shadow-[0_50px_90px_-40px_rgba(14,30,58,0.6)] backdrop-blur-xl"
+          className="absolute left-1/2 top-1/2 w-[210px] -translate-x-[38%] -translate-y-1/2 overflow-hidden rounded-2xl border border-line-strong bg-panel/65 p-3.5 shadow-[0_50px_90px_-40px_rgba(14,30,58,0.6)] backdrop-blur-xl"
           style={{ transform: 'translateX(-38%) translateY(-50%) translateZ(70px)' }}
         >
           <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent" />
           <div className="flex items-center justify-between">
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-[#1E63FF] to-[#5BC8FF] text-white shadow-[0_8px_18px_-6px_rgba(30,99,255,0.7)]">
+            <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-blue to-blue-focus text-white shadow-[0_8px_18px_-6px_rgba(30,99,255,0.7)]">
               <Sparkles size={15} />
             </span>
-            <span className="rounded-full border border-[#1E63FF]/20 bg-[#1E63FF]/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#1E63FF]">
+            <span className="rounded-full border border-blue/20 bg-blue/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-blue-info">
               84 · strong
             </span>
           </div>
-          <p className="mt-3 text-[13px] font-semibold text-[#0E1E3A]">Momentum Engine</p>
-          <p className="mt-0.5 text-[10px] leading-snug text-[#5A6B82]">Deterministic signal, scored live</p>
+          <p className="mt-3 text-[13px] font-semibold text-ink">Momentum Engine</p>
+          <p className="mt-0.5 text-[10px] leading-snug text-ink-3">Deterministic signal, scored live</p>
           <div className="mt-3 space-y-1.5">
             {CHECKS.map((c) => (
               <div key={c} className="flex items-start gap-1.5">
-                <span className="mt-px grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full bg-[#1FA971] text-white">
+                <span className="mt-px grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full bg-positive text-white">
                   <Check size={9} strokeWidth={3} />
                 </span>
-                <span className="text-[10px] leading-snug text-[#3a4a63]">{c}</span>
+                <span className="text-[10px] leading-snug text-ink-2">{c}</span>
               </div>
             ))}
           </div>
@@ -95,22 +95,22 @@ export function BrandHeroGlass() {
 
         {/* Floating result chip - sits just above the engine card */}
         <div
-          className="absolute left-[49%] top-[24%] flex items-center gap-2 rounded-xl border border-white/80 bg-white/85 px-3 py-2 shadow-[0_18px_40px_-18px_rgba(14,30,58,0.55)] backdrop-blur-md"
+          className="absolute left-[49%] top-[24%] flex items-center gap-2 rounded-xl border border-line-strong bg-panel/85 px-3 py-2 shadow-[0_18px_40px_-18px_rgba(14,30,58,0.55)] backdrop-blur-md"
           style={{ transform: 'translateZ(100px)' }}
         >
-          <span className="grid h-5 w-5 place-items-center rounded-full bg-[#1FA971] text-white">
+          <span className="grid h-5 w-5 place-items-center rounded-full bg-positive text-white">
             <Check size={11} strokeWidth={3} />
           </span>
-          <span className="text-[11px] font-semibold text-[#0E1E3A]">Strong setup</span>
+          <span className="text-[11px] font-semibold text-ink">Strong setup</span>
         </div>
 
         {/* Floating mini-stat chip (lower right) */}
         <div
-          className="absolute bottom-12 right-6 rounded-xl border border-white/80 bg-white/75 px-3 py-2 shadow-[0_18px_40px_-18px_rgba(14,30,58,0.5)] backdrop-blur-md"
+          className="absolute bottom-12 right-6 rounded-xl border border-line-strong bg-panel/75 px-3 py-2 shadow-[0_18px_40px_-18px_rgba(14,30,58,0.5)] backdrop-blur-md"
           style={{ transform: 'translateZ(55px)' }}
         >
-          <p className="font-mono text-[10px] text-[#5A6B82]">Near trigger</p>
-          <p className="font-mono text-sm font-semibold text-[#1E63FF]">+6 today</p>
+          <p className="font-mono text-[10px] text-ink-3">Near trigger</p>
+          <p className="font-mono text-sm font-semibold text-blue-info">+6 today</p>
         </div>
       </div>
     </div>

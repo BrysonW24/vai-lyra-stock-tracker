@@ -117,7 +117,7 @@ export function RatingPrompt() {
                 onClick={() => setStars(n)}
                 onMouseEnter={() => setHover(n)}
                 aria-label={`${n} star${n > 1 ? 's' : ''}`}
-                className={`text-[22px] leading-none transition ${n <= active ? 'text-accent' : 'text-line-hair hover:text-ink-dim'}`}
+                className={`text-[22px] leading-none transition ${n <= active ? 'text-select' : 'text-line-hair hover:text-ink-dim'}`}
               >
                 {n <= active ? '★' : '☆'}
               </button>

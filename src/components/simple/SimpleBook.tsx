@@ -42,7 +42,7 @@ export function SimpleBook({ data }: { data: DashboardData }) {
     return (
       <SimpleEmpty>
         No holdings yet.{' '}
-        <Link href="/onboarding?beat=holdings" className="text-accent underline-offset-2 hover:underline">
+        <Link href="/onboarding?beat=holdings" className="text-select underline-offset-2 hover:underline">
           Add what you own
         </Link>{' '}
         and this becomes your book.

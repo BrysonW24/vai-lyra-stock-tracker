@@ -1,7 +1,7 @@
 import type { Config } from 'tailwindcss';
 
 /*
- * Tailwind mirror of the LYRA DESIGN TOKENS - v1.1.1 (2026-12-07).
+ * Tailwind mirror of the LYRA DESIGN TOKENS - v2.0.0 (2026-12-07).
  * Source of truth: lyra-ux/TOKENS.md + src/styles/lyra-tokens.css (same version).
  * v1.1.0 THEMING: colours reference the token RGB-channel vars via
  * `rgb(var(--lyra-x-rgb) / <alpha-value>)` - this keeps opacity modifiers (bg-panel/60)
@@ -50,6 +50,12 @@ const config: Config = {
           DEFAULT: 'rgb(var(--lyra-negative-rgb) / <alpha-value>)',
           soft: 'rgb(var(--lyra-negative-soft-rgb) / <alpha-value>)',
         },
+        select: {
+          DEFAULT: 'rgb(var(--lyra-select-rgb) / <alpha-value>)',
+          border: 'rgb(var(--lyra-select-border-rgb) / <alpha-value>)',
+          tint: 'rgb(var(--lyra-select-tint-rgb) / <alpha-value>)',
+        },
+        paper: 'rgb(var(--lyra-paper-rgb) / <alpha-value>)',
         pending: 'rgb(var(--lyra-pending-rgb) / <alpha-value>)',
         blue: {
           DEFAULT: 'rgb(var(--lyra-blue-rgb) / <alpha-value>)',
@@ -68,6 +74,7 @@ const config: Config = {
         cell: '0.5rem',
       },
       fontFamily: {
+        display: ['var(--font-display)', 'Georgia', 'serif'],
         // Apple-native UI face first (San Francisco on Safari/iOS/macOS) for a consistent, premium
         // system look; the rest are graceful fallbacks on other platforms.
         sans: [

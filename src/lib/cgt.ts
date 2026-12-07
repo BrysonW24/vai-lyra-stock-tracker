@@ -42,7 +42,7 @@ export function cgtStatusFor(purchaseDate: string | null | undefined, todayIso: 
 
 /** Badge classes per state, following the StatusBadge border-bg-text convention. */
 export function cgtBadgeClass(state: CgtStatus['state']): string {
-  if (state === 'eligible') return 'border-[#2f5d43] bg-[#0f2318] text-[#43d18b]';
-  if (state === 'approaching') return 'border-[#9a6a1f] bg-[#2a1f0f] text-[#f3a33a]';
-  return 'border-[#263241] bg-[#0d141c] text-[#8190a0]';
+  if (state === 'eligible') return 'border-positive/40 bg-positive-tint text-positive';
+  if (state === 'approaching') return 'border-accent-border bg-accent-tint text-accent';
+  return 'border-line-strong bg-panel text-ink-3';
 }

@@ -145,7 +145,7 @@ export function CalendarView({ signals, events: allEvents, source, todayIso }: C
               onClick={() => setShowPortfolioOnly(!showPortfolioOnly)}
               className={`inline-flex items-center gap-2 rounded-cell border px-3 py-1 font-mono text-xs transition ${
                 showPortfolioOnly
-                  ? 'border-accent-border bg-accent-tint text-accent'
+                  ? 'border-select-border bg-select-tint text-select'
                   : 'border-line-strong bg-panel text-ink-2 hover:border-accent hover:text-accent'
               }`}
             >

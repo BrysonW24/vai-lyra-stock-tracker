@@ -42,9 +42,9 @@ export function ConvictionFunnel({
   return (
     <div className="space-y-2">
       {universeNote ? (
-        <div className="flex items-center justify-between rounded-lg border border-white/8 bg-white/[0.02] px-3 py-1.5">
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-white/40">Universe</span>
-          <span className="text-[11px] text-white/55">{universeNote}</span>
+        <div className="flex items-center justify-between rounded-lg border border-line bg-ink/[0.02] px-3 py-1.5">
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-ink-dim">Universe</span>
+          <span className="text-[11px] text-ink-3">{universeNote}</span>
         </div>
       ) : null}
 
@@ -55,13 +55,13 @@ export function ConvictionFunnel({
           const pct = s.value === 0 ? 0 : Math.max(6, Math.round((s.value / base) * 100));
           return (
             <div key={s.label} className="flex items-center gap-2">
-              <span className="w-24 shrink-0 text-[11px] text-white/55">{s.label}</span>
-              <div className="relative h-6 flex-1 overflow-hidden rounded-md bg-white/[0.03]">
+              <span className="w-24 shrink-0 text-[11px] text-ink-3">{s.label}</span>
+              <div className="relative h-6 flex-1 overflow-hidden rounded-md bg-ink/[0.03]">
                 <div
                   className={`h-full rounded-md ${s.tone === 'emerald' ? 'bg-emerald-400/30' : 'bg-sky-400/25'}`}
                   style={{ width: `${pct}%` }}
                 />
-                <span className="absolute inset-y-0 left-2 flex items-center text-[11px] font-semibold tabular-nums text-white/85">
+                <span className="absolute inset-y-0 left-2 flex items-center text-[11px] font-semibold tabular-nums text-ink-title">
                   {nf(s.value)}
                 </span>
               </div>
@@ -72,9 +72,9 @@ export function ConvictionFunnel({
         {/* Open forward stages - honest placeholders, never a faked count */}
         {open.map((s) => (
           <div key={s.label} className="flex items-center gap-2 opacity-70">
-            <span className="w-24 shrink-0 text-[11px] text-white/40">{s.label}</span>
-            <div className="flex h-6 flex-1 items-center rounded-md border border-dashed border-white/12 px-2">
-              <span className="text-[10px] text-white/35">open · {s.hint}</span>
+            <span className="w-24 shrink-0 text-[11px] text-ink-dim">{s.label}</span>
+            <div className="flex h-6 flex-1 items-center rounded-md border border-dashed border-line px-2">
+              <span className="text-[10px] text-ink-dim">open · {s.hint}</span>
             </div>
           </div>
         ))}

@@ -135,7 +135,7 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
   return (
     <div className="mx-auto w-full max-w-[100rem] px-4 pt-6 pb-[calc(env(safe-area-inset-bottom)+6rem)] xl:pb-10">
       {/* Real-universe note - honest about capability and current data state. */}
-      <div className="rounded-xl border border-sky-400/20 bg-sky-500/[0.06] p-3 text-[12px] leading-relaxed text-sky-200/90">
+      <div className="rounded-xl border border-sky-400/20 bg-sky-500/[0.06] p-3 text-[12px] leading-relaxed text-blue-info/90">
         The Emerging Winner engine scans the <span className="font-semibold">real SEC-listed universe</span> - every US
         company that files with the SEC (~10,400, small-caps included), refreshed dynamically so new listings are picked
         up automatically - using free public data (SEC + market data).{' '}
@@ -153,17 +153,17 @@ export function ModelLab({ data, ew }: { data: DashboardData; ew: EmergingWinner
       </div>
 
       {/* Tabs */}
-      <div className="no-scrollbar mt-4 flex gap-1 overflow-x-auto border-b border-white/10">
+      <div className="no-scrollbar mt-4 flex gap-1 overflow-x-auto border-b border-line">
         {TABS.map((t) => (
           <button
             key={t.key}
             type="button"
             onClick={() => setTab(t.key)}
             className={`relative flex shrink-0 items-center gap-1.5 px-3 py-2 text-[13px] font-medium transition-colors ${
-              tab === t.key ? 'text-white' : 'text-white/45 hover:text-white/70'
+              tab === t.key ? 'text-ink' : 'text-ink-3 hover:text-ink-2'
             }`}
           >
-            {t.icon ? <Play size={12} className={tab === t.key ? 'text-sky-400' : 'text-white/35'} /> : null}
+            {t.icon ? <Play size={12} className={tab === t.key ? 'text-blue-info' : 'text-ink-dim'} /> : null}
             {t.label}
             {tab === t.key ? <span className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-sky-400" /> : null}
           </button>

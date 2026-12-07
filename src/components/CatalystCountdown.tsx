@@ -228,11 +228,11 @@ export function CatalystCountdown({
               key={catalyst.id}
               href={catalyst.href}
               className={`flex min-w-[228px] flex-1 flex-col gap-1.5 rounded-cell border p-2.5 transition ${
-                hot ? 'border-accent-border/70 bg-accent-tint/60' : 'border-line bg-panel hover:border-line-hair'
+                hot ? 'border-select-border/70 bg-select-tint/60' : 'border-line bg-panel hover:border-line-hair'
               }`}
             >
               <div className="flex items-center gap-1.5">
-                <Icon size={13} className={hot ? 'text-accent' : 'text-blue-info'} />
+                <Icon size={13} className={hot ? 'text-select' : 'text-blue-info'} />
                 <span className="rounded border border-line-strong bg-chrome px-1 py-0.5 font-mono text-[8px] uppercase tracking-[0.12em] text-ink-2">
                   {catalyst.category}
                 </span>

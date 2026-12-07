@@ -139,24 +139,24 @@ export function AuthForm({ mode, initialError = null }: { mode: 'login' | 'signu
             autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
             required
           />
-          <p className="mt-1 text-center text-[10px] text-[#6f7d8a]">
+          <p className="mt-1 text-center text-[10px] text-ink-3">
             {mode === 'signup' ? 'Choose a 6-digit PIN' : 'Enter your 6-digit PIN'}
           </p>
         </div>
 
         {error && (
-          <div className="flex items-start gap-2 rounded-lg border border-[#7f1d1d] bg-[#2b1214] px-3 py-2.5">
-            <CircleAlert size={16} className="mt-px shrink-0 text-[#ff6b6b]" />
-            <p className="text-[13px] leading-relaxed text-[#ffb4b4]">{error}</p>
+          <div className="flex items-start gap-2 rounded-lg border border-negative/40 bg-negative/10 px-3 py-2.5">
+            <CircleAlert size={16} className="mt-px shrink-0 text-negative" />
+            <p className="text-[13px] leading-relaxed text-negative-soft">{error}</p>
           </div>
         )}
         {notice && (
-          <div className="flex items-start gap-2.5 rounded-lg border border-[#1d7f55] bg-[#0d251b] px-3 py-3">
-            <CheckCircle2 size={18} className="mt-px shrink-0 text-[#43d18b]" />
+          <div className="flex items-start gap-2.5 rounded-lg border border-positive/50 bg-positive-tint px-3 py-3">
+            <CheckCircle2 size={18} className="mt-px shrink-0 text-positive" />
             <div>
-              <p className="text-[13px] font-semibold text-[#43d18b]">Account created</p>
-              <p className="mt-0.5 text-[12.5px] leading-relaxed text-[#a7e9c8]">{notice.replace(/^Account created\.\s*/, '')}</p>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-[#7faa92]">Don&apos;t see it within a minute? Check your <span className="font-semibold">spam / junk</span> folder and mark it &ldquo;not junk&rdquo; - new senders sometimes land there.</p>
+              <p className="text-[13px] font-semibold text-positive">Account created</p>
+              <p className="mt-0.5 text-[12.5px] leading-relaxed text-positive">{notice.replace(/^Account created\.\s*/, '')}</p>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-positive">Don&apos;t see it within a minute? Check your <span className="font-semibold">spam / junk</span> folder and mark it &ldquo;not junk&rdquo; - new senders sometimes land there.</p>
             </div>
           </div>
         )}
@@ -164,17 +164,17 @@ export function AuthForm({ mode, initialError = null }: { mode: 'login' | 'signu
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-md bg-gradient-to-r from-[#3b5bdb] via-[#43d18b] to-[#f3a33a] px-4 py-2.5 text-sm font-semibold uppercase tracking-[0.12em] text-[#07090c] shadow-[0_10px_24px_-10px_rgba(67,209,139,0.65)] transition hover:brightness-110 disabled:opacity-50"
+          className="w-full rounded-md bg-gradient-to-r from-blue-deep via-positive to-accent px-4 py-2.5 text-sm font-semibold uppercase tracking-[0.12em] text-ground shadow-[0_10px_24px_-10px_rgba(67,209,139,0.65)] transition hover:brightness-110 disabled:opacity-50"
         >
           {loading ? 'Working…' : demo ? 'Continue without an account' : mode === 'signup' ? 'Create account' : 'Sign in'}
         </button>
       </form>
 
-      <p className="mt-4 text-center text-xs text-[#8190a0]">
+      <p className="mt-4 text-center text-xs text-ink-3">
         {mode === 'signup' ? (
-          <>Already have an account? <Link href="/auth/login" className="text-[#f3a33a] hover:underline">Sign in</Link></>
+          <>Already have an account? <Link href="/auth/login" className="text-select hover:underline">Sign in</Link></>
         ) : (
-          <>New here? <Link href="/auth/signup" className="text-[#f3a33a] hover:underline">Create an account</Link></>
+          <>New here? <Link href="/auth/signup" className="text-select hover:underline">Create an account</Link></>
         )}
       </p>
     </div>

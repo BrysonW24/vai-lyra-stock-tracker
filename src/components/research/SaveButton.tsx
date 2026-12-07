@@ -41,7 +41,7 @@ export function SaveButton({ symbol, kind = 'ticker', label, score, price }: Sav
       title={saved ? 'Saved to your research queue' : 'Save to your research queue'}
       className={`inline-flex items-center gap-1.5 rounded-cell border px-2 py-1 font-mono text-[11px] uppercase tracking-[0.1em] transition ${
         saved
-          ? 'border-accent bg-accent-tint/80 text-accent'
+          ? 'border-select bg-select-tint/80 text-select'
           : 'border-line-strong bg-panel text-ink-3 hover:border-line-hair hover:text-ink'
       }`}
     >

@@ -72,10 +72,10 @@ export function AnimatedMacdHistogram({
   return (
     <div className="terminal-panel rounded px-4 py-4">
       <div className="flex items-center justify-between mb-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8190a0]">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">
           MACD
         </p>
-        <span className="text-xs font-mono text-[#43d18b]">
+        <span className="text-xs font-mono text-positive">
           {(bars[bars.length - 1]?.value ?? 0).toFixed(2)}
         </span>
       </div>
@@ -117,7 +117,7 @@ export function AnimatedMacdHistogram({
       </div>
 
       {/* Label */}
-      <p className="text-[10px] text-[#a8b5c2]">MACD histogram improving</p>
+      <p className="text-[10px] text-ink-2">MACD histogram improving</p>
     </div>
   );
 }

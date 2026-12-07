@@ -197,7 +197,7 @@ export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null
                 className={[
                   'min-h-[44px] rounded-cell border px-1.5 py-1 font-mono text-[10px] transition sm:min-h-0',
                   indicators[key]
-                    ? 'border-accent bg-accent-tint/80 text-accent'
+                    ? 'border-select bg-select-tint/80 text-select'
                     : 'border-line-strong bg-panel text-ink-3 hover:text-ink-title',
                 ].join(' ')}
               >

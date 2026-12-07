@@ -13,7 +13,7 @@ export default async function EducationPage() {
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
         <LearningPath />
-        <Suspense fallback={<div className="font-mono text-xs text-[#8190a0]">Loading Academy...</div>}>
+        <Suspense fallback={<div className="font-mono text-xs text-ink-3">Loading Academy...</div>}>
           <EducationHub signals={data.signals} />
         </Suspense>
       </div>

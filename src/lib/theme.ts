@@ -1,35 +1,41 @@
 /**
- * App theme (dark by default, light opt-in). Lyra is dark by nature; the light theme is applied
- * app-wide by setting data-theme="light" on <html> (the token layer + globals.css light overrides
- * do the rest). Dark is the absence of the attribute, so it needs no class and is the SSR default -
- * which is why the no-FOUC script in layout.tsx only ever ADDS the light attribute.
+ * App theme: light by default, dark by choice. The server renders data-theme="light" on <html>; dark
+ * is the absence of the attribute. A reader's choice wins; with no choice, the system setting does.
  */
 export type Theme = 'dark' | 'light';
 
 export const THEME_KEY = 'lyra-theme';
-export const DEFAULT_THEME: Theme = 'dark';
+export const DEFAULT_THEME: Theme = 'light';
 
-/** The inline script string run before paint in layout.tsx. Sets light before the body renders so
- * a light-theme user never sees a dark flash. Kept tiny and dependency-free by design. */
+/** Browser chrome colour per theme: the panel colour at the top of the screen. */
+const CHROME: Record<Theme, string> = { light: '#ffffff', dark: '#0d141c' };
+
+/** Run before paint in layout.tsx so a dark reader never sees a light flash. Dependency-free. */
 export const THEME_INIT_SCRIPT =
-  "(function(){try{if(localStorage.getItem('lyra-theme')==='light'){document.documentElement.setAttribute('data-theme','light');}}catch(e){}})();";
+  "(function(){try{var t=localStorage.getItem('lyra-theme');" +
+  "if(t==='dark'||(t!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches)){" +
+  "document.documentElement.removeAttribute('data-theme');" +
+  "var m=document.querySelector('meta[name=\"theme-color\"]');if(m)m.setAttribute('content','#0d141c');}}catch(e){}})();";
 
+/** The theme this reader gets: their choice, else the system's, else light. */
 export function getStoredTheme(): Theme {
   if (typeof window === 'undefined') return DEFAULT_THEME;
   try {
     const t = window.localStorage.getItem(THEME_KEY);
-    return t === 'light' || t === 'dark' ? t : DEFAULT_THEME;
+    if (t === 'light' || t === 'dark') return t;
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : DEFAULT_THEME;
   } catch {
     return DEFAULT_THEME;
   }
 }
 
-/** Reflect a theme onto <html> without persisting. Dark removes the attribute (it is the default). */
+/** Reflect a theme onto <html> without persisting. */
 export function applyTheme(theme: Theme): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   if (theme === 'light') root.setAttribute('data-theme', 'light');
   else root.removeAttribute('data-theme');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', CHROME[theme]);
 }
 
 /** Persist + apply. */

@@ -60,10 +60,10 @@ export const ALERT_DEFAULTS: AlertPrefs = {
 
 /** Each mode carries its own colour - Live green, Quiet blue, Muted red, Custom purple. */
 export const ALERT_MODES: { value: AlertMode; label: string; hint: string; dot: string; tone: string }[] = [
-  { value: 'live', label: 'Live', hint: 'Alert as setups change (respecting cooldown)', dot: '#43d18b', tone: 'border-[#1d4f3a] bg-[#0d251b] text-[#43d18b]' },
-  { value: 'quiet', label: 'Quiet', hint: 'Only portfolio risk & strong setups', dot: '#60a5fa', tone: 'border-[#2a4a7a] bg-[#0f1a2c] text-[#7fb0ff]' },
-  { value: 'muted', label: 'Muted', hint: 'No alerts until you turn them back on', dot: '#f0758a', tone: 'border-[#7a2630] bg-[#260f12] text-[#f0758a]' },
-  { value: 'custom', label: 'Custom', hint: 'Set your quiet hours below', dot: '#a78bfa', tone: 'border-[#4c3a7a] bg-[#170f29] text-[#a78bfa]' },
+  { value: 'live', label: 'Live', hint: 'Alert as setups change (respecting cooldown)', dot: '#43d18b', tone: 'border-positive/30 bg-positive-tint text-positive' },
+  { value: 'quiet', label: 'Quiet', hint: 'Only portfolio risk & strong setups', dot: '#60a5fa', tone: 'border-blue-info/40 bg-blue-tint text-blue-info' },
+  { value: 'muted', label: 'Muted', hint: 'No alerts until you turn them back on', dot: '#f0758a', tone: 'border-negative/40 bg-negative/10 text-negative-soft' },
+  { value: 'custom', label: 'Custom', hint: 'Set your quiet hours below', dot: '#a78bfa', tone: 'border-pending/40 bg-pending/10 text-pending' },
 ];
 
 const KEY = 'lyra.alertPrefs';

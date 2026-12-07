@@ -5,12 +5,12 @@ import { Moon, Sun } from 'lucide-react';
 import { getStoredTheme, setTheme, type Theme } from '@/lib/theme';
 
 /**
- * Appearance control (Settings). Dark is Lyra's default; this offers the app-wide light theme.
+ * Appearance control (Settings). Light is the default; dark is a choice.
  * Reads the stored theme on mount (the no-FOUC script already applied it to <html>), and writes
  * both localStorage and the <html> attribute on change so every token-driven surface re-themes.
  */
 export function ThemeToggle() {
-  const [theme, setThemeState] = useState<Theme>('dark');
+  const [theme, setThemeState] = useState<Theme>('light');
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -24,8 +24,8 @@ export function ThemeToggle() {
   }
 
   const options: { value: Theme; label: string; icon: typeof Moon }[] = [
-    { value: 'dark', label: 'Dark', icon: Moon },
     { value: 'light', label: 'Light', icon: Sun },
+    { value: 'dark', label: 'Dark', icon: Moon },
   ];
 
   return (
@@ -43,7 +43,7 @@ export function ThemeToggle() {
               active ? 'glass-thumb text-ink' : 'text-ink-3 hover:text-ink-2'
             }`}
           >
-            <Icon size={14} className={active ? 'text-accent' : ''} />
+            <Icon size={14} className={active ? 'text-select' : ''} />
             {o.label}
           </button>
         );

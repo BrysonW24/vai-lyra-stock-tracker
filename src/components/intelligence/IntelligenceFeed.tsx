@@ -144,7 +144,7 @@ export function IntelligenceFeed({ feed, hypeMap, source = 'sample', updatedAt =
             Filters
             {(() => {
               const active = Object.values(filters).filter((v) => v !== undefined).length;
-              return active > 0 ? <span className="font-mono text-[10px] text-accent">({active})</span> : null;
+              return active > 0 ? <span className="font-mono text-[10px] text-select">({active})</span> : null;
             })()}
             <ChevronDown size={13} className={`text-ink-3 transition-transform sm:hidden ${filtersOpen ? 'rotate-180' : ''}`} />
           </button>
@@ -169,7 +169,7 @@ export function IntelligenceFeed({ feed, hypeMap, source = 'sample', updatedAt =
                   onClick={() => toggleFilter('ticker', ticker)}
                   className={`rounded-full border px-2 py-1 font-mono text-xs transition ${
                     filters.ticker === ticker
-                      ? 'border-accent-border bg-accent-tint text-accent'
+                      ? 'border-select-border bg-select-tint text-select'
                       : 'border-line bg-panel text-ink-2 hover:border-accent-border'
                   }`}
                 >
@@ -189,7 +189,7 @@ export function IntelligenceFeed({ feed, hypeMap, source = 'sample', updatedAt =
                   onClick={() => toggleFilter('category', category)}
                   className={`rounded-full border px-2 py-1 text-xs transition ${
                     filters.category === category
-                      ? 'border-accent-border bg-accent-tint text-accent'
+                      ? 'border-select-border bg-select-tint text-select'
                       : 'border-line bg-panel text-ink-2 hover:border-accent-border'
                   }`}
                 >

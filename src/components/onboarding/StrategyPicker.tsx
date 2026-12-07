@@ -197,7 +197,7 @@ export function StrategyPicker({ value, onChange, onNext }: StrategyPickerProps)
       </div>
 
       {/* Recommendation derived from the answers */}
-      <section className={`rounded-cell border p-3 ${profileComplete ? 'border-accent/60 bg-accent-tint/60' : 'border-line bg-chrome'}`}>
+      <section className={`rounded-cell border p-3 ${profileComplete ? 'border-select/60 bg-select-tint/60' : 'border-line bg-chrome'}`}>
         <div className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-1.5">
             <Sparkles size={13} className="text-accent" />
@@ -240,10 +240,10 @@ export function StrategyPicker({ value, onChange, onNext }: StrategyPickerProps)
                     type="button"
                     onClick={() => handlePickSpecific(strat.id)}
                     className={`rounded-cell border p-3 text-left transition ${
-                      sel ? 'border-accent bg-accent-tint/80' : 'border-line-strong bg-panel hover:border-line-hair'
+                      sel ? 'border-select bg-select-tint/80' : 'border-line-strong bg-panel hover:border-line-hair'
                     }`}
                   >
-                    <p className={`text-sm font-semibold ${sel ? 'text-accent' : 'text-ink'}`}>{strat.name}</p>
+                    <p className={`text-sm font-semibold ${sel ? 'text-select' : 'text-ink'}`}>{strat.name}</p>
                     <p className="mt-1 text-[11px] leading-4 text-ink-2">{PLAIN_SUMMARY[strat.name] ?? strat.description}</p>
                     <p className="mt-1.5 font-mono text-[10px] text-ink-3">
                       {strat.winRate}% win (illustrative) · {RISK_LABEL[strat.riskLevel] ?? strat.riskLevel}

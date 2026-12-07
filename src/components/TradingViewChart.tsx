@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useAppliedTheme } from '@/components/useAppliedTheme';
 
 /** Independently-toggleable studies. BB overlays price; RSI + MACD are sub-panes. */
 export interface ChartIndicators {
@@ -120,6 +121,7 @@ export function TradingViewChart({
   indicators = DEFAULT_CHART_INDICATORS,
 }: TradingViewChartProps) {
   const [interval, setInterval] = useState<string>('D');
+  const theme = useAppliedTheme();
 
   const tvSymbol = `${exchange}:${symbol}`.toUpperCase();
 
@@ -139,7 +141,7 @@ export function TradingViewChart({
     symbol: tvSymbol,
     interval,
     timezone: 'Australia/Sydney',
-    theme: 'dark',
+    theme,
     style: '1', // candles
     locale: 'en',
     hide_top_toolbar: compact,
@@ -162,7 +164,7 @@ export function TradingViewChart({
             'rounded-cell border font-mono transition',
             compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-2.5 py-1 text-[11px]',
             interval === iv.code
-              ? 'border-accent bg-accent-tint/80 text-accent'
+              ? 'border-select bg-select-tint/80 text-select'
               : 'border-line-strong bg-panel text-ink-3 hover:text-ink-title',
           ].join(' ')}
         >

@@ -95,7 +95,7 @@ export function CapitalContextForm({ capital, onChange, onNext }: CapitalContext
                 type="button"
                 className={`h-8 rounded-cell text-[13px] font-semibold transition ${
                   capital.maxPositionSizePct === pct
-                    ? 'border border-accent bg-accent-tint/80 text-accent'
+                    ? 'border border-select bg-select-tint/80 text-select'
                     : 'border border-line-strong bg-panel text-ink-3 hover:border-line-hair'
                 }`}
               >

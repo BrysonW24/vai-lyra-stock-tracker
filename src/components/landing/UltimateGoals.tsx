@@ -9,9 +9,9 @@ import { useState } from 'react';
 type Badge = 'free' | 'opt' | 'paid';
 
 const BADGE_CLASS: Record<Badge, string> = {
-  free: 'text-[#189a66] bg-[#e7f6ef] border-[#c3e8d5]',
-  opt: 'text-[#1E63FF] bg-[#eaf1ff] border-[#cdddff]',
-  paid: 'text-[#b45a1d] bg-[#fdf3e4] border-[#f2d4ae]',
+  free: 'text-positive bg-positive-tint border-positive/30',
+  opt: 'text-blue-info bg-blue-tint border-blue/25',
+  paid: 'text-accent bg-accent-tint border-accent/30',
 };
 
 interface GoalCard {
@@ -55,7 +55,7 @@ function ScoreViz() {
         <rect className="ug-wbar ug-w4" x="84" y="88" width="14" height="15" rx="2" fill="#43d18b" opacity=".9" />
         <rect className="ug-wbar ug-w5" x="106" y="88" width="14" height="15" rx="2" fill="#f3a33a" opacity=".9" />
       </g>
-      <text x="18" y="114" fontSize="7.5" fill="#8290a0" fontFamily="ui-monospace,Menlo,monospace">RSI 25 · MACD 30 · PRICE 15 · TREND 15 · VOL 15</text>
+      <text x="18" y="114" fontSize="7.5" style={{ fill: 'var(--lyra-ink-3)' }} fontFamily="ui-monospace,Menlo,monospace">RSI 25 · MACD 30 · PRICE 15 · TREND 15 · VOL 15</text>
     </svg>
   );
 }
@@ -126,7 +126,7 @@ function PaperViz() {
         <text className="ug-tick ug-t2" x="102" y="64" fill="#189a66">BUY</text>
         <text className="ug-tick ug-t3" x="132" y="52" fill="#d64545">STOP</text>
       </g>
-      <text x="10" y="114" fontSize="7.5" fill="#8290a0" fontFamily="ui-monospace,Menlo,monospace">REAL FEES · SLIPPAGE · RISK REFUSALS MODELLED</text>
+      <text x="10" y="114" fontSize="7.5" style={{ fill: 'var(--lyra-ink-3)' }} fontFamily="ui-monospace,Menlo,monospace">REAL FEES · SLIPPAGE · RISK REFUSALS MODELLED</text>
     </svg>
   );
 }
@@ -141,7 +141,7 @@ function GatesViz() {
         <line x1="62" y1="59" x2="79" y2="59" stroke="#c6cdd9" strokeWidth="1.5" />
         <line x1="121" y1="59" x2="138" y2="59" stroke="#c6cdd9" strokeWidth="1.5" />
         <circle className="ug-core" cx="159" cy="30" r="5" fill="#f3a33a" />
-        <text x="100" y="98" fill="#8290a0">EVERY ORDER PASSES EVERY GATE - OR IT NEVER EXISTS</text>
+        <text x="100" y="98" style={{ fill: 'var(--lyra-ink-3)' }}>EVERY ORDER PASSES EVERY GATE - OR IT NEVER EXISTS</text>
       </g>
     </svg>
   );
@@ -206,11 +206,11 @@ export function UltimateGoals({ soloMode = false }: { soloMode?: boolean }) {
 
   return (
     <div>
-      <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#1E63FF]">The ultimate goal</p>
-      <h2 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#0E1E3A] md:text-3xl">
-        From signal to <span className="text-[#1E63FF]">self-driving research</span>.
+      <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-blue-info">The ultimate goal</p>
+      <h2 className="mt-1.5 text-2xl font-semibold tracking-tight text-ink md:text-3xl">
+        From signal to <span className="text-blue-info">self-driving research</span>.
       </h2>
-      <p className="mt-2 text-sm text-[#5A6B82]">Tap any card for the detail.</p>
+      <p className="mt-2 text-sm text-ink-3">Tap any card for the detail.</p>
 
       <div className="ug-goals mt-6">
         {cards.map((c, i) => (
@@ -257,32 +257,32 @@ export function UltimateGoals({ soloMode = false }: { soloMode?: boolean }) {
         .ug-face {
           grid-area: 1 / 1; position: relative; display: flex; flex-direction: column; overflow: hidden;
           backface-visibility: hidden; -webkit-backface-visibility: hidden;
-          border: 1px solid rgba(14,30,58,.10); border-radius: 16px; padding: 0 0 15px;
-          background: rgba(255,255,255,.72); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+          border: 1px solid var(--lyra-line-strong); border-radius: 16px; padding: 0 0 15px;
+          background: rgb(var(--lyra-panel-rgb) / .82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
           box-shadow: 0 10px 30px rgba(14,30,58,.06); transition: box-shadow .2s;
         }
         .ug-goal:hover .ug-face { box-shadow: 0 20px 48px rgba(14,30,58,.12); }
         .ug-goal:focus-visible .ug-face { border-color: rgba(30,99,255,.5); }
         .ug-back { transform: rotateY(180deg); padding: 18px 18px 16px; gap: 8px; justify-content: center; }
-        .ug-backtext { font-size: 13px; color: #5A6B82; line-height: 1.65; }
-        .ug-bl { font-family: ui-monospace, Menlo, monospace; font-size: 9.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #1E63FF; }
+        .ug-backtext { font-size: 13px; color: var(--lyra-ink-3); line-height: 1.65; }
+        .ug-bl { font-family: ui-monospace, Menlo, monospace; font-size: var(--lyra-type-floor); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--lyra-blue-info); }
         .ug-hint {
           position: absolute; top: 10px; right: 12px; z-index: 2; pointer-events: none;
-          font-family: ui-monospace, Menlo, monospace; font-size: 8.5px; font-weight: 700;
-          letter-spacing: .12em; text-transform: uppercase; color: #8290a0;
-          border: 1px solid rgba(14,30,58,.10); background: rgba(255,255,255,.85); border-radius: 999px; padding: 3px 8px;
+          font-family: ui-monospace, Menlo, monospace; font-size: var(--lyra-type-floor); font-weight: 700;
+          letter-spacing: .12em; text-transform: uppercase; color: var(--lyra-ink-3);
+          border: 1px solid var(--lyra-line-strong); background: var(--lyra-panel); border-radius: 999px; padding: 3px 8px;
         }
-        .ug-face h3 { font-size: 15px; font-weight: 700; color: #0E1E3A; display: flex; align-items: center; gap: 8px; }
-        .ug-lede { font-size: 13.2px; color: #5A6B82; margin-top: 6px; }
+        .ug-face h3 { font-size: 15px; font-weight: 700; color: var(--lyra-ink); display: flex; align-items: center; gap: 8px; }
+        .ug-lede { font-size: 13.2px; color: var(--lyra-ink-3); margin-top: 6px; }
         .ug-num {
           display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px;
-          font-size: 11px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #3b5bdb, #43d18b);
+          font-size: var(--lyra-type-floor); font-weight: 800; color: #fff; background: linear-gradient(135deg, #3b5bdb, #43d18b);
         }
         .ug-future .ug-num { background: linear-gradient(135deg, #43d18b, #f3a33a); }
         .ug-body { padding: 12px 16px 0; }
         .ug-badge {
           margin: 12px 16px 0; align-self: flex-start; border-radius: 999px; border-width: 1px; border-style: solid;
-          font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2.5px 9px;
+          font-size: var(--lyra-type-floor); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2.5px 9px;
         }
         .ug-future .ug-face::before {
           content: ""; position: absolute; inset: 0; border-radius: 16px; padding: 1px; pointer-events: none;
@@ -321,25 +321,25 @@ export function UltimateGoals({ soloMode = false }: { soloMode?: boolean }) {
         .ug-prov { width: 24px; height: 24px; object-fit: contain; opacity: 0; animation: ug-pop .6s ease forwards; }
         .ug-p2 { animation-delay: .3s; }
         .ug-chips {
-          font-size: 8.5px; letter-spacing: .1em; color: #8290a0; text-align: center;
+          font-size: var(--lyra-type-floor); letter-spacing: .1em; color: var(--lyra-ink-3); text-align: center;
           font-family: ui-monospace, Menlo, monospace; opacity: 0; animation: ug-pop .6s ease forwards .7s;
         }
         .ug-typing {
-          max-width: 100%; border: 1px solid rgba(14,30,58,.10); background: #fff; border-radius: 9px;
-          padding: 5px 10px; font-family: ui-monospace, Menlo, monospace; font-size: 10px;
-          color: #0E1E3A; white-space: nowrap; overflow: hidden;
+          max-width: 100%; border: 1px solid var(--lyra-line-strong); background: var(--lyra-panel); border-radius: 9px;
+          padding: 5px 10px; font-family: ui-monospace, Menlo, monospace; font-size: var(--lyra-type-floor);
+          color: var(--lyra-ink); white-space: nowrap; overflow: hidden;
         }
         .ug-typing i { font-style: normal; display: inline-block; overflow: hidden; white-space: nowrap; vertical-align: bottom; max-width: 0; animation: ug-type 2.6s steps(33) forwards 1.1s; }
         @keyframes ug-type { to { max-width: 100%; } }
         .ug-cap {
-          font-size: 8.5px; letter-spacing: .08em; line-height: 1.4; color: #8290a0;
+          font-size: var(--lyra-type-floor); letter-spacing: .08em; line-height: 1.4; color: var(--lyra-ink-3);
           font-family: ui-monospace, Menlo, monospace; text-align: center; margin-top: auto;
         }
         .ug-notifs { display: flex; flex-direction: column; gap: 6px; align-self: stretch; }
         .ug-notif {
           display: flex; align-items: center; gap: 7px; align-self: flex-start;
-          border: 1px solid rgba(14,30,58,.10); background: #fff; border-radius: 9px; padding: 4px 10px;
-          font-size: 10px; font-family: ui-monospace, Menlo, monospace; color: #0E1E3A;
+          border: 1px solid var(--lyra-line-strong); background: var(--lyra-panel); border-radius: 9px; padding: 4px 10px;
+          font-size: var(--lyra-type-floor); font-family: ui-monospace, Menlo, monospace; color: var(--lyra-ink);
           box-shadow: 0 4px 12px rgba(14,30,58,.08); opacity: 0; transform: translateX(-14px);
           animation: ug-slidein .55s cubic-bezier(.2,.8,.2,1) forwards;
         }

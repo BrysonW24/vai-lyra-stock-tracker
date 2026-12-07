@@ -66,7 +66,7 @@ export function SupplyChainGraph() {
             type="button"
             onClick={() => setSlug(t.slug)}
             className={`shrink-0 rounded-cell border px-2.5 py-1 font-mono text-[10px] transition ${
-              t.slug === theme.slug ? 'border-accent bg-accent-tint text-accent' : 'border-line-strong bg-panel text-ink-3 hover:text-ink'
+              t.slug === theme.slug ? 'border-select bg-select-tint text-select' : 'border-line-strong bg-panel text-ink-3 hover:text-ink'
             }`}
           >
             {t.emoji} {t.name}

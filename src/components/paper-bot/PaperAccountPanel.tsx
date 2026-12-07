@@ -47,7 +47,7 @@ export function PaperAccountPanel({
           <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-title">Paper Account</span>
           {account && (
             <span className={`rounded-full border px-2 py-px text-[8px] font-semibold uppercase tracking-[0.08em] ${
-              account.dataSource === 'persisted' ? 'border-positive/50 bg-positive-tint text-positive' : 'border-accent-border/60 bg-accent-tint/80 text-accent'
+              account.dataSource === 'persisted' ? 'border-positive/50 bg-positive-tint text-positive' : 'border-select-border/60 bg-select-tint/80 text-select'
             }`}>
               {account.dataSource === 'persisted' ? 'Saved' : 'Session'}
             </span>

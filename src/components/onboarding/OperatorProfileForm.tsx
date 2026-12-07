@@ -225,7 +225,7 @@ export function OperatorProfileForm({ profile, onChange, onNext }: OperatorProfi
         disabled={!allAnswered}
         className={`min-h-[44px] w-full rounded-cell border px-4 py-2.5 text-sm font-semibold uppercase tracking-[0.12em] transition ${
           allAnswered
-            ? 'border-accent bg-accent-tint/80 text-accent hover:bg-accent-tint'
+            ? 'border-select bg-select-tint/80 text-select hover:bg-select-tint'
             : 'cursor-not-allowed border-line bg-panel text-ink-dim'
         }`}
       >

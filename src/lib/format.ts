@@ -86,12 +86,12 @@ export function statusLabel(status: SignalStatus): string {
 
 export function statusClass(status: SignalStatus): string {
   const classes: Record<SignalStatus, string> = {
-    strong_setup: 'border-[#1d7f55] bg-[#0d251b] text-[#43d18b]',
-    watchlist_setup: 'border-[#9a6a1f] bg-[#2a1f0f] text-[#f3a33a]',
-    no_signal: 'border-[#263241] bg-[#121923] text-[#8190a0]',
-    weakening: 'border-[#854d0e] bg-[#2a1f0f] text-[#f8c46b]',
-    invalidated: 'border-[#7f1d1d] bg-[#2b1214] text-[#ff6b6b]',
-    overextended: 'border-[#7f1d1d] bg-[#2b1214] text-[#ff6b6b]',
+    strong_setup: 'border-positive/50 bg-positive-tint text-positive',
+    watchlist_setup: 'border-accent-border bg-accent-tint text-accent',
+    no_signal: 'border-line-strong bg-well text-ink-3',
+    weakening: 'border-accent-border bg-accent-tint text-accent',
+    invalidated: 'border-negative/40 bg-negative/10 text-negative',
+    overextended: 'border-negative/40 bg-negative/10 text-negative',
   };
 
   return classes[status];
@@ -99,14 +99,14 @@ export function statusClass(status: SignalStatus): string {
 
 export function toneClass(value: number): string {
   if (value > 0) {
-    return 'text-[#43d18b]';
+    return 'text-positive';
   }
 
   if (value < 0) {
-    return 'text-[#ff6b6b]';
+    return 'text-negative';
   }
 
-  return 'text-[#8190a0]';
+  return 'text-ink-3';
 }
 
 export function trendArrow(value: number): string {

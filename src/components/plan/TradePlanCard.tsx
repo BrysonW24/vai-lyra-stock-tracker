@@ -356,7 +356,7 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
 
 function Row({ label, value, tone, muted }: { label: string; value: string; tone?: 'danger' | 'good' | 'warn'; muted?: boolean }) {
   const valueColor =
-    tone === 'danger' ? 'text-negative-soft' : tone === 'good' ? 'text-positive' : tone === 'warn' ? 'text-accent' : muted ? 'text-ink-3' : 'text-ink';
+    tone === 'danger' ? 'text-negative-soft' : tone === 'good' ? 'text-positive' : tone === 'warn' ? 'text-select' : muted ? 'text-ink-3' : 'text-ink';
   return (
     <div className="flex items-baseline justify-between gap-3">
       <span className="text-[11px] uppercase tracking-[0.12em] text-ink-3">{label}</span>

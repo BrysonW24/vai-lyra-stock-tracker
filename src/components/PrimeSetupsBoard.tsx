@@ -25,7 +25,7 @@ function SetupRow({ item, onOpen }: { item: PrimeSetup; onOpen: (s: SignalRow) =
           </span>
           <span
             className={`rounded border px-1.5 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-[0.12em] ${
-              isPrime ? 'border-positive/40 bg-positive-tint text-positive' : 'border-accent-border bg-accent-tint text-accent'
+              isPrime ? 'border-positive/40 bg-positive-tint text-positive' : 'border-select-border bg-select-tint text-select'
             }`}
           >
             {isPrime ? 'Prime' : 'Watch'}

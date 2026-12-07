@@ -19,7 +19,7 @@ function RawMaterialPill({ rm }: { rm: RawMaterial }) {
     <span
       className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[9px] ${
         rm.aiLinked
-          ? 'border-accent-border bg-accent-tint text-accent'
+          ? 'border-select-border bg-select-tint text-select'
           : 'border-line-strong bg-panel text-ink-3'
       }`}
       title={rm.commodity ? `${rm.name} - from ${rm.from}${rm.aiLinked ? ' (AI/electrification linked)' : ''}` : rm.name}

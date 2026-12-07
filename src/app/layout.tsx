@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
+import { Instrument_Serif } from 'next/font/google';
 import './globals.css';
 import { BRAND_NAME, BRAND_TAGLINE } from '@/lib/brand';
 import { PinGate } from '@/components/PinGate';
@@ -8,6 +9,9 @@ import { UsageTracker } from '@/components/UsageTracker';
 import { NotificationEngagementBeacon } from '@/components/NotificationEngagementBeacon';
 import ExternalLinkBoundary from '@/components/native/ExternalLinkBoundary';
 import { THEME_INIT_SCRIPT } from '@/lib/theme';
+
+// The website and SaaS title face, self-hosted by Next at build time.
+const display = Instrument_Serif({ weight: '400', subsets: ['latin'], variable: '--font-display' });
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://lyra.vivacityai.com.au'),
@@ -35,7 +39,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     title: 'Lyra',
-    statusBarStyle: 'black-translucent',
+    statusBarStyle: 'default',
   },
   icons: {
     icon: [
@@ -47,7 +51,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#0d141c',
+  themeColor: '#ffffff',
   // Edge-to-edge rendering for the iOS shell and installed PWA. Without cover,
   // env(safe-area-inset-*) is always 0 and every safe-area pad in the app is inert.
   viewportFit: 'cover',
@@ -58,10 +62,9 @@ export const viewport: Viewport = {
 // Per-visitor state belongs in the component that needs it (see components/AppShell.tsx).
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" data-theme="light" className={display.variable} suppressHydrationWarning>
       <head>
-        {/* No-FOUC theme: apply the stored light theme before paint (dark is the default, so this
-            only ever adds the light attribute). Runs synchronously in <head> ahead of first paint. */}
+        {/* Light is rendered by the server; this removes it before paint for a dark reader. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body>

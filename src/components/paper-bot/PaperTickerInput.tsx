@@ -109,7 +109,7 @@ export function PaperTickerInput({
   const moodLabel = { hot: '🔥 Moving fast', moving: '⚡ Active', calm: '◉ Steady' }[mood];
   const moodColor = {
     hot: changeUp ? 'text-positive' : 'text-negative',
-    moving: changeUp ? 'text-positive' : 'text-accent',
+    moving: changeUp ? 'text-positive' : 'text-select',
     calm: 'text-ink-3',
   }[mood];
   // Glow shadows stay literal rgba (alpha mixes, P0 precedent) - byte-aligned to positive/negative/accent.
@@ -120,7 +120,7 @@ export function PaperTickerInput({
   }[mood];
   const borderGlow = {
     hot: changeUp ? 'border-positive/40' : 'border-negative/30',
-    moving: changeUp ? 'border-positive/30' : 'border-accent-border/40',
+    moving: changeUp ? 'border-positive/30' : 'border-select-border/40',
     calm: 'border-line-strong',
   }[mood];
 

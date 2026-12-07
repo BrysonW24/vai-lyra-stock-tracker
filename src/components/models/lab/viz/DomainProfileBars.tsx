@@ -28,18 +28,18 @@ export function DomainProfileBars({ results, focus = [] }: { results: LabResult[
     <div className="space-y-1.5">
       {rows.map((r) => (
         <div key={r.key} className="flex items-center gap-2">
-          <span className={`w-24 shrink-0 truncate text-[11px] ${focus.includes(r.key) ? 'font-semibold text-sky-300' : 'text-white/55'}`}>
+          <span className={`w-24 shrink-0 truncate text-[11px] ${focus.includes(r.key) ? 'font-semibold text-blue-info' : 'text-ink-3'}`}>
             {r.label}
           </span>
-          <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
+          <div className="h-2 flex-1 overflow-hidden rounded-full bg-ink/[0.06]">
             {r.avg != null ? (
               <div className="h-full rounded-full" style={{ width: `${Math.round(r.avg)}%`, backgroundColor: scoreColor(r.avg, 0.85) }} />
             ) : null}
           </div>
-          <span className="w-14 shrink-0 text-right font-mono text-[10px] text-white/40">
+          <span className="w-14 shrink-0 text-right font-mono text-[10px] text-ink-dim">
             {r.avg != null ? Math.round(r.avg) : '-'}
           </span>
-          <span className="w-9 shrink-0 text-right text-[9px] text-white/30" title="names covering this domain">
+          <span className="w-9 shrink-0 text-right text-[9px] text-ink-dim" title="names covering this domain">
             {r.coveredCount}/{r.total}
           </span>
         </div>

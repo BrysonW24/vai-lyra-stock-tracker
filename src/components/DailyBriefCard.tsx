@@ -82,7 +82,7 @@ function LiveLine({ line }: { line: LiveLineData }) {
     <Link
       href={`/tickers/${line.symbol}?view=setup`}
       className={`flex items-start gap-2 px-3 py-1.5 transition-colors duration-[1500ms] hover:bg-line/30 ${
-        settled ? 'bg-transparent' : hot ? 'bg-accent-tint' : 'bg-positive-tint'
+        settled ? 'bg-transparent' : hot ? 'bg-select-tint' : 'bg-positive-tint'
       }`}
       style={{ animation: 'tableRowSlide 420ms ease-out' }}
     >
@@ -94,7 +94,7 @@ function LiveLine({ line }: { line: LiveLineData }) {
         <span className="font-mono text-[10px] uppercase tracking-wide text-ink-3">{line.label}</span>
         <span
           className={`mx-1.5 inline-block -translate-y-px rounded border px-1 py-px font-mono text-[8px] font-semibold uppercase tracking-[0.1em] ${
-            hot ? 'border-accent-border bg-accent-tint text-accent' : 'border-positive/40 bg-positive-tint text-positive'
+            hot ? 'border-select-border bg-select-tint text-select' : 'border-positive/40 bg-positive-tint text-positive'
           }`}
         >
           {line.chip}

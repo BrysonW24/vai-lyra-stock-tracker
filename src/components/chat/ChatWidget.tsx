@@ -616,7 +616,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                               aria-label={isSaved ? 'Unsave prompt' : 'Save prompt'}
                               className="grid w-9 shrink-0 place-items-center rounded-cell border border-line bg-panel transition hover:border-pending/40"
                             >
-                              <Star size={13} className={isSaved ? 'fill-accent text-accent' : 'text-ink-dim'} />
+                              <Star size={13} className={isSaved ? 'fill-accent text-select' : 'text-ink-dim'} />
                             </button>
                           </div>
                         );

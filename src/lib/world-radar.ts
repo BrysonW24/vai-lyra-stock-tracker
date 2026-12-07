@@ -377,18 +377,18 @@ export function bucketSmallCaps(scored: ScoredCompany[]): SmallCapBucket[] {
 /* ------------------------------------------------------------- ui helpers */
 
 export const MATURITY_TONE: Record<ThemeMaturity, string> = {
-  early: 'border-[#2a4a7a] bg-[#0f1a2c] text-[#7fb0ff]',
-  accelerating: 'border-[#1f5132] bg-[#0f2417] text-[#5fd08a]',
-  crowded: 'border-[#9a6a1f] bg-[#2a1f0f] text-[#f3a33a]',
-  'bubble-risk': 'border-[#7a2630] bg-[#260f12] text-[#f0758a]',
-  cooling: 'border-[#3a4754] bg-[#0d141c] text-[#a8b5c2]',
+  early: 'border-blue-info/40 bg-blue-tint text-blue-info',
+  accelerating: 'border-positive/40 bg-positive-tint text-positive',
+  crowded: 'border-accent-border bg-accent-tint text-accent',
+  'bubble-risk': 'border-negative/40 bg-negative/10 text-negative-soft',
+  cooling: 'border-line-hair bg-panel text-ink-2',
 };
 
 export const ACTION_TONE: Record<ResearchAction, string> = {
-  Research: 'border-[#1f5132] bg-[#0f2417] text-[#5fd08a]',
-  Watch: 'border-[#9a6a1f] bg-[#2a1f0f] text-[#f3a33a]',
-  Monitor: 'border-[#3a4754] bg-[#0d141c] text-[#a8b5c2]',
-  'Review risk': 'border-[#7a2630] bg-[#260f12] text-[#f0758a]',
+  Research: 'border-positive/40 bg-positive-tint text-positive',
+  Watch: 'border-accent-border bg-accent-tint text-accent',
+  Monitor: 'border-line-hair bg-panel text-ink-2',
+  'Review risk': 'border-negative/40 bg-negative/10 text-negative-soft',
 };
 
 export const SIZE_LABEL: Record<SizeBucket, string> = {

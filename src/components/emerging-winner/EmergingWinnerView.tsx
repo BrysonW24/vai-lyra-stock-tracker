@@ -198,7 +198,7 @@ function ProvenanceBanner({ demo, provenance }: { demo: boolean; provenance: str
     <div
       className={`mb-3 rounded-cell border px-3 py-2 text-[11px] leading-snug ${
         demo
-          ? 'border-accent-border/50 bg-accent-tint/60 text-ink-2'
+          ? 'border-select-border/50 bg-select-tint/60 text-ink-2'
           : 'border-blue-info/30 bg-blue-tint/60 text-ink-2'
       }`}
     >
@@ -232,7 +232,7 @@ function Card({ result, rank, demo }: { result: EmergingWinnerResult; rank: numb
         <div className="mb-1.5 flex items-center gap-2">
           <span
             className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
-              demo ? 'bg-accent-tint text-accent' : 'bg-blue-tint text-blue-info'
+              demo ? 'bg-select-tint text-select' : 'bg-blue-tint text-blue-info'
             }`}
           >
             {demo ? 'Illustrative example' : 'Beta'}
@@ -492,7 +492,7 @@ export function EmergingWinnerView({ queue }: { queue: EmergingWinnerQueue }) {
           <h1 className="text-xl font-semibold text-ink">Emerging Winners</h1>
           <span
             className={`rounded-full px-2 py-0.5 text-[11px] ${
-              queue.demo ? 'bg-accent-tint text-accent' : 'bg-blue-tint text-blue-info'
+              queue.demo ? 'bg-select-tint text-select' : 'bg-blue-tint text-blue-info'
             }`}
           >
             {queue.demo ? 'Illustrative demo data' : 'Beta'}

@@ -57,7 +57,7 @@ export function ProductUpdatesTimeline() {
                   }`}
                 />
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                  <span className={`font-mono text-sm font-semibold ${current ? 'text-accent' : 'text-ink'}`}>v{rel.version}</span>
+                  <span className={`font-mono text-sm font-semibold ${current ? 'text-select' : 'text-ink'}`}>v{rel.version}</span>
                   {current && (
                     <span className="rounded-full border border-positive/50 bg-positive-tint/70 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.1em] text-positive">
                       Current

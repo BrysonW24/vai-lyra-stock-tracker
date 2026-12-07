@@ -51,8 +51,8 @@ function HeatTile({ surface, label, visits, intensity }: { surface: string; labe
         borderColor: strong ? 'color-mix(in srgb, var(--lyra-accent) 50%, transparent)' : 'var(--lyra-line)',
       }}
     >
-      <span className={`text-[11px] font-semibold leading-snug ${strong ? 'text-accent-tint' : 'text-ink'}`}>{label}</span>
-      <span className={`mt-2 font-mono text-[10px] ${strong ? 'text-accent-tint' : 'text-ink-3'}`}>{visits} visit{visits === 1 ? '' : 's'}</span>
+      <span className={`text-[11px] font-semibold leading-snug ${strong ? 'text-select-tint' : 'text-ink'}`}>{label}</span>
+      <span className={`mt-2 font-mono text-[10px] ${strong ? 'text-select-tint' : 'text-ink-3'}`}>{visits} visit{visits === 1 ? '' : 's'}</span>
     </Link>
   );
 }
@@ -115,7 +115,7 @@ export function UsageDashboard() {
             <StatCard icon={Zap} label="AI requests" value={String(summary.aiRequests)} tone="text-pending" />
             <StatCard icon={Clock} label="Avg session" value={`${summary.avgSessionMinutes}m`} tone="text-blue-info" />
             <StatCard icon={LayoutGrid} label="Surfaces used" value={String(summary.surfacesUsed)} tone="text-blue-info" />
-            <StatCard icon={Trophy} label="Most used" value={summary.mostUsed?.label ?? '-'} sub={summary.mostUsed ? `${summary.mostUsed.visits} visits` : undefined} tone="text-accent" />
+            <StatCard icon={Trophy} label="Most used" value={summary.mostUsed?.label ?? '-'} sub={summary.mostUsed ? `${summary.mostUsed.visits} visits` : undefined} tone="text-select" />
           </div>
 
           {/* Heatmap */}

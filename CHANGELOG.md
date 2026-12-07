@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.152.0] - 2026-12-07
+
+A new light look, with dark still there when you want it.
+
+### Changed
+
+- Lyra now opens light, in the Vivacity colours. Dark is one tap away in Settings, and follows your device if you have not chosen.
+- The welcome, home and ticker screens are redesigned for a phone first: the way in, your day and the price and score come before the detail.
+- On a ticker, the name, price and score now sit above the chart, and the chart follows your theme.
+- Gains, losses, warnings and sample labels keep their meaning and stay readable in both themes.
+
 ## [0.148.1] - 2026-12-07
 
 A backend you can rely on: a scan that sees nothing says so, your alerts only ever go to you, and the rate-decision dates run into 2028.

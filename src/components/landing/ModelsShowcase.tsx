@@ -43,11 +43,11 @@ export function ModelsShowcase() {
   return (
     <div>
       <div className="mb-7 min-w-0">
-        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#1E63FF]">The modelling stack</p>
-        <h2 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#0E1E3A] md:text-3xl">
-          Six models. One honest <span className="text-[#1E63FF]">research queue</span>.
+        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-blue-info">The modelling stack</p>
+        <h2 className="mt-1.5 text-2xl font-semibold tracking-tight text-ink md:text-3xl">
+          Six models. One honest <span className="text-blue-info">research queue</span>.
         </h2>
-        <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#5A6B82]">
+        <p className="mt-2 max-w-xl text-sm leading-relaxed text-ink-3">
           The Emerging Winner Engine scores small caps against the structural shape of history&apos;s
           winners - then risk-gates every finding before you see it. It runs in beta: every
           prediction lands in an immutable ledger and the models are promoted to live only after their
@@ -59,15 +59,15 @@ export function ModelsShowcase() {
         {MODELS.map((m) => (
           <div
             key={m.key}
-            className="rounded-2xl border border-[#0E1E3A]/10 bg-white/60 p-4 shadow-sm backdrop-blur-sm"
+            className="rounded-2xl border border-ink/10 bg-panel/60 p-4 shadow-sm backdrop-blur-sm"
           >
             <div className="flex items-center gap-2">
-              <span className="grid h-6 w-9 place-items-center rounded-md bg-[#1E63FF]/10 font-mono text-[11px] font-bold text-[#1E63FF]">
+              <span className="grid h-6 w-9 place-items-center rounded-md bg-blue/10 font-mono text-[11px] font-bold text-blue-info">
                 {m.key}
               </span>
-              <h3 className="text-[13px] font-semibold text-[#0E1E3A]">{m.name}</h3>
+              <h3 className="text-[13px] font-semibold text-ink">{m.name}</h3>
             </div>
-            <p className="mt-2 text-[12px] leading-relaxed text-[#5A6B82]">{m.line}</p>
+            <p className="mt-2 text-[12px] leading-relaxed text-ink-3">{m.line}</p>
           </div>
         ))}
       </div>
@@ -75,11 +75,11 @@ export function ModelsShowcase() {
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <Link
           href="/models"
-          className="inline-flex min-h-[44px] items-center rounded-full bg-[#0E1E3A] px-5 text-sm font-semibold text-white transition hover:bg-[#1E63FF]"
+          className="inline-flex min-h-[44px] items-center rounded-full bg-ink px-5 text-sm font-semibold text-white transition hover:bg-blue"
         >
           Explore the models
         </Link>
-        <p className="text-[11px] text-[#5A6B82]">
+        <p className="text-[11px] text-ink-3">
           Research, not advice - the engine never says what to trade, and the risks are always on the card.
         </p>
       </div>
