@@ -66,7 +66,7 @@ export interface Comparison {
   index: string;
   yoursPct: number;
   indexPct: number;
-  /** The trading day of the index close used. */
+  /** The trading day of the latest index figure used. While that market is open it is not yet a close. */
   indexDate: string;
   counted: number;
   /** In this currency but without a price, a purchase date, or a date the series reaches. */

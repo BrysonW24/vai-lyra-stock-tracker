@@ -72,7 +72,7 @@ export function PortfolioFrame({ holdings }: { holdings: PortfolioHolding[] }) {
       {compared.map((row) => (
         <p className="mt-2 text-xs leading-5 text-ink-2" key={row.currency}>
           Your {row.currency} holdings: {formatPercent(row.yoursPct)} since you bought. The same money in the {row.index} on the same dates:{' '}
-          {formatPercent(row.indexPct)} (Yahoo Finance, close of {row.indexDate}).
+          {formatPercent(row.indexPct)} (Yahoo Finance, as at {row.indexDate}).
           {row.skipped > 0 ? <span className="text-ink-3"> {row.skipped} without a price or a usable purchase date left out.</span> : null}
         </p>
       ))}
