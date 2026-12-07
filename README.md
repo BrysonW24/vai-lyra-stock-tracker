@@ -430,6 +430,36 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.197.1  2026-12-07  Your morning days, on what Lyra knows about you
+0.181.0  2026-12-07  See what Lyra knows about you, and correct or clear it
+0.180.1  2026-12-07  The morning slot covers Saturday
+0.180.0  2026-12-07  Pick when you hear from Lyra
+0.162.8  2026-12-07  Chat shows your money in your currency
+0.162.7  2026-12-07  Finish signing up inside Telegram
+0.162.6  2026-12-07  Where you stand against your goal, in the weekly and monthly review
+0.162.5  2026-12-07  Solo has its own market read
+0.162.4  2026-12-07  The world board groups names by theme
+0.162.2  2026-12-07  Groundwork: your account summary for messages
+0.162.1  2026-12-07  A weekend move says which days it covers
+0.162.0  2026-12-07  One loop report a Friday
+0.161.4  2026-12-07  The weekly message report is off until switched on
+0.161.3  2026-12-07  Your portfolio total comes first
+0.161.2  2026-12-07  Emerging winners loads without a page error
+0.161.1  2026-12-07  The track record says how old it is
+0.161.0  2026-12-07  Your portfolio as a whole
+0.160.9  2026-12-07  Readable chart labels and a taller switch on phones
+0.160.8  2026-12-07  Settings and trade log read as cards on a phone
+0.160.6  2026-12-07  Lyra opens in light, with dark one tap away
+0.160.5  2026-12-07  On a phone, your five daily screens are one tap away
+0.160.4  2026-12-07  Adding a name or a holding is shorter on a phone
+0.160.3  2026-12-07  A plan for each holding
+0.160.2  2026-12-07  Synced pages stop promising a nightly job
+0.160.1  2026-12-07  Bigger reading text and buttons on phones, on every page
+0.160.0  2026-12-07  Wider world feed
+0.159.7  2026-12-07  Ask Lyra in Telegram about your levels, your goal and your week
+0.159.6  2026-12-07  Pick when you hear from Lyra
+0.159.4  2026-12-07  Chat answers from your own account summary
+0.159.3  2026-12-07  Fewer messages, and your own levels reported in your words
 0.159.2  2026-12-07  A weekly report on how messages are doing
 0.159.1  2026-12-07  Every writer sits the same message exam
 0.159.0  2026-12-07  Lyra counts what it sends, and its messaging exam covers every kind of message
@@ -453,6 +483,9 @@ BUILD    DATE        FEATURE THEME
 0.153.2  2026-12-07  A safe way to clear old scan data
 0.153.1  2026-12-07  Robotics, quantum, AI, cybersecurity and chips, worldwide
 0.153.0  2026-12-07  More of Europe and Asia on the world board
+0.152.0  2026-12-07  Tick the company sizes you care about when you set up
+0.151.0  2026-12-07  Set up what you follow inside Telegram, and ask Lyra to cover more
+0.150.0  2026-12-07  A free evening briefing: news pages Lyra opens itself, written by an open model, your names first
 0.149.13  2026-12-07  Plan sizes in your currency, no advice to rebalance, no prices for retired tickers
 0.149.9  2026-12-07  Retired companies show no price, and Solo says when prices were read
 0.149.8  2026-12-07  The track record measures every setup, not just the oldest thousand
@@ -639,7 +672,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(208 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(241 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

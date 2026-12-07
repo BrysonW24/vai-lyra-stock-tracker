@@ -32,8 +32,9 @@ export function SettingsPanel({ data }: SettingsPanelProps) {
           <SlidersHorizontal size={16} className="text-ink-3" />
         </div>
         <div className="overflow-x-auto">
-          <table className="min-w-full text-left text-xs">
-            <thead className="bg-chrome font-mono uppercase text-ink-3">
+          {/* Under 768px each row is a card: same cells, no second copy. */}
+          <table className="min-w-full text-left text-xs max-md:block">
+            <thead className="bg-chrome font-mono uppercase text-ink-3 max-md:hidden">
               <tr>
                 <th className="px-3 py-2">Ticker</th>
                 <th className="px-3 py-2">Company</th>
@@ -43,23 +44,23 @@ export function SettingsPanel({ data }: SettingsPanelProps) {
                 <th className="px-3 py-2">{solo ? 'Scored' : 'Scan'}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-line max-md:block">
               {data.tickers.map((ticker) => (
-                <tr className="font-mono text-ink-title hover:bg-panel" key={ticker.symbol}>
-                  <td className="px-3 py-2 font-semibold text-ink">
+                <tr className="font-mono text-ink-title hover:bg-panel max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-2 max-md:px-3 max-md:py-2" key={ticker.symbol}>
+                  <td className="px-3 py-2 font-semibold text-ink max-md:p-0">
                     <span className="inline-flex items-center gap-1.5">
                       <TickerLogo symbol={ticker.symbol} companyName={ticker.companyName} size={16} />
                       {ticker.symbol}
                     </span>
                   </td>
-                  <td className="px-3 py-2">{ticker.companyName}</td>
-                  <td className="px-3 py-2">{ticker.sector}</td>
-                  <td className="px-3 py-2">{ticker.industry}</td>
-                  <td className="px-3 py-2">{ticker.exchange}</td>
+                  <td className="px-3 py-2 max-md:order-3 max-md:basis-full max-md:p-0">{ticker.companyName}</td>
+                  <td className="px-3 py-2 max-md:order-4 max-md:p-0 max-md:text-ink-3">{ticker.sector}</td>
+                  <td className="px-3 py-2 max-md:order-4 max-md:p-0 max-md:text-ink-3 max-md:before:content-['·_']">{ticker.industry}</td>
+                  <td className="px-3 py-2 max-md:order-4 max-md:p-0 max-md:text-ink-3 max-md:before:content-['·_']">{ticker.exchange}</td>
                   {solo ? (
-                    <td className={`px-3 py-2 ${scored.has(ticker.symbol) ? 'text-positive' : 'text-ink-3'}`}>{scored.has(ticker.symbol) ? 'daily' : 'not scored'}</td>
+                    <td className={`px-3 py-2 max-md:order-2 max-md:ml-auto max-md:p-0 ${scored.has(ticker.symbol) ? 'text-positive' : 'text-ink-3'}`}>{scored.has(ticker.symbol) ? 'daily' : 'not scored'}</td>
                   ) : (
-                    <td className={`px-3 py-2 ${ticker.isActive ? 'text-positive' : 'text-ink-3'}`}>{ticker.isActive ? 'enabled' : 'paused'}</td>
+                    <td className={`px-3 py-2 max-md:order-2 max-md:ml-auto max-md:p-0 ${ticker.isActive ? 'text-positive' : 'text-ink-3'}`}>{ticker.isActive ? 'enabled' : 'paused'}</td>
                   )}
                 </tr>
               ))}
