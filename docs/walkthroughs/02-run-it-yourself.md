@@ -130,7 +130,7 @@ curl http://localhost:3000/api/health
 | Signal scores | Real math, not canned numbers: the server computes the deterministic momentum-recovery score (RSI, MACD, price location, trend, volume - capped at 100, strong >= 75, watchlist >= 60) from real daily prices fetched from Yahoo, via `src/lib/live-signals.ts`. If the fetch fails (e.g. you are offline), each symbol falls back to its static demo value silently |
 | Exploration surfaces | IPO radar (`/ipos`), themes (`/themes`), supply-chain map (`/supply-chain`), calendar (`/calendar`), commodities, smart money, charts, comparison, and more - all fed by the baked `content/` data and demo fixtures |
 | Education + calculators | `/education` and `/calculators` are fully static-friendly |
-| Portfolio entry | Holdings you add are kept in your browser's localStorage (`src/lib/local-portfolio.ts`) so the dashboard reflects your book - browser-local only, never sent anywhere |
+| Portfolio entry | Holdings you add are kept in your browser's localStorage (`src/lib/local-portfolio.ts`) so the dashboard reflects your book - saved in that browser, not on a server. Some of it is sent to the server while you use the app, such as a ticker to price it; [PRIVACY.md](../../PRIVACY.md) says what is sent and when |
 | Onboarding + welcome flow | The full first-run experience |
 
 ### Does not work (by design, without keys)
