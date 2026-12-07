@@ -13,6 +13,7 @@ Setup examples say they are examples.
 ### Changed
 
 - The setup screens that show prices, scores and results now carry an Example label: the figures are made up, not live data.
+- On the light theme the 12 months held badge on the portfolio is now light, not a dark box.
 
 ## [0.163.9] - 2026-12-07
 

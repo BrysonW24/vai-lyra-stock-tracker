@@ -28,6 +28,7 @@ export const RELEASES: Release[] = [
     title: 'Setup examples say they are examples',
     highlights: [
       'The setup screens that show prices, scores and results now carry an Example label: the figures are made up, not live data.',
+      "On the light theme the 12 months held badge on the portfolio is now light, not a dark box.",
     ],
   },
   {
