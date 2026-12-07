@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.198.4',
+    date: '2026-12-07',
+    title: 'The linked record can be downloaded, and ends when a subscription does',
+    highlights: [
+      'The account download now includes the linked person record and its identities, for when that record is switched on.',
+      'Ending a briefing subscription removes a linked record that is not joined to an account, once the database change that comes with it is applied.',
+      'The privacy page now says where circle members are kept before and after the database is switched on.',
+    ],
+  },
+  {
     version: '0.179.11',
     date: '2026-12-07',
     title: 'Your data export holds everything again',

@@ -24,6 +24,16 @@ A broker file with no dates still imports.
 
 ## [Unreleased]
 
+## [0.198.4] - 2026-12-07
+
+The linked record can be downloaded, and ends when a subscription does.
+
+### Changed
+
+- The account download now includes the linked person record and its identities, for when that record is switched on.
+- Ending a briefing subscription removes a linked record that is not joined to an account, once the database change that comes with it is applied.
+- The privacy page now says where circle members are kept before and after the database is switched on.
+
 ## [0.198.3] - 2026-12-07
 
 The privacy page describes the linked record.
@@ -3006,7 +3016,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.3...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.4...HEAD
+[0.198.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.11...v0.198.4
 [0.198.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.8...v0.198.3
 [0.165.21]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.20...v0.165.21
 [0.165.20]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.19...v0.165.20

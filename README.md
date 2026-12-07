@@ -435,6 +435,9 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.198.4  2026-12-07  The linked record can be downloaded, and ends when a subscription does
+0.179.11  2026-12-07  Your data export holds everything again
+0.179.7  2026-12-07  A broker file with no dates still imports
 0.198.3  2026-12-07  The privacy page describes the linked record
 0.179.8  2026-12-07  The privacy page says who can read your notes
 0.165.21  2026-12-07  Fundamentals no longer calls a slow read a failed one
@@ -712,7 +715,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(276 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(279 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

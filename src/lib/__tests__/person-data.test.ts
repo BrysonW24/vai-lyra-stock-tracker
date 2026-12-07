@@ -1,13 +1,13 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { erasePerson, exportPerson, PERSON_TABLES } from '@/lib/person-data';
+import { erasePerson, exportPerson, LINKED_TABLES, PERSON_TABLES } from '@/lib/person-data';
 import { PAIRING_CHANNEL_LABEL } from '@/lib/notifications/telegram-pairing';
 
 /** Every table a migration gives a user id, or a link to a person. */
 function tablesNamingAPerson(): string[] {
   const found = new Set<string>();
-  const names = /(^|\n)\s*(add column (if not exists )?)?user_id\b|references\s+(public\.profiles|auth\.users)/i;
+  const names = /(^|\n)\s*(add column (if not exists )?)?user_id\b|references\s+(public\.(profiles|people)|auth\.users)/i;
   for (const file of readdirSync('supabase/migrations').filter((name) => name.endsWith('.sql'))) {
     const sql = readFileSync(`supabase/migrations/${file}`, 'utf8').replace(/--[^\n]*/g, '');
     for (const [, table, body] of sql.matchAll(/create table (?:if not exists )?(?:public\.)?(\w+)\s*\(([\s\S]*?)\n\s*\);/gi)) {
@@ -22,7 +22,7 @@ function tablesNamingAPerson(): string[] {
 
 describe('the list of what is held about a person', () => {
   it('has every table a migration links to a person', () => {
-    const listed = new Set(PERSON_TABLES.map((entry) => entry.table));
+    const listed = new Set([...PERSON_TABLES, ...LINKED_TABLES].map((entry) => entry.table));
     const missing = tablesNamingAPerson().filter((table) => !listed.has(table));
     expect(missing, 'add these to PERSON_TABLES in src/lib/person-data.ts').toEqual([]);
     expect(tablesNamingAPerson().length).toBeGreaterThan(40);
@@ -117,5 +117,36 @@ describe('exporting an account', () => {
     expect(result.tables).not.toHaveProperty('holding_plans');
     expect(result.incomplete).toEqual([]);
     expect(result.circle).toEqual([expect.objectContaining({ chatId: '111', feedback: [{ chatId: '111', text: 'mine' }] })]);
+  });
+});
+
+describe('the linked person record', () => {
+  const linked: Rows = {
+    ...rows,
+    people: [
+      { id: 'p-me', auth_user_id: 'me' },
+      { id: 'p-chat', auth_user_id: null },
+      { id: 'p-other', auth_user_id: 'someone' },
+    ],
+    identities: [
+      { id: 'i1', person_id: 'p-me', kind: 'account', value: 'me' },
+      { id: 'i2', person_id: 'p-chat', kind: 'telegram', value: '111' },
+      { id: 'i3', person_id: 'p-other', kind: 'email', value: 'me@example.com' },
+    ],
+    circle_members: [{ person_id: 'p-chat', chat_id: '111', name: 'Me' }],
+  };
+
+  it('is in the download, with a record of a proven chat that no account holds, and nobody else\'s', async () => {
+    const result = await exportPerson(fakeAdmin(linked, []), me, { redis: fakeRedis([]), sharedStore: false });
+    expect(result.tables.people!.map((row) => row.id)).toEqual(['p-me', 'p-chat']);
+    expect(result.tables.identities!.map((row) => row.id)).toEqual(['i1', 'i2']);
+    expect(result.tables.circle_members).toHaveLength(1);
+  });
+
+  it('takes the record no account holds when the account is deleted', async () => {
+    const log: string[] = [];
+    await erasePerson(fakeAdmin(linked, log), me, { redis: fakeRedis([]), sharedStore: false });
+    expect(log).toContain('delete people');
+    expect(log.at(-1)).toBe('delete account');
   });
 });
