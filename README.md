@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.168.5  2026-12-07  The circle database copy keeps your choices
 0.168.4  2026-12-07  A failed circle delete now says so
 0.168.3  2026-12-07  The account menu keeps your snooze too
 0.168.2  2026-12-07  The Models page is readable in the light theme
@@ -758,7 +759,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(322 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(323 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
