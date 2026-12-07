@@ -4,18 +4,19 @@ morning_guide.py writes one guide for the operator. This job writes one for ever
 something, through the same builders, and hands each to the notification router, so the reader's own
 channels, mutes and digest switch decide what arrives. Code only: no model call.
 
-Two slots, in the reader's own time zone:
+Two slots. Times, days and time zone are the ones the reader saved on the schedule screen (their
+preference profile); with nothing saved, their digest time (08:30 when they chose none in the morning)
+and 18:00, every day. A slot they switched off is not sent.
 
-- morning: their guide, at their digest time (08:30 when they chose none in the morning), only on the
-  day after a US session. It replaces that day's daily digest for them (digest_job asks
-  guide_replaces_digest), so the morning stays one message.
-- evening: scheduled events for their own names on the next US session, at 18:00. Nothing is sent on
-  an evening with no event for a name of theirs, or when no earnings date could be read.
+- morning: their guide, only on the day after a US session. It replaces that day's daily digest for
+  them (digest_job asks guide_replaces_digest), so the morning stays one message.
+- evening: scheduled events for their own names on the next US session. Nothing is sent on an evening
+  with no event for a name of theirs, or when no earnings date could be read.
 
 Both go out as daily_digest, so the router's limit of two scheduled messages a day counts them
 (src/lib/notifications/dispatch.ts). Digest-type events are never deferred by the router, so quiet
-hours are honoured here: a morning slot moves to the end of the window, an evening slot inside it is
-dropped. Once per reader, slot and Sydney date.
+hours (from their alert settings) are honoured here: a time inside them waits until they end. Nothing
+goes more than three hours late, and once per reader, slot and Sydney date.
 
 OFF unless ENABLE_READER_GUIDE is true. LYRA_REHEARSAL builds every reader's messages, records them
 and sends none. Logs and the run ledger carry counts only - they are public.
@@ -54,7 +55,9 @@ LAYOUTS = {
 }
 DEFAULT_MORNING = clock_time(8, 30)
 EVENING_AT = clock_time(18, 0)
-SEND_WINDOW = timedelta(hours=4)  # an hourly cron that GitHub delays or drops still lands inside it
+SEND_WINDOW = timedelta(minutes=180)  # LATE_LIMIT_MINUTES in src/lib/preferences/schedule.ts
+EVERY_DAY = frozenset(range(7))  # Sunday is 0, as on the schedule screen
+_NO_TABLE = {"PGRST205", "42P01"}  # migration 062 not applied
 MAX_NAMES = 30  # keeps a message inside one Telegram bubble
 PILOT_LINE = "Lyra is in pilot and covers about 100 US tech names."
 _NON_US = re.compile(r"\.(AX|NZ|L|TO|HK|T|PA|DE|AS)$")
@@ -67,7 +70,9 @@ _LIVE_EARNINGS_ID = re.compile(r"^earnings-[A-Z.\-]+-\d{4}-\d{2}-\d{2}$")
 class Reader:
     user_id: str
     zone: ZoneInfo
-    morning_at: clock_time
+    morning_at: clock_time | None  # None: the reader does not want this slot
+    evening_at: clock_time | None
+    days: frozenset[int]
     quiet: tuple[clock_time, clock_time] | None  # None: no quiet hours
 
 
@@ -86,24 +91,59 @@ def _clock(value: Any, default: clock_time) -> clock_time:
     return clock_time(int(match[1]), int(match[2]))
 
 
-def reader_from_prefs(user_id: str, prefs: dict[str, Any], now: datetime) -> Reader | None:
-    """The reader's schedule, or None when their own settings say to send nothing. The router checks
-    the same switches again; reading them here means nothing is built or claimed for a reader who
-    turned summaries off."""
+def load_schedule(client: Any, user_id: str) -> dict[str, Any] | None:
+    """The times the reader chose on the schedule screen (the preference profile), or None when they
+    have chosen nothing. Any failure but a missing table is raised: guessing a time over a choice that
+    could not be read might send what the reader turned off."""
+    try:
+        rows = client.table("preference_profiles").select("profile").eq("user_id", user_id).limit(1).execute().data or []
+    except Exception as exc:  # noqa: BLE001
+        if getattr(exc, "code", None) in _NO_TABLE:
+            return None
+        raise
+    schedule = (rows[0].get("profile") or {}).get("schedule") if rows else None
+    return schedule if isinstance(schedule, dict) else None
+
+
+def _chosen(schedule: dict[str, Any], slot: str, default: clock_time) -> clock_time | None:
+    return None if slot in schedule and schedule[slot] is None else _clock(schedule.get(slot), default)
+
+
+def _zone(*names: Any) -> ZoneInfo:
+    for name in names:
+        try:
+            if name:
+                return ZoneInfo(str(name))
+        except Exception:  # noqa: BLE001 - a bad zone string falls back, as the router does
+            continue
+    return ZoneInfo(DEFAULT_TIMEZONE)
+
+
+def reader_from_prefs(user_id: str, prefs: dict[str, Any], now: datetime, schedule: dict[str, Any] | None = None) -> Reader | None:
+    """The reader's schedule, or None when their own settings say to send nothing. Times, days and
+    zone come from the schedule they saved; quiet hours and mutes from their alert settings, laid over
+    it as `withQuietHours` does. The router checks the mutes again; reading them here means nothing is
+    built or claimed for a reader who turned summaries off."""
     muted_until = _parse_time(prefs.get("muted_until"))
     if prefs.get("digest_enabled") is False or prefs.get("mute_all") or prefs.get("alert_mode") == "muted" or (muted_until and now < muted_until):
         return None
-    try:
-        zone = ZoneInfo(str(prefs.get("timezone") or DEFAULT_TIMEZONE))
-    except Exception:  # noqa: BLE001 - a bad zone string falls back, as the router does
-        zone = ZoneInfo(DEFAULT_TIMEZONE)
-    chosen = _clock(prefs.get("digest_time"), DEFAULT_MORNING)
-    morning_at = chosen if clock_time(4, 0) <= chosen < clock_time(12, 0) else DEFAULT_MORNING
     quiet = None
     if prefs.get("quiet_hours_enabled") is not False:
         start, end = _clock(prefs.get("quiet_start"), clock_time(22, 0)), _clock(prefs.get("quiet_end"), clock_time(7, 0))
         quiet = (start, end) if start != end else None
-    return Reader(user_id, zone, morning_at, quiet)
+    if schedule is not None:
+        days = schedule.get("days")
+        return Reader(
+            user_id,
+            _zone(schedule.get("timezone"), prefs.get("timezone")),
+            _chosen(schedule, MORNING, DEFAULT_MORNING),
+            _chosen(schedule, EVENING, EVENING_AT),
+            frozenset(d for d in days if d in EVERY_DAY) if isinstance(days, list) else EVERY_DAY,
+            quiet,
+        )
+    chosen = _clock(prefs.get("digest_time"), DEFAULT_MORNING)
+    morning_at = chosen if clock_time(4, 0) <= chosen < clock_time(12, 0) else DEFAULT_MORNING
+    return Reader(user_id, _zone(prefs.get("timezone")), morning_at, EVENING_AT, EVERY_DAY, quiet)
 
 
 def in_quiet(reader: Reader, at: clock_time) -> bool:
@@ -113,26 +153,29 @@ def in_quiet(reader: Reader, at: clock_time) -> bool:
     return start <= at < end if start < end else at >= start or at < end
 
 
-def slot_start(reader: Reader, slot: str, day: date) -> datetime | None:
-    """When this slot opens for the reader on their own date; None when quiet hours rule it out."""
-    at = reader.morning_at if slot == MORNING else EVENING_AT
-    if in_quiet(reader, at):
-        if slot == EVENING:
-            return None
-        at = reader.quiet[1]
-        if at >= clock_time(12, 0):
-            return None
-    return datetime.combine(day, at, tzinfo=reader.zone)
-
-
-def slot_due(reader: Reader, slot: str, now: datetime) -> bool:
+def due_since(reader: Reader, slot: str, now: datetime) -> datetime | None:
+    """When the slot that is due now opened, or None. The rules of `dueSlots` on the schedule screen:
+    the day is one of theirs, a time inside quiet hours waits until they end, nothing goes during
+    quiet hours, and nothing more than three hours late."""
+    at = reader.morning_at if slot == MORNING else reader.evening_at
     local = now.astimezone(reader.zone)
-    start = slot_start(reader, slot, local.date())
-    return start is not None and start <= local < start + SEND_WINDOW and not in_quiet(reader, local.time())
+    if at is None or in_quiet(reader, local.time()):
+        return None
+    # Yesterday's slot can still be waiting: one set inside quiet hours goes when they end.
+    for day in (local.date() - timedelta(days=1), local.date()):
+        if day.isoweekday() % 7 not in reader.days:
+            continue
+        opens = datetime.combine(day, at, tzinfo=reader.zone)
+        if in_quiet(reader, at):
+            end = reader.quiet[1]
+            opens = datetime.combine(day if at < end else day + timedelta(days=1), end, tzinfo=reader.zone)
+        if timedelta(0) <= local - opens <= SEND_WINDOW:
+            return opens
+    return None
 
 
-def dedupe_key(slot: str, user_id: str, now: datetime) -> str:
-    return f"reader_guide:{slot}:{user_id}:{now.astimezone(ZoneInfo(DEFAULT_TIMEZONE)).date().isoformat()}"
+def dedupe_key(slot: str, user_id: str, opens: datetime) -> str:
+    return f"reader_guide:{slot}:{user_id}:{opens.astimezone(ZoneInfo(DEFAULT_TIMEZONE)).date().isoformat()}"
 
 
 # --------------------------------------------------------------------------------------------
@@ -294,7 +337,7 @@ class _Market:
             return []
 
 
-def build_message(market: _Market, repo: SupabaseRepository, reader: Reader, slot: str, force: bool) -> Message | None:
+def build_message(market: _Market, repo: SupabaseRepository, reader: Reader, slot: str, opens: datetime, force: bool) -> Message | None:
     now = market.now
     today = now.astimezone(reader.zone).date()
     holdings, watchlist, other_currency = load_book(market.client, reader.user_id)
@@ -317,7 +360,7 @@ def build_message(market: _Market, repo: SupabaseRepository, reader: Reader, slo
         # morning when the scanner's newest session is old.
         if facts is None or facts.session < today - timedelta(days=1):
             return None
-        late = now >= slot_start(reader, MORNING, today) + mg.LATE_AFTER
+        late = now >= opens + mg.LATE_AFTER
         if not mg.session_complete(facts) and not late:
             return None
     total = len(holdings)
@@ -363,22 +406,23 @@ def run(now: datetime | None = None, *, quote_fn: Callable = mg.fetch_quote, ear
     market: _Market | None = None
     for user_id in repo.load_active_user_ids():
         try:
-            reader = reader_from_prefs(user_id, repo.load_user_alert_preferences(user_id), now)
+            reader = reader_from_prefs(user_id, repo.load_user_alert_preferences(user_id), now, load_schedule(client, user_id))
             if reader is None:
                 continue
             counts["readers"] += 1
             for slot in (MORNING, EVENING):
                 if slot == MORNING and user_id == operator:
                     continue
+                opens = now
                 if not rehearsal:
-                    if not slot_due(reader, slot, now):
+                    if (opens := due_since(reader, slot, now)) is None:
                         continue
                     if any(k.startswith(f"reader_guide:{slot}:") for k in recent_guide_keys(client, user_id, now)):
                         counts["already"] += 1
                         continue
                 if market is None:
                     market = _Market(client, settings, now, quote_fn, earnings_fn)
-                message = build_message(market, repo, reader, slot, force=rehearsal)
+                message = build_message(market, repo, reader, slot, opens, force=rehearsal)
                 if message is None:
                     counts["nothing_to_say"] += 1
                     continue
@@ -404,7 +448,7 @@ def run(now: datetime | None = None, *, quote_fn: Callable = mg.fetch_quote, ear
                     title=message.title,
                     body=message.body,
                     reason=message.reason,
-                    payload={"slot": slot, "dedupe_key": dedupe_key(slot, user_id, now)},
+                    payload={"slot": slot, "dedupe_key": dedupe_key(slot, user_id, opens)},
                     notification_type="daily_digest",
                     url="/portfolio" if slot == MORNING else "/calendar",
                 )

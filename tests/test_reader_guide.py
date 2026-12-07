@@ -50,9 +50,9 @@ class _Query:
             self.db.setdefault(self.table_name, []).append(self.row)
             return SimpleNamespace(data=[self.row])
         if self.table_name in self.db.get("missing", ()):
-            raise RuntimeError("relation does not exist")
+            raise type("APIError", (RuntimeError,), {"code": self.db.get("code", "PGRST205")})("relation does not exist")
         rows = self.db.get(self.table_name, [])
-        if self.table_name in ("portfolio_positions", "watchlist_items", "profiles", "notification_events"):
+        if self.table_name in ("portfolio_positions", "watchlist_items", "profiles", "notification_events", "preference_profiles"):
             rows = [r for r in rows if all(r.get(k) in v for k, v in self.filters.items())]
         return SimpleNamespace(data=rows)
 
@@ -149,6 +149,37 @@ def test_the_morning_follows_the_readers_time_zone_and_quiet_hours(app):
     assert app.sent == []
     assert app.run(datetime(2026, 10, 6, 23, 5, tzinfo=timezone.utc)) == 0  # 07:05 Perth, 10:05 Sydney
     assert [m["user_id"] for m in app.sent] == ["u1", "u2"]
+
+
+def _chose(app, user, **schedule):
+    app.db.setdefault("preference_profiles", []).append({"user_id": user, "profile": {"schedule": {"timezone": "Australia/Sydney", "days": [1, 2, 3, 4, 5], **schedule}}})
+
+
+def test_the_saved_schedule_sets_the_times_and_days(app):
+    _chose(app, "u1", morning="10:00", evening=None)
+    _chose(app, "u2", morning="08:30", evening="18:00", days=[1, 2])  # not Wednesday
+    assert app.run(MORNING) == 0 and app.sent == []
+    assert app.run(datetime(2026, 10, 6, 23, 17, tzinfo=timezone.utc)) == 0  # 10:17 Sydney
+    assert [m["user_id"] for m in app.sent] == ["u1"]
+    assert app.run(EVENING) == 0
+    assert len(app.sent) == 1, "u1 turned the evening off"
+
+
+def test_a_time_inside_quiet_hours_waits_and_keeps_its_own_date(app):
+    _chose(app, "u1", morning=None, evening="23:00")
+    app.db["portfolio_positions"] = [_position("u1", "NVDA")]
+    app.earnings["NVDA"] = date(2026, 10, 8)
+    assert app.run(datetime(2026, 10, 7, 12, 17, tzinfo=timezone.utc)) == 0  # 23:17 Wed, quiet
+    assert app.sent == []
+    assert app.run(datetime(2026, 10, 7, 20, 17, tzinfo=timezone.utc)) == 0  # 07:17 Thu
+    assert [m["payload"]["dedupe_key"] for m in app.sent] == ["reader_guide:evening:u1:2026-10-08"]
+
+
+def test_a_schedule_that_cannot_be_read_sends_nothing(app):
+    app.db["missing"], app.db["code"] = ("preference_profiles",), "57014"
+    assert app.run(MORNING) == 1 and app.sent == []
+    app.db["code"] = "PGRST205"  # the table is not there yet: nobody has chosen anything
+    assert app.run(MORNING) == 0 and len(app.sent) == 2
 
 
 @pytest.mark.parametrize("prefs", [{"digest_enabled": False}, {"mute_all": True}, {"alert_mode": "muted"}, {"muted_until": "2026-10-08T00:00:00+00:00"}])
