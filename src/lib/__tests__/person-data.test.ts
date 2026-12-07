@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { erasePerson, exportPerson, PERSON_TABLES } from '@/lib/person-data';
 import { PAIRING_CHANNEL_LABEL } from '@/lib/notifications/telegram-pairing';
+import { CircleStore } from '@/lib/circle/store';
+import { fakeRedis as circleRedis } from '@/lib/circle/__tests__/fake-redis';
 
 /** Every table a migration gives a user id, or a link to a person. */
 function tablesNamingAPerson(): string[] {
@@ -117,5 +119,27 @@ describe('exporting an account', () => {
     expect(result.tables).not.toHaveProperty('holding_plans');
     expect(result.incomplete).toEqual([]);
     expect(result.circle).toEqual([expect.objectContaining({ chatId: '111', feedback: [{ chatId: '111', text: 'mine' }] })]);
+  });
+
+  it("gives the reader's own thumbs on circle reads and nobody else's", async () => {
+    const { redis, commands } = circleRedis();
+    const store = new CircleStore(redis, null);
+    await store.rate('m20261204', '111', 'u');
+    await store.rate('e20261204', '111', 'd');
+    await store.rate('m20261204', '222', 'd');
+    await store.rate('m20261205', '222', 'u');
+    commands.length = 0;
+    const result = await exportPerson(fakeAdmin(rows, []), me, { redis, sharedStore: true });
+    expect(result.circle).toEqual([
+      expect.objectContaining({
+        chatId: '111',
+        ratings: [
+          { readId: 'e20261204', rating: 'down' },
+          { readId: 'm20261204', rating: 'up' },
+        ],
+      }),
+    ]);
+    expect(JSON.stringify(commands)).not.toContain('222');
+    expect(commands.map((command) => command[0])).not.toContain('HGETALL');
   });
 });

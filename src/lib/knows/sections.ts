@@ -263,7 +263,7 @@ export function noticedSection(noticed: NoticedFacts | null, home: Home): KnowsS
 /** What the download finds by a linked Telegram chat or a confirmed email. Null means that read failed. */
 export interface LinkedCounts {
   signups: number | null;
-  circle: { members: number; messages: number; requests: number; notes: number } | null;
+  circle: { members: number; messages: number; requests: number; notes: number; ratings: number } | null;
 }
 
 function linkedFacts({ signups, circle }: LinkedCounts): Fact[] {
@@ -281,6 +281,7 @@ function linkedFacts({ signups, circle }: LinkedCounts): Fact[] {
           ...kept('Telegram circle chat messages from the last 7 days', circle.messages, store),
           ...kept('Telegram circle ticker requests', circle.requests, store),
           ...kept('Telegram circle notes you sent', circle.notes, store),
+          ...kept('Your thumbs up or down on Telegram circle reads', circle.ratings, store),
         ]),
   ];
 }

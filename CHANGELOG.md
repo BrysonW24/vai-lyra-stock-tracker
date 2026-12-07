@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.197.8] - 2026-12-07
+
+Your thumbs on circle reads are in the download.
+
+### Changed
+
+- Your thumbs up or down on Telegram circle reads are now in your account download and listed on what Lyra knows about you.
+
 ## [0.197.7] - 2026-12-07
 
 What Lyra knows lists your Telegram circle and signed-out sign-ups.
@@ -3006,7 +3014,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.7...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.8...HEAD
+[0.197.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.7...v0.197.8
 [0.197.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.10...v0.197.7
 [0.195.10]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.11...v0.195.10
 [0.165.21]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.165.20...v0.165.21

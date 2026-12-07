@@ -45,6 +45,7 @@ async function linkedRecords(person: Person): Promise<LinkedCounts> {
       messages: records.reduce((sum, record) => sum + record.turns.length, 0),
       requests: records.reduce((sum, record) => sum + record.requests.length, 0),
       notes: records.reduce((sum, record) => sum + record.feedback.length, 0),
+      ratings: records.reduce((sum, record) => sum + record.ratings.length, 0),
     };
   };
   const [signups, held] = await Promise.all([

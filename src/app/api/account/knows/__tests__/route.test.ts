@@ -45,9 +45,10 @@ function client(name: 'session' | 'admin') {
 const redis = { keys: null as Record<string, unknown> | null, down: false };
 vi.mock('@/lib/cache', () => ({
   sharedStoreConfigured: () => redis.keys !== null,
-  upstashCommand: async ([, key]: string[]) => {
+  upstashCommand: async ([op, key, field]: string[]) => {
     if (redis.down) throw new Error('store down');
-    return redis.keys?.[key] ?? null;
+    const held = redis.keys?.[key] ?? null;
+    return op === 'HGET' ? ((held as Record<string, string> | null)?.[field] ?? null) : held;
   },
 }));
 
@@ -145,12 +146,15 @@ describe('/api/account/knows - found by a linked chat or confirmed email, as the
     db.tables = { notification_channels: { data: [{ destination: '42', channel_type: 'telegram' }] }, briefing_subscribers: { data: [{ id: 's1' }] } };
     redis.keys = {
       'lyra:circle:member:42': JSON.stringify({ chatId: '42', name: 'A', holdings: ['NVDA'] }),
+      'lyra:circle:rated:42': ['m20261204'],
+      'lyra:circle:ratings:m20261204': { '42': 'u', '7': 'd' },
       'lyra:circle:feedback': [JSON.stringify({ chatId: '42', text: 'mine' }), JSON.stringify({ chatId: '7', text: 'not mine' })],
     };
     expect(section((await read()).sections, 'records').facts).toEqual([
       { label: 'Evening briefing sign-ups, also ones made signed out', value: "1 kept in Lyra's database, in the download" },
       { label: 'Telegram circle membership: name, topics and holdings', value: `1 kept in ${where}` },
       { label: 'Telegram circle notes you sent', value: `1 kept in ${where}` },
+      { label: 'Your thumbs up or down on Telegram circle reads', value: `1 kept in ${where}` },
     ]);
   });
 

@@ -137,7 +137,8 @@ export async function circleRecords(redis: RedisCommand, chats: string[]) {
     const turns = await store.turns(chatId);
     const requests = await store.requestsFrom(chatId);
     const feedback = (await circleNotes(redis, chatId)).map((note) => JSON.parse(note) as Row);
-    if (member || turns.length || requests.length || feedback.length) records.push({ chatId, member, turns, requests, feedback });
+    const ratings = await store.ratingsBy(chatId);
+    if (member || turns.length || requests.length || feedback.length || ratings.length) records.push({ chatId, member, turns, requests, feedback, ratings });
   }
   return records;
 }
