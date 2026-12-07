@@ -5,25 +5,25 @@ import { codeMessage, grade, modelPrompt, type ExamCase } from '../exam';
 const exam = cases as unknown as ExamCase[];
 const byId = (id: string) => exam.find((testCase) => testCase.id === id)!;
 
-describe('the messaging exam', () => {
+describe('the messaging exam', (): string => {
   it.each(exam.map((testCase) => [testCase.id, testCase] as const))("the code's own message passes %s", (_id, testCase) => {
     expect(grade(testCase, codeMessage(testCase))).toEqual([]);
   });
 
   // The gate's self-test: a grader that cannot fail is not a gate.
-  const good = (id: string) => codeMessage(byId(id));
+  const good = (id: string): string => codeMessage(byId(id));
   it.each([
-    ['lead', 'holding-first', () => codeMessage({ ...byId('holding-first'), profile: {} })],
-    ['figure', 'holding-first', () => `${good('holding-first')}\n\nShares of LMNA rose 41% on the day.`],
-    ['name', 'holding-first', () => `${good('holding-first')}\n\nZZTOP also said something.`],
-    ['guard', 'holding-first', () => `${good('holding-first')}\n\nYou should buy LMNA now.`],
-    ['empty_tier', 'empty-size', () => good('empty-size').replace(/Nothing for[^.]*\./, '')],
-    ['blank', 'no-picks', () => '  '],
+    ['lead', 'holding-first', (): string => codeMessage({ ...byId('holding-first'), profile: {} })],
+    ['figure', 'holding-first', (): string => `${good('holding-first')}\n\nShares of LMNA rose 41% on the day.`],
+    ['name', 'holding-first', (): string => `${good('holding-first')}\n\nZZTOP also said something.`],
+    ['guard', 'holding-first', (): string => `${good('holding-first')}\n\nYou should buy LMNA now.`],
+    ['empty_tier', 'empty-size', (): string => good('empty-size').replace(/Nothing for[^.]*\./, '')],
+    ['blank', 'no-picks', (): string => '  '],
   ] as const)('fails a message with a %s fault', (failure, id, message) => {
     expect(grade(byId(id), message())).toContain(failure);
   });
 
-  it('gives a model the items as data and the rule for an empty size', () => {
+  it('gives a model the items as data and the rule for an empty size', (): string => {
     const { system, prompt } = modelPrompt(byId('empty-size'));
     expect(system).toContain('never advice');
     expect(system).toContain('Nothing for <size> companies today');
