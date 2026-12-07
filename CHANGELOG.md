@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.173.0] - 2026-12-07
+
+Chat shows your money in your currency.
+
+### Changed
+
+- Ask Lyra now reads your cash, trade sizes, monthly top-up and goal in your own currency, not in US dollars.
+
 ## [0.163.0] - 2026-12-07
 
 Chat answers from your own account summary.
@@ -2187,7 +2195,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.173.0...HEAD
+[0.173.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.163.0...v0.173.0
 [0.163.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.157.0...v0.163.0
 [0.157.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.0...v0.157.0
 [0.153.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.13...v0.153.0

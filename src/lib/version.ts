@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.173.0',
+    date: '2026-12-07',
+    title: 'Chat shows your money in your currency',
+    highlights: [
+      'Ask Lyra now reads your cash, trade sizes, monthly top-up and goal in your own currency, not in US dollars.',
+    ],
+  },
+  {
     version: '0.163.0',
     date: '2026-12-07',
     title: 'Chat answers from your own account summary',
