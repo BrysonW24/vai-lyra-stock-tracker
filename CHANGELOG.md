@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.159.6] - 2026-12-07
+
+Pick when you hear from Lyra.
+
+### Changed
+
+- A new Message schedule screen under your account: a morning time, an evening time, the days, and your quiet hours in one place.
+- Lyra does not send at the morning and evening times yet - the screen says so and keeps your choice.
+- It says where each choice is kept: with your account, or on this device only.
+
 ## [0.159.2] - 2026-12-07
 
 A weekly report on how messages are doing.
@@ -2376,7 +2386,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.2...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.6...HEAD
+[0.159.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.2...v0.159.6
 [0.159.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.1...v0.159.2
 [0.159.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.0...v0.159.1
 [0.159.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.158.0...v0.159.0
