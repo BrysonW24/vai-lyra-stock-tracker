@@ -12,7 +12,8 @@ The privacy page describes the linked record.
 
 ### Changed
 
-- It now says what the one-record-per-person feature would hold, who could read it and how it is deleted. The feature is not switched on.
+- It now says what the one-record-per-person feature would hold, when records are created, who could read them and how they are deleted. Nothing is in the database today.
+- It also says where circle members would be kept if the database is switched on for the circle.
 
 ## [0.179.8] - 2026-12-07
 
