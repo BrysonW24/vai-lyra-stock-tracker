@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.178.4] - 2026-12-07
+
+A day change figure for the portfolio.
+
+### Changed
+
+- Groundwork for the portfolio headline: the day's move per currency, naming any holding without a prior close.
+
 ## [0.156.0] - 2026-12-07
 
 Set up what you follow inside Telegram, and ask Lyra to cover more.
@@ -2330,7 +2338,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.156.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.4...HEAD
+[0.178.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.156.0...v0.178.4
 [0.156.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.155.0...v0.156.0
 [0.155.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.154.1...v0.155.0
 [0.154.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.154.0...v0.154.1

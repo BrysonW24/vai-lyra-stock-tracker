@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.178.4',
+    date: '2026-12-07',
+    title: 'A day change figure for the portfolio',
+    highlights: [
+      'Groundwork for the portfolio headline: the day\'s move per currency, naming any holding without a prior close.',
+    ],
+  },
+  {
     version: '0.156.0',
     date: '2026-12-07',
     title: 'Set up what you follow inside Telegram, and ask Lyra to cover more',
