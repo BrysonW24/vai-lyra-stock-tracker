@@ -394,7 +394,7 @@ export function ConfigurePanel({
           disabled={!canRun}
           className={`group flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-[15px] font-bold text-white transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${
             canRun
-              ? 'bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500 shadow-lg shadow-emerald-500/25 hover:from-emerald-400 hover:via-teal-400 hover:to-sky-400 hover:shadow-emerald-400/30'
+              ? 'bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500 shadow-lg shadow-emerald-500/25 hover:from-emerald-400 hover:via-teal-400 hover:to-sky-400 hover:shadow-emerald-400/30 [html:not([data-theme=light])_&]:bg-[image:var(--lyra-cta-gradient)] [html:not([data-theme=light])_&]:hover:brightness-110'
               : 'cursor-not-allowed bg-white/10 text-white/40'
           }`}
         >
