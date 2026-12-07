@@ -38,7 +38,7 @@ export function TrackRecordLink({ age = true, className = '' }: { age?: boolean;
 
   return (
     <p className={`flex flex-wrap items-center gap-x-2 text-[12px] text-ink-3 ${className}`}>
-      <Link href="/track-record" className="inline-flex min-h-7 items-center text-blue-info underline underline-offset-2">
+      <Link href="/track-record" className="inline-flex min-h-[44px] items-center text-blue-info underline underline-offset-2 sm:min-h-[28px]">
         How past signals turned out
       </Link>
       {newest && <span>Newest signal in the record: {dateWithAge(newest)}</span>}
