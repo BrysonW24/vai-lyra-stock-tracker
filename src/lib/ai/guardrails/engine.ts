@@ -180,7 +180,7 @@ export const STOCK_OPS_GUARDS = [
 ] as const;
 
 /** Bumped whenever the guard set or a guard's behaviour changes - recorded in audit + surfaced in evals. */
-export const GUARDRAILS_VERSION = 3; // 3 = the shared advice contract, advice checked on the whole answer, forecasts removed
+export const GUARDRAILS_VERSION = 4; // 4 = advice to rebalance, reduce or resize; 3 = the shared advice contract, advice checked on the whole answer, forecasts removed
 
 const worst = (a: GuardStatus, b: GuardStatus): GuardStatus => {
   const rank: Record<GuardStatus, number> = { pass: 0, warn: 1, fail: 2 };
