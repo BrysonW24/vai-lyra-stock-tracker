@@ -58,7 +58,40 @@ const RAW_STATE = [
 const rawStates = (source: string): string[] =>
   source.split('\n').filter((line) => RAW_STATE.some((pattern) => pattern.test(line)));
 
+// In a screen the rule is stricter, since `detail: signal.actionState` has nothing for a pattern to
+// hold on to: the state may only be compared, looked up, handed on as that prop, or labelled.
+const LABELLED = [
+  /stateLabel\(\s*[\w.?]*actionState\b/g,
+  /[\w.?]*\.actionState\s*[!=]==/g,
+  /\[\s*[\w.?]*\.actionState(?:\s+as\s+'\w+')?\s*\]/g,
+  /\bactionState=\{[\w.?]*actionState\}/g,
+];
+const unlabelled = (source: string): string[] =>
+  source.split('\n').filter((line) => /\.actionState\b|\{\s*actionState\b/.test(LABELLED.reduce((left, form) => left.replace(form, ''), line)));
+
 describe('no direct calls outside the gate', () => {
+  it('lets no screen show a state except through stateLabel', () => {
+    const found = filesUnder('src')
+      .filter((path) => path.endsWith('.tsx') && !/__tests__|\.test\./.test(path))
+      .flatMap((path) => unlabelled(readFileSync(path, 'utf8')).map((line) => `${path}: ${line.trim()}`));
+    expect(found).toEqual([]);
+  });
+
+  it.each(['MetricStrip', 'SignalTable', 'SignalDrawer'])('goes red on a raw state planted in %s', (screen) => {
+    const source = readFileSync(`src/components/${screen}.tsx`, 'utf8');
+    for (const plant of [
+      'detail: bestSetup.actionState,',
+      '<td className="text-accent">{signal.actionState}</td>',
+      "<span>{signal.actionState.replaceAll('_', ' ')}</span>",
+      '<Chip value={signal.actionState} />',
+      '<p>State {String(signal.actionState)}</p>',
+      '{actionState}',
+    ]) {
+      expect(unlabelled(`${source}\n${plant}`), plant).toEqual([plant]);
+    }
+  });
+
+
   it('never prints an engine state without its label', () => {
     const found = [...filesUnder('src'), ...filesUnder('workers/stock_scanner')]
       .filter((path) => /\.(tsx?|py)$/.test(path) && !/__tests__|\.test\./.test(path))
