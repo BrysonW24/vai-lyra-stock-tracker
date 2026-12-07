@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.176.2',
+    date: '2026-12-07',
+    title: 'Coverage tile states real sectors',
+    highlights: [
+      'The console Coverage tile now counts the sectors the scanned names span, and the privacy page no longer says only US tech stocks are tracked.',
+    ],
+  },
+  {
     version: '0.176.1',
     date: '2026-12-07',
     title: 'Why a level is not being checked',

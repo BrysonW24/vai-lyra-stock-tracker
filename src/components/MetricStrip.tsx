@@ -101,6 +101,11 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
       ? `Stale · expected hourly`
       : `${formatNumber(data.latestRun.tickersScanned, 0)} · ${scanTimeframe(data)}`;
 
+  // The sectors the scanned names really span, read from the scores on this screen.
+  const categoryOf = new Map((data.tickers ?? []).map((ticker) => [ticker.symbol, ticker.category]));
+  const sectors = new Set(data.signals.map((s) => categoryOf.get(s.symbol)).filter((c) => c && c !== 'unknown')).size;
+  const coverage = data.unavailable ? 'data unavailable' : sectors ? `US · ${sectors} sector${sectors === 1 ? '' : 's'}` : 'US names';
+
   const tiles: { key: string; icon: LucideIcon; faces: Face[] }[] = [
     {
       key: 'signals',
@@ -171,7 +176,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
         : [
             { label: scanStale ? (runFailed ? 'Scan failed' : 'Scan stale') : 'Scan', value: ago(data.latestRun.finishedAt), detail: scanDetail, tone: scanTone, detailTone: scanStale ? scanTone : undefined },
             { label: 'Cadence', value: scanTimeframe(data), detail: 'Hourly · market hrs', tone: 'text-blue-info' },
-            { label: 'Coverage', value: formatNumber(data.latestRun.tickersScanned, 0), detail: 'US tech universe', tone: 'text-ink-title' },
+            { label: 'Coverage', value: formatNumber(data.latestRun.tickersScanned, 0), detail: coverage, tone: 'text-ink-title', detailTone: coverage.length > 14 ? 'text-ink-3 max-sm:tracking-tighter' : undefined },
           ],
     },
     {
