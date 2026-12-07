@@ -6,7 +6,7 @@ more room (WhatsApp, the scheduler, the request store) are in
 reading of it: correct anything that is not what you meant.
 
 **Today, plainly:** people on `/subscribe` receive nothing. Their briefing is the paid AI Briefing, and
-that job is switched off. The free evening briefing (v0.145.0) puts a briefing in the app but sends it
+that job is switched off. The free evening briefing (v0.150.0) puts a briefing in the app but sends it
 to nobody. Sending it to subscribers is part of this work.
 
 ## 0. Signing up is a chat
@@ -172,9 +172,9 @@ approved template may be sent. The detail note lists each step.
 
 ## 9. Order of work
 
-1. v0.145.0 - the free evening briefing (in progress now).
+1. v0.150.0 - the free evening briefing (built and green, waiting to be merged).
 2. The harness and the offline exam (does not wait for you).
-3. v0.150.0 - the profile, the chat sign-up, the web checklist, `/tickers` and `/feedback`.
+3. The next version - the profile, the chat sign-up, the web checklist, `/tickers` and `/feedback`.
 4. The scheduler, curated sending (including subscribers), fun facts, then the weekly question.
 
 ## 10. Your call
