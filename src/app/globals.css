@@ -39,7 +39,7 @@ html {
    NOT trigger iOS focus-zoom - that keys off the input's own font-size, pinned to 16px
    below - so these stay small on mobile too. */
 ::placeholder {
-  font-size: 0.75rem;
+  font-size: var(--lyra-type-floor);
   opacity: 1;
 }
 
@@ -456,4 +456,78 @@ textarea {
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/*
+ * ===================== READABILITY FLOORS (vd-ux-ui conventions 02 + 03) =====================
+ * One place, so every surface gets them - including files that still ask for 7px-11px type.
+ * Guard: src/components/__tests__/readability-floor.test.ts fails on a size or dim hex
+ * that this block does not cover. Measured walk: lyra-ux/walk-readability.mjs.
+ */
+
+/* Type floor: 12px on phones, 11px on desktop. The root is 15px, so rem alone undershoots. */
+:root {
+  --lyra-type-floor: 11px;
+}
+@media (max-width: 760px) {
+  :root {
+    --lyra-type-floor: 12px;
+  }
+}
+@layer utilities {
+  .text-\[7px\],
+  .text-\[8px\],
+  .text-\[8\.5px\],
+  .text-\[9px\],
+  .text-\[9\.5px\],
+  .text-\[10px\],
+  .text-\[10\.5px\],
+  .text-\[11px\],
+  .text-\[11\.5px\],
+  .md\:text-\[10px\],
+  .sm\:text-\[9\.5px\] {
+    font-size: max(var(--lyra-type-floor), 11px);
+  }
+
+  /* Dim ink written as hex or faded with opacity measured 2.7-3.7:1. Hold it at the AA token. */
+  .text-\[\#5e6b78\],
+  .text-ink-dim\/50,
+  .text-ink-dim\/60,
+  .text-ink-dim\/80 {
+    color: var(--lyra-ink-dim);
+  }
+}
+
+/*
+ * Touch: a 44px hit area without 44px slabs - the lozenge keeps its dense size and a transparent
+ * pseudo-element carries the target (chip contract, convention 04). :where() keeps specificity at
+ * zero so `absolute` / `fixed` / `after:` utilities still win.
+ */
+@media (pointer: coarse) {
+  :where(button, summary, [role='tab'], [role='switch'], a[href]:not(p a, li a, td a)) {
+    position: relative;
+  }
+  :where(button, summary, [role='tab'], [role='switch'], a[href]:not(p a, li a, td a))::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+  /* The hit area must not turn a sideways chip rail into a vertical scroller. */
+  :where(.overflow-x-auto):not(.overflow-y-auto, [class*='max-h-']) {
+    overflow-y: hidden;
+  }
+  /* Form controls cannot carry a pseudo-element, so they take the height themselves. */
+  input:not([type='checkbox'], [type='radio'], [type='hidden']),
+  select {
+    min-height: 44px;
+  }
+  input[type='checkbox'],
+  input[type='radio'] {
+    min-width: 24px;
+    min-height: 24px;
+  }
 }
