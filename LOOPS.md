@@ -975,6 +975,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `user_settings` | none | reader state: the app writes and reads it |
 | `user_strategies` | none | in the schema; no code reads or writes it |
 | `user_trade_logs` | none | reader state: the app writes and reads it |
+| `trade_reasons` | none | the person's own note on a trade: written and read back by the Trade Log |
 <!-- loops-tables:end -->
 
 ---

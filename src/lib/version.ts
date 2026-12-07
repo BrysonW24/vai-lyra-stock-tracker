@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.178.3',
+    date: '2026-12-07',
+    title: 'A decision journal on the Trade Log',
+    highlights: [
+      'Write why you bought, beside any logged buy. It is shown back with the engine\'s reading from when you wrote it and the price change 30 and 90 days later.',
+      'A reading is only recorded when you write within a day of the trade. Until the account table is switched on, reasons are saved on this device.',
+    ],
+  },
+  {
     version: '0.159.2',
     date: '2026-12-07',
     title: 'A weekly report on how messages are doing',

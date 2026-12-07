@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.178.3] - 2026-12-07
+
+A decision journal on the Trade Log.
+
+### Changed
+
+- Write why you bought, beside any logged buy. It is shown back with the engine's reading from when you wrote it and the price change 30 and 90 days later.
+- A reading is only recorded when you write within a day of the trade. Until the account table is switched on, reasons are saved on this device.
+
 ## [0.159.2] - 2026-12-07
 
 A weekly report on how messages are doing.
@@ -2376,7 +2385,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.2...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.3...HEAD
+[0.178.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.2...v0.178.3
 [0.159.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.1...v0.159.2
 [0.159.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.159.0...v0.159.1
 [0.159.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.158.0...v0.159.0

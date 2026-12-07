@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { formatCurrency } from '@/lib/format';
+import { TradeJournal } from '@/components/trades/TradeJournal';
 import {
   loadLocalTradeLogs,
   undoLocalTradeLog,
@@ -172,6 +173,8 @@ export function TradeLogView() {
           </table>
         </div>
       )}
+
+      {logs.some((log) => log.status === 'applied') && <TradeJournal trades={logs.filter((log) => log.status === 'applied')} />}
 
       <p className="text-[10px] text-ink-dim">
         {demo
