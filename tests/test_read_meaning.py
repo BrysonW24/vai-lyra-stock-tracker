@@ -96,6 +96,57 @@ def test_only_a_count_of_names_or_setups_is_read_as_a_figure(written: str, check
     assert counted_digits(written) == checked
 
 
+# Every form a count can take in words. None of these numbers is on the broad-selloff sheet.
+_INVENTED = {
+    **{f"About {word} names fell.": None for word in (
+        "four", "eight", "eleven", "thirteen", "fourteen", "fifteen", "sixteen", "eighteen", "nineteen",
+        "thirty", "forty", "fifty", "seventy", "eighty", "ninety",
+    )},
+    "About a hundred names were scanned.": None,
+    "Lyra scanned one hundred names.": None,
+    "A hundred stocks were checked.": None,
+    "Two hundred and five names were checked.": None,
+    "Hundred names were checked.": None,
+    "About a thousand names were checked.": None,
+    "Five thousand tickers were checked.": None,
+    "Lyra scanned about a hundred.": None,
+    "Lyra scanned around fifty.": None,
+    "Roughly seventy of them ended lower.": None,
+    "Nearly forty fell.": None,
+    "Forty fell on the day.": None,
+    "More than a hundred companies were checked.": None,
+}
+
+
+@pytest.mark.parametrize("sentence", list(_INVENTED))
+def test_an_invented_count_written_in_words_is_dropped_like_digits(sentence: str) -> None:
+    sheet = build_sheet(_facts("broad-selloff"))
+    read = f"{sentence} The median move was down 7.7%. AMD fell 17.3%."
+    assert guard_ai_read(read, sheet).removed == [sentence]
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        # Counts on the sheet, in words.
+        "Sixty-one names were scanned.",
+        "Lyra scanned about sixty-one.",
+        "About sixty fell.",
+        # Numbers that count nothing the facts count.
+        "Decliners led by more than three to one.",
+        "It was the weakest session in about twenty sessions.",
+        "Seven of the eight groups fell.",
+        "Of the eight groups, seven fell.",
+        "AMD was not the only one.",
+        "This one fell hardest.",
+    ],
+)
+def test_a_correct_read_may_still_say_it(sentence: str) -> None:
+    sheet = build_sheet(_facts("broad-selloff"))
+    read = f"{sentence} The median move was down 7.7%. AMD fell 17.3%."
+    assert guard_ai_read(read, sheet).removed == []
+
+
 def test_names_a_group_goes_by_are_longest_first() -> None:
     assert names_for("cloud_data", "cloud and data") == ("cloud and data", "cloud & data", "cloud")
     assert names_for("mega_cap_platform", "mega-cap platforms")[0] == "mega cap platforms"
