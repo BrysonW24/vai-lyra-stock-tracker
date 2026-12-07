@@ -49,7 +49,7 @@ function withDefect(file, damage, gate) {
   }
 }
 
-const GATES = ['check-onboarding-parity.mjs', 'check-onboarding-contract.mjs', 'check-skill-chains.mjs', 'check-ledgers.mjs'];
+const GATES = ['check-onboarding-parity.mjs', 'check-onboarding-contract.mjs', 'check-skill-chains.mjs', 'check-ledgers.mjs', 'check-loops.mjs'];
 
 describe('the gates pass on the repo as it is', () => {
   it.each(GATES)('%s', (gate) => {
@@ -90,6 +90,35 @@ describe('each gate goes red on the thing it exists to catch', () => {
     const result = withDefect('harness-incidents.jsonl', (text) => `${text}{not json\n`, 'check-ledgers.mjs');
     expect(result.status).toBe(1);
     expect(result.output).toContain('invalid JSON');
+  });
+});
+
+describe('the loop map', () => {
+  const loops = (file, damage) => {
+    const result = withDefect(file, damage, 'check-loops.mjs');
+    expect(result.status).toBe(1);
+    return result.output;
+  };
+
+  it('a new table with no loop entry', () => {
+    expect(loops('supabase/migrations/999_zz.sql', () => 'create table public.zz_orphan (id int);\n')).toContain('zz_orphan exists but has no row');
+  });
+
+  it('a new workflow with no loop entry', () => {
+    expect(loops('.github/workflows/zz-orphan.yml', () => 'name: zz\n')).toContain('zz-orphan.yml exists but has no row');
+  });
+
+  it('a table the schema has dropped', () => {
+    expect(loops('supabase/migrations/999_zz.sql', () => 'drop table if exists public.chat_turns;\n')).toContain('names chat_turns, which does not exist');
+  });
+
+  it('a workflow the document still names after it has gone', () => {
+    expect(loops('LOOPS.md', (md) => `${md}\nSee gone-job.yml.\n`)).toContain('gone-job.yml, which is not a workflow');
+  });
+
+  it('a row pointing at a loop that is not there, or at none without a reason', () => {
+    expect(loops('LOOPS.md', (md) => md.replace('| `chat_turns` | 8 |', '| `chat_turns` | 42 |'))).toContain('loop "42"');
+    expect(loops('LOOPS.md', (md) => md.replace(/\| `activation_events` \| none \| [^|]+ \|/, '| `activation_events` | none |  |'))).toContain('without saying why');
   });
 });
 
