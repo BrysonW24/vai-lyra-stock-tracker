@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.157.0] - 2026-12-07
+
+Groundwork: one summary of each reader.
+
+### Changed
+
+- Lyra can now put together one summary of a signed-in reader from their own records: holdings and their plans, goal, watchlist and recent messages.
+- It is built by code, never by an AI. The chat and scheduled messages do not use it yet.
+
 ## [0.149.13] - 2026-12-07
 
 Plan sizes in your currency, no advice to rebalance, no prices for retired tickers.
@@ -2148,7 +2157,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.13...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.157.0...HEAD
+[0.157.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.13...v0.157.0
 [0.149.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.8...v0.149.13
 [0.149.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.7...v0.149.8
 [0.149.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.6...v0.149.7

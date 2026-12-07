@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.157.0',
+    date: '2026-12-07',
+    title: 'Groundwork: one summary of each reader',
+    highlights: [
+      'Lyra can now put together one summary of a signed-in reader from their own records: holdings and their plans, goal, watchlist and recent messages.',
+      'It is built by code, never by an AI. The chat and scheduled messages do not use it yet.',
+    ],
+  },
+  {
     version: '0.149.13',
     date: '2026-12-07',
     title: 'Plan sizes in your currency, no advice to rebalance, no prices for retired tickers',
