@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { MarketUniverseSelection, MARKET_CATEGORIES, MarketCategory } from '@/lib/onboarding';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
+import { PILOT_OPENING } from '@/lib/pilot';
 
 // Lyra brand gradient sampled across the sector grid: blue -> cyan -> green ->
 // yellow -> orange, so the coverage reads as one gradient sweep. Artistic gradient
@@ -69,6 +70,7 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
   return (
     <div className="space-y-4">
       <p className="text-[12px] leading-snug text-ink-2">
+        {PILOT_OPENING}{' '}
         {solo
           ? 'Without an account, Lyra scores a handful of US tech names from daily prices.'
           : `Lyra continuously scans ${count ? `${count} ` : ''}top US (NASDAQ/NYSE) tech names - hourly.${unread}`}{' '}

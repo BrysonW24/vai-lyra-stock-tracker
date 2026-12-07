@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MetricStrip } from '@/components/MetricStrip';
+import { MarketUniverseSelector } from '@/components/onboarding/MarketUniverseSelector';
+import { SignalTable } from '@/components/SignalTable';
+import { demoDashboardData } from '@/lib/demo-data';
 import { InterestChecklist } from '@/components/preferences/InterestChecklist';
 import { TickerNotScanned } from '@/components/TickerNotScanned';
 import { MarketReadView } from '@/components/updates/MarketReadView';
@@ -8,7 +12,7 @@ import { SoloMarketReadView } from '@/components/updates/SoloMarketRead';
 import { PILOT_LINE } from '@/lib/circle/ui';
 import { PILOT_OPENING } from '@/lib/pilot';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }), usePathname: () => '/' }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }), usePathname: () => '/', useSearchParams: () => new URLSearchParams() }));
 
 afterEach(cleanup);
 
@@ -20,6 +24,9 @@ describe('the screens that state coverage', () => {
       <TickerNotScanned key="ticker" symbol="ZZZZ" scannedCount={12} examples={[]} />,
       <MarketReadView key="updates" read={null} available />,
       <SoloMarketReadView key="solo-updates" read={null} />,
+      <MetricStrip key="home-tiles" data={demoDashboardData} />,
+      <SignalTable key="radar" signals={demoDashboardData.signals} />,
+      <MarketUniverseSelector key="universe" selection={{} as never} onChange={() => {}} onNext={() => {}} />,
     ]) {
       expect(render(screen).container.textContent).toContain(PILOT_OPENING);
       cleanup();

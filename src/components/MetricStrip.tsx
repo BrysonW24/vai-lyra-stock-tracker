@@ -5,6 +5,7 @@ import { Activity, BellRing, BriefcaseBusiness, Radar, TrendingDown, TrendingUp,
 import { useEffect, useRef, useState } from 'react';
 import type { DashboardData } from '@/types/scanner';
 import { RotatingFaces } from '@/components/RotatingFaces';
+import { PILOT_OPENING } from '@/lib/pilot';
 import { useAlertPrefs, ALERT_MODES } from '@/lib/alert-prefs';
 import { formatCurrency, formatNumber, formatSignedNumber, formatSignedPercent, relativeTime, scanTimeframe } from '@/lib/format';
 
@@ -292,6 +293,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
           </div>
         );
       })}
+      <p className="col-span-full text-[11px] text-ink-3">{PILOT_OPENING}</p>
     </section>
   );
 }
