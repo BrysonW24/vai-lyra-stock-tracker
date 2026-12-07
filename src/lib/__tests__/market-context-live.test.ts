@@ -1,8 +1,8 @@
 /**
  * The first reader of market_context_snapshots. Pins the three honesty contracts:
- * live rows map field-for-field and are marked 'live'; every gap (no client, error,
- * empty table, malformed payload) degrades to the demo snapshot marked 'sample';
- * and the macro overlay only claims 'live' for series the snapshot actually carries.
+ * live rows map field-for-field and are marked 'live'; the demo snapshot ('sample') is only
+ * for no database, while an error or empty table is 'unavailable'; and the macro overlay only
+ * claims 'live' for series the snapshot actually carries.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -68,17 +68,17 @@ describe('getMarketContextLive', () => {
     expect(snapshot.goldPrice).toBeNull();
   });
 
-  it('degrades to the sample on no client / error / empty table', async () => {
+  it('shows the sample only with no database; an error or empty table is unavailable', async () => {
     state.client = false;
     expect((await getMarketContextLive()).source).toBe('sample');
 
     state.client = true;
     state.error = { message: 'boom' };
-    expect((await getMarketContextLive()).source).toBe('sample');
+    expect((await getMarketContextLive()).source).toBe('unavailable');
 
     state.error = null;
     state.row = null;
-    expect((await getMarketContextLive()).source).toBe('sample');
+    expect((await getMarketContextLive()).source).toBe('unavailable');
   });
 
   it('rejects an unknown regime string to neutral instead of trusting it', async () => {
@@ -109,11 +109,11 @@ describe('getMacroContextLive', () => {
   it('claims nothing live when the snapshot lacks the series', async () => {
     state.row = liveRow({ sp500_price: 6100 });
     const macro = await getMacroContextLive();
-    expect(macro.liveOverlay).toBeUndefined();
-    expect(macro.isDemo).toBe(true);
+    expect(macro.liveOverlay).toEqual([]);
+    expect(macro.indicators).toEqual([]);
   });
 
-  it('returns the seeded base untouched on any gap', async () => {
+  it('returns the seeded base untouched when there is no database', async () => {
     state.client = false;
     const macro = await getMacroContextLive();
     expect(macro.isDemo).toBe(true);
@@ -165,20 +165,26 @@ describe('getMacroContextLive - live ABS/RBA rows', () => {
     expect(macro.isDemo).toBe(true); // AUD/USD and the ASX 200 are still seeded
   });
 
-  it('drops the sample badge only when every row is live', async () => {
+  it('shows only the rows that loaded, with no seeded ones beside them', async () => {
+    const macro = await getMacroContextLive();
+    expect(macro.indicators.map((i) => i.label)).toEqual(macro.liveOverlay);
+    expect(macro.isDemo).toBe(false);
+  });
+
+  it('carries no sample badge when every row is live', async () => {
     state.row = liveRow({ audusd_price: 0.6584, audusd_change_pct: -0.42, axjo_price: 8231.4, axjo_change_pct: 0.3 });
     const macro = await getMacroContextLive();
     expect(macro.liveOverlay).toHaveLength(macro.indicators.length);
     expect(macro.isDemo).toBe(false);
   });
 
-  it('never lets a hung statistics API stall the page - it draws the badged seed rows instead', async () => {
+  it('never lets a hung statistics API stall the page - it draws without those figures', async () => {
     econ.hang = true;
     const started = Date.now();
     const macro = await getMacroContextLive('AU', { economyBudgetMs: 30 });
     expect(Date.now() - started).toBeLessThan(2000);
-    expect(macro.isDemo).toBe(true);
-    expect(macro.liveOverlay).toBeUndefined();
+    expect(macro.indicators).toEqual([]);
+    expect(macro.stanceLabel).toBe('Data unavailable');
   });
 
   it('builds no row for a figure that did not load', () => {

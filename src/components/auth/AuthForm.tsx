@@ -172,9 +172,9 @@ export function AuthForm({ mode, initialError = null }: { mode: 'login' | 'signu
 
       <p className="mt-4 text-center text-xs text-[#8190a0]">
         {mode === 'signup' ? (
-          <>Already have an account? <Link href="/auth/login" className="text-[#f3a33a] hover:underline">Sign in</Link></>
+          <>Already have an account? <Link href="/auth/login" className="max-sm:inline-flex max-sm:min-h-[44px] max-sm:items-center text-[#f3a33a] hover:underline">Sign in</Link></>
         ) : (
-          <>New here? <Link href="/auth/signup" className="text-[#f3a33a] hover:underline">Create an account</Link></>
+          <>New here? <Link href="/auth/signup" className="max-sm:inline-flex max-sm:min-h-[44px] max-sm:items-center text-[#f3a33a] hover:underline">Create an account</Link></>
         )}
       </p>
     </div>

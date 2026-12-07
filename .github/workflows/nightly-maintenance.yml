@@ -123,6 +123,7 @@ jobs:
       DEFAULT_USER_ID: ${{ secrets.DEFAULT_USER_ID }}
       APP_BASE_URL: ${{ vars.APP_BASE_URL || secrets.APP_BASE_URL }}
       NOTIFICATION_DISPATCH_SECRET: ${{ secrets.NOTIFICATION_DISPATCH_SECRET }}
+      ENABLE_GOAL_STANDING: ${{ vars.ENABLE_GOAL_STANDING || 'false' }}
       # Lights up the news / fundamentals / events workers. Until this secret exists HERE (it has
       # only ever been set on the web host, which runs none of them) those three run on the demo
       # provider and persist nothing. Calls are paced to the free tier (workers/finnhub_http.py),
@@ -160,12 +161,28 @@ jobs:
       # These three run even when an earlier step failed: a broken outcome pass must not also
       # cost the digest and the delivery sweep. The job still ends red.
       - name: Label signal outcomes + send follow-ups
+        id: outcomes
         if: ${{ !cancelled() }}
         run: python -m workers.stock_scanner.outcome_job
 
       - name: Send daily digest (weekly report on Fridays)
         if: ${{ !cancelled() }}
         run: python -m workers.stock_scanner.digest_job
+
+      # Retention, after tonight's outcomes are measured and the digest has read its week. OFF unless
+      # the repository variable PRUNE_OLD_ROWS is set: 'dry-run' prints counts, 'on' deletes.
+      # Deleting cannot be undone, so only the founder sets it.
+      - name: Prune rows past retention
+        if: ${{ !cancelled() && steps.outcomes.outcome == 'success' && (vars.PRUNE_OLD_ROWS == 'dry-run' || vars.PRUNE_OLD_ROWS == 'on') }}
+        env:
+          SUPABASE_POOLER_URL: ${{ secrets.SUPABASE_POOLER_URL }}
+          APPLY: ${{ vars.PRUNE_OLD_ROWS == 'on' && '1' || '0' }}
+        run: |
+          if [ -z "$SUPABASE_POOLER_URL" ]; then
+            echo "::notice::SUPABASE_POOLER_URL is not set, so nothing was counted or pruned."
+            exit 0
+          fi
+          PGCONNECT_TIMEOUT=20 psql "$SUPABASE_POOLER_URL" -X -q -v apply="$APPLY" -f scripts/prune-old-rows.sql
 
       # Not `curl -sf`: that exits 22 on any 4xx/5xx while hiding the status, body, and
       # response headers - a 0.2s edge rejection and a 401 from the route look identical.

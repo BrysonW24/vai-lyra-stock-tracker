@@ -32,6 +32,10 @@ test('a newcomer can finish onboarding and the book is saved', async ({ page, pr
   await heading(/command cent(re|er)\./);
   await button('Continue').click();
   await button('Yes, I have traded before').click();
+  // Nothing is pre-selected, so the step stays locked until each question is answered.
+  for (const answer of ['Intermediate', 'Long-term investor', 'Grow my portfolio', 'Weekly', 'Balanced']) {
+    await button(answer).click();
+  }
   await button('Next: Market universe').click();
   await heading(/market universe/);
   await button('Continue').click();

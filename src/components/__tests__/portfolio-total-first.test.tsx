@@ -1,0 +1,27 @@
+// @vitest-environment jsdom
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { render, cleanup, screen } from '@testing-library/react';
+import { PortfolioView } from '@/components/portfolio/PortfolioView';
+import type { DashboardData } from '@/types/scanner';
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {} }) }));
+vi.mock('@/components/portfolio/AddHoldingForm', () => ({ AddHoldingForm: () => null }));
+vi.mock('@/lib/use-solo-quotes', () => ({ useSoloQuotes: () => ({}) }));
+
+afterEach(cleanup);
+
+const holding = {
+  symbol: 'NVDA', quantity: 10, averagePrice: 100, currentPrice: 120, marketValue: 1200, unrealisedPnl: 200,
+  unrealisedPnlPercent: 20, portfolioWeight: 100, signalScore: 50, scoreDelta: 0, signalStatus: 'no_signal',
+  actionState: 'hold', rsi: 50, macdState: 'flat', riskState: 'neutral', currency: 'USD',
+  explanation: { action: 'hold', triggeredBecause: [], missingConfirmation: [], riskNotes: [] },
+};
+const data = { generatedFrom: 'supabase', mode: 'supabase', portfolio: [holding], signals: [], latestRun: { timeframe: '1h' } } as unknown as DashboardData;
+
+describe('portfolio headline', () => {
+  it('shows the total, then the change since purchase', () => {
+    render(<PortfolioView data={data} />);
+    const panel = screen.getByRole('region', { name: 'Portfolio total' });
+    expect(panel.textContent).toMatch(/Total value\$1,200\.00\+\$200\.00 \(\+20\.0%\) since you bought/);
+  });
+});

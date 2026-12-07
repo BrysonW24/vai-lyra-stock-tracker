@@ -27,6 +27,13 @@ describe('Solo ticker page', () => {
     expect(html).not.toMatch(/last scan|previous scan|two scans/i);
   });
 
+  it('shows only the daily move - Solo has no hourly prices', () => {
+    const html = renderToStaticMarkup(<TickerDetail signal={{ ...read, priceChange1h: Number.NaN, priceChange1d: -7.8 }} intel={intel} />);
+    expect(html).not.toContain('1H');
+    expect(html).toContain('-7.8%');
+    expect(renderToStaticMarkup(<TickerDetail signal={read} intel={{ ...intel, pageMode: 'supabase' }} />)).toContain('1H / 1D');
+  });
+
   it('claims no read time for a sample row', () => {
     const html = renderToStaticMarkup(<TickerDetail signal={{ ...sample, sample: true }} intel={intel} />);
     expect(html).toContain('Sample, not read');
