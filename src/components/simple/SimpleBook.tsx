@@ -6,6 +6,8 @@ import type { DashboardData, PortfolioHolding } from '@/types/scanner';
 import { formatCurrency, formatSignedPercent, toneClass } from '@/lib/format';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
+import { useSoloQuotes } from '@/lib/use-solo-quotes';
+import { bookTotals } from '@/lib/portfolio-totals';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { TickerLogo } from '@/components/TickerLogo';
 import { SimpleEmpty } from '@/components/simple/SimpleSection';
@@ -24,19 +26,21 @@ export function SimpleBook({ data }: { data: DashboardData }) {
     data.mode === 'solo' ? true : data.mode === 'supabase' ? false : !isSupabaseConfigured();
   const [holdings, setHoldings] = useState<PortfolioHolding[]>(data.portfolio);
 
+  const quotes = useSoloQuotes(data.signals, soloMode);
+
   useEffect(() => {
     function sync() {
       const local = loadLocalHoldings();
       setHoldings(
         soloMode || (data.generatedFrom !== 'supabase' && local.length > 0)
-          ? buildLocalPortfolioHoldings(local, data.signals)
+          ? buildLocalPortfolioHoldings(local, data.signals, quotes)
           : data.portfolio,
       );
     }
     sync();
     window.addEventListener(PORTFOLIO_CHANGED_EVENT, sync);
     return () => window.removeEventListener(PORTFOLIO_CHANGED_EVENT, sync);
-  }, [soloMode, data.portfolio, data.signals, data.generatedFrom]);
+  }, [soloMode, data.portfolio, data.signals, data.generatedFrom, quotes]);
 
   if (holdings.length === 0) {
     return (
@@ -50,31 +54,24 @@ export function SimpleBook({ data }: { data: DashboardData }) {
     );
   }
 
-  // Finite guards: unscanned rows carry NaN market fields by contract (2026-08-14 audit).
-  const priced = holdings.filter((h) => Number.isFinite(h.marketValue));
-  const totalValue = priced.reduce((sum, h) => sum + h.marketValue, 0);
-  const totalPnl = priced.reduce((sum, h) => sum + h.unrealisedPnl, 0);
-  const cost = priced.reduce(
-    (sum, h) =>
-      sum + (Number.isFinite(h.unrealisedPnlPercent) ? h.marketValue / (1 + h.unrealisedPnlPercent / 100) : 0),
-    0,
-  );
-  const totalPct = cost > 0 ? (totalPnl / cost) * 100 : Number.NaN;
+  const book = bookTotals(holdings);
   const shown = [...holdings].sort((a, b) => (b.marketValue || 0) - (a.marketValue || 0)).slice(0, 5);
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="font-mono text-2xl font-semibold tabular-nums text-ink-title">
-          {formatCurrency(totalValue)}
+          {formatCurrency(book.value, book.currency)}
         </span>
-        <span className={`font-mono text-[13px] tabular-nums ${toneClass(totalPnl)}`}>
-          {formatCurrency(totalPnl)} {Number.isFinite(totalPct) ? `(${formatSignedPercent(totalPct)})` : ''}
+        <span className={`font-mono text-[13px] tabular-nums ${toneClass(book.pnl)}`}>
+          {formatCurrency(book.pnl, book.currency)} {Number.isFinite(book.pnlPct) ? `(${formatSignedPercent(book.pnlPct)})` : ''}
         </span>
         <span className="text-[12px] text-ink-3">
           {holdings.length} {holdings.length === 1 ? 'holding' : 'holdings'}
         </span>
       </div>
+
+      {book.note && <p className="text-[12px] text-accent">{book.note}</p>}
 
       <ul className="divide-y divide-line/70">
         {shown.map((h) => (
@@ -87,12 +84,12 @@ export function SimpleBook({ data }: { data: DashboardData }) {
               <span className="min-w-0 flex-1">
                 <span className="block font-mono text-[13px] font-semibold text-ink">{h.symbol}</span>
                 <span className="block truncate text-[11px] text-ink-3">
-                  {h.scanned === false ? 'Not scanned - outside the hourly universe' : h.suggestedAction}
+                  {h.scanned === false ? 'Not scanned, price only' : h.suggestedAction}
                 </span>
               </span>
               <span className="shrink-0 text-right">
                 <span className="block font-mono text-[13px] tabular-nums text-ink-title">
-                  {formatCurrency(h.marketValue)}
+                  {formatCurrency(h.marketValue, h.currency)}
                 </span>
                 <span className={`block font-mono text-[11px] tabular-nums ${toneClass(h.unrealisedPnl)}`}>
                   {formatSignedPercent(h.unrealisedPnlPercent)}

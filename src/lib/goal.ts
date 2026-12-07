@@ -119,7 +119,7 @@ export function computeGoalProgress(input: GoalInput): GoalProgress {
 
   const goalLabel = input.primaryGoal ? input.primaryGoal.replace(/_/g, ' ') : null;
   const headline = `${fmt(equity)} of ${fmt(target)}${targetIsMilestone ? ' (next milestone)' : ' target'} - ${progressPct}% there`;
-  const returnBit = investedBasis > 0 ? `${investedReturnDollars >= 0 ? '+' : ''}${fmt(Math.abs(investedReturnDollars))} (${totalReturnPct >= 0 ? '+' : ''}${totalReturnPct}%) on invested capital` : 'no positions open yet';
+  const returnBit = investedBasis > 0 ? `${investedReturnDollars >= 0 ? '+' : '-'}${fmt(Math.abs(investedReturnDollars))} (${totalReturnPct >= 0 ? '+' : ''}${totalReturnPct}%) on invested capital` : 'no positions open yet';
   const paceBit =
     monthsToTargetAtContribution !== null
       ? `${fmt(remaining)} to go - about ${monthsToTargetAtContribution} month${monthsToTargetAtContribution === 1 ? '' : 's'} on your top-ups alone.`

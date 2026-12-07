@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildWorldSnapshot, cleanBars, dayIn, describeMove, techPulse, THRESHOLDS, type DailyBars, type InstrumentMove } from '../compute';
 import { parseChart, QUOTE_SYMBOL_RE } from '../fetch';
-import { instrumentsMentioned, WORLD_INSTRUMENTS, type WorldInstrument } from '../instruments';
+import { BOARD_INSTRUMENTS, instrumentsMentioned, WORLD_INSTRUMENTS, type WorldInstrument } from '../instruments';
 import { formatChange, formatLevel, notableHtml, regionHtml, sessionLabel, techPulseHtml, worldFactsText } from '../text';
 
 // Absolute instants only - these tests must pass on a UTC runner and in Sydney alike.
@@ -105,7 +105,7 @@ describe('world compute', () => {
     const only = new Map<string, DailyBars>([['^N225', bars(endingWith(30, [100, 101]), 'Asia/Tokyo')]]);
     const snapshot = buildWorldSnapshot(only, NOW);
     expect(snapshot.moves.map((move) => move.symbol)).toEqual(['^N225']);
-    expect(snapshot.missing).toHaveLength(WORLD_INSTRUMENTS.length - 1);
+    expect(snapshot.missing).toHaveLength(BOARD_INSTRUMENTS.length - 1);
     expect(snapshot.missing).toContain('KOSPI');
     expect(worldFactsText(snapshot)).toContain('NOT READ THIS TIME: ');
   });
@@ -229,7 +229,7 @@ function weekdayBars(closes: number[], lastDay: string, timezone: string, hourUt
   return { closes, times, timezone, period: null };
 }
 
-const ASIA_ZONES: Record<string, string> = { Japan: 'Asia/Tokyo', Korea: 'Asia/Seoul', 'Hong Kong': 'Asia/Hong_Kong', China: 'Asia/Shanghai', Taiwan: 'Asia/Taipei' };
+const ASIA_ZONES: Record<string, string> = { Japan: 'Asia/Tokyo', Korea: 'Asia/Seoul', 'Hong Kong': 'Asia/Hong_Kong', China: 'Asia/Shanghai', Taiwan: 'Asia/Taipei', India: 'Asia/Kolkata', Singapore: 'Asia/Singapore' };
 const ASIA = WORLD_INSTRUMENTS.filter((instrument) => instrument.region === 'asia');
 
 /** Every Asian instrument: Japan's last bar on `japanDay` with `japanTail`, the rest on `restDay` up 1%. */
@@ -258,9 +258,9 @@ describe('a market on another day than its region (a holiday, a stalled feed)', 
   it("prints Friday's moves under Friday's date, never among the day's chips", () => {
     const lines = regionHtml(asia).split('\n');
     expect(lines[0]).toContain(`${sessionLabel('2026-11-23')} close`);
-    expect(lines).toContain(`As of ${sessionLabel('2026-11-20')}: Nikkei 225 -6.0% · Tokyo Electron -6.0% · Advantest -6.0% · SoftBank Group -6.0%`);
+    expect(lines).toContain(`As of ${sessionLabel('2026-11-20')}: Nikkei 225 -6.0% · Tokyo Electron -6.0% · Advantest -6.0% · SoftBank Group -6.0% · TOPIX (1306 fund) -6.0% · Lasertec -6.0% · Sony -6.0%`);
     const dayLines = lines.filter((line) => !line.startsWith('As of'));
-    expect(dayLines.join('\n')).not.toMatch(/Nikkei|Tokyo Electron|Advantest|SoftBank/);
+    expect(dayLines.join('\n')).not.toMatch(/Nikkei|Tokyo Electron|Advantest|SoftBank|TOPIX|Lasertec|Sony/);
     expect(dayLines.find((line) => line.startsWith('Tech:'))).toContain('TSMC +1.0%');
   });
 
@@ -268,9 +268,9 @@ describe('a market on another day than its region (a holiday, a stalled feed)', 
     // Japan's -6% days would each be "a sharp fall on the day" - Friday's, not Monday's.
     expect(holiday.notable.map((move) => move.symbol)).toEqual([]);
     expect(notableHtml(holiday)).not.toContain('Nikkei');
-    // Six tech names from the markets that traded, all up 1%; Japan's three are left out of the day.
+    // Eleven tech names from the markets that traded, all up 1%; Japan's five are left out of the day.
     expect(holiday.techPulse.avg1d).toBe(1);
-    expect(holiday.techPulse.count).toBe(9);
+    expect(holiday.techPulse.count).toBe(16);
   });
 
   it("gives the model each market's own session when it is not the region's", () => {

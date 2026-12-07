@@ -1,0 +1,43 @@
+name: Outcome Backfill
+
+# Run by hand, never on a schedule: labels setups older than the nightly's 90-day window, so the
+# track record holds them before any old signal is pruned. It writes signal_outcomes and nothing
+# else of note, and it is given no account, router or chat secret, so it cannot message anyone.
+
+on:
+  workflow_dispatch:
+    inputs:
+      lookback_days:
+        description: How many days of setups to label
+        required: true
+        default: '365'
+
+permissions:
+  contents: read
+
+# Same group as the nightly: the two must not label at the same time.
+concurrency:
+  group: nightly-maintenance
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: Production
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      OUTCOME_LOOKBACK_DAYS: ${{ inputs.lookback_days }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-worker
+
+      - name: Label older setups (no follow-ups)
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::error::The Supabase secrets are not set, so nothing would be labelled."
+            exit 1
+          fi
+          python -m workers.stock_scanner.outcome_job

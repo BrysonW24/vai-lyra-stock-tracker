@@ -1,0 +1,51 @@
+/** Only the sections sent are written - an unsent one must not blank the saved row. */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { NextRequest } from 'next/server';
+
+let writes: { table: string; row: Record<string, unknown> }[];
+
+vi.mock('@/lib/supabase/server', () => ({
+  createSupabaseServerClient: async () => ({
+    auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }) },
+    from: (table: string) => ({
+      upsert: async (row: Record<string, unknown>) => {
+        writes.push({ table, row });
+        return { error: null };
+      },
+      update: () => ({ eq: async () => ({ error: null }) }),
+    }),
+  }),
+}));
+
+import { POST } from './route';
+
+const send = async (body: unknown) => (await POST({ json: async () => body } as unknown as NextRequest)).json();
+const columns = (table: string) => Object.keys(writes.find((w) => w.table === table)?.row ?? {}).sort();
+
+beforeEach(() => {
+  writes = [];
+});
+
+describe('POST /api/onboarding', () => {
+  it('alerts alone leave the operator profile and progress untouched', async () => {
+    expect(await send({ alerts: { strongSetupAlerts: true } })).toEqual({ ok: true });
+    expect(writes.map((w) => w.table)).toEqual(['user_alert_preferences']);
+  });
+
+  it('a profile alone does not blank capital or strategy, and marks the profile answered', async () => {
+    await send({ profile: { experienceLevel: 'beginner' } });
+    expect(columns('operator_profiles')).not.toContain('cash_available');
+    expect(columns('operator_profiles')).not.toContain('strategy_id');
+    expect(columns('onboarding_progress')).toEqual(['operator_profile_completed', 'updated_at', 'user_id']);
+  });
+
+  it('one capital field writes only that field', async () => {
+    await send({ capital: { cashAvailable: 500 } });
+    expect(columns('operator_profiles')).toEqual(['cash_available', 'updated_at', 'user_id']);
+  });
+
+  it('refuses an empty body', async () => {
+    expect((await send({})).ok).toBe(false);
+    expect(writes).toEqual([]);
+  });
+});

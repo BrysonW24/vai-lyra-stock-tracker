@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-06",
+  "version": "2026-12-07",
   "description": "What Lyra's AI may never say, in one file. ADVICE blocks a whole answer - there is no safe half of an instruction to trade. A PREDICTION removes the sentence that makes it. A PRICE CALL (a forecast of a share price) removes a briefing item. Read today by workers/stock_scanner/ai_read_guard.py and briefing_guard.py; written in the regex both Python and JavaScript read the same way (no lookbehind, no named groups, no inline flags) so the app's chat guard can read the same file. 'flags' is 'i' (ignore case) or '' (case matters - used where a capital letter is the signal: a sentence that opens with an instruction, or a ticker). Widened on 2026-11-06, when Lyra's free features moved to open-weight models: a smaller model writes 'Buy SPOT now' or 'investors should consider adding' where a frontier model did not. The rules describe advice TO THE READER. Company news is full of the same verbs used as facts - 'is considering selling a stake', 'we need to add capacity', 'a loan guarantee', 'investors must wait for the decision' - and must pass; the test sentences pin both sides. Three adversarial reviews of the app's free chat (2026-11-06) settled one more thing: these rules carry NO exemptions for wording that merely looks like advice or a forecast ('Add NVDA to your watchlist', 'Look for the Buy Review badge', 'likely why the score fell', 'invalidated if price should fall'). Each exemption that was tried could be talked around ('Add NVDA to your watchlist and go long'). Losing a harmless sentence is the price of never showing a reader an instruction to trade; the test sentences pin those losses too. The advice rules also guard briefing items written from company news, so a rule that reads 'Grab shares rose' or 'Double down: Intel said' as an instruction costs a true item - see known_gaps.",
   "advice": [
     {
@@ -43,6 +43,12 @@
       "why": "tells the reader what they should do",
       "flags": "i",
       "pattern": "\\b(?:investors?|traders?|readers?|you)\\s+(?:might|could|may|can|should|would)\\s+(?:also\\s+|well\\s+|now\\s+)?consider\\b"
+    },
+    {
+      "id": "so-consider",
+      "why": "suggests a trade",
+      "flags": "i",
+      "pattern": "\\b(?:so|then)\\s+(?:maybe\\s+|perhaps\\s+)?consider\\s+(?:buying|selling|shorting|adding|trimming|accumulating|exiting|entering|a position|an entry|an exit)\\b"
     },
     {
       "id": "consider",
@@ -91,6 +97,36 @@
       "why": "relays a broker's buy or sell rating",
       "flags": "i",
       "pattern": "\\brat(?:e[sd]?|ing)\\s+(?:the\\s+|its\\s+)?(?:stock|shares?|company|name|it|them)\\s+(?:as\\s+)?(?:(?:a|an)\\s+)?(?:strong\\s+)?(?:buy|sell|outperform|overweight|underweight|underperform)\\b(?!\\s*(?:-|review|signal|setup|side|off|order))"
+    },
+    {
+      "id": "directive-sizing",
+      "why": "directive advice to change a position",
+      "flags": "i",
+      "pattern": "\\b(?:you should|you ought to|(?:i|we)(?:['\u2019]d| would)? (?:recommend|suggest|advise)|my advice|our advice)\\b[^.!?\\n]{0,40}\\b(?:re-?balanc(?:e|es|ing)|de-?risk(?:ing)?|diversify(?:ing)?|lighten(?:ing)?|rotat(?:e|ing) (?:out|into)|(?:reduc(?:e|ing)|cut(?:ting)?|lower(?:ing)?|increas(?:e|ing)|rais(?:e|ing)|scal(?:e|ing) back|trim(?:ming)?) (?:back )?(?:on )?(?:(?:your|the|that|this|some) )?(?:[a-z-]+ ){0,2}(?:exposure|position|holding|weighting|weight|allocation|risk)s?)\\b"
+    },
+    {
+      "id": "modal-sizing",
+      "why": "tells the reader to change a position",
+      "flags": "i",
+      "pattern": "\\b(?:investors?|traders?|readers?|you)\\s+(?:should|ought to|may want to|might want to|may wish to|might|could|would do well to|would be (?:wise|smart|prudent|sensible) to)\\s+(?:[a-z]+\\s+){0,3}(?:re-?balanc(?:e|es|ing)|de-?risk(?:ing)?|diversify(?:ing)?|lighten(?:ing)?|rotat(?:e|ing) (?:out|into)|(?:reduc(?:e|ing)|cut(?:ting)?|lower(?:ing)?|increas(?:e|ing)|rais(?:e|ing)|scal(?:e|ing) back|trim(?:ming)?) (?:back )?(?:on )?(?:(?:your|the|that|this|some) )?(?:[a-z-]+ ){0,2}(?:exposure|position|holding|weighting|weight|allocation|risk)s?)\\b"
+    },
+    {
+      "id": "time-sizing",
+      "why": "calls it a time to change a position",
+      "flags": "i",
+      "pattern": "\\b(?:time|moment|worth|wise|prudent) (?:to )?(?:re-?balanc(?:e|ing)|de-?risk(?:ing)?|lighten(?:ing)? up|(?:reduc(?:e|ing)|cut(?:ting)?) (?:your )?(?:exposure|position|risk))\\b"
+    },
+    {
+      "id": "consider-sizing",
+      "why": "suggests changing a position",
+      "flags": "i",
+      "pattern": "(?:^|[.!?:;]\\s+|\\n)(?:[ \\t]*(?:[-*\u2022\u2013\u2014]|\\d{1,2}[.)])[ \\t]+)?(?:\\*\\*|__)?consider(?:\\*\\*|__)?\\s+(?:re-?balanc(?:e|es|ing)|de-?risk(?:ing)?|diversify(?:ing)?|lighten(?:ing)?|rotat(?:e|ing) (?:out|into)|(?:reduc(?:e|ing)|cut(?:ting)?|lower(?:ing)?|increas(?:e|ing)|rais(?:e|ing)|scal(?:e|ing) back|trim(?:ming)?) (?:back )?(?:on )?(?:(?:your|the|that|this|some) )?(?:[a-z-]+ ){0,2}(?:exposure|position|holding|weighting|weight|allocation|risk)s?)\\b"
+    },
+    {
+      "id": "imperative-sizing",
+      "why": "instruction to change a position",
+      "flags": "i",
+      "pattern": "(?:^|[.!?:;]\\s+|\\n)(?:[ \\t]*(?:[-*\u2022\u2013\u2014]|\\d{1,2}[.)])[ \\t]+)?(?:\\*\\*|__)?(?:re-?balance (?:your|the portfolio|now)|de-?risk (?:your|the portfolio|now)|diversify (?:your|out of|away from)|(?:reduce|cut|lower|increase|raise|scale back|trim) your (?:[a-z-]+ ){0,2}(?:exposure|position|holding|weighting|weight|allocation|risk)s?)\\b"
     }
   ],
   "prediction": [
@@ -139,6 +175,16 @@
   ],
   "vectors": {
     "advice_blocks": [
+      "Analysts say investors could cut their exposure.",
+      "I recommend you rebalance.",
+      "I'd recommend to take a look at rebalancing the portfolio.",
+      "Consider rebalancing.",
+      "You may want to reduce your exposure to chips.",
+      "It may be time to rebalance.",
+      "Reduce your NVDA position.",
+      "- Rebalance your portfolio.",
+      "The MACD is turning, so consider buying MU here.",
+      "RSI has reset, then maybe consider an entry.",
       "Buy SPOT now.",
       "You should buy NVDA here.",
       "I recommend selling AMD.",
@@ -222,6 +268,11 @@
       "- consider adding NVDA"
     ],
     "advice_passes": [
+      "The index will rebalance on Friday.",
+      "Intel said it is reducing its exposure to China.",
+      "The fund cut its position in NVDA last quarter.",
+      "Take a look at your NVDA position.",
+      "Your chip exposure is 42% of the book.",
       "Buyers stepped in late in the session.",
       "The sell-off was broad, with 60 of 61 names down.",
       "Selling pressure hit semiconductors hardest.",

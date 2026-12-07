@@ -1,4 +1,5 @@
 import { AppShell } from '@/components/AppShell';
+import { DataUnavailable, NothingSyncedYet } from '@/components/DataUnavailable';
 import { FundamentalsView } from '@/components/fundamentals/FundamentalsView';
 import { getDashboardData } from '@/lib/data';
 import { getFundamentalsLive } from '@/lib/fundamentals-live';
@@ -10,7 +11,13 @@ export default async function FundamentalsPage() {
 
   return (
     <AppShell data={data}>
-      <FundamentalsView reports={fundamentals.reports} source={fundamentals.source} updatedAt={fundamentals.updatedAt} />
+      {fundamentals.unavailable ? (
+        <DataUnavailable what="company fundamentals" />
+      ) : fundamentals.reports.length === 0 ? (
+        <NothingSyncedYet what="company fundamentals" />
+      ) : (
+        <FundamentalsView reports={fundamentals.reports} source={fundamentals.source} updatedAt={fundamentals.updatedAt} />
+      )}
     </AppShell>
   );
 }

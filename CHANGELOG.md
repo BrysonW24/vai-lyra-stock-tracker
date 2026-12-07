@@ -26,6 +26,26 @@ A command menu in Telegram, and the same buttons under every circle read.
 - Circle reads carry Why?, Mute a name, Less like this and Open in Lyra, beside the thumbs-up.
 - A muted name stays in your holdings and is left out of your reads until you add it again.
 
+## [0.153.1] - 2026-12-07
+
+Robotics, quantum, AI, cybersecurity and chips, worldwide.
+
+### Changed
+
+- Lyra now follows 105 more companies and funds across those themes and the AI supply chain, in the US, Europe, Asia and Australia.
+- Ask the Telegram bot about a theme or one of these companies and it answers from the last saved closing prices, with their dates.
+- These figures start once the daily closing prices are being saved.
+
+## [0.153.0] - 2026-12-07
+
+More of Europe and Asia on the world board.
+
+### Changed
+
+- The world board and the Telegram reads now cover 67 markets, shares and currencies, up from 39.
+- Added: more European and Asian indices, chip and technology leaders, and five currencies against the US dollar.
+- Lyra can save each market's closing price after it shuts. This starts once the database change is applied; until then prices are read live as before.
+
 ## [0.152.0] - 2026-12-07
 
 Tick the company sizes you care about when you set up.
@@ -57,6 +77,126 @@ A free evening briefing: news pages Lyra opens itself, written by an open model,
 - It appears on Updates and AI Briefing. Items about names you hold or watch come first, ordered in your browser when you have no account - your holdings are not sent anywhere for this.
 - It is shown in the app only. Sending it to Telegram and email subscribers comes in a later release.
 - An old briefing says how old it is, and when none is coming Lyra says it is not running and what to read instead.
+
+## [0.149.13] - 2026-12-07
+
+Plan sizes in your currency, no advice to rebalance, no prices for retired tickers.
+
+### Changed
+
+- The AI trade plan now converts a share price into your own currency before sizing, at a dated exchange rate. With no recent rate it sizes nothing.
+- AI answers that tell you to rebalance, reduce or resize a holding are now blocked, like advice to buy or sell.
+- Lyra no longer prices tickers that have been retired, in signal explanations or the Telegram circle.
+
+## [0.149.9] - 2026-12-07
+
+Retired companies show no price, and Solo says when prices were read.
+
+### Changed
+
+- A company Lyra no longer covers is out of every list, and its page says so instead of showing a price.
+- Without an account, Lyra now says when prices were read and that they are daily, rather than describing an hourly scan.
+- Fixed: a namesake company's government contracts no longer show against Powell Industries.
+- Fixed: the rule of 72 calculator says money never doubles at a zero or negative rate, instead of showing an impossible time.
+
+## [0.149.8] - 2026-12-07
+
+The track record measures every setup, not just the oldest thousand.
+
+### Changed
+
+- The nightly job that measures how each setup turned out was only reading the oldest 1,000 of them, so newer ones were never measured. It now reads them all.
+- Older setups can be measured with a one-off run, which sends no messages.
+- Follow-up messages are limited to three a night, one per company.
+- Best rise and worst fall are now measured over the same 60 trading days for every setup.
+
+## [0.149.7] - 2026-12-07
+
+Answering one setup question no longer overwrites the rest of your setup.
+
+### Changed
+
+- Fixed: answering a single question from the setup checklist also saved default answers for everything else, resetting alert settings, capital and strategy on an account.
+- Fixed: without an account, the same action could empty the holdings and watchlist kept on your device.
+- Holdings added this way are added to your book rather than replacing it, and a save that fails now says so.
+
+## [0.149.6] - 2026-12-07
+
+No alert offers without an account, old records say how old they are, and two phone pages fit.
+
+### Changed
+
+- Without an account Lyra no longer offers alerts it cannot send, and it says its scores come from daily bars.
+- The track record and the scout now say when what they show is old.
+- Small caps fits a phone screen, and the sample-data banner is shorter there.
+
+## [0.149.4] - 2026-12-07
+
+The free AI pool says when it runs out.
+
+### Changed
+
+- Lyra now keeps a daily count of free AI answers and of requests no free provider could answer, shown on the operator page.
+- The first failure of a day can be sent to the operator, so a silent run of figures-only answers is noticed.
+- Every database table and scheduled job is now mapped to the loop that reads it, with a check that keeps the map true.
+
+## [0.149.3] - 2026-12-07
+
+Money totals that add up, live prices for every name you hold without an account, and no demo listings.
+
+### Changed
+
+- Fixed: a holding with no price had its cost counted but not its value, so a portfolio that was up could read as a large loss. It is now left out of both, and named beside the total.
+- Australian and US dollars are never added together. A single total covers one currency and says what is not in it.
+- Without an account, any US or ASX name you hold or watch now shows a live price marked "price only", and your watch rules appear in the Watchlist triggers table.
+- Setup no longer claims an hourly scan of about 100 names when you have no account.
+- The IPO list drops sample companies that had been showing as real listings, and says when the calendar has not synced.
+- A government contract is tagged to a company only when the recipient is that company.
+- Searching a company name opens that company, and the paper bot explains in words why it could not run.
+- Pages with nothing synced (IPOs, Calendar, Fundamentals) say so, instead of showing example companies.
+- Companies that have stopped trading under their old symbol are gone from the lists, and Pure Storage shows as P (Everpure).
+
+## [0.149.2] - 2026-12-07
+
+Ask Lyra what it alerted you to, and see real AI usage.
+
+### Changed
+
+- Signed in, you can ask chat "what did you alert me to?" or "show my trades" and it answers from your own alert history and trade log.
+- The AI Ops page now shows the last 30 days of real AI runs from every server, instead of an empty count.
+
+## [0.149.1] - 2026-12-07
+
+Every AI feature now has a test of its answers, and open models can be scored against it.
+
+### Changed
+
+- Lyra now refuses one more form of advice: a sentence that ends "so consider buying" is stopped, not only one that starts that way.
+- Each AI feature has saved good and bad answers that are checked on every change, and the model bake-off scores open models on the same cases before one is used.
+
+## [0.149.0] - 2026-12-07
+
+One door for every AI call: each one versioned, checked before you see it and recorded.
+
+### Changed
+
+- Every AI answer in the app now goes through the same path: a versioned prompt, a check against the figures Lyra computed, and one usage record. An answer that fails its check never reaches the screen.
+- Smart money only lists a company that its news headlines actually name, and one reading now serves everyone for an hour instead of a new model call on every visit.
+- AI requests made on an OpenAI key now ask OpenAI not to store them, and a Google key is no longer sent in the web address.
+
+## [0.148.1] - 2026-12-07
+
+A backend you can rely on: a scan that sees nothing says so, your alerts only ever go to you, and the rate-decision dates run into 2028.
+
+### Changed
+
+- Your alerts only ever go to you. If Lyra cannot work out where to send one, or sending fails, it now sends nothing rather than falling back to the operator's chat.
+- The public record of each scan no longer lists the tickers anyone holds or watches.
+- A scan that scores less than half the market is reported as failed instead of success, and one bad ticker or account no longer stops everyone else.
+- US Federal Reserve decision dates for 2027 and early 2028 and Reserve Bank of Australia dates for 2028 are on the calendar, with an alarm while there are still 60 days to add more.
+- News, earnings and listing data: a refused request is now reported as a failure rather than read as a quiet day, and the faults that would have stopped those figures being stored are fixed.
+- A symbol that has stopped trading or now belongs to something else is no longer scored. Five were retired, and Pure Storage is now tracked as P (Everpure).
+- Under the hood: the nightly maintenance run explains why it failed in plain words, and the database setup now creates every table the app uses.
 
 ## [0.148.0] - 2026-12-07
 
@@ -2091,12 +2231,20 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.0...HEAD
-[0.164.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.156.0...v0.164.0
-[0.156.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.152.0...v0.156.0
-[0.152.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.151.0...v0.152.0
-[0.151.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.150.0...v0.151.0
-[0.150.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.146.0...v0.150.0
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.1...HEAD
+[0.153.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.153.0...v0.153.1
+[0.153.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.13...v0.153.0
+[0.149.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.9...v0.149.13
+[0.149.9]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.8...v0.149.9
+[0.149.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.7...v0.149.8
+[0.149.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.6...v0.149.7
+[0.149.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.4...v0.149.6
+[0.149.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.3...v0.149.4
+[0.149.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.2...v0.149.3
+[0.149.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.1...v0.149.2
+[0.149.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.149.0...v0.149.1
+[0.149.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.148.1...v0.149.0
+[0.148.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.148.0...v0.148.1
 [0.148.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.146.0...v0.148.0
 [0.146.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.144.0...v0.146.0
 [0.144.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.143.0...v0.144.0

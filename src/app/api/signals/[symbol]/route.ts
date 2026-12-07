@@ -80,6 +80,13 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({ ok: false, reason: 'bad_symbol' }, { status: 400 });
   }
 
+  // A switched-off symbol still returns prices, for whatever now trades under those letters.
+  const supabase = await createSupabaseServerClient();
+  if (supabase) {
+    const { data: row } = await supabase.from('stock_tickers').select('is_active').eq('symbol', symbol).maybeSingle();
+    if (row?.is_active === false) return NextResponse.json({ ok: false, reason: 'retired' });
+  }
+
   const signal = await buildLiveSignal(symbol);
   if (!signal) {
     return NextResponse.json({ ok: false, reason: 'unavailable' });

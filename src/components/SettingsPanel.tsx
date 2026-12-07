@@ -3,17 +3,21 @@ import { pageTitleClass } from '@/lib/ui';
 import type { DashboardData } from '@/types/scanner';
 import { TickerLogo } from '@/components/TickerLogo';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { scanTimeframe } from '@/lib/format';
 
 interface SettingsPanelProps {
   data: DashboardData;
 }
 
 export function SettingsPanel({ data }: SettingsPanelProps) {
+  // No database: there is no worker or scan list, only the names scored from daily prices.
+  const solo = data.mode !== 'supabase';
+  const scored = new Set(data.signals.filter((signal) => !signal.sample).map((signal) => signal.symbol));
   const rules = [
     ['Strong setup threshold', data.thresholds.alert],
     ['Watchlist threshold', data.thresholds.watchlist],
     ['Signal change threshold', data.thresholds.signalChange],
-    ['Default timeframe', data.latestRun.timeframe.toUpperCase()],
+    ['Default timeframe', scanTimeframe(data)],
     ['RSI period', 14],
     ['MACD', '12 / 26 / 9'],
     ['SMA stack', '20 / 50 / 200'],
@@ -36,7 +40,7 @@ export function SettingsPanel({ data }: SettingsPanelProps) {
                 <th className="px-3 py-2">Sector</th>
                 <th className="px-3 py-2">Industry</th>
                 <th className="px-3 py-2">Exchange</th>
-                <th className="px-3 py-2">Scan</th>
+                <th className="px-3 py-2">{solo ? 'Scored' : 'Scan'}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -52,7 +56,11 @@ export function SettingsPanel({ data }: SettingsPanelProps) {
                   <td className="px-3 py-2">{ticker.sector}</td>
                   <td className="px-3 py-2">{ticker.industry}</td>
                   <td className="px-3 py-2">{ticker.exchange}</td>
-                  <td className={`px-3 py-2 ${ticker.isActive ? 'text-positive' : 'text-ink-3'}`}>{ticker.isActive ? 'enabled' : 'paused'}</td>
+                  {solo ? (
+                    <td className={`px-3 py-2 ${scored.has(ticker.symbol) ? 'text-positive' : 'text-ink-3'}`}>{scored.has(ticker.symbol) ? 'daily' : 'not scored'}</td>
+                  ) : (
+                    <td className={`px-3 py-2 ${ticker.isActive ? 'text-positive' : 'text-ink-3'}`}>{ticker.isActive ? 'enabled' : 'paused'}</td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -80,7 +88,9 @@ export function SettingsPanel({ data }: SettingsPanelProps) {
             <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Backend truth</h2>
           </div>
           <p className="mt-3 text-xs leading-5 text-ink-3">
-            RSI, MACD, scores, action states, portfolio risk, watchlist triggers, and alerts are produced by the worker and stored in Supabase.
+            {solo
+              ? 'This build has no database. Scores are computed from daily prices, and your holdings and watchlist stay in this browser.'
+              : 'RSI, MACD, scores, action states, portfolio risk, watchlist triggers, and alerts are produced by the worker and stored in Supabase.'}
           </p>
         </div>
 
