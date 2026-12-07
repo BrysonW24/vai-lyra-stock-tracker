@@ -10,7 +10,7 @@ import { erasePerson } from '@/lib/person-data';
  * - GET    returns everything Lyra holds about the user server-side, in one inspectable object
  *          (the "see what the twin knows about me" read-back the privacy doctrine requires).
  * - DELETE erases everything held about the account (lib/person-data: the rows the database would
- *          only blank, the paired chat's circle records, then the account, whose cascade takes the
+ *          only blank, the subscriptions under the confirmed email, then the account, whose cascade takes the
  *          rest). It can only ever delete the authenticated caller's own account.
  *
  * Doctrine: opt-in, inspectable, deletable (docs/strategy/2026-07-16-digital-trading-twin.md).

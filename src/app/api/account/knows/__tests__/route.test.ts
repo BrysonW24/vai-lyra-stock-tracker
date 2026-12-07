@@ -143,7 +143,7 @@ describe('/api/account/knows - found by a linked chat or confirmed email, as the
 
   it('lists sign-ups made signed out and what the Telegram circle holds', async () => {
     db.email = 'reader@example.com';
-    db.tables = { notification_channels: { data: [{ destination: '42', channel_type: 'telegram' }] }, briefing_subscribers: { data: [{ id: 's1' }] } };
+    db.tables = { telegram_chat_proofs: { data: [{ chat_id: '42' }] }, briefing_subscribers: { data: [{ id: 's1' }] } };
     redis.keys = {
       'lyra:circle:member:42': JSON.stringify({ chatId: '42', name: 'A', holdings: ['NVDA'] }),
       'lyra:circle:rated:42': ['m20261204'],
@@ -159,8 +159,35 @@ describe('/api/account/knows - found by a linked chat or confirmed email, as the
   });
 
   it('says data unavailable when the circle store cannot be read', async () => {
-    db.tables = { notification_channels: { data: [{ destination: '42', channel_type: 'telegram' }] } };
+    db.tables = { telegram_chat_proofs: { data: [{ chat_id: '42' }] } };
     Object.assign(redis, { keys: {}, down: true });
     expect(section((await read()).sections, 'records').facts).toContainEqual({ label: 'Telegram circle', value: 'data unavailable' });
+  });
+});
+
+describe('/api/account/knows - Telegram is listed only for a confirmed chat', () => {
+  const rows = { data: [{ channel_type: 'email', destination: 'a@example.com' }, { channel_type: 'telegram', destination: '42' }] };
+  const messages = async () => section((await read()).sections, 'messages').facts;
+
+  it('lists it when this account confirmed that chat', async () => {
+    db.tables = { notification_channels: rows, telegram_chat_proofs: { data: [{ chat_id: '42' }] } };
+    expect(await messages()).toContainEqual({ label: 'Channels', value: 'email, telegram' });
+  });
+
+  it.each([
+    ['no chat is confirmed', []],
+    ['a different chat is confirmed', [{ chat_id: '7' }]],
+  ])('leaves it out when %s', async (_why, proofs) => {
+    db.tables = { notification_channels: rows, telegram_chat_proofs: { data: proofs } };
+    const facts = await messages();
+    expect(facts).toContainEqual({ label: 'Channels', value: 'email' });
+    expect(facts.map((fact) => fact.label)).not.toContain('Telegram');
+  });
+
+  it.each(['PGRST205', '42501', '57014'])('says it cannot be confirmed when the record cannot be read (%s)', async (code) => {
+    db.tables = { notification_channels: { data: [rows.data[1]] }, telegram_chat_proofs: { error: { code } } };
+    const facts = await messages();
+    expect(facts).toContainEqual({ label: 'Channels', value: 'none confirmed' });
+    expect(facts).toContainEqual({ label: 'Telegram', value: 'the connection cannot be confirmed' });
   });
 });

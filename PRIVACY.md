@@ -34,7 +34,7 @@ page at `/privacy`.
   the topics and company sizes you follow, the tickers you add and the ones you mute, which reads you chose and, until you finish signing up,
   which step you are on, what you tick at the one-time check-in, which take-a-look notes you were sent (14 days, once those are switched on), only if noticing is switched on, which tickers you ask about (14 days; one asked about often can show in
   your reads for 30 days, and /me shows, clears or switches that off), what you ask Lyra to cover with /tickers, your feedback notes and your thumbs on reads. It is kept in Lyra's
-  server-side store, not the database. /leave deletes it, except feedback notes you sent.
+  server-side store. Today that store is the only place. The database can be switched on in two steps. In the first, your member record (first name, role, join date, topics, company sizes, tickers you add and mute, read choices, and whether reads are paused and by whom) is also copied to the database and is still read from the server-side store. In the second, it is also read from the database. In both, your chat, your /tickers requests, your thumbs and your feedback notes are not copied, and the linked record described below is made for your chat. /leave deletes it, including any copy in the database, except feedback notes you sent.
 - **Anonymous, aggregate usage analytics** (via Vercel Web Analytics): page views and
   interaction counts. No cookies, and no profiling of individuals.
 - To see whether messages are working, Lyra counts how many were sent, failed, rated, paused or stopped, and how many were followed within a day by a trade logged in Lyra, by day, kind of message and channel. It also counts taps on Why?, taps on mute, and the reason
@@ -43,6 +43,7 @@ page at `/privacy`.
   as written by code. So that one message is not counted twice when a trade follows it, a marker with
   that delivery's reference number is kept for two days. The counts hold no name, address, chat id or words, and are deleted after 120 days.
 - **Message log.** Where it is switched on, Lyra also keeps a log in your account of the messages a channel accepted for you: when, what kind, which channel, which rule or schedule sent it and why in a few words, which can name a share you hold or watch. It never holds the message itself. Other users cannot read it; the people who run Lyra can, to run the service. It is kept until you delete your account.
+- **Linked record (not in the database today).** A database change that is not applied yet lets Lyra keep one record for each person that joins the ways of reaching them: an account, a Telegram chat and an email address. They are joined only on proof, such as a chat connected with the app's own link or a confirmed sign-in address; something merely typed in is not enough. As soon as that change is applied, every account gets a record, and so does each active briefing subscriber, with or without an account, and existing accounts have their confirmed sign-in address added. A further switch, also off today, is what adds a chat you connect in the app, an address confirmed at a later sign-in and a circle member's chat when they join; a circle member saved to the database (see the circle section) gets a record without it. The record holds reference numbers, the chat id or email address, and when each was added. It does not hold your holdings, watchlist, preferences or messages. Other users cannot read it; the people who run Lyra can, to run the service. Deleting your account deletes the record joined to it, including a briefing subscription filed under it. A record never joined to an account is kept until you ask us to delete it, except that /leave removes a circle chat's record when nothing else is attached to it. The data download includes the record itself (reference numbers and dates) but not yet the chat ids and email addresses joined to it.
 - **Community board participation, if you use it:** ideas you post are public by design
   (title and description only - never your identity). Voting without an account stores a
   random participant key (issued by the server, kept in your browser) purely to count
@@ -73,6 +74,14 @@ provider unless you explicitly enable AI assistance.**
 You can access and correct your information at any time in the app. You can delete your
 account, which cascades to remove your associated data (portfolio, watchlist, alerts,
 settings, and analytics references).
+
+The download and the deletion cover your account, and briefing subscriptions made while signed
+in or under your confirmed email address. What is held under a Telegram chat (the
+invite-only circle, and briefings signed up for on Telegram without signing in) is covered only
+for a private chat connected with the Connect Telegram button in the app: Lyra keeps a record
+that the chat opened your link, until you send STOP there or delete your account. For any other
+chat, /leave there deletes your circle record (feedback notes you sent stay) and STOP ends the
+briefings.
 
 ## Changes
 

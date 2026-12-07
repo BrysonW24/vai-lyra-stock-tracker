@@ -32,7 +32,7 @@ def build_telegram_message(signal: SignalResult, ticker: Ticker, previous_score:
         f"{signal.symbol} - {ticker.company_name or signal.symbol}\n"
         f"Score: {signal.signal_score:.0f}/100\n"
         f"Status: {signal.signal_status.replace('_', ' ')}\n"
-        f"Action: {signal.action_state.replace('_', ' ')}\n"
+        f"State: {signal.action_state.replace('_', ' ')}\n"
         f"Timeframe: {signal.timeframe}\n"
         f"{previous_line}\n"
         "Metrics:\n"
@@ -42,8 +42,8 @@ def build_telegram_message(signal: SignalResult, ticker: Ticker, previous_score:
         f"Distance from 60-period low: {float(metrics.get('distance_from_60_period_low') or 0):.2f}%\n\n"
         "Triggered because:\n"
         f"{triggered_lines}\n\n"
-        "Suggested action:\n"
-        "Review chart, earnings date, broader market trend, and position risk before acting.\n\n"
+        "Not covered by this alert:\n"
+        "The chart, the earnings date, the broader market trend and your own position risk.\n\n"
         "Not financial advice."
     )
 
@@ -57,7 +57,7 @@ def build_invalidation_message(signal: SignalResult, ticker: Ticker, previous_sc
         f"Current score: {signal.signal_score:.0f}/100\n\n"
         "Reason:\n"
         "Momentum recovery failed or the score fell below the watchlist threshold.\n\n"
-        "Action:\n"
+        "State:\n"
         f"{signal.action_state.replace('_', ' ')}.\n\n"
         "Not financial advice."
     )

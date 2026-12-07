@@ -97,6 +97,8 @@ export interface CircleMember extends Learned {
   pausedBy?: 'blocked' | null;
   /** Set from joining until they tap Looks right: while `awaitingNames`, a bare list of tickers is their names. */
   setup?: { awaitingNames: boolean; at: string } | null;
+  /** A /leave or /kick whose database delete has not gone through yet: paused, and cannot resume. */
+  removing?: boolean;
   /** The one-time check-in, once it has been sent. */
   checkIn?: CheckIn | null;
   /** The cues sent to them in the last 14 days: so one is never repeated and the next can refer back. */
@@ -138,6 +140,7 @@ const FEEDBACK_CHARS = 1_000;
 const RATING_TTL = 90 * 86_400;
 const LAST_READ_TTL = 3 * 86_400;
 const PREFIX = 'lyra:circle:';
+const copyingToDb = () => process.env.CIRCLE_STORE === 'copy' || process.env.CIRCLE_STORE === 'postgres';
 
 function parseJson<T>(raw: unknown): T | null {
   if (typeof raw !== 'string') return null;
@@ -171,6 +174,7 @@ function normaliseMember(raw: CircleMember | null): CircleMember | null {
     reads: { morning: raw.reads?.morning !== false, evening: raw.reads?.evening !== false },
     paused: raw.paused === true,
     pausedBy: raw.pausedBy === 'blocked' ? 'blocked' : null,
+    removing: raw.removing === true,
     checkIn: normaliseCheckIn(raw.checkIn),
     cuesSent: Array.isArray(raw.cuesSent) ? raw.cuesSent.filter((cue) => typeof cue?.symbol === 'string' && typeof cue.url === 'string' && typeof cue.date === 'string').slice(-45) : [],
     fewerCues: raw.fewerCues === true,
@@ -203,15 +207,19 @@ export class CircleStore {
 
   /**
    * Redis says whether someone is in: with no record there they have left, whatever the database
-   * holds. With CIRCLE_STORE=postgres the record itself comes from the database, unless that copy is
-   * missing, behind or unreadable.
+   * holds. With CIRCLE_STORE=postgres the fields the database row holds come from it, unless that copy
+   * is missing, behind or unreadable; the rest (noticing, check-in, cues, sign-up step) stay Redis's.
+   * With either copy mode on, a record that never said whether noticing is on is read as off.
    */
   private async records(chatIds: readonly string[]): Promise<CircleMember[]> {
     const raw = await Promise.all(chatIds.map(async (id) => parseJson<CircleMember & { dbBehind?: boolean }>(await this.redis(['GET', `${PREFIX}member:${id}`]))));
     const present = raw.filter((record) => record !== null);
     const rows = this.db && process.env.CIRCLE_STORE === 'postgres' && present.length ? await this.db.read(present.map((record) => record.chatId)) : null;
     return present
-      .map((record) => normaliseMember((record.dbBehind ? null : rows?.get(record.chatId)) ?? record))
+      .map((record) => {
+        const stored = { ...record, ...(record.dbBehind ? null : rows?.get(record.chatId)) };
+        return normaliseMember(copyingToDb() ? { ...stored, learning: stored.learning === true } : stored);
+      })
       .filter((member): member is CircleMember => member !== null);
   }
 
@@ -226,7 +234,7 @@ export class CircleStore {
     await this.redis(['SADD', `${PREFIX}members`, member.chatId]);
     if (member.role === 'owner') await this.redis(['SADD', `${PREFIX}owners`, member.chatId]);
     const copy = normaliseMember(member);
-    const copying = process.env.CIRCLE_STORE === 'copy' || process.env.CIRCLE_STORE === 'postgres';
+    const copying = copyingToDb();
     if (copying && this.db && copy && !(await this.db.save(copy))) {
       await this.redis(['SET', `${PREFIX}member:${member.chatId}`, JSON.stringify({ ...copy, dbBehind: true })]);
     }
@@ -255,8 +263,12 @@ export class CircleStore {
   /**
    * Leaving forgets them entirely: the record, the conversation, their thumbs on every read still
    * kept, and the set entries. Feedback notes they sent stay with the owners (the privacy text says so).
+   *
+   * False means the database copy is on and its delete failed: the record is then kept here, so
+   * asking again finds them and finishes. With CIRCLE_STORE unset nothing is copied, so a failed
+   * delete there is not reported.
    */
-  async removeMember(chatId: string): Promise<void> {
+  async removeMember(chatId: string): Promise<boolean> {
     // Out of the sets first: if a later call fails, they get no read and no note, and their record is
     // still there for a second /leave to finish the job.
     await this.redis(['SREM', `${PREFIX}owners`, chatId]);
@@ -264,8 +276,16 @@ export class CircleStore {
     await this.bumpEpoch(chatId);
     const rated = asStrings(await this.redis(['SMEMBERS', `${PREFIX}rated:${chatId}`]));
     for (const readId of rated) await this.redis(['HDEL', `${PREFIX}ratings:${readId}`, chatId]);
-    await this.redis(['DEL', `${PREFIX}member:${chatId}`, `${PREFIX}turns:${chatId}`, `${PREFIX}rated:${chatId}`, `${PREFIX}requests:${chatId}`]);
-    await this.db?.remove(chatId);
+    const copying = copyingToDb();
+    const failed = copying && this.db !== null && !(await this.db.remove(chatId));
+    const key = `${PREFIX}member:${chatId}`;
+    const kept = failed ? parseJson<CircleMember>(await this.redis(['GET', key])) : null;
+    // Marked, and read from here rather than the row, which still says what it said before.
+    if (kept) await this.redis(['SET', key, JSON.stringify({ ...kept, role: 'member', paused: true, pausedBy: null, removing: true, dbBehind: true })]);
+    const record = failed ? [] : [key];
+    await this.redis(['DEL', ...record, `${PREFIX}turns:${chatId}`, `${PREFIX}rated:${chatId}`, `${PREFIX}requests:${chatId}`]);
+    if (!copying) await this.db?.remove(chatId);
+    return !failed;
   }
 
   /** Bumped whenever the conversation is wiped; an answer compares it before saving its turns. */

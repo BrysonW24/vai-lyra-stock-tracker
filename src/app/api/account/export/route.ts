@@ -52,6 +52,7 @@ export async function GET() {
       everything: everything.tables,
       telegramCircle: everything.circle,
       incomplete: admin ? everything.incomplete : [...everything.incomplete, 'some records only the server can read'],
+      notIncluded: everything.notIncluded,
       onYourDevice: everything.onYourDevice,
       profile: profile.data ?? null,
       settings: settings.data ?? null,

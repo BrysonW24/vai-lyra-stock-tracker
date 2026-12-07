@@ -37,7 +37,7 @@ export const KEPT_GROUPS: readonly KeptGroup[] = [
   },
   { label: 'Alerts and messages made for you', tables: ['stock_alerts', 'notification_events', 'notification_deliveries', 'notification_engagements', 'outbound_messages', 'send_queue', 'message_log', 'message_events'] },
   { label: 'Messages you sent Lyra and ratings you gave', tables: ['inbound_messages', 'content_feedback'] },
-  { label: 'Browser alerts, chat links and linked identity', tables: ['push_subscriptions', 'channel_pairing_codes', 'people'] },
+  { label: 'Browser alerts, chat links and linked identity', tables: ['push_subscriptions', 'channel_pairing_codes', 'telegram_chat_proofs', 'people'] },
   { label: 'Readings worked out for your names', tables: ['portfolio_signal_overlay', 'watchlist_signal_overlay', 'trade_day_snapshots'] },
   { label: 'Notes, strategies and research', tables: ['user_research_notes', 'user_strategies', 'simulation_runs', 'research_tasks', 'trade_journal_entries'] },
   { label: 'Ideas you posted and votes', tables: ['community_ideas', 'community_idea_votes'] },

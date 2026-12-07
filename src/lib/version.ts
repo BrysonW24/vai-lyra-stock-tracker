@@ -32,14 +32,229 @@ export const RELEASES: Release[] = [
     version: '0.197.7',
     date: '2026-12-07',
     title: 'What Lyra knows lists your Telegram circle and signed-out sign-ups',
-    highlights: ['The page now lists what the Telegram circle holds for you, and briefing sign-ups made while signed out. Both were already in the download.'],
+    highlights: [
+      'The page now lists what the Telegram circle holds for you, and briefing sign-ups made while signed out. Both were already in the download.',
+      'Telegram is listed as a channel only for a chat confirmed with the Connect Telegram button. Where that cannot be checked, the page says so.',
+    ],
   },
   {
-    version: '0.195.10',
+    version: '0.190.1',
+    date: '2026-12-07',
+    title: 'Telegram connects with the Connect Telegram button only',
+    highlights: [
+      'Account messages and chat commands work only for a chat confirmed by that button; typing a chat ID is no longer offered',
+      'A confirmed chat is part of your download and deletion again, and STOP in the chat takes it out',
+      'Connecting stays unavailable until the new database change is applied, and the screen says so',
+    ],
+  },
+  {
+    version: '0.168.15',
+    date: '2026-12-07',
+    title: 'Your download and account deletion use confirmed details only',
+    highlights: [
+      'Account download and delete match other records by confirmed details only',
+      'What is held under a Telegram chat is not part of either: /leave and STOP in that chat remove the circle record and end the briefings',
+    ],
+  },
+  {
+    version: '0.168.14',
+    date: '2026-12-07',
+    title: 'Setup sector tiles add up to the names scanned',
+    highlights: [
+      'The sector tiles on the setup screen are now counted from the same read as the total, so they add up to it. Where that cannot be read, they name the sectors with no figure.',
+    ],
+  },
+  {
+    version: '0.168.13',
+    date: '2026-12-07',
+    title: 'An empty wire no longer says Live',
+    highlights: ['The Live Wire shows its Live badge only when it holds a live row. When it is empty it says nothing has been recorded yet, or that it could not be read if a read failed.'],
+  },
+  {
+    version: '0.168.12',
+    date: '2026-12-07',
+    title: 'The empty wire in Solo says what is true',
+    highlights: ['In Solo the Live Wire is no longer badged as a sample or promises rows that never arrive.'],
+  },
+  {
+    version: '0.168.11',
+    date: '2026-12-07',
+    title: 'Buttons you tap are the full size',
+    highlights: ['Buttons and fields meant to be easy to tap were a few points short. They are now full size.'],
+  },
+  {
+    version: '0.168.10',
+    date: '2026-12-07',
+    title: 'Long theme names show in full',
+    highlights: ['On a phone, a long name in By theme now wraps onto a second line, so the name and its fund tag can be read.'],
+  },
+  {
+    version: '0.168.9',
+    date: '2026-12-07',
+    title: 'By theme says what Solo can show',
+    highlights: [
+      'On Solo, the By theme section now says theme closes need an account site instead of saying they are on the way.',
+      'Theme rows are a size larger on desktop.',
+    ],
+  },
+  {
+    version: '0.168.8',
+    date: '2026-12-07',
+    title: 'Fewer made-up counts get past the read check',
+    highlights: [
+      'The check on AI-written reads now also catches counts such as a dozen, forty-odd, eighty companies, or forty have fallen, when they are not in the facts.',
+    ],
+  },
+  {
+    version: '0.168.7',
+    date: '2026-12-07',
+    title: 'STOP from an operator chat says what still arrives',
+    highlights: [
+      'STOP sent from a chat the server is set up to message now says which messages can still arrive there, in place of saying Lyra will not message it again.',
+    ],
+  },
+  {
+    version: '0.168.6',
+    date: '2026-12-07',
+    title: 'A setting STOP could not save is now recorded',
+    highlights: [
+      'If STOP disconnects a chat but cannot save the matching setting, Lyra records that failure. The chat is still disconnected.',
+    ],
+  },
+  {
+    version: '0.168.5',
+    date: '2026-12-07',
+    title: 'The circle database copy keeps your choices',
+    highlights: [
+      'With the database copy of the circle switched on, turning noticing off now stays off, and a removal that has not finished cannot be undone with /resume. With the copy off nothing changes.',
+    ],
+  },
+  {
+    version: '0.168.4',
+    date: '2026-12-07',
+    title: 'A failed circle delete now says so',
+    highlights: [
+      'With the database copy of the circle switched on, a delete that does not go through is reported on /leave, /kick and account deletion, with the way to try again, instead of saying the copy is deleted. With the copy off nothing changes.',
+    ],
+  },
+  {
+    version: '0.168.3',
+    date: '2026-12-07',
+    title: 'The account menu keeps your snooze too',
+    highlights: ['Picking an alert mode in the account menu no longer ends a snooze. The menu says when it ends. A snooze ended on another device stops showing here.'],
+  },
+  {
+    version: '0.168.2',
+    date: '2026-12-07',
+    title: 'The Models page is readable in the light theme',
+    highlights: [
+      'Text on the Models page now uses the app theme colours, so it can be read in light as well as dark.',
+      'The banner at the top now says the Emerging Winner engine is built and not switched on, in place of saying it scans the market.',
+    ],
+  },
+  {
+    version: '0.168.1',
+    date: '2026-12-07',
+    title: 'No instructions to trade outside your own account',
+    highlights: [
+      'State chips, the holding slide and manager moves now read as what was measured or filed, never as a step to take.',
+      'The scanner\'s Telegram alert says what it does not cover instead of suggesting an action.',
+    ],
+  },
+  {
+    version: '0.168.0',
+    date: '2026-12-07',
+    title: 'Action cards state facts',
+    highlights: [
+      'The home screen\'s cards, holding labels and chips now say what Lyra measured: risk state, move, score and the line crossed, with no instruction to trim, exit or take profit.',
+      'The direct wording shows only on the operator\'s own signed-in account, and never in Solo.',
+      'The words risk-free are gone.',
+    ],
+  },
+  {
+    version: '0.167.10',
     date: '2026-12-07',
     title: 'What Lyra knows now lists everything kept',
     highlights: [
       'The page now shows your holding plans and trade reasons, and counts every other record kept on your account. Signed out, it asks you to sign in and offers no download.',
+    ],
+  },
+  {
+    version: '0.167.9',
+    date: '2026-12-07',
+    title: 'The privacy page describes the linked record',
+    highlights: [
+      'It now says what the one-record-per-person feature would hold, when records are created, who could read them and how they are deleted. Nothing is in the database today.',
+      'It also says where circle members would be kept if the database is switched on for the circle.',
+    ],
+  },
+  {
+    version: '0.167.8',
+    date: '2026-12-07',
+    title: 'A made-up count written in words is dropped too',
+    highlights: [
+      'The check on AI-written reads now treats a count written in words, such as a hundred or sixty, like one written in digits: if it is not in the facts, the sentence is removed.',
+    ],
+  },
+  {
+    version: '0.167.7',
+    date: '2026-12-07',
+    title: 'The portfolio page no longer scrolls sideways',
+    highlights: [
+      'On tablet and laptop screens the holdings table scrolls in its own box, not the whole page.',
+      'Three long dashes in setup, Simulation and Filings are now plain hyphens.',
+      'The small labels on the portfolio boxes are larger and show in full on a phone.',
+    ],
+  },
+  {
+    version: '0.167.6',
+    date: '2026-12-07',
+    title: 'Choosing an alert mode keeps your snooze',
+    highlights: ['Picking a mode while alerts are snoozed no longer ends the snooze. The screen says when it ends.'],
+  },
+  {
+    version: '0.167.4',
+    date: '2026-12-07',
+    title: 'STOP tells the truth, and quiet hours cover the last direct alert',
+    highlights: [
+      'If STOP cannot be saved, Lyra says it did not go through and asks you to send it again, instead of saying you are disconnected.',
+      'A signal alert the scanner sends straight to its operator now arrives without a sound during quiet hours.',
+    ],
+  },
+  {
+    version: '0.167.3',
+    date: '2026-12-07',
+    title: 'Telegram commands say when your account could not be read',
+    highlights: [
+      'A command no longer asks a connected reader to connect again, or answers as though nothing is saved, when Lyra only failed to read it.',
+      'STOP that could not be read asks you to send it again instead of saying there was nothing to end.',
+    ],
+  },
+  {
+    version: '0.167.2',
+    date: '2026-12-07',
+    title: 'A read that fails is said to have failed',
+    highlights: [
+      'The Telegram message buttons no longer answer that you have no names, no settings or no account when Lyra only failed to read them.',
+    ],
+  },
+  {
+    version: '0.167.1',
+    date: '2026-12-07',
+    title: 'Muting a name keeps your earlier mutes',
+    highlights: [
+      'If your muted names cannot be read, a mute is not saved and Lyra asks you to try again.',
+      'Switching the daily summary off now says it also stops the evening AI briefing.',
+    ],
+  },
+  {
+    version: '0.167.0',
+    date: '2026-12-07',
+    title: 'Quiet hours and message buttons, tidied',
+    highlights: [
+      'Alerts the scanner sends itself during quiet hours now arrive without a sound instead of being dropped - 10pm to 7am Sydney if you have set nothing.',
+      'Changing your rating brings the Open in Lyra button back with the others.',
+      'Telegram no longer states a fixed number of names followed, and a word beside a number is not saved as a ticker.',
     ],
   },
   {
