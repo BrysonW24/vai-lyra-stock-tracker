@@ -17,16 +17,22 @@
  * Holdings are priced once for everyone (the union of every member's tickers) - each member's
  * "Your names" line is then cut from that one set of prices.
  */
+import { FEWER_CUES_KEYBOARD, planCues, type CueEvent } from './cues';
+import { checkInDue, checkInOn } from '@/lib/preferences/check-in';
+import { CHECK_IN_TEXT, checkInKeyboard } from './ui';
 import type { DeliveryRecord } from '@/lib/notifications/types';
 import type { SendTelegramOptions } from '@/lib/notifications/telegram';
 import type { InstrumentMove, WorldSnapshot } from '@/lib/world/compute';
 import type { Headline, IpoListing } from '@/lib/world/news';
 import { readIdFor } from './commands';
-import { composeRead, personalise, poolNoteWriter, sydneyDate, yourNamesHtml, type ComposedRead, type NoteWriter } from './reads';
+import { composeRead, personalise, namesBlocks, poolNoteWriter, sydneyDate, type ComposedRead, type NoteWriter } from './reads';
+import { noticedNames } from './learning';
 import type { CircleMember, CircleStore, ReadKind } from './store';
 import { rateKeyboard } from './ui';
 
 export interface BroadcastIo {
+  /** Dated, sourced events for "take a look" cues, and their count. Absent = no cues. */
+  cues?: { events: () => Promise<CueEvent[]>; count?: (metric: 'accepted' | 'failed') => Promise<unknown> | unknown };
   store: CircleStore;
   send: (chatId: string, text: string, key: string, options?: SendTelegramOptions) => Promise<DeliveryRecord>;
   snapshot: () => Promise<WorldSnapshot>;
@@ -114,7 +120,7 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
   const [headlines, ipos] = await Promise.all([io.headlines().catch(() => [] as Headline[]), kind === 'morning' ? io.ipos().catch(() => [] as IpoListing[]) : Promise.resolve([] as IpoListing[])]);
   const read: ComposedRead = await composeRead({ kind, nowMs, snapshot, headlines, ipos, updatesUrl: io.updatesUrl }, io.writer ?? poolNoteWriter);
   if (!rehearsal) await io.store.saveLastRead(read);
-  const symbols = [...new Set(recipients.flatMap((member) => member.holdings))];
+  const symbols = [...new Set(recipients.flatMap((member) => [...member.holdings, ...noticedNames(member, nowMs)]))];
   const prices = symbols.length ? await io.holdings(symbols).catch(() => symbols.map(() => null)) : [];
   const priceOf = new Map(symbols.map((symbol, index) => [symbol, prices[index] ?? null] as const));
 
@@ -147,13 +153,29 @@ export async function sendCircleRead(kind: ReadKind, nowMs: number, io: Broadcas
   // record of an earlier copy does not suppress them.
   const keySuffix = rehearsal || force ? `:${nowMs}` : '';
   const label = rehearsal ? '🧪 <b>Rehearsal</b> - only owners see this.\n\n' : '';
-  for (const member of recipients) {
-    const names = yourNamesHtml(member.holdings.filter((symbol) => !(member.muted ?? []).includes(symbol)).map((symbol) => ({ symbol, move: priceOf.get(symbol) ?? null })));
+  const events = io.cues && !rehearsal ? await io.cues.events().catch(() => []) : [];
+  for (let member of recipients) {
+    const held = member.holdings.filter((symbol) => !(member.muted ?? []).includes(symbol));
+    const names = namesBlocks(held, noticedNames(member, nowMs), (symbol) => priceOf.get(symbol) ?? null);
     const html = label + personalise(read, member, names);
     const result = await sendOnce(`read:${readId}:${member.chatId}`, () =>
       io.send(member.chatId, html, `circle:${rehearsal ? 'rehearsal' : 'read'}:${readId}:${member.chatId}${keySuffix}`, { parseMode: 'HTML', replyMarkup: rateKeyboard(readId, io.updatesUrl) }),
     );
     if (result && refused(result) && !rehearsal) await io.store.saveMember({ ...member, paused: true, pausedBy: 'blocked' });
+    // A "take a look" cue follows the read, when something new touches a name they hold.
+    const cue = result && delivered(result) && !rehearsal && io.cues && io.updatesUrl ? planCues(member, events, sydneyDate(nowMs), io.updatesUrl.replace(/\/updates$/, '')) : null;
+    if (cue) {
+      // Saved first: a send that half fails must not repeat the cue.
+      member = { ...member, cuesSent: cue.sent };
+      await io.store.saveMember(member);
+      const told = await io.send(member.chatId, cue.text, `circle:cue:${readId}:${member.chatId}`, { replyMarkup: FEWER_CUES_KEYBOARD });
+      if (told.status === 'sent' || told.status === 'failed') await io.cues!.count?.(told.status === 'sent' ? 'accepted' : 'failed');
+    }
+    // After the first week, the check-in follows one read. Once, whether or not they answer.
+    if (checkInOn() && result && delivered(result) && !rehearsal && checkInDue({ asked: Boolean(member.checkIn), since: member.joinedAt }, nowMs)) {
+      await io.store.saveMember({ ...member, checkIn: { at: new Date(nowMs).toISOString(), ticks: [] } });
+      await io.send(member.chatId, CHECK_IN_TEXT, `circle:checkin:${member.chatId}`, { replyMarkup: checkInKeyboard([]) });
+    }
   }
   if (toGroup && io.groupChatId) {
     const group = io.groupChatId;

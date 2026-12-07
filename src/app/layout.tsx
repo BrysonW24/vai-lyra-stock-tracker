@@ -8,7 +8,7 @@ import { UsageTracker } from '@/components/UsageTracker';
 import { ChunkReloadReset } from '@/components/ChunkReloadReset';
 import { NotificationEngagementBeacon } from '@/components/NotificationEngagementBeacon';
 import ExternalLinkBoundary from '@/components/native/ExternalLinkBoundary';
-import { THEME_INIT_SCRIPT } from '@/lib/theme';
+import { THEME_INIT_SCRIPT, THEME_COLOR } from '@/lib/theme';
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://lyra.vivacityai.com.au'),
@@ -48,7 +48,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#0d141c',
+  // The default. Someone who chose dark gets the dark bar from lib/theme.
+  themeColor: THEME_COLOR.light,
   // Edge-to-edge rendering for the iOS shell and installed PWA. Without cover,
   // env(safe-area-inset-*) is always 0 and every safe-area pad in the app is inert.
   viewportFit: 'cover',

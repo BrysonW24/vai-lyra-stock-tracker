@@ -1,14 +1,29 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SendTelegramOptions } from '@/lib/notifications/telegram';
 import type { DeliveryRecord } from '@/lib/notifications/types';
-import { namesFromText } from '../commands';
+import { buildWorldSnapshot } from '@/lib/world/compute';
+import { checkInDue } from '@/lib/preferences/check-in';
+import { readNamesReply } from '../commands';
+import type { ConverseDeps } from '../converse';
 import { handleCircleMessage, handleCircleTap, type CircleIo } from '../handle';
 import { CircleStore } from '../store';
 import { fakeRedis } from './fake-redis';
 
 const NOW = new Date('2026-12-07T01:00:00Z');
 
-function harness() {
+const QUIET: ConverseDeps = {
+  snapshot: async () => buildWorldSnapshot(new Map(), NOW.getTime()),
+  latestRead: async () => null,
+  holdings: async (symbols) => symbols.map(() => null),
+  engine: async () => null,
+  headlines: async () => [],
+  ipos: async () => [],
+  poolReady: () => true,
+  chargeCaps: async () => ({ ok: true }),
+  complete: async () => ({ ok: true, text: 'Fine.', model: 'm' }),
+};
+
+function harness(deps?: Partial<ConverseDeps>) {
   const store = new CircleStore(fakeRedis().redis);
   const sent: Array<{ text: string; options?: SendTelegramOptions }> = [];
   const taps: Array<string | undefined> = [];
@@ -32,6 +47,7 @@ function harness() {
     },
     config: { inviteCode: 'invite-code-123456', ownerCode: 'owner-code-1234567', maxMembers: 4, botUsername: 'lyra_test_bot', groupChatId: null },
     now: () => clock,
+    ...(deps ? { converseDeps: { ...QUIET, ...deps } as ConverseDeps } : {}),
   };
   const say = async (text: string) => {
     id += 1;
@@ -137,8 +153,103 @@ describe('sign-up inside the chat', () => {
     expect(h.taps[h.taps.length - 1]).toContain('Sign-up is done');
   });
 
-  it('reads only a bare ticker list as names', () => {
-    expect(namesFromText('$nvda cba.ax')).toEqual(['NVDA', 'CBA.AX']);
-    for (const sentence of ['thanks', 'yes', 'i hold nvda', 'how is nvda', 'NVDA?', 'brilliant', 'ok']) expect(namesFromText(sentence)).toBeNull();
+  it('saves only a ticker Lyra can be sure of', () => {
+    expect(readNamesReply('$nvda cba.ax')).toEqual({ kind: 'names', symbols: ['NVDA', 'CBA.AX'] });
+    expect(readNamesReply('100 NVDA and 20 shares WXYZ')).toEqual({ kind: 'names', symbols: ['NVDA', 'WXYZ'] });
+    expect(readNamesReply('nvda, 005930.KS')).toEqual({ kind: 'names', symbols: ['NVDA', '005930.KS'] });
+    for (const word of ['later', 'maybe', 'cheers', 'Cheers!', 'not now', 'thanks', 'idk', 'sounds good']) expect(readNamesReply(word)).toEqual({ kind: 'skip' });
+    expect(readNamesReply('brilliant')).toEqual({ kind: 'unknown', words: ['brilliant'] });
+    expect(readNamesReply('nvda wxyz')).toEqual({ kind: 'unknown', words: ['wxyz'] });
+    expect(readNamesReply('i hold nvda')).toEqual({ kind: 'names', symbols: ['NVDA'] });
+    for (const question of ['how is nvda', 'NVDA?', 'tell me about chips']) expect(readNamesReply(question)).toBeNull();
+  });
+
+  it.each(['later', 'maybe', 'cheers'])('moves on from "%s" without saving it', async (word) => {
+    const h = harness();
+    await h.toNames();
+    await h.say(word);
+    expect((await h.me()).holdings).toEqual([]);
+    expect(h.last()).toContain('Which reads do you want?');
+  });
+
+  it('asks back about a word it does not know, saving nothing, and still takes the names', async () => {
+    const h = harness();
+    await h.toNames();
+    await h.say('brilliant');
+    expect((await h.me()).holdings).toEqual([]);
+    expect(h.last()).toContain('I did not recognise brilliant, so nothing is saved.');
+    await h.say('NVDA');
+    expect((await h.me()).holdings).toEqual(['NVDA']);
+  });
+});
+
+describe('noticing, through the chat', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('records and sends nothing while switched off', async () => {
+    vi.stubEnv('NOTICED_INTERESTS_ENABLED', '');
+    const h = harness({ complete: async () => ({ ok: true, text: 'It fell with chips.', model: 'm' }) });
+    await h.say('/start cinvite-code-123456');
+    for (let i = 0; i < 3; i += 1) {
+      await h.say('why is $AMD down?');
+      while (h.later.length) await h.later.shift()!();
+    }
+    expect(h.sent.map((message) => message.text).join()).not.toContain('Add it to your names?');
+    expect(await h.me()).toMatchObject({ asked: [], noticed: [] });
+    await h.say('/me');
+    expect(h.last()).not.toContain('Noticed');
+    expect(h.buttons()).not.toContain('cl:lo');
+  });
+
+  it('offers after the third question about a ticker, adds it on yes, and /me can switch it off', async () => {
+    vi.stubEnv('NOTICED_INTERESTS_ENABLED', '1');
+    const h = harness({ complete: async () => ({ ok: true, text: 'It fell with chips.', model: 'm' }) });
+    await h.say('/start cinvite-code-123456');
+    for (let i = 0; i < 3; i += 1) {
+      await h.say('why is $AMD down?');
+      while (h.later.length) await h.later.shift()!();
+    }
+    expect(h.last()).toContain('Add it to your names?');
+    await h.tap('cl:ly:AMD');
+    expect((await h.me()).holdings).toEqual(['AMD']);
+    await h.say('/me');
+    expect(h.buttons()).toContain('cl:lo');
+    await h.tap('cl:lo');
+    expect(await h.me()).toMatchObject({ learning: false, asked: [], noticed: [] });
+  });
+});
+
+
+describe('the check-in, through the chat', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('asks and records nothing while switched off', async () => {
+    vi.stubEnv('CHECK_IN_ENABLED', '');
+    const h = harness();
+    await h.say('/start cinvite-code-123456');
+    await h.say('/checkin');
+    expect(h.last()).toBe('The check-in is not switched on yet.');
+    expect((await h.me()).checkIn).toBeNull();
+  });
+
+  it('opens with /checkin, keeps ticks, and says direct calls are not offered', async () => {
+    vi.stubEnv('CHECK_IN_ENABLED', '1');
+    const h = harness();
+    await h.say('/start cinvite-code-123456');
+    await h.say('/checkin');
+    expect(h.last()).toContain('never what to buy or sell');
+    await h.tap('cl:k:look');
+    await h.tap('cl:k:calls');
+    expect(h.taps[h.taps.length - 1]).toContain('not offered yet');
+    expect((await h.me()).checkIn?.ticks).toEqual(['look', 'calls']);
+    await h.tap('cl:kd');
+    expect(h.last()).toContain('/feedback');
+  });
+
+  it('is due after a week, once', () => {
+    const since = new Date(NOW.getTime() - 8 * 86_400_000).toISOString();
+    expect(checkInDue({ asked: false, since }, NOW.getTime())).toBe(true);
+    expect(checkInDue({ asked: true, since }, NOW.getTime())).toBe(false);
+    expect(checkInDue({ asked: false, since: NOW.toISOString() }, NOW.getTime())).toBe(false);
   });
 });

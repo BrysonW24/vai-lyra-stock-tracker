@@ -12,6 +12,7 @@ import {
   type AccountProfile,
   type LockSettings,
   clearAllLocalData,
+  CLEAR_LOCAL_LABEL,
   hashPin,
   loadAi,
   loadAgent,
@@ -710,7 +711,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
                 onClick={wipeEverything}
                 className="inline-flex items-center gap-1.5 rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-xs font-medium text-negative transition hover:bg-negative/15"
               >
-                <Trash2 size={13} /> Clear local data (this device)
+                <Trash2 size={13} /> {CLEAR_LOCAL_LABEL}
               </button>
               {isSupabaseConfigured() && (
                 <>

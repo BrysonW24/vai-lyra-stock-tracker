@@ -5,6 +5,7 @@
  * onboarding profile. The model phrases; it never invents a number or gives advice.
  */
 import { totalsByCurrency } from '@/lib/portfolio-totals';
+import { tradingCurrency } from '@/lib/fx';
 import type { DashboardData } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import { derivePrimeSetups } from '@/lib/prime-setups';
@@ -144,6 +145,23 @@ export function deriveTone(profile?: ChatProfile): string {
   return 'TONE: clear, calm and balanced.';
 }
 
+/** A price in the share's own currency, from its listing. A bare figure when Lyra cannot name it. */
+function inListingCurrency(symbol: string, value: number): string {
+  const currency = tradingCurrency(symbol);
+  return currency ? formatCurrency(value, currency) : `${value.toLocaleString('en-US', { maximumFractionDigits: 2 })} (exchange currency)`;
+}
+
+/** When a price was read, from its own record. Said plainly when the record carries no time. */
+function priceReadAt(stored: string | undefined): string {
+  const at = new Date(stored ?? '');
+  if (Number.isNaN(at.getTime())) return 'time of reading not stored';
+  const parts = new Intl.DateTimeFormat('en-AU', {
+    timeZone: 'Australia/Sydney', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(at);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? '';
+  return `read ${part('day')} ${part('month')} ${part('year')}, ${part('hour')}:${part('minute')} Sydney time`;
+}
+
 export interface SoloDeviceContext {
   /**
    * The reader chose NOT to send their book with this question (the default when a free model
@@ -186,17 +204,40 @@ export function buildSoloDeviceGrounding(context: SoloDeviceContext, data: Dashb
   } else {
     const rows = context.holdings.map((holding) => {
       const signal = sigBy.get(holding.symbol);
-      const price = signal && signal.close > 0 ? signal.close : holding.averageBuyPrice;
-      return { holding, signal, price, marketValue: price * holding.quantity };
+      // Only a scanned price is a price. What the reader paid is never put in its place.
+      const price = signal && signal.close > 0 ? signal.close : null;
+      return { holding, signal, price, value: price === null ? null : price * holding.quantity, currency: tradingCurrency(holding.symbol) };
     });
-    const total = rows.reduce((sum, row) => sum + row.marketValue, 0);
-    lines.push(`HOLDINGS (device-local book ${formatCurrency(total)}):`);
-    for (const { holding, signal, price, marketValue } of rows.slice(0, 30)) {
-      const weight = total > 0 ? (marketValue / total) * 100 : 0;
+    // One total per currency: Australian and US dollars are never added together.
+    const totals = new Map<string, number>();
+    for (const { currency, value } of rows) {
+      if (currency && value !== null) totals.set(currency, (totals.get(currency) ?? 0) + value);
+    }
+    const unpriced = rows.filter((row) => row.price === null).map((row) => row.holding.symbol);
+    const unnamed = rows.filter((row) => !row.currency && row.price !== null).length;
+    const wholeBook = totals.size === 1 && unnamed === 0 && unpriced.length === 0;
+    if (wholeBook) {
+      const [[currency, total]] = [...totals];
+      lines.push(`HOLDINGS (device-local book ${formatCurrency(total, currency)} at last scanned prices):`);
+    } else {
+      lines.push(
+        'HOLDINGS (device-local, totalled per currency at last scanned prices. No exchange rate is applied here: never add totals together, and never state one total for the whole book unless it is given):',
+        ...[...totals].map(([currency, total]) => `${currency} holdings with a price total ${formatCurrency(total, currency)}.`),
+      );
+      if (unpriced.length) lines.push(`No current price is available for ${unpriced.join(', ')}: left out of every total and weight above and below. Say so when you state a total.`);
+      if (unnamed) lines.push(`${unnamed} holding${unnamed === 1 ? ' is' : 's are'} in a currency Lyra cannot name and in no total.`);
+    }
+    lines.push('A last scanned price may be hours or days old: never call it the current or live price.');
+    for (const { holding, signal, price, value, currency } of rows.slice(0, 30)) {
+      const total = currency ? (totals.get(currency) ?? 0) : 0;
+      const weight = value !== null && total > 0 ? `weight ${Math.round((value / total) * 100)}%${wholeBook ? '' : ` of the priced ${currency} holdings only`}, ` : '';
+      const priced = price === null || value === null
+        ? 'no current price available, '
+        : `last scanned price ${inListingCurrency(holding.symbol, price)} (${priceReadAt(signal?.lastUpdated)}), value ${inListingCurrency(holding.symbol, value)}, `;
       lines.push(
         `- ${holding.symbol}: ${holding.quantity.toLocaleString('en-US', { maximumFractionDigits: 4 })} shares, ` +
-          `average ${formatCurrency(holding.averageBuyPrice)}, current ${formatCurrency(price)}, value ${formatCurrency(marketValue)}, ` +
-          `weight ${Math.round(weight)}%${signal ? `, score ${signal.score} ${formatSignedNumber(signal.scoreDelta, 0)}, ${signal.status}` : ', no scan signal available'}.`,
+          `average ${inListingCurrency(holding.symbol, holding.averageBuyPrice)}, ${priced}` +
+          `${weight}${signal ? `score ${signal.score} ${formatSignedNumber(signal.scoreDelta, 0)}, ${signal.status}` : 'no scan signal available'}.`,
       );
     }
   }
@@ -209,7 +250,7 @@ export function buildSoloDeviceGrounding(context: SoloDeviceContext, data: Dashb
       const signal = sigBy.get(item.symbol);
       const target =
         typeof item.targetBuyPrice === 'number' && item.targetBuyPrice > 0
-          ? `, target ${formatCurrency(item.targetBuyPrice)}`
+          ? `, target ${inListingCurrency(item.symbol, item.targetBuyPrice)}`
           : '';
       lines.push(
         `- ${item.symbol}${target}${signal ? `, score ${signal.score} ${formatSignedNumber(signal.scoreDelta, 0)}, RSI ${Math.round(signal.rsi)}, ${signal.status}` : ', no scan signal available'}.`,

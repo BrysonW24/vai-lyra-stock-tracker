@@ -152,6 +152,9 @@ const DEFAULT_AGENT: AgentSettings = { actionsEnabled: false };
 export const loadAgent = () => load<AgentSettings>(KEYS.agent, DEFAULT_AGENT);
 export const saveAgent = (value: AgentSettings) => save(KEYS.agent, value);
 
+/** The button that does it, named the same wherever the reader is told to press it. */
+export const CLEAR_LOCAL_LABEL = 'Clear local data (this device)';
+
 /** Wipe every Lyra-owned localStorage key (account, prefs, board slots, banners…). */
 export function clearAllLocalData(): void {
   if (typeof window === 'undefined') return;

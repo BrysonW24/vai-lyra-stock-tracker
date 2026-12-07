@@ -129,6 +129,8 @@ export interface PortfolioHolding {
   unrealisedPnl: number;
   unrealisedPnlPercent: number;
   portfolioWeight: number;
+  /** Set instead of portfolioWeight when two currencies are held: the weight within this holding's own. */
+  currencyWeight?: number;
   signalScore: number;
   scoreDelta: number;
   signalStatus: SignalStatus;

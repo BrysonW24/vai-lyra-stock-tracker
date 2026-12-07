@@ -31,8 +31,9 @@ _UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 CALLBACK_DATA_LIMIT = 64  # Telegram's limit on callback_data, in bytes
 
 
-def vote_keyboard(generation_id: str | None) -> dict[str, Any] | None:
-    """The 👍 / 👎 row for a message, or None when there is no recorded generation to point at."""
+def vote_keyboard(generation_id: str | None, app_url: str = "") -> dict[str, Any] | None:
+    """👍 / 👎, then Why?, Mute a name, Less like this and Open in Lyra - or None when there is no
+    recorded generation to point at. "Less like this" is the thumbs-down, followed by its reason."""
     if not generation_id or not _UUID_RE.match(generation_id):
         return None
     row = []
@@ -41,7 +42,17 @@ def vote_keyboard(generation_id: str | None) -> dict[str, Any] | None:
         if len(data.encode()) > CALLBACK_DATA_LIMIT:  # cannot happen with a uuid; never send a keyboard Telegram rejects
             return None
         row.append({"text": button["text"], "callback_data": data})
-    return {"inline_keyboard": [row]}
+    actions, prefix = CONTRACT["actions"], CONTRACT["action_prefix"]
+    last: list[dict[str, str]] = [{"text": actions["less"], "callback_data": f"{PREFIX}:{generation_id}:d"}]
+    if app_url.startswith("https://"):  # Telegram takes no other link on a button
+        last.append({"text": actions["open"], "url": f"{app_url.rstrip('/')}/updates"})
+    return {
+        "inline_keyboard": [
+            row,
+            [{"text": actions["why"], "callback_data": f"{prefix}:why"}, {"text": actions["mute"], "callback_data": f"{prefix}:mute"}],
+            last,
+        ]
+    }
 
 
 def taps_reach_the_webhook(sending_token: str, app_bot_token: str) -> bool:
@@ -76,6 +87,6 @@ def buttons_live(sending_token: str, app_bot_token: str) -> bool:
     return taps_reach_the_webhook(sending_token, app_bot_token) and webhook_takes_taps(app_bot_token)
 
 
-def last_part_markup(index: int, total: int, generation_id: str | None) -> dict[str, Any] | None:
+def last_part_markup(index: int, total: int, generation_id: str | None, app_url: str = "") -> dict[str, Any] | None:
     """Buttons go under the last part of a split message only, where the reader finishes."""
-    return vote_keyboard(generation_id) if index == total - 1 else None
+    return vote_keyboard(generation_id, app_url) if index == total - 1 else None

@@ -293,6 +293,10 @@ export function PushNotificationSetup() {
   }
 
   async function savePrefs(nextPrefs = prefs) {
+    // This screen has no mute control, and what it loads says "muted" during a timed snooze too.
+    // Sending that back would store an indefinite mute, so the mute is never sent from here.
+    nextPrefs = { ...nextPrefs };
+    delete (nextPrefs as Partial<typeof nextPrefs>).muteAll;
     setBusy('prefs');
     setError(null);
     try {
