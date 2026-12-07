@@ -107,7 +107,7 @@ export const MODEL_GROUPS: ModelGroup[] = [
           'Winner similarity 0-100, a 4-stage conviction ladder (weak / interesting / strong / breakout archetype), and which domains drove the call.',
         stage: 'not-on',
         provenance:
-          'Champion emerging-winner-classifier-real-v1: a calibrated logistic trained on a point-in-time backtest corpus of real historical outcomes - 991 US symbols, 27,420 quarterly rows (2016-2025), matured 12-month first-touch labels, EDGAR facts as-of entry dates. One-shot untouched holdout (2024Q1-2025Q2): 1.72x lift at top-5% (90% CI 1.38-2.05), ROC-AUC 0.585, ECE 0.042. The corpus is survivor-biased (delisted names absent), so precision is an optimistic bound - built, not switched on, research only.',
+          'Champion emerging-winner-classifier-real-v1: a calibrated logistic trained on a point-in-time backtest corpus of real historical outcomes - 991 US symbols, 27,420 quarterly rows (2016-2025), matured 12-month first-touch labels, EDGAR facts as-of entry dates. Current exam (generation 3, 3 Aug 2026), one-shot untouched holdout: 1.69x lift at top-5% (90% range 1.39 to 2.10), calibration error 0.084. Read it with three things: picking by volatility alone scores 1.40x; the sample is survivor-biased (it leaves out delisted companies), so precision is an optimistic bound; and a challenger that scored 2.13x was refused because its lead was not clear of chance - built, not switched on, research only.',
         surface: { href: '/emerging-winners', label: 'Emerging Winners' },
         code: 'workers/emerging_winner/classifier.py',
       },

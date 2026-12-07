@@ -423,7 +423,7 @@ function OutlookStat({ title, sub, value, danger }: { title: string; sub: string
 }
 
 /** The honest "what is this trained on?" panel. Collapsed by default; the truth, plainly. */
-function TrainedOnPanel({ demo }: { demo: boolean }) {
+export function TrainedOnPanel({ demo }: { demo: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="mb-5 terminal-panel-soft rounded-panel">
@@ -451,11 +451,10 @@ function TrainedOnPanel({ demo }: { demo: boolean }) {
           </p>
           <p>
             <span className="font-semibold text-ink">The backtest evidence, exactly.</span>{' '}
-            Purged walk-forward on 2016-2023 dev data: 1.31x lift at top-5% (symbol-clustered 90% CI
-            1.09-1.56). One-shot untouched holdout (2024Q1-2025Q2): 1.72x lift (90% CI 1.38-2.05),
-            ROC-AUC 0.585, ECE 0.042. The prior bootstrap-synthetic champion and the deterministic
-            reference scorecard were refuted on the same data (lift 0.70-0.81x, CIs excluding 1.0) -
-            which is exactly why the real-trained model was promoted.
+            The current exam is generation 3 (3 Aug 2026), on an untouched one-shot holdout: 1.69x lift at top-5% (90%
+            range 1.39 to 2.10) and calibration error 0.084. Read it with three things: picking by volatility alone
+            scores 1.40x; the sample leaves out delisted companies; and a challenger that scored 2.13x was refused
+            because its lead over the champion was not clear of chance.
           </p>
           <p>
             <span className="font-semibold text-ink">What is still illustrative or missing.</span>{' '}

@@ -27,6 +27,8 @@ export const RELEASES: Release[] = [
     date: '2026-12-07',
     title: 'The prediction engine says it is not switched on',
     highlights: [
+      'The Models page and Emerging Winners now quote the current exam (generation 3, 3 August 2026), beside what to read it with.',
+      'A live row on the small-cap backing board no longer calls itself a sample when you open it.',
       'The Models and Emerging Winners screens and the welcome page now say the six-part prediction engine is built but has not yet scored a real company, and which parts are trained, rules or stand-ins.',
     ],
   },
