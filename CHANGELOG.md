@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.170.0] - 2026-12-07
+
+Fewer messages, and your own levels reported in your words.
+
+### Changed
+
+- When a watched name closes the hour across a level you set, Lyra says so in those words and nothing more.
+- Single-stock pings are now off until you choose an alert mode. A level you set still reaches you.
+- At most two scheduled summaries are sent in a day, and the daily one says when none of your levels was crossed.
+
 ## [0.164.0] - 2026-12-07
 
 Lyra counts what it sends, and its messaging exam covers every kind of message.
@@ -2091,7 +2101,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.170.0...HEAD
+[0.170.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.164.0...v0.170.0
 [0.164.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.156.0...v0.164.0
 [0.156.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.152.0...v0.156.0
 [0.152.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.151.0...v0.152.0

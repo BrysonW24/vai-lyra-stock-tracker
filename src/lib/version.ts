@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.170.0',
+    date: '2026-12-07',
+    title: 'Fewer messages, and your own levels reported in your words',
+    highlights: [
+      'When a watched name closes the hour across a level you set, Lyra says so in those words and nothing more.',
+      'Single-stock pings are now off until you choose an alert mode. A level you set still reaches you.',
+      'At most two scheduled summaries are sent in a day, and the daily one says when none of your levels was crossed.',
+    ],
+  },
+  {
     version: '0.164.0',
     date: '2026-12-07',
     title: 'Lyra counts what it sends, and its messaging exam covers every kind of message',
