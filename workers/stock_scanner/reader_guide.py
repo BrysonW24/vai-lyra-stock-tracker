@@ -18,7 +18,11 @@ Both go out as daily_digest, so the router's limit of two scheduled messages a d
 hours (from their alert settings) are honoured here: a time inside them waits until they end. Nothing
 goes more than three hours late, and once per reader, slot and Sydney date.
 
-OFF unless ENABLE_READER_GUIDE is true. LYRA_REHEARSAL builds every reader's messages, records them
+ENABLE_SCHEDULED_UPDATES widens both slots to a twice-daily update: holders get the same messages,
+accounts that only watch names get one too, a slot with nothing else to say carries a short update,
+and every message ends on one fact about how markets work (trading_facts.py).
+
+OFF unless ENABLE_READER_GUIDE or ENABLE_SCHEDULED_UPDATES is true. LYRA_REHEARSAL builds every reader's messages, records them
 and sends none. Logs and the run ledger carry counts only - they are public.
 
 Run: python -m workers.stock_scanner.reader_guide   (.github/workflows/reader-guide.yml)
@@ -29,19 +33,20 @@ from __future__ import annotations
 import html
 import re
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time as clock_time, timedelta, timezone
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
 from workers.stock_scanner import morning_guide as mg
 from workers.stock_scanner.config import Settings, load_settings
-from workers.stock_scanner.daily_read import DEFAULT_TIMEZONE, NEW_YORK, _number, _parse_time, _truthy, build_facts, fmt_clock, load_market_snapshot, load_universe, macro_for_session
+from workers.stock_scanner.daily_read import DEFAULT_TIMEZONE, NEW_YORK, _number, _parse_time, _truthy, build_facts, fmt_clock, fmt_pct, load_market_snapshot, load_universe, macro_for_session
 from workers.stock_scanner.generation_record import PRODUCTION, REHEARSAL, Generation, prompt_version, record_generation
 from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.notification_dispatch import dispatch_notification
 from workers.stock_scanner.supabase_repo import SupabaseRepository
+from workers.stock_scanner.trading_facts import load_facts, next_fact
 
 LOGGER = get_logger("stock_scanner.reader_guide")
 
@@ -59,6 +64,7 @@ SEND_WINDOW = timedelta(minutes=180)  # LATE_LIMIT_MINUTES in src/lib/preference
 EVERY_DAY = frozenset(range(7))  # Sunday is 0, as on the schedule screen
 _NO_TABLE = {"PGRST205", "42P01"}  # migration 062 not applied
 MAX_NAMES = 30  # keeps a message inside one Telegram bubble
+UPDATE_NAMES = 8  # a short update stays short
 PILOT_LINE = "Lyra is in pilot and covers about 100 US tech names."
 _NON_US = re.compile(r"\.(AX|NZ|L|TO|HK|T|PA|DE|AS)$")
 # What the live earnings calendar writes (workers/events_worker). Anything else in company_events is a
@@ -193,8 +199,22 @@ def load_book(client: Any, user_id: str) -> tuple[list[mg.Holding], list[mg.Watc
 
 
 def guide_replaces_digest(client: Any, user_id: str) -> bool:
-    """True when this reader's morning message is the guide, so the daily digest stands down."""
-    return bool(load_book(client, user_id)[0])
+    """True when this reader's morning message comes from here, so the daily digest stands down."""
+    updates = _truthy("ENABLE_SCHEDULED_UPDATES")
+    if not updates and not _truthy("ENABLE_READER_GUIDE"):
+        return False
+    holdings, watchlist, _ = load_book(client, user_id)
+    return bool(holdings or (updates and watchlist))
+
+
+def facts_had(client: Any, user_id: str) -> list[str]:
+    """Ids of the trading facts already sent to this reader, newest first."""
+    rows = (
+        client.table("notification_events").select("payload,created_at").eq("user_id", user_id).eq("type", "daily_digest")
+        .order("created_at", desc=True).limit(200).execute().data
+        or []
+    )
+    return [str(fact_id) for r in rows if (fact_id := (r.get("payload") or {}).get("fact_id"))]
 
 
 def recent_guide_keys(client: Any, user_id: str, now: datetime) -> list[str]:
@@ -283,11 +303,9 @@ def compose_evening(
     wider = [e.title.rstrip(".") + "." for e in calendar if e.day == session]
     if wider:
         lines += ["", f"Also on Lyra's calendar for {mg.short_day(session)}", *(f"- {title}" for title in wider)]
-    opens = datetime.combine(session, clock_time(9, 30), tzinfo=NEW_YORK).astimezone(zone)
-    place = str(zone.key).rsplit("/", 1)[-1].replace("_", " ")
     lines += [
         "",
-        f"The US session opens at {fmt_clock(opens)} {mg.short_day(opens.date())} {place} time.",
+        _opening(session, zone),
         f"Earnings dates come from Yahoo and Lyra's calendar; an upcoming date was found for {dated} of {len(names)} names. Companies can move them.",
         PILOT_LINE,
     ]
@@ -296,6 +314,52 @@ def compose_evening(
         body="\n".join(lines),
         reason="Scheduled events for names in your holdings and watchlist.",
         inputs="\n".join(sorted(own.values()) + wider),
+    )
+
+
+def _opening(session: date, zone: ZoneInfo) -> str:
+    opens = datetime.combine(session, clock_time(9, 30), tzinfo=NEW_YORK).astimezone(zone)
+    place = str(zone.key).rsplit("/", 1)[-1].replace("_", " ")
+    return f"The US session opens at {fmt_clock(opens)} {mg.short_day(opens.date())} {place} time."
+
+
+def compose_update(slot: str, now: datetime, zone: ZoneInfo, names: list[str], quotes: dict[str, mg.Quote],
+                   levels: dict[str, float], calendar: list[mg.CalendarEvent], dated: int) -> Message:
+    """The short update: closing prices in the morning, what is scheduled in the evening. `levels` are
+    the buy levels the reader set on names they watch."""
+    today = now.astimezone(zone).date()
+    session = mg._next_us_session(now)
+    if slot == MORNING:
+        found = []
+        for symbol in names:
+            q = quotes.get(symbol)
+            if not (q and q.final and q.price and q.session and q.change_pct is not None and q.session >= today - timedelta(days=5)):
+                continue
+            line = f"- {symbol} {mg.money(q.price)}, {fmt_pct(q.change_pct)} on {mg.short_day(q.session)}"
+            level = levels.get(symbol)
+            if level and q.price <= level:
+                line += f" - at or below the {mg.money(level)} level you set"
+            found.append(line)
+        lines = ["Latest US closing prices for your names", *found] if found else ["Lyra could not read closing prices for your names this time."]
+        unlisted = len(names) - len(found)
+        if found and unlisted:
+            lines.append(f"{unlisted} more of your names {'is' if unlisted == 1 else 'are'} not listed here.")
+        inputs = "\n".join(found)
+    else:
+        lines = [
+            f"No earnings date for your names was found for {mg.short_day(session)} (US date).",
+            f"An upcoming date was found for {dated} of {len(names)} names. Companies can move them.",
+        ]
+        wider = [e.title.rstrip(".") + "." for e in calendar if e.day == session]
+        if wider:
+            lines += ["", f"Also on Lyra's calendar for {mg.short_day(session)}", *(f"- {title}" for title in wider)]
+        inputs = "\n".join(lines)
+    lines += ["", _opening(session, zone), PILOT_LINE]
+    return Message(
+        title=f"{'Morning' if slot == MORNING else 'Evening'} update - {mg.long_day(today)}",
+        body="\n".join(lines),
+        reason="Your scheduled update on names you hold or watch.",
+        inputs=inputs,
     )
 
 
@@ -337,14 +401,15 @@ class _Market:
             return []
 
 
-def build_message(market: _Market, repo: SupabaseRepository, reader: Reader, slot: str, opens: datetime, force: bool) -> Message | None:
+def build_message(market: _Market, repo: SupabaseRepository, reader: Reader, slot: str, opens: datetime, force: bool, updates: bool) -> Message | None:
     now = market.now
     today = now.astimezone(reader.zone).date()
     holdings, watchlist, other_currency = load_book(market.client, reader.user_id)
-    if not holdings:
+    if not holdings and not (updates and watchlist):
         return None
+    levels = {w.symbol: w.target for w in watchlist if w.target}
+    names = sorted({h.symbol for h in holdings} | {w.symbol for w in watchlist})[:MAX_NAMES]
     if slot == EVENING:
-        names = sorted({h.symbol for h in holdings} | {w.symbol for w in watchlist})[:MAX_NAMES]
         session = mg._next_us_session(now)
         try:
             company = repo.load_company_events_window(session, session)
@@ -352,14 +417,25 @@ def build_message(market: _Market, repo: SupabaseRepository, reader: Reader, slo
             LOGGER.warning("could not read company events: %s", type(exc).__name__)
             company = []
         earnings = market.earnings(names, session)
-        return compose_evening(now, reader.zone, names, earnings, company, market.calendar(session), len(earnings))
+        calendar = market.calendar(session)
+        message = compose_evening(now, reader.zone, names, earnings, company, calendar, len(earnings))
+        if message is None and updates:
+            message = compose_update(EVENING, now, reader.zone, names, {}, levels, calendar, len(earnings))
+        return message
+
+    def short() -> Message:
+        listed = names[:UPDATE_NAMES]
+        return compose_update(MORNING, now, reader.zone, listed, market.quotes(listed), levels, [], 0)
+
+    if not holdings:
+        return short()
 
     facts = market.facts
     if not force:
         # The day after a US session, and only then: nothing new on Sunday or Monday, and nothing on a
         # morning when the scanner's newest session is old.
         if facts is None or facts.session < today - timedelta(days=1):
-            return None
+            return short() if updates else None
         late = now >= opens + mg.LATE_AFTER
         if not mg.session_complete(facts) and not late:
             return None
@@ -387,8 +463,9 @@ def build_message(market: _Market, repo: SupabaseRepository, reader: Reader, slo
 def run(now: datetime | None = None, *, quote_fn: Callable = mg.fetch_quote, earnings_fn: Callable = mg.fetch_earnings) -> int:
     now = now or datetime.now(timezone.utc)
     rehearsal = _truthy("LYRA_REHEARSAL")
-    if not _truthy("ENABLE_READER_GUIDE") and not rehearsal:
-        LOGGER.info("Reader guides are off (ENABLE_READER_GUIDE is not true) - nothing sent.")
+    updates = _truthy("ENABLE_SCHEDULED_UPDATES")
+    if not updates and not _truthy("ENABLE_READER_GUIDE") and not rehearsal:
+        LOGGER.info("Reader guides and scheduled updates are both off - nothing sent.")
         return 0
     settings = load_settings()
     repo = SupabaseRepository(settings)
@@ -404,6 +481,9 @@ def run(now: datetime | None = None, *, quote_fn: Callable = mg.fetch_quote, ear
     operator = settings.default_user_id if _truthy("ENABLE_MORNING_GUIDE") else ""
     counts = {key: 0 for key in ("readers", "built", "sent", "not_delivered", "already", "nothing_to_say", "errors")}
     market: _Market | None = None
+    # A rehearsal with both switches off builds the widest version, so everything that could be sent is looked over.
+    updates = updates or (rehearsal and not _truthy("ENABLE_READER_GUIDE"))
+    facts = load_facts() if updates else []
     for user_id in repo.load_active_user_ids():
         try:
             reader = reader_from_prefs(user_id, repo.load_user_alert_preferences(user_id), now, load_schedule(client, user_id))
@@ -422,11 +502,16 @@ def run(now: datetime | None = None, *, quote_fn: Callable = mg.fetch_quote, ear
                         continue
                 if market is None:
                     market = _Market(client, settings, now, quote_fn, earnings_fn)
-                message = build_message(market, repo, reader, slot, opens, force=rehearsal)
+                message = build_message(market, repo, reader, slot, opens, force=rehearsal, updates=updates)
                 if message is None:
                     counts["nothing_to_say"] += 1
                     continue
                 counts["built"] += 1
+                payload = {"slot": slot, "dedupe_key": dedupe_key(slot, user_id, opens)}
+                if facts:
+                    fact = next_fact(facts, facts_had(client, user_id))
+                    message = replace(message, body=f"{message.body}\n\n{fact.lines()}")
+                    payload["fact_id"] = fact.id
                 record_generation(
                     client,
                     Generation(
@@ -448,7 +533,7 @@ def run(now: datetime | None = None, *, quote_fn: Callable = mg.fetch_quote, ear
                     title=message.title,
                     body=message.body,
                     reason=message.reason,
-                    payload={"slot": slot, "dedupe_key": dedupe_key(slot, user_id, opens)},
+                    payload=payload,
                     notification_type="daily_digest",
                     url="/portfolio" if slot == MORNING else "/calendar",
                 )

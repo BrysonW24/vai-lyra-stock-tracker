@@ -596,6 +596,7 @@ def test_every_column_the_code_names_is_in_the_manifest():
 
     rg.load_book(client, "user-1")
     rg.recent_guide_keys(client, "user-1", EVENING)
+    rg.facts_had(client, "user-1")
     mg.load_events(client, date(2026, 10, 7))
     mg.load_guide_runs(client, EVENING)
     named = {table: columns - {"id", "finished_at", "alerts_sent", "error_message"} for table, columns in client.log.items()}

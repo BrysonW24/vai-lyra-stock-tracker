@@ -4,6 +4,7 @@ Every instant is absolute UTC and every zone explicit, so the results do not dep
 
 from __future__ import annotations
 
+import re
 from datetime import date, datetime, timezone
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
@@ -13,6 +14,7 @@ import pytest
 import workers.stock_scanner.digest_job as digest_job
 import workers.stock_scanner.morning_guide as mg
 import workers.stock_scanner.reader_guide as rg
+import workers.stock_scanner.trading_facts as tf
 from tests.test_daily_read import _settings, _universe
 from workers.stock_scanner.notification_dispatch import DispatchResult
 
@@ -91,12 +93,12 @@ def app(monkeypatch):
         sent.append(kwargs)
         event_id = f"e{len(sent)}"
         at = app_state.now.isoformat()
-        db.setdefault("notification_events", []).append({"id": event_id, "user_id": kwargs["user_id"], "type": "daily_digest", "dedupe_key": key, "created_at": at})
+        db.setdefault("notification_events", []).append({"id": event_id, "user_id": kwargs["user_id"], "type": "daily_digest", "dedupe_key": key, "created_at": at, "payload": kwargs["payload"]})
         return DispatchResult(attempted=True, ok=True, delivered=True)
 
     monkeypatch.setattr(rg, "dispatch_notification", fake_dispatch)
     monkeypatch.setenv("ENABLE_READER_GUIDE", "true")
-    for name in ("LYRA_REHEARSAL", "ENABLE_MORNING_GUIDE"):
+    for name in ("LYRA_REHEARSAL", "ENABLE_MORNING_GUIDE", "ENABLE_SCHEDULED_UPDATES"):
         monkeypatch.delenv(name, raising=False)
     quotes = {"NVDA": mg.Quote("NVDA", 104.0, 4.0, date(2026, 10, 6), True), "AMD": mg.Quote("AMD", 97.0, -3.0, date(2026, 10, 6), True)}
     earnings = {"NVDA": date(2026, 10, 7)}
@@ -120,9 +122,9 @@ def test_a_rehearsal_builds_and_records_every_message_and_sends_none(app, monkey
     monkeypatch.setenv("LYRA_REHEARSAL", "1")
     assert app.run(EVENING) == 0
     assert app.sent == []
-    assert sorted((r["agent_name"], r["user_id"]) for r in app.db["ai_runs"]) == [("reader_evening", "u1"), ("reader_guide", "u1"), ("reader_guide", "u2")]
+    assert sorted((r["agent_name"], r["user_id"]) for r in app.db["ai_runs"]) == [("reader_evening", "u1"), ("reader_evening", "u2"), ("reader_guide", "u1"), ("reader_guide", "u2")]
     assert all(r["output_payload"]["mode"] == "rehearsal" for r in app.db["ai_runs"])
-    assert app.runs[0]["payload"]["built"] == 3 and app.runs[0]["payload"]["sent"] == 0
+    assert app.runs[0]["payload"]["built"] == 4 and app.runs[0]["payload"]["sent"] == 0
 
 
 def test_each_holder_gets_their_own_book_once(app):
@@ -242,6 +244,7 @@ def test_the_guide_stands_in_for_the_daily_digest(app, monkeypatch):
         load_user_alert_preferences=lambda user: {},
         load_latest_signals_snapshot=lambda *_: [],
         load_alerts_since=lambda *_a, **_k: [],
+        load_watchlist_items=lambda user_id=None: [],
         save_alert=lambda **_: None,
         load_watchlist_items=lambda user_id=None: [],
     )
@@ -253,3 +256,49 @@ def test_the_guide_stands_in_for_the_daily_digest(app, monkeypatch):
     dispatched.clear()
     digest_job.send_digests(repo, settings, now=wednesday)
     assert dispatched == ["u1", "watcher"]
+
+
+def _watcher(app, monkeypatch):
+    monkeypatch.setenv("ENABLE_SCHEDULED_UPDATES", "true")
+    app.db["watchlist_items"] = [{"user_id": "watcher", "symbol": "AMD", "is_active": True, "target_price": 100.0}]
+
+
+def test_updates_reach_watchers_and_every_message_ends_on_a_fact(app, monkeypatch):
+    _watcher(app, monkeypatch)
+    monkeypatch.delenv("ENABLE_READER_GUIDE")
+    assert app.run(MORNING) == 0
+    assert [m["user_id"] for m in app.sent] == ["u1", "u2", "watcher"]
+    body = app.sent[2]["body"]
+    assert app.sent[2]["title"] == "Morning update - Wednesday 7 October"
+    assert "- AMD $97.00" in body and "at or below the $100.00 level you set" in body
+    assert all("\n\nTrading fact: " in m["body"] and "Source: " in m["body"] for m in app.sent)
+    assert [m["payload"]["fact_id"] for m in app.sent] == ["tf-001"] * 3
+    assert app.run(EVENING) == 0
+    evening = {m["user_id"]: m for m in app.sent[3:]}
+    assert sorted(evening) == ["u1", "u2", "watcher"], "a quiet evening still carries the short update"
+    assert "No earnings date for your names was found for Wed 7 Oct" in evening["u2"]["body"]
+    assert evening["u2"]["payload"]["fact_id"] == "tf-002"
+
+
+def test_facts_go_round_the_whole_list_before_any_repeats():
+    facts = tf.load_facts()
+    assert len({f.id for f in facts}) == len(facts) >= 20
+    had: list[str] = []
+    for _ in facts:
+        had.insert(0, tf.next_fact(facts, had).id)
+    assert len(set(had)) == len(facts)
+    assert tf.next_fact(facts, had).id == facts[0].id
+
+
+def test_no_fact_says_what_to_do_and_each_cites_a_page():
+    advice = re.compile(r"\b(you should|should|consider|we recommend|recommended|must|best to|buy now|sell now|good time)\b", re.I)
+    for fact in tf.load_facts():
+        assert not advice.search(fact.body), fact.id
+        assert fact.url.startswith("https://") and fact.source and "\u2014" not in fact.body
+
+
+def test_the_digest_stands_down_for_a_watcher_only_with_updates_on(app, monkeypatch):
+    _watcher(app, monkeypatch)
+    assert rg.guide_replaces_digest(app.client, "watcher") is True
+    monkeypatch.setenv("ENABLE_SCHEDULED_UPDATES", "false")
+    assert rg.guide_replaces_digest(app.client, "watcher") is False

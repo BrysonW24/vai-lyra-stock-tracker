@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.164.5  2026-12-07  A short update morning and evening, with one fact about how markets work
 0.164.4  2026-12-07  A morning guide for your own holdings, and tonight's events for your names
 0.164.3  2026-12-07  Appearance text matches the themes
 0.164.2  2026-12-07  Memory you control
@@ -685,7 +686,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(249 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(250 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

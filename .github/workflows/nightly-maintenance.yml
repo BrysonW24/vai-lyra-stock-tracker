@@ -126,6 +126,7 @@ jobs:
       # With reader guides on, holders get the guide instead of the daily digest (reader-guide.yml).
       ENABLE_READER_GUIDE: ${{ vars.ENABLE_READER_GUIDE || 'false' }}
       ENABLE_GOAL_STANDING: ${{ vars.ENABLE_GOAL_STANDING || 'false' }}
+      ENABLE_SCHEDULED_UPDATES: ${{ vars.ENABLE_SCHEDULED_UPDATES || 'false' }}
       # Lights up the news / fundamentals / events workers. Until this secret exists HERE (it has
       # only ever been set on the web host, which runs none of them) those three run on the demo
       # provider and persist nothing. Calls are paced to the free tier (workers/finnhub_http.py),

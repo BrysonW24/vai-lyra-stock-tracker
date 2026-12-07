@@ -13,7 +13,6 @@ Demo-safe: no Supabase / no dispatch secret = clean no-op.
 
 from __future__ import annotations
 
-import os
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -200,7 +199,7 @@ def send_digests(
             continue
         jobs: list[tuple[str, str, list[dict[str, Any]], datetime]] = []
         # With reader guides on, a holder's morning message is their guide: one, not two.
-        guided = os.getenv("ENABLE_READER_GUIDE", "").lower() == "true" and guide_replaces_digest(repo.client, user_id)
+        guided = guide_replaces_digest(getattr(repo, "client", None), user_id)
         if _digest_enabled(prefs, "digest_enabled") and not guided:
             jobs.append(("daily_digest", "today", daily_signals, daily_since))
         # weekly_digest_enabled is the REAL column (migration 024) and the same gate the JS

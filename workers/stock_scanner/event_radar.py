@@ -19,7 +19,6 @@ Scoping doctrine:
 
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
@@ -159,7 +158,7 @@ def send_event_notices(
         tracked = {p.symbol.upper() for p in repo.load_portfolio_positions(user_id)}
         tracked |= {w.symbol.upper() for w in repo.load_watchlist_items(user_id)}
         # With reader guides on, a holder's earnings dates arrive in their evening calendar.
-        guided = os.getenv("ENABLE_READER_GUIDE", "").lower() == "true" and guide_replaces_digest(repo.client, user_id)
+        guided = guide_replaces_digest(getattr(repo, "client", None), user_id)
         notices = ([] if guided else earnings_notices(events, tracked, sydney_today)) + ipo_notices(
             upcoming_ipos, sydney_today
         )

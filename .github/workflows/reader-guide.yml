@@ -31,7 +31,7 @@ concurrency:
 
 jobs:
   guide:
-    if: vars.ENABLE_READER_GUIDE == 'true' || github.event_name == 'workflow_dispatch'
+    if: vars.ENABLE_READER_GUIDE == 'true' || vars.ENABLE_SCHEDULED_UPDATES == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -48,6 +48,7 @@ jobs:
           APP_BASE_URL: ${{ vars.APP_BASE_URL || secrets.APP_BASE_URL }}
           NOTIFICATION_DISPATCH_SECRET: ${{ secrets.NOTIFICATION_DISPATCH_SECRET }}
           ENABLE_READER_GUIDE: ${{ vars.ENABLE_READER_GUIDE || 'false' }}
+          ENABLE_SCHEDULED_UPDATES: ${{ vars.ENABLE_SCHEDULED_UPDATES || 'false' }}
           # While the operator's own guide is on, the operator is not sent a second one.
           ENABLE_MORNING_GUIDE: ${{ vars.ENABLE_MORNING_GUIDE || 'true' }}
           LYRA_REHEARSAL: ${{ inputs.rehearsal && '1' || '' }}
