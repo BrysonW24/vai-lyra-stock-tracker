@@ -18,7 +18,7 @@ import { deviceTimezone } from '@/lib/timezone';
 import { pageTitleClass } from '@/lib/ui';
 
 const control =
-  'min-h-11 w-full rounded-cell border border-line-strong bg-panel px-2.5 text-sm text-ink-title outline-none focus:border-accent';
+  'min-h-[44px] w-full rounded-cell border border-line-strong bg-panel px-2.5 text-sm text-ink-title outline-none focus:border-accent';
 const heading = 'text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3';
 const panel = 'terminal-panel space-y-3 rounded-panel p-3';
 const note = 'text-sm leading-relaxed text-ink-2';
@@ -71,7 +71,7 @@ export function SchedulePicker() {
         <section className={panel}>
           <p className="text-sm font-semibold text-ink-title">Schedule: data unavailable</p>
           <p className={note}>Lyra could not read what you have saved, so nothing is shown and nothing will be overwritten.</p>
-          <button type="button" onClick={() => void load()} className="min-h-11 rounded-cell border border-line-strong px-4 text-sm font-semibold text-ink-title">
+          <button type="button" onClick={() => void load()} className="min-h-[44px] rounded-cell border border-line-strong px-4 text-sm font-semibold text-ink-title">
             Try again
           </button>
         </section>
@@ -118,7 +118,7 @@ export function SchedulePicker() {
                       aria-pressed={on}
                       aria-label={day.long}
                       onClick={() => change({ days: on ? form.days.filter((id) => id !== day.id) : [...form.days, day.id].sort() })}
-                      className={`min-h-11 whitespace-nowrap rounded-cell border text-sm font-semibold ${
+                      className={`min-h-[44px] whitespace-nowrap rounded-cell border text-sm font-semibold ${
                         on ? 'border-accent-border bg-accent-tint text-accent' : 'border-line text-ink-3'
                       }`}
                     >
@@ -133,7 +133,7 @@ export function SchedulePicker() {
 
           <section className={panel}>
             <h2 className={heading}>Quiet hours</h2>
-            <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-ink">
+            <label className="flex min-h-[44px] items-center gap-2 text-sm font-medium text-ink">
               <input
                 type="checkbox"
                 className="h-5 w-5 accent-blue-focus"
@@ -188,7 +188,7 @@ export function SchedulePicker() {
               type="button"
               onClick={() => void save()}
               disabled={saving}
-              className="min-h-11 w-full rounded-cell border border-positive/40 bg-positive-tint px-4 text-sm font-semibold text-positive disabled:opacity-40 sm:w-auto"
+              className="min-h-[44px] w-full rounded-cell border border-positive/40 bg-positive-tint px-4 text-sm font-semibold text-positive disabled:opacity-40 sm:w-auto"
             >
               {saving ? 'Saving...' : 'Save schedule'}
             </button>
