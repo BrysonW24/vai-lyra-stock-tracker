@@ -8,15 +8,19 @@ inside the window are re-labeled every night (upsert) so horizons fill in as bar
 once all horizons resolve the numbers stop changing forever.
 
 Run: python -m workers.stock_scanner.outcome_job (scheduled by nightly-maintenance.yml).
+Backfill: OUTCOME_LOOKBACK_DAYS=365 (outcome-backfill.yml, run by hand) labels older setups and
+sends no follow-ups.
 Demo-safe: no Supabase configured = clean no-op.
 """
 
 from __future__ import annotations
 
+import os
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from workers.stock_scanner.config import Settings, load_settings
+from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.notification_dispatch import dispatch_notification
 from workers.stock_scanner.outcome_engine import (
@@ -37,6 +41,8 @@ MIN_BARS_TO_LABEL = HORIZONS_BARS["1d"]
 FOLLOWUP_MIN_BARS = HORIZONS_BARS["5d"]
 # Only follow up on recent signals so a first-ever backfill can't spam months of history.
 FOLLOWUP_MAX_AGE_DAYS = 14
+# A busy fortnight holds hundreds of resolved setups: send the strongest few, one per symbol.
+MAX_FOLLOWUPS_PER_RUN = 3
 
 
 def parse_ts(value: Any) -> datetime:
@@ -48,10 +54,21 @@ def parse_ts(value: Any) -> datetime:
     return parsed.astimezone(timezone.utc)
 
 
+def lookback_days() -> int:
+    """The nightly window, unless OUTCOME_LOOKBACK_DAYS asks for a backfill."""
+    raw = os.getenv("OUTCOME_LOOKBACK_DAYS", "").strip()
+    if not raw:
+        return LOOKBACK_DAYS
+    if not raw.isdigit() or int(raw) < 1:
+        raise SystemExit("OUTCOME_LOOKBACK_DAYS must be a whole number of days, 1 or more")
+    return int(raw)
+
+
 def label_outcomes(
     repo: SupabaseRepository,
     settings: Settings,
     now: datetime | None = None,
+    window_days: int = LOOKBACK_DAYS,
 ) -> tuple[list[OutcomeResult], list[dict[str, Any]]]:
     """Compute forward returns for every labelable setup in the window.
 
@@ -60,7 +77,7 @@ def label_outcomes(
     """
     if now is None:
         now = datetime.now(timezone.utc)
-    since = now - timedelta(days=LOOKBACK_DAYS)
+    since = now - timedelta(days=window_days)
     timeframe = settings.default_timeframe
 
     signals = repo.load_signals_for_outcomes(since, LABELED_STATUSES, timeframe)
@@ -94,7 +111,9 @@ def label_outcomes(
         )
         if entry is None or entry.close is None:
             continue
-        candles_after = [c for c in candles if c.candle_time > candle_time]
+        # Stop at the longest horizon, so max upside and drawdown mean the same thing whether
+        # the setup is labelled this month or a year later.
+        candles_after = [c for c in candles if c.candle_time > candle_time][: HORIZONS_BARS["60d"]]
         if len(candles_after) < MIN_BARS_TO_LABEL:
             continue  # too young - horizons would be filled from a partial window
 
@@ -156,11 +175,20 @@ def send_followups(
         return 0
 
     sent = 0
-    for candidate in followup_candidates:
+    messaged: set[str] = set()
+    strongest_first = sorted(
+        followup_candidates,
+        key=lambda c: (c["outcome"].signal_score, c["outcome"].signal_candle_time),
+        reverse=True,
+    )
+    for candidate in strongest_first:
+        if len(messaged) >= MAX_FOLLOWUPS_PER_RUN:
+            break
         outcome: OutcomeResult = candidate["outcome"]
         signal_time_iso = outcome.signal_candle_time.isoformat()
-        if repo.followup_already_sent(outcome.symbol, signal_time_iso):
+        if outcome.symbol in messaged or repo.followup_already_sent(outcome.symbol, signal_time_iso):
             continue
+        messaged.add(outcome.symbol)
 
         distribution = distributions.get(f"{outcome.signal_type}|{outcome.signal_status}")
         body = build_followup_body(outcome, distribution)
@@ -203,14 +231,18 @@ def send_followups(
 def main() -> None:
     settings = load_settings()
     repo = SupabaseRepository(settings)
-    run_id = repo.create_run("nightly_outcomes", settings.default_timeframe)
+    window_days = lookback_days()
+    backfill = window_days > LOOKBACK_DAYS
+    run_id = repo.create_run("outcome_backfill" if backfill else "nightly_outcomes", settings.default_timeframe)
     try:
         if not repo.enabled:
             LOGGER.info("Supabase not configured - outcome job is a no-op (demo mode)")
             repo.finish_run(run_id, status="skipped")
             return
 
-        outcomes, followup_candidates = label_outcomes(repo, settings)
+        outcomes, followup_candidates = label_outcomes(repo, settings, window_days=window_days)
+        if backfill:
+            followup_candidates = []  # history is for the record, never a message
         saved = repo.save_signal_outcomes([outcome.to_record() for outcome in outcomes])
         distributions = aggregate_outcomes(outcomes)
         followups_sent = send_followups(repo, settings, followup_candidates, distributions)
@@ -238,9 +270,10 @@ def main() -> None:
             },
         )
     except Exception as exc:
-        LOGGER.exception("Outcome job failed")
-        repo.finish_run(run_id, status="failed", error_message=str(exc))
-        raise
+        # No traceback: this job reads accounts, the log is public and so is the run table.
+        LOGGER.error("Outcome job failed: %s", describe_error(exc))
+        repo.finish_run(run_id, status="failed", error_message=describe_error(exc))
+        raise SystemExit(1) from None
 
 
 if __name__ == "__main__":

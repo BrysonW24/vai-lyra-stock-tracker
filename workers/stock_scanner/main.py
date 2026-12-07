@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
+from datetime import datetime, timezone
 
 from workers.stock_scanner.alert_engine import (
     portfolio_alert_decisions,
@@ -11,6 +12,7 @@ from workers.stock_scanner.alert_engine import (
 from workers.stock_scanner.candle_persistence import candles_to_persist, previous_signal_time
 from workers.stock_scanner.config import load_settings
 from workers.stock_scanner.indicators import calculate_indicators
+from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.market_context import build_market_context
 from workers.stock_scanner.market_data import create_provider
@@ -21,10 +23,74 @@ from workers.stock_scanner.scheduler_guard import should_run_now
 from workers.stock_scanner.signal_engine import calculate_signal
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 from workers.stock_scanner.telegram import build_invalidation_message, build_telegram_message, send_telegram_message
+from workers.stock_scanner.ticker_health import unhealthy_reason
 from workers.stock_scanner.watchlist_engine import calculate_watchlist_overlays
 
 
 LOGGER = get_logger()
+
+# A scan that scores less than this share of its universe has failed, whatever else went right: the
+# provider is blocking, throttling or broken, and the dashboard is about to serve old readings as new.
+MIN_SCAN_COVERAGE = 0.5
+
+
+@dataclass
+class _TickerScan:
+    """What one ticker produced. `signal` is None when there was nothing to score."""
+
+    candles_saved: int = 0
+    indicators_saved: int = 0
+    has_history: bool = False
+    latest: IndicatorSnapshot | None = None
+    signal: SignalResult | None = None
+    signal_id: str | None = None
+    previous_signal: dict | None = None
+    not_scored: str | None = None
+
+
+def _scan_ticker(repository: SupabaseRepository, provider, settings, ticker: Ticker) -> _TickerScan:
+    """Fetch, score and persist one ticker. Raises on failure; the caller isolates it."""
+    timeframe = ticker.scan_timeframe or settings.default_timeframe
+    provider_symbol = ticker.provider_symbol or ticker.symbol
+    LOGGER.info("Fetching %s (%s)", ticker.symbol, provider_symbol)
+
+    raw_candles = provider.fetch_ohlcv(provider_symbol, timeframe, settings.lookback_period_days)
+    candles = [replace(candle, symbol=ticker.symbol, timeframe=timeframe) for candle in raw_candles]
+    if not candles:
+        LOGGER.warning("No candles returned for %s", ticker.symbol)
+        return _TickerScan(not_scored="the provider returned no data")
+
+    listings = getattr(provider, "listings", None)
+    listing = listings.get(provider_symbol) if isinstance(listings, dict) else None
+    reason = unhealthy_reason(ticker, candles, listing, datetime.now(timezone.utc))
+    if reason:
+        # Nothing is stored: for a reused symbol these are another security's bars.
+        LOGGER.warning("Not scoring %s: %s", ticker.symbol, reason)
+        return _TickerScan(not_scored=reason)
+
+    indicators = calculate_indicators(candles)
+    if len(indicators) < 3:
+        # Too little history to score yet - still store what exists so the baseline accrues.
+        LOGGER.warning("Not enough indicators for %s", ticker.symbol)
+        return _TickerScan(candles_saved=repository.save_candles(candles), has_history=True)
+
+    latest, previous, two_periods_ago = indicators[-1], indicators[-2], indicators[-3]
+
+    # The indicators need the whole lookback; the database only needs what changed since
+    # the last scan. See candle_persistence for the rule (and the outage that forced it).
+    previous_signal = repository.get_previous_signal(ticker.symbol, timeframe, latest.candle_time)
+    candles_saved = repository.save_candles(candles_to_persist(candles, previous_signal_time(previous_signal)))
+    indicators_saved = repository.save_indicator(latest)
+    score, signal = calculate_signal(ticker, latest, previous, two_periods_ago, settings, previous_signal)
+    repository.save_signal_score(score)
+    signal_id = repository.save_signal(signal)
+    return _TickerScan(candles_saved, indicators_saved, True, latest, signal, signal_id, previous_signal)
+
+
+def _may_use_operator_chat(user_id: str | None, settings) -> bool:
+    """The operator's Telegram chat receives the operator's alerts and unowned (single-operator)
+    ones - never another account's, whatever went wrong on the way to that account."""
+    return not user_id or user_id == settings.default_user_id
 
 
 def _send_and_log_alert(
@@ -45,7 +111,12 @@ def _send_and_log_alert(
         # The earlier implementation inserted a new "skipped" row every scan. That both bloated
         # stock_alerts and refreshed the cooldown timestamp indefinitely. A duplicate is already
         # evidenced by the original sent row; keep the worker log, not another DB row.
-        LOGGER.info("Alert deduped by cooldown: %s %s", decision_symbol, alert_type)
+        LOGGER.info("Alert deduped by cooldown: %s", alert_type)
+        return 0
+
+    if not chat_id and not _may_use_operator_chat(user_id, settings):
+        # send_telegram_message(chat_id=None) means "the operator's chat": never for someone else.
+        LOGGER.info("Alert not sent: that account has no delivery channel of its own")
         return 0
 
     result = send_telegram_message(message, settings, chat_id=chat_id)
@@ -135,7 +206,7 @@ def _route_signal_alert(repository, settings, signal_id, ticker, signal, decisio
             user_prefs, {}, decision.alert_type, ignore_quiet_hours=True
         )
         if not can_send:
-            LOGGER.info("Signal alert gated for %s on %s: %s", user_id, decision.symbol, gate_reason)
+            LOGGER.info("Signal alert gated on %s: %s", decision.symbol, gate_reason)
             return 0
         dispatch_result = dispatch_notification(
             settings,
@@ -159,6 +230,9 @@ def _route_signal_alert(repository, settings, signal_id, ticker, signal, decisio
                 payload={**rich_payload, "dispatch_response": dispatch_result.response, "deduped": False},
                 user_id=user_id,
             )
+        if not dispatch_result.ok:
+            # On the alert log already. Raised so the run is not reported as a success.
+            raise RuntimeError("signal alert dispatch failed")
         # Counted only when it reached someone - an accepted-then-suppressed alert is not "sent".
         return 1 if dispatch_result.reached_someone else 0
 
@@ -222,187 +296,202 @@ def main() -> None:
         tickers = repository.load_active_tickers()
         LOGGER.info("Scanning %s tickers with %s", len(tickers), settings.market_data_provider)
 
+        tickers_with_history = 0
+        failed_symbols: list[str] = []
+        stale_symbols: list[str] = []
+        alert_errors = 0
+
         for ticker in tickers:
-            timeframe = ticker.scan_timeframe or settings.default_timeframe
-            provider_symbol = ticker.provider_symbol or ticker.symbol
             ticker_by_symbol[ticker.symbol] = ticker
-            LOGGER.info("Fetching %s (%s)", ticker.symbol, provider_symbol)
-
-            raw_candles = provider.fetch_ohlcv(provider_symbol, timeframe, settings.lookback_period_days)
-            candles = [replace(candle, symbol=ticker.symbol, timeframe=timeframe) for candle in raw_candles]
-            if not candles:
-                LOGGER.warning("No candles returned for %s", ticker.symbol)
+            try:
+                scan = _scan_ticker(repository, provider, settings, ticker)
+            except Exception as exc:  # noqa: BLE001 - one ticker must never take the scan down with it
+                failed_symbols.append(ticker.symbol)
+                LOGGER.warning("Ticker %s failed: %s", ticker.symbol, describe_error(exc))
                 continue
 
-            indicators = calculate_indicators(candles)
-            if len(indicators) < 3:
-                # Too little history to score yet - still store what exists so the baseline accrues.
-                candles_saved += repository.save_candles(candles)
-                LOGGER.warning("Not enough indicators for %s", ticker.symbol)
+            candles_saved += scan.candles_saved
+            indicators_saved += scan.indicators_saved
+            tickers_with_history += scan.has_history
+            if scan.not_scored:
+                stale_symbols.append(ticker.symbol)
+            signal = scan.signal
+            if signal is None:
                 continue
 
-            latest = indicators[-1]
-            previous = indicators[-2]
-            two_periods_ago = indicators[-3]
-            latest_by_symbol[ticker.symbol] = latest
-
-            # The indicators need the whole lookback; the database only needs what changed since
-            # the last scan. See candle_persistence for the rule (and the outage that forced it).
-            previous_signal = repository.get_previous_signal(ticker.symbol, timeframe, latest.candle_time)
-            candles_saved += repository.save_candles(
-                candles_to_persist(candles, previous_signal_time(previous_signal))
-            )
-            indicators_saved += repository.save_indicator(latest)
-            score, signal = calculate_signal(ticker, latest, previous, two_periods_ago, settings, previous_signal)
-            repository.save_signal_score(score)
-            signal_id = repository.save_signal(signal)
+            latest_by_symbol[ticker.symbol] = scan.latest
             signal_by_symbol[ticker.symbol] = signal
-            signal_id_by_symbol[ticker.symbol] = signal_id
+            signal_id_by_symbol[ticker.symbol] = scan.signal_id
             signals_created += 1
             tickers_scanned += 1
 
-            decision = signal_alert_decision(signal, previous_signal, settings)
-            if decision.should_send:
-                previous_score_raw = previous_signal.get("signal_score") if previous_signal else None
-                previous_score = float(previous_score_raw) if previous_score_raw is not None else None
-                message = _message_for_signal(signal, ticker, previous_score, decision.alert_type)
-                alerts_sent += _route_signal_alert(repository, settings, signal_id, ticker, signal, decision, message)
+            try:
+                previous_signal = scan.previous_signal
+                decision = signal_alert_decision(signal, previous_signal, settings)
+                if decision.should_send:
+                    previous_score_raw = previous_signal.get("signal_score") if previous_signal else None
+                    previous_score = float(previous_score_raw) if previous_score_raw is not None else None
+                    message = _message_for_signal(signal, ticker, previous_score, decision.alert_type)
+                    alerts_sent += _route_signal_alert(repository, settings, scan.signal_id, ticker, signal, decision, message)
+            except Exception as exc:  # noqa: BLE001 - counted: the run goes red once every ticker is done
+                alert_errors += 1
+                LOGGER.error("Signal alert for %s failed: %s", ticker.symbol, describe_error(exc))
 
         # PHASE 3: Per-user overlay loop
-        # Load global positions/watchlist (single-operator mode) or active user IDs (multi-user)
+        # A failed read of the account list raises (it must never look like "no accounts", which
+        # would pool every account's book into the operator's). Past that, one account's failure is
+        # isolated from the others, and nothing about it reaches the public log but its type.
         all_portfolio_overlays: list = []
         all_watchlist_overlays: list = []
+        account_errors = 0
 
         active_user_ids = repository.load_active_user_ids()
         if active_user_ids:
-            # Multi-user mode: loop over each active user
             LOGGER.info("Multi-user mode: processing %s active users", len(active_user_ids))
-            for user_id in active_user_ids:
-                user_portfolio_positions = repository.load_portfolio_positions(user_id=user_id)
-                user_watchlist_items = repository.load_watchlist_items(user_id=user_id)
+        # None = single-operator mode: only rows that belong to no account.
+        for user_id in active_user_ids or [None]:
+            try:
+                if user_id is None:
+                    positions = repository.load_portfolio_positions(unowned_only=True)
+                    items = repository.load_watchlist_items(unowned_only=True)
+                else:
+                    positions = repository.load_portfolio_positions(user_id=user_id)
+                    items = repository.load_watchlist_items(user_id=user_id)
 
-                user_portfolio_overlays = calculate_portfolio_overlays(user_portfolio_positions, latest_by_symbol, signal_by_symbol)
-                user_watchlist_overlays = calculate_watchlist_overlays(user_watchlist_items, latest_by_symbol, signal_by_symbol)
+                portfolio_overlays = calculate_portfolio_overlays(positions, latest_by_symbol, signal_by_symbol)
+                watchlist_overlays = calculate_watchlist_overlays(items, latest_by_symbol, signal_by_symbol)
 
-                # Stamp user_id onto each overlay
-                user_portfolio_overlays = [replace(overlay, user_id=user_id) for overlay in user_portfolio_overlays]
-                user_watchlist_overlays = [replace(overlay, user_id=user_id) for overlay in user_watchlist_overlays]
+                owner = user_id or settings.default_user_id
+                if owner:
+                    portfolio_overlays = [replace(overlay, user_id=owner) for overlay in portfolio_overlays]
+                    watchlist_overlays = [replace(overlay, user_id=owner) for overlay in watchlist_overlays]
 
-                all_portfolio_overlays.extend(user_portfolio_overlays)
-                all_watchlist_overlays.extend(user_watchlist_overlays)
-        else:
-            # Single-operator mode: fall back to legacy behavior
-            portfolio_positions = repository.load_portfolio_positions()
-            watchlist_items = repository.load_watchlist_items()
-            portfolio_overlays = calculate_portfolio_overlays(portfolio_positions, latest_by_symbol, signal_by_symbol)
-            watchlist_overlays = calculate_watchlist_overlays(watchlist_items, latest_by_symbol, signal_by_symbol)
-
-            # Stamp the default_user_id if set
-            if settings.default_user_id:
-                portfolio_overlays = [replace(overlay, user_id=settings.default_user_id) for overlay in portfolio_overlays]
-                watchlist_overlays = [replace(overlay, user_id=settings.default_user_id) for overlay in watchlist_overlays]
-
-            all_portfolio_overlays = portfolio_overlays
-            all_watchlist_overlays = watchlist_overlays
-
-        portfolio_overlays_created = repository.save_portfolio_overlays(all_portfolio_overlays)
-        watchlist_overlays_created = repository.save_watchlist_overlays(all_watchlist_overlays)
+                all_portfolio_overlays.extend(portfolio_overlays)
+                all_watchlist_overlays.extend(watchlist_overlays)
+                portfolio_overlays_created += repository.save_portfolio_overlays(portfolio_overlays)
+                watchlist_overlays_created += repository.save_watchlist_overlays(watchlist_overlays)
+            except Exception as exc:  # noqa: BLE001 - counted: the run goes red once every account is done
+                account_errors += 1
+                LOGGER.error("An account's overlays failed: %s", type(exc).__name__)
 
         # PHASE 4: Per-user alerts with gating
         all_decisions = portfolio_alert_decisions(all_portfolio_overlays) + watchlist_alert_decisions(all_watchlist_overlays, settings)
         for decision in all_decisions:
-            if not decision.should_send:
-                continue
-
-            if repository.recently_alerted(
-                decision.symbol,
-                decision.alert_type,
-                decision.cooldown_hours,
-                user_id=decision.user_id,
-            ):
-                LOGGER.info("User alert deduped by cooldown: %s %s", decision.symbol, decision.alert_type)
-                continue
-
-            # For multi-user, check per-user alert preferences before sending. When the JS
-            # router will handle delivery, skip the quiet-hours gate here - the router holds
-            # and releases; gating here would silently drop the alert (see alert_engine).
-            chat_id = None
-            if decision.user_id:
-                dispatch_handles_delivery = bool(settings.notification_dispatch_enabled)
-                user_prefs = repository.load_user_alert_preferences(decision.user_id)
-                ticker_prefs = repository.load_ticker_alert_preferences(decision.user_id, decision.symbol)
-                can_send, gate_reason = should_send_alert_to_user(
-                    user_prefs, ticker_prefs, decision.alert_type,
-                    ignore_quiet_hours=dispatch_handles_delivery,
-                )
-                if not can_send:
-                    LOGGER.info("Alert gated for user %s on %s: %s", decision.user_id, decision.symbol, gate_reason)
+            try:
+                if not decision.should_send:
                     continue
 
-                # Get user's notification channel (Telegram chat_id)
-                channel = repository.load_notification_channel(decision.user_id, channel_type="telegram")
-                if channel:
-                    chat_id = channel.get("destination")
-
-            signal = signal_by_symbol.get(decision.symbol)
-            ticker = ticker_by_symbol.get(decision.symbol, Ticker(symbol=decision.symbol, provider_symbol=decision.symbol, company_name=decision.symbol))
-            signal_id = signal_id_by_symbol.get(decision.symbol)
-            if signal:
-                message = _message_for_signal(signal, ticker, signal.previous_signal_score, decision.alert_type)
-            else:
-                message = f"{decision.alert_type.replace('_', ' ').title()}\n\n{decision.reason}\n\nNot financial advice."
-
-            if decision.user_id and settings.notification_dispatch_enabled:
-                dispatch_result = dispatch_notification(
-                    settings,
+                if repository.recently_alerted(
+                    decision.symbol,
+                    decision.alert_type,
+                    decision.cooldown_hours,
                     user_id=decision.user_id,
-                    symbol=decision.symbol,
-                    alert_type=decision.alert_type,
-                    title=f"{decision.symbol} {decision.alert_type.replace('_', ' ')}",
-                    body=decision.reason,
-                    reason=decision.reason,
-                    payload={"reason": decision.reason, **decision.payload},
-                    relevance_score=_overlay_relevance(decision),
-                )
-                if not dispatch_result.deduped:
-                    repository.save_alert(
-                        signal_id=signal_id,
+                ):
+                    LOGGER.info("User alert deduped by cooldown: %s", decision.alert_type)
+                    continue
+
+                # For multi-user, check per-user alert preferences before sending. When the JS
+                # router will handle delivery, skip the quiet-hours gate here - the router holds
+                # and releases; gating here would silently drop the alert (see alert_engine).
+                chat_id = None
+                if decision.user_id:
+                    dispatch_handles_delivery = bool(settings.notification_dispatch_enabled)
+                    user_prefs = repository.load_user_alert_preferences(decision.user_id)
+                    ticker_prefs = repository.load_ticker_alert_preferences(decision.user_id, decision.symbol)
+                    can_send, gate_reason = should_send_alert_to_user(
+                        user_prefs, ticker_prefs, decision.alert_type,
+                        ignore_quiet_hours=dispatch_handles_delivery,
+                    )
+                    if not can_send:
+                        LOGGER.info("User alert gated: %s", decision.alert_type)
+                        continue
+
+                    # Get user's notification channel (Telegram chat_id)
+                    channel = repository.load_notification_channel(decision.user_id, channel_type="telegram")
+                    if channel:
+                        chat_id = channel.get("destination")
+
+                signal = signal_by_symbol.get(decision.symbol)
+                ticker = ticker_by_symbol.get(decision.symbol, Ticker(symbol=decision.symbol, provider_symbol=decision.symbol, company_name=decision.symbol))
+                signal_id = signal_id_by_symbol.get(decision.symbol)
+                if signal:
+                    message = _message_for_signal(signal, ticker, signal.previous_signal_score, decision.alert_type)
+                else:
+                    message = f"{decision.alert_type.replace('_', ' ').title()}\n\n{decision.reason}\n\nNot financial advice."
+
+                if decision.user_id and settings.notification_dispatch_enabled:
+                    dispatch_result = dispatch_notification(
+                        settings,
+                        user_id=decision.user_id,
                         symbol=decision.symbol,
                         alert_type=decision.alert_type,
-                        channel="multi_channel",
-                        message=message,
-                        sent_status=dispatch_result.log_status,
-                        error_message=dispatch_result.error_message,
-                        payload={
-                            "reason": decision.reason,
-                            **decision.payload,
-                            "dispatch_response": dispatch_result.response,
-                            "deduped": False,
-                        },
-                        user_id=decision.user_id,
+                        title=f"{decision.symbol} {decision.alert_type.replace('_', ' ')}",
+                        body=decision.reason,
+                        reason=decision.reason,
+                        payload={"reason": decision.reason, **decision.payload},
+                        relevance_score=_overlay_relevance(decision),
                     )
-                if dispatch_result.ok:
-                    alerts_sent += 1 if dispatch_result.reached_someone else 0
-                    continue
+                    if not dispatch_result.deduped:
+                        repository.save_alert(
+                            signal_id=signal_id,
+                            symbol=decision.symbol,
+                            alert_type=decision.alert_type,
+                            channel="multi_channel",
+                            message=message,
+                            sent_status=dispatch_result.log_status,
+                            error_message=dispatch_result.error_message,
+                            payload={
+                                "reason": decision.reason,
+                                **decision.payload,
+                                "dispatch_response": dispatch_result.response,
+                                "deduped": False,
+                            },
+                            user_id=decision.user_id,
+                        )
+                    if dispatch_result.ok:
+                        alerts_sent += 1 if dispatch_result.reached_someone else 0
+                        continue
+                    alert_errors += 1
+                    if not _may_use_operator_chat(decision.user_id, settings):
+                        # The router is the only way to another account (it owns their mutes and quiet
+                        # hours). The failure is on the alert log, and a failed row starts no cooldown,
+                        # so the next scan tries again.
+                        continue
 
-            alerts_sent += _send_and_log_alert(
-                repository,
-                signal_id,
-                ticker,
-                signal,
-                decision.symbol,
-                decision.alert_type,
-                message,
-                {"reason": decision.reason, **decision.payload},
-                decision.cooldown_hours,
-                settings,
-                user_id=decision.user_id,
-                chat_id=chat_id,
+                alerts_sent += _send_and_log_alert(
+                    repository,
+                    signal_id,
+                    ticker,
+                    signal,
+                    decision.symbol,
+                    decision.alert_type,
+                    message,
+                    {"reason": decision.reason, **decision.payload},
+                    decision.cooldown_hours,
+                    settings,
+                    user_id=decision.user_id,
+                    chat_id=chat_id,
+                )
+            except Exception as exc:  # noqa: BLE001 - counted: the run goes red once every alert is tried
+                alert_errors += 1
+                LOGGER.error("A user alert (%s) failed: %s", decision.alert_type, type(exc).__name__)
+
+        problems: list[str] = []
+        if tickers and (tickers_scanned == 0 or tickers_with_history < len(tickers) * MIN_SCAN_COVERAGE):
+            problems.append(
+                f"scan coverage too low: scored {tickers_scanned} of {len(tickers)} tickers "
+                f"({tickers_with_history} returned data, {len(failed_symbols)} raised)"
             )
+        if account_errors:
+            problems.append(f"{account_errors} account(s) failed")
+        if alert_errors:
+            problems.append(f"{alert_errors} alert(s) failed")
 
+        if stale_symbols:
+            print(f"::warning::Not scored (stale, missing or no longer that company): {', '.join(stale_symbols)}")
         repository.finish_run(
             run_id,
-            status="success",
+            status="failed" if problems else "success",
             tickers_scanned=tickers_scanned,
             candles_saved=candles_saved,
             indicators_saved=indicators_saved,
@@ -410,14 +499,13 @@ def main() -> None:
             portfolio_overlays_created=portfolio_overlays_created,
             watchlist_overlays_created=watchlist_overlays_created,
             alerts_sent=alerts_sent,
-            payload={
-                "symbols_scanned": sorted(signal_by_symbol.keys()),
-                "portfolio_symbols": [overlay.symbol for overlay in all_portfolio_overlays],
-                "watchlist_symbols": [overlay.symbol for overlay in all_watchlist_overlays],
-            },
+            error_message="; ".join(problems) or None,
+            # Universe symbols only. This table is readable with the browser's anon key, so what
+            # anyone holds or watches must never be written to it.
+            payload={"symbols_scanned": sorted(signal_by_symbol.keys()), "symbols_not_scored": stale_symbols, "symbols_failed": sorted(failed_symbols)},
         )
         LOGGER.info(
-            "Scanner finished: tickers=%s candles=%s indicators=%s signals=%s portfolio_overlays=%s watchlist_overlays=%s alerts=%s",
+            "Scanner finished: tickers=%s candles=%s indicators=%s signals=%s portfolio_overlays=%s watchlist_overlays=%s alerts=%s failed_tickers=%s",
             tickers_scanned,
             candles_saved,
             indicators_saved,
@@ -425,9 +513,16 @@ def main() -> None:
             portfolio_overlays_created,
             watchlist_overlays_created,
             alerts_sent,
+            len(failed_symbols),
         )
+        if failed_symbols:
+            print(f"::warning::{len(failed_symbols)} ticker(s) failed this scan: {', '.join(sorted(failed_symbols)[:20])}")
+        if problems:
+            print(f"::error::Scanner FAILED: {'; '.join(problems)}")
+            raise SystemExit(1)
     except Exception as exc:
-        LOGGER.exception("Scanner failed")
+        # No traceback: error text can quote account rows, and this log is public.
+        LOGGER.error("Scanner failed: %s", describe_error(exc))
         repository.finish_run(
             run_id,
             status="failed",
@@ -438,7 +533,7 @@ def main() -> None:
             portfolio_overlays_created=portfolio_overlays_created,
             watchlist_overlays_created=watchlist_overlays_created,
             alerts_sent=alerts_sent,
-            error_message=str(exc),
+            error_message=describe_error(exc),
         )
         raise
 

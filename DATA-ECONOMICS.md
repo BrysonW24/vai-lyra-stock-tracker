@@ -5,7 +5,8 @@
 the live database and CI history, not estimated from vibes. Every number below is either
 **measured** (queried from prod / workflow logs) or **est** (derived, marked as such).
 
-**Measured 2026-07-17 UTC.** Numbers drift - the [Refresh](#8-refresh-these-numbers) section at
+**Latest measurement: 2026-12-07, in [section 10](#10-measured-2026-12-07---the-500-mb-cap-is-about-six-weeks-away) - read it first.**
+**Sections 1-6 were measured 2026-07-17 UTC.** Numbers drift - the [Refresh](#8-refresh-these-numbers) section at
 the bottom regenerates every measurement in this file, and `npm run check:data-economics` runs
 the budget/horizon gate version of it every night.
 
@@ -257,3 +258,20 @@ had grown to 99 names, silently dropped 19 of them. It now asks per ticker throu
 
 **Region.** The database and Redis are in Sydney; the functions ran in Washington DC (`iad1`), so
 every query crossed the Pacific twice. `vercel.json` now pins `syd1`.
+
+## 10. Measured 2026-12-07 - the 500 MB cap is about six weeks away
+
+Read-only queries against production. This supersedes the size and runway figures in the TL;DR and
+sections 3, 4 and 6, which predate it.
+
+- **Database: 402 MB of 500 MB** (335 MB on 2026-10-19). About 2.7 MB per active day, so the free
+  cap arrives around **mid-January 2027**, after which the project turns read-only.
+- Over budget: `stock_signals` 121.6 MB (40), `stock_alerts` 62.3 MB (30), `stock_indicators`
+  27.2 MB (10), `notification_events` 25.6 MB (15). Also large: `stock_candles` 68 MB,
+  `stock_signal_scores` 47 MB.
+- Past their audited horizons: `stock_alerts` older than 31 days (about 58 MB, 93% of rows),
+  `stock_indicators` older than 30 days (about 23 MB), `stock_signals` older than 120 days
+  (about 28 MB). **No pruning job exists.** The commands are in
+  [`lyra-operations/2026-12-07-ci-data-intake-audit.md`](lyra-operations/2026-12-07-ci-data-intake-audit.md).
+- Actions (12 days of runs): the hourly scanner fired 567 times, median 4.0 minutes (233 s of it the
+  scan itself), about 5,700 minutes a month. Free while the repository is public.

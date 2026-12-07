@@ -1,4 +1,5 @@
 import { AppShell } from '@/components/AppShell';
+import { DataUnavailable, NothingSyncedYet } from '@/components/DataUnavailable';
 import { IpoExplorer } from '@/components/ipos/IpoExplorer';
 import { getDashboardData } from '@/lib/data';
 import { getIposLive } from '@/lib/ipos-live';
@@ -15,7 +16,13 @@ export default async function IposPage() {
   return (
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
-        <IpoExplorer ipos={ipoData.ipos} source={ipoData.source} updatedAt={ipoData.updatedAt} />
+        {ipoData.source === 'unavailable' ? (
+          <DataUnavailable what="the IPO calendar" />
+        ) : ipoData.ipos.length === 0 ? (
+          <NothingSyncedYet what="IPO listings" />
+        ) : (
+          <IpoExplorer ipos={ipoData.ipos} source={ipoData.source} updatedAt={ipoData.updatedAt} />
+        )}
       </div>
     </AppShell>
   );

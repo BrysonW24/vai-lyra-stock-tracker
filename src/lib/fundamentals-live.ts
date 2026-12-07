@@ -4,11 +4,8 @@
  * as fallback. Same contract as calendar-live.ts / intelligence-live.ts, kept out of
  * fundamentals.ts so that module stays importable from client components.
  *
- * Fallback contract: unconfigured, empty tables, or any error degrades to the demo reports
- * with source 'sample' - never a throw to the page. The fundamentals worker only persists
- * when its provider is LIVE (workers/fundamentals_worker/main.py is_live gate), so a
- * deployment with no FINNHUB_API_KEY has an empty table and honestly renders 'sample'
- * rather than surfacing fabricated demo snapshots as real company financials.
+ * Without Supabase the demo reports are shown, labelled 'sample'. With it the page only ever shows
+ * synced rows: an empty table is empty and a failed read is `unavailable`. Never a throw.
  */
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import {
@@ -23,6 +20,8 @@ export interface FundamentalsDataset {
   /** 'live' = latest snapshot per symbol from the nightly sync; 'sample' = bundled demo. */
   source: 'live' | 'sample';
   updatedAt: string | null;
+  /** The live read failed - different from having no snapshots. */
+  unavailable?: boolean;
 }
 
 const SAMPLE: () => FundamentalsDataset = () => ({
@@ -98,16 +97,19 @@ export async function getFundamentalsLive(): Promise<FundamentalsDataset> {
   const supabase = await createSupabaseServerClient();
   if (!supabase) return SAMPLE();
 
+  const empty: FundamentalsDataset = { reports: [], source: 'live', updatedAt: null };
+  const unavailable: FundamentalsDataset = { ...empty, unavailable: true };
+
   try {
     const res = await supabase
       .from('fundamental_snapshots')
       .select('*')
       .order('snapshot_date', { ascending: false })
       .limit(500);
-    if (res.error) return SAMPLE();
+    if (res.error) return unavailable;
 
     const rows = (res.data ?? []) as SnapshotRow[];
-    if (rows.length === 0) return SAMPLE();
+    if (rows.length === 0) return empty;
 
     // Keep the newest snapshot per symbol (rows already sorted snapshot_date desc).
     const latest = new Map<string, SnapshotRow>();
@@ -120,11 +122,11 @@ export async function getFundamentalsLive(): Promise<FundamentalsDataset> {
       const mapped = mapSnapshot(row);
       if (mapped) reports.push(getFundamentalsReport(mapped));
     }
-    if (reports.length === 0) return SAMPLE();
+    if (reports.length === 0) return empty;
 
     const updatedAt = rows.map((r) => r.snapshot_date ?? '').filter(Boolean).sort().at(-1) ?? null;
     return { reports, source: 'live', updatedAt };
   } catch {
-    return SAMPLE();
+    return unavailable;
   }
 }

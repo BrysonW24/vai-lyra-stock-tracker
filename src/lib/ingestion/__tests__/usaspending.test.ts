@@ -36,6 +36,12 @@ const SAMPLE_ROW = {
   'Award Type': 'C',
 };
 
+/** Answers each query with an award under that company's own name. */
+const echoFetch: FetchImpl = async (_url, init) => {
+  const [name] = JSON.parse(String(init.body)).filters.recipient_search_text as string[];
+  return { ok: true, status: 200, json: async () => ({ results: [{ ...SAMPLE_ROW, 'Recipient Name': name }] }) };
+};
+
 describe('usaspending · formatUsd', () => {
   it('formats billions / millions / thousands', () => {
     expect(formatUsd(3_100_000_000)).toBe('$3.1B');
@@ -123,7 +129,7 @@ describe('usaspending · watchlist', () => {
 describe('usaspending · fetchLiveGovAwardsUncached', () => {
   it('queries the whole watchlist and aggregates, counting recipients with awards', async () => {
     // Every recipient returns one award via the injected fetch.
-    const live = await fetchLiveGovAwardsUncached({ fetchImpl: fakeFetch([SAMPLE_ROW]), now: new Date('2026-07-16T00:00:00Z') });
+    const live = await fetchLiveGovAwardsUncached({ fetchImpl: echoFetch, now: new Date('2026-07-16T00:00:00Z') });
     expect(live.recipientsQueried).toBe(usaspendingWatchlist().length);
     expect(live.recipientsWithAwards).toBe(usaspendingWatchlist().length);
     expect(live.awards.length).toBe(usaspendingWatchlist().length);
@@ -164,10 +170,26 @@ describe('usaspending · resolveGovAwards (provenance)', () => {
   });
 
   it('reports source=mixed when some live awards merge with retained sample', async () => {
-    const resolved = await resolveGovAwards({ fetchImpl: fakeFetch([SAMPLE_ROW]), now: new Date('2026-07-16T00:00:00Z') });
+    const resolved = await resolveGovAwards({ fetchImpl: echoFetch, now: new Date('2026-07-16T00:00:00Z') });
     expect(resolved.liveAwardCount).toBeGreaterThan(0);
     expect(['mixed', 'live']).toContain(resolved.source);
     // Provenance is explicit and the fetch timestamp is surfaced for staleness disclosure.
     expect(resolved.fetchedAt).toBe('2026-07-16T00:00:00.000Z');
+  });
+});
+
+describe('usaspending · recipient match', () => {
+  const APLD: WatchlistRecipient = { symbol: 'APLD', recipient: 'Applied Digital', theme: 'ai-infrastructure' };
+  const row = (name: string) => ({ ...SAMPLE_ROW, 'Award ID': name, 'Recipient Name': name });
+
+  it('does not tag a different company that merely shares the first words', async () => {
+    const awards = await fetchAwardsForRecipient(APLD, { fetchImpl: fakeFetch([row('APPLIED DIGITAL SOLUTIONS INC')]) });
+    expect(awards).toEqual([]);
+  });
+
+  it('keeps the company under its legal suffixes, and still returns the top three', async () => {
+    const names = ['APPLIED DIGITAL SOLUTIONS INC', 'APPLIED DIGITAL CORPORATION', 'Applied Digital Corp.', 'THE APPLIED DIGITAL COMPANY', 'APPLIED DIGITAL, LLC'];
+    const awards = await fetchAwardsForRecipient(APLD, { fetchImpl: fakeFetch(names.map(row)) });
+    expect(awards.map((award) => award.recipient)).toEqual(names.slice(1, 4));
   });
 });

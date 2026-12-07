@@ -19,6 +19,7 @@ from typing import Any
 from workers.stock_scanner.cgt_radar import send_cgt_notices
 from workers.stock_scanner.config import Settings, load_settings
 from workers.stock_scanner.event_radar import send_event_notices
+from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.macro_calendar import seed_macro_calendar, send_macro_companions
 from workers.stock_scanner.notification_dispatch import dispatch_notification
@@ -170,8 +171,16 @@ def send_digests(
         weekly_since = now - timedelta(days=7)
         weekly_signals = repo.load_latest_signals_snapshot(settings.default_timeframe, weekly_since)
 
+    unreadable = 0
     for user_id in user_ids:
-        prefs = repo.load_user_alert_preferences(user_id)
+        try:
+            prefs = repo.load_user_alert_preferences(user_id)
+        except Exception as exc:  # noqa: BLE001 - unknown preferences means send nothing
+            unreadable += 1
+            LOGGER.error("An account's alert preferences could not be read: %s", type(exc).__name__)
+            if unreadable == len(user_ids):
+                raise
+            continue
         jobs: list[tuple[str, str, list[dict[str, Any]], datetime]] = []
         if _digest_enabled(prefs, "digest_enabled"):
             jobs.append(("daily_digest", "today", daily_signals, daily_since))
@@ -266,9 +275,10 @@ def main() -> None:
             },
         )
     except Exception as exc:
-        LOGGER.exception("Digest job failed")
-        repo.finish_run(run_id, status="failed", error_message=str(exc))
-        raise
+        # No traceback: this job reads accounts, the log is public and so is the run table.
+        LOGGER.error("Digest job failed: %s", describe_error(exc))
+        repo.finish_run(run_id, status="failed", error_message=describe_error(exc))
+        raise SystemExit(1) from None
 
 
 if __name__ == "__main__":

@@ -459,7 +459,10 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE }:
         {data.generatedFrom === 'demo' && (
           <div className="flex items-center justify-center gap-1.5 border-b border-accent-border/50 bg-accent-tint/60 px-3 py-1.5 text-center text-[11px] text-accent md:px-5">
             <span className="inline-flex h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
-            <span>
+            <span className="sm:hidden">
+              {soloMode ? 'Solo mode - your data stays on this device. Sample panels are labelled.' : 'Demo data - sample signals, not a live scan.'}
+            </span>
+            <span className="hidden sm:inline">
               {soloMode
                 ? 'Solo mode - your book, watchlist and trade log stay on this device. Market scores refresh from public prices when available; seeded context panels are labelled Sample.'
                 : 'Demo data - signals shown are illustrative samples, not a live market scan. Connect a live data source to go live.'}

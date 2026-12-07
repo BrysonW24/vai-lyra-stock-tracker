@@ -22,26 +22,37 @@ permissions:
   contents: read
   actions: write
 
+# Two corpus builds at once would only fight over the same free data sources.
+concurrency:
+  group: model-eval-cadence
+  cancel-in-progress: false
+
 jobs:
   eval:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-worker
       - name: Build bounded corpus (free sources, as-of discipline)
+        id: corpus
         run: python -m workers.emerging_winner.backtest build --sample 250 --prefer yfinance
       - name: Retrain challenger (dev split, floor-gated)
-        run: python -m workers.emerging_winner.backtest retrain || true # a failed floor is a FINDING, not a red run
+        # A challenger that misses its floors is a finding, and the command already exits 0 for it
+        # (the report says floor: FAIL). A non-zero exit here is a crash, so it turns the run red.
+        run: python -m workers.emerging_winner.backtest retrain
       - name: Evaluate all frozen models (dev)
+        if: ${{ !cancelled() && steps.corpus.outcome == 'success' }}
         run: python -m workers.emerging_winner.backtest eval
       - name: One-shot holdout scoring
+        if: ${{ !cancelled() && steps.corpus.outcome == 'success' }}
         run: python -m workers.emerging_winner.backtest holdout
       - name: Record metrics history + regenerate evidence
+        if: ${{ !cancelled() && steps.corpus.outcome == 'success' }}
         run: python -m workers.emerging_winner.backtest record
       - name: Upload eval reports
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: model-eval-reports
           path: |

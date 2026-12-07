@@ -1,0 +1,46 @@
+name: E2E smoke
+
+# Real-browser smoke test of the app in demo mode (no secrets): every page loads with no console
+# error and no error boundary, and the core journeys work on a phone-sized screen.
+# Separate from ci.yml on purpose: it needs a browser download and takes longer.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - run: npm ci
+      - name: Install the browser (version pinned by @playwright/test)
+        run: npx playwright install --with-deps chromium
+      - name: Build (demo mode)
+        run: npm run build
+      - name: Smoke test
+        run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7

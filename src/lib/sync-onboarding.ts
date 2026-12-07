@@ -10,11 +10,12 @@ export interface OnboardingSyncResult {
 }
 
 /**
- * Sync the full operator profile + capital + strategy + alert preferences to the backend.
+ * Sync operator profile + capital + strategy + alert preferences to the backend. Only the sections
+ * passed are written.
  * Non-throwing, but returns the outcome so callers can surface real persistence failures.
  */
 export async function syncOperatorProfile(
-  profile: OperatorProfile,
+  profile: OperatorProfile | undefined,
   completionPct?: number,
   extras?: { capital?: CapitalContext; alerts?: AlertPreferences; strategy?: StrategySelection },
 ): Promise<OnboardingSyncResult> {

@@ -25,7 +25,7 @@
  * own day: every line that prints it says that day, and it earns no "worth knowing" line and no place
  * in the tech pulse's day figure.
  */
-import { REGION_LABEL, REGION_ORDER, WORLD_INSTRUMENTS, type InstrumentKind, type WorldInstrument, type WorldRegion } from './instruments';
+import { REGION_LABEL, REGION_ORDER, WORLD_INSTRUMENTS, WORLD_THEMES, type InstrumentKind, type WorldInstrument, type WorldRegion } from './instruments';
 
 /** One instrument's daily history as the fetcher read it. */
 export interface DailyBars {
@@ -77,6 +77,8 @@ export interface InstrumentMove {
    * holding priced on its own.
    */
   regionSession?: string | null;
+  themes?: readonly string[];
+  themeOnly?: boolean;
 }
 
 export type TechPulseLevel = 'selloff' | 'weak' | 'steady' | 'firm' | 'rally' | 'unknown';
@@ -108,10 +110,25 @@ export interface RegionMoves {
   moves: InstrumentMove[];
 }
 
+export interface ThemeMove {
+  id: string;
+  label: string;
+  count: number;
+  avg5d: number | null;
+  down5d: number;
+  worst: InstrumentMove;
+  best: InstrumentMove;
+  funds: InstrumentMove[];
+}
+
 export interface WorldSnapshot {
+  /** Absent on a snapshot kept from before themes. */
+  themes?: ThemeMove[];
   /** When this snapshot was computed (ISO). */
   asOf: string;
   moves: InstrumentMove[];
+  /** How many moves come from recorded sessions rather than a read made just now. */
+  recorded?: number;
   /** Labels of the instruments that could not be read this time. */
   missing: string[];
   regions: RegionMoves[];
@@ -254,6 +271,8 @@ export function describeMove(instrument: WorldInstrument, bars: DailyBars, nowMs
     change20d,
     fromHigh,
     flags,
+    ...(instrument.themes ? { themes: instrument.themes } : {}),
+    ...(instrument.themeOnly ? { themeOnly: true } : {}),
   };
 }
 
@@ -342,6 +361,17 @@ export function behindItsRegion(move: Pick<InstrumentMove, 'session' | 'regionSe
 }
 
 /** The snapshot of every instrument that could be read. `bars` is keyed by Yahoo symbol. */
+/** Each theme over five sessions: its companies' average, how many fell and the two ends. Funds are quoted apart. */
+export function themeMoves(moves: InstrumentMove[]): ThemeMove[] {
+  return Object.entries(WORLD_THEMES).flatMap(([id, label]) => {
+    const inTheme = moves.filter((move) => move.themes?.includes(id) && move.change5d !== null);
+    const names = inTheme.filter((move) => move.kind === 'stock').sort((a, b) => (a.change5d as number) - (b.change5d as number));
+    if (!names.length) return [];
+    const fives = names.map((move) => move.change5d as number);
+    return [{ id, label, count: names.length, avg5d: average(fives), down5d: fives.filter((value) => value < 0).length, worst: names[0]!, best: names[names.length - 1]!, funds: inTheme.filter((move) => move.kind === 'fund') }];
+  });
+}
+
 export function buildWorldSnapshot(
   bars: ReadonlyMap<string, DailyBars>,
   nowMs: number,
@@ -356,7 +386,7 @@ export function buildWorldSnapshot(
   // Each region's day: the session most of its exchanges last traded. A tie goes to the later day.
   const regionDay = new Map<WorldRegion, string | null>();
   for (const region of REGION_ORDER) {
-    const inRegion = read.filter((move) => move.region === region);
+    const inRegion = read.filter((move) => move.region === region && !move.themeOnly);
     const dated = inRegion.filter((move) => DATED_KINDS.has(move.kind));
     regionDay.set(region, mostCommon((dated.length ? dated : inRegion).map((move) => move.session)));
   }
@@ -367,20 +397,24 @@ export function buildWorldSnapshot(
   for (const { instrument, move } of described) {
     const day = move ? (regionDay.get(move.region) ?? null) : null;
     const stale = move !== null && day !== null && move.session < day && weekdaysAfter(move.session, day, MAX_SESSIONS_BEHIND) > MAX_SESSIONS_BEHIND;
-    if (!move || stale) missing.push(instrument.label);
-    else moves.push({ ...move, regionSession: day });
+    // "Missing" is about the board; a theme-only name with no recorded close is simply not counted.
+    if (!move || stale) {
+      if (!instrument.themeOnly) missing.push(instrument.label);
+    } else moves.push({ ...move, regionSession: day });
   }
 
+  // The board, the pulse and "worth knowing" are the regional list; theme-only names sit in themes.
+  const board = moves.filter((move) => !move.themeOnly);
   const regions: RegionMoves[] = REGION_ORDER.map((region) => {
-    const inRegion = moves.filter((move) => move.region === region);
+    const inRegion = board.filter((move) => move.region === region);
     return { region, label: REGION_LABEL[region], session: regionDay.get(region) ?? null, trading: inRegion.some((move) => move.trading), moves: inRegion };
   }).filter((region) => region.moves.length > 0);
 
   // A move from an earlier session than its region's day is shown with its own date, but it is not
   // news of that day: it earns no "worth knowing" line, and its day move stays out of the pulse's.
   const onTheDay = (move: InstrumentMove) => !behindItsRegion(move);
-  const notable = moves
+  const notable = board
     .filter((move) => onTheDay(move) && severity(move) >= 2)
     .sort((a, b) => severity(b) - severity(a) || Math.abs(b.change5d ?? 0) - Math.abs(a.change5d ?? 0));
-  return { asOf: new Date(nowMs).toISOString(), moves, missing, regions, techPulse: techPulse(moves, onTheDay), notable };
+  return { asOf: new Date(nowMs).toISOString(), moves, missing, regions, techPulse: techPulse(board, onTheDay), notable, themes: themeMoves(moves) };
 }
