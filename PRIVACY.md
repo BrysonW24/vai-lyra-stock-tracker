@@ -22,7 +22,7 @@ page at `/privacy`.
 - **Data you enter:** your portfolio holdings and watchlist items and, if you write them, your plan
   for a holding (reason, price level, review date) and your reason for a trade. Those notes are kept
   in your account where that is switched on, and otherwise only on your device. Other users cannot read them.
-  The people who run Lyra can, to run the service.
+  The people who run Lyra can read the ones kept in your account, to run the service.
 - **Things you ask Lyra to remember** (optional): short notes only you can add and
   forget. Lyra stops reading each one after a year. Other users cannot see them; the people
   who run Lyra can, to run the service. They are in your data export.

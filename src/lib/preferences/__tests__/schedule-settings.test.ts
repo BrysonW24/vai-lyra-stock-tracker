@@ -2,12 +2,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadAlertPrefs } from '@/lib/alert-prefs';
 import { loadDeviceProfile } from '../device';
-import { DEFAULT_SCHEDULE, dueSlots } from '../schedule';
+import { DEFAULT_SCHEDULE, dueSlots, normaliseSchedule } from '../schedule';
 import { SLOT_TIMES, loadScheduleSettings, savedLine, saveScheduleSettings, slotNote, withQuietHours, type ScheduleForm } from '../schedule-settings';
 
 const FORM: ScheduleForm = {
   morning: '07:30',
   evening: '22:30',
+  morningDays: [2, 6],
   days: [1, 2],
   quietHoursEnabled: true,
   quietStart: '22:00',
@@ -58,12 +59,21 @@ describe('schedule screen logic', () => {
     expect(dueSlots(withQuietHours(schedule, { ...FORM, quietHoursEnabled: false }), at)).toEqual([{ slot: 'evening', date: '2026-12-07' }]);
   });
 
+  it('sends the default morning on Saturday for Friday\'s US session, and not on Monday', () => {
+    const schedule = { ...DEFAULT_SCHEDULE, morning: '09:00', evening: null, timezone: 'Australia/Sydney' };
+    // 09:00 in Sydney (UTC+11) on Saturday 12 Dec and on Monday 7 Dec 2026.
+    expect(dueSlots(schedule, Date.parse('2026-12-11T22:00:00Z'))).toEqual([{ slot: 'morning', date: '2026-12-12' }]);
+    expect(dueSlots(schedule, Date.parse('2026-12-06T22:00:00Z'))).toEqual([]);
+    // A record saved before morning days existed takes the default too.
+    expect(normaliseSchedule({ days: [1, 2, 3, 4, 5] }).morningDays).toEqual([2, 3, 4, 5, 6]);
+  });
+
   it('keeps everything on the device when there is no account', async () => {
     const { calls, fetcher } = server({});
     const result = await saveScheduleSettings(FORM, false, fetcher);
     expect(calls).toHaveLength(0);
     expect(savedLine(result)).toBe('Saved on this device only.');
-    expect(loadDeviceProfile().schedule).toMatchObject({ morning: '07:30', evening: '22:30', days: [1, 2] });
+    expect(loadDeviceProfile().schedule).toMatchObject({ morning: '07:30', evening: '22:30', morningDays: [2, 6], days: [1, 2] });
     expect(loadAlertPrefs()).toMatchObject({ quietHoursEnabled: true, quietStart: '22:00' });
     const loaded = await loadScheduleSettings(false, fetcher);
     expect(loaded).toMatchObject({ status: 'ready', form: FORM, timesFrom: 'device' });
