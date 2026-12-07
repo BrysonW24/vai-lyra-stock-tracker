@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { AppShell } from '@/components/AppShell';
+import { SampleNote } from '@/components/SampleNote';
 import { SmallCapDiscovery } from '@/components/smallcaps/SmallCapDiscovery';
 import { EmergenceShortlist } from '@/components/smallcaps/EmergenceShortlist';
 import { SignalIntelligenceBoard } from '@/components/smallcaps/SignalIntelligenceBoard';
@@ -52,6 +53,10 @@ export default async function SmallCapsPage() {
   return (
     <AppShell data={data}>
       <div className="space-y-4 pb-28 xl:pb-6">
+        <SampleNote label="Written research, not a live feed">
+          Backing, capital and supply-chain facts here were written up to June 2026. Only the momentum part of a score
+          comes from the scanner.
+        </SampleNote>
         <section className="terminal-panel glass-hero rounded-panel p-3">
           <h1 className="text-sm font-semibold text-ink">Small caps - catch the emerging markets early</h1>
           <p className="mt-1 max-w-3xl text-[11px] leading-relaxed text-ink-2">
