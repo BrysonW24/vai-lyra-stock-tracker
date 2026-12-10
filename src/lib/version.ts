@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.194.182',
+    date: '2026-12-11',
+    title: 'The learning path on the Education page follows the theme, so an opened lesson stays readable in light',
+    highlights: [
+      'Opening a lesson on the Education learning path turned its header black and hid the title in the light theme, because the panel used fixed dark colours. It now uses the theme colours, so a lesson is readable in both.',
+    ],
+  },
+  {
     version: '0.194.0',
     date: '2026-12-11',
     title: 'Train 38: a true privacy line, honest provenance, stored-scan wording, open models first',

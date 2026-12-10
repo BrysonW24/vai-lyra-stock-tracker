@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.194.182] - 2026-12-11
+
+The learning path on the Education page follows the theme, so an opened lesson stays readable in light.
+
+### Changed
+
+- Opening a lesson on the Education learning path turned its header black and hid the title in the light theme, because the panel used fixed dark colours. It now uses the theme colours, so a lesson is readable in both.
+
 ## [0.194.0] - 2026-12-11
 
 Train 38.
@@ -4248,7 +4256,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.194.182...HEAD
+[0.194.182]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.194.0...v0.194.182
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
