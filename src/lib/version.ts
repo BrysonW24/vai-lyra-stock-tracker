@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.192.233',
+    date: '2026-12-11',
+    title: 'An empty IPO page points back to Calendar',
+    highlights: [
+      'When no IPO listings have synced, the IPO page now offers a Back to Calendar button instead of ending there, and says when the feed was last checked if that time is known. It never shows a time it does not have.',
+    ],
+  },
+  {
     version: '0.192.0',
     date: '2026-12-11',
     title: 'Train 36: setup that only adds, labelled sign-in, honest figures, GMT days, phone and theme fixes',
