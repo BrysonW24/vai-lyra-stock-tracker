@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.188.104',
+    date: '2026-12-11',
+    title: 'A signed-out browser sends nothing; a retyped level is shown as typed',
+    highlights: [
+      'A browser that is not signed in no longer sends any browsing events to Lyra, which now matches what the privacy page says.',
+      'A level you retype in Telegram with /level is dated from that moment, so a share split before today no longer rescales it - it is shown as you typed it.',
+    ],
+  },
+  {
     version: '0.188.0',
     date: '2026-12-11',
     title: 'Train 32: your own today, phone fixes, a shared Source link',
