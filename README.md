@@ -442,7 +442,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
-0.195.0  2026-12-11  Train 39: missing quarters noted, all seven Change my setup rows
+0.195.0  2026-12-11  Train 39: all seven Change my setup rows, watchlist and nav fixes, honest wording, three-item Home lists
 0.194.0  2026-12-11  Train 38: a true privacy line, honest provenance, stored-scan wording, open models first
 0.193.0  2026-12-11  Train 37: one total across currencies, a Today page, readable buttons and tips, data honesty
 0.192.0  2026-12-11  Train 36: setup that only adds, labelled sign-in, honest figures, GMT days, phone and theme fixes
