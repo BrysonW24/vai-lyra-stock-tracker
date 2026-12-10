@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.20',
+    date: '2026-12-10',
+    title: 'A holding saved with no price paid is counted for a share split',
+    highlights: [
+      "A holding saved with no price paid now follows the share split from its buy date alone, so alerts and the overlay use today's share count.",
+      'With no price paid and no buy date, the scanner leaves the share count unchecked instead of assuming it is current.',
+    ],
+  },
+  {
     version: '0.178.49',
     date: '2026-12-10',
     title: 'Setup steps show one idea at a readable size on a phone',

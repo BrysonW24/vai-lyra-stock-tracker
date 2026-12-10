@@ -80,7 +80,9 @@ def test_a_lot_with_no_price_paid_converts_on_its_buy_date_alone():
     assert adjust(position(None, bought="2025-01-02"))[0].quantity == 10
 
 
-def test_a_lot_with_no_price_and_no_date_is_left_unchecked(caplog):
-    with caplog.at_level(logging.INFO):
-        assert adjust(position(None, bought=None)) == []
-    assert "withheld=1" in caplog.text
+def test_a_lot_with_no_price_and_no_date_is_left_unchecked():
+    class Recent(History):
+        def splits(self, symbol):
+            return [("2026-06-10", 10.0)]
+
+    assert adjust(position(None, bought=None), Recent()) == []
