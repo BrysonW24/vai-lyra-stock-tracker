@@ -965,6 +965,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `holding_plans` | none | a person's own notes on their holdings, shown back to them on the portfolio page; no job reads them |
 | `world_sessions` | 6 | the world board and circle reads take these first |
 | `market_events` | 6 | open half-loop: written when switched on, no message job reads it yet |
+| `dividends` | 7 | nightly: `workers/dividends` reads each tracked name's dividend history (no key) into one row per ex-date with source name, URL and time read; open half-loop: no screen reads it yet (portfolio dividends panel is the intended reader) |
 | `company_events` | 7 |  |
 | `event_risks` | 7 | written, never read |
 | `fundamental_snapshots` | 7 |  |

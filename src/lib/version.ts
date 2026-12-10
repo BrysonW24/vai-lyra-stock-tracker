@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.30',
+    date: '2026-12-10',
+    title: 'Dividend dates are now read every night, with where each came from',
+    highlights: [
+      "A new nightly job reads each tracked name's dividend history into one row per ex-dividend date. Every row keeps its source name, a link to the source page and the time it was read. Nothing shows them on a screen yet. Needs migration 094.",
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-12-10',
     title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',

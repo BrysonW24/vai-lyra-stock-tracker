@@ -86,7 +86,7 @@ multiple owning chains per row are allowed; a parent path claims everything unde
 | Signal engine route | `src/app/api/signals/` | signal-quality |
 | Track record (measured outcomes) | `src/app/track-record/` `src/app/api/track-record/` | signal-quality |
 | World markets (the shared instrument list, the recorded sessions job and the store-first board read) | `workers/world_sessions/` `contracts/world/` `.github/workflows/world-sessions.yml` `supabase/migrations/063_world_sessions.sql` `workers/market_events/` `contracts/market-events.json` `supabase/migrations/080_market_events.sql` | data-integrity |
-| Ingest workers (horizon 2) | `workers/events_worker/` `workers/fundamentals_worker/` `workers/intelligence_worker/` | data-integrity |
+| Ingest workers (horizon 2) | `workers/events_worker/` `workers/fundamentals_worker/` `workers/intelligence_worker/` `workers/dividends/` `supabase/migrations/094_dividends.sql` | data-integrity |
 | Scout worker (broad signal -> ideas board) | `workers/scout/` | scout-intel |
 | Scout feed surface (what the scout saw + its proposal cards) | `src/app/api/scout/` `src/components/community/ScoutFeed.tsx` `src/components/community/ScoutProposals.tsx` | scout-intel |
 | Auth, env, abuse, account | `src/lib/auth/` `src/lib/env.ts` `src/lib/ratelimit.ts` `src/lib/account.ts` `src/lib/account-delete-prompt.ts` `src/lib/account-save.ts` `src/lib/sentry-scrub.ts` `src/app/api/account/` `SECURITY.md` `PRIVACY.md` `docs/security/` | security-sweep |
