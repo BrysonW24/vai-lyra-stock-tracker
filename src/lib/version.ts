@@ -27,7 +27,7 @@ export const RELEASES: Release[] = [
     date: '2026-12-10',
     title: 'The Solo watchlist says when a name is priced but not scored',
     highlights: [
-      'On the Solo watchlist, a note now says that names outside Lyra\'s hourly scan are priced but not scored on Solo, and that with an account Lyra scores names you add within about an hour, when it can read their price history. It sits where the name is added, as on the portfolio.',
+      'On the Solo watchlist, a note now says that names outside Lyra\'s hourly scan are priced but not scored on Solo, and that with an account Lyra scores names you add within about an hour, when it can read their price history. It sits where the name is added, as on the portfolio. The add message itself now ends "Not scored on Solo." for a name outside the scan.',
     ],
   },
   {

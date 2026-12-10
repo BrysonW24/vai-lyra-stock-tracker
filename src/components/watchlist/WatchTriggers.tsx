@@ -10,6 +10,7 @@ import { buildLocalWatchlistRows } from '@/lib/local-dashboard';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT, type LocalWatchItem } from '@/lib/local-watchlist';
 import { currencyForSymbol } from '@/lib/symbols';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
+import { SOLO_NOT_SCORED_NOTE } from '@/lib/solo-not-scored';
 import { useSplitHistory } from '@/lib/use-split-history';
 import type { SignalRow, WatchlistRow } from '@/types/scanner';
 
@@ -36,10 +37,6 @@ function useTriggerRows({ rows, signals, soloMode }: Props): WatchlistRow[] {
 
   return soloMode ? buildLocalWatchlistRows(items, signals, quotes, splitHistory) : rows;
 }
-
-/** The same sentence the Solo portfolio shows (row 332). */
-export const SOLO_NOT_SCORED_NOTE =
-  "Names outside Lyra's hourly scan are priced but not scored on Solo. With an account, Lyra scores names you add within about an hour, when it can read their price history.";
 
 const triggerWord = (item: WatchlistRow) => (item.levelUnchecked ? 'not checked' : item.triggerState.replaceAll('_', ' '));
 

@@ -3,7 +3,8 @@
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { addLocalWatchItem } from '@/lib/local-watchlist';
-import { WatchTriggers, SOLO_NOT_SCORED_NOTE } from '@/components/watchlist/WatchTriggers';
+import { WatchTriggers } from '@/components/watchlist/WatchTriggers';
+import { SOLO_NOT_SCORED_NOTE } from '@/lib/solo-not-scored';
 
 vi.mock('@/lib/use-solo-quotes', () => ({ useSoloQuotes: () => ({ COST: { price: 900 } }) }));
 vi.mock('@/lib/use-split-history', () => ({ useSplitHistory: () => () => undefined }));
