@@ -390,7 +390,9 @@ def main() -> None:
                 extra = repository.load_added_tickers({t.symbol for t in tickers}, unowned_only=not active_user_ids)
             if extra:
                 added = read_added_names(provider, settings, extra)
-                LOGGER.info("Added names: scored=%s not_scored=%s", len(added), len(extra) - len(added))
+                from workers.stock_scanner import added_names as _added
+
+                LOGGER.info("Added names: scored=%s not_scored=%s skipped_by_reason=%s", len(added), len(extra) - len(added), _added.last_skips)
         except Exception as exc:  # noqa: BLE001 - counted; the universe's overlays still run
             added_failed = True
             LOGGER.error("Added names could not be read: %s", type(exc).__name__)
