@@ -4,12 +4,15 @@
  *
  * Resolution order for a ticker (best first):
  *   1. a curated local override under /public/logos (most reliable, offline-safe)
- *   2. the live favicon for the mapped company domain
- *   3. (caller) a deterministic coloured letter badge
+ *   2. the self-hosted logo from the manifest (Finnhub profile, fetched once)
+ *   3. interim: the live favicon for tickers the manifest does not cover yet
+ *   4. (caller) a deterministic coloured letter badge
  *
  * Always render through the shared `TickerLogo` component so the fallback chain and
  * contrast-safe chip are applied consistently - never hand-roll a favicon <img>.
  */
+import logoManifest from '@/lib/generated/ticker-logo-manifest.json';
+
 const TICKER_DOMAINS: Record<string, string> = {
   // Mega-cap platforms
   AAPL: 'apple.com', MSFT: 'microsoft.com', GOOGL: 'abc.xyz', GOOG: 'abc.xyz',
@@ -83,6 +86,13 @@ export function tickerLogoSources(symbol: string, size = 32): string[] {
   const key = symbol.toUpperCase();
   const sources: string[] = [];
   if (LOGO_OVERRIDES[key]) sources.push(LOGO_OVERRIDES[key]);
+  // Self-hosted, fetched once from Finnhub's company profile (scripts/fetch-ticker-logos.mjs).
+  const hosted = (logoManifest as Record<string, string>)[key];
+  if (hosted) {
+    sources.push(hosted);
+    return sources; // a self-hosted mark needs no third-party call; the letter badge is the fallback
+  }
+  // Interim only: tickers the one-time fetch has not covered yet still use the favicon.
   const domain = TICKER_DOMAINS[key];
   if (domain) sources.push(faviconUrl(domain, size));
   return sources;

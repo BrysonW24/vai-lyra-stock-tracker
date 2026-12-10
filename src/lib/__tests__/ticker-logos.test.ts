@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { allTickerSymbols, faviconUrl, tickerDomain, tickerLogoSources, tickerLogoUrl } from '@/lib/ticker-logos';
 
 describe('ticker-logos routing', () => {
@@ -36,5 +36,16 @@ describe('ticker-logos routing', () => {
     expect(all).toContain('AMD');
     expect(all).toContain('NVDA');
     expect([...all]).toEqual([...all].sort());
+  });
+});
+
+describe('self-hosted logos', () => {
+  it('uses the manifest entry and makes no third-party call for it', async () => {
+    vi.resetModules();
+    vi.doMock('@/lib/generated/ticker-logo-manifest.json', () => ({ default: { NVDA: '/logos/NVDA.png' } }));
+    const mod = await import('@/lib/ticker-logos');
+    expect(mod.tickerLogoSources('nvda')).toEqual(['/logos/NVDA.png']);
+    expect(mod.tickerLogoSources('AMD')[0]).toContain('google.com/s2/favicons');
+    vi.doUnmock('@/lib/generated/ticker-logo-manifest.json');
   });
 });

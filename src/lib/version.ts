@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.34',
+    date: '2026-12-10',
+    title: 'Company logos are self-hosted, not fetched from a favicon service',
+    highlights: [
+      'Company logos are read once from the company profile and served from Lyra itself, so a logo no longer depends on a third-party favicon call each time it is drawn.',
+      'A name without a stored logo yet keeps its favicon until the one-time fetch covers it; the letter badge is still the last fallback.',
+    ],
+  },
+  {
     version: '0.178.49',
     date: '2026-12-10',
     title: 'Setup steps show one idea at a readable size on a phone',
