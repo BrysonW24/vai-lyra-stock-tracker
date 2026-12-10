@@ -6,6 +6,19 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.187.21] - 2026-12-10
+
+Three more 13F positions get their ticker.
+
+### Changed
+
+- s 
+-  and 
+-  spellings now match the SEC list
+- N.V.
+- Co
+- Two different companies sharing one name are still never guessed.
+
 ## [0.187.0] - 2026-12-11
 
 Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens.
@@ -4117,7 +4130,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.21...HEAD
+[0.187.21]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.187.21
 [0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0
 [0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0
 [0.185.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.185.0

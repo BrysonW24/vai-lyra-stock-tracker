@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.187.21',
+    date: '2026-12-10',
+    title: 'Three more 13F positions get their ticker',
+    highlights: [
+      "STMicroelectronics, NewAmsterdam Pharma and Bruker showed by name only in the Investor Radar. A New York registered share (STM) is now accepted from the ticker lookup, the 13F's 'N V' and 'Company' spellings now match the SEC list's 'N.V.' and 'Co', and an issuer with several lines under one SEC name (common plus warrant or preferred) is read as one company and given its plainest ticker.",
+      'Two different companies sharing one name are still never guessed.',
+    ],
+  },
+  {
     version: '0.187.0',
     date: '2026-12-11',
     title: 'Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens',

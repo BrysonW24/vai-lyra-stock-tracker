@@ -132,7 +132,7 @@ def figi_symbols(cusips: list[str], post: Callable[[list[dict[str, str]]], list[
         for cusip, answer in zip(batch, answers):
             data = (answer or {}).get("data") or []
             pool = data if us_only else [d for d in data if d.get("exchCode") == "US"]
-            ticker = next((d.get("ticker") for d in pool if d.get("securityType") in ("Common Stock", "ADR", "REIT", "ETP") and d.get("ticker")), None)
+            ticker = next((d.get("ticker") for d in pool if d.get("securityType") in ("Common Stock", "ADR", "REIT", "ETP", "NY Reg Shrs") and d.get("ticker")), None)
             if ticker:
                 out[cusip] = ticker
 
@@ -150,12 +150,15 @@ SEC_TICKERS = "https://www.sec.gov/files/company_tickers.json"
 # Only the legal form is dropped. HOLDINGS and GROUP stay significant ("Acme Holdings" is not "Acme Group").
 _LEGAL_FORMS = {"INC", "CORP", "CORPORATION", "CO", "LTD", "LIMITED", "PLC", "NV", "SA", "AG", "LP"}
 # The 13F form abbreviates some words; expanded mechanically, never fuzzily.
-_ABBREVIATIONS = {"HLDNGS": "HOLDINGS", "HLDGS": "HOLDINGS", "PL": "PLC", "CORP": "CORP"}
+_ABBREVIATIONS = {"HLDNGS": "HOLDINGS", "HLDGS": "HOLDINGS", "PL": "PLC", "COMPANY": "CO"}
 
 
 def _name_key(name: str) -> str:
     text = name.upper().replace(".", "").replace(",", "")
     words = "".join(ch if ch.isalnum() else " " for ch in text).split()
+    # The 13F spells some legal forms with a space ("N V", "S A", "A G"); the SEC list writes them "N.V.", "S.A.", "AG".
+    if len(words) > 2 and words[-2:] in (["N", "V"], ["S", "A"], ["A", "G"]):
+        words = words[:-2] + ["".join(words[-2:])]
     words = [_ABBREVIATIONS.get(w, w) for w in words]
     return " ".join(w for w in words if w not in _LEGAL_FORMS)
 
@@ -171,10 +174,14 @@ def name_symbols(get: Callable[[str], bytes] = http_get) -> dict[str, str]:
         data = json.loads(get(SEC_TICKERS))
     except Exception:  # noqa: BLE001
         return {}
-    seen: dict[str, set[str]] = {}
+    # One issuer often lists several lines under one name (common + warrant, common + preferred, a
+    # foreign ordinary): the same CIK. That is ONE company, so the plainest line is used: the shortest
+    # ticker, the SEC's own file order breaking a tie. Two different companies under one name key
+    # (two CIKs) is still dropped, never guessed.
+    seen: dict[str, dict[int, list[str]]] = {}
     for row in data.values():
-        seen.setdefault(_name_key(row["title"]), set()).add(row["ticker"])
-    return {k: next(iter(v)) for k, v in seen.items() if k and len(v) == 1}
+        seen.setdefault(_name_key(row["title"]), {}).setdefault(row.get("cik_str", row["ticker"]), []).append(row["ticker"])
+    return {k: min(next(iter(v.values())), key=len) for k, v in seen.items() if k and len(v) == 1}
 
 
 def build_row(manager: dict[str, Any], filing: dict[str, str], current: str, previous: str | None, known: dict[str, str], post=None, by_name: dict[str, str] | None = None) -> dict[str, Any]:

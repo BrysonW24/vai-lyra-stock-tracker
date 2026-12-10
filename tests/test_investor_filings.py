@@ -202,3 +202,33 @@ def test_name_key_keeps_holdings_and_group_significant_but_ignores_legal_form_an
     assert _name_key("IREN LIMITED") == _name_key("IREN Ltd") == "IREN"
     assert _name_key("Seagate Technology Hldngs Pl") == _name_key("Seagate Technology Holdings plc")
     assert _name_key("NEBIUS GROUP N.V.") == _name_key("Nebius Group N.V.")
+
+
+def test_stmicroelectronics_a_ny_registered_share_is_its_ticker_via_openfigi():
+    # OpenFIGI answers STM for CUSIP 861012102 with securityType "NY Reg Shrs", which was not accepted.
+    def post(jobs):
+        return [{"data": [{"ticker": "STM", "exchCode": "US", "securityType": "NY Reg Shrs"}]}][: len(jobs)]
+    assert figi_symbols(["861012102"], post) == {"861012102": "STM"}
+
+
+def test_one_issuer_with_several_lines_in_the_sec_list_is_one_company_but_two_companies_stay_dropped():
+    import json
+    from workers.investor_filings.main import name_symbols, _name_key
+
+    # Real shapes of the SEC list: common + a foreign ordinary / warrant / preferred under one CIK.
+    sec = {
+        "0": {"cik_str": 932787, "ticker": "STM", "title": "STMicroelectronics N.V."},
+        "1": {"cik_str": 1109354, "ticker": "BRKR", "title": "BRUKER CORP"},
+        "2": {"cik_str": 1936258, "ticker": "NAMS", "title": "NewAmsterdam Pharma Co N.V."},
+        "3": {"cik_str": 932787, "ticker": "STMEF", "title": "STMicroelectronics N.V."},
+        "4": {"cik_str": 1109354, "ticker": "BRKRP", "title": "BRUKER CORP"},
+        "5": {"cik_str": 1936258, "ticker": "NAMSW", "title": "NewAmsterdam Pharma Co N.V."},
+        "6": {"cik_str": 1, "ticker": "DUP1", "title": "Same Name Inc"},
+        "7": {"cik_str": 2, "ticker": "DUP2", "title": "Same Name Corp"},
+    }
+    by_name = name_symbols(lambda url: json.dumps(sec).encode())
+    assert by_name[_name_key("STMicroelectronics N V")] == "STM"  # the 13F spells the legal form "N V"
+    assert by_name[_name_key("Stmicroelectronics")] == "STM"
+    assert by_name[_name_key("NewAmsterdam Pharma Company")] == "NAMS"  # "Company" is the SEC's "Co"
+    assert by_name[_name_key("BRUKER CORP")] == "BRKR"  # not BRKRP, the preferred line
+    assert _name_key("Same Name Inc") not in by_name  # two different filers with one name: never guessed
