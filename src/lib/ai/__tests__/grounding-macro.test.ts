@@ -33,11 +33,12 @@ describe('buildGrounding - MACRO block', () => {
     expect(text).toContain('Fear&Greed 24 (Extreme Fear)');
   });
 
-  it('labels sample snapshots so the model must disclose them', () => {
-    const text = buildGrounding(demoDashboardData, NOW, { ...demoMarketContext, source: 'sample' });
-    expect(text).toContain('MACRO (SAMPLE values');
-    expect(text).toContain('say these are sample numbers');
+  it('leaves sample figures out of the grounding altogether (row 561)', () => {
+    const sample = { ...demoMarketContext, source: 'sample' as const, vixPrice: 17.3, vixChangePct: 2.15, sp500ChangePct: 0.45, nasdaqChangePct: 0.82 };
+    const text = buildGrounding(demoDashboardData, NOW, sample);
+    expect(text).toContain('MACRO: the market strip on screen is SAMPLE data');
     expect(text).not.toContain('MACRO (live hourly snapshot)');
+    for (const figure of ['17.3', '2.15', '0.45', '0.82', 'S&P500', 'VIX 1', 'regime neutral']) expect(text).not.toContain(figure);
   });
 
   it('omits the macro block entirely when no market snapshot is passed', () => {

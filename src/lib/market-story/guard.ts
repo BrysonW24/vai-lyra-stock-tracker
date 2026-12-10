@@ -20,6 +20,8 @@ export interface GuardResult {
 }
 
 const CAUSE_WORDS = /\b(because|due to|driven by|as a result|thanks to|owing to|on the back of|after|following|amid|triggered by|caused by|sparked by)\b/i;
+/** The only words of three letters or fewer a join may add: small function words that carry no fact. */
+const SHORT_FUNCTION_WORDS = new Set(['a', 'an', 'as', 'at', 'be', 'by', 'if', 'in', 'is', 'it', 'of', 'or', 'so', 'to', 'we', 'and', 'but', 'for', 'are', 'its', 'not', 'the', 'was', 'has', 'had', 'his', 'her', 'you', 'our', 'who', 'did', 'on']);
 const SAFE_WORDS = new Set(['AM', 'PM', 'US', 'UK', 'AI']);
 /** Plain words that carry no fact: the join may use them to connect facts. */
 const CONNECTIVES = new Set([
@@ -66,6 +68,8 @@ export function guardJoinedSentences(sentences: JoinedSentence[], facts: Fact[])
       const lower = w.toLowerCase();
       if (SAFE_WORDS.has(w) || CONNECTIVES.has(lower) || groundWords.has(lower)) return false;
       if (w.length >= 4) return true;
+      // A short lower-case noun or verb (war, cut, ban) is a claim too: it must come from the facts.
+      if (!/^[A-Z]+$/.test(w) && !SHORT_FUNCTION_WORDS.has(lower)) return true;
       return /^[A-Z]{2,5}$/.test(w); // a short upper-case token is a ticker or acronym: it must be in the facts
     });
     if (newName) { reject(sentence, 'new_name'); continue; }
