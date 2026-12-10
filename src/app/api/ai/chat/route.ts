@@ -36,6 +36,8 @@ interface ChatRequest {
   profile?: ChatProfile;
   agentActions?: boolean;
   soloContext?: unknown;
+  /** The reader's IANA zone, so "yesterday" in a typed trade is their yesterday. */
+  timezone?: string;
 }
 
 const money = (n: number, currency = 'USD', digits = 2) =>
@@ -188,7 +190,7 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const explicitTrade = last?.role === 'user' ? parseTradeLogIntent(last.content) : null;
+    const explicitTrade = last?.role === 'user' ? parseTradeLogIntent(last.content, new Date(), body.timezone) : null;
 
     // A request to LOG a sell is not supported yet - reply honestly instead of letting it fall
     // through to a generic LLM answer (research questions like "should I sell NVDA?" are NOT caught

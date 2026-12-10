@@ -280,3 +280,24 @@ describe('a typed fee and day (row 396)', () => {
     expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 with a $9.50 fee and a $4 fee', now)).toBeNull();
   });
 });
+
+describe('"yesterday" and weekdays are the reader\'s, not Sydney\'s', () => {
+  const say = (tail: string, at: string, zone?: string) => parseTradeLogIntent(`I bought 5 shares of AMD at $120 ${tail}`, new Date(at), zone)?.tradedOn;
+  it('a New York evening: yesterday is 9 Dec in New York, where Sydney would say 10 Dec', () => {
+    const at = '2026-12-11T01:00:00Z'; // 8pm Thu 10 Dec in New York, noon Fri 11 Dec in Sydney
+    expect(say('yesterday', at, 'America/New_York')).toBe('2026-12-09');
+    expect(say('yesterday', at)).toBe('2026-12-10');
+    // "on Friday": it is still Thursday in New York, so Friday was last week; in Sydney it is Friday today.
+    expect(say('on Friday', at, 'America/New_York')).toBe('2026-12-04');
+    expect(say('on Friday', at)).toBe('2026-12-11');
+  });
+  it('a Sydney morning: yesterday is 10 Dec in Sydney, where New York is still on 10 Dec evening', () => {
+    const at = '2026-12-10T21:00:00Z'; // 8am Fri 11 Dec in Sydney, 4pm Thu 10 Dec in New York
+    expect(say('yesterday', at, 'Australia/Sydney')).toBe('2026-12-10');
+    expect(say('yesterday', at, 'America/New_York')).toBe('2026-12-09');
+    expect(say('on Monday', at, 'Australia/Sydney')).toBe('2026-12-07');
+  });
+  it('an invalid zone falls back to Sydney rather than throwing', () => {
+    expect(say('yesterday', '2026-12-10T21:00:00Z', 'Not/AZone')).toBe('2026-12-10');
+  });
+});

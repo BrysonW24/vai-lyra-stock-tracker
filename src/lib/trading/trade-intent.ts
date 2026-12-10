@@ -1,3 +1,5 @@
+import { validTimezone } from '@/lib/timezone';
+
 export interface ParsedTradeIntent {
   side: 'buy';
   symbol: string;
@@ -16,6 +18,7 @@ const MONTH_WORDS: string[][] = [
   ['jul', 'july'], ['aug', 'august'], ['sep', 'sept', 'september'], ['oct', 'october'], ['nov', 'november'], ['dec', 'december'],
 ];
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+/** Only when the reader's own zone is unknown or invalid. */
 const MARKET_ZONE = 'Australia/Sydney';
 
 function ymd(year: number, month: number, day: number): string {
@@ -23,8 +26,8 @@ function ymd(year: number, month: number, day: number): string {
 }
 
 /** Today's calendar date in the reader's zone, as numbers (the instant is passed in so tests are not clock-bound). */
-function todayParts(now: Date): { y: number; m: number; d: number } {
-  const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: MARKET_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now).split('-').map(Number);
+function todayParts(now: Date, zone: string): { y: number; m: number; d: number } {
+  const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now).split('-').map(Number);
   return { y, m, d };
 }
 
@@ -34,8 +37,8 @@ function validDay(y: number, m: number, d: number): boolean {
 }
 
 /** A day the reader named, as YYYY-MM-DD, or null when it is not a date or is in the future. */
-function parseDay(clause: string, now: Date): string | null {
-  const t = todayParts(now);
+function parseDay(clause: string, now: Date, zone: string): string | null {
+  const t = todayParts(now, zone);
   const today = ymd(t.y, t.m, t.d);
   const text = clause.toLowerCase().replace(/^on\s+/, '').replace(/,/g, '').trim();
   const shift = (days: number) => {
@@ -82,7 +85,7 @@ const FEE_BEFORE = new RegExp(String.raw`^(?:an?\s+|the\s+)?${FEE_AMOUNT}\s*(?:i
 const FEE_AFTER = new RegExp(String.raw`^(?:a\s+|the\s+)?(?:brokerage|fees?|commission)(?:\s+fees?)?\s*(?:of|was|were|:)?\s*${FEE_AMOUNT}$`, 'i');
 
 /** What may follow the price in a strict buy: a fee and/or a day, in either order. Anything else rejects the sentence. */
-function parseTail(rawTail: string, now: Date): { ok: boolean; fee?: number; tradedOn?: string } {
+function parseTail(rawTail: string, now: Date, zone: string): { ok: boolean; fee?: number; tradedOn?: string } {
   const tail = rawTail.replace(/[.!]\s*$/, '').trim();
   if (!tail) return { ok: true };
   const clauses = tail.split(/\s*(?:,|;|\+|\band\b|\bplus\b|\bwith\b|\bpaying\b|\bincluding\b)\s*/i).map((c) => c.trim()).filter(Boolean);
@@ -96,7 +99,7 @@ function parseTail(rawTail: string, now: Date): { ok: boolean; fee?: number; tra
       fee = Math.round(value * 100) / 100;
       continue;
     }
-    const day = parseDay(clause, now);
+    const day = parseDay(clause, now, zone);
     if (day && tradedOn === undefined) { tradedOn = day; continue; }
     return { ok: false };
   }
@@ -168,7 +171,7 @@ const SHARES_AT_PRICE = new RegExp(String.raw`^(?:i\s+)?(?:just\s+)?(?:bought|pu
 /** "log a $500 buy of NVDA". */
 const LOG_BUY = new RegExp(String.raw`^(?:i\s+|please\s+)?(?:log|logged|record|recorded)\s+(?:a\s+)?${AMOUNT}\s+(?:buy|purchase)\s+(?:of|in)\s+${TICKER}${END}`, 'i');
 
-function parseStrictBuy(input: string, now: Date): ParsedTradeIntent | null {
+function parseStrictBuy(input: string, now: Date, zone: string): ParsedTradeIntent | null {
   const shares = input.match(SHARES_AT_PRICE);
   const logged = shares ? null : input.match(LOG_BUY);
   const symbol = shares?.[2] ?? logged?.[3];
@@ -178,7 +181,7 @@ function parseStrictBuy(input: string, now: Date): ParsedTradeIntent | null {
     const count = Math.round(parseAmount(shares[1]) * 1_000_000) / 1_000_000;
     const price = Math.round(parseAmount(shares[3]) * 10_000) / 10_000;
     const notional = Math.round(count * price * 10_000) / 10_000;
-    const tail = parseTail(shares[4] ?? '', now);
+    const tail = parseTail(shares[4] ?? '', now, zone);
     if (!tail.ok) return null;
     return isTypedPair(count, price) && notional > 0
       ? { side: 'buy', symbol, notional, shares: count, price, ...(tail.fee !== undefined ? { fee: tail.fee } : {}), ...(tail.tradedOn ? { tradedOn: tail.tradedOn } : {}) }
@@ -230,11 +233,13 @@ function isPlainWord(word: string): boolean {
   return word !== word.toUpperCase() && /^(in|of|into|to|on|it|them|some|more|that|this|the|a|an|shares?|stock|another)$/i.test(word);
 }
 
-export function parseTradeLogIntent(text: string, now: Date = new Date()): ParsedTradeIntent | null {
+/** `readerZone` is the reader's IANA zone (sent with the chat request); anything invalid falls back to Sydney. */
+export function parseTradeLogIntent(text: string, now: Date = new Date(), readerZone?: string | null): ParsedTradeIntent | null {
+  const zone = validTimezone(readerZone) ?? MARKET_ZONE;
   const input = withoutFiller(text.trim());
   if (!input || isNotATrade(input) || /\b(sell|sold|short|option|call|put option|live|margin)\b/i.test(input)) return null;
 
-  const strict = parseStrictBuy(input, now);
+  const strict = parseStrictBuy(input, now, zone);
   if (strict) return strict;
 
   for (const pattern of BUY_PATTERNS) {

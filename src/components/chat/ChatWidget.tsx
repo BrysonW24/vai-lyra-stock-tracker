@@ -1,5 +1,6 @@
 'use client';
 
+import { deviceTimezone } from '@/lib/timezone';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { accountSave } from '@/lib/account-save';
 import { bumpAiUsage } from '@/lib/usage-store';
@@ -384,7 +385,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: tradesShared ? next : withoutTradeTurns(next), ai, profile, agentActions, soloContext }),
+        body: JSON.stringify({ messages: tradesShared ? next : withoutTradeTurns(next), ai, profile, agentActions, soloContext, timezone: deviceTimezone() }),
       });
       const data = (await res.json()) as {
         ok?: boolean;
@@ -697,7 +698,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                                 <input type="number" min={0} step="0.01" placeholder="price" onChange={(e) => { const v = Number(e.target.value) || 0; setMessages((mm) => mm.map((x, j) => (j === i ? { ...x, price: v } : x))); }} className="min-h-[44px] w-20 rounded-cell border border-line-strong bg-panel px-1.5 py-2 font-mono text-[11px] text-ink-title outline-none" />
                               </div>
                             )}
-                            {m.action.type === 'log_trade' && <p className="mt-1 text-[10px] leading-snug text-ink-title">{willRecord(m.action, soloMode)}</p>}
+                            {m.action.type === 'log_trade' && <p className="mt-1 text-xs leading-snug text-ink-title">{willRecord(m.action, soloMode)}</p>}
                             <p className="mt-1 text-[9px] leading-snug text-ink-dim">You confirm; Lyra never acts on its own. Reversible - you can undo it.</p>
                             <button type="button" onClick={() => runAction(i)} disabled={m.actionStatus === 'running'} className="mt-1.5 inline-flex items-center gap-1.5 rounded-cell border border-pending/40 bg-blue-tint px-2.5 py-1 text-[11px] font-semibold text-pending transition hover:bg-blue-deep/25 disabled:opacity-50">
                               {m.actionStatus === 'running' ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Confirm
