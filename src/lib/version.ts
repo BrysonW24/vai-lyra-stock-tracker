@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.194.80',
+    date: '2026-12-11',
+    title: 'Small help buttons and links are easier to tap',
+    highlights: [
+      'The question-mark help beside each metric on a ticker page, and the ticker-list help on Models, are full 44px tap targets.',
+      'On the subscribe page, the See the app link is a full-height tap target.',
+    ],
+  },
+  {
     version: '0.194.0',
     date: '2026-12-11',
     title: 'Train 38: a true privacy line, honest provenance, stored-scan wording, open models first',

@@ -105,7 +105,9 @@ export default async function SubscribePage({ searchParams }: SubscribePageProps
           <p className="mt-6 text-[11px] text-[#5A6B82] max-md:text-xs">
             <ShieldCheck size={12} className="mr-1.5 inline-block align-[-2px]" />
             Research only - not financial advice. {BRAND_NAME} never trades for you. Want the full console?{' '}
-            <Link href="/welcome" className="text-[#1E63FF] hover:underline">
+            {/* A 44px-high target (row 597) that stays inline beside its full stop; the negative margin
+                keeps the line height. */}
+            <Link href="/welcome" className="-my-[13.5px] inline-block py-[13.5px] text-[#1E63FF] hover:underline">
               See the app
             </Link>
             .

@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.194.80] - 2026-12-11
+
+Small help buttons and links are easier to tap.
+
+### Changed
+
+- The question-mark help beside each metric on a ticker page, and the ticker-list help on Models, are full 44px tap targets.
+- On the subscribe page, the See the app link is a full-height tap target.
+
 ## [0.194.0] - 2026-12-11
 
 Train 38.
@@ -4248,7 +4257,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.194.80...HEAD
+[0.194.80]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.194.0...v0.194.80
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
