@@ -147,50 +147,6 @@ export interface Book extends CurrencyTotal {
  * currency it can convert is brought into the total at that rate and the note says which rate and
  * which day (board row 297); a currency it has no rate for is still named beside the total.
  */
-<<<<<<< HEAD
-/** One daily rate, in the shape /api/portfolio/frame and `fxRate` give it: `audPerUsd` on `session`. */
-export interface BookRate {
-  audPerUsd: number;
-  /** The trading day of the rate, YYYY-MM-DD, shown beside every converted figure. */
-  session: string;
-}
-
-/** What one unit of `from` is worth in `to` at this rate; null when the pair is not USD/AUD or the rate is unusable. */
-export function rateBetween(from: string, to: string, rate: BookRate | null | undefined): number | null {
-  if (!rate || !(rate.audPerUsd > 0)) return null;
-  if (from === 'USD' && to === 'AUD') return rate.audPerUsd;
-  if (from === 'AUD' && to === 'USD') return 1 / rate.audPerUsd;
-  return null;
-}
-
-export function bookTotals(holdings: PortfolioHolding[], preferred = 'USD', cash = 0, rate?: BookRate | null): Book {
-  const totals = totalsByCurrency(holdings);
-  const currency =
-    cash > 0 || totals.some((total) => total.currency === preferred) ? preferred : (totals[0]?.currency ?? preferred);
-  const ownOnly = totals.find((total) => total.currency === currency) ?? { currency, value: 0, pnl: 0, cost: 0 };
-  // With a usable daily rate every other currency is converted INTO the total and the rate and its day are
-  // said; without one it stays beside the total, named, never added.
-  let own = ownOnly;
-  const converted: string[] = [];
-  const others: string[] = [];
-  for (const total of totals.filter((t) => t.currency !== currency)) {
-    const factor = rateBetween(total.currency, currency, rate);
-    if (factor === null) {
-      others.push(`${formatCurrency(total.value, total.currency)} in ${total.currency} (no exchange rate applied)`);
-      continue;
-    }
-    own = {
-      currency,
-      value: own.value + total.value * factor,
-      pnl: Number.isNaN(total.pnl) ? own.pnl : (Number.isNaN(own.pnl) ? 0 : own.pnl) + total.pnl * factor,
-      cost: own.cost + total.cost * factor,
-    };
-    converted.push(`${formatCurrency(total.value, total.currency)} converted at ${factor.toFixed(4)} ${currency} per ${total.currency}, rate of ${rate?.session}`);
-  }
-  const left = [...others, unpricedNote(holdings)].filter(Boolean);
-  const factorOf = (holding: PortfolioHolding) => (currencyOf(holding) === currency ? 1 : rateBetween(currencyOf(holding), currency, rate));
-  const covered = holdings.filter((holding) => isPriced(holding) && factorOf(holding) !== null);
-=======
 export function bookTotals(holdings: PortfolioHolding[], preferred = 'USD', cash = 0, fx: FxRates | null = null): Book {
   const totals = totalsByCurrency(holdings);
   const currency =
@@ -217,24 +173,15 @@ export function bookTotals(holdings: PortfolioHolding[], preferred = 'USD', cash
   const covered = holdings.filter((holding) => isPriced(holding) && coveredCurrencies.has(currencyOf(holding)));
   const uncosted = covered.filter((holding) => !hasGain(holding));
   const inNote = usedRates.length > 0 ? `Includes ${converted.map((total) => formatCurrency(total.value, total.currency)).join(' and ')} converted at ${usedRates.join(', ')} (${(fx as FxRates).asOf}).` : null;
->>>>>>> origin/main
   return {
     ...own,
     pnlPct: own.cost > 0 ? (own.pnl / own.cost) * 100 : Number.NaN,
     holdings: covered,
-<<<<<<< HEAD
-    uncostedValue: finiteSum(covered.filter((holding) => !hasGain(holding)).map((holding) => holding.marketValue * (factorOf(holding) ?? 1))),
-    gainNote: gainNotes(covered),
-    noGain: noGainWords(covered),
-    doubted: covered.some((holding) => holding.splitCheck === 'failed' && hasCost(holding)),
-    note: [converted.length > 0 ? `Includes ${converted.join('; ')}.` : null, left.length > 0 ? `Not in this total: ${left.join('; ')}` : null].filter(Boolean).join(' ') || null,
-=======
     uncostedValue: finiteSum(uncosted.map((holding) => into(holding.marketValue, currencyOf(holding)) ?? holding.marketValue)),
     gainNote: gainNotes(covered),
     noGain: noGainWords(covered),
     doubted: covered.some((holding) => holding.splitCheck === 'failed' && hasCost(holding)),
     note: [inNote, left.length > 0 ? `Not in this total: ${left.join('; ')}` : null].filter(Boolean).join(' ') || null,
->>>>>>> origin/main
   };
 }
 

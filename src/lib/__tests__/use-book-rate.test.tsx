@@ -17,7 +17,8 @@ describe('Portfolio and Charts totals across currencies (row 297)', () => {
   it('reads the day rate and its day from the frame route', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ audPerUsd: 1.5, rateSession: '2026-12-10' }))));
     const { result } = renderHook(() => useBookRate(true));
-    await waitFor(() => expect(result.current).toEqual({ audPerUsd: 1.5, session: '2026-12-10' }));
+    await waitFor(() => expect(result.current?.asOf).toBe('10 Dec'));
+    expect(result.current?.usdPer.AUD).toBeCloseTo(1 / 1.5, 6);
   });
 
   it('asks for nothing when the book is in one currency, and stays null when the route has no rate', async () => {
@@ -31,9 +32,9 @@ describe('Portfolio and Charts totals across currencies (row 297)', () => {
   });
 
   it('puts a US and an Australian line into one total, naming the rate and its day', () => {
-    const book = bookTotals([holding('NVDA', 'USD', 100, 80), holding('CBA.AX', 'AUD', 150, 120)], 'AUD', 0, { audPerUsd: 1.5, session: '2026-12-10' });
+    const book = bookTotals([holding('NVDA', 'USD', 100, 80), holding('CBA.AX', 'AUD', 150, 120)], 'AUD', 0, { asOf: '10 Dec', usdPer: { AUD: 1 / 1.5 } });
     expect(book.currency).toBe('AUD');
     expect(book.value).toBe(300);
-    expect(book.note).toContain('2026-12-10');
+    expect(book.note).toContain('10 Dec');
   });
 });

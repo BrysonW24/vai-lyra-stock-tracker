@@ -52,7 +52,6 @@ import { parseViewMode, VIEW_MODE_COOKIE } from '@/lib/view-mode';
 import { resolveGovAwards } from '@/lib/ingestion/usaspending';
 import { buildEmergenceShortlist } from '@/lib/small-cap-lifecycle';
 import { getThemes } from '@/lib/world-radar';
-import { fxRate } from '@/lib/fx';
 
 export const metadata = { title: 'Command' };
 
@@ -140,15 +139,7 @@ export default async function OverviewPage() {
   const cashAvailable = typeof constraints?.cashAvailable === 'number' ? constraints.cashAvailable : 0;
   // One total in the base currency (other currencies converted at the day's rate, said beside it); priced holdings only.
   const baseCurrency = constraints?.baseCurrency ?? 'USD';
-<<<<<<< HEAD
-  // A book in two currencies is one total in the account's currency at the day's rate, said beside it;
-  // when the rate cannot be read the foreign line stays named beside the total, never added.
-  const mixed = new Set(data.portfolio.map((holding) => holding.currency ?? 'USD')).size > 1;
-  const usdAud = mixed ? await fxRate('USD', 'AUD').catch(() => null) : null;
-  const book = bookTotals(data.portfolio, baseCurrency, cashAvailable, usdAud ? { audPerUsd: usdAud.rate, session: usdAud.session } : null);
-=======
   const book = bookTotals(data.portfolio, baseCurrency, cashAvailable, fx);
->>>>>>> origin/main
   const inBase = book.currency === baseCurrency;
   const equity = book.value + cashAvailable;
   const goal = computeGoalProgress({
