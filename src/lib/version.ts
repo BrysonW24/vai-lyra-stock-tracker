@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.188.25',
+    date: '2026-12-10',
+    title: 'Typing a symbol listed in two places now asks which one',
+    highlights: [
+      'Typing bhp no longer adds the New York line in US dollars by default. When the typed symbol is listed on more than one exchange, Lyra names each (exchange and currency) and waits for you to pick. Each suggestion now shows its exchange and currency.',
+    ],
+  },
+  {
     version: '0.188.0',
     date: '2026-12-11',
     title: 'Train 32: your own today, phone fixes, a shared Source link',
