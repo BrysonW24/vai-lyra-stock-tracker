@@ -133,7 +133,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
       key: 'signals',
       icon: TrendingUp,
       faces: [
-        { label: 'Strong', value: strong.toString(), detail: `${watchlistCount} watch / ${invalidations} risk`, tone: 'text-positive' },
+        { label: 'Strong', value: strong.toString(), detail: `${watchlistCount} closing in / ${invalidations} risk`, tone: 'text-positive' },
         nearTrigger
           ? { label: 'Near', value: nearTrigger.symbol, detail: `score ${nearTrigger.signalScore} ${formatSignedNumber(nearTrigger.scoreDelta, 0)}`, tone: 'text-accent' }
           : { label: 'Near', value: '-', detail: 'None close', tone: 'text-ink-3' },
