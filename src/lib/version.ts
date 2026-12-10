@@ -23,6 +23,19 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.60',
+    date: '2026-12-10',
+    title: 'Ticker pages lead with price, score and what they mean; indicator detail is one tap away',
+    highlights: [
+      'A ticker page now opens with the price, the score and a plain sentence on what the score means, before the chart.',
+      'The sentence names the score band, so a low score cannot be read as a high one.',
+      'Missing confirmation and risk notes stay in front of the chart.',
+      'RSI, MACD, moving averages and the change since yesterday sit under More detail, one tap away with every number kept.',
+      'The chart indicator buttons and Pine export sit under Chart tools.',
+      'More detail and Chart tools each show an arrow, so it is clear they open.',
+    ],
+  },
+  {
     version: '0.178.49',
     date: '2026-12-10',
     title: 'Setup steps show one idea at a readable size on a phone',

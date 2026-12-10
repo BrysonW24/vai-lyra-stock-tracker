@@ -6,6 +6,19 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.179.60] - 2026-12-10
+
+Ticker pages lead with price, score and what they mean; indicator detail is one tap away.
+
+### Changed
+
+- A ticker page now opens with the price, the score and a plain sentence on what the score means, before the chart.
+- The sentence names the score band, so a low score cannot be read as a high one.
+- Missing confirmation and risk notes stay in front of the chart.
+- RSI, MACD, moving averages and the change since yesterday sit under More detail, one tap away with every number kept.
+- The chart indicator buttons and Pine export sit under Chart tools.
+- More detail and Chart tools each show an arrow, so it is clear they open.
+
 ## [0.178.49] - 2026-12-10
 
 Setup steps show one idea at a readable size on a phone.
@@ -3936,7 +3949,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.60...HEAD
+[0.179.60]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.60
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49
 [0.178.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.0
 [0.177.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.177.0
