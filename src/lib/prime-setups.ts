@@ -14,6 +14,8 @@ export interface PrimeSetup {
 export interface PrimeSetupResult {
   prime: PrimeSetup[];
   approaching: PrimeSetup[];
+  /** Every name closing in, before the card's top-4 cut: the one count the Home tiles and the card agree on. */
+  closingInTotal: number;
 }
 
 const PRIME_SCORE = 70;
@@ -92,5 +94,5 @@ export function derivePrimeSetups(signals: SignalRow[]): PrimeSetupResult {
   prime.sort((a, b) => b.signal.score - a.signal.score);
   approaching.sort((a, b) => b.signal.scoreDelta - a.signal.scoreDelta);
 
-  return { prime: prime.slice(0, 4), approaching: approaching.slice(0, 4) };
+  return { prime: prime.slice(0, 4), approaching: approaching.slice(0, 4), closingInTotal: approaching.length };
 }

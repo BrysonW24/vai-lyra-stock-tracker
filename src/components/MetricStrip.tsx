@@ -1,5 +1,6 @@
 'use client';
 
+import { derivePrimeSetups } from '@/lib/prime-setups';
 import { bookTotals, weightText, isPriced, noGainWords, splitsUnchecked } from '@/lib/portfolio-totals';
 import { Activity, BellRing, BriefcaseBusiness, Radar, TrendingDown, TrendingUp, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -75,7 +76,9 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
   const modeMeta = ALERT_MODES.find((m) => m.value === activeMode) ?? ALERT_MODES[0];
 
   const strong = data.signals.filter((s) => s.status === 'strong_setup').length;
-  const watchlistCount = data.signals.filter((s) => s.status === 'watchlist_setup').length;
+  // One definition of "closing in" for the tile, the Near tile and the Prime Setups card: derivePrimeSetups.
+  const closing = derivePrimeSetups(data.signals);
+  const closingCount = closing.closingInTotal;
   const invalidations = data.signals.filter((s) => s.status === 'invalidated' || s.status === 'weakening').length;
 
   const bySignal = [...data.signals].sort((a, b) => b.score - a.score);
@@ -85,7 +88,8 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
   const highestRisk = byDelta[0];
   const secondRisk = byDelta[1];
 
-  const nearTrigger = [...data.watchlist].sort((a, b) => b.scoreDelta - a.scoreDelta)[0];
+  // The strongest riser among the names closing in, from the same function the card uses.
+  const nearTrigger = closing.approaching[0]?.signal;
 
   const book = bookTotals(data.portfolio);
   const topHolding = [...book.holdings].sort((a, b) => b.marketValue - a.marketValue)[0];
@@ -124,9 +128,9 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
       key: 'signals',
       icon: TrendingUp,
       faces: [
-        { label: 'Strong', value: strong.toString(), detail: `${watchlistCount} closing in / ${invalidations} risk`, tone: 'text-positive' },
+        { label: 'Strong', value: strong.toString(), detail: `${closingCount} closing in / ${invalidations} risk`, tone: 'text-positive' },
         nearTrigger
-          ? { label: 'Near', value: nearTrigger.symbol, detail: `score ${nearTrigger.signalScore} ${formatSignedNumber(nearTrigger.scoreDelta, 0)}`, tone: 'text-accent' }
+          ? { label: 'Near', value: nearTrigger.symbol, detail: `score ${nearTrigger.score} ${formatSignedNumber(nearTrigger.scoreDelta, 0)}`, tone: 'text-accent' }
           : { label: 'Near', value: '-', detail: 'None close', tone: 'text-ink-3' },
         { label: 'Risk', value: invalidations.toString(), detail: highestRisk ? `${highestRisk.symbol} ${formatSignedNumber(highestRisk.scoreDelta, 0)}` : 'None', tone: invalidations > 0 ? 'text-negative' : 'text-positive' },
       ],

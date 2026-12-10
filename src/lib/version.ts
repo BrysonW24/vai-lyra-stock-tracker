@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.182.40',
+    date: '2026-12-11',
+    title: '"Closing in" means one thing on every Home tile',
+    highlights: [
+      'The Strong tile\'s "closing in" count, the Near tile and the Prime Setups card now come from the same rule, so they can no longer disagree (1 closing in, Near: None close, and three names listed). The card says how many are closing in when more than four are.',
+    ],
+  },
+  {
     version: '0.182.0',
     date: '2026-12-10',
     title: 'Train 26: SEC 13F filings, stock-only regime, level alert switch, one-a-day reads',

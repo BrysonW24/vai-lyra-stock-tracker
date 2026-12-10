@@ -49,7 +49,7 @@ function SetupRow({ item, onOpen }: { item: PrimeSetup; onOpen: (s: SignalRow) =
  */
 export function PrimeSetupsBoard({ signals }: { signals: SignalRow[] }) {
   const [selected, setSelected] = useState<SignalRow | null>(null);
-  const { prime, approaching } = useMemo(() => derivePrimeSetups(signals), [signals]);
+  const { prime, approaching, closingInTotal } = useMemo(() => derivePrimeSetups(signals), [signals]);
   const total = prime.length + approaching.length;
 
   return (
@@ -104,7 +104,7 @@ export function PrimeSetupsBoard({ signals }: { signals: SignalRow[] }) {
           {approaching.length > 0 && (
             <div>
               <p className="flex items-center gap-1.5 px-3 pb-1 pt-2 text-[9px] font-semibold uppercase tracking-[0.16em] text-accent">
-                <span className="h-1.5 w-1.5 rounded-full bg-accent" /> Closing in - watch
+                <span className="h-1.5 w-1.5 rounded-full bg-accent" /> Closing in - watch ({closingInTotal > approaching.length ? `top ${approaching.length} of ${closingInTotal}` : closingInTotal})
               </p>
               <div className="divide-y divide-line/70">
                 {approaching.map((item) => (
