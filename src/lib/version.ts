@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.180.2',
+    date: '2026-12-10',
+    title: 'Company sizes now order the Signal Radar',
+    highlights: [
+      'The company sizes you tick at setup now do something: the Signal Radar can put your chosen sizes first (then the rest by score), or sort every name by company size, largest first. Each name shows its size band.',
+      "Sizes come from the weekly reference list, with Australian caps converted to US dollars at the day's rate. A name with no size is placed last and never given a guessed one; until the list is switched on, the new sort options do not appear.",
+    ],
+  },
+  {
     version: '0.180.1',
     date: '2026-12-10',
     title: 'One reference stock list, rebuilt weekly',

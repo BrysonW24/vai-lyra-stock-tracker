@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.180.2] - 2026-12-10
+
+Company sizes now order the Signal Radar.
+
+### Changed
+
+- The company sizes you tick at setup now do something: the Signal Radar can put your chosen sizes first (then the rest by score), or sort every name by company size, largest first. Each name shows its size band.
+
 ## [0.180.1] - 2026-12-10
 
 One reference stock list, rebuilt weekly.
@@ -3986,7 +3994,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.1...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.2...HEAD
+[0.180.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.1...v0.180.2
 [0.180.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.180.1
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0

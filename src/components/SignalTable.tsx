@@ -22,6 +22,10 @@ import {
 } from '@/lib/local-watchlist';
 import { stateLabel } from '@/lib/portfolio-actions';
 import { useDirectCalls } from '@/components/DirectCalls';
+import { bySizeChoice, TIER_LABEL } from '@/lib/company-size';
+import { useCompanySizes } from '@/lib/use-company-sizes';
+import { loadDeviceProfile } from '@/lib/preferences/device';
+import type { CapTier } from '@/lib/preferences/profile';
 
 // Per-column plain-English help + the academy module it deep-links to. Native title=
 // tooltips read this on hover; the header "?" drawer renders the same set so the two
@@ -58,7 +62,7 @@ type FilterMode =
   | 'above_200'
   | 'delta_gt_8';
 
-type SortMode = 'score' | 'delta' | 'ticker' | 'rsi' | 'low' | 'volume';
+type SortMode = 'score' | 'delta' | 'ticker' | 'rsi' | 'low' | 'volume' | 'mine' | 'size';
 
 interface SignalTableProps {
   signals: SignalRow[];
@@ -96,6 +100,21 @@ export function SignalTable({
   const [search, setSearch] = useState(searchParams.get('search') ?? '');
   const [filter, setFilter] = useState<FilterMode>(compact ? 'all' : 'all');
   const [sort, setSort] = useState<SortMode>('score');
+  // The sizes this reader ticked at setup (kept on the device), and each name's size from the reference list.
+  const [chosenSizes, setChosenSizes] = useState<CapTier[]>([]);
+  const sizes = useCompanySizes(signals.map((signal) => signal.symbol));
+  useEffect(() => {
+    setChosenSizes(loadDeviceProfile().capTiers);
+  }, []);
+  // The ordering only exists once there are sizes to order by: with none, the menu does not offer it.
+  const sizesKnown = sizes.size > 0;
+  const sizeOrdered = useRef(false);
+  useEffect(() => {
+    if (sizesKnown && chosenSizes.length > 0 && !sizeOrdered.current) {
+      sizeOrdered.current = true;
+      setSort('mine');
+    }
+  }, [sizesKnown, chosenSizes]);
   const [dense, setDense] = useState(true);
   const [selected, setSelected] = useState<SignalRow | null>(null);
   // Mobile card list is capped so 80 signals never become one endless thumb-scroll;
@@ -166,7 +185,7 @@ export function SignalTable({
   const rows = useMemo(() => {
     const searchValue = search.trim().toLowerCase();
 
-    return signals
+    const sorted = signals
       .filter((signal) => {
         const matchesSearch =
           !searchValue ||
@@ -195,9 +214,11 @@ export function SignalTable({
         if (sort === 'rsi') return a.rsi - b.rsi;
         if (sort === 'low') return a.distanceFromLow - b.distanceFromLow;
         if (sort === 'volume') return b.volumeRatio - a.volumeRatio;
+        if (sort === 'size') return (sizes.get(b.symbol)?.marketCapUsdM ?? -1) - (sizes.get(a.symbol)?.marketCapUsdM ?? -1) || b.score - a.score;
         return b.score - a.score;
       });
-  }, [filter, portfolioSet, search, signals, sort, watchlistSet]);
+    return sort === 'mine' ? bySizeChoice(sorted, (row) => row.symbol, sizes, chosenSizes) : sorted;
+  }, [chosenSizes, filter, portfolioSet, search, signals, sizes, sort, watchlistSet]);
 
   const rowPadding = dense ? 'px-3 py-2' : 'px-3 py-3';
 
@@ -238,6 +259,8 @@ export function SignalTable({
                 <option value="rsi">RSI Low</option>
                 <option value="low">Near Low</option>
                 <option value="volume">Volume</option>
+                {sizesKnown && <option value="size">Company size, largest first</option>}
+                {sizesKnown && chosenSizes.length > 0 && <option value="mine">My company sizes first</option>}
               </select>
             </label>
             <button
@@ -328,7 +351,10 @@ export function SignalTable({
                     <ArrowUpRight className="opacity-0 transition group-hover:opacity-100" size={12} />
                   </Link>
                 </td>
-                <td className={`${rowPadding} truncate text-ink-2`}>{signal.companyName}</td>
+                <td className={`${rowPadding} truncate text-ink-2`}>
+                  {signal.companyName}
+                  {sizes.get(signal.symbol) && <span className="ml-1.5 text-[9px] text-ink-dim">{TIER_LABEL[sizes.get(signal.symbol)!.tier]}</span>}
+                </td>
                 <td className={rowPadding}>{formatCurrency(signal.close)}</td>
                 <td className={`${rowPadding} ${toneClass(signal.priceChange1d)}`}>{formatSignedPercent(signal.priceChange1d)}</td>
                 <td className={`${rowPadding} text-lg font-semibold text-ink`}>{signal.score}</td>
