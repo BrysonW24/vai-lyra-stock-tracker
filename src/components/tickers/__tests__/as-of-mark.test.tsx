@@ -6,7 +6,8 @@ describe('AsOfMark', () => {
   it('says "as of Wed 9 Dec" beside a finished-day score while the session is open', () => {
     const html = renderToStaticMarkup(<AsOfMark open scoredThrough="2026-12-09" />);
     expect(html).toContain('as of Wed 9 Dec');
-    expect(html).toContain('text-[11px]');
+    expect(html).toContain('text-[12px]');
+    expect(html).not.toContain('text-[11px]');
   });
 
   it('still marks the score when the day could not be read, and is absent when the session is closed', () => {

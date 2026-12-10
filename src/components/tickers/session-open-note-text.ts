@@ -16,3 +16,6 @@ export function asOfMarkText(day: string | null | undefined): string {
   const named = formatSessionDay(day);
   return named ? `as of ${named}` : 'as of the last full day';
 }
+
+/** 12px painted text is the floor (Tailwind's text-xs is 11.25px here because the root is 15px, so the size is explicit). */
+export const AS_OF_MARK_CLASS = 'text-[12px] font-normal normal-case leading-tight tracking-normal text-ink-dim';

@@ -17,13 +17,13 @@ const row = (extra: Partial<WatchlistRow>) =>
 
 describe('WatchTriggers as-of mark', () => {
   it('marks the score "as of Wed 9 Dec" while the session is open', () => {
-    render(<WatchTriggers rows={[row({ scoreOpen: true, scoredThrough: '2026-12-09' })]} signals={[] as SignalRow[]} />);
+    render(<WatchTriggers rows={[row({ scoreOpen: true, scoredThrough: '2026-12-09' })]} signals={[] as SignalRow[]} soloMode={false} />);
     expect(screen.getAllByTestId('as-of-mark').length).toBeGreaterThan(0);
     expect(screen.getAllByText('as of Wed 9 Dec').length).toBeGreaterThan(0);
   });
 
   it('shows no mark once the session has closed', () => {
-    render(<WatchTriggers rows={[row({})]} signals={[] as SignalRow[]} />);
+    render(<WatchTriggers rows={[row({})]} signals={[] as SignalRow[]} soloMode={false} />);
     expect(screen.queryAllByTestId('as-of-mark')).toEqual([]);
   });
 });
