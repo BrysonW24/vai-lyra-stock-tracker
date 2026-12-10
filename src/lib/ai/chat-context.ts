@@ -14,7 +14,7 @@ import { derivePrimeSetups } from '@/lib/prime-setups';
 import { deriveCatalystRadar } from '@/lib/catalysts';
 import { plainStatus } from '@/lib/ai/plain-signal-words';
 import { NEAR_LOW_PCT, RSI_BAND, VOLUME_CONFIRMS, rsiBandWord } from '@/lib/reading-words';
-import { formatCurrency, formatSignedNumber, formatSignedPercent } from '@/lib/format';
+import { formatCurrency, formatSignedNumber, formatSignedPercent, formatVolumeRatio } from '@/lib/format';
 import { THEME_COMPANIES, getTheme, getNodesForTheme } from '@/lib/world-radar';
 import { buildEmergenceShortlist, LIFECYCLE_LABEL } from '@/lib/small-cap-lifecycle';
 import { companyChainPosition } from '@/lib/value-chain';
@@ -391,7 +391,7 @@ export function buildGrounding(
   );
   lines.push('TOP SIGNALS:');
   for (const s of topSignals) {
-    lines.push(`- ${s.symbol}: score ${s.score} ${formatSignedNumber(s.scoreDelta, 0)}, RSI ${s.rsi.toFixed(1)} (${rsiBandWord(s.rsi).text}), MACD ${s.macdState}, vol ${s.volumeRatio.toFixed(1)}x, ${plainStatus(s.status)}`);
+    lines.push(`- ${s.symbol}: score ${s.score} ${formatSignedNumber(s.scoreDelta, 0)}, RSI ${s.rsi.toFixed(1)} (${rsiBandWord(s.rsi).text}), MACD ${s.macdState}, vol ${formatVolumeRatio(s.volumeRatio)}, ${plainStatus(s.status)}`);
   }
 
   // Every name the engine calls a strong setup - the same list and count the Updates page shows. The

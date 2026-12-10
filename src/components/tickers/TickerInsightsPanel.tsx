@@ -5,7 +5,7 @@ import type { SignalRow } from '@/types/scanner';
 import type { IntelligenceItem, Sentiment } from '@/lib/intelligence';
 import type { CalendarEvent } from '@/lib/calendar';
 import { SourceFavicon } from '@/components/SourceFavicon';
-import { formatNumber, formatSignedNumber, relativeTime } from '@/lib/format';
+import { formatNumber, formatSignedNumber, formatVolumeRatio, relativeTime } from '@/lib/format';
 
 const SENTIMENT_DOT: Record<Sentiment, string> = {
   positive: 'bg-positive',
@@ -31,7 +31,7 @@ function momentumRead(s: SignalRow): string {
   );
   parts.push(s.histDelta > 0 ? 'MACD turning up' : s.histDelta < 0 ? 'MACD fading' : 'MACD flat');
   parts.push(
-    s.volumeRatio >= 1.2 ? `heavy volume ${formatNumber(s.volumeRatio, 1)}x` : s.volumeRatio >= 1 ? `in-line volume ${formatNumber(s.volumeRatio, 1)}x` : `light volume ${formatNumber(s.volumeRatio, 1)}x`,
+    s.volumeRatio >= 1.2 ? `heavy volume ${formatVolumeRatio(s.volumeRatio)}` : s.volumeRatio >= 1 ? `in-line volume ${formatVolumeRatio(s.volumeRatio)}` : `light volume ${formatVolumeRatio(s.volumeRatio)}`,
   );
   return `${parts.join(' · ')}. ${formatNumber(s.distanceFromLow, 0)}% above the 60-day low.`;
 }
