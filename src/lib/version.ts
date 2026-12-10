@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.185.20',
+    date: '2026-12-10',
+    title: 'While a session is open the score is judged on the last full day, like the scanner',
+    highlights: [
+      "Solo's live recompute used to score the few minutes of trading in the newest daily bar: five minutes after the open MSFT fell from 80 to 65 on 'light volume'. Score, status, volume and every other reading now come from the last finished session while the exchange is open, exactly as the hourly scanner already does; only the price and the day's change stay live.",
+      "A line on the ticker page says 'Session open: score and volume judged on the last full day' with the exchange's own session day (Sydney's for an ASX name).",
+      'Volume now reads one way everywhere: 0.05x, not 0.1x on one panel and 0.05x on another.',
+    ],
+  },
+  {
     version: '0.185.0',
     date: '2026-12-11',
     title: 'Train 29: a source on every row, a stricter market story, your own yesterday',

@@ -6,6 +6,18 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.185.20] - 2026-12-10
+
+While a session is open the score is judged on the last full day, like the scanner.
+
+### Changed
+
+- s live recompute used to score the few minutes of trading in the newest daily bar: five minutes after the open MSFT fell from 80 to 65 on 
+- . Score, status, volume and every other reading now come from the last finished session while the exchange is open, exactly as the hourly scanner already does; only the price and the day
+- Session open: score and volume judged on the last full day
+- s own session day (Sydney
+- Volume now reads one way everywhere: 0.05x, not 0.1x on one panel and 0.05x on another.
+
 ## [0.185.0] - 2026-12-11
 
 Train 29: a source on every row, a stricter market story, your own yesterday.
@@ -4082,7 +4094,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.20...HEAD
+[0.185.20]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.185.20
 [0.185.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.185.0
 [0.184.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.184.0
 [0.183.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.183.0
