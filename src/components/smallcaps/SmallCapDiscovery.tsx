@@ -81,10 +81,11 @@ function CompanyRow({ company, theme, open, onToggle }: CompanyRowProps) {
         <span className="shrink-0 text-[10px] max-md:text-xs max-md:ml-auto" title={theme.name} aria-hidden>
           {theme.emoji}
         </span>
-        <span className={`numeric shrink-0 font-mono text-sm font-semibold ${scoreTone(s.total)}`}>
+        {/* The scale is read out beside the number, not inside its box, so the box still fits its digits on a phone. */}
+        <span className={`numeric shrink-0 font-mono text-sm font-semibold ${scoreTone(s.total)}`} aria-hidden>
           {s.total}
-          <span className="sr-only"> out of 100</span>
         </span>
+        <span className="sr-only">Score {s.total} out of 100</span>
         <span className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs uppercase tracking-[0.1em] ${ACTION_TONE[s.action]}`}>
           {s.action}
         </span>

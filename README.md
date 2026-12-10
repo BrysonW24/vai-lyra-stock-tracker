@@ -435,7 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
-0.192.234  2026-12-11  Small-cap cards say what their score means
+0.194.234  2026-12-11  Small-cap cards say what their score means
 0.192.0  2026-12-11  Train 36: setup that only adds, labelled sign-in, honest figures, GMT days, phone and theme fixes
 0.191.0  2026-12-11  Train 35: setup that never replaces what you saved, a truthful privacy page, readable examples, phone fixes
 0.190.0  2026-12-11  Train 34: tables that fit, a simpler Radar and Portfolio on a phone, split-day levels, honest Ask Lyra
