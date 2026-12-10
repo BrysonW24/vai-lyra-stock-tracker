@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AddWatchRuleForm } from '@/components/watchlist/AddWatchRuleForm';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false }));
+vi.mock('@/lib/account-save', () => ({ accountSave: async () => ({ json: async () => ({ ok: false, demo: true }) }) }));
 
 afterEach(cleanup);
 
@@ -15,5 +17,30 @@ describe('watch rule form width', () => {
     const classes = container.querySelector(`input[name="${name}"]`)!.classList;
     expect(classes.contains('w-full')).toBe(true);
     expect(classes.contains('min-w-0')).toBe(true);
+  });
+});
+
+describe('a level that would be thrown away is refused in words (V5-038)', () => {
+  function fill(container: HTMLElement, values: Record<string, string>) {
+    for (const [name, value] of Object.entries(values)) fireEvent.change(container.querySelector(`input[name="${name}"]`)!, { target: { value } });
+  }
+  it('says so for a negative price and a score of 150, and saves neither', async () => {
+    const { container } = render(<AddWatchRuleForm />);
+    fill(container, { symbol: 'NVDA', targetPrice: '-10', targetSignalScore: '150' });
+    fireEvent.submit(container.querySelector('form')!);
+    expect(await screen.findByText(/Buy under must be a price above 0/)).toBeTruthy();
+    expect(screen.getByText(/Score must be from 1 to 100/)).toBeTruthy();
+    expect(screen.queryByText(/Watching NVDA/)).toBeNull();
+  });
+  it('says it replaced an earlier rule for the same name', async () => {
+    const store = new Map<string, string>();
+    Object.defineProperty(window, 'localStorage', { value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) }, configurable: true });
+    const { container } = render(<AddWatchRuleForm />);
+    fill(container, { symbol: 'NVDA', targetPrice: '130' });
+    fireEvent.submit(container.querySelector('form')!);
+    expect(await screen.findByText(/Watching NVDA - saved on this device/)).toBeTruthy();
+    fill(container, { symbol: 'NVDA', targetPrice: '120' });
+    fireEvent.submit(container.querySelector('form')!);
+    expect(await screen.findByText(/Replaced your earlier rule for NVDA/)).toBeTruthy();
   });
 });

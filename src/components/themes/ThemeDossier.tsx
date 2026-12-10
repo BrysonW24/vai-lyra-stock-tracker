@@ -27,13 +27,14 @@ interface ThemeDossierProps {
 }
 
 /** What a manager's filing shows they did - past tense, so it never reads as a step for the reader. */
-const MOVE_WORD: Record<InvestorAction, string> = { new: 'new', increase: 'added', hold: 'held', reduce: 'trimmed', exit: 'exited', listed: 'listed' };
+const MOVE_WORD: Record<InvestorAction, string> = { new: 'new', increase: 'added', hold: 'held', reduce: 'trimmed', exit: 'exited', sold_options: 'shares sold, options held', listed: 'listed' };
 
 const MOVE_TONE: Record<InvestorAction, string> = {
   new: 'border-positive/40 bg-positive-tint text-positive',
   increase: 'border-positive/40 bg-positive-tint text-positive',
   reduce: 'border-accent-border bg-accent-tint text-accent',
   exit: 'border-negative/40 bg-negative/10 text-negative-soft',
+  sold_options: 'border-accent-border bg-accent-tint text-accent',
   hold: 'border-line-hair bg-panel text-ink-2',
   listed: 'border-line-hair bg-panel text-ink-2',
 };

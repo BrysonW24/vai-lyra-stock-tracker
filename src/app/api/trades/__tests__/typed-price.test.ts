@@ -62,6 +62,14 @@ describe('POST /api/trades', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  it('a chat card post with a fee, a day and the reader\'s zone is saved by the route with all three', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-10T20:30:00Z')); // 11 Dec in Sydney
+    expect((await post({ notional: 1, shares: 5, price: 120, fee: 9.5, tradedOn: '2026-12-11', timezone: 'Australia/Sydney' })).ok).toBe(true);
+    expect(rpc.mock.calls[0][1]).toMatchObject({ p_notional: 600, p_fee: 9.5, p_traded_on: '2026-12-11' });
+    vi.useRealTimers();
+  });
+
   it("decides today in the reader's zone, not UTC (a Sydney reader just after midnight)", async () => {
     const { localDayIso } = await import('@/lib/local-day');
     const { latestDayAnywhere } = await import('@/lib/latest-day-anywhere');

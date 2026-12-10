@@ -23,7 +23,7 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.184.82',
+    version: '0.186.82',
     date: '2026-12-11',
     title: 'Radar on a phone: three things a row, and filters that say what they keep',
     highlights: [
@@ -35,7 +35,7 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '0.184.80',
+    version: '0.186.80',
     date: '2026-12-11',
     title: 'Radar and holdings tables fit the screen on a laptop',
     highlights: [
@@ -44,6 +44,38 @@ export const RELEASES: Release[] = [
       'Under the holdings table the Add holding and broker import forms sit side by side, with your plans and the signal overlay together beside or below them, so no card is left as an empty strip. While your plans load the card says so. An Add holding link in the table header goes to the form.',
       'The button on both tables says how many columns are left out, for example "Show 9 more columns", so a missing column is never taken for missing data. It opens the full grid, which scrolls sideways, and then reads "Show fewer columns". The choice is remembered on this device.',
       'A tablet keeps the table: it shows wherever its always-on columns fit (a 600px space or wider), and the short list only below that. Phone screens are unchanged.',
+    ],
+  },
+  {
+    version: '0.186.0',
+    date: '2026-12-11',
+    title: 'Train 30: filings in the right units, a link to every news source, honest signed-out screens, phone screens you can read',
+    highlights: [
+      'Investor Radar: a manager whose 13F reports values in thousands (Duquesne) is rescaled to dollars by checking the implied price per share, foreign issuers OpenFIGI does not list (IREN, Seagate, Nebius, Bitdeer) get their ticker from the SEC\'s own list when the name matches exactly one filer, and a manager\'s last filing older than about five months is labelled Last filed, not current.',
+      'News and scout items link to where they were read: every live news row and every scout item carries a Source line with the outlet, when it was read, and a button that opens the original article; a row with no stored address says so.',
+      'Notifications, signed out: the sign-in notice comes first with a Sign in button and says what an account is for, every switch, box and button is switched off and greyed, the switches come on only once your settings have loaded, and the Telegram off and WhatsApp off labels no longer read as your own settings.',
+      'Calendar on a phone: every control is a full-size tap target with a name, My Events says so at every width, no text is under 12px, and +2 more opens the rest of that day in place.',
+      'The weekly reference stock list no longer stops when one exchange is refused: it carries on with the others, and when the ASX list is refused Australian names come from the ASX\'s own public listed-companies file.',
+      'A lot you just edited is valued at once: its value, gain and share of your book use the new quantity straight away.',
+      'The Simple home economy card says which period it is, As of November 2026, not Live, matching the Full view.',
+      'Phone screens: Setups turning up shows the word Today beside each percent, the trade log says buy or sell and points to the form when it is empty, Findings cards wrap their text in full, and the context-bar city wraps instead of being cut.',
+      'Chat and Updates name the same strong setups: Ask Lyra names every name the engine calls a strong setup, the same list and count the Updates page shows.',
+      'Times on Updates name their zone: the market read and the world board each give your own day and time with the place named, the Full-home price tiles fit at 320 wide, and the Prime setups reason line wraps in full.',
+    ],
+  },
+  {
+    version: '0.185.0',
+    date: '2026-12-11',
+    title: 'Train 29: a source on every row, a stricter market story, your own yesterday',
+    highlights: [
+      'Every stored source row now keeps where it came from and when: calendar events, IPOs, fundamentals and market moves keep a source name, a link and the time they were read, and government awards keep a link to the award record on USAspending. Writers keep working if migration 095 is not applied yet.',
+      '13F filings now feed the Emerging Winner sponsorship score (tracked managers only, change in shares since the previous quarter), an amended 13F replaces its quarter, and names readers added beyond 200 are scored in rotation instead of being cut alphabetically.',
+      'The market story guard is stricter: a cause can only be the outlet\'s own quoted words, any new name or noun the model adds is dropped, headlines match a company by its whole name or ticker, and only headlines after the previous close count.',
+      'A typed trade\'s yesterday is your yesterday: the chat sends your time zone, so bought 5 AMD at 120 yesterday works out the day in your zone, and the trade card carries its fee, its day and your zone to the account log.',
+      'The watch rule form no longer throws a level away in silence: a negative buy-under price or a score above 100 is refused with a message, a second rule for a watched name says it replaced the first, and the Solo watchlist tiles show real counts.',
+      'Closing in means one thing on every Home tile: the Strong tile, the Near tile and the Prime Setups card come from the same rule, so they can no longer disagree.',
+      'The Signal Radar\'s Delta, RSI Delta and Hist Delta tips say since the previous trading day when the scores were read from daily prices, and since the last scan only for rows that kept the stored hourly scan.',
+      'The Dividends and splits panel gives the time of its read, such as read at 3:42 pm, which stays true while the page is open.',
     ],
   },
   {

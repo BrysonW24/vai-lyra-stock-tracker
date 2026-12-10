@@ -20,7 +20,19 @@ from workers.finnhub_http import skip_without_key
 from workers.stock_scanner.config import Settings
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
+from workers.stock_scanner.provenance_columns import upsert_with_provenance
+
 logger = logging.getLogger(__name__)
+
+# The provider's own page for each feed: the best origin link a calendar row has (Finnhub does not
+# publish a page per event). Row 525.
+EVENTS_SOURCE_URL = "https://finnhub.io/docs/api/earnings-calendar"
+IPO_SOURCE_URL = "https://finnhub.io/docs/api/ipo-calendar"
+
+
+def provenance(name: str, url: str) -> dict[str, str]:
+    """Where a stored row came from and when it was read (migration 095)."""
+    return {"source_name": name, "source_url": url, "read_at": datetime.now(timezone.utc).isoformat()}
 
 
 def run_events_worker(settings: Settings, repo: SupabaseRepository) -> dict[str, Any]:
@@ -140,11 +152,12 @@ def _persist_events_to_supabase(repo: SupabaseRepository, events: list) -> None:
             "title": event.title,
             "importance": event.importance,
             "created_at": datetime.now(timezone.utc).isoformat(),
+            **provenance("Finnhub earnings and economic calendar", EVENTS_SOURCE_URL),
         }
         records.append(record)
 
     if records:
-        repo.client.table("company_events").upsert(records, on_conflict="event_id").execute()
+        upsert_with_provenance(repo.client, "company_events", records, "event_id")
         logger.info(f"Persisted {len(records)} calendar events to Supabase")
 
 
@@ -184,11 +197,12 @@ def _persist_ipos_to_supabase(repo: SupabaseRepository, ipos: list) -> None:
             "description": ipo.description,
             "domain": ipo.domain,
             "created_at": datetime.now(timezone.utc).isoformat(),
+            **provenance("Finnhub IPO calendar", IPO_SOURCE_URL),
         }
         records.append(record)
 
     if records:
-        repo.client.table("ipos").upsert(records, on_conflict="symbol").execute()
+        upsert_with_provenance(repo.client, "ipos", records, "symbol")
         logger.info(f"Persisted {len(records)} IPO records to Supabase")
 
 

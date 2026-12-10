@@ -36,6 +36,10 @@ class FinnhubError(RuntimeError):
     """A Finnhub call that did not return data. The message never contains the API key."""
 
 
+class FinnhubKeyRefused(FinnhubError):
+    """HTTP 401: Finnhub does not accept the key at all (wrong, old or missing), on any endpoint."""
+
+
 def redact(text: str, api_key: str) -> str:
     return text.replace(api_key, "[redacted]") if api_key else text
 
@@ -90,6 +94,8 @@ def finnhub_get(
             logger.warning("Finnhub rate limit hit on %s - waiting %.0fs before one retry", path, RATE_LIMIT_WAIT_SECONDS)
             sleep(RATE_LIMIT_WAIT_SECONDS)
             continue
+        if status == 401:
+            raise FinnhubKeyRefused(f"{path}: HTTP 401 - the Finnhub key was refused (check the FINNHUB_API_KEY secret)")
         if status >= 400:
             raise FinnhubError(f"{path}: HTTP {status}")
         return response.json()
