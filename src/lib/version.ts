@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.191.1',
+    date: '2026-12-11',
+    title: 'The graph reads in the light theme, and the radar filter chips are full-size on a tablet',
+    highlights: [
+      'The /graph page uses a darker colour set in the light theme: tickers in the rings and every ring and line read at 4.5:1 or better instead of 1.8:1.',
+      'The Signal Radar filter chips are 44px tall on a tablet as well as a phone.',
+    ],
+  },
+  {
     version: '0.191.0',
     date: '2026-12-11',
     title: 'Train 35: setup that never replaces what you saved, a truthful privacy page, readable examples, phone fixes',

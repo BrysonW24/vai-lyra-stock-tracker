@@ -354,7 +354,7 @@ export function SignalTable({
               type="button"
               aria-pressed={filter === item.value}
               className={[
-                'shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] max-md:text-xs transition max-md:min-h-11 max-md:min-w-11 max-md:px-3 max-md:text-xs',
+                'shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] max-md:text-xs transition max-md:min-h-11 max-md:min-w-11 max-md:px-3 max-md:text-xs md:max-xl:min-h-11 md:max-xl:min-w-11 md:max-xl:px-3',
                 filter === item.value
                   ? 'border-accent bg-accent-tint/80 text-accent'
                   : 'border-line-strong bg-panel text-ink-3 hover:text-ink-title',
