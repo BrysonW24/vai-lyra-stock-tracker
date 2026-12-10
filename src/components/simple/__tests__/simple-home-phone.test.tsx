@@ -1,0 +1,192 @@
+// @vitest-environment jsdom
+/**
+ * Simple home on a phone (board row 423; audit V4-013, V4-014, V4-015, V4-127; phone standard 1, 3,
+ * 3a, 3b, 5, 7, 8). Renders the real page body and reads the rendered nodes.
+ */
+import { cleanup, render, screen, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SimpleBook } from '@/components/simple/SimpleBook';
+import { SimpleHome, type SimpleHomeProps } from '@/components/simple/SimpleHome';
+import { SimpleSetup } from '@/components/simple/SimpleSetup';
+import { awardAmount, awardDate, nameCase, sentenceCase } from '@/components/simple/award-text';
+import { demoDashboardData } from '@/lib/demo-data';
+import type { GovAward } from '@/lib/gov-awards';
+import type { LocalQuotes } from '@/lib/local-dashboard';
+import type { DashboardData } from '@/types/scanner';
+
+const quotes: { current: LocalQuotes } = { current: {} };
+vi.mock('@/lib/use-solo-quotes', () => ({ useSoloQuotes: () => quotes.current }));
+vi.mock('next/link', () => ({
+  default: ({ href, children, className, prefetch }: { href: string; children: ReactNode; className?: string; prefetch?: boolean }) => (
+    <a href={href} className={className} data-prefetch={String(prefetch)}>
+      {children}
+    </a>
+  ),
+}));
+vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
+vi.mock('@/components/SourceFavicon', () => ({ SourceFavicon: () => null }));
+
+const status = { signedIn: false, profileComplete: false, hasPortfolio: false, hasWatchlist: false, hasNotifications: false };
+const solo: DashboardData = { ...demoDashboardData, mode: 'solo', generatedFrom: 'demo', portfolio: [], watchlist: [] };
+
+const award: GovAward = {
+  id: 'a1',
+  region: 'US',
+  kind: 'contract',
+  agency: 'Department of Defense',
+  recipient: 'UNUSUAL MACHINES INC',
+  tickers: ['UMAC'],
+  theme: 'drones',
+  amount: '$6K',
+  date: '2026-09-03',
+  summary: 'SUAS BUILD COMPONENTS SUPPORTING TRAINING. INCLUDES FPV GOGGLES AND MORE.',
+  why: 'x',
+  source: { name: 'USAspending', domain: 'usaspending.gov', url: 'https://www.usaspending.gov/' },
+};
+
+const props: SimpleHomeProps = {
+  data: solo,
+  news: [],
+  newsSource: 'live',
+  awards: [award],
+  awardsSource: 'mixed',
+  govBackedCaps: [],
+  themes: [],
+  themeCount: 0,
+  setupStatus: status,
+};
+
+function store(holdings: unknown[] = []) {
+  const map = new Map<string, string>([['lyra.portfolio.holdings', JSON.stringify(holdings)]]);
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    value: { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v), removeItem: (k: string) => void map.delete(k) },
+  });
+}
+
+beforeEach(() => {
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_ANON_KEY', '');
+  quotes.current = {};
+  store();
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+});
+
+describe('Simple home leads with what Lyra is for', () => {
+  it('puts the setups first, then the book, with setup folded to one line', () => {
+    const { container } = render(<SimpleHome {...props} />);
+    const headings = [...container.querySelectorAll('h2')].map((h) => h.textContent);
+    expect(headings.slice(0, 2)).toEqual(['Setups turning up', 'Your book']);
+    const setup = container.querySelector('details');
+    expect(setup?.hasAttribute('open')).toBe(false);
+    expect(setup?.querySelector('summary')?.textContent).toContain('Finish setting up');
+    expect(setup?.querySelector('summary')?.textContent).toContain('0 of 3 done');
+    expect(setup?.querySelector('summary')?.className).toContain('min-h-11');
+    // The setups block sits above the book in the document, and the folded setup is one line above both.
+    const first = screen.getByRole('heading', { name: 'Setups turning up' });
+    const book = screen.getByRole('heading', { name: 'Your book' });
+    expect(first.compareDocumentPosition(book) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('shows up to three names that are setting up, with the facts behind the status, a signed change, and no prefetch', () => {
+    const { container } = render(<SimpleHome {...props} />);
+    const section = screen.getByRole('heading', { name: 'Setups turning up' }).closest('section') as HTMLElement;
+    const rows = within(section).getAllByRole('listitem');
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.length).toBeLessThanOrEqual(3);
+    expect(section.textContent).not.toContain('No Signal');
+    for (const row of rows) {
+      expect(row.textContent).toMatch(/score \d+, RSI \d+/);
+      // The facts behind the status word wrap on a narrow phone; they are never cut.
+      const facts = [...row.querySelectorAll('span')].find((el) => /score \d+, RSI \d+/.test(el.textContent ?? '') && el.children.length === 0);
+      expect(facts?.className).not.toContain('truncate');
+      const link = row.querySelector('a');
+      expect(link?.className).toContain('min-h-11');
+      expect(link?.getAttribute('data-prefetch')).toBe('false');
+      expect(row.querySelector('[data-figure]')).toBeTruthy();
+    }
+    expect(container.querySelector('table')).toBeNull();
+  });
+
+  it('has no text under 12px, no cut figure, and 44px section links', () => {
+    const { container } = render(<SimpleHome {...props} />);
+    const classes = [...container.querySelectorAll('[class]')].map((el) => el.getAttribute('class') ?? '').join(' ');
+    expect(classes.match(/text-\[(?:[0-9]|1[01])(?:\.\d+)?px\]/g) ?? []).toEqual([]);
+    for (const figure of container.querySelectorAll('[data-figure]')) expect(figure.className).not.toMatch(/truncate|overflow-hidden/);
+    for (const name of [/Open radar/, /Open portfolio/, /All news/, /All awards/, /Explore everything/]) {
+      expect(screen.getByRole('link', { name }).className).toContain('min-h-11');
+    }
+  });
+});
+
+describe('awards read as sentences, with a date and whose dollars', () => {
+  it('renders the recipient and summary in sentence case, the amount as US$, and one plain label', () => {
+    render(<SimpleHome {...props} />);
+    expect(screen.getByText('Unusual Machines Inc')).toBeTruthy();
+    expect(screen.getByText('SUAS build components supporting training. Includes FPV goggles and more.')).toBeTruthy();
+    expect(screen.getByText('US$6K')).toBeTruthy();
+    expect(screen.getByText(/^3 Sept? 2026$/)).toBeTruthy();
+    expect(screen.getByText('Some of this is example data')).toBeTruthy();
+    expect(screen.queryByText(/part sample/i)).toBeNull();
+  });
+
+  it('leaves mixed-case text and non-US amounts alone', () => {
+    expect(sentenceCase('Thin-film chips for NASA')).toBe('Thin-film chips for NASA');
+    expect(sentenceCase('OU77-25-NEW-001 - THIN-FILM LITHIUM NIOBATE (TFLN) PHOTONIC CHIPS')).toBe('OU77-25-NEW-001 - thin-film lithium niobate (TFLN) photonic chips');
+    expect(sentenceCase('HTS MOTOR PHASE I, II & III')).toBe('HTS motor phase I, II & III');
+    expect(nameCase('INTUITIVE MACHINES, LLC')).toBe('Intuitive Machines, LLC');
+    expect(awardAmount({ amount: 'A$4.6B', region: 'AU' })).toBe('A$4.6B');
+    expect(awardDate('not a date')).toBeNull();
+  });
+});
+
+describe('an empty news block says what happens next', () => {
+  it('links to Live Wire as a 44px target', () => {
+    render(<SimpleHome {...props} />);
+    const link = screen.getByRole('link', { name: /Open Live Wire/ });
+    expect(link.getAttribute('href')).toBe('/wire');
+    expect(link.className).toContain('min-h-11');
+    expect(screen.queryByText('No news synced yet.')).toBeNull();
+  });
+});
+
+describe('nothing is stated before it is known (V4-127)', () => {
+  it('Solo: before this device has been read, the book and the checklist are skeletons', () => {
+    const html = renderToStaticMarkup(
+      <>
+        <SimpleSetup status={status} />
+        <SimpleBook data={solo} />
+      </>,
+    );
+    expect(html).toContain('data-skeleton');
+    expect(html).not.toContain('No holdings yet');
+    expect(html).not.toContain('of 3 done');
+    expect(html).not.toContain('$0.00');
+  });
+
+  it('Solo: an empty book, once read, is one sentence and one 44px action', () => {
+    render(<SimpleBook data={solo} />);
+    expect(screen.getByText(/No holdings yet/)).toBeTruthy();
+    const action = screen.getByRole('link', { name: 'Add what you own' });
+    expect(action.className).toContain('min-h-11');
+    expect(action.getAttribute('href')).toBe('/onboarding?beat=holdings');
+  });
+
+  it('Solo: a saved holding shows a skeleton until its price read has ended, never $0.00 or "not priced"', () => {
+    store([{ symbol: 'BHP.AX', quantity: 10, averageBuyPrice: 40.5 }]);
+    const { container, rerender } = render(<SimpleBook data={solo} />);
+    expect(container.querySelector('[data-skeleton]')).toBeTruthy();
+    expect(container.textContent).not.toMatch(/\$0\.00|not priced|No holdings/i);
+
+    quotes.current = { 'BHP.AX': { price: 77.3, currency: 'AUD', splitsRead: 'ok' } };
+    rerender(<SimpleBook data={solo} />);
+    expect(container.querySelector('[data-skeleton]')).toBeNull();
+    expect(container.textContent).toContain('A$773.00');
+    expect(container.textContent).toContain('BHP.AX');
+  });
+});
