@@ -56,6 +56,15 @@ class _TickerScan:
     previous_close: float | None = None
 
 
+
+def split_adjusted(positions, items, prices, split_history, user_id, now=None):
+    """A reader's holdings and levels adjusted for splits as of the READER's calendar day, not the UTC day."""
+    today = reader_date(now, user_id)
+    return (
+        adjust_positions_for_splits(positions, prices, split_history, today),
+        adjust_watchlist_for_splits(items, split_history, today, prices),
+    )
+
 def _scan_ticker(repository: SupabaseRepository, provider, settings, ticker: Ticker) -> _TickerScan:
     """Fetch, score and persist one ticker. Raises on failure; the caller isolates it."""
     timeframe = ticker.scan_timeframe or settings.default_timeframe
@@ -404,8 +413,7 @@ def main() -> None:
 
                 if split_history:
                     prices = {symbol: snapshot.close for symbol, snapshot in latest_by_symbol.items()}
-                    positions = adjust_positions_for_splits(positions, prices, split_history, reader_date(user_id=user_id))
-                    items = adjust_watchlist_for_splits(items, split_history, reader_date(user_id=user_id), prices)
+                    positions, items = split_adjusted(positions, items, prices, split_history, user_id)
                 portfolio_overlays = with_readings(calculate_portfolio_overlays(positions, latest_by_symbol, overlay_signals), added)
                 watchlist_overlays = with_readings(calculate_watchlist_overlays(items, latest_by_symbol, overlay_signals), added)
 

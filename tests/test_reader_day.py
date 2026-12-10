@@ -71,3 +71,27 @@ def test_the_alert_dedupe_day_is_the_readers_day(monkeypatch):
     settings = SimpleNamespace(notification_dispatch_url="https://x.test/n", notification_dispatch_secret="s", notification_dispatch_enabled=True)
     nd.dispatch_notification(settings, user_id="u1", symbol="NVDA", alert_type="strong_setup", title="t", body="b", reason="r", payload={})
     assert seen["dedupe_key"].endswith(":2027-01-01"), "the dedupe day is the Sydney day, not 2026-12-31 (UTC)"
+
+
+# 21:30 UTC on 29 Jul is 07:30 on 30 Jul in Sydney: UTC is still the day before.
+SYDNEY_MORNING = datetime(2026, 7, 29, 21, 30, tzinfo=timezone.utc)
+
+
+def test_the_split_date_in_main_is_the_readers_day(monkeypatch):
+    from workers.stock_scanner import main
+
+    seen = []
+    monkeypatch.setattr(main, "adjust_positions_for_splits", lambda positions, prices, history, today: seen.append(("positions", today)) or positions)
+    monkeypatch.setattr(main, "adjust_watchlist_for_splits", lambda items, history, today, prices=None: seen.append(("items", today)) or items)
+    main.split_adjusted([], [], {}, object(), "sydney-reader", now=SYDNEY_MORNING)
+    assert [day.isoformat() for _, day in seen] == ["2026-07-30", "2026-07-30"], "Sydney 07:30 is the 30th even though UTC is still the 29th"
+
+
+def test_the_digest_dedupe_key_and_reason_carry_the_readers_day(monkeypatch):
+    from tests.test_digest_job import FakeRepo, _capture, dispatch_settings
+    from workers.stock_scanner import digest_job
+
+    calls = _capture(monkeypatch)
+    digest_job.send_digests(FakeRepo(), dispatch_settings(), now=SYDNEY_MORNING)
+    assert calls[0]["payload"]["dedupe_key"] == "daily_digest:u1:2026-07-30"
+    assert calls[0]["reason"].endswith("for 2026-07-30")
