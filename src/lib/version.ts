@@ -30,7 +30,7 @@ export const RELEASES: Release[] = [
       'Every browser tab now follows one pattern, the page then Lyra. The old names Market Momentum Console and Stock Momentum Radar are gone from tab titles and share cards, and Privacy, Support and Terms no longer say Lyra twice.',
       'Create account, AI Ops, Subscribe, each stock page (for example NVDA), each theme and each IPO page now have a tab title of their own.',
       'Sign in and Create account have a main heading. Saved, Education, Calculators, Charts, Comparison Lab, Filings, Capital Flows, Supply Chain, Simulation Lab, Live Wire and How Lyra Works each have one for screen readers that takes no space on the page.',
-      'Opening the beginner walkthrough on Education no longer adds a second main heading: its title, Learn the basics, is now a section heading under the page's.',
+      'Opening the beginner walkthrough on Education no longer adds a second main heading: its title, Learn the basics, is now a section heading under the page heading.',
     ],
   },
   {
