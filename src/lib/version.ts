@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.193.142',
+    date: '2026-12-11',
+    title: 'Settings: the name list never says Unknown',
+    highlights: [
+      'On the settings page a sector, industry or exchange Lyra does not have is a dash in the table and left off the phone card, in place of the word Unknown.',
+    ],
+  },
+  {
     version: '0.194.0',
     date: '2026-12-11',
     title: 'Train 38: a true privacy line, honest provenance, stored-scan wording, open models first',
