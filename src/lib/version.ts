@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.50',
+    date: '2026-12-10',
+    title: 'The scan cadence says what is true: every 30 minutes, scored on daily bars',
+    highlights: [
+      'The Cadence tile reads "Every 30 min" and the header chip reads "Scanned 14 min ago", with "scores daily bars" behind it. Nothing says "1H timeframe" any more, because nothing is measured hourly.',
+      'A visitor with no account sees Mode "No account - Sign in for alerts" on the Full home, not the device default Live.',
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-12-10',
     title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',

@@ -56,9 +56,12 @@ export function formatCompactCurrency(value: number): string {
   return formatCurrency(value);
 }
 
-/** The bar size behind the scores. Solo scores daily bars in the browser, not the hourly scan. */
-export function scanTimeframe(data: { mode?: string; latestRun: { timeframe: string } }): string {
-  return data.mode === 'solo' ? '1D' : data.latestRun.timeframe.toUpperCase();
+/**
+ * The bar size behind the scores: daily, in Solo and in a database build alike (the scan runs about every
+ * 30 minutes, but it scores daily bars). Nothing is measured hourly, so "1H" is never named as the timeframe.
+ */
+export function scanTimeframe(_data?: { mode?: string; latestRun: { timeframe: string } }): string {
+  return '1D';
 }
 
 export function relativeTime(isoDate: string | null): string {

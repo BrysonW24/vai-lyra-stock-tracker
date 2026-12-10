@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.181.50] - 2026-12-10
+
+The scan cadence says what is true: every 30 minutes, scored on daily bars.
+
+### Changed
+
+- The Cadence tile reads "Every 30 min" and the header chip reads "Scanned 14 min ago", with "scores daily bars" behind it. Nothing says "1H timeframe" any more, because nothing is measured hourly.
+- A visitor with no account sees Mode "No account - Sign in for alerts" on the Full home, not the device default Live.
+
 ## [0.181.0] - 2026-12-10
 
 Train 25: ticker pages lead with the score, honest alert and scan wording.
@@ -3988,7 +3997,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.50...HEAD
+[0.181.50]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.50
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0
