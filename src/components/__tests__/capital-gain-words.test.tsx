@@ -47,7 +47,7 @@ describe('the gain under the capital figure', () => {
 });
 
 describe('an idle panel tab in light (row 350)', () => {
-  it('carries the full colour for light, and keeps its 55% for dark', () => {
+  it('carries the full colour in both themes, not a faded one', () => {
     render(
       <PanelCarousel
         slides={[
@@ -61,10 +61,10 @@ describe('an idle panel tab in light (row 350)', () => {
     const intel = screen.getByRole('button', { name: 'Intel' });
     expect(setup.getAttribute('aria-pressed')).toBe('false');
     // jsdom computes no colours; the measured contrast is tests/e2e/panel-tabs-light.e2e.ts.
-    expect(setup.classList.contains('[[data-theme=light]_&]:text-accent')).toBe(true);
-    expect(setup.classList.contains('text-accent/55')).toBe(true);
-    expect(intel.classList.contains('[[data-theme=light]_&]:text-positive')).toBe(true);
-    expect(intel.classList.contains('text-positive/55')).toBe(true);
+    expect(setup.classList.contains('text-accent')).toBe(true);
+    expect(setup.classList.contains('text-accent/55')).toBe(false);
+    expect(intel.classList.contains('text-positive')).toBe(true);
+    expect(intel.classList.contains('text-positive/55')).toBe(false);
     // The active tab is still told apart without colour strength: its own fill and border.
     const chart = screen.getByRole('button', { name: 'Chart' });
     expect(chart.getAttribute('aria-pressed')).toBe('true');
