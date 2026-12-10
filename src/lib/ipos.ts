@@ -16,6 +16,7 @@
  * here by buildEstimate() from each seed.
  */
 import iposData from '@/lib/generated/ipos.json';
+import { todayHere } from '@/lib/today-here';
 
 export type IpoCategory =
   | 'mega_cap_platform'
@@ -134,7 +135,7 @@ export function hydrateIpoSeed(seed: IpoSeed): IpoCompany {
  * Pure so both the static seed and the live table get the same treatment.
  */
 export function effectiveIpoStatus(ipo: Pick<IpoCompany, 'status' | 'ipoDate'>, now: Date): IpoStatus {
-  if (ipo.status === 'upcoming' && ipo.ipoDate < now.toISOString().slice(0, 10)) return 'recent';
+  if (ipo.status === 'upcoming' && ipo.ipoDate < todayHere(now)) return 'recent';
   return ipo.status;
 }
 
@@ -151,8 +152,8 @@ export function withEffectiveStatus(ipos: IpoCompany[], now: Date): IpoCompany[]
  * top - the ones you can still act on), then past IPOs newest-first. A plain
  * descending string sort buried the next listing under the farthest-future one.
  */
-export function compareIpoDates(a: Pick<IpoCompany, 'ipoDate'>, b: Pick<IpoCompany, 'ipoDate'>, now: Date): number {
-  const today = now.toISOString().slice(0, 10);
+export function compareIpoDates(a: Pick<IpoCompany, 'ipoDate'>, b: Pick<IpoCompany, 'ipoDate'>, now: Date, zone?: string): number {
+  const today = todayHere(now, zone);
   const aFuture = a.ipoDate >= today;
   const bFuture = b.ipoDate >= today;
   if (aFuture !== bFuture) return aFuture ? -1 : 1;

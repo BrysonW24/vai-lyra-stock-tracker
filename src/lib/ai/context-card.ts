@@ -17,6 +17,7 @@ import { fxRate, tradingCurrency } from '@/lib/fx';
 import { isRetired } from '@/lib/retired-symbols';
 import { readHoldingActions, type HoldingActions } from '@/lib/market/corporate-actions';
 import { readAcrossSplits, type SplitDoubt } from '@/lib/ai/split-reading';
+import { todayHere } from '@/lib/today-here';
 
 export const CONTEXT_CARD_VERSION = 1;
 
@@ -186,7 +187,7 @@ export async function buildContextCard(client: SupabaseClient, userId: string, d
   const levelled = (watch ?? []).filter((row) => row.alert_enabled !== false && positive(row.target_price) !== null).map((row) => text(row.symbol).toUpperCase());
   for (const symbol of new Set([...lots.keys(), ...levelled.filter(Boolean)])) if (!(await deps.retired(symbol))) listed.push(symbol);
   const actions = listed.length ? await deps.splits(listed, nowMs).catch(() => ({}) as Record<string, HoldingActions | null>) : {};
-  const today = new Date(nowMs).toISOString().slice(0, 10);
+  const today = todayHere(new Date(nowMs), text(alerts?.[0]?.timezone) || null);
 
   const rates = new Map<string, Promise<number | null>>();
   const toReader = (from: string): Promise<number | null> => {
