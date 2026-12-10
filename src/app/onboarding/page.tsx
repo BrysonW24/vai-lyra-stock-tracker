@@ -12,7 +12,6 @@ import {
   effectiveStepsFor,
   type AlertPreferences,
 } from '@/lib/onboarding';
-import { getPushSupportStatus } from '@/lib/push/client';
 import { accountSave } from '@/lib/account-save';
 import { loadSavedProfile } from '@/lib/saved-profile';
 import { syncOperatorProfile } from '@/lib/sync-onboarding';
@@ -28,7 +27,9 @@ import {
   holdingsToSave,
   noCountFailure,
   holdingsToAdd,
+  heldOnDevice,
   loadHeldTickers,
+  pushIsGranted,
   profileAnswered,
   shouldBlockCompletion,
   strategyAnswered,
@@ -112,13 +113,20 @@ export default function OnboardingPage() {
    * only adds to a book: a held ticker is left alone and its row says so.
    */
   const [heldTickers, setHeldTickers] = useState<Set<string> | null>(null);
+  /** The book is kept on this device (Solo, or the demo tour): one row per ticker, so no second lot. */
+  const [bookOnDevice, setBookOnDevice] = useState(false);
   /** The reader moved the Push switch on this visit, on a browser that has granted Push. */
   const pushChanged = useRef(false);
 
   // Read once which tickers the account already holds, so the holdings step can say so beside one.
   useEffect(() => {
     const demoTour = typeof document !== 'undefined' && /(?:^|;\s*)lyra_demo=1(?:;|$)/.test(document.cookie);
-    if (!isSupabaseConfigured() || demoTour) return;
+    if (!isSupabaseConfigured() || demoTour) {
+      // On a device the book is read where it lives. Setup leaves a ticker already in it alone.
+      setBookOnDevice(true);
+      setHeldTickers(heldOnDevice(loadLocalHoldings()));
+      return;
+    }
     let live = true;
     void loadHeldTickers().then((held) => {
       if (live && held) setHeldTickers((known) => new Set([...(known ?? []), ...held]));
@@ -430,7 +438,7 @@ export default function OnboardingPage() {
       const returning = await alreadySetUp(localMode);
       const keepProfile = returning && !profileAnswered(state.profile);
       const keepCapital = returning && !capitalAnswered(state.capital);
-      const pushGranted = getPushSupportStatus().permission === 'granted';
+      const pushGranted = pushIsGranted();
       const keepAlerts = returning && !alertsAnswered(state.alerts, { granted: pushGranted, changed: pushChanged.current });
       const profileToSave = returning ? (keepProfile ? undefined : answeredProfile(state.profile)) : state.profile;
       const capitalToSave = keepCapital ? undefined : state.capital;
@@ -487,8 +495,8 @@ export default function OnboardingPage() {
         realFailures.push(`${customFailures} typed ${customFailures === 1 ? 'ticker' : 'tickers'}`);
       }
 
-      // Submit the typed holdings. The endpoint adds them and updates a ticker already held; it
-      // never drops a holding that was not typed here. An empty list is not sent at all.
+      // Submit the typed holdings. The endpoint only adds: it never drops a holding that was not
+      // typed here and never changes one already held. An empty list is not sent at all.
       // Skipped on the session-less demo tour (would 401); saveLocalHoldings below is its truth.
       // A ticker already held is not sent: setup only adds, and the endpoint leaves a held ticker
       // alone as well, naming it back when this page did not know it was held.
@@ -535,7 +543,7 @@ export default function OnboardingPage() {
 
       // Demo mode has no DB, so /api/portfolio above no-ops. Persist the entered holdings
       // locally so the command centre surfaces the user's real book, not the demo one.
-      // They are ADDED to the book on this device (a typed ticker updates the same ticker); nothing
+      // They are ADDED to the book on this device (a ticker already on it is left alone); nothing
       // typed means nothing written. This used to write the questionnaire's list as the whole book,
       // so finishing with nothing typed emptied a saved book.
       const typedHoldings = readyHoldings.map((holding) => ({
@@ -545,8 +553,21 @@ export default function OnboardingPage() {
         purchaseDate: holding.purchaseDate,
         notes: holding.notes,
       }));
-      if (localMode && typedHoldings.length > 0 && !saveLocalHoldings(merged(loadLocalHoldings(), typedHoldings))) {
-        realFailures.push('your portfolio on this device');
+      if (localMode && typedHoldings.length > 0) {
+        // Read again at the moment of saving: a ticker put on this device since the step was drawn
+        // (another tab) is left alone too, and named before finishing like one on an account.
+        const book = loadLocalHoldings();
+        const onDevice = heldOnDevice(book);
+        const fresh = typedHoldings.filter((holding) => !onDevice.has(holding.symbol.toUpperCase().trim()));
+        const kept = typedHoldings.filter((holding) => onDevice.has(holding.symbol.toUpperCase().trim())).map((holding) => holding.symbol.toUpperCase().trim());
+        if (kept.length > 0) {
+          leftAlone = [...leftAlone, ...kept];
+          setHeldTickers((known) => new Set([...(known ?? []), ...kept]));
+        }
+        if (fresh.length > 0) {
+          if (saveLocalHoldings(merged(book, fresh))) for (const holding of fresh) addedHoldings.current.add(holding.symbol.toUpperCase().trim());
+          else realFailures.push('your portfolio on this device');
+        }
       }
 
       // Same demo fallback for the watchlist (including typed universe tickers) - without
@@ -760,7 +781,7 @@ export default function OnboardingPage() {
             portfolio={state.portfolio}
             onChange={(portfolio) => setState({ ...state, portfolio })}
             onNext={handleNext}
-            held={singleBeat ? null : heldTickers}
+            held={singleBeat && !bookOnDevice ? null : heldTickers}
           />
         );
 
@@ -783,7 +804,7 @@ export default function OnboardingPage() {
             onChange={(alerts) => {
               // The step switches Push off by itself where it is not granted; with it granted (turning
               // it on is what grants it) a move of the switch is the reader's own.
-              if (alerts.pushEnabled !== state.alerts?.pushEnabled && getPushSupportStatus().permission === 'granted') pushChanged.current = true;
+              if (alerts.pushEnabled !== state.alerts?.pushEnabled && pushIsGranted()) pushChanged.current = true;
               setState({ ...state, alerts });
             }}
             onNext={handleNext}

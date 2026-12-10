@@ -148,6 +148,42 @@ describe('a second run of setup on a device (Solo)', () => {
     expect(loadOnboardingSummary()?.portfolioCount).toBe(3);
   });
 
+  it('a typed ticker already on this device keeps its saved shares and price; a new one is added', async () => {
+    await finishRun({
+      portfolio: [
+        { symbol: 'BHP.AX', quantity: 999, averageBuyPrice: 1 },
+        { symbol: 'NVDA', quantity: 2, averageBuyPrice: 100 },
+      ],
+    });
+    await finishedOnDevice();
+    const book = loadLocalHoldings();
+    expect(book.find((holding) => holding.symbol === 'BHP.AX')).toMatchObject({ quantity: 10, averageBuyPrice: 40.5 });
+    expect(book.map((holding) => holding.symbol)).toEqual(['BHP.AX', 'CBA.AX', 'NVDA']);
+  });
+
+  it('when the only typed ticker is already on this device, the book is not written at all', async () => {
+    await finishRun({ portfolio: [{ symbol: 'CBA.AX', quantity: 999, averageBuyPrice: 1 }] });
+    await finishedOnDevice();
+    expect(loadLocalHoldings()).toEqual(BOOK);
+  });
+
+  it('the holdings step says a typed ticker is already on this device, asks for no figures, and lets the reader go on', async () => {
+    saveOnboardingProgress({
+      state: { ...createInitialOnboardingState('full_setup'), completedSteps: [1, 2, 3, 4], portfolio: [{ symbol: 'BHP.AX' }, { symbol: 'AMD', quantity: 2, averageBuyPrice: 100 }] },
+      currentStep: 5,
+      phase: 'questionnaire',
+      savedAt: '2026-12-10T00:00:00Z',
+    });
+    window.history.replaceState(null, '', '/onboarding?replay=1');
+    render(<OnboardingPage />);
+
+    const note = await screen.findByText('You already hold BHP. Change it in Portfolio.');
+    expect(note.className).toContain('text-xs');
+    // One pair of boxes, for AMD: the ticker already on the device has none to fill in.
+    expect(screen.getAllByPlaceholderText('Qty').filter((box) => !box.closest('.hidden'))).toHaveLength(1);
+    expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it('finished with one watchlist name typed: it is added to the saved list', async () => {
     await finishRun({ watchlist: [{ symbol: 'MSFT' }] });
     await finishedOnDevice();
