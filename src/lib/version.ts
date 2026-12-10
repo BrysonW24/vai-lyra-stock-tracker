@@ -23,7 +23,7 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.193.2',
+    version: '0.194.1',
     date: '2026-12-11',
     title: 'The graph reads in the light theme, and the radar filter chips are full-size on a tablet',
     highlights: [
@@ -65,6 +65,18 @@ export const RELEASES: Release[] = [
       'Old setups always get measured; GlobalFoundries is a chip foundry: The nightly outcome job now looks back 125 days instead of 90, past the 120-day cut-off the retention script uses, so a setup can no longer reach pruning age without a measured outcome (which made the prune refuse to run). GlobalFoundries moves from the cybersecurity theme to semiconductors.',
       'Typing a symbol listed in two places now asks which one: Typing bhp no longer adds the New York line in US dollars by default. When the typed symbol is listed on more than one exchange, Lyra names each (exchange and currency) and waits for you to pick. Each suggestion now shows its exchange and currency.',
       'IPO offer ranges are shown as ranges: An IPO priced as a range (14.00-16.00) now shows both ends instead of only the low end as if it were the price. Needs migration 100 (ipos.offer_price_high).',
+    ],
+  },
+  {
+    version: '0.194.0',
+    date: '2026-12-11',
+    title: 'Train 38: a true privacy line, honest provenance, stored-scan wording, open models first',
+    highlights: [
+      'Landing page tells the truth about your book, drops the hosting list, and adds Disclaimer and Support: The Solo line now reads Your book stays in this browser. It goes to our server only when you use the AI chat or the daily brief, matching the privacy page.',
+      'Migration headers say what is live (097, 098): The headers of migrations 097 and 098 now say they are applied to the live database. Words only; the SQL is unchanged.',
+      'Open models answer first, the house key is a counted fall-back: Free open models now answer first; the house key only steps in when they cannot, and each use is counted.',
+      'Fundamentals, calendar events, IPOs and live awards carry their source: Every Fundamentals row, and each calendar event, IPO and live government award, now shows the Source line: who it came from, the day it was read in your zone, and a button to the original page. Rows kept before the source was stored show nothing rather than a guess.',
+      'A stored scan says which bars its averages count: When prices cannot be re-read and a stock page shows the last hourly scan, a line under Price vs moving averages says those averages count hourly bars, not days: the 200 covers about 31 trading days.',
     ],
   },
   {

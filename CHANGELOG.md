@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.193.2] - 2026-12-11
+## [0.194.1] - 2026-12-11
 
 The graph reads in the light theme, and the radar filter chips are full-size on a tablet.
 
@@ -16,6 +16,18 @@ The graph reads in the light theme, and the radar filter chips are full-size on 
 - The Signal Radar filter chips, the alerts pill and the Sign in and Create account banner links are 44px tall on a tablet as well as a phone.
 - A name Lyra does not cover now says We don't cover it yet, with a search box, instead of the pilot and universe wording.
 - The radar column help says what the MACD state means in plain words, with no engine names like bullish_above and no scan-over-scan.
+
+## [0.194.0] - 2026-12-11
+
+Train 38.
+
+### Changed
+
+- Landing page tells the truth about your book, drops the hosting list, and adds Disclaimer and Support: The Solo line now reads Your book stays in this browser. It goes to our server only when you use the AI chat or the daily brief, matching the privacy page.
+- Migration headers say what is live (097, 098): The headers of migrations 097 and 098 now say they are applied to the live database. Words only; the SQL is unchanged.
+- Open models answer first, the house key is a counted fall-back: Free open models now answer first; the house key only steps in when they cannot, and each use is counted.
+- Fundamentals, calendar events, IPOs and live awards carry their source: Every Fundamentals row, and each calendar event, IPO and live government award, now shows the Source line: who it came from, the day it was read in your zone, and a button to the original page. Rows kept before the source was stored show nothing rather than a guess.
+- A stored scan says which bars its averages count: When prices cannot be re-read and a stock page shows the last hourly scan, a line under Price vs moving averages says those averages count hourly bars, not days: the 200 covers about 31 trading days.
 
 ## [0.193.0] - 2026-12-11
 
@@ -4247,8 +4259,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.193.2...HEAD
-[0.193.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.0...v0.193.2
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.194.1...HEAD
+[0.194.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.0...v0.194.1
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
