@@ -109,7 +109,7 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
                   className={`rounded-cell border px-3 py-1 font-mono text-xs ${eventRiskClass(risk)}`}
                 >
                   <span className="font-semibold">{signal.symbol}</span>
-                  {days !== null && <span className="ml-2 text-[10px] opacity-80">in {days}d</span>}
+                  {days !== null && <span className="ml-2 text-[10px]">in {days}d</span>}
                 </div>
               );
             })}
