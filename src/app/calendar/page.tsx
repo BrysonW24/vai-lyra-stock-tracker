@@ -3,6 +3,8 @@ import { CalendarView } from '@/components/calendar/CalendarView';
 import { DataUnavailable, NothingSyncedYet } from '@/components/DataUnavailable';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { getDashboardData } from '@/lib/data';
+import { localDayIso } from '@/lib/local-day';
+import { savedZone } from '@/lib/local-day-server';
 
 export const metadata = { title: 'Calendar' };
 // Applies to the statically-cacheable DEMO render only: configured deploys are
@@ -12,7 +14,7 @@ export const revalidate = 3600;
 
 export default async function CalendarPage() {
   const now = new Date();
-  const [data, calendar] = await Promise.all([getDashboardData(), getCalendarEventsLive(now)]);
+  const [data, calendar, zone] = await Promise.all([getDashboardData(), getCalendarEventsLive(now), savedZone()]);
 
   return (
     <AppShell data={data}>
@@ -27,7 +29,7 @@ export default async function CalendarPage() {
           events={calendar.events}
           source={calendar.source}
           updatedAt={calendar.updatedAt}
-          todayIso={now.toISOString().slice(0, 10)}
+          todayIso={localDayIso(now, zone)}
         />
       )}
     </AppShell>

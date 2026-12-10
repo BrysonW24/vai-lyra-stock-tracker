@@ -83,6 +83,9 @@ class _Client:
             def limit(self, *_a, **_k):
                 return self
 
+            def range(self, *_a, **_k):
+                return self
+
             def update(self, row, **_k):
                 self.row = row
                 return self
