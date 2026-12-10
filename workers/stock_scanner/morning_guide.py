@@ -76,6 +76,8 @@ from workers.stock_scanner.feedback import buttons_live, vote_keyboard
 from workers.stock_scanner.generation_record import PRODUCTION, REHEARSAL, Generation, prompt_version, record_generation
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.market_context import YAHOO_HEADERS, YAHOO_URL, _session_change
+from workers.stock_scanner.models import PortfolioPosition, WatchlistItem
+from workers.stock_scanner.splits import YahooSplits, adjust_watchlist_for_splits, position_levels, quiet_source, split_note, unchecked_line, unread_line
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 from workers.stock_scanner.message_ledger import count_send
 from workers.stock_scanner.message_log import log_send
@@ -149,6 +151,9 @@ class Holding:
     symbol: str
     stop: float | None = None  # the nearest stop the reader set (the highest)
     target: float | None = None  # the nearest take-profit the reader set (the lowest)
+    stop_note: str = ""  # said with the stop when a share split converted it
+    target_note: str = ""
+    unchecked: tuple[str, ...] = ()  # one sentence for each level that cannot be checked
 
 
 @dataclass(frozen=True)
@@ -156,6 +161,8 @@ class WatchItem:
     symbol: str
     target: float | None = None
     reference: float | None = None  # the price when it was added: below it, the target is a dip to wait for
+    note: str = ""  # the split sentence: converted, or not checked
+    unchecked: bool = False
 
 
 @dataclass(frozen=True)
@@ -290,13 +297,14 @@ def priorities(inputs: GuideInputs) -> list[str]:
             days = (when - inputs.today).days
             away = "today (US date)" if days == 0 else ("tomorrow (US date)" if days == 1 else f"in {days} days")
             ranked.append((0, 0.0, f"{symbol} is expected to report earnings on {short_day(when)}, {away}. Results can move a share sharply; Lyra's setup reading does not include them."))
+        ranked.extend((1, 0.0, line) for line in holding.unchecked)
         if price is not None and holding.stop:
             if price <= holding.stop:
-                ranked.append((0, 99.0, f"{symbol} closed at {money(price)}, at or below the {money(holding.stop)} stop you set."))
+                ranked.append((0, 99.0, f"{symbol} closed at {money(price)}, at or below the {money(holding.stop)} stop you set{holding.stop_note}."))
             elif _distance_pct(price, holding.stop) <= NEAR_LEVEL_PCT:
-                ranked.append((1, 0.0, f"{symbol} closed at {money(price)}, {_distance_pct(price, holding.stop):.1f}% above the {money(holding.stop)} stop you set."))
+                ranked.append((1, 0.0, f"{symbol} closed at {money(price)}, {_distance_pct(price, holding.stop):.1f}% above the {money(holding.stop)} stop you set{holding.stop_note}."))
         if price is not None and holding.target and price >= holding.target:
-            ranked.append((1, 0.0, f"{symbol} closed at {money(price)}, at or above the {money(holding.target)} take-profit level you set."))
+            ranked.append((1, 0.0, f"{symbol} closed at {money(price)}, at or above the {money(holding.target)} take-profit level you set{holding.target_note}."))
         ticker = by_symbol.get(symbol)
         # The session's move from the closing quote when there is one - the scanner's hourly bars can
         # be a bar short of the close - and from the scanner's reading otherwise.
@@ -333,12 +341,14 @@ def priorities(inputs: GuideInputs) -> list[str]:
     for item in inputs.watchlist:
         quote = inputs.quotes.get(item.symbol)
         price = quote.price if quote else None
+        if item.unchecked:
+            ranked.append((1, 0.0, item.note))
         if price is None or not item.target:
             continue
         # A watchlist target is Lyra's "Buy under" level (watchlist_engine: price at or under it), so it
         # is reached from above, whatever price the name was added at.
         if price <= item.target:
-            ranked.append((1, 0.0, f"{item.symbol} closed at {money(price)}, at or under the {money(item.target)} buy level you set."))
+            ranked.append((1, 0.0, f"{item.symbol} closed at {money(price)}, at or under the {money(item.target)} buy level you set{item.note}."))
 
     ranked.sort(key=lambda entry: (entry[0], -entry[1]))
     seen: set[str] = set()
@@ -504,9 +514,10 @@ def load_first_name(client: Any, user_id: str) -> str:
     return name.split()[0] if name else ""
 
 
-def load_holdings(client: Any, user_id: str) -> list[Holding]:
+def load_holdings(client: Any, user_id: str, history: Any = None, today: date | None = None) -> list[Holding]:
+    """`history` is the split history (splits.YahooSplits); without one the levels are as written."""
     rows = (
-        client.table("portfolio_positions").select("symbol,stop_loss_price,take_profit_price").eq("user_id", user_id).eq("is_active", True).limit(200).execute().data
+        client.table("portfolio_positions").select("symbol,quantity,average_buy_price,purchase_date,created_at,stop_loss_price,take_profit_price").eq("user_id", user_id).eq("is_active", True).limit(200).execute().data
         or []
     )
     merged: dict[str, Holding] = {}
@@ -516,22 +527,49 @@ def load_holdings(client: Any, user_id: str) -> list[Holding]:
             continue
         current = merged.get(symbol, Holding(symbol))
         stop, target = _number(row.get("stop_loss_price")), _number(row.get("take_profit_price"))
-        merged[symbol] = replace(
-            current,
-            stop=max(filter(None, (current.stop, stop)), default=None),
-            target=min(filter(None, (current.target, target)), default=None),
-        )
+        notes, lost = ("", ""), ()
+        if history is not None and (stop or target):
+            lot = PortfolioPosition(
+                id=None, symbol=symbol, quantity=_number(row.get("quantity")) or 0.0, average_buy_price=_number(row.get("average_buy_price")),
+                purchase_date=row.get("purchase_date"), stop_loss_price=stop, take_profit_price=target, created_at=row.get("created_at"),
+            )
+            say = lambda held, level: unchecked_line(held, level, ask=False)  # noqa: E731 - a stop is not told what to place
+            try:
+                with quiet_source():
+                    levels = position_levels(lot, history, today or datetime.now(timezone.utc).date())
+            except Exception:  # noqa: BLE001 - not checked, and said so
+                levels, say = None, unread_line
+            if levels is None:
+                lost = tuple(say(symbol, level) for level in (stop, target) if level)
+                stop = target = None
+            else:
+                factor = levels[2]
+                if factor != 1:
+                    notes = tuple(split_note(level) if level else "" for level in (stop, target))
+                stop, target = levels[0], levels[1]
+        stops = [pair for pair in ((current.stop, current.stop_note), (stop, notes[0])) if pair[0]]
+        targets = [pair for pair in ((current.target, current.target_note), (target, notes[1])) if pair[0]]
+        highest = max(stops, default=(None, ""))
+        lowest = min(targets, default=(None, ""))
+        merged[symbol] = replace(current, stop=highest[0], stop_note=highest[1], target=lowest[0], target_note=lowest[1], unchecked=current.unchecked + lost)
     return sorted(merged.values(), key=lambda h: h.symbol)
 
 
-def load_watchlist(client: Any, user_id: str) -> list[WatchItem]:
-    rows = client.table("watchlist_items").select("symbol,target_price,reference_price").eq("user_id", user_id).eq("is_active", True).limit(200).execute().data or []
-    items = {}
+def load_watchlist(client: Any, user_id: str, history: Any = None, today: date | None = None) -> list[WatchItem]:
+    # Every column, so the read works with and without migration 086's target_price_set_at.
+    rows = client.table("watchlist_items").select("*").eq("user_id", user_id).eq("is_active", True).limit(200).execute().data or []
+    found = {}
     for row in rows:
         symbol = str(row.get("symbol") or "").upper().strip()
         if symbol:
-            items[symbol] = WatchItem(symbol, _number(row.get("target_price")), _number(row.get("reference_price")))
-    return sorted(items.values(), key=lambda w: w.symbol)
+            found[symbol] = WatchlistItem(
+                id=None, symbol=symbol, target_price=_number(row.get("target_price")), reference_price=_number(row.get("reference_price")),
+                target_price_set_at=row.get("target_price_set_at"), created_at=row.get("created_at"), updated_at=row.get("updated_at"),
+            )
+    items = list(found.values())
+    if history is not None:
+        items = adjust_watchlist_for_splits(items, history, today or datetime.now(timezone.utc).date())
+    return sorted((WatchItem(i.symbol, i.target_price, i.reference_price, i.level_note, i.target_unchecked) for i in items), key=lambda w: w.symbol)
 
 
 def load_events(client: Any, start: date, days: int = 7) -> list[CalendarEvent]:
@@ -576,7 +614,7 @@ def ai_last_night(runs: list[dict[str, Any]], since: datetime) -> dict[str, str]
     return out
 
 
-def run(now: datetime | None = None, *, quote_fn: Callable[[str, datetime], Quote | None] = fetch_quote, earnings_fn: Callable[[str, date], date | None] = fetch_earnings) -> int:
+def run(now: datetime | None = None, *, quote_fn: Callable[[str, datetime], Quote | None] = fetch_quote, earnings_fn: Callable[[str, date], date | None] = fetch_earnings, split_history: Any = None) -> int:
     now = now or datetime.now(timezone.utc)
     settings: Settings = load_settings()
     rehearsal = _truthy("LYRA_REHEARSAL")
@@ -627,8 +665,9 @@ def run(now: datetime | None = None, *, quote_fn: Callable[[str, datetime], Quot
         return 0
 
     user = settings.default_user_id
-    holdings = load_holdings(client, user)
-    watchlist = load_watchlist(client, user)
+    history = split_history or YahooSplits()
+    holdings = load_holdings(client, user, history, now.date())
+    watchlist = load_watchlist(client, user, history, now.date())
     if facts is not None:
         facts.macro = macro_for_session(load_market_snapshot(client), facts.session)
         try:

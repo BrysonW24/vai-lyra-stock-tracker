@@ -31,3 +31,15 @@ def test_it_is_off_unless_switched_on_and_runs_only_after_a_successful_outcome_j
     assert "steps.outcomes.outcome == 'success'" in step
     assert "(vars.PRUNE_OLD_ROWS == 'dry-run' || vars.PRUNE_OLD_ROWS == 'on')" in step
     assert "vars.PRUNE_OLD_ROWS == 'on' && '1' || '0'" in step
+
+
+def test_a_setup_that_can_never_be_measured_does_not_block_every_delete() -> None:
+    """Row 310: one old setup with no entry candle, or fewer than 7 later candles (outcome_job skips
+    both), used to leave the blocker non-zero for good. The blocking view now requires that it still can
+    be measured, and the ones that cannot are only reported."""
+    view = SQL.split("create temp view unmeasured_setups as", 1)[1].split(";", 1)[0]
+    assert "e.close is not null" in view and "e.candle_time = s.candle_time" in view
+    assert ">= 7" in view and "limit 7" in view
+    assert "create temp view unmeasurable_setups" in SQL
+    # reported, but the block is still decided by unmeasured_setups alone
+    assert "select count(*) as unmeasured, count(*) > 0 as blocked from unmeasured_setups" in SQL

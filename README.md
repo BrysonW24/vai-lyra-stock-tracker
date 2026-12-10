@@ -1,11 +1,11 @@
 # 📈 Lyra - Stock Momentum Radar
 
-> An hourly tech-stock momentum scanner that spots recovery setups before they're obvious - and explains them in plain English. **Research, not advice.**
+> A tech-stock momentum scanner, run twice an hour, that spots recovery setups before they're obvious - and explains them in plain English. **Research, not advice.**
 
-Lyra watches the market on an hourly cadence and scores each stock on momentum recovery: RSI lift, MACD histogram turning up, price location, trend context, and volume participation. A deterministic engine owns every number; an optional AI layer just phrases it for you. Runs on **built-in demo data with zero setup**, and scales up to a live, alerting, AI-explained console when you want it.
+Lyra watches the market twice an hour and scores each stock on momentum recovery: RSI lift, MACD histogram turning up, price location, trend context, and volume participation. A deterministic engine owns every number; an optional AI layer just phrases it for you. Runs on **built-in demo data with zero setup**, and scales up to a live, alerting, AI-explained console when you want it.
 
 > ### 🌐 Real-universe scan (Emerging Winner engine)
-> Beyond the hourly momentum radar, Lyra's **Emerging Winner engine** is built to scan the **real SEC-listed universe** - every US company that files with the SEC (**~10,400 tickers, small-caps included**), fetched **live so new listings are picked up automatically** - using **free public data** (the SEC's `company_tickers.json` + market data via the same provider the scanner uses). The six-model stack (domain scorecard → classifier → analogue → ranker → risk gates → timing) is written to run over that universe, and is not switched on yet.
+> Beyond the twice-an-hour momentum radar, Lyra's **Emerging Winner engine** is built to scan the **real SEC-listed universe** - every US company that files with the SEC (**~10,400 tickers, small-caps included**), fetched **live so new listings are picked up automatically** - using **free public data** (the SEC's `company_tickers.json` + market data via the same provider the scanner uses). The six-model stack (domain scorecard → classifier → analogue → ranker → risk gates → timing) is written to run over that universe, and is not switched on yet.
 >
 > It is **coverage-honest**: it populates the domains real market data can support (technical, liquidity, theme) and marks the deep domains it cannot yet source (SEC filings, insider Form-4/13F flow, government contracts, and **delisted history** - the survivorship-safe training gate) as `unavailable` rather than guessing. Enable a live run with `EW_REAL_UNIVERSE=1` (bound the slice with `EW_UNIVERSE_LIMIT`). Full assessment: [`lyra-audits/2026-08-01-model-analysis-harness-audit.md`](./lyra-audits/2026-08-01-model-analysis-harness-audit.md).
 
@@ -34,7 +34,7 @@ This repo is built to be **shared as a link and replicated end to end**. Four th
 **Two live links, depending on whether you want an account:**
 
 - **Solo** - [solo.lyra.vivacityai.com.au](https://solo.lyra.vivacityai.com.au) - no sign-up, everything on your device, live signals recomputed on the spot for a curated list, bring-your-own AI key. Nothing is stored on our servers. When Solo hits something it cannot do without an account (background notifications, hosted AI) it offers a one-tap path to create a Full account.
-- **Full account** - [lyra.vivacityai.com.au](https://lyra.vivacityai.com.au) - the full hourly-scanned universe, portfolio and watchlist saved and synced across devices, notifications (push, Telegram, Slack), and hosted AI free for your first 2 weeks then bring-your-own-key. Everything except the AI chat works forever regardless.
+- **Full account** - [lyra.vivacityai.com.au](https://lyra.vivacityai.com.au) - the full universe, scanned twice an hour, portfolio and watchlist saved and synced across devices, notifications (push, Telegram, Slack), and hosted AI free for your first 2 weeks then bring-your-own-key. Everything except the AI chat works forever regardless.
 
 Where each side's numbers actually come from is documented, with a file-and-line citation behind every step, in [`DATA-FLOW.md`](./DATA-FLOW.md). A ready-to-send two-link blurb lives in [`SHARE.md`](./SHARE.md).
 
@@ -211,7 +211,7 @@ Every brief and explanation has a deterministic fallback, so the app still works
 | Mode | What you need | What you get |
 |------|---------------|--------------|
 | 🎮 **Demo** | nothing | The full console on built-in sample data. Just `npm run dev`. |
-| 📡 **Live** | Supabase + a market-data source | Real hourly scanning, your own tickers, portfolio + watchlist overlays. |
+| 📡 **Live** | Supabase + a market-data source | Real scanning twice an hour, your own tickers, portfolio + watchlist overlays. |
 | 🤖 **AI** | `OPENAI_API_KEY` server-side, or a user's BYOK | Hosted beta chat/briefs plus optional user-selected models. |
 
 Run **`npm run doctor`** anytime to see exactly what's configured, what's missing, and which mode you're in. 🩺
@@ -227,8 +227,8 @@ Lyra installs in tiers - stop wherever you want. Times assume you already have N
 | Tier | You end up with | Fresh time |
 |------|-----------------|------------|
 | 🎮 **Demo** | The full console on built-in sample data, zero keys | **5-10 min** |
-| 📡 **Live (local)** | Your own Supabase + real hourly scanning, still $0 | **+45-90 min** |
-| ☁️ **Deployed** | Cloud always-on: Vercel/Coolify host + hourly GitHub Actions scanner | **+30-90 min** |
+| 📡 **Live (local)** | Your own Supabase + real scanning twice an hour, still $0 | **+45-90 min** |
+| ☁️ **Deployed** | Cloud always-on: Vercel/Coolify host + GitHub Actions scanner (twice an hour) | **+30-90 min** |
 
 **In short:** seeing it run is about **5-10 minutes**; a real personal live instance is about **1 to 1.5 hours**; fully deployed and always-on is about **1.5 to 3 hours** (Vercel path - longer for a self-hosted Coolify box).
 
@@ -281,7 +281,7 @@ Step-by-step instructions for every stage - from first clone to your own deploye
 ## 📡 Going live (optional)
 
 1. **Supabase** - apply the migrations in [`supabase/migrations/`](./supabase/migrations/) in numeric order (the canonical schema - auth, RLS, scanner, trades), then run [`sql/_apply_all_scanner_schema.sql`](./sql/_apply_all_scanner_schema.sql) once (idempotent worker-schema reconciliation). Set `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_ANON_KEY` (read-only, frontend) and `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` (worker only). Full guide: [go live with your own Supabase](./docs/walkthroughs/03-go-live-supabase.md).
-2. **Scan** - `npm run worker:scan` runs the Python scanner once. The included GitHub Actions workflow at [`.github/workflows/hourly-stock-scanner.yml`](./.github/workflows/hourly-stock-scanner.yml) runs it hourly (add your secrets in the repo settings).
+2. **Scan** - `npm run worker:scan` runs the Python scanner once. The included GitHub Actions workflow at [`.github/workflows/hourly-stock-scanner.yml`](./.github/workflows/hourly-stock-scanner.yml) runs it twice an hour, at 17 and 47 past (add your secrets in the repo settings).
 3. **Alerts** - add `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` to receive pushes, and/or paste your own Slack incoming-webhook URL in **Settings -> Notifications** (no server env needed - it persists per user).
 4. **Host it** - free on Vercel, or self-host with Docker/Coolify: [deploy walkthrough](./docs/walkthroughs/04-deploy-your-own.md) + [Coolify runbook](./docs/runbooks/coolify-deploy.md). Verify any deploy with `/api/health` (returns the running version + mode). Costs: [`COSTS.md`](./COSTS.md).
 
@@ -435,6 +435,8 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.178.49  2026-12-10  Setup steps show one idea at a readable size on a phone
+0.178.0  2026-12-10  Train 22: RBA alert, share-split levels, safer Telegram connect, honest load states
 0.177.0  2026-12-10  Share splits reach your price levels; no setup events without an account; tiles fit a phone
 0.176.0  2026-12-07  Share splits counted in chat and marked where unchecked
 0.175.6  2026-12-07  Without an account, a save stays on your device
@@ -817,7 +819,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(381 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(383 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

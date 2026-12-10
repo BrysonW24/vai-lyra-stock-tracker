@@ -22,7 +22,7 @@ from workers.stock_scanner.market_data import create_provider
 from workers.stock_scanner.models import IndicatorSnapshot, SignalResult, Ticker
 from workers.stock_scanner.notification_dispatch import dispatch_notification
 from workers.stock_scanner.portfolio_engine import calculate_portfolio_overlays
-from workers.stock_scanner.splits import YahooSplits, adjust_positions_for_splits
+from workers.stock_scanner.splits import YahooSplits, adjust_positions_for_splits, adjust_watchlist_for_splits
 from workers.stock_scanner.scheduler_guard import should_run_now
 from workers.stock_scanner.signal_engine import calculate_signal
 from workers.stock_scanner.supabase_repo import SupabaseRepository
@@ -404,6 +404,7 @@ def main() -> None:
                 if split_history:
                     prices = {symbol: snapshot.close for symbol, snapshot in latest_by_symbol.items()}
                     positions = adjust_positions_for_splits(positions, prices, split_history, datetime.now(timezone.utc).date())
+                    items = adjust_watchlist_for_splits(items, split_history, datetime.now(timezone.utc).date(), prices)
                 portfolio_overlays = with_readings(calculate_portfolio_overlays(positions, latest_by_symbol, overlay_signals), added)
                 watchlist_overlays = with_readings(calculate_watchlist_overlays(items, latest_by_symbol, overlay_signals), added)
 

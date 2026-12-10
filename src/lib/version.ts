@@ -32,11 +32,38 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '0.178.39',
+    version: '0.179.39',
     date: '2026-12-10',
     title: 'Today is your day on the calendar and the CGT badge',
     highlights: [
       'The calendar, review dates and the 12-month CGT badge now count today in your own time zone, not UTC, so a Sydney morning is no longer a day behind.',
+    ],
+  },
+  {
+    version: '0.178.49',
+    date: '2026-12-10',
+    title: 'Setup steps show one idea at a readable size on a phone',
+    highlights: [
+      'Setup step 3 (Act from the console) no longer crams five components into one card: it shows two tiles and a stacked list of strongest signals, with a neutral example status.',
+      'Steps 2, 4 and 5 are trimmed to the same rule: one or two components, tiles never more than two across, no clipped or wrapped headings, nothing under 11px.',
+      'The Example mark sits on one line on every example card.',
+    ],
+  },
+  {
+    version: '0.178.0',
+    date: '2026-12-10',
+    title: 'Train 22: RBA alert, share-split levels, safer Telegram connect, honest load states',
+    highlights: [
+      'The RBA decision alert now reads the Reserve Bank release list as published, checked against the real 8 December statement, and only accepts a decision published that day.',
+      'On a decision day the alert records, for each reader, whether it reached them, was already sent, was held back by their settings, or failed. If it fails or is held back for every reader, or the statement is never read, the run fails with a clear line instead of showing green.',
+      'After a share split, Lyra\'s messages divide a watch level, a stop, a take-profit level and the price when you added a name by the split, and show what you typed beside the new figure. Where Lyra cannot tell whether a level was set before the split, or cannot read the split history, it sends no alert for that level and says so.',
+      'The nightly digest and the weekly and monthly reviews can go through the same send-once queue as the guides, so a re-run never sends one twice. It is off until the queue is switched on. The nightly clean-up no longer stops for good because one old setup can never be measured.',
+      'When the paper bot proposes a trade on the shared AI key, the call counts against the daily budget; if the budget is used up, the proposal stops before any AI call. Your own key is not counted.',
+      'A buy typed as "I bought NVDA $180 a pop", "per unit" or "$180/ea" now asks how much you bought, instead of logging a $180 trade.',
+      'Opening a Connect Telegram link now asks in the chat first and only connects when you tap Yes, and a connect code whose expiry was moved later is refused.',
+      'On an iPhone, the installed app draws its clock and battery in dark ink over the light page; someone who chose dark still gets dark. The Models candidate card labels are set at the 11px minimum.',
+      'If the track record cannot be loaded, the page says so and to try again. When feedback was received but not put on our board, the form says it was not filed instead of thanking you.',
+      'The README now says the scanner runs twice an hour.',
     ],
   },
   {

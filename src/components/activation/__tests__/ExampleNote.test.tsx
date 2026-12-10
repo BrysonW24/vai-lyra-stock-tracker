@@ -27,6 +27,6 @@ describe('setup scenes with invented figures', () => {
   ])('%s says the figures are an example', (_name, Scene) => {
     render(<Scene />);
     expect(screen.getByText('Example')).toBeTruthy();
-    expect(screen.getByText('Made-up figures, not live data')).toBeTruthy();
+    expect(screen.getByText('Made-up figures')).toBeTruthy();
   });
 });

@@ -4,7 +4,8 @@
 --   psql "$URL" -f scripts/prune-old-rows.sql               # dry run: counts only (the default)
 --   psql "$URL" -v apply=1 -f scripts/prune-old-rows.sql    # delete
 --
--- It REFUSES to delete anything while a setup older than the signal cut-off has no measured outcome.
+-- It REFUSES to delete anything while a setup older than the signal cut-off has no measured outcome and
+-- still could be measured (a setup that never can be does not count - see unmeasured_setups).
 --
 -- Output is counts only: this log is public. One transaction, so it all happens or none of it does.
 \set ON_ERROR_STOP on
@@ -35,14 +36,34 @@ create temp view prune_stock_signals as
      and exists (select 1 from public.stock_signals n
                   where n.symbol = s.symbol and n.timeframe = s.timeframe and n.candle_time > s.candle_time);
 
--- Setups past that cut-off that were never measured. Any at all blocks every delete: their candles
--- and signals are the only way to measure them. Only these two statuses are ever measured.
+-- Setups past that cut-off that were never measured AND still can be. Any at all blocks every delete:
+-- their candles and signals are the only way to measure them. Only these two statuses are ever
+-- measured, and outcome_job.py measures a setup only when its entry candle exists with a close and at
+-- least MIN_BARS_TO_LABEL (7) later candles follow it. A setup with neither can never be measured
+-- (a delisted name, a missing bar), so it must not hold every delete back for good: it is counted
+-- separately below, in the log, and nothing else.
 create temp view unmeasured_setups as
   select s.id from public.stock_signals s
    where s.created_at < now() - interval '120 days'
      and s.signal_status in ('strong_setup', 'watchlist_setup')
      and not exists (select 1 from public.signal_outcomes o
-                      where o.symbol = s.symbol and o.signal_candle_time = s.candle_time);
+                      where o.symbol = s.symbol and o.signal_candle_time = s.candle_time)
+     and exists (select 1 from public.stock_candles e
+                  where e.symbol = s.symbol and e.timeframe = s.timeframe
+                    and e.candle_time = s.candle_time and e.close is not null)
+     and (select count(*) from (select 1 from public.stock_candles a
+                                 where a.symbol = s.symbol and a.timeframe = s.timeframe
+                                   and a.candle_time > s.candle_time
+                                 limit 7) later) >= 7;
+
+-- The ones that can never be measured: reported, never blocking.
+create temp view unmeasurable_setups as
+  select s.id from public.stock_signals s
+   where s.created_at < now() - interval '120 days'
+     and s.signal_status in ('strong_setup', 'watchlist_setup')
+     and not exists (select 1 from public.signal_outcomes o
+                      where o.symbol = s.symbol and o.signal_candle_time = s.candle_time)
+     and s.id not in (select id from unmeasured_setups);
 
 -- 30 days: nothing reads this table; a month for debugging.
 create temp view prune_stock_indicators as
@@ -60,6 +81,8 @@ union all select 'market_context_snapshots', count(*) from prune_market_context_
 
 select count(*) as unmeasured, count(*) > 0 as blocked from unmeasured_setups \gset
 \echo 'setups past the cut-off with no measured outcome:' :unmeasured
+select count(*) as unmeasurable from unmeasurable_setups \gset
+\echo 'of the rest, setups that can never be measured (ignored):' :unmeasurable
 
 \if :apply
   \if :blocked
