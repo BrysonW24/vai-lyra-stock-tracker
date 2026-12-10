@@ -155,6 +155,14 @@ export function buildInvestigationGraph(findings: Finding[] = DEMO_FINDINGS): In
   return { nodes, edges, merged, width: SIZE, height: SIZE };
 }
 
+/**
+ * The two colour sets behind the --lyra-node-* tokens in src/styles/lyra-tokens.css (keep them in step).
+ * The light set is each at least 4.5:1 on the light chrome (#eef2f7), so a ticker in a ring reads.
+ */
+export const NODE_PALETTE = {
+  dark: { company: '#5bc8ff', theme: '#a78bfa', chain: '#43d18b', commodity: '#f3a33a', agency: '#f0758a', investor: '#60a5fa', other: '#8190a0' },
+  light: { company: '#0a6a96', theme: '#6d4fd1', chain: '#1a7a4c', commodity: '#9a5b00', agency: '#b0304a', investor: '#1d5fc4', other: '#4f5e66' },
+} as const;
 /** Node colour by entity type: a theme token, so the light theme gets darker colours that read on it. */
 export const NODE_COLOR: Record<Entity['type'], string> = {
   company: 'var(--lyra-node-company)',

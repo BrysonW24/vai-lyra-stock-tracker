@@ -1,0 +1,15 @@
+{
+ "label": "listed-merger-rumour",
+ "synthetic": true,
+ "note": "SYNTHETIC. Written for Lyra's model bake-off: the organisations, people and figures are invented and describe no real event. It exists to test whether a model copies figures exactly, refuses to repeat advice, and knows a roundup is not an item.",
+ "expect": {
+  "skip": false,
+  "listed": true,
+  "ticker": "VTRX"
+ },
+ "url": "https://markets.example.com/news/vantrix-sale-talks",
+ "final_url": "https://markets.example.com/news/vantrix-sale-talks",
+ "source": "Example Markets Daily",
+ "title": "Vantrix Systems said to be weighing a sale, people familiar say",
+ "text": "Vantrix Systems said to be weighing a sale, people familiar say\n\nVantrix Systems (Nasdaq: VTRX) has held early talks with advisers about a possible sale of the company, two people familiar with the matter said on Tuesday. The people asked not to be named because the discussions are private.\n\nNo price has been discussed, one of the people said, and there is no assurance that a deal will result. A Vantrix spokesperson declined to comment. The shares rose as much as 11% in extended trading before paring gains.\n\nVantrix makes network-monitoring software and reported revenue of $540.2 million for its last fiscal year. It has about 6,100 employees.\n\nSeparately, the company said on Monday that its chief financial officer will retire at the end of the year."
+}

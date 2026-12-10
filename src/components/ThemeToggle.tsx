@@ -5,7 +5,7 @@ import { Moon, Sun } from 'lucide-react';
 import { DEFAULT_THEME, getStoredTheme, setTheme, type Theme } from '@/lib/theme';
 
 /**
- * Appearance control (Settings). Light is Lyra's default; dark is the choice.
+ * Appearance control (Settings). Until a reader chooses, Lyra follows the device's setting.
  * Reads the stored theme on mount (the no-FOUC script already applied it to <html>), and writes
  * both localStorage and the <html> attribute on change so every token-driven surface re-themes.
  */

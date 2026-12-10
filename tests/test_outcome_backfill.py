@@ -47,9 +47,11 @@ def test_signal_and_candle_reads_return_every_row() -> None:
     assert len(repo_over(candles).load_candles_from("NVDA", "1h", SIGNAL_TIME)) == 1125
 
 
-def test_lookback_defaults_to_ninety_days_and_can_be_overridden(monkeypatch) -> None:
+def test_nightly_window_is_longer_than_the_prune_cutoff_and_can_be_overridden(monkeypatch) -> None:
     monkeypatch.delenv("OUTCOME_LOOKBACK_DAYS", raising=False)
-    assert outcome_job.lookback_days() == 90
+    # scripts/prune-old-rows.sql deletes signals older than 120 days and refuses while a measurable setup
+    # past that is unlabelled: the nightly window must reach beyond it.
+    assert outcome_job.lookback_days() == 125 > 120
     monkeypatch.setenv("OUTCOME_LOOKBACK_DAYS", "365")
     assert outcome_job.lookback_days() == 365
     monkeypatch.setenv("OUTCOME_LOOKBACK_DAYS", "a year")

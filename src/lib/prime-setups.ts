@@ -1,3 +1,4 @@
+import { formatVolumeRatio } from '@/lib/format';
 import type { SignalRow } from '@/types/scanner';
 
 export type PrimeTier = 'prime' | 'approaching';
@@ -43,7 +44,7 @@ function evaluate(s: SignalRow): { confirming: number; reasons: string[] } {
   // Heavier-than-usual participation confirming the move.
   if (s.volumeRatio >= 1) {
     confirming += 1;
-    reasons.push(`Vol ${s.volumeRatio.toFixed(1)}x`);
+    reasons.push(`Vol ${formatVolumeRatio(s.volumeRatio)}`);
   }
   // Composite score still climbing.
   if (s.scoreDelta > 0) {

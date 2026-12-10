@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { formatCurrency } from '@/lib/format';
 import { LogTradeForm } from '@/components/trades/LogTradeForm';
@@ -37,6 +38,7 @@ interface TradeLog {
 export function TradeLogView() {
   const [logs, setLogs] = useState<TradeLog[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [signedOut, setSignedOut] = useState(false);
   const [demo, setDemo] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -50,6 +52,12 @@ export function TradeLogView() {
         // it back instead of rendering a dead-end banner over an empty table.
         setDemo(true);
         setLogs(loadLocalTradeLogs());
+        return;
+      }
+      if (res.status === 401) {
+        // Audit V4-043: signed out is not an error - say what the page holds and how to get in.
+        setSignedOut(true);
+        setLogs([]);
         return;
       }
       if (!res.ok || !data.ok) {
@@ -118,7 +126,21 @@ export function TradeLogView() {
 
       {demo && <LogTradeForm onLogged={() => setLogs(loadLocalTradeLogs())} />}
 
-      {logs.length === 0 && !error && (
+      {signedOut && (
+        <div className="rounded-cell border border-line bg-panel px-3 py-2.5 text-[12px] leading-relaxed text-ink-2">
+          <p>
+            Sign in to see your trade log. Once you are signed in, every buy or sell you log - from your portfolio or by telling Lyra in chat - is listed here, newest first, with an undo.
+          </p>
+          <Link
+            href="/auth/login"
+            className="mt-2 inline-flex min-h-[44px] items-center rounded-cell border border-accent/50 bg-accent/10 px-3 text-[13px] font-semibold text-ink-title hover:bg-accent/20"
+          >
+            Sign in
+          </Link>
+        </div>
+      )}
+
+      {logs.length === 0 && !error && !signedOut && (
         <p className="text-[11px] text-ink-3">
           No trades logged yet. {demo ? 'Use the form above, or tell' : 'Tell'} Lyra in chat, e.g. &ldquo;I bought $5,000 of NVDA&rdquo;, and it appears here with an undo.
         </p>

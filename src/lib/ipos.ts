@@ -56,6 +56,8 @@ export interface IpoCompany {
   category: IpoCategory;
   status: IpoStatus;
   offerPrice: number;
+  /** Top of the offer range when the IPO is priced as a range; undefined for a single price. */
+  offerPriceHigh?: number;
   sharesOfferedM: number; // millions of shares
   proceedsUsdM: number; // capital raised, $M
   valuationUsdM: number; // implied market cap, $M
@@ -124,6 +126,11 @@ function buildEstimate(s: IpoSeed): IpoModelEstimate | undefined {
 }
 
 /** Seed -> full IpoCompany with the deterministic research scenario attached. */
+/** "$14.00 - $16.00" for a range, "$15.00" for a single price: a range is never shown as its low end. */
+export function offerPriceLabel(ipo: Pick<IpoCompany, 'offerPrice' | 'offerPriceHigh'>, money: (n: number) => string): string {
+  return ipo.offerPriceHigh !== undefined && ipo.offerPriceHigh > ipo.offerPrice ? `${money(ipo.offerPrice)} - ${money(ipo.offerPriceHigh)}` : money(ipo.offerPrice);
+}
+
 export function hydrateIpoSeed(seed: IpoSeed): IpoCompany {
   return { ...seed, modelEstimate: buildEstimate(seed) };
 }

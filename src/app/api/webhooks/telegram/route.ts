@@ -59,7 +59,7 @@ import { answerCallbackQuery, editMessageReplyMarkup, sendChatAction, sendTelegr
 import { accountAnswer, UNREAD_ACCOUNT } from '@/lib/notifications/telegram-account-replies';
 import { menuFor } from '@/lib/notifications/telegram-menu';
 import { parseActionData, runAction } from '@/lib/notifications/telegram-actions';
-import { recordStopped } from '@/lib/messaging/log';
+import { recordRated, recordStopped } from '@/lib/messaging/log';
 import { record as recordInLedger, typeForGenerator, METRICS, type Metric } from '@/lib/messaging/ledger';
 import { readerForChat, recordFeedback, type FeedbackOutcome } from '@/lib/feedback/store';
 import { generationFromMarkup, nextStep, NOTE_REPLY, parseFeedbackData } from '@/lib/feedback/telegram-feedback';
@@ -485,6 +485,7 @@ async function handleFeedbackTap(query: CallbackQuery, nowMs: number, base: stri
           now: new Date(nowMs),
         });
         // A thumb counts once as a rating; the reason picked after it counts as the reason.
+        if (outcome === 'recorded' && reader.userId) await recordRated(client, reader.userId, 'telegram', action.generationId, action.rating === 'up' ? 'up' : 'down');
         if (outcome === 'recorded') await countRating(client, action.generationId, action.kind === 'reason' ? (action.pillar ? `why_${action.pillar}` : null) : action.rating === 'up' ? 'rated_up' : 'rated_down');
       } catch {
         outcome = 'error';
