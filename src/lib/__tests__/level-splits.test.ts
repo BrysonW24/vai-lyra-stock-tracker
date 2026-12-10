@@ -86,3 +86,16 @@ describe('holding plan levels', () => {
     expect(loadDevicePlans(null)[0].levelSetAt).toBeDefined();
   });
 });
+
+describe('the set day, as the scanner reads it', () => {
+  it('is the New York date of the stamp', () => {
+    // 02:00 UTC on the split day is still the evening before in New York: the level is in old shares.
+    expect(readLevel('NVDA', 1000, '2026-11-20T02:00:00Z', split, TODAY).level).toBe(100);
+    expect(readLevel('NVDA', 1000, '2026-11-20T14:00:00Z', split, TODAY).level).toBe(1000);
+  });
+
+  it('leaves an undated level unchecked after any split in the past year, however small', () => {
+    const small = { splits: [{ date: '2026-06-10', factor: 1.2, label: '6-for-5' }] };
+    expect(readLevel('NVDA', 100, null, small, TODAY).state).toBe('unchecked');
+  });
+});
