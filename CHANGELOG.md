@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.194.124] - 2026-12-11
+
+No buy prompt outside recommendation mode.
+
+### Changed
+
+- The chip beside a ticker's status no longer says "buy review" when recommendation mode is off: it says "setup open", the reading the engine made. "Do not add" and "hold" there now read "weakening" and "no signal" too.
+- The home holding slide says "Setup open" instead of "Buy · review" outside recommendation mode. With the mode on, both keep their review words.
+
 ## [0.194.0] - 2026-12-11
 
 Train 38.
@@ -4248,7 +4257,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.194.124...HEAD
+[0.194.124]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.194.0...v0.194.124
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0

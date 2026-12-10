@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.194.124',
+    date: '2026-12-11',
+    title: 'No buy prompt outside recommendation mode',
+    highlights: [
+      'The chip beside a ticker\'s status no longer says "buy review" when recommendation mode is off: it says "setup open", the reading the engine made. "Do not add" and "hold" there now read "weakening" and "no signal" too.',
+      'The home holding slide says "Setup open" instead of "Buy · review" outside recommendation mode. With the mode on, both keep their review words.',
+    ],
+  },
+  {
     version: '0.194.0',
     date: '2026-12-11',
     title: 'Train 38: a true privacy line, honest provenance, stored-scan wording, open models first',
