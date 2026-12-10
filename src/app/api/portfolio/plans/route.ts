@@ -24,9 +24,11 @@ const failed = (owner: string | null, error: string) => NextResponse.json({ ok: 
 export async function GET() {
   const { supabase, owner } = await session();
   if (!supabase || !owner) return onDevice(owner);
-  const { data, error } = await supabase.from('holding_plans').select('symbol,reason,level,review_date,updated_at').eq('user_id', owner);
+  const { data, error } = await supabase.from('holding_plans').select('symbol,reason,level,review_date').eq('user_id', owner);
   if (error) return MISSING_TABLE.has(error.code) ? onDevice(owner) : failed(owner, 'Could not load your saved plans.');
-  const plans = (data ?? []).map((row) => normalisePlan({ symbol: row.symbol, reason: row.reason, level: row.level, reviewDate: row.review_date, levelSetAt: row.updated_at }));
+  const plans = (data ?? []).map((row) => normalisePlan({ symbol: row.symbol, reason: row.reason, level: row.level, reviewDate: row.review_date }));
+  // No level_set_at column yet, and updated_at moves on any save of the reason or review date. A level
+  // with no set day is checked against share splits, never shown as set on a day it was not.
   return NextResponse.json({ ok: true, account: true, owner, plans: plans.filter(Boolean) });
 }
 

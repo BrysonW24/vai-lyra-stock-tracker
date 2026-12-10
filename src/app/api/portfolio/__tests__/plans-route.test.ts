@@ -8,7 +8,7 @@ vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: async () => ({
     auth: { getUser: async () => ({ data: { user: db.user ? { id: db.user } : null } }) },
     from: () => ({
-      select: () => ({ eq: async () => ({ data: db.error ? null : [{ symbol: 'NVDA', reason: 'chips', level: '90.5', review_date: '2027-01-31' }], error: db.error }) }),
+      select: () => ({ eq: async () => ({ data: db.error ? null : [{ symbol: 'NVDA', reason: 'chips', level: '90.5', review_date: '2027-01-31', updated_at: '2026-12-09T03:00:00Z' }], error: db.error }) }),
       upsert: async (row: unknown) => {
         db.written.push(row);
         return { error: db.error };
@@ -33,6 +33,11 @@ describe('holding plans route', () => {
     expect(await (await GET()).json()).toMatchObject({ ok: true, account: true, plans: [{ symbol: 'NVDA', level: 90.5, reviewDate: '2027-01-31' }] });
     await put({ symbol: 'nvda', reason: ' chips ', level: '90', reviewDate: '2027-02-30', user_id: 'someone-else' });
     expect(db.written[0]).toMatchObject({ user_id: 'u1', symbol: 'NVDA', reason: 'chips', level: 90, review_date: null });
+  });
+
+  it('gives an account plan no set day: updated_at moves on any save, so it is not the level\'s date', async () => {
+    const [plan] = (await (await GET()).json()).plans;
+    expect(plan.levelSetAt).toBeUndefined();
   });
 
   it('says to keep the plan on the device while the table does not exist, or when signed out', async () => {

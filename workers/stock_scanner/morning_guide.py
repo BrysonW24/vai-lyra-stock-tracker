@@ -72,7 +72,7 @@ from workers.stock_scanner.daily_read import (
     quiet_now,
     watchlist_facts,
 )
-from workers.stock_scanner.feedback import buttons_live, vote_keyboard
+from workers.stock_scanner.feedback import buttons_live, message_keyboard
 from workers.stock_scanner.generation_record import PRODUCTION, REHEARSAL, Generation, prompt_version, record_generation
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.market_context import YAHOO_HEADERS, YAHOO_URL, _session_change
@@ -741,7 +741,7 @@ def run(now: datetime | None = None, *, quote_fn: Callable[[str, datetime], Quot
         _record(client, run_id, "success", {**ledger, "silent": silent}, delivered=False)
         LOGGER.info("morning guide REHEARSAL (not sent): recorded=%s holdings=%d quotes=%d", recorded, len(holdings), len(quotes))
         return 0
-    markup = vote_keyboard(generation.id, settings.app_base_url) if recorded and buttons_live(bot_token, settings.telegram_bot_token) else None
+    markup = message_keyboard(generation.id, settings.app_base_url, live=recorded and buttons_live(bot_token, settings.telegram_bot_token))
     delivery = send_counted(
         client,
         replace(settings, telegram_bot_token=bot_token, telegram_chat_id=chat_id),

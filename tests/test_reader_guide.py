@@ -362,4 +362,7 @@ def test_one_readers_failed_read_does_not_stop_the_next_readers_notices(app, mon
         event_radar.send_event_notices(repo, settings, now=EVENING)
     assert sent == ["u2"]
     assert "Event notices skipped for one reader: RuntimeError: read timed out" in caplog.text
-    assert "u1" not in caplog.text and "AMD" not in caplog.text
+    # The skipped-reader line must not name the reader or the ticker. (The per-dispatch outcome line
+    # for the reader who WAS reached legitimately carries its own account id and ticker.)
+    skipped = " ".join(r.getMessage() for r in caplog.records if "skipped for one reader" in r.getMessage())
+    assert skipped and "u1" not in skipped and "AMD" not in skipped

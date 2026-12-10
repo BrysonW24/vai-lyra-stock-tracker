@@ -51,6 +51,13 @@ describe('/why /level /goal /week /when', () => {
     for (const question of ['when', 'week'] as const) expect(await ask(question, '').reply).toContain('names Lyra scans');
   });
 
+  it('does not promise a message to an account that muted its alerts', async () => {
+    const muted = (call: Call) => (call.table === 'stock_tickers' ? { data: [{ symbol: 'NVDA' }] } : call.table === 'user_alert_preferences' ? { data: { alert_mode: 'muted' } } : { data: [{ symbol: 'NVDA', target_price: 120 }] });
+    const reply = await ask('level', 'NVDA 120', muted).reply;
+    expect(reply).toContain('your alerts are muted');
+    expect(reply).not.toContain('tells you when');
+  });
+
   it('lists muted names with a way to unmute each, and unmutes only that one', async () => {
     const two = () => ({ data: { muted_symbols: ['NVDA', 'CBA.AX'] } });
     expect(await ask('muted', '', two).reply).toBe('Alerts are muted for:\nNVDA - /unmute NVDA\nCBA.AX - /unmute CBA.AX');

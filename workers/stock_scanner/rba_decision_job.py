@@ -34,7 +34,11 @@ import requests
 
 from workers.stock_scanner.config import load_settings
 from workers.stock_scanner.logger import get_logger
-from workers.stock_scanner.notification_dispatch import dispatch_notification
+from workers.stock_scanner.notification_dispatch import (
+    classify_dispatch,
+    dispatch_notification,
+    log_dispatch_outcome,
+)
 from workers.stock_scanner.rba_schedule import DECISION_TIME, RBA_DECISION_DATES, SYDNEY
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
@@ -197,17 +201,6 @@ def compose_decision_alert(
     return title, "\n".join(lines)
 
 
-def classify_dispatch(result) -> str:
-    """One word for what a dispatch did: 'reached', 'deduped', 'failed' or 'suppressed'.
-    'suppressed' = the router accepted it and then held it back (the reader's mute, relevance
-    floor, no connected channel); 'failed' = the dispatch itself errored."""
-    if not result.ok:
-        return "failed"
-    if result.deduped:
-        return "deduped"
-    return "reached" if result.reached_someone else "suppressed"
-
-
 def nobody_reached_line(outcomes: dict[str, str]) -> Optional[str]:
     """The ERROR line for a decision day on which no reader was reached, or None when someone
     was. Names which of failed / suppressed it was (worst first when mixed), or that there was
@@ -306,19 +299,8 @@ def execute(now: datetime | None = None, sleep=None) -> tuple[int, bool, Optiona
             notification_type="macro_event",
             url="/calendar",
         )
-        kind = classify_dispatch(result)
+        kind = log_dispatch_outcome(LOGGER, "RBA", user_id, result)
         outcomes[user_id] = kind
-        # Per reader: the outcome flags only. Never the message text, and the reader is an
-        # opaque account id (no email).
-        LOGGER.info(
-            "RBA dispatch: user=%s outcome=%s ok=%s deduped=%s delivered_channels=%s error=%s",
-            user_id,
-            kind,
-            result.ok,
-            result.deduped,
-            (result.response or {}).get("deliveredChannels"),
-            result.error_message,
-        )
         if kind == "reached":
             sent += 1
     LOGGER.info("RBA decision alert: parsed=%s sent=%s", decision is not None, sent)
