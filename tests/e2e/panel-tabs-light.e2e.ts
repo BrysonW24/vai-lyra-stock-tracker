@@ -30,6 +30,8 @@ test('idle panel tab labels: 4.5:1 or more in light, and still 55% in dark', asy
 
   const idle = page.locator('button[aria-pressed="false"]').filter({ hasText: /^(Chart|Setup|Intel)$/ });
   await expect(idle.first()).toBeVisible();
+  // The tabs fade between colours. Read where the fade ends, not a frame part-way through it.
+  await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' });
 
   const read = () =>
     idle.evaluateAll((buttons) => {
@@ -51,9 +53,8 @@ test('idle panel tab labels: 4.5:1 or more in light, and still 55% in dark', asy
     expect(contrast(tab.text, tab.back), `${tab.label} in light`).toBeGreaterThanOrEqual(4.5);
   }
 
-  await page.evaluate(() => {
-    document.documentElement.dataset.theme = 'dark';
-  });
+  // Dark is the page with no data-theme, which is how the app itself switches (lib/theme).
+  await page.evaluate(() => document.documentElement.removeAttribute('data-theme'));
   const dark = await read();
   for (const tab of dark) expect(tab.text[3], `${tab.label} in dark keeps its 55%`).toBeCloseTo(0.55, 2);
 });

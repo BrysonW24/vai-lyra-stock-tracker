@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.184.130] - 2026-12-11
+## [0.185.130] - 2026-12-11
 
 Your capital says gain, not invested; idle panel tabs readable in light.
 
@@ -14,6 +14,21 @@ Your capital says gain, not invested; idle panel tabs readable in light.
 
 - On the "Your capital" card the line under the big figure read "+$1,447.14 (+120.6%) invested", as if that were the amount you put in. It now reads "+$1,447.14 (+120.6%) gain", or "loss" when it is one, and the line below says "Up 120.6% on the $1,200.00 you put in."
 - In light mode the inactive "Setup" and "Intel" tab labels on the Home chart panels were too faint to read (2.3 to 1 against white). They are now the full colour, 5 to 1 or better. Dark mode is unchanged.
+
+## [0.185.0] - 2026-12-11
+
+Train 29: a source on every row, a stricter market story, your own yesterday.
+
+### Changed
+
+- Every stored source row now keeps where it came from and when: calendar events, IPOs, fundamentals and market moves keep a source name, a link and the time they were read, and government awards keep a link to the award record on USAspending. Writers keep working if migration 095 is not applied yet.
+- 13F filings now feed the Emerging Winner sponsorship score (tracked managers only, change in shares since the previous quarter), an amended 13F replaces its quarter, and names readers added beyond 200 are scored in rotation instead of being cut alphabetically.
+- The market story guard is stricter: a cause can only be the outlet's own quoted words, any new name or noun the model adds is dropped, headlines match a company by its whole name or ticker, and only headlines after the previous close count.
+- A typed trade's yesterday is your yesterday: the chat sends your time zone, so bought 5 AMD at 120 yesterday works out the day in your zone, and the trade card carries its fee, its day and your zone to the account log.
+- The watch rule form no longer throws a level away in silence: a negative buy-under price or a score above 100 is refused with a message, a second rule for a watched name says it replaced the first, and the Solo watchlist tiles show real counts.
+- Closing in means one thing on every Home tile: the Strong tile, the Near tile and the Prime Setups card come from the same rule, so they can no longer disagree.
+- The Signal Radar's Delta, RSI Delta and Hist Delta tips say since the previous trading day when the scores were read from daily prices, and since the last scan only for rows that kept the stored hourly scan.
+- The Dividends and splits panel gives the time of its read, such as read at 3:42 pm, which stays true while the page is open.
 
 ## [0.184.0] - 2026-12-11
 
@@ -4076,8 +4091,9 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.130...HEAD
-[0.184.130]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.184.130
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.130...HEAD
+[0.185.130]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.185.130
+[0.185.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.185.0
 [0.184.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.184.0
 [0.183.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.183.0
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
