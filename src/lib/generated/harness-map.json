@@ -4,7 +4,7 @@
     "HARNESS.md"
   ],
   "stats": {
-    "sections": 40,
+    "sections": 39,
     "chains": 16,
     "gates": 10,
     "layers": 5
@@ -413,35 +413,6 @@
         "src/lib/supabase/",
         "src/lib/cache.ts",
         "src/lib/mark-price.ts",
-        "src/lib/data.ts",
-        "src/lib/dashboard-columns.json",
-        "src/lib/demo-data.ts",
-        "src/lib/ingestion/",
-        "src/lib/market/",
-        "src/lib/generated/",
-        "src/lib/symbols.ts",
-        "src/lib/fx.ts",
-        "src/lib/retired-symbols.ts",
-        "src/lib/portfolio-totals.ts",
-        "src/lib/solo-trade-words.ts",
-        "src/lib/portfolio-import/",
-        "src/lib/ipos-demo-rows.ts",
-        "src/lib/use-solo-quotes.ts",
-        "src/lib/portfolio-frame.ts",
-        "src/lib/person-data.ts",
-        "src/lib/trade-journal.ts",
-        "src/lib/people/",
-        "src/lib/pilot.ts"
-      ],
-      "chains": [
-        "data-integrity"
-      ]
-    },
-    {
-      "section": "Supabase access layers",
-      "paths": [
-        "src/lib/supabase/",
-        "src/lib/cache.ts",
         "src/lib/data.ts",
         "src/lib/dashboard-columns.json",
         "src/lib/demo-data.ts",
