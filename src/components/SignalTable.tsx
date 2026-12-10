@@ -44,12 +44,12 @@ import type { CapTier } from '@/lib/preferences/profile';
 export type ReadKind = 'daily' | 'scan' | 'mixed';
 
 const SINCE: Record<ReadKind, { since: string; previous: string; over: string }> = {
-  daily: { since: 'since the previous trading day', previous: 'the previous trading day', over: 'day-over-day' },
-  scan: { since: 'since the last scan', previous: 'the previous scan', over: 'scan-over-scan' },
+  daily: { since: 'since the previous trading day', previous: 'the previous trading day', over: 'from one trading day to the next' },
+  scan: { since: 'since the last scan', previous: 'the previous scan', over: 'from one scan to the next' },
   mixed: {
     since: 'since the previous read - the previous trading day, or the last hourly scan for a name whose daily read failed',
     previous: 'the previous read',
-    over: 'read-over-read',
+    over: 'from one read to the next',
   },
 };
 
@@ -72,8 +72,8 @@ export function columnHelp(kind: ReadKind): Array<HelpTerm & { tip: string }> {
     { term: 'RSI', tip: 'Relative Strength Index (0-100). Low and turning up can mean recovery; very high can mean overbought.', what: 'How hard the stock has been bought or sold lately, 0-100. Low and turning up can mean it is recovering; very high can mean it has run hot.', moduleId: 'rsi' },
     { term: 'RSI Delta', tip: `Change in RSI ${since}. Up = momentum accelerating.`, what: `The change in RSI ${over}. A rising RSI off a low reading is an early sign momentum is turning back up.`, moduleId: 'rsi' },
     { term: 'MACD Hist', tip: 'MACD histogram: recent momentum vs the longer trend. Negative-but-rising is an early turn.', what: 'The gap between the MACD line and its signal line. Shrinking toward zero or turning up means selling pressure is easing - an early turn signal.', moduleId: 'macd-histogram' },
-    { term: 'Hist Delta', tip: `Change in the MACD histogram ${since}. Up arrow = momentum recovering.`, what: `The slope of the MACD histogram ${over}. A negative-but-rising histogram is a core trigger for a momentum-recovery setup.`, moduleId: 'macd-histogram' },
-    { term: 'MACD State', tip: 'Trend regime: bullish/bearish, above/below the signal line.', what: 'The MACD regime the engine tracks - bullish_above, bullish_below, bearish_above, bearish_below - summarising trend direction and where momentum sits versus its signal line.', moduleId: 'macd' },
+    { term: 'Hist Delta', tip: `Change in the MACD histogram (the gap between the MACD line and its signal line) ${since}. Up arrow = momentum recovering.`, what: `The slope of the MACD histogram ${over}. A negative-but-rising histogram is a core trigger for a momentum-recovery setup.`, moduleId: 'macd-histogram' },
+    { term: 'MACD State', tip: 'Trend regime: bullish/bearish, above/below the signal line.', what: 'Which of four states the MACD is in: bullish and above its signal line, bullish and below it, bearish and above it, or bearish and below it. It sums up the trend direction and where momentum sits against its signal line.', moduleId: 'macd' },
     { term: 'Vol Ratio', tip: 'Volume vs its own average. Above 1x = heavier-than-usual participation confirming the move.', what: 'Recent volume against its own average. Above 1x means heavier-than-usual participation; above ~1.2x suggests real conviction behind the move.', moduleId: 'volume-confirmation' },
     { term: 'vs 20MA', tip: 'Price distance from the 20-day moving average. Near it in an uptrend often marks support.', what: 'How far price sits from the 20-day simple moving average. Pulling back near the 20MA in an uptrend often finds support.', moduleId: 'moving-averages' },
     { term: 'vs 50MA', tip: 'Price distance from the 50-day moving average - the medium-term trend filter.', what: 'How far price sits from the 50-day simple moving average, a medium-term trend reference.', moduleId: 'moving-averages' },
@@ -371,7 +371,7 @@ export function SignalTable({
               type="button"
               aria-pressed={filter === item.value}
               className={[
-                'shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] max-md:text-xs transition max-md:min-h-11 max-md:min-w-11 max-md:px-3 max-md:text-xs',
+                'shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] max-md:text-xs transition max-md:min-h-11 max-md:min-w-11 max-md:px-3 max-md:text-xs md:max-xl:min-h-11 md:max-xl:min-w-11 md:max-xl:px-3',
                 filter === item.value
                   ? 'border-accent bg-accent-tint/80 text-accent'
                   : 'border-line-strong bg-panel text-ink-3 hover:text-ink-title',
