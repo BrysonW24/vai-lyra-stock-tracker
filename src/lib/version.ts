@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.184.17',
+    date: '2026-12-11',
+    title: 'Ask Lyra stops calling sample or scanned data live',
+    highlights: [
+      'Ask Lyra no longer quotes the sample market strip: it is told there are no live market figures and says so. It is also told how old the last scan is and that scores use daily bars, and a sentence calling the data real-time is replaced by the true basis.',
+      'Ask Lyra knows which screen you opened it from, so "this screen" means that page, and it is asked to explain terms like regime, VIX and RSI in a few plain words.',
+      'A signed-out visitor no longer sees "my watchlist" starters or a promise to read their holdings; the sheet says to sign in for that.',
+    ],
+  },
+  {
     version: '0.184.0',
     date: '2026-12-11',
     title: 'Train 28: your own day everywhere, honest chat, typed calculators, safer Solo',

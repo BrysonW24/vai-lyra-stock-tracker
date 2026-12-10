@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.184.17] - 2026-12-11
+
+Ask Lyra stops calling sample or scanned data live.
+
+### Changed
+
+- Ask Lyra no longer quotes the sample market strip: it is told there are no live market figures and says so. It is also told how old the last scan is and that scores use daily bars, and a sentence calling the data real-time is replaced by the true basis.
+- Ask Lyra knows which screen you opened it from, so "this screen" means that page, and it is asked to explain terms like regime, VIX and RSI in a few plain words.
+- A signed-out visitor no longer sees "my watchlist" starters or a promise to read their holdings; the sheet says to sign in for that.
+
 ## [0.184.0] - 2026-12-11
 
 Train 28: your own day everywhere, honest chat, typed calculators, safer Solo.
@@ -4067,7 +4077,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.17...HEAD
+[0.184.17]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.184.17
 [0.184.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.184.0
 [0.183.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.183.0
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0

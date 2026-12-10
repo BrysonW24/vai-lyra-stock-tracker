@@ -8,6 +8,7 @@ import { isPriced, totalsByCurrency, NO_COST, hasCost, splitCaveat, gainNotes } 
 import { tradingCurrency } from '@/lib/fx';
 import type { DashboardData } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
+import { SAMPLE_MACRO_LINE, scanBasisLine, screenLine } from '@/lib/ai/scan-basis';
 import { derivePrimeSetups } from '@/lib/prime-setups';
 import { deriveCatalystRadar } from '@/lib/catalysts';
 import { plainStatus } from '@/lib/ai/plain-signal-words';
@@ -320,7 +321,7 @@ export function buildGrounding(
   now: Date,
   market?: MarketContextSnapshot,
   /** The reader's context card gives each holding's value and weight, so this block does not. */
-  { cardOwnsBook = false }: { cardOwnsBook?: boolean } = {},
+  { cardOwnsBook = false, screen = null }: { cardOwnsBook?: boolean; screen?: string | null } = {},
 ): string {
   const sigBy = new Map(data.signals.map((s) => [s.symbol, s]));
   const lines: string[] = [];
@@ -330,7 +331,10 @@ export function buildGrounding(
   // hallucination pressure on exactly the questions the product invites. The source tag
   // is part of the contract: when the snapshot is the bundled sample, the model must say
   // so rather than present demo numbers as today's market.
-  if (market) {
+  // A sample market strip never reaches the model: with no figures it cannot quote them (row 561).
+  if (market && market.source !== 'live') {
+    lines.push(SAMPLE_MACRO_LINE);
+  } else if (market) {
     const pct = (v: number | null) => (v === null ? null : `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`);
     const macroBits = [
       `regime ${market.regime.replace('_', ' ')}`,
@@ -340,12 +344,11 @@ export function buildGrounding(
       market.sp500ChangePct !== null ? `S&P500 ${pct(market.sp500ChangePct)}` : null,
       market.nasdaqChangePct !== null ? `Nasdaq ${pct(market.nasdaqChangePct)}` : null,
     ].filter(Boolean);
-    lines.push(
-      market.source === 'live'
-        ? `MACRO (live hourly snapshot): ${macroBits.join(', ')}.`
-        : `MACRO (SAMPLE values - live capture not yet available; if asked about today's market, say these are sample numbers): ${macroBits.join(', ')}.`,
-    );
+    lines.push(`MACRO (live hourly snapshot): ${macroBits.join(', ')}.`);
   }
+  lines.push(scanBasisLine(data.latestRun?.finishedAt, now));
+  const where = screenLine(screen);
+  if (where) lines.push(where);
 
   if (data.portfolio.length > 0) {
     const book = totalsByCurrency(data.portfolio)
