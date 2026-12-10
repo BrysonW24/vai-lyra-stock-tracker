@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.190.23',
+    date: '2026-12-10',
+    title: 'A page for a stock you hold, even when Lyra does not score it',
+    highlights: [
+      'Opening a stock you hold that Lyra does not scan no longer says only that it is not in the current scan. The page now says you hold it, with your shares, your average cost, its live price and your gain, and still says plainly that it has no score.',
+    ],
+  },
+  {
     version: '0.191.0',
     date: '2026-12-11',
     title: 'Train 35: setup that never replaces what you saved, a truthful privacy page, readable examples, phone fixes',

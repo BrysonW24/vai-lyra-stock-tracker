@@ -42,6 +42,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
         <TickerNotScanned
           symbol={symbol}
           retired={retired}
+          accountLots={data.portfolio.filter((row) => row.symbol.toUpperCase() === symbol.toUpperCase()).map((row) => ({ quantity: row.quantity, averagePrice: row.averagePrice }))}
           scannedCount={data.signals.length}
           examples={data.signals.slice(0, 6).map((s) => ({ symbol: s.symbol, companyName: s.companyName }))}
         />
