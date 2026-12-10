@@ -1,3 +1,4 @@
+import { TAP_INLINE } from '@/lib/tap';
 // "The stack" from the Setup Companion, ported to the landing page: every technology
 // in the build with an honest cost badge. Logos live in public/logos/ (shared with the
 // companion). Server component - no interactivity needed.
@@ -89,7 +90,7 @@ export function StackSection({ soloMode = false }: { soloMode?: boolean }) {
           href="https://github.com/BrysonW24/vai-lyra-stock-tracker/blob/main/COSTS.md"
           target="_blank"
           rel="noreferrer"
-          className="font-medium text-[#1E63FF] hover:underline"
+          className={`font-medium text-[#1E63FF] hover:underline ${TAP_INLINE}`}
         >
           COSTS.md
         </a>

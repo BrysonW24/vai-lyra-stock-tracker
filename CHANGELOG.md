@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.193.184] - 2026-12-11
+
+Small controls are 44px on a touch screen.
+
+### Changed
+
+- The "?" help buttons beside RSI, MACD Histogram, Volume Confirmation and the Model Lab ticker list are full 44px boxes; the old padding came to 41px.
+- On a phone or tablet, the header's ticker search, Simple and Full, the Lyra logo and the account button reach 44px, and so do the links inside sentences: guided setup, See the app, Open Community and COSTS.md, without moving the line they sit in.
+- The skip link is 44px when it shows, and the CSV import on Portfolio no longer hides a 1px control inside its button.
+
 ## [0.193.0] - 2026-12-11
 
 Train 37.
@@ -4236,7 +4246,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.193.184...HEAD
+[0.193.184]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.193.0...v0.193.184
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0

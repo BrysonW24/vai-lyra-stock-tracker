@@ -69,9 +69,10 @@ export function MetricHelp({ moduleId, text, label, size = 12 }: MetricHelpProps
         aria-label={`What is ${linkLabel}`}
         aria-expanded={open}
         title={body}
-        // The drawn "?" stays small; the button around it is a 44px target (audit V4-117). The negative
-        // margin gives the padding back, so the label beside it does not move.
-        className="-m-3.5 grid shrink-0 place-items-center p-3.5 text-ink-3 transition hover:text-ink"
+        // The drawn "?" stays small; the button around it is a 44px box (audit V4-117, row 597). The
+        // root is 15px, so p-3.5 came to 41px; h-11/w-11 are pinned to 44px. The negative margin,
+        // (44 - 15) / 2, gives the space back, so the label beside it does not move.
+        className="-m-[14.5px] grid h-11 w-11 shrink-0 place-items-center text-ink-3 transition hover:text-ink"
       >
         <span className="grid h-4 w-4 place-items-center rounded-full border border-line-strong">
           <HelpCircle size={size} />

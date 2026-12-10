@@ -1,4 +1,5 @@
 'use client';
+import { TAP } from '@/lib/tap';
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
@@ -38,7 +39,7 @@ export function ViewModeToggle({ mode }: { mode: ViewMode }) {
         onClick={() => set('simple')}
         aria-pressed={optimistic === 'simple'}
         title="Simple view - the calm essentials"
-        className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition max-sm:min-h-11 max-sm:px-3 max-sm:text-xs ${
+        className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition max-sm:min-h-11 max-sm:px-3 max-sm:text-xs ${TAP} ${
           optimistic === 'simple' ? 'bg-accent-tint text-accent' : 'text-ink-3 hover:text-ink'
         } ${pending ? 'opacity-70' : ''}`}
       >
@@ -49,7 +50,7 @@ export function ViewModeToggle({ mode }: { mode: ViewMode }) {
         onClick={() => set('full')}
         aria-pressed={optimistic === 'full'}
         title="Full view - every surface Lyra has"
-        className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition max-sm:min-h-11 max-sm:px-3 max-sm:text-xs ${
+        className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition max-sm:min-h-11 max-sm:px-3 max-sm:text-xs ${TAP} ${
           optimistic === 'full' ? 'bg-accent-tint text-accent' : 'text-ink-3 hover:text-ink'
         } ${pending ? 'opacity-70' : ''}`}
       >

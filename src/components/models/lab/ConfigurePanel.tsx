@@ -243,7 +243,8 @@ export function ConfigurePanel({
               type="button"
               onClick={() => setTickerInfo((v) => !v)}
               aria-label="What does the ticker list do?"
-              className="text-ink-3 transition hover:text-blue-info"
+              // A 44px box around the 13px icon (row 597); the negative margin gives the space back.
+              className="-m-[15.5px] grid h-11 w-11 shrink-0 place-items-center text-ink-3 transition hover:text-blue-info"
             >
               <Info size={13} />
             </button>
