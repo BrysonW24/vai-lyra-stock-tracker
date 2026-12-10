@@ -83,9 +83,10 @@ export async function createSubscriber(client: SupabaseLike, input: NewSubscribe
   return { row: data as SubscriberRow };
 }
 
-export async function findByToken(client: SupabaseLike, token: string): Promise<SubscriberRow | null> {
+export async function findByToken(client: SupabaseLike, token: string, onUnreadable?: () => void): Promise<SubscriberRow | null> {
   if (!token) return null;
-  const { data } = await client.from(TABLE).select(SUBSCRIBER_COLUMNS).eq('token', token).maybeSingle();
+  const { data, error } = await client.from(TABLE).select(SUBSCRIBER_COLUMNS).eq('token', token).maybeSingle();
+  if (error) onUnreadable?.();
   return (data as SubscriberRow | null) || null;
 }
 
@@ -113,7 +114,10 @@ async function supersede(client: SupabaseLike, column: 'telegram_chat_id' | 'ema
  * delivering the update IS the proof of ownership - the chat id is never typed by anyone.
  */
 export async function activateTelegramSubscriber(client: SupabaseLike, token: string, chatId: string, now: Date = new Date()): Promise<ActivationOutcome> {
-  const row = await findByToken(client, token);
+  let unreadable = false;
+  const row = await findByToken(client, token, () => (unreadable = true));
+  // A link that could not be read is not a link that is not recognised.
+  if (unreadable) return 'error';
   if (!row || row.channel !== 'telegram') return 'unknown';
   if (row.status === 'active' && row.telegram_chat_id === chatId) return 'already';
   const stamp = now.toISOString();

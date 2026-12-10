@@ -26,7 +26,7 @@ import type {
   WatchlistRow,
 } from '@/types/scanner';
 
-type SignalRecord = {
+export type SignalRecord = {
   symbol: string;
   timeframe: string;
   candle_time: string;
@@ -188,7 +188,7 @@ function explanationFromPayload(payload: Record<string, unknown> | null, action:
   };
 }
 
-function latestSignals(records: SignalRecord[], tickers: TickerSetting[]): SignalRow[] {
+export function latestSignals(records: SignalRecord[], tickers: TickerSetting[]): SignalRow[] {
   const companies = new Map(tickers.map((ticker) => [ticker.symbol, ticker.companyName]));
   const seen = new Set<string>();
   const rows: SignalRow[] = [];
@@ -217,7 +217,8 @@ function latestSignals(records: SignalRecord[], tickers: TickerSetting[]): Signa
         volumeScore: numberFromPayload(record.raw_payload, 'volume_score'),
       },
       close: numberFromPayload(record.raw_payload, 'close'),
-      priceChange1h: numberFromPayload(record.raw_payload, 'price_change_1h'),
+      // Unmeasured stays NaN (renders '-'); a 0 here read as a flat hour that was never measured.
+      priceChange1h: nullableNumberFromPayload(record.raw_payload, 'price_change_1h') ?? Number.NaN,
       priceChange1d: numberFromPayload(record.raw_payload, 'price_change_1d'),
       rsi: numberFromPayload(record.raw_payload, 'rsi_14'),
       previousRsi: numberFromPayload(record.raw_payload, 'previous_rsi_14'),

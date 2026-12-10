@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseCircleMessage } from '@/lib/circle/commands';
 import { parseMessage } from '../telegram-commands';
 import { COMMANDS, menuFor } from '../telegram-menu';
@@ -33,5 +33,16 @@ describe('the one Telegram command table', () => {
     for (const name of ['status', 'mute', 'killswitch', 'portfolio']) expect(parseCircleMessage(`/${name}`).kind).toBe('unknown');
     expect(parseCircleMessage('/today')).toEqual({ kind: 'read' });
     expect(parseMessage('/book')).toMatchObject({ command: 'portfolio' });
+  });
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('lists /checkin only while the check-in is switched on', () => {
+    for (const menu of ['member', 'owner'] as const) {
+      vi.stubEnv('CHECK_IN_ENABLED', '');
+      expect(menuFor(menu).map((row) => row.command)).not.toContain('checkin');
+      vi.stubEnv('CHECK_IN_ENABLED', '1');
+      expect(menuFor(menu).map((row) => row.command)).toContain('checkin');
+    }
   });
 });
