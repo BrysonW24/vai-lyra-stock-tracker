@@ -74,6 +74,7 @@ export function HoldingPlans({
     onRead?.({ state, plans });
   }, [state, plans, onRead]);
 
+  // The form is noValidate: the browser's own min="0" check would stop the submit and show its own bubble, so this sentence never appeared.
   async function save(next: Draft) {
     // A level that is not a number above 0 is refused in words, never quietly dropped (it used to save
     // as no level, so -5 looked like a button that did nothing).
@@ -170,6 +171,7 @@ export function HoldingPlans({
                 )}
                 {editing && draft && (
                   <form
+                    noValidate
                     className="mt-2 space-y-2"
                     onSubmit={(event) => {
                       event.preventDefault();
