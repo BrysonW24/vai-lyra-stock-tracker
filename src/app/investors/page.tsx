@@ -1,7 +1,8 @@
 import { AppShell } from '@/components/AppShell';
 import { InvestorRadar } from '@/components/investors/InvestorRadar';
 import { getDashboardData } from '@/lib/data';
-import { getInvestors, getSmallCapCompanies, getThemes } from '@/lib/world-radar';
+import { getInvestorsLive } from '@/lib/investor-filings';
+import { getSmallCapCompanies, getThemes } from '@/lib/world-radar';
 import { pageTitleClass } from '@/lib/ui';
 
 export const metadata = { title: 'Investor Radar' };
@@ -9,7 +10,7 @@ export const metadata = { title: 'Investor Radar' };
 export default async function InvestorsPage() {
   const data = await getDashboardData();
 
-  const investors = getInvestors();
+  const investors = await getInvestorsLive();
   const themesBySlug = Object.fromEntries(
     getThemes().map((t) => [t.slug, { name: t.name, emoji: t.emoji }]),
   );
@@ -22,7 +23,7 @@ export default async function InvestorsPage() {
           <h1 className={pageTitleClass}>Investor Radar</h1>
           <p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-ink-2">
             What elite managers disclosed in their latest 13F filings - new positions, adds, trims and exits across
-            every tracked book. Small-cap overlap is flagged on each move: disciplined money showing up in a small name
+            every tracked book, read from the SEC filings themselves where we have them. Small-cap overlap is flagged on each move: disciplined money showing up in a small name
             is the signal this page exists for.
           </p>
         </section>
