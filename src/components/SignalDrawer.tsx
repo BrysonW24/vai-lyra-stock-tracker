@@ -1,5 +1,6 @@
 'use client';
 
+import { missingLine } from '@/lib/reading-words';
 import { risingNote } from '@/lib/prime-setups';
 import Link from 'next/link';
 import { TrackRecordLink } from '@/components/track-record/TrackRecordLink';
@@ -275,7 +276,7 @@ export function SignalDrawer({ signal: snapshot, onClose }: { signal: SignalRow 
         <div>
           <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">Still missing</p>
           <ul className="space-y-1 text-[11px] leading-snug text-ink-title">
-            {signal.explanation.missingConfirmation.map((t) => (
+            {signal.explanation.missingConfirmation.map((line) => missingLine(line, signal)).map((t) => (
               <li key={t} className="flex gap-1.5"><span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-accent" />{t}</li>
             ))}
           </ul>

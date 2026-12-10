@@ -23,11 +23,25 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.188.83',
+    version: '0.189.85',
     date: '2026-12-11',
     title: 'Buttons that are waiting on you say what they need',
     highlights: [
       'Send feedback, Unlock, adding a fact to memory, saving a trade reason and each step of adding a holding now say in words what they wait for, and can still be reached with the keyboard.',
+    ],
+  },
+  {
+    version: '0.189.0',
+    date: '2026-12-11',
+    title: 'Train 33: one write per exchange day, honest Solo charts, plain words, a market story, chat trades',
+    highlights: [
+      'The scanner writes a name\'s full price history once per exchange day, not twice: it compares against the newest stored signal at or before the bar and counts the day on the exchange\'s own calendar, so an ASX session that crosses UTC midnight is one day. On 10 December about 123,645 candle rows had been written twice.',
+      'Solo charts say what is true: the Economy tab points to the live ABS and RBA figures, Markets and Commodities say only what is not connected, the GDP tile says the headline is the change over the year, and the Saved page uses one name with an empty state that says how to save something.',
+      'Plain words on the demo: /trading and /small-caps give times in your own time zone and no internal ids, the home tiles say 4 holdings, 6 watched, hourly or daily and Lyra\'s bot, and the step before the end of the intro tour says Continue.',
+      'Ticker page: the setup scorecard says in the band 35-50 for an RSI of 36.4 and 0.8x+ confirms for 0.98x volume, and only says wants when the reading is outside the band; the still missing line says RSI is below 50 but not rising yet, and the Price as of tile wraps its words on a phone.',
+      'Today in the market: a card on the simple home screen and a full page tell the day as stored facts with sources, cut at the US close before the session described, with NYSE half-days and 2026 to 2028 holidays; a day whose headlines could not be read or hit the limit is said so under the story, in your own zone.',
+      'Ask Lyra: a trade typed in chat shows a card to confirm, the quote it uses says where it came from, and the Open trade log and Undo buttons are 44px tap targets on a phone.',
+      'The schema check that builds the database from nothing no longer fails from 11am to 9pm in Sydney: two test lots in its trade fee check now differ by price, so they can never collide. Nothing the check proves has changed.',
     ],
   },
   {
