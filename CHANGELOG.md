@@ -28,6 +28,10 @@ Train 27: your own day, a reference stock list, marked samples, honest reads.
 - Company fundamentals are now read from Finnhub every night: the worker names the real company profile and TTM ratios endpoints (market cap, P/E, price to sales, margins, revenue and EPS growth) and leaves anything Finnhub does not give as not available.
 - A nightly job reads each tracked name's dividend history into one row per ex-dividend date, each keeping its source name, a link to the source page and the time it was read. Nothing shows them on a screen yet. Needs migration 094.
 - On an account a holding can be saved with no cost (leave the price empty): it shows as No cost saved and is left out of gain, a price of 0 is still refused. A chat buy with a fee and a day now saves both, and undo puts the holding, its fee, its date and the cash back exactly. Needs migration 093.
+- The price tile says close only when the session has closed: while the US market is open the ticker page says Latest daily price, and once the session has finished it says Latest daily close with when it was fetched.
+- The score bands read one way everywhere (60 or more is worth watching, 75 or more is a strong setup), in the same words as the engine, and Solo no longer mentions alerts because it sends none.
+- A Solo watchlist card now leads with your own rule, the price against your buy level and then the score against your target, with the engine note after as context; the plan and the home goal card link to guided setup, where available cash is really set.
+- The scan cadence says what is true: the Cadence tile reads Every 30 min with hourly bars for alerts and daily bars for scores, the header chip reads Scanned 14 min ago, and the Mode tile says No account for a signed-out visitor, not Live.
 - Runbooks: the paid AI jobs and the kill switch are written down in docs/runbooks.
 
 ## [0.182.0] - 2026-12-10
