@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.184.89',
+    date: '2026-12-11',
+    title: 'Strategy Lab no longer slides sideways on a tablet',
+    highlights: [
+      'On a tablet (768 to 1023px wide) the whole Strategy Lab page was wider than the screen, so the rule cards and backtest tiles were cut off on the right. The wide matches table now scrolls inside its own box and the page fits.',
+      'Phone and desktop are unchanged.',
+    ],
+  },
+  {
     version: '0.184.0',
     date: '2026-12-11',
     title: 'Train 28: your own day everywhere, honest chat, typed calculators, safer Solo',

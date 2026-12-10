@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.184.89] - 2026-12-11
+
+Strategy Lab no longer slides sideways on a tablet.
+
+### Changed
+
+- On a tablet (768 to 1023px wide) the whole Strategy Lab page was wider than the screen, so the rule cards and backtest tiles were cut off on the right. The wide matches table now scrolls inside its own box and the page fits.
+- Phone and desktop are unchanged.
+
 ## [0.184.0] - 2026-12-11
 
 Train 28: your own day everywhere, honest chat, typed calculators, safer Solo.
@@ -4067,7 +4076,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.89...HEAD
+[0.184.89]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.184.89
 [0.184.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.184.0
 [0.183.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.183.0
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
