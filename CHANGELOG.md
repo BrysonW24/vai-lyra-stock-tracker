@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.182.77] - 2026-12-10
+
+The Explore menu opens on six pages in Simple view, each with a line on what it is for.
+
+### Changed
+
+- In Simple view the Explore menu now opens on six pages - Home, Portfolio, Watchlist, Trade Plan, Trade Log and Your Twin - one row each, with a line saying what the page is for. The other 35 are one tap away under "More tools". Full view, and the short bar's Research menu, still show everything at once.
+- The first page is called Home everywhere in Simple view: the menu and the desktop rail said Command while the page and the phone bar said Home.
+- The Live Bot no longer sits in the group headed "Test ideas with no real money". It is under "Learn & set up".
+- On a phone the menu's Close button, the Simple and Full switch, and every tile are now at least 44px high, and group names are 12px. The pin beside Portfolio, which meant nothing in Simple view, is gone there.
+
 ## [0.182.74] - 2026-12-10
 
 The questions about you: a chosen answer you can see, one Continue button, and what the risk answer changes.
@@ -4056,7 +4067,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.74...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.77...HEAD
+[0.182.77]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.74...v0.182.77
 [0.182.74]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.72...v0.182.74
 [0.182.72]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.71...v0.182.72
 [0.182.71]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.182.71

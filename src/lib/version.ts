@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.182.77',
+    date: '2026-12-10',
+    title: 'The Explore menu opens on six pages in Simple view, each with a line on what it is for',
+    highlights: [
+      'In Simple view the Explore menu now opens on six pages - Home, Portfolio, Watchlist, Trade Plan, Trade Log and Your Twin - one row each, with a line saying what the page is for. The other 35 are one tap away under "More tools". Full view, and the short bar\'s Research menu, still show everything at once.',
+      'The first page is called Home everywhere in Simple view: the menu and the desktop rail said Command while the page and the phone bar said Home.',
+      'The Live Bot no longer sits in the group headed "Test ideas with no real money". It is under "Learn & set up".',
+      'On a phone the menu\'s Close button, the Simple and Full switch, and every tile are now at least 44px high, and group names are 12px. The pin beside Portfolio, which meant nothing in Simple view, is gone there.',
+    ],
+  },
+  {
     version: '0.182.74',
     date: '2026-12-10',
     title: 'The questions about you: a chosen answer you can see, one Continue button, and what the risk answer changes',
