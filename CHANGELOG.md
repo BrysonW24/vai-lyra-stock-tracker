@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.181.41] - 2026-12-10
+
+The privacy page says what the app actually sends and keeps.
+
+### Changed
+
+- Usage analytics are described as they are: the page, time on it and the label of each tap, which can name a ticker.
+- Opening the link in an alert is now disclosed, as are all the ticker requests Solo makes, and what /forget deletes with an ended sign-up.
+- Demo mode no longer claims to collect nothing at all.
+- The Solo ticker sentence is true at any size (up to 30 tickers per request), and the circle sentence says the answer to a reply is kept up to 7 days and readable by the people who run Lyra.
+
 ## [0.180.6] - 2026-12-10
 
 The privacy page says what the app actually sends and keeps.
@@ -3986,7 +3997,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.6...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.41...HEAD
+[0.181.41]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.41
 [0.180.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.180.6
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0

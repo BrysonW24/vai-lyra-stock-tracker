@@ -23,13 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.180.6',
+    version: '0.181.41',
     date: '2026-12-10',
     title: 'The privacy page says what the app actually sends and keeps',
     highlights: [
       'Usage analytics are described as they are: the page, time on it and the label of each tap, which can name a ticker.',
       'Opening the link in an alert is now disclosed, as are all the ticker requests Solo makes, and what /forget deletes with an ended sign-up.',
       'Demo mode no longer claims to collect nothing at all.',
+      'The Solo ticker sentence is true at any size (up to 30 tickers per request), and the circle sentence says the answer to a reply is kept up to 7 days and readable by the people who run Lyra.',
     ],
   },
   {
