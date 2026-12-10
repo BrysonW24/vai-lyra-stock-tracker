@@ -14,6 +14,18 @@ Track record: every horizon says how long was followed and how many setups.
 
 - Each track record figure now reads "after 20 trading days, 34 setups", and a horizon no setup has reached shows no rate, only that none has been followed that long yet.
 
+## [0.194.0] - 2026-12-11
+
+Train 38.
+
+### Changed
+
+- Landing page tells the truth about your book, drops the hosting list, and adds Disclaimer and Support: The Solo line now reads Your book stays in this browser. It goes to our server only when you use the AI chat or the daily brief, matching the privacy page.
+- Migration headers say what is live (097, 098): The headers of migrations 097 and 098 now say they are applied to the live database. Words only; the SQL is unchanged.
+- Open models answer first, the house key is a counted fall-back: Free open models now answer first; the house key only steps in when they cannot, and each use is counted.
+- Fundamentals, calendar events, IPOs and live awards carry their source: Every Fundamentals row, and each calendar event, IPO and live government award, now shows the Source line: who it came from, the day it was read in your zone, and a button to the original page. Rows kept before the source was stored show nothing rather than a guess.
+- A stored scan says which bars its averages count: When prices cannot be re-read and a stock page shows the last hourly scan, a line under Price vs moving averages says those averages count hourly bars, not days: the 200 covers about 31 trading days.
+
 ## [0.193.0] - 2026-12-11
 
 Train 37.
@@ -4245,7 +4257,7 @@ technology stocks. Runs on built-in demo data with zero setup.
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.194.40...HEAD
-[0.194.40]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.193.0...v0.194.40
+[0.194.40]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.194.0...v0.194.40
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
