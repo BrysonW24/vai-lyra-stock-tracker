@@ -92,3 +92,12 @@ describe('free pool tally', () => {
     expect(await loadPoolTally(1, NOW)).toMatchObject({ shared: false, days: [{ answered: 1 }] });
   });
 });
+
+import { sydneyTime } from '@/lib/ai/pool-tally';
+
+describe('the operator alert names Sydney time, not UTC', () => {
+  it('writes the failure in Sydney time', () => {
+    expect(sydneyTime(Date.parse('2026-12-10T08:42:00Z'))).toBe('Thu, 10 Dec, 7:42 pm Sydney time');
+    expect(sydneyTime(Date.parse('2026-07-10T08:42:00Z'))).toBe('Fri, 10 July, 6:42 pm Sydney time');
+  });
+});

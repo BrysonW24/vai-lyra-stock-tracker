@@ -28,7 +28,12 @@ const alertedInMemory = new Set<string>();
 const day = (nowMs: number) => new Date(nowMs).toISOString().slice(0, 10);
 const tallyKey = (date: string) => `pool:day:${date}`;
 
-async function raiseTripwire(date: string, what: PoolCount): Promise<void> {
+/** When it happened, in the operator's own zone (Sydney). The tally's day bucket stays UTC underneath. */
+export function sydneyTime(nowMs: number): string {
+  return `${new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(nowMs))} Sydney time`;
+}
+
+async function raiseTripwire(date: string, what: PoolCount, nowMs: number): Promise<void> {
   const token = process.env.OPS_TELEGRAM_BOT_TOKEN?.trim();
   const chat = process.env.OPS_TELEGRAM_CHAT_ID?.trim();
   if (!token || !chat) return;
@@ -44,7 +49,7 @@ async function raiseTripwire(date: string, what: PoolCount): Promise<void> {
     const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chat, text: `Lyra: the free model pool could not answer a request on ${date} (UTC): ${why}. Readers get the figures without commentary. Counts are on /ai-ops.` }),
+      body: JSON.stringify({ chat_id: chat, text: `Lyra: the free model pool could not answer a request at ${sydneyTime(nowMs)}: ${why}. Readers get the figures without commentary. Counts are on /ai-ops.` }),
       signal: AbortSignal.timeout(ALERT_TIMEOUT_MS),
     });
     if (!res.ok) throw new Error(`telegram ${res.status}`);
@@ -65,7 +70,7 @@ export async function countPool(what: PoolCount, nowMs: number): Promise<void> {
       const key = `${tallyKey(date)}:${what}`;
       memory.set(key, (memory.get(key) ?? 0) + 1);
     }
-    if (what !== 'answered') await raiseTripwire(date, what);
+    if (what !== 'answered') await raiseTripwire(date, what, nowMs);
   } catch {
     // Counting is never a reason to fail an answer.
   }

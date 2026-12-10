@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.16',
+    date: '2026-12-10',
+    title: 'The free-pool alert says Sydney time',
+    highlights: [
+      'The Telegram line that says the free model pool could not answer now gives the time in Sydney time instead of a bare UTC date.',
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-12-10',
     title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',
