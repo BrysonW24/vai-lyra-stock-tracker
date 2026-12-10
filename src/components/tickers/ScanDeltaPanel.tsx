@@ -47,12 +47,33 @@ export function isDailyRead(signal: SignalRow, solo: boolean): boolean {
 }
 
 /**
+ * What a row's figures were read from, as one answer for every screen:
+ *  - 'sample': the authored sample kept on display because no price could be read for the name
+ *    (applyLiveSignals, base 'demo'). It never had a scan or a trading day behind it. Today this
+ *    only happens with no database configured (Solo); the check comes first so it holds anywhere.
+ *  - 'daily': read from daily prices - always in Solo, and the normal case on an account.
+ *  - 'stored': the worker's stored hourly scan, kept on an account when the daily read failed.
+ */
+export type ReadBasis = 'daily' | 'stored' | 'sample';
+
+export function readBasis(signal: SignalRow, solo: boolean): ReadBasis {
+  if (signal.sample) return 'sample';
+  return isDailyRead(signal, solo) ? 'daily' : 'stored';
+}
+
+/** What every screen says about a sample row in place of a change. */
+export const SAMPLE_READ_NOTE = 'Sample figures - no price could be read for this name.';
+
+/**
  * The words for "compared with what", for any sentence about a row's score, RSI or histogram
- * change: the previous trading day for a daily read, the last scan only for a row that kept the
- * stored hourly scan. One place, so a screen cannot say "since the last scan" about a daily read.
+ * change: the previous trading day for a daily read, the last scan for a stored hourly scan. A
+ * sample row compares nothing, so it gets no words (an empty string): the caller says
+ * SAMPLE_READ_NOTE instead of describing a change.
  */
 export function sinceRead(signal: SignalRow, solo: boolean): string {
-  return isDailyRead(signal, solo) ? 'since the previous trading day' : 'since the last scan';
+  const basis = readBasis(signal, solo);
+  if (basis === 'sample') return '';
+  return basis === 'daily' ? 'since the previous trading day' : 'since the last scan';
 }
 
 export function ScanDeltaPanel({ signal, solo = false }: { signal: SignalRow; solo?: boolean }) {
@@ -63,7 +84,7 @@ export function ScanDeltaPanel({ signal, solo = false }: { signal: SignalRow; so
         <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">{daily ? 'Since the previous day' : 'Since last scan'}</p>
         <p className="mt-1 text-[11px] leading-snug text-ink-2">
           {signal.sample
-            ? 'Sample figures - no price could be read for this name.'
+            ? SAMPLE_READ_NOTE
             : daily
               ? `Two daily reads - the previous trading day and the latest, read ${relativeTime(signal.lastUpdated)}.`
               : `Two measured reads - the previous hourly scan and now, ${relativeTime(signal.lastUpdated)}.`}

@@ -23,12 +23,13 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.184.120',
+    version: '0.184.122',
     date: '2026-12-11',
     title: 'Score changes say which two reads they compare, on the home board and the charts page',
     highlights: [
       'The line under each holding on the home board (for example "Holding steady - little change") now ends "since the previous trading day" when the score was read from daily prices, which is always the case in Solo and the normal case on an account. It says "since the last scan" only for a name that kept the stored hourly scan.',
-      'On the Charts page, the score and its change on each factor card now say the same thing in words when you hover or use a screen reader, for example "Score 72, up 5 since the previous trading day".',
+      'On the Charts page, each factor card now prints the change in words under the figure, for example "up 5 since the previous trading day", so it can be read on a phone without hovering.',
+      'A name shown with sample figures, because no price could be read for it, now says so on both screens and no longer describes a change.',
     ],
   },
   {

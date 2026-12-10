@@ -11,7 +11,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {} }), usePa
 
 import { readLine } from '@/components/HoldingsMomentumBoard';
 import { scoreChangeWords } from '@/components/charts/ChartsView';
-import { sinceRead } from '@/components/tickers/ScanDeltaPanel';
+import { SAMPLE_READ_NOTE, readBasis, sinceRead } from '@/components/tickers/ScanDeltaPanel';
 import { demoDashboardData } from '@/lib/demo-data';
 import type { SignalRow } from '@/types/scanner';
 
@@ -36,6 +36,23 @@ describe('which two reads a change compares', () => {
   });
 });
 
+describe('what a row was read from', () => {
+  it('is daily, stored or sample, and sample wins in either mode', () => {
+    expect(readBasis(row({ scoredOn: 'daily' }), false)).toBe('daily');
+    expect(readBasis(row({ scoredOn: undefined }), true)).toBe('daily');
+    expect(readBasis(row({ scoredOn: undefined }), false)).toBe('stored');
+    expect(readBasis(row({ scoredOn: 'hourly' }), false)).toBe('stored');
+    expect(readBasis(row({ sample: true, scoredOn: undefined }), false)).toBe('sample');
+    expect(readBasis(row({ sample: true, scoredOn: undefined }), true)).toBe('sample');
+    expect(readBasis(row({ sample: true, scoredOn: 'daily' }), false)).toBe('sample');
+  });
+
+  it('gives a sample row no "since" words: it never had a scan or a trading day behind it', () => {
+    expect(sinceRead(row({ sample: true }), false)).toBe('');
+    expect(sinceRead(row({ sample: true }), true)).toBe('');
+  });
+});
+
 describe("the home board's line under a holding", () => {
   const cases: Array<[number, number]> = [
     [5, 0.2],
@@ -56,6 +73,14 @@ describe("the home board's line under a holding", () => {
     for (const [score, hist] of cases) expect(readLine(score, hist, SCAN)).toContain(SCAN);
   });
 
+  it('describes no change for a sample row, in either direction', () => {
+    for (const [score, hist] of cases) {
+      const line = readLine(score, hist, sinceRead(row({ sample: true }), false));
+      expect(line).toBe(SAMPLE_READ_NOTE);
+      expect(line).not.toMatch(/scan|trading day|higher|slipped|steady/i);
+    }
+  });
+
   it('keeps its four readings and uses no em dash', () => {
     expect(readLine(5, 0.2, DAILY)).toMatch(/^Strengthening - /);
     expect(readLine(5, -0.2, DAILY)).toMatch(/^Setup score grinding higher /);
@@ -65,11 +90,16 @@ describe("the home board's line under a holding", () => {
   });
 });
 
-describe("the charts page's factor card", () => {
-  it('says the score, the direction, the size and the two reads', () => {
-    expect(scoreChangeWords(row({ score: 72, scoreDelta: 5, scoredOn: 'daily' }), false)).toBe(`Score 72, up 5 ${DAILY}`);
-    expect(scoreChangeWords(row({ score: 40, scoreDelta: -8, scoredOn: 'hourly' }), false)).toBe(`Score 40, down 8 ${SCAN}`);
-    expect(scoreChangeWords(row({ score: 55, scoreDelta: 0, scoredOn: 'daily' }), false)).toBe(`Score 55, unchanged ${DAILY}`);
+describe("the charts page's factor card words", () => {
+  it('say the direction, the size and the two reads', () => {
+    expect(scoreChangeWords(row({ score: 72, scoreDelta: 5, scoredOn: 'daily' }), false)).toBe(`up 5 ${DAILY}`);
+    expect(scoreChangeWords(row({ score: 40, scoreDelta: -8, scoredOn: 'hourly' }), false)).toBe(`down 8 ${SCAN}`);
+    expect(scoreChangeWords(row({ score: 55, scoreDelta: 0, scoredOn: 'daily' }), false)).toBe(`unchanged ${DAILY}`);
+  });
+
+  it('say "sample figures" for a sample row, with no comparison', () => {
+    expect(scoreChangeWords(row({ score: 60, scoreDelta: 3, sample: true }), false)).toBe('sample figures');
+    expect(scoreChangeWords(row({ score: 60, scoreDelta: 3, sample: true }), true)).toBe('sample figures');
   });
 
   it('never says "scan" in Solo', () => {

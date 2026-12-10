@@ -25,22 +25,24 @@ import {
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useSplitHistory } from '@/lib/use-split-history';
 import { bookTotals } from '@/lib/portfolio-totals';
-import { sinceRead } from '@/components/tickers/ScanDeltaPanel';
+import { readBasis, sinceRead } from '@/components/tickers/ScanDeltaPanel';
 
 /**
  * Real factor card - replaces the fabricated 7-point score sparkline (2026-08-11 audit).
  * The five mini bars ARE the score: each factor's server-computed points as a share of its
  * max (R=RSI, M=MACD, P=price location, T=trend, V=volume), plus the real change in score
  * between two reads. Which two (the previous trading day, or the last scan for a row that kept
- * the stored hourly scan) is said in words on the figure. Nothing here is interpolated or invented.
+ * the stored hourly scan) is printed in words under the figure, where a phone reader sees it.
+ * Nothing here is interpolated or invented.
  */
 export function scoreChangeWords(signal: SignalRow, solo: boolean): string {
+  if (readBasis(signal, solo) === 'sample') return 'sample figures';
   const since = sinceRead(signal, solo);
-  if (signal.scoreDelta === 0) return `Score ${signal.score}, unchanged ${since}`;
-  return `Score ${signal.score}, ${signal.scoreDelta > 0 ? 'up' : 'down'} ${Math.abs(signal.scoreDelta)} ${since}`;
+  if (signal.scoreDelta === 0) return `unchanged ${since}`;
+  return `${signal.scoreDelta > 0 ? 'up' : 'down'} ${Math.abs(signal.scoreDelta)} ${since}`;
 }
 
-function FactorCard({ signal, solo }: { signal: SignalRow; solo: boolean }) {
+export function FactorCard({ signal, solo }: { signal: SignalRow; solo: boolean }) {
   const factors = buildScoreBreakdown(signal.scoreBreakdown);
   return (
     <Link
@@ -51,16 +53,13 @@ function FactorCard({ signal, solo }: { signal: SignalRow; solo: boolean }) {
       <div className="flex items-center gap-1.5">
         <TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={14} />
         <span className="truncate font-mono text-[11px] font-semibold text-ink">{signal.symbol}</span>
-        <span
-          className={`ml-auto shrink-0 font-mono text-[10px] tabular-nums ${toneClass(signal.scoreDelta)}`}
-          title={scoreChangeWords(signal, solo)}
-        >
-          <span aria-hidden="true">
-            {signal.score} {formatSignedNumber(signal.scoreDelta, 0)}
-          </span>
-          <span className="sr-only">{scoreChangeWords(signal, solo)}</span>
+        <span className={`ml-auto shrink-0 font-mono text-[10px] tabular-nums ${toneClass(signal.scoreDelta)}`}>
+          {signal.score} {formatSignedNumber(signal.scoreDelta, 0)}
         </span>
       </div>
+      <p className="text-[12px] leading-snug text-ink-3">
+        {scoreChangeWords(signal, solo)}
+      </p>
       <div className="flex h-7 items-end gap-1" title={factors.map((f) => `${f.label} ${f.value}/${f.max}`).join(' · ')}>
         {factors.map((f) => (
           <div key={f.key} className="flex min-w-0 flex-1 flex-col items-center gap-0.5">

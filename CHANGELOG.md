@@ -6,14 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.184.120] - 2026-12-11
+## [0.184.122] - 2026-12-11
 
 Score changes say which two reads they compare, on the home board and the charts page.
 
 ### Changed
 
 - The line under each holding on the home board (for example "Holding steady - little change") now ends "since the previous trading day" when the score was read from daily prices, which is always the case in Solo and the normal case on an account. It says "since the last scan" only for a name that kept the stored hourly scan.
-- On the Charts page, the score and its change on each factor card now say the same thing in words when you hover or use a screen reader, for example "Score 72, up 5 since the previous trading day".
+- On the Charts page, each factor card now prints the change in words under the figure, for example "up 5 since the previous trading day", so it can be read on a phone without hovering.
+- A name shown with sample figures, because no price could be read for it, now says so on both screens and no longer describes a change.
 
 ## [0.184.0] - 2026-12-11
 
@@ -4076,8 +4077,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.120...HEAD
-[0.184.120]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.184.120
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.122...HEAD
+[0.184.122]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.184.122
 [0.184.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.184.0
 [0.183.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.183.0
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
