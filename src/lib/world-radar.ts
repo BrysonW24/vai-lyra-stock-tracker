@@ -243,7 +243,10 @@ export interface OpportunityBreakdown {
   themeFit: number;
   bottleneck: number;
   evidence: number;
+  /** A 0-100 number even when unmeasured (kept so sorts and charts do not break); read `momentumMeasured` before showing it. */
   momentum: number;
+  /** False when the scanner does not cover the name: `momentum` is then a neutral 50 placeholder, shown as "not measured" and left out of `total`. */
+  momentumMeasured: boolean;
   financialQuality: number;
   capitalFlow: number;
   liquidity: number;
@@ -277,7 +280,8 @@ export function scoreCompany(
 
   const themeFit = clamp(EXPOSURE_FIT[company.exposure] + Math.min(8, Math.max(0, nodes.length - 1) * 4));
   const bottleneck = clamp(nodes.length ? Math.max(...nodes.map((n) => n.bottleneck)) : 30);
-  const mom = clamp(momentum ?? 50);
+  const momentumMeasured = typeof momentum === 'number' && Number.isFinite(momentum);
+  const mom = clamp(momentumMeasured ? (momentum as number) : 50);
 
   const isBeneficiary = events.some((e) => e.symbol === company.symbol);
   const capitalFlow = clamp((theme?.capitalFlow ?? 50) + (isBeneficiary ? 12 : 0));
@@ -288,13 +292,14 @@ export function scoreCompany(
     themeFit * 0.15 +
     bottleneck * 0.15 +
     company.evidence * 0.2 +
-    mom * 0.1 +
+    (momentumMeasured ? mom * 0.1 : 0) +
     company.financialQuality * 0.15 +
     capitalFlow * 0.1 +
     company.liquidity * 0.05 +
     (theme?.confidence ?? 50) * 0.1;
 
-  const total = clamp(positives - riskPenalty);
+  // No total is built from a placeholder: with momentum not measured its 10% weight is left out and the rest rescaled to 100%.
+  const total = clamp((momentumMeasured ? positives : positives / 0.9) - riskPenalty);
 
   let state: OpportunityState;
   if (company.hypeRisk >= 70 || company.dilutionRisk >= 70) state = 'Avoid - hype/dilution risk';
@@ -302,7 +307,7 @@ export function scoreCompany(
   else if (company.evidence < 40) state = 'Early but unproven';
   else if (company.evidence >= 60 && company.crowding >= 70) state = 'High quality but crowded';
   else if (total >= 72) state = 'Deep research candidate';
-  else if (mom >= 70 && company.evidence >= 50) state = 'Momentum confirmed';
+  else if (momentumMeasured && mom >= 70 && company.evidence >= 50) state = 'Momentum confirmed';
   else if (total >= 58) state = 'Watchlist candidate';
   else state = 'Monitor';
 
@@ -320,6 +325,7 @@ export function scoreCompany(
     bottleneck,
     evidence: clamp(company.evidence),
     momentum: mom,
+    momentumMeasured,
     financialQuality: clamp(company.financialQuality),
     capitalFlow,
     liquidity: clamp(company.liquidity),

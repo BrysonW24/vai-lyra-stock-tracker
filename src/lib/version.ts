@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.188.23',
+    date: '2026-12-10',
+    title: 'Scores no longer count a placeholder as a measurement',
+    highlights: [
+      "A theme or small-cap score for a name the scanner does not cover now leaves momentum, technical and buyer-volume out of its total and rescales the rest, instead of counting a neutral 50 (or 45) as if measured. Sample award rows no longer add points to a small cap's government score. Each score now says which of its parts were measured.",
+    ],
+  },
+  {
     version: '0.188.0',
     date: '2026-12-11',
     title: 'Train 32: your own today, phone fixes, a shared Source link',
