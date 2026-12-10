@@ -6,6 +6,18 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.183.87] - 2026-12-11
+
+Small caps and themes on a phone: nothing cut short, and every row big enough to tap.
+
+### Changed
+
+- On a phone the Small caps page no longer cuts its labels and names: "BACKI..." and "BOTT..." read Backing and Bottleneck, and company names and tier names wrap.
+- The four score boxes on each small cap sit two across on a phone, and each convergence sentence takes its own line under the name and score.
+- Every pill, row, link and help button on Small caps and Themes is a full-size tap target on a phone.
+- Theme names, stat labels and the latest capital line on Themes are no longer cut between 640 and 768px wide.
+- No text on either page is under 12px on a phone. Desktop is unchanged.
+
 ## [0.183.0] - 2026-12-10
 
 Train 27: your own day, a reference stock list, marked samples, honest reads.
@@ -4045,7 +4057,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.87...HEAD
+[0.183.87]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.183.87
 [0.183.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.183.0
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
 [0.181.27]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.27

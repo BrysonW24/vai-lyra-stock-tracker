@@ -23,6 +23,18 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.183.87',
+    date: '2026-12-11',
+    title: 'Small caps and themes on a phone: nothing cut short, and every row big enough to tap',
+    highlights: [
+      'On a phone the Small caps page no longer cuts its labels and names: "BACKI..." and "BOTT..." read Backing and Bottleneck, and company names and tier names wrap.',
+      'The four score boxes on each small cap sit two across on a phone, and each convergence sentence takes its own line under the name and score.',
+      'Every pill, row, link and help button on Small caps and Themes is a full-size tap target on a phone.',
+      'Theme names, stat labels and the latest capital line on Themes are no longer cut between 640 and 768px wide.',
+      'No text on either page is under 12px on a phone. Desktop is unchanged.',
+    ],
+  },
+  {
     version: '0.183.0',
     date: '2026-12-10',
     title: 'Train 27: your own day, a reference stock list, marked samples, honest reads',
