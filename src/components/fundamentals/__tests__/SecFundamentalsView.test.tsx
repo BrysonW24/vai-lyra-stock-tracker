@@ -22,7 +22,9 @@ describe('SecFundamentalsView', () => {
     const text = container.textContent!;
     expect(text).toContain('SEC EDGAR');
     expect(text).toContain('Read from SEC 7 Dec 2026');
-    expect(container.querySelector('a')).toBeNull();
+    // Row 579: each figure row carries the shared Source link to SEC, with the day it was read.
+    expect(container.querySelector('a[data-source-link="link"]')?.getAttribute('href')).toContain('sec.gov/cgi-bin/browse-edgar');
+    expect(text).toContain('Source: SEC EDGAR');
     expect(text).toContain('Year to 25 Jan 2026 · 10-K filed 25 Feb 2026');
     expect(text).toContain('no recent US-dollar annual figures at SEC for: TSM');
     expect(text).toContain('SEC did not answer for: ZS');
@@ -34,5 +36,17 @@ describe('SecFundamentalsView', () => {
     expect(usd(-420_000_000)).toBe('-$420M');
     expect(usd(1_500_000_000)).toBe('$1.5B');
     expect(usd(null)).toBe('-');
+  });
+});
+
+describe('row 579 - the stored source and read time are on the row', () => {
+  it('both the table and the phone list carry a Source link to SEC with the read day', () => {
+    const { container } = render(<SecFundamentalsView rows={ROWS} />);
+    const links = [...container.querySelectorAll('a[data-source-link="link"]')];
+    expect(links.length).toBe(2);
+    for (const a of links) {
+      expect(a.getAttribute('href')).toContain('CIK=NVDA');
+      expect(a.textContent).toContain('read');
+    }
   });
 });

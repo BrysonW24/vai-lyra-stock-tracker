@@ -23,7 +23,7 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.193.1',
+    version: '0.194.2',
     date: '2026-12-11',
     title: 'A first holding is not an alarm, a running scan says so, and a ticker page knows your book',
     highlights: [
@@ -32,6 +32,18 @@ export const RELEASES: Release[] = [
       'While a scan runs, Home says Scan: Running and keeps the last finished scan beside it. On the very first scan it says First scan under way and Counting, not 0 names.',
       'A ticker page says when you hold or watch that name and links to Portfolio or Watchlist.',
       'The Emerging Winner Fundamentals inspected list shows the institutional ownership sentence with its basis instead of cutting it at ten rows.',
+    ],
+  },
+  {
+    version: '0.194.0',
+    date: '2026-12-11',
+    title: 'Train 38: a true privacy line, honest provenance, stored-scan wording, open models first',
+    highlights: [
+      'Landing page tells the truth about your book, drops the hosting list, and adds Disclaimer and Support: The Solo line now reads Your book stays in this browser. It goes to our server only when you use the AI chat or the daily brief, matching the privacy page.',
+      'Migration headers say what is live (097, 098): The headers of migrations 097 and 098 now say they are applied to the live database. Words only; the SQL is unchanged.',
+      'Open models answer first, the house key is a counted fall-back: Free open models now answer first; the house key only steps in when they cannot, and each use is counted.',
+      'Fundamentals, calendar events, IPOs and live awards carry their source: Every Fundamentals row, and each calendar event, IPO and live government award, now shows the Source line: who it came from, the day it was read in your zone, and a button to the original page. Rows kept before the source was stored show nothing rather than a guess.',
+      'A stored scan says which bars its averages count: When prices cannot be re-read and a stock page shows the last hourly scan, a line under Price vs moving averages says those averages count hourly bars, not days: the 200 covers about 31 trading days.',
     ],
   },
   {
