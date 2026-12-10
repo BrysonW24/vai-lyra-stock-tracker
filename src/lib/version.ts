@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.178.50',
+    date: '2026-12-10',
+    title: 'Shared phone pieces: one example label, empty state, stat tile and list row',
+    highlights: [
+      'New shared building blocks for phone screens: one Example, Sample or Stale label that stays on one line, an empty-state card, a stat tile that is never more than two across, and a 44px list row.',
+      'The stat tile and list row take a loading state: a skeleton in place of the figure, never a placeholder value that reads as an answer.',
+      'Nothing on screen changes yet: the next releases move each screen onto these pieces.',
+    ],
+  },
+  {
     version: '0.178.49',
     date: '2026-12-10',
     title: 'Setup steps show one idea at a readable size on a phone',

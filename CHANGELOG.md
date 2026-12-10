@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.178.50] - 2026-12-10
+
+Shared phone pieces: one example label, empty state, stat tile and list row.
+
+### Changed
+
+- New shared building blocks for phone screens: one Example, Sample or Stale label that stays on one line, an empty-state card, a stat tile that is never more than two across, and a 44px list row.
+- The stat tile and list row take a loading state: a skeleton in place of the figure, never a placeholder value that reads as an answer.
+- Nothing on screen changes yet: the next releases move each screen onto these pieces.
+
 ## [0.178.49] - 2026-12-10
 
 Setup steps show one idea at a readable size on a phone.
@@ -3936,7 +3946,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.50...HEAD
+[0.178.50]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.178.50
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49
 [0.178.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.0
 [0.177.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.177.0
