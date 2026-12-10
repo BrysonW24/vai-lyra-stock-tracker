@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.178.15] - 2026-12-10
+
+The track record and feedback say when something did not work.
+
+### Changed
+
+- If the track record cannot be loaded, including when too many requests were made, the page now says so and to try again, instead of failing.
+- When feedback was received but not put on our board, the form now says it was not filed and to try again, instead of thanking you.
+
 ## [0.176.0] - 2026-12-07
 
 Share splits counted in chat and marked where unchecked.
@@ -3895,7 +3904,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.15...HEAD
+[0.178.15]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.178.15
 [0.176.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.6...v0.176.0
 [0.175.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.5...v0.175.6
 [0.175.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.4...v0.175.5

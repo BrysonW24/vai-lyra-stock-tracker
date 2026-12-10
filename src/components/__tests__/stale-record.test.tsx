@@ -29,7 +29,7 @@ function recordEnding(daysAgo: number) {
       },
     ],
   };
-  vi.stubGlobal('fetch', vi.fn(async () => ({ json: async () => body })));
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => body })));
 }
 
 describe('Track record age', () => {

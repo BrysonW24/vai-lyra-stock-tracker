@@ -72,9 +72,11 @@ export function TrackRecordView() {
   useEffect(() => {
     let alive = true;
     fetch('/api/track-record')
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`track record ${r.status}`))))
       .then((json: TrackRecordResponse) => {
         if (!alive) return;
+        // A reply with no groups is not a record: say so rather than read it as one.
+        if (!json || !Array.isArray(json.groups)) throw new Error('track record unreadable');
         setData(json);
         setState('ready');
       })
@@ -111,7 +113,7 @@ export function TrackRecordView() {
 
       {state === 'error' && (
         <div className="rounded-panel border border-negative/40 bg-negative/10 p-6 text-[13px] text-negative-soft">
-          Could not load the track record right now.
+          Could not load the track record right now. Wait a moment and try again.
         </div>
       )}
 

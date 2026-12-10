@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.178.15',
+    date: '2026-12-10',
+    title: 'The track record and feedback say when something did not work',
+    highlights: [
+      'If the track record cannot be loaded, including when too many requests were made, the page now says so and to try again, instead of failing.',
+      'When feedback was received but not put on our board, the form now says it was not filed and to try again, instead of thanking you.',
+    ],
+  },
+  {
     version: '0.176.0',
     date: '2026-12-07',
     title: 'Share splits counted in chat and marked where unchecked',
