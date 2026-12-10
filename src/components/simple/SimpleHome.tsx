@@ -86,6 +86,8 @@ export function SimpleHome({
 
   return (
     <div className="mx-auto max-w-2xl space-y-3 pb-28 xl:pb-6">
+      {/* The page's one main heading (audit V4-154). Read out, not drawn: the bar already says Home. */}
+      <h1 className="sr-only">Home</h1>
       <AlertsMutedNotice alerts={setupStatus.alerts} />
       <SimpleSetup status={setupStatus} />
 
