@@ -111,6 +111,11 @@ const pct = (n: number) => `${n >= 0 ? '+' : ''}${Math.round(n * 10) / 10}%`;
 
 type Words = Pick<PortfolioAction, 'title' | 'detail'>;
 
+/** The only name held (however many lots), so its weight is the whole book and says nothing about spread. */
+function isWholeBook(h: PortfolioHolding, holdings: PortfolioHolding[]): boolean {
+  return holdings.every((other) => other.symbol === h.symbol) && holdings.reduce((sum, other) => sum + other.portfolioWeight, 0) >= 99.5;
+}
+
 /** "Score 62 (-8)." - nothing for a name Lyra does not score. */
 function scoreRead(h: PortfolioHolding): string {
   if (h.scanned === false) return `Lyra does not score ${h.symbol}.`;
@@ -230,7 +235,9 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
     }
 
     // 5. Concentration - one name too large for the book.
-    if (unchecked.length === 0 && h.portfolioWeight > t.maxPositionPct) {
+    // A book of one name is 100% that name by arithmetic: right after a first holding Home read a red
+    // "MSFT is 100% of your book" (board row 575). There is nothing to trim it against, so no finding.
+    if (unchecked.length === 0 && h.portfolioWeight > t.maxPositionPct && !isWholeBook(h, holdings)) {
       actions.push({
         id: `conc-${sym}`,
         kind: 'trim_concentration',

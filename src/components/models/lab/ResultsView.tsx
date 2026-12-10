@@ -632,7 +632,7 @@ function RadarDetail({ s }: { s: SignalRow }) {
 }
 
 /** Notable sub-signals to surface as "fundamentals inspected" - real values the engine actually read. */
-function inspectedSubsignals(domains: EWDomain[]): { label: string; value: string; score: number | null; text?: string }[] {
+export function inspectedSubsignals(domains: EWDomain[]): { label: string; value: string; score: number | null; text?: string }[] {
   const out: { label: string; value: string; score: number | null; text?: string }[] = [];
   for (const d of domains) {
     if (d.coverage === 'unavailable') continue;
@@ -652,7 +652,10 @@ function inspectedSubsignals(domains: EWDomain[]): { label: string; value: strin
       out.push({ label: s.name.replace(/_/g, ' '), value, score: s.score, ...(text ? { text } : {}) });
     }
   }
-  return out.slice(0, 10);
+  // Ten rows are shown. A row that carries its own sentence (the 13F figure with its basis) goes first: the
+  // sponsorship domain is the ninth of ten, so in domain order it was always cut and the sentence never
+  // showed (board row 579).
+  return [...out.filter((row) => row.text), ...out.filter((row) => !row.text)].slice(0, 10);
 }
 
 function EwDetail({ r, focus }: { r: EmergingWinnerResult; focus: string[] }) {

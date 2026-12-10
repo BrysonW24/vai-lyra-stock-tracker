@@ -23,6 +23,18 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.187.140',
+    date: '2026-12-11',
+    title: 'A first holding is not an alarm, a running scan says so, and a ticker page knows your book',
+    highlights: [
+      'A book of one name no longer shows a red 1 urgent: MSFT is 100% of your book. One holding is all of the book by arithmetic, so the concentration warning only appears when there is something to compare it with.',
+      'The Winner tile names a holding only when it is up. With every priced holding down it says None up yet, not WINNER MSFT -4.7%.',
+      'While a scan runs, Home says Scan: Running and keeps the last finished scan beside it (Last finished 40 minutes ago, with its names counted). It no longer says Scanned 1 minute ago next to 0 names. On the very first scan it says First scan under way and Counting.',
+      'A ticker page says when you hold or watch that name and links to Portfolio or Watchlist, in Solo from this device and on an account from your saved book.',
+      'The Emerging Winner Fundamentals inspected list shows the institutional ownership sentence with its basis (the managers Lyra tracks, their largest listed positions only); it sat ninth of ten groups and was cut at ten rows.',
+    ],
+  },
+  {
     version: '0.187.0',
     date: '2026-12-11',
     title: 'Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens',
