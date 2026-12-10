@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.187.20',
+    date: '2026-12-10',
+    title: 'Each Investor Radar manager now links to the filing it was read from',
+    highlights: [
+      "The words 'read from the SEC filing' on each manager are now a link that opens that filing on SEC EDGAR, in a 44px tap target. The link is built from the filing's own accession number, which the page now reads with each stored filing; a filing without a usable accession keeps the plain words and no link.",
+    ],
+  },
+  {
     version: '0.187.0',
     date: '2026-12-11',
     title: 'Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens',

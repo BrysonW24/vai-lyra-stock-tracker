@@ -80,3 +80,23 @@ describe('InvestorRadar - read from the filing', () => {
     expect(short?.className).not.toMatch(/\bw-full\b/);
   });
 });
+
+describe('InvestorRadar - the filing link', () => {
+  const sec = (extra: Partial<Investor>): Investor => ({ ...manager('l', []), source: 'sec', ...extra });
+
+  it('makes "read from the SEC filing" a 44px link to the filing', () => {
+    const url = 'https://www.sec.gov/Archives/edgar/data/1067983/000095012325011557/0000950123-25-011557-index.htm';
+    render(<InvestorRadar investors={[sec({ filingUrl: url })]} themesBySlug={{}} smallCapSymbols={[]} />);
+    const link = screen.getByTestId('filing-link');
+    expect(link.getAttribute('href')).toBe(url);
+    expect(link.getAttribute('rel')).toContain('noopener');
+    expect(link.className).toContain('min-h-[44px]');
+    expect(link.textContent).toContain('read from the SEC filing');
+  });
+
+  it('keeps the plain words, and no link, when the filing has no usable accession', () => {
+    render(<InvestorRadar investors={[sec({})]} themesBySlug={{}} smallCapSymbols={[]} />);
+    expect(screen.queryByTestId('filing-link')).toBeNull();
+    expect(screen.getByText(/read from the SEC filing/)).toBeTruthy();
+  });
+});
