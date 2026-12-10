@@ -129,11 +129,13 @@ def load_subscribers(client: Any) -> list[Subscriber]:
     """Every active subscriber. A missing table (migration 059 not applied yet) or any read error
     means no subscribers tonight - logged once, never a crash: the rest of the briefing still goes out."""
     try:
-        result = client.table(TABLE).select(SUBSCRIBER_SELECT).eq("status", "active").order("created_at").limit(5000).execute()
+        from .supabase_repo import every_row
+
+        rows = every_row(lambda: client.table(TABLE).select(SUBSCRIBER_SELECT).eq("status", "active").order("created_at").order("id"))
     except Exception as exc:  # noqa: BLE001 - the audience is an extra on top of the briefing
         LOGGER.warning("could not read briefing subscribers (%s) - none tonight", type(exc).__name__)
         return []
-    return [subscriber for subscriber in (parse_subscriber(row) for row in (result.data or [])) if subscriber]
+    return [subscriber for subscriber in (parse_subscriber(row) for row in rows) if subscriber]
 
 
 # --------------------------------------------------------------------------------------------

@@ -13,7 +13,7 @@ import { fetchAwardsForRecipient } from '@/lib/ingestion/usaspending';
 describe('a build with no database', () => {
   it('says scores come from daily prices, not an hourly run', () => {
     expect(scoreCadence(true)).toBe('Recomputed from daily prices.');
-    expect(scoreCadence(false)).toBe('Recomputed hourly.');
+    expect(scoreCadence(false)).toBe('Scanned about twice an hour; the score shown is recomputed on daily bars.');
   });
 
   it('settings claim no database and no scan of names it does not score', () => {
