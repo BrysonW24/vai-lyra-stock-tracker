@@ -5,7 +5,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { OutcomeHistoryPanel } from '@/components/tickers/OutcomeHistoryPanel';
 import { TickerInsightsPanel, type TickerIntelProps } from '@/components/tickers/TickerInsightsPanel';
 import { SetupScorecard } from '@/components/tickers/SetupScorecard';
-import { ScanDeltaPanel } from '@/components/tickers/ScanDeltaPanel';
+import { ScanDeltaPanel, isDailyRead } from '@/components/tickers/ScanDeltaPanel';
 import { SaveButton } from '@/components/research/SaveButton';
 import { ShareButton } from '@/components/native/ShareButton';
 import { MetricHelp } from '@/components/education/MetricHelp';
@@ -113,7 +113,7 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
               <p className="truncate text-sm font-semibold md:text-base">{signal.score}/100 <span className={toneClass(signal.scoreDelta)}>{formatSignedNumber(signal.scoreDelta, 0)}</span></p>
             </div>
             <div className="rounded-cell border border-line-strong bg-panel p-2">
-              <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{solo ? 'Price read' : 'Last scan'}</p>
+              <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{isDailyRead(signal, solo) ? 'Price read' : 'Last scan'}</p>
               <p className="truncate text-sm font-semibold md:text-base">
                 {solo && signal.sample ? 'Sample, not read' : relativeTime(signal.lastUpdated)}
               </p>
