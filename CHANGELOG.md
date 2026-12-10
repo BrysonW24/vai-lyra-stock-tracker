@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.195.73] - 2026-12-11
+## [0.195.195] - 2026-12-11
 
 One place to add for a new reader, and a plainer findings notice.
 
@@ -14,6 +14,15 @@ One place to add for a new reader, and a plainer findings notice.
 
 - An empty portfolio shows one card and one place to add; the Add, change or import link appears once there is a book.
 - The findings notice is one plain sentence, and each finding card ends with the same arrow as the other cards.
+
+## [0.195.121] - 2026-12-11
+
+Portfolio opens on what your book is worth, in plain words.
+
+### Changed
+
+- Portfolio opens on the total, the gain or loss since you bought with a line saying that is before tax and price only, and each holding by name, plan, share of the book, value, gain and time held; cost, quantity, signal, RSI, MACD, risk and action are behind More columns and More about your book.
+- The capital gains tax date is in words you can read on a phone: held over 12 months, or held 12 months in 15 days, the date for the capital gains tax discount.
 
 ## [0.195.0] - 2026-12-11
 
@@ -4272,8 +4281,9 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.73...HEAD
-[0.195.73]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.0...v0.195.73
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.195...HEAD
+[0.195.195]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.121...v0.195.195
+[0.195.121]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.0...v0.195.121
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0

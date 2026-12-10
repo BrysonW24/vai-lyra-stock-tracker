@@ -265,7 +265,8 @@ export function PortfolioView({ data, firstView: startShort = false }: { data: D
           ))}
           {startShort && !pricesPending && sinceBought.some((line) => line.known) && (
             <p data-gain-gloss className="mt-1 text-xs text-ink-3">
-              That is the gain or loss if you sold today, before tax. Prices only, no dividends.
+              That is the gain or loss on the {costBasisText(totals.filter((t) => Number.isFinite(t.pnl)), formatCurrency)} you paid, if you
+              sold today, before tax. Prices only, no dividends.
             </p>
           )}
         </section>
