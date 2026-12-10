@@ -58,19 +58,19 @@ export function HelpDrawer({ title, subtitle, intro, terms, footnote, ariaLabel 
         {intro && <p className="text-[12px] leading-relaxed text-ink-title">{intro}</p>}
 
         <div className="space-y-2">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">What the terms mean</p>
+          <p className="text-[10px] max-md:text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">What the terms mean</p>
           {terms.map((t) => {
             const moduleEntry = t.moduleId ? getModule(t.moduleId) : undefined;
             return (
               <div key={t.term} className="rounded-cell border border-line bg-panel p-2.5">
                 <p className="flex flex-wrap items-center gap-1.5 text-[12px] font-semibold text-ink">
-                  <span className="rounded border border-line-strong bg-chrome px-1.5 py-0.5 font-mono text-[10px] text-ink-2">{t.term}</span>
+                  <span className="rounded border border-line-strong bg-chrome px-1.5 py-0.5 font-mono text-[10px] max-md:text-xs text-ink-2">{t.term}</span>
                 </p>
-                <p className="mt-1 text-[11px] leading-snug text-ink-2">{t.what}</p>
+                <p className="mt-1 text-[11px] max-md:text-xs leading-snug text-ink-2">{t.what}</p>
                 {moduleEntry && t.moduleId && (
                   <Link
                     href={getModuleHref(t.moduleId)}
-                    className="mt-1.5 inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.1em] text-blue-info transition hover:text-blue-focus"
+                    className="mt-1.5 inline-flex items-center gap-1 font-mono text-[10px] max-md:text-xs uppercase tracking-[0.1em] text-blue-info transition hover:text-blue-focus"
                   >
                     Learn more <ArrowUpRight size={11} />
                   </Link>
@@ -80,7 +80,7 @@ export function HelpDrawer({ title, subtitle, intro, terms, footnote, ariaLabel 
           })}
         </div>
 
-        <p className="rounded-cell border border-line-strong bg-panel p-2.5 font-mono text-[10px] leading-snug text-ink-3">
+        <p className="rounded-cell border border-line-strong bg-panel p-2.5 font-mono text-[10px] max-md:text-xs leading-snug text-ink-3">
           {footnote ?? DEFAULT_FOOTNOTE}
         </p>
       </DetailDrawer>

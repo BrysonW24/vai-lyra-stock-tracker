@@ -94,7 +94,7 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
               {' · '}
               {goal.returnKnown ? (
                 <span className={goal.returnDoubted ? 'text-ink-3' : returnPositive ? 'text-positive' : 'text-negative-soft'}>
-                  {returnPositive ? '+' : ''}{cur(goal.totalReturnDollars)} ({goal.totalReturnPct >= 0 ? '+' : ''}{goal.totalReturnPct}%) invested{goal.returnDoubted ? ' (split unchecked)' : ''}
+                  {returnPositive ? '+' : ''}{cur(goal.totalReturnDollars)} ({goal.totalReturnPct >= 0 ? '+' : ''}{goal.totalReturnPct}%) {goal.totalReturnDollars < 0 ? 'loss' : 'gain'}{goal.returnDoubted ? ' (split unchecked)' : ''}
                 </span>
               ) : (
                 <span>{goal.noReturn}</span>

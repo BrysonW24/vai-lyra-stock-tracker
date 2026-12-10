@@ -28,3 +28,11 @@ describe('the reader\'s day', () => {
     expect(cgtStatusFor('2026-01-01', localDayIso(morning))?.state).toBe('eligible');
   });
 });
+
+describe('dayInWords', () => {
+  it('says a calendar day in words, whatever the machine zone', async () => {
+    const { dayInWords } = await import('../local-day');
+    expect(dayInWords('2026-12-10')).toBe('Thu 10 Dec');
+    expect(dayInWords('garbage')).toBe('garbage');
+  });
+});

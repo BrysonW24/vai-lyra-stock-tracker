@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { missingLine } from '@/lib/reading-words';
 import { ChevronDown } from 'lucide-react';
 import type { SignalRow, SignalStatus } from '@/types/scanner';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -126,7 +127,7 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
       <section className="terminal-panel rounded-panel p-4">
         <div className="grid gap-5 md:grid-cols-3">
           <ExplanationList title="Triggered because" items={signal.explanation.triggeredBecause} tone="text-positive" />
-          <ExplanationList title="Missing confirmation" items={signal.explanation.missingConfirmation} tone="text-accent" />
+          <ExplanationList title="Missing confirmation" items={signal.explanation.missingConfirmation.map((line) => missingLine(line, signal))} tone="text-accent" />
           <ExplanationList title="Risk notes" items={signal.explanation.riskNotes} tone="text-negative" />
         </div>
       </section>

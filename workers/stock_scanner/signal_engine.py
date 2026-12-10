@@ -170,7 +170,9 @@ def structured_explanation(latest: IndicatorSnapshot, score: SignalScoreResult, 
     if latest.rsi_14 is not None and latest.rsi_14 < 50 and latest.rsi_delta_1 is not None and latest.rsi_delta_1 > 0:
         triggered_because.append("RSI is below 50 and rising")
     else:
-        missing_confirmation.append("RSI is not yet below 50 and rising")
+        missing_confirmation.append(
+            "RSI is below 50 but not rising yet" if latest.rsi_14 is not None and latest.rsi_14 < 50 else "RSI is not yet below 50"
+        )
 
     if latest.macd_histogram is not None and latest.macd_histogram < 0 and latest.macd_histogram_delta_1 is not None and latest.macd_histogram_delta_1 > 0:
         triggered_because.append("MACD histogram is negative but improving")

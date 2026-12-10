@@ -9,6 +9,7 @@
  */
 import { buildIdempotencyKey } from './risk-engine';
 import type { OrderIntent, OrderSide } from './types';
+import { todayHere } from '@/lib/today-here';
 
 export const BOT_STRATEGY_ID = 'lyra_paper_bot';
 export const BOT_STRATEGY_VERSION = 'v1';
@@ -33,7 +34,7 @@ export function buildPaperOrderIntent(input: BuildPaperIntentInput): OrderIntent
   const now = input.now ?? new Date();
   const symbol = input.symbol.toUpperCase();
   const quantity = Math.max(0, Math.floor(input.quantity));
-  const isoDay = now.toISOString().slice(0, 10);
+  const isoDay = todayHere(now);
   return {
     id: `intent_${symbol}_${now.getTime()}`,
     userId: input.userId,

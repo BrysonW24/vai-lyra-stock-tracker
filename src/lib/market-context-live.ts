@@ -17,6 +17,7 @@ import {
 import { getMacroContext, type MacroIndicator, type MacroSnapshot, type MacroStance } from '@/lib/macro-context';
 import { getEconomySnapshot } from '@/lib/economy/snapshot';
 import { periodLabel } from '@/lib/economy/period';
+import { secondaryFigure } from '@/components/economy/economy-format';
 import type { EconomyIndicator } from '@/lib/economy/types';
 
 interface SnapshotRow {
@@ -198,7 +199,8 @@ export function macroRowsFromEconomy(indicators: EconomyIndicator[]): {
   if (liveValue(gdp) && Number.isFinite(gdp.annual)) {
     rows['GDP (YoY)'] = {
       value: `${gdp.annual.toFixed(1)}%`,
-      change: `${signedFixed(gdp.value, 1)}% on the previous quarter`,
+      // One wording for the quarter's own move, shared with the Economy tile (economy-format.ts).
+      change: secondaryFigure(gdp),
       direction: gdp.direction,
       source: 'ABS',
       sourceUrl: gdp.sourceUrl,
