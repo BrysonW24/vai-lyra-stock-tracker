@@ -366,6 +366,11 @@ function mapPortfolio(
   direct = false,
 ): PortfolioHolding[] {
   const overlayBySymbol = latestPerSymbol(overlays);
+  // One overlay is written per lot. Value and gain are that lot's own, never another lot's of the same name.
+  const overlayByLot = new Map<string, PortfolioOverlayRecord>();
+  for (const record of overlays) {
+    if (record.position_id && !overlayByLot.has(record.position_id)) overlayByLot.set(record.position_id, record);
+  }
 
   const mapped = positions
     .filter((position) => position.is_active !== false)
@@ -390,11 +395,14 @@ function mapPortfolio(
       // Fee-inclusive, matching the worker overlay and the Solo builder - the fee-free
       // fallback overstated P/L until the overlay landed (2026-08-14 audit).
       const cost = position.average_buy_price * position.quantity + (position.brokerage_fee ?? 0);
-      const marketValue = overlay?.market_value ?? currentPrice * position.quantity;
+      // Same freshness rule as the symbol overlay above: an old overlay with no shared signal is price-only.
+      const lotRecord = overlayByLot.get(position.id) ?? null;
+      const lotOverlay = signal || isRecent(lotRecord) ? lotRecord : null;
+      const marketValue = lotOverlay?.market_value ?? currentPrice * position.quantity;
       // No cost saved: no gain, whatever the overlay worked out from a zero cost.
       const costed = position.average_buy_price > 0;
-      const unrealisedPnl = costed ? (overlay?.unrealised_pl ?? marketValue - cost) : Number.NaN;
-      const unrealisedPnlPercent = costed ? (overlay?.unrealised_pl_pct ?? (unrealisedPnl / cost) * 100) : Number.NaN;
+      const unrealisedPnl = costed ? (lotOverlay?.unrealised_pl ?? marketValue - cost) : Number.NaN;
+      const unrealisedPnlPercent = costed ? (lotOverlay?.unrealised_pl_pct ?? (unrealisedPnl / cost) * 100) : Number.NaN;
 
       return {
         id: position.id,
@@ -405,7 +413,7 @@ function mapPortfolio(
         marketValue,
         unrealisedPnl,
         unrealisedPnlPercent,
-        portfolioWeight: overlay?.portfolio_weight_pct ?? 0,
+        portfolioWeight: lotOverlay?.portfolio_weight_pct ?? 0,
         signalScore: Math.round(overlay?.signal_score ?? signal?.score ?? 0),
         scoreDelta: signal?.scoreDelta ?? readings?.scoreDelta ?? 0,
         signalStatus: (overlay?.signal_status ?? signal?.status ?? 'no_signal') as SignalStatus,

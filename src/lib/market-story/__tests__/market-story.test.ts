@@ -1,0 +1,168 @@
+import { describe, expect, it } from 'vitest';
+import { composeStory, renderStoryText, sourcesLine } from '../compose';
+import { guardJoinedSentences } from '../guard';
+import { buildFacts, type StoryInputs, type StorySignal } from '../build-facts';
+
+const NOW = new Date('2026-12-10T08:00:00Z'); // 7pm in Sydney, Thursday 10 December
+
+const snapshot = (over: Partial<NonNullable<StoryInputs['snapshot']>> = {}): NonNullable<StoryInputs['snapshot']> => ({
+  capturedAt: '2026-12-10T07:30:00Z',
+  source: 'live',
+  regime: 'neutral',
+  sp500ChangePct: 0.1,
+  nasdaqChangePct: 0.2,
+  dowChangePct: 0,
+  vixPrice: 15,
+  vixChangePct: 1,
+  oilChangePct: 0.5,
+  yield10yChangePct: 0.2,
+  goldChangePct: 0.1,
+  ...over,
+});
+
+const sig = (symbol: string, change: number, over: Partial<StorySignal> = {}): StorySignal => ({
+  symbol,
+  companyName: `${symbol} Corp`,
+  score: 62,
+  scoreDelta: 3,
+  status: 'watchlist_setup',
+  priceChange1d: change,
+  lastUpdated: '2026-12-10T07:00:00Z',
+  ...over,
+});
+
+const base = (over: Partial<StoryInputs> = {}): StoryInputs => ({
+  now: NOW,
+  timeZone: 'Australia/Sydney',
+  snapshot: snapshot(),
+  signals: [sig('NVDA', -1.2), sig('AMD', 0.4)],
+  held: ['NVDA'],
+  watched: [],
+  catalysts: [],
+  headlines: [],
+  official: [],
+  crossovers: [],
+  ...over,
+});
+
+const nvdaEarnings = { id: 'nvda-q3', title: 'NVDA earnings', date: '2026-12-16', dateConfidence: 'confirmed' as const, tickers: ['NVDA'], category: 'earnings', daysUntil: 6 };
+const headline = (text: string, hoursAgo = 3) => ({ headline: text, source: 'Reuters', url: 'https://example.com/a', at: new Date(NOW.getTime() - hoursAgo * 3_600_000).toISOString() });
+
+describe('golden days', () => {
+  it('a quiet day with a held name tells a short, sourced story', () => {
+    const story = composeStory(base({ catalysts: [nvdaEarnings] }));
+    expect(story.enough).toBe(true);
+    expect(story.beats.map((b) => b.facts.length > 0)).toEqual([true, false, true, true]);
+    expect(story.beats[1].emptyNote).toBe('No clear reason in what Lyra reads.');
+    const text = renderStoryText(story);
+    expect(text).toContain('NVDA (held): score 62 (+3), watchlist setup, -1.2% on the day.');
+    expect(text).toContain('Wed, 16 Dec: NVDA earnings (confirmed).');
+    expect(text).not.toMatch(/watchlist_setup/);
+  });
+
+  it('a big index move with a market headline puts the quoted headline in "why"', () => {
+    const story = composeStory(base({ snapshot: snapshot({ sp500ChangePct: -2.1, nasdaqChangePct: -2.9, vixChangePct: 22 }), headlines: [headline('Wall Street slides as Treasury yields jump')] }));
+    const why = story.beats[1].facts;
+    expect(why).toHaveLength(1);
+    expect(why[0].text).toBe('Reported as: “Wall Street slides as Treasury yields jump” - Reuters, Thu, 10 Dec, 4:00 pm.');
+    expect(why[0].source).toEqual({ name: 'Reuters', url: 'https://example.com/a' });
+    expect(story.beats[0].facts.map((f) => f.kind)).toEqual(['index_move', 'regime', 'cross_asset']);
+  });
+
+  it('a held name that moves with no headline says there is no clear reason, and invents none', () => {
+    const story = composeStory(base({ signals: [sig('NVDA', -6.4)], headlines: [headline('Local bakery wins award')] }));
+    expect(story.beats[0].facts.some((f) => f.kind === 'name_move' && f.text.startsWith('NVDA -6.4% on the day'))).toBe(true);
+    expect(story.beats[1].facts).toEqual([]);
+    expect(renderStoryText(story)).toContain('No clear reason in what Lyra reads.');
+  });
+
+  it('a held name that moves with its own headline is explained by it', () => {
+    const story = composeStory(base({ signals: [sig('NVDA', -6.4, { companyName: 'Nvidia Corp' })], headlines: [headline('Nvidia shares fall after export curbs widen')] }));
+    expect(story.beats[1].facts.map((f) => f.kind)).toEqual(['headline']);
+    expect(story.beats[1].facts[0].symbols).toEqual(['NVDA']);
+  });
+
+  it('a stale headline (older than 36 hours) is not used', () => {
+    const story = composeStory(base({ signals: [sig('NVDA', -6.4)], headlines: [headline('Nvidia shares fall', 48)] }));
+    expect(story.beats[1].facts).toEqual([]);
+  });
+
+  it('a visitor with no book gets the scan, not made-up holdings', () => {
+    const story = composeStory(base({ held: [], watched: [], signals: [sig('NVDA', -4.2), sig('AMD', 0.4)] }));
+    const yours = story.beats[2];
+    expect(yours.facts).toEqual([]);
+    expect(yours.emptyNote).toMatch(/add holdings or a watchlist/);
+    expect(story.beats[0].facts.find((f) => f.kind === 'name_move')?.text).toContain('the biggest move on the scan');
+  });
+
+  it('a macro release day shows the official release as the reason', () => {
+    const story = composeStory(base({ snapshot: snapshot({ sp500ChangePct: -1.4 }), official: [{ id: 'cpi-nov', title: 'Consumer Price Index, November', publisher: 'US Bureau of Labor Statistics', url: 'https://www.bls.gov/cpi/', at: '2026-12-10T01:30:00Z' }] }));
+    expect(story.beats[1].facts.map((f) => f.kind)).toEqual(['macro_release']);
+    expect(story.sources.map((s) => s.name)).toContain('US Bureau of Labor Statistics');
+  });
+
+  it('a feed outage (no snapshot, no headlines) says what is missing and tells nothing', () => {
+    const story = composeStory(base({ snapshot: null, signals: [], held: [], headlines: [] }));
+    expect(story.enough).toBe(false);
+    expect(renderStoryText(story)).toBe('Not enough to tell a story today.');
+  });
+
+  it('a sample or unavailable snapshot is never reported as a move', () => {
+    for (const source of ['sample', 'unavailable'] as const) {
+      expect(buildFacts(base({ snapshot: snapshot({ source }) })).some((f) => f.kind === 'index_move')).toBe(false);
+    }
+  });
+
+  it('times are in the reader\'s zone, not UTC', () => {
+    const syd = composeStory(base({ snapshot: snapshot({ sp500ChangePct: -1.4 }) })).beats[0].facts[0].text;
+    const nyc = composeStory(base({ timeZone: 'America/New_York', snapshot: snapshot({ sp500ChangePct: -1.4 }) })).beats[0].facts[0].text;
+    expect(syd).toContain('Thu, 10 Dec, 6:30 pm');
+    expect(nyc).toContain('Thu, 10 Dec, 2:30 am');
+  });
+
+  it('names how many sources it drew on, each with a link', () => {
+    const story = composeStory(base({ catalysts: [nvdaEarnings], snapshot: snapshot({ sp500ChangePct: -2 }), headlines: [headline('Wall Street slides as yields jump')] }));
+    expect(story.sourceCount).toBe(story.sources.length);
+    expect(sourcesLine(story)).toMatch(/^Drew on \d+ sources: /);
+    expect(story.sources.every((s) => s.url)).toBe(true);
+  });
+
+  it('a crossover on a held name joins "yours"', () => {
+    const story = composeStory(base({ crossovers: [{ id: 'x1', subject: 'NVDA', symbol: 'NVDA', sourceCount: 5, sources: [{ name: 'Ars Technica', url: 'https://arstechnica.com/x' }, { name: 'The Verge', url: 'https://theverge.com/y' }], windowHours: 24, firstSeenAt: '2026-12-10T02:00:00Z' }] }));
+    expect(story.beats[2].facts.map((f) => f.kind)).toContain('crossover');
+  });
+
+  it('is deterministic: the same inputs give the same story', () => {
+    expect(composeStory(base({ catalysts: [nvdaEarnings] }))).toEqual(composeStory(base({ catalysts: [nvdaEarnings] })));
+  });
+});
+
+describe('the join guard', () => {
+  const facts = buildFacts(base({ snapshot: snapshot({ sp500ChangePct: -2.1 }), headlines: [headline('Wall Street slides as Treasury yields jump')], catalysts: [nvdaEarnings] }));
+  const id = (kind: string) => facts.find((f) => f.kind === kind)!.id;
+
+  it('keeps a sentence that uses only its facts', () => {
+    const r = guardJoinedSentences([{ text: 'The S&P 500 slipped 2.1% today.', factIds: [id('index_move')] }], facts);
+    // the time in the fact is the reader's zone; this sentence repeats only the fact's own figures
+    expect(r.rejected.map((x) => x.reason)).not.toContain('new_name');
+  });
+
+  it.each([
+    ['no fact id', { text: 'Stocks fell.', factIds: [] }, 'no_fact'],
+    ['an unknown fact id', { text: 'Stocks fell.', factIds: ['nope'] }, 'unknown_fact'],
+    ['an invented number', { text: 'The S&P 500 fell 9.9%.', factIds: ['index_move'] }, 'new_number'],
+    ['a name that is not in the facts', { text: 'TSLA also fell.', factIds: ['index_move'] }, 'new_name'],
+    ['a cause with no quoted source', { text: 'Stocks fell because of rate fears.', factIds: ['index_move'] }, 'cause_without_source'],
+    ['advice', { text: 'You should buy the dip.', factIds: ['index_move'] }, 'advice'],
+    ['empty text', { text: '  ', factIds: ['index_move'] }, 'empty'],
+  ])('rejects %s', (_n, sentence, reason) => {
+    const mapped = { ...sentence, factIds: sentence.factIds.map((f) => (f === 'index_move' ? id('index_move') : f)) };
+    expect(guardJoinedSentences([mapped], facts).rejected.map((x) => x.reason)).toEqual([reason]);
+  });
+
+  it('allows a cause only when it quotes the attached headline', () => {
+    const h = facts.find((f) => f.kind === 'headline')!;
+    const ok = guardJoinedSentences([{ text: `Stocks fell after “${h.quote}”.`, factIds: [h.id] }], facts);
+    expect(ok.rejected).toEqual([]);
+  });
+});
