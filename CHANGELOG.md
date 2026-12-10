@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.181.47] - 2026-12-10
+
+No goal set means no progress claim, and a default is called a default.
+
+### Changed
+
+- Home no longer draws "of $2,500 next milestone", a percent, a bar, "to go" or a top-up nudge for a visitor who set no goal. It shows the value and a Set a goal button.
+- A winner flagged on your book with no risk setting of yours now says "You have not set a level for it; Lyra's default mark is +18%" instead of reading as your own rule.
+
 ## [0.181.36] - 2026-12-10
 
 Signed-out visitors: no dead doors and no signed-in controls.
@@ -4000,7 +4009,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.36...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.47...HEAD
+[0.181.47]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.36...v0.181.47
 [0.181.36]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.36
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0

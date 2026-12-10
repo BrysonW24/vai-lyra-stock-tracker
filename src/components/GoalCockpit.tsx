@@ -75,6 +75,9 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
   const pace = PACE_META[goal.pace];
   const returnPositive = goal.totalReturnDollars >= 0;
   const lead = actions[0];
+  // No goal set: the milestone ladder is Lyra's own rung, not the reader's target. No progress, pace or
+  // "to go" is drawn toward a number they never chose; the value stands alone with a way to set a goal.
+  const noGoal = goal.targetIsMilestone;
   const urgentCount = actions.filter((a) => a.urgency === 'exit' || a.urgency === 'urgent').length;
 
   return (
@@ -86,7 +89,7 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
           <h2 className="text-sm font-semibold text-ink">
             {goal.targetIsMilestone ? 'Your capital' : 'Your goal'}
           </h2>
-          {!noHoldings && (
+          {!noHoldings && !noGoal && (
             <span className={`ml-auto rounded border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] ${pace.cls}`}>{pace.label}</span>
           )}
         </div>
@@ -95,8 +98,12 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
           <div>
             <p className="font-mono text-2xl font-semibold leading-none text-ink">{cur(goal.equity)}</p>
             <p className="mt-1 text-[11px] text-ink-3">
-              of <span className="text-ink-title">{cur(goal.target)}</span> {goal.targetIsMilestone ? 'next milestone' : 'target'}
-              {' · '}
+              {noGoal ? null : (
+                <>
+                  of <span className="text-ink-title">{cur(goal.target)}</span> target
+                  {' · '}
+                </>
+              )}
               {goal.returnKnown ? (
                 <span className={goal.returnDoubted ? 'text-ink-3' : returnPositive ? 'text-positive' : 'text-negative-soft'}>
                   {returnPositive ? '+' : ''}{cur(goal.totalReturnDollars)} ({goal.totalReturnPct >= 0 ? '+' : ''}{goal.totalReturnPct}%) invested{goal.returnDoubted ? ' (split unchecked)' : ''}
@@ -106,22 +113,28 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
               )}
             </p>
           </div>
+          {!noGoal && (
           <div className="text-right">
             <p className="font-mono text-lg font-semibold leading-none text-accent">{goal.progressPct}%</p>
             <p className="mt-0.5 text-[10px] text-ink-3">{cur(goal.remaining)} to go</p>
           </div>
+          )}
         </div>
 
         {/* Progress bar from anchor to target */}
-        <div className="mt-2 h-2 overflow-hidden rounded-full bg-panel">
-          <div className="h-full rounded-full bg-gradient-to-r from-accent-border to-accent" style={{ width: `${goal.progressPct}%` }} />
-        </div>
-        <p className="mt-1.5 text-[11px] leading-snug text-ink-2">{goal.subline}</p>
+        {!noGoal && (
+          <>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-panel">
+              <div className="h-full rounded-full bg-gradient-to-r from-accent-border to-accent" style={{ width: `${goal.progressPct}%` }} />
+            </div>
+            <p className="mt-1.5 text-[11px] leading-snug text-ink-2">{goal.subline}</p>
+          </>
+        )}
         {totalsNote && <p className="mt-1 text-[11px] leading-snug text-accent">{totalsNote}</p>}
         {canSetTarget && (
           <div className="mt-2 flex items-center gap-2">
             <span className="text-[10px] text-ink-dim">
-              {goal.targetIsMilestone ? 'Climbing the milestone ladder.' : 'Tracking your own target.'}
+              {noGoal ? 'No goal set.' : 'Tracking your own target.'}
             </span>
             <GoalTargetEditor currentTarget={currentTarget} />
           </div>

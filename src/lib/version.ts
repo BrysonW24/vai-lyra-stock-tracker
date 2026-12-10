@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.47',
+    date: '2026-12-10',
+    title: 'No goal set means no progress claim, and a default is called a default',
+    highlights: [
+      'Home no longer draws "of $2,500 next milestone", a percent, a bar, "to go" or a top-up nudge for a visitor who set no goal. It shows the value and a Set a goal button.',
+      'A winner flagged on your book with no risk setting of yours now says "You have not set a level for it; Lyra\'s default mark is +18%" instead of reading as your own rule.',
+    ],
+  },
+  {
     version: '0.181.36',
     date: '2026-12-10',
     title: 'Signed-out visitors: no dead doors and no signed-in controls',
