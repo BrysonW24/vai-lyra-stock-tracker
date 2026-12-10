@@ -13,7 +13,7 @@ afterEach(cleanup);
 
 describe('the Solo sentence', () => {
   it('mentions the sample fallback', () => {
-    expect(SOLO_SCORED).toMatch(/sample data/);
+    expect(SOLO_SCORED).toMatch(/sample scores/);
   });
 
   it.each([

@@ -113,9 +113,11 @@ export interface CapitalEvent {
   smallCapRelevance: number;
 }
 
-export type InvestorAction = 'new' | 'increase' | 'reduce' | 'exit' | 'hold';
+/** `listed` is a position from a filing with no earlier filing read to compare against: no change is claimed. */
+export type InvestorAction = 'new' | 'increase' | 'reduce' | 'exit' | 'hold' | 'listed';
 
 export interface InvestorMove {
+  /** Empty when the filing's security has no US ticker we could find: it is then shown by name only. */
   symbol: string;
   name: string;
   action: InvestorAction;
@@ -134,6 +136,20 @@ export interface Investor {
   filingDate: string;
   periodEnd: string;
   moves: InvestorMove[];
+  /** 'sec' = read from the manager's own 13F filing; 'hand-typed' = the editorial list in content/. */
+  source?: 'sec' | 'hand-typed';
+  /** SEC CIK, used by the filings job to find the manager. */
+  cik?: number;
+  /** Option lines from the filing. Never part of any weight. */
+  options?: InvestorOption[];
+}
+
+export interface InvestorOption {
+  symbol: string;
+  name: string;
+  kind: 'put' | 'call';
+  /** Notional value of the underlying as a share of the reported shares book, in percent. */
+  pctOfSharesBook: number;
 }
 
 /* -------------------------------------------------------------- accessors */

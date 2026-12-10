@@ -23,12 +23,67 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.179.81',
+    version: '0.182.81',
     date: '2026-12-10',
     title: 'Solo: see what "Clear local data" removes, and download a copy first',
     highlights: [
       '"Clear local data" now opens a sheet that lists everything it removes from this browser: holdings, watchlist, plans, trade log, profile, PIN, AI key, community voting key, preferences and saved notes. Nothing is removed until you choose "Clear everything"; Cancel and Escape keep it all.',
       'New "Download a copy" beside the button in Solo and inside the sheet: one JSON file of your book, profile, settings and notes. Your PIN, any AI key, any Slack link and your community voting key are left out of the file, and so is anything the app has not named as safe to copy.',
+    ],
+  },
+  {
+    version: '0.182.0',
+    date: '2026-12-10',
+    title: 'Train 26: SEC 13F filings, stock-only regime, level alert switch, one-a-day reads',
+    highlights: [
+      'The Investor Radar page reads each manager\'s real 13F filing from the SEC: the true filing date and quarter, share positions and what changed since the quarter before. Share lines are kept apart from option lines, which are listed beside the positions and never counted in a weight. Until the filings are loaded a manager keeps the old hand-typed list, labelled as typed by hand. Needs migration 091.',
+      'The market regime (risk on, neutral, risk off) is worked out from stock measures only, the VIX and how many of the three US indexes are down, not the Fear and Greed figure, which is a crypto index; that figure is still shown, labelled Crypto Fear and Greed and linked to its source.',
+      'Alert settings have a switch for the your-level alert, on by default; switching it off stops only that alert. Needs migration 090 (adds the level_alerts column); until it is applied the alert stays on and the switch does not save.',
+      'A watchlist name is approaching when its price is above the level you set and within 5% of it, on Solo and on an account and in every message that says so; the Approaching tile says the rule when you hover it.',
+      'The morning guide, evening read and operator briefing go through one counted path, at most one of each a day, outside the alert limit; a repeat on the same day is not sent, a forced re-run still goes out, and a no-read-tonight note does not use up the day\'s read.',
+      'Solo Updates says A newer US session may have closed since this one when the session it worked out is older than the last US close.',
+      'Ask Lyra\'s follow-up questions always become tappable chips, the raw FOLLOW_UPS line is never shown, and chips no longer name a stock you have not mentioned or hold.',
+      'Simple home opens with up to three names that are setting up, then your book; on Solo your book and the setup count wait for this device and prices instead of flashing No holdings yet or $0.00; government awards read as sentences with US$ on US amounts, and text is 12px or larger with full-size tap targets.',
+      'Solo no longer shows a Last Alert column; Home and Prime setups call the engine tag closing in and keep Watch for your own list; signal events carry the time of the bar they happened on; the AU macro strip tags seeded figures sample and every change states its unit and period.',
+      'On Solo, the Trades page has a Log a trade form (bought or sold, ticker, shares, price) that writes the same device log, holdings and cash with the same Undo, and refuses a sale bigger than what you hold, with the reason beside the field.',
+      'The calendar footer says Newest event added instead of Last synced, since the date was when the newest row was first written. Migration 092 takes the public and anon execute grant off the two trade functions so only a signed-in account can call them; nothing was exposed.',
+    ],
+  },
+  {
+    version: '0.181.27',
+    date: '2026-12-10',
+    title: 'Investor Radar now reads the SEC filings',
+    highlights: [
+      "The Investor Radar page reads each manager's real 13F filing from the SEC: the true filing date and quarter, share positions and what changed since the quarter before. It was a hand-typed list that was two quarters out of date.",
+      'Share lines are kept apart from option lines, so a manager holding almost no shares of a name but large put options no longer shows as holding most of the book. Option lines are listed beside the positions and never counted in a weight.',
+      'Until the filings are loaded, a manager keeps the old hand-typed list, labelled as typed by hand.',
+    ],
+  },
+  {
+    version: '0.181.0',
+    date: '2026-12-10',
+    title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',
+    highlights: [
+      'A ticker page opens with the price, the score and a plain sentence on what the score means, before the chart; the sentence names the score band and missing confirmation and risk notes stay in front. RSI, MACD, moving averages and the change since yesterday sit under More detail, and the chart indicator buttons and Pine export under Chart tools, each with an arrow.',
+      'On a ticker page the time shown is labelled Price read when the score was read from daily prices and Last scan when it shows the stored scan; the panel comparing two reads says which they are, Past similar setups links to the measured Track Record, and the past-signals sentence names the median and the average.',
+      'If your account has never been given an alert mode, the header badge and account menu say Not set instead of Live, and show a neutral Alerts label until your account has been read; your device timezone is stored when the app loads so quiet hours follow where you are.',
+      'The home screen says Lyra is in pilot once, not twice. Setup says the scan runs about twice an hour and that the sample scores used when prices cannot be read are written by hand; the Cadence tile now reads Scans about twice an hour, scores daily instead of Alerts hourly (the scan runs at 17 and 47 past each hour).',
+      'Adding to a holding you already own no longer resets its purchase date to today, so the 12-month mark is counted from your first buy. Migration 088; it takes effect once applied.',
+    ],
+  },
+  {
+    version: '0.180.0',
+    date: '2026-12-10',
+    title: 'Train 24: honest simulation, split and price figures, readable chips',
+    highlights: [
+      'Simulation: with 5,000 cash and a 2,000 buy, the position is 40.0% of your cash, not 28.6%, and the label says it is a share of your cash; a trade larger than your cash shows a warning; exposure after the buy is measured against your total, so 10,000 of holdings plus a 2,000 buy is 80.0%, not 171.4%.',
+      'The Simulation lab starts from the live AMD price instead of a frozen one and leaves it blank when there is none, and the strategy picker no longer shows a hand-written win rate, average return or drawdown; it says not measured yet.',
+      'A holding saved with no price paid follows the share split from its buy date alone, and with no price paid and no buy date the scanner leaves the share count unchecked instead of assuming it is current.',
+      'A holding saved with no purchase date is checked against share splits of any age, not only the last year, so an old split no longer shows as a false loss; where Lyra cannot tell, it says the split is unchecked, and a holding\'s weight and the portfolio total say so while splits load or cannot be read.',
+      'Solo\'s calendar no longer shows made-up sample events, and the Event Risk Alert and the risk line in an event\'s drawer are never built from sample dates.',
+      'When Lyra could not read a live price for a name in Solo, it shows a dash instead of a sample price as current; the cost basis tile says no cost saved where none was entered, and a buy logged in chat keeps the lot\'s fee and purchase date without showing a false gain.',
+      'The 5, 20 and 60 day columns of the track record stay blank until the days have passed, and nightly labelling fills them in.',
+      'Calendar tags and alert chips are a pale tinted chip with dark text at 4.5 to 1 or better in both themes, and in the light theme red, amber and green status text is one step darker.',
     ],
   },
   {

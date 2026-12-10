@@ -22,7 +22,7 @@ interface CalendarViewProps {
   /** Server-fetched set: the synced tables when configured, re-anchored sample otherwise. */
   events: CalendarEvent[];
   source: 'live' | 'sample';
-  /** When the events were last synced (ISO), where the rows say. */
+  /** When the newest row in view was written (ISO). Not a sync time: rows that are rewritten keep their first date. */
   updatedAt?: string | null;
   /** Server-computed ISO day so SSR and hydration agree on what "today" is. */
   todayIso: string;
@@ -56,7 +56,8 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
   });
 
   // Find tickers with elevated event risk
-  const elevatedRiskTickers = signals
+  // Never from the sample set: its dates are made up, so a risk alert built on them would be invented.
+  const elevatedRiskTickers = (source === 'sample' ? [] : signals)
     .filter((signal) => {
       const risk = eventRiskForTicker(signal.symbol, signals, allEvents, today);
       return risk === 'elevated' || risk === 'moderate';
@@ -109,7 +110,7 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
                   className={`rounded-cell border px-3 py-1 font-mono text-xs ${eventRiskClass(risk)}`}
                 >
                   <span className="font-semibold">{signal.symbol}</span>
-                  {days !== null && <span className="ml-2 text-[10px] opacity-80">in {days}d</span>}
+                  {days !== null && <span className="ml-2 text-[10px]">in {days}d</span>}
                 </div>
               );
             })}
@@ -159,7 +160,7 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
           <div className="text-right text-xs text-ink-3">
             {filteredEvents.length} event{filteredEvents.length !== 1 ? 's' : ''} upcoming
             <span className="block font-mono text-[9px] uppercase tracking-[0.1em] text-ink-dim">
-              {source === 'sample' ? 'Sample set - not live events' : updatedAt ? `Last synced ${updatedAt.slice(0, 10)}` : 'Sync date not recorded'}
+              {source === 'sample' ? 'Sample set - not live events' : updatedAt ? `Newest event added ${updatedAt.slice(0, 10)}` : 'Sync date not recorded'}
             </span>
           </div>
         </div>
