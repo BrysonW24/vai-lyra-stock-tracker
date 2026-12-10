@@ -8,6 +8,7 @@ import { RISK_READ } from '@/lib/portfolio-actions';
 import { lookupMarketQuote, type MarketQuote } from '@/lib/market/quote';
 import { currencyForSymbol } from '@/lib/symbols';
 import { splitHistories, withSplits } from '@/lib/holding-splits-server';
+import { dayChangeOf } from '@/lib/day-change';
 import { laterDate, readLevel, type SplitHistory } from '@/lib/level-splits';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
 import dashboardColumns from '@/lib/dashboard-columns.json';
@@ -488,6 +489,7 @@ function mapWatchlist(
         ...(reading?.note ? { levelNote: reading.note } : {}),
         ...(unchecked ? { levelUnchecked: true } : {}),
         currentPrice,
+        dayChangePct: dayChangeOf(scanned, signal?.priceChange1d, quotes.get(item.symbol)?.changePercent),
         distanceToTarget:
           reading?.state === 'as_set' ? (overlay?.distance_to_target_price_pct ?? (quoted != null ? distance : Number.NaN)) : reading?.state === 'converted' ? distance : Number.NaN,
         signalScore: Math.round(overlay?.signal_score ?? signal?.score ?? 0),
