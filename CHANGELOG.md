@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.178.40] - 2026-12-10
+
+Four labels say what the figure is.
+
+### Changed
+
+- The calendar callout says high or medium importance, because it counts both.
+- The Updates page says when a newer US session may have closed than the read it shows.
+- The Fear and Greed tile is labelled as the crypto index and links to it.
+- An unrated finding shows NR in the drawer, as it does on the card.
+
 ## [0.177.0] - 2026-12-10
 
 Share splits reach your price levels; no setup events without an account; tiles fit a phone.
@@ -3909,7 +3920,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.40...HEAD
+[0.178.40]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.40
 [0.177.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.177.0
 [0.176.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.6...v0.176.0
 [0.175.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.5...v0.175.6

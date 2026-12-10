@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.178.40',
+    date: '2026-12-10',
+    title: 'Four labels say what the figure is',
+    highlights: [
+      'The calendar callout says high or medium importance, because it counts both.',
+      'The Updates page says when a newer US session may have closed than the read it shows.',
+      'The Fear and Greed tile is labelled as the crypto index and links to it.',
+      'An unrated finding shows NR in the drawer, as it does on the card.',
+    ],
+  },
+  {
     version: '0.177.0',
     date: '2026-12-10',
     title: 'Share splits reach your price levels; no setup events without an account; tiles fit a phone',
