@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.180.25',
+    date: '2026-12-10',
+    title: 'Solo\'s market read no longer sticks on an old session',
+    highlights: [
+      "On 10 December Solo's Updates page was still showing the US session of Friday 4 December, six days old. The read was worked out while the price source briefly served old prices and was then kept for four days under the new session's name.",
+      'A read is now kept for days only when it is for the newest session. One that is behind is shown with its own date but worked out again within minutes, and a kept read for the wrong session is worked out again instead of shown.',
+    ],
+  },
+  {
     version: '0.180.0',
     date: '2026-12-10',
     title: 'Train 24: honest simulation, split and price figures, readable chips',

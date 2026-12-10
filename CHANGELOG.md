@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.180.25] - 2026-12-10
+
+Solo's market read no longer sticks on an old session.
+
+### Changed
+
+- s Updates page was still showing the US session of Friday 4 December, six days old. The read was worked out while the price source briefly served old prices and was then kept for four days under the new session
+- A read is now kept for days only when it is for the newest session. One that is behind is shown with its own date but worked out again within minutes, and a kept read for the wrong session is worked out again instead of shown.
+
 ## [0.180.0] - 2026-12-10
 
 Train 24: honest simulation, split and price figures, readable chips.
@@ -3976,7 +3985,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.25...HEAD
+[0.180.25]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.180.25
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49
