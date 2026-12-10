@@ -1,9 +1,9 @@
 'use client';
 
 import { TapTip } from '@/components/TapTip';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { StatusBadge } from '@/components/StatusBadge';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -45,8 +45,21 @@ function useTriggerRows({ rows, signals, soloMode }: Props): WatchlistRow[] {
 
 const triggerWord = (item: WatchlistRow) => (item.levelUnchecked ? 'not checked' : item.triggerState.replaceAll('_', ' '));
 
+/** Below xl the cells sit 8px apart, so the table fits 721px at 768. */
+const cell = 'px-2 py-2 xl:px-3';
+
+function Detail({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-baseline gap-2">
+      <dt className="font-sans text-ink-3">{label}</dt>
+      <dd className="text-ink-title">{children}</dd>
+    </div>
+  );
+}
+
 export function WatchTriggers(props: Props) {
   const watchlist = useTriggerRows(props);
+  const [open, setOpen] = useState<string[]>([]);
 
   if (props.soloMode && watchlist.length === 0) {
     return (
@@ -61,66 +74,92 @@ export function WatchTriggers(props: Props) {
       {props.soloMode && watchlist.some((item) => item.scanned === false) && (
         <p className="border-b border-line px-3 py-2 font-mono text-xs text-ink-3">{SOLO_NOT_SCORED_NOTE}</p>
       )}
+      {/* Row 615: the table fits its box at laptop and tablet widths. It used to be 14 columns and at least
+          1120px, so at 1280 (797px beside the watch rule form) and 768 (721px) the last columns sat behind a
+          sideways scroll. The columns that judge a trigger stay; Category, the three technicals, the level
+          note and the note fold into a detail row each name opens, where nothing is cut. Cells are 8px
+          apart below xl. */}
       <div className="hidden overflow-x-auto md:block">
-        <table className="min-w-[1120px] text-left text-xs">
+        <table className="w-full text-left text-xs" data-watch-table>
           <thead className="bg-chrome font-mono uppercase text-ink-3">
             <tr>
-              <th className="px-3 py-2">Ticker</th>
-              <th className="px-3 py-2">Company</th>
-              <th className="px-3 py-2">Category</th>
-              <th className="px-3 py-2">Target Zone</th>
-              <th className="px-3 py-2">Current</th>
-              <th className="px-3 py-2">Day</th>
-              <th className="px-3 py-2">Distance</th>
-              <th className="px-3 py-2">
+              <th className={cell}>Ticker</th>
+              <th className={cell}>Target Zone</th>
+              <th className={cell}>Current</th>
+              <th className={cell}>Day</th>
+              <th className={cell}>Distance</th>
+              <th className={cell}>
                 <TapTip label="Setup" overlay>
                   Setup score 0-100 (RSI reset + improving MACD histogram + price near the 60-bar low + trend + volume). {SCORE_BANDS_SENTENCE} A high score = a beaten-down name showing an early turn, not buying strength.
                 </TapTip>
               </th>
-              <th className="px-3 py-2">Status</th>
-              <th className="px-3 py-2">Trigger</th>
-              <th className="px-3 py-2">RSI</th>
-              <th className="px-3 py-2">Hist</th>
-              <th className="px-3 py-2">Vol</th>
-              <th className="px-3 py-2">Note</th>
+              <th className={cell}>Status</th>
+              <th className={cell}>Trigger</th>
+              <th className={cell}>
+                <span className="sr-only">Details</span>
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {watchlist.map((item) => (
-              <tr className="font-mono text-ink-title hover:bg-line/30" key={item.symbol}>
-                <td className="px-3 py-2 font-semibold text-ink">
-                  <Link prefetch={false} href={`/tickers/${item.symbol}`} className="inline-flex items-center gap-1.5">
-                    <TickerLogo symbol={item.symbol} companyName={item.companyName} size={16} />
-                    {item.symbol} <ArrowUpRight size={11} />
-                  </Link>
-                </td>
-                <td className="px-3 py-2">{item.companyName}</td>
-                <td className="px-3 py-2">{item.category}</td>
-                <td className="px-3 py-2">
-                  {item.targetBuyZone === null
-                    ? `score ≥${item.targetSignalScore}`
-                    : formatCurrency(item.targetBuyZone, currencyForSymbol(item.symbol))}
-                  {item.levelNote && <p className="mt-1 w-64 whitespace-normal font-sans text-[11px] leading-4 text-accent">{item.levelNote}</p>}
-                </td>
-                <td className="px-3 py-2">
-                  {formatCurrency(item.currentPrice, currencyForSymbol(item.symbol))}
-                  {Number.isFinite(item.currentPrice) && <PriceAsOf stamp={item.priceAsOf} symbol={item.symbol} className="block" />}
-                </td>
-                <td className="px-3 py-2">{item.dayChangePct == null ? <span className="font-sans text-ink-3">{NO_DAY_CHANGE}</span> : <span className={toneClass(item.dayChangePct)}>{formatSignedPercent(item.dayChangePct)}</span>}</td>
-                <td className="px-3 py-2">{formatPercent(item.distanceToTarget)}</td>
-                <td className="px-3 py-2">
-                  {item.scanned === false ? '-' : <>{item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span></>}
-                </td>
-                <td className="px-3 py-2">
-                  {item.scanned === false ? <span className="text-ink-3">Not scored yet</span> : <StatusBadge status={item.signalStatus} />}
-                </td>
-                <td className="px-3 py-2 text-accent">{triggerWord(item)}</td>
-                <td className="px-3 py-2">{formatNumber(item.rsi)}</td>
-                <td className="px-3 py-2">{formatNumber(item.macdHistogram, 2)}</td>
-                <td className="px-3 py-2">{formatNumber(item.volumeRatio, 2)}x</td>
-                <td className="max-w-[260px] truncate px-3 py-2 text-ink-3">{item.notes}</td>
-              </tr>
-            ))}
+            {watchlist.map((item) => {
+              const isOpen = open.includes(item.symbol);
+              const detailId = `watch-detail-${item.symbol.replace(/[^A-Za-z0-9-]/g, '-')}`;
+              return (
+                <Fragment key={item.symbol}>
+                  <tr className="font-mono text-ink-title hover:bg-line/30">
+                    <td className={`${cell} font-semibold text-ink`}>
+                      <Link prefetch={false} href={`/tickers/${item.symbol}`} className="inline-flex items-center gap-1.5">
+                        <TickerLogo symbol={item.symbol} companyName={item.companyName} size={16} />
+                        {item.symbol} <ArrowUpRight size={11} />
+                      </Link>
+                      <span className="block max-w-[11rem] whitespace-normal break-words font-sans font-normal text-ink-3">{item.companyName}</span>
+                    </td>
+                    <td className={cell}>
+                      {item.targetBuyZone === null
+                        ? `score ≥${item.targetSignalScore}`
+                        : formatCurrency(item.targetBuyZone, currencyForSymbol(item.symbol))}
+                    </td>
+                    <td className={cell}>
+                      {formatCurrency(item.currentPrice, currencyForSymbol(item.symbol))}
+                      {Number.isFinite(item.currentPrice) && <PriceAsOf stamp={item.priceAsOf} symbol={item.symbol} className="block" />}
+                    </td>
+                    <td className={cell}>{item.dayChangePct == null ? <span className="font-sans text-ink-3">{NO_DAY_CHANGE}</span> : <span className={toneClass(item.dayChangePct)}>{formatSignedPercent(item.dayChangePct)}</span>}</td>
+                    <td className={cell}>{formatPercent(item.distanceToTarget)}</td>
+                    <td className={cell}>
+                      {item.scanned === false ? '-' : <>{item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span></>}
+                    </td>
+                    <td className={cell}>
+                      {item.scanned === false ? <span className="text-ink-3">Not scored yet</span> : <StatusBadge status={item.signalStatus} />}
+                    </td>
+                    <td className={`${cell} text-accent`}>{triggerWord(item)}</td>
+                    <td className={`${cell} text-right`}>
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        aria-controls={detailId}
+                        aria-label={`${isOpen ? 'Hide' : 'Show'} RSI, MACD, volume and notes for ${item.symbol}`}
+                        onClick={() => setOpen((current) => (current.includes(item.symbol) ? current.filter((s) => s !== item.symbol) : [...current, item.symbol]))}
+                        className="grid h-7 w-7 place-items-center rounded-cell text-ink-3 transition hover:bg-line/40 hover:text-ink"
+                      >
+                        <ChevronDown size={15} className={`transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                      </button>
+                    </td>
+                  </tr>
+                  <tr id={detailId} hidden={!isOpen} className="bg-panel-deep/40" data-watch-detail>
+                    <td colSpan={9} className="px-3 py-2.5">
+                      <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 font-mono lg:grid-cols-4">
+                        <Detail label="Category">{item.category}</Detail>
+                        <Detail label="RSI (0-100)">{formatNumber(item.rsi)}</Detail>
+                        <Detail label="MACD histogram">{formatNumber(item.macdHistogram, 2)}</Detail>
+                        <Detail label="Volume vs normal">{formatNumber(item.volumeRatio, 2)}x</Detail>
+                      </dl>
+                      {item.levelNote && <p className="mt-2 whitespace-normal font-sans text-xs leading-5 text-accent">{item.levelNote}</p>}
+                      {item.notes && <p className="mt-1 whitespace-normal break-words font-sans text-xs leading-5 text-ink-3">{item.notes}</p>}
+                    </td>
+                  </tr>
+                </Fragment>
+              );
+            })}
           </tbody>
         </table>
       </div>
