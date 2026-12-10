@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.183.79] - 2026-12-11
+
+Simple home no longer flashes "not priced" while a price is still being read.
+
+### Changed
+
+- In Solo, when a holding's price took a few seconds to arrive, Simple home showed "1 holding not priced" for one frame as it came in. That frame is gone.
+- While a price is still being read the book says "Reading BHP.AX's price". If the read ends with no price it says "Could not read BHP.AX's price just now". A name Lyra no longer covers is named as that.
+- With no price read for any holding, the book shows "Not priced yet" where it showed a total of $0.00.
+- A note on v0.180.70, which did not say it: on desktop as well as on a phone, the three setup steps on Simple home are folded behind one line, "Finish setting up - 0 of 3 done". Open the line to see them.
+
 ## [0.183.0] - 2026-12-10
 
 Train 27: your own day, a reference stock list, marked samples, honest reads.
@@ -4045,7 +4056,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.79...HEAD
+[0.183.79]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.183.79
 [0.183.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.183.0
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
 [0.181.27]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.27

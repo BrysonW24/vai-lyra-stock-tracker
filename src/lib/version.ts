@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.183.79',
+    date: '2026-12-11',
+    title: 'Simple home no longer flashes "not priced" while a price is still being read',
+    highlights: [
+      'In Solo, when a holding\'s price took a few seconds to arrive, Simple home showed "1 holding not priced" for one frame as it came in. That frame is gone.',
+      'While a price is still being read the book says "Reading BHP.AX\'s price". If the read ends with no price it says "Could not read BHP.AX\'s price just now". A name Lyra no longer covers is named as that.',
+      'With no price read for any holding, the book shows "Not priced yet" where it showed a total of $0.00.',
+      'A note on v0.180.70, which did not say it: on desktop as well as on a phone, the three setup steps on Simple home are folded behind one line, "Finish setting up - 0 of 3 done". Open the line to see them.',
+    ],
+  },
+  {
     version: '0.183.0',
     date: '2026-12-10',
     title: 'Train 27: your own day, a reference stock list, marked samples, honest reads',

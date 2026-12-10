@@ -1,6 +1,15 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { createElement, type ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+
+// Draws what the row hands to next/link, so the row's own prefetch setting can be read below.
+vi.mock('next/link', () => ({
+  default: ({ href, prefetch, children }: { href: string; prefetch?: boolean; children?: ReactNode }) =>
+    createElement('a', { href, 'data-prefetch': String(prefetch) }, children),
+}));
+import { ListRow } from '@/components/phone/ListRow';
 
 /**
  * A prefetched link sends its ticker in a web address before anyone chooses it. Links in lists built
@@ -68,6 +77,17 @@ const found = (readdirSync(src, { recursive: true }) as string[])
   .filter((file) => file.endsWith('.tsx') && !file.includes('__tests__'))
   .map((file) => ({ file: file.replace(/\\/g, '/'), tags: linkTags(readFileSync(join(src, file), 'utf8')).filter(toTicker) }))
   .filter((entry) => entry.tags.length > 0);
+
+describe('a <ListRow> with an address', () => {
+  // The list below lets any <ListRow> through without its own prefetch={false}, on the strength of
+  // this: the row draws its link with prefetch off. If the row ever stops, this goes red.
+  it('draws its link with prefetch off', () => {
+    const html = renderToStaticMarkup(createElement(ListRow, { href: '/tickers/NVDA', title: 'NVDA' }));
+    expect(html).toContain('href="/tickers/NVDA"');
+    expect(html).toContain('data-prefetch="false"');
+    expect(html).not.toMatch(/data-prefetch="(true|undefined)"/);
+  });
+});
 
 describe('links to ticker pages', () => {
   it('are each listed as the reader\'s own or public', () => {
