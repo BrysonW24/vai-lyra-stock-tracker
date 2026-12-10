@@ -23,13 +23,25 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.182.15',
+    version: '0.182.18',
     date: '2026-12-10',
     title: 'Chat: dates in your zone, a clearer trade card, readable text',
     highlights: [
       'The trade card names where its price comes from and when, in your own time zone, and says the price is checked again when you confirm. After a trade is logged there is an Open trade log link beside Undo.',
       'Last-close dates the chat is given are your calendar day, not the UTC date. A label like buy_review or buy-review is shown in plain words, while file names, paths and code are left as written.',
       'The chat panel text is at least 12px, and the header, disclosure, starters and screen-reader labels now have tests.',
+    ],
+  },
+  {
+    version: '0.182.17',
+    date: '2026-12-10',
+    title: 'Ask Lyra: first-run chat fixes',
+    highlights: [
+      'The chat never shows the scan\'s internal labels (watchlist_setup); they read as plain words in the answer and in the follow-up chips.',
+      'With your book kept on this device, the chat opens with two short lines instead of a long disclosure, starts you on questions the scan can answer, and a trade you log no longer offers follow-ups that need your book.',
+      'The chat header and footer now agree about where answers come from. Share counts show to four decimals.',
+      'The chat announces new answers to a screen reader, the message box has a name, and Close is a full-size target.',
+      'If you describe a trade with a fee or date while your book is off, Lyra points you to the trade log instead of saying it cannot see the details.',
     ],
   },
   {

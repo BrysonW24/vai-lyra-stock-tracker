@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.182.15] - 2026-12-10
+## [0.182.18] - 2026-12-10
 
 Chat: dates in your zone, a clearer trade card, readable text.
 
@@ -15,6 +15,18 @@ Chat: dates in your zone, a clearer trade card, readable text.
 - The trade card names where its price comes from and when, in your own time zone, and says the price is checked again when you confirm. After a trade is logged there is an Open trade log link beside Undo.
 - Last-close dates the chat is given are your calendar day, not the UTC date. A label like buy_review or buy-review is shown in plain words, while file names, paths and code are left as written.
 - The chat panel text is at least 12px, and the header, disclosure, starters and screen-reader labels now have tests.
+
+## [0.182.17] - 2026-12-10
+
+Ask Lyra: first-run chat fixes.
+
+### Changed
+
+- The chat never shows the scan's internal labels (watchlist_setup); they read as plain words in the answer and in the follow-up chips.
+- With your book kept on this device, the chat opens with two short lines instead of a long disclosure, starts you on questions the scan can answer, and a trade you log no longer offers follow-ups that need your book.
+- The chat header and footer now agree about where answers come from. Share counts show to four decimals.
+- The chat announces new answers to a screen reader, the message box has a name, and Close is a full-size target.
+- If you describe a trade with a fee or date while your book is off, Lyra points you to the trade log instead of saying it cannot see the details.
 
 ## [0.182.0] - 2026-12-10
 
@@ -4027,8 +4039,9 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.15...HEAD
-[0.182.15]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.182.15
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.18...HEAD
+[0.182.18]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.17...v0.182.18
+[0.182.17]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.182.17
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
 [0.181.27]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.27
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
