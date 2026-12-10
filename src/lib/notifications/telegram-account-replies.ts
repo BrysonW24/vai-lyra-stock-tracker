@@ -86,7 +86,12 @@ async function level(ctx: AccountContext, args: string): Promise<string> {
   if (off) return `Your ${symbol} level is removed.`;
   const saved = `Saved: your ${symbol} level is ${money(price!)}.`;
   const checked = await scanned(ctx, [symbol]);
-  if (checked?.has(symbol)) return `${saved} Lyra scans ${symbol}, and tells you when an hourly close crosses it.`;
+  if (checked?.has(symbol)) {
+    // Muted alerts send nothing when the level is crossed, so the promise is not made to an account that muted them.
+    const prefs = await preferences(ctx);
+    if (prefs && (prefs.alert_mode === 'muted' || prefs.mute_all === true)) return `${saved} Lyra scans ${symbol}, but your alerts are muted, so it will not message you when an hourly close crosses it.`;
+    return `${saved} Lyra scans ${symbol}, and tells you when an hourly close crosses it.`;
+  }
   return checked ? `${saved} It is not checked yet: Lyra does not scan ${symbol}. ${ONLY_SCANNED}` : `${saved} ${ONLY_SCANNED}`;
 }
 

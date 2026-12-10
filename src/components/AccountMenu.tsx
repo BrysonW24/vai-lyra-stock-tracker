@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { BellRing, BrainCircuit, LogOut, Settings } from 'lucide-react';
+import { BellRing, BrainCircuit, LogIn, LogOut, Settings } from 'lucide-react';
 import { loadProfile } from '@/lib/account';
 import { ALERT_MODES, readAccountSnooze, snoozeEndLabel, useAlertPrefs } from '@/lib/alert-prefs';
 import { OPEN_ACCOUNT_MENU_EVENT } from '@/components/AlertStatusBadge';
@@ -21,12 +21,30 @@ export function AccountMenu() {
   const [name, setName] = useState('');
   const [avatar, setAvatar] = useState('🦎');
   const ref = useRef<HTMLDivElement | null>(null);
+  // Whether a real session exists. The demo tour on a configured deploy has none ('out'), so the
+  // menu then claims no sign-in and drops the account controls. 'unknown' (before the read lands, or
+  // with no client) keeps the account controls but states nothing, so a signed-in reader never sees
+  // them flicker and nobody is told "Not signed in" before it is known.
+  const [session, setSession] = useState<'unknown' | 'in' | 'out'>('unknown');
 
   const { prefs, update, tempMuted, muteFor } = useAlertPrefs();
 
   useEffect(() => {
-    if (open && isSupabaseConfigured()) void readAccountSnooze();
-  }, [open]);
+    if (open && isSupabaseConfigured() && session !== 'out') void readAccountSnooze();
+  }, [open, session]);
+
+  useEffect(() => {
+    const supabase = isSupabaseConfigured() ? createSupabaseBrowserClient() : null;
+    if (!supabase) return;
+    let live = true;
+    supabase.auth
+      .getSession()
+      .then(({ data }) => live && setSession(data.session ? 'in' : 'out'))
+      .catch(() => live && setSession('out'));
+    return () => {
+      live = false;
+    };
+  }, []);
 
   useEffect(() => {
     const read = () => {
@@ -74,7 +92,9 @@ export function AccountMenu() {
   }
 
   const soloMode = !isSupabaseConfigured();
-  const label = name.trim() || (soloMode ? 'Your console' : 'Your account');
+  const demoTour = !soloMode && session === 'out';
+  const label = name.trim() || (soloMode ? 'Your console' : demoTour ? 'Demo tour' : 'Your account');
+  const status = soloMode ? 'Solo · this device' : session === 'in' ? 'Signed in' : demoTour ? 'Not signed in' : '';
 
   return (
     <div className="relative" ref={ref}>
@@ -97,12 +117,12 @@ export function AccountMenu() {
             </span>
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-ink">{label}</p>
-              <p className="text-[11px] text-ink-3">{soloMode ? 'Solo · this device' : 'Signed in'}</p>
+              {status && <p className="text-[11px] text-ink-3">{status}</p>}
             </div>
           </div>
 
           {/* Alert mode - colour-coded, lives here so it is actually discovered */}
-          {!soloMode && (
+          {!soloMode && session !== 'out' && (
           <div className="border-b border-line px-3 py-2.5">
             <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Alert mode</p>
             <div className="mt-1.5 grid grid-cols-2 gap-1">
@@ -203,7 +223,7 @@ export function AccountMenu() {
           >
             <BrainCircuit size={15} className="text-ink-3" /> AI Settings
           </Link>
-          {isSupabaseConfigured() && (
+          {isSupabaseConfigured() && session !== 'out' && (
             <button
               type="button"
               role="menuitem"
@@ -212,6 +232,16 @@ export function AccountMenu() {
             >
               <LogOut size={15} /> Sign out
             </button>
+          )}
+          {demoTour && (
+            <Link
+              href="/auth/signup"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-blue-info transition hover:bg-panel"
+            >
+              <LogIn size={15} /> Create a free account
+            </Link>
           )}
 
           <Link

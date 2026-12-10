@@ -145,6 +145,7 @@ export default async function OverviewPage() {
     uncostedValue: book.uncostedValue,
     noReturn: book.noGain,
     returnDoubted: book.doubted,
+    currency: book.currency,
     cashAvailable,
     monthlyContribution: inBase ? (constraints?.monthlyContribution ?? null) : null,
     targetAmount: inBase ? (constraints?.goalTargetAmount ?? null) : null,

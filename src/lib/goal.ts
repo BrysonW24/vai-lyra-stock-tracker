@@ -1,3 +1,4 @@
+import { formatCurrency } from '@/lib/format';
 /**
  * Goal engine - turns the user's capital, contributions and holdings into a single, visible
  * "where am I against my goal" read. This is the spine of the goal-oriented experience: the app
@@ -28,6 +29,8 @@ export interface GoalInput {
   noReturn?: string;
   /** The return counts a holding whose splits could not be read. */
   returnDoubted?: boolean;
+  /** The currency every amount is written in (the base currency). Defaults to USD. */
+  currency?: string;
   /** Recurring monthly top-up, if any - drives the pace-to-target estimate. */
   monthlyContribution?: number | null;
   /** Explicit user target amount, if set. Overrides the milestone ladder. */
@@ -77,11 +80,8 @@ export function nextMilestone(value: number): { from: number; to: number } {
   return { from: top, to: top * 2 };
 }
 
-const fmt = (n: number) => {
-  if (n >= 1_000_000) return `$${round2(n / 1_000_000)}M`;
-  if (n >= 1000) return `$${Math.round(n / 1000)}k`;
-  return `$${Math.round(n)}`;
-};
+// Amounts in the sentences are written like the tiles beside them (full precision, the reader's own
+// currency), so a sentence and a figure never disagree ("$2k to go" next to "$1,500.00 to go").
 
 /**
  * Compute the full goal read. Progress runs from zero to the target (an explicit target or the next
@@ -89,6 +89,7 @@ const fmt = (n: number) => {
  * `fromAnchor` still records the previous milestone for context, but no longer scales the bar.
  */
 export function computeGoalProgress(input: GoalInput): GoalProgress {
+  const fmt = (n: number) => formatCurrency(n, input.currency ?? 'USD');
   const equity = Math.max(0, Number.isFinite(input.equity) ? input.equity : 0);
   const investedBasis = Math.max(0, Number.isFinite(input.investedBasis) ? input.investedBasis : 0);
   const monthly = Math.max(0, Number(input.monthlyContribution) || 0);
@@ -146,8 +147,9 @@ export function computeGoalProgress(input: GoalInput): GoalProgress {
     remaining,
     totalReturnDollars: investedReturnDollars,
     totalReturnPct,
-    returnKnown: investedBasis > 0 || uncosted === 0,
-    noReturn: input.noReturn ?? 'No cost saved',
+    // No cost basis and nothing uncosted means no open position: there is no return, not a zero one.
+    returnKnown: investedBasis > 0,
+    noReturn: investedBasis > 0 || uncosted > 0 ? (input.noReturn ?? 'No cost saved') : 'No positions yet',
     returnDoubted: input.returnDoubted === true,
     monthsToTargetAtContribution,
     pace,
