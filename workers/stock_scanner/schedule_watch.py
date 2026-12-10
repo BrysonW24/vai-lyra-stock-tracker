@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import os
 import sys
+from zoneinfo import ZoneInfo
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -58,6 +59,12 @@ def guide_slots(now: datetime, count: int = 2) -> list[datetime]:
     return out
 
 
+def _sydney(moment: datetime) -> str:
+    """The founder reads these lines: Sydney time only - no UTC day or time is shown to anyone."""
+    local = moment.astimezone(ZoneInfo("Australia/Sydney"))
+    return f"{local:%a %d %b %H:%M} Sydney"
+
+
 def overdue(last_started: dict[str, datetime | None], now: datetime, guide_enabled: bool = True) -> list[str]:
     """One line per watched job with no run where one is expected; empty when all are fine."""
     lines: list[str] = []
@@ -72,7 +79,7 @@ def overdue(last_started: dict[str, datetime | None], now: datetime, guide_enabl
             last = last_started.get("morning_guide")
             if last is None or last < floor:
                 seen = "no run in the last 5 days" if last is None else f"last run {int((now - last).total_seconds() // 3600)}h ago"
-                lines.append(f"morning_guide: {seen}, expected one since {slots[1]:%a %d %b %H:%M} UTC (two sessions back)")
+                lines.append(f"morning_guide: {seen}, expected one since {_sydney(slots[1])} (two sessions back)")
     return lines
 
 

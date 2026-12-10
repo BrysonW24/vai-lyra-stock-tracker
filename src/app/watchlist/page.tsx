@@ -26,6 +26,9 @@ export default async function WatchlistPage() {
   const watchlist = soloMode ? [] : data.watchlist;
   const approaching = watchlist.filter((item) => item.triggerState === 'approaching').length;
   const triggered = watchlist.filter((item) => item.triggerState === 'triggered').length;
+  // Only this reader's own names: the last run's global counts (names tracked, alerts sent across
+  // every account) are not theirs and are left off.
+  const scoredCount = watchlist.filter((item) => item.scanned !== false).length;
   const bestScore = Math.max(...watchlist.map((item) => item.signalScore), 0);
 
   return (
@@ -40,10 +43,7 @@ export default async function WatchlistPage() {
             ['Approaching', approaching.toString(), 'text-accent'],
             ['Triggered', triggered.toString(), triggered > 0 ? 'text-positive' : 'text-ink-3'],
             ['Best setup', bestScore.toString(), 'text-ink'],
-            ['Tracked', data.latestRun.watchlistOverlaysCreated.toString(), 'text-blue-focus'],
-            // Engine truth from the latest run - this tile used to hardcode 'Off', which was
-            // simply false for anyone with alerts configured.
-            ['Alerts sent', data.latestRun.alertsSent.toString(), data.latestRun.alertsSent > 0 ? 'text-positive' : 'text-ink-3'],
+            ['Scored', scoredCount.toString(), 'text-blue-focus'],
           ].map(([label, value, tone]) => (
             <RuleTile key={label} label={label} value={value} tone={tone} rule={label === 'Approaching' ? APPROACHING_RULE : undefined} />
           ))}

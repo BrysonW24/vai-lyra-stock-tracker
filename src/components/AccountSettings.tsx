@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BrainCircuit, Check, ClipboardPaste, KeyRound, Lock, Send, ShieldCheck, Trash2, UserRound } from 'lucide-react';
 import {
   CURRENCIES,
@@ -29,12 +29,15 @@ import { SOLO_TRADE_SENT } from '@/lib/solo-trade-words';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { syncAccountProfile } from '@/lib/sync-onboarding';
 import { loadInterest, saveInterest, registerInterest } from '@/lib/interest';
+import { ClearLocalDataSheet, DownloadCopyButton } from '@/components/account/ClearLocalDataSheet';
 import { NotificationsSetup } from '@/components/NotificationsSetup';
 import { SoloUpgradeCta } from '@/components/SoloUpgradeCta';
 import { communitySignupHref } from '@/lib/community';
 import { aiHostingCopy } from '@/lib/ai/hosted-copy';
 import { whoAnswers, type AiStatusFacts } from '@/lib/ai/who-answers';
 import { pageTitleClass } from '@/lib/ui';
+import { FIELD_INVALID_CLASS, FieldError, fieldErrorProps } from '@/components/forms/FieldError';
+import { NAME_MAX, emailProblem, nameProblem } from '@/components/forms/checks';
 
 function Panel({ icon: Icon, title, subtitle, children }: { icon: typeof UserRound; title: string; subtitle: string; children: React.ReactNode }) {
   return (
@@ -57,6 +60,8 @@ function Panel({ icon: Icon, title, subtitle, children }: { icon: typeof UserRou
 // tabular data (tables, code, tickers) keeps font-mono elsewhere; prose inputs like name/email do not.
 const inputClass =
   'w-full rounded-cell border border-line-strong bg-panel px-2.5 py-1.5 text-[13px] text-ink-title outline-none transition focus:border-line-hair focus:ring-1 focus:ring-blue-focus/40';
+// The Solo profile boxes are a full 44px target on a phone, like the trade plan's boxes.
+const profileInputClass = `${inputClass} max-sm:min-h-[44px]`;
 const labelClass = 'mb-0.5 block text-[10px] font-medium uppercase tracking-wide text-ink-3';
 const buttonPrimary =
   'inline-flex items-center justify-center gap-1.5 rounded-cell border border-positive/40 bg-positive-tint px-3 py-1.5 text-[11px] font-medium text-positive transition hover:bg-positive/15 disabled:opacity-40';
@@ -143,6 +148,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
   const [profileSaved, setProfileSaved] = useState(false);
   const [aiSaved, setAiSaved] = useState(false);
   const [profileSaveError, setProfileSaveError] = useState<string | null>(null);
+  const [profileProblems, setProfileProblems] = useState<{ name?: string | null; email?: string | null }>({});
   const [aiSaveError, setAiSaveError] = useState<string | null>(null);
   const [pin, setPin] = useState('');
   const [pinConfirm, setPinConfirm] = useState('');
@@ -152,6 +158,8 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
   const [agentActions, setAgentActions] = useState(false);
   const [serverDeleteBusy, setServerDeleteBusy] = useState(false);
   const [privacyNote, setPrivacyNote] = useState<string | null>(null);
+  const [clearOpen, setClearOpen] = useState(false);
+  const closeClear = useCallback(() => setClearOpen(false), []);
   const emojiInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -232,6 +240,14 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
 
   function commitProfile() {
     setProfileSaveError(null);
+    // Nothing is saved, and no tick shows, while a box holds something that cannot be right.
+    const found = { name: nameProblem(profile.displayName), email: emailProblem(profile.email) };
+    setProfileProblems(found);
+    if (found.name || found.email) {
+      setProfileSaved(false);
+      document.getElementById(found.name ? 'acct-name' : 'acct-email')?.focus();
+      return;
+    }
     if (!saveProfile(profile)) {
       setProfileSaveError('Could not save on this device. Check browser storage permissions and try again.');
       return;
@@ -309,7 +325,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
   }
 
   function wipeEverything() {
-    if (!window.confirm('Clear all Lyra data stored in this browser (profile, PIN, AI key, preferences)? This cannot be undone.')) return;
+    setClearOpen(false);
     clearAllLocalData();
     setProfile(DEFAULT_PROFILE);
     setAi(DEFAULT_AI);
@@ -376,22 +392,35 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
               <label className={labelClass} htmlFor="acct-name">Display name</label>
               <input
                 id="acct-name"
-                className={inputClass}
+                className={profileProblems.name ? `${profileInputClass} ${FIELD_INVALID_CLASS}` : profileInputClass}
                 value={profile.displayName}
                 placeholder="e.g. Bryson"
-                onChange={(event) => setProfile({ ...profile, displayName: event.target.value })}
+                maxLength={NAME_MAX}
+                onChange={(event) => {
+                  setProfile({ ...profile, displayName: event.target.value });
+                  setProfileProblems((current) => ({ ...current, name: null }));
+                }}
+                {...fieldErrorProps('acct-name-error', profileProblems.name)}
               />
+              <FieldError id="acct-name-error" message={profileProblems.name} />
             </div>
             <div>
               <label className={labelClass} htmlFor="acct-email">Email (optional)</label>
               <input
                 id="acct-email"
                 type="email"
-                className={inputClass}
+                inputMode="email"
+                autoComplete="email"
+                className={profileProblems.email ? `${profileInputClass} ${FIELD_INVALID_CLASS}` : profileInputClass}
                 value={profile.email}
                 placeholder="you@example.com"
-                onChange={(event) => setProfile({ ...profile, email: event.target.value })}
+                onChange={(event) => {
+                  setProfile({ ...profile, email: event.target.value });
+                  setProfileProblems((current) => ({ ...current, email: null }));
+                }}
+                {...fieldErrorProps('acct-email-error', profileProblems.email)}
               />
+              <FieldError id="acct-email-error" message={profileProblems.email} />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -703,10 +732,11 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
                 : 'On this device, Lyra keeps your profile, preferences, board layout and any AI key in local storage. When you are signed in, your profile, settings, watchlist and paper-trade history are also saved to your private Lyra account so they follow you across devices - visible only to you, never sold. Behavioural “twin” capture stays off until you opt in.'}
             </p>
             <div className="flex flex-wrap gap-2">
+              {soloMode && <DownloadCopyButton />}
               <button
                 type="button"
-                onClick={wipeEverything}
-                className="inline-flex items-center gap-1.5 rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-xs font-medium text-negative transition hover:bg-negative/15"
+                onClick={() => setClearOpen(true)}
+                className="inline-flex min-h-11 items-center gap-1.5 self-start rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-xs font-medium text-negative transition hover:bg-negative/15"
               >
                 <Trash2 size={13} /> {CLEAR_LOCAL_LABEL}
               </button>
@@ -730,6 +760,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
               )}
             </div>
             {privacyNote && <p className="text-[11px] leading-snug text-accent">{privacyNote}</p>}
+            {clearOpen && <ClearLocalDataSheet onlyCopy={soloMode} onCancel={closeClear} onClear={wipeEverything} />}
           </div>
         </Panel>
         )}
