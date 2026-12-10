@@ -133,3 +133,25 @@ describe('a theme dossier on a phone', () => {
     expect(smallTargets(container)).toEqual([]);
   });
 });
+
+describe('labels and names that must fit on a phone', () => {
+  it('lists each theme card figure as a row, not three tiles across', () => {
+    const { container } = radar();
+    const threeAcross = [...container.querySelectorAll('.grid')].filter((el) => classesOf(el).includes('grid-cols-3') && !classesOf(el).includes('max-md:grid-cols-1'));
+    expect(threeAcross.map((el) => el.textContent?.slice(0, 40))).toEqual([]);
+    expect(container.querySelectorAll('.grid.grid-cols-3').length).toBeGreaterThan(3);
+  });
+
+  it('shows the dossier scores two across and gives a company name its own line', () => {
+    const { container } = dossier('agi-infrastructure');
+    const strip = [...container.querySelectorAll('section.grid')].find((el) => classesOf(el).includes('md:grid-cols-6'));
+    expect(classesOf(strip as Element)).toContain('grid-cols-2');
+    expect(classesOf(strip as Element)).not.toContain('grid-cols-3');
+    const names = [...container.querySelectorAll('button[aria-expanded] span.min-w-0')].filter((el) => classesOf(el).includes('md:truncate'));
+    expect(names.length).toBeGreaterThan(2);
+    for (const name of names) {
+      expect(classesOf(name)).toContain('max-md:basis-full');
+      expect(classesOf(name.parentElement as Element)).toContain('max-md:flex-wrap');
+    }
+  });
+});

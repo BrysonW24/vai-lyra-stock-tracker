@@ -114,11 +114,12 @@ export function ThemeRadar({ themes, topBySlug, latestEventBySlug }: ThemeRadarP
 
               <p className="mt-1 text-[11px] max-md:text-xs leading-snug text-ink-2 md:line-clamp-2">{t.thesis}</p>
 
-              <div className="mt-2 grid grid-cols-3 gap-1">
+              {/* Three across needs a box wider than one word of the label; on a phone each figure is a row instead. */}
+              <div className="mt-2 grid grid-cols-3 gap-1 max-md:grid-cols-1">
                 {themeStats(t).map((stat) => (
-                  <div key={stat.label} className="rounded border border-line bg-panel px-1.5 py-1">
+                  <div key={stat.label} className="rounded border border-line bg-panel px-1.5 py-1 max-md:flex max-md:items-baseline max-md:justify-between max-md:gap-3">
                     <p className="md:truncate text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">{stat.label}</p>
-                    <p className={`mt-0.5 font-mono text-[11px] max-md:text-xs font-semibold leading-none ${statTone(stat)}`}>
+                    <p className={`mt-0.5 font-mono text-[11px] max-md:text-xs font-semibold leading-none max-md:mt-0 ${statTone(stat)}`}>
                       {stat.value}
                     </p>
                   </div>

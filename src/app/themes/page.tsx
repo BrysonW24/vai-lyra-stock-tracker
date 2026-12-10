@@ -48,9 +48,10 @@ export default async function ThemesPage() {
 
           <div className="mt-1.5">
             {newestEvents.map((e) => (
-              <div key={e.id} className="flex items-center gap-2 border-b border-line py-1.5 last:border-b-0">
+              <div key={e.id} className="flex items-center gap-2 border-b border-line py-1.5 last:border-b-0 max-md:flex-wrap">
                 <span className="shrink-0 font-mono text-[9px] max-md:text-xs text-ink-3">{e.date}</span>
-                <p className="min-w-0 flex-1 md:truncate text-[11px] max-md:text-xs text-ink-title">
+                {/* On a phone who paid whom takes its own line, whole; beside the amount and the theme it was squeezed to a few pixels. */}
+                <p className="min-w-0 flex-1 md:truncate text-[11px] max-md:text-xs text-ink-title max-md:order-last max-md:basis-full">
                   {e.actor}
                   {e.beneficiary ? ` -> ${e.beneficiary}` : ''}
                 </p>

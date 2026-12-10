@@ -137,7 +137,7 @@ export function ThemeDossier({ theme, nodes, companies, events, investors }: The
       </section>
 
       {/* b) Score strip */}
-      <section className="grid grid-cols-3 gap-1.5 md:grid-cols-6">
+      <section className="grid grid-cols-2 gap-1.5 md:grid-cols-6">
         {scoreTiles.map((tile) => (
           <div className="terminal-panel rounded-panel p-2" key={tile.label}>
             <p className="md:truncate text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">{tile.label}</p>
@@ -253,10 +253,10 @@ export function ThemeDossier({ theme, nodes, companies, events, investors }: The
                   aria-expanded={open}
                   className="flex w-full items-center justify-between gap-2 px-2.5 py-2 text-left transition hover:bg-panel max-md:min-h-11"
                 >
-                  <div className="flex min-w-0 items-center gap-1.5">
+                  <div className="flex min-w-0 items-center gap-1.5 max-md:flex-wrap">
                     <TickerLogo symbol={company.symbol} companyName={company.name} size={13} />
                     <span className="shrink-0 font-mono text-[11px] max-md:text-xs font-semibold text-ink">{company.symbol}</span>
-                    <span className="min-w-0 md:truncate text-[10px] max-md:text-xs text-ink-3">{company.name}</span>
+                    <span className="min-w-0 md:truncate text-[10px] max-md:text-xs text-ink-3 max-md:basis-full">{company.name}</span>
                     <span className="hidden shrink-0 rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs text-ink-2 sm:inline">
                       {SIZE_LABEL[company.sizeBucket]}
                     </span>

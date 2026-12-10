@@ -71,12 +71,13 @@ function CompanyRow({ company, theme, open, onToggle }: CompanyRowProps) {
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="flex w-full items-center gap-2 px-2.5 py-2 text-left transition hover:bg-panel max-md:min-h-11"
+        className="flex w-full items-center gap-2 px-2.5 py-2 text-left transition hover:bg-panel max-md:min-h-11 max-md:flex-wrap"
       >
         <TickerLogo symbol={company.symbol} companyName={company.name} size={13} />
         <span className="shrink-0 font-mono text-[11px] max-md:text-xs font-semibold text-ink">{company.symbol}</span>
-        <span className="min-w-0 flex-1 md:truncate text-[10px] max-md:text-xs text-ink-3">{company.name}</span>
-        <span className="shrink-0 text-[10px] max-md:text-xs" title={theme.name} aria-hidden>
+        {/* On a phone the name takes the line under the ticker, whole; beside the score it was squeezed to a few pixels. */}
+        <span className="min-w-0 flex-1 md:truncate text-[10px] max-md:text-xs text-ink-3 max-md:order-last max-md:basis-full">{company.name}</span>
+        <span className="shrink-0 text-[10px] max-md:text-xs max-md:ml-auto" title={theme.name} aria-hidden>
           {theme.emoji}
         </span>
         <span className={`numeric shrink-0 font-mono text-sm font-semibold ${scoreTone(s.total)}`}>{s.total}</span>
@@ -281,15 +282,16 @@ export function SmallCapDiscovery({ buckets, themesBySlug, research }: SmallCapD
           />
         </div>
 
-        <div className="mt-2 grid grid-cols-3 gap-1.5">
+        {/* Three across needs a box wider than one word of the label; under 640px each count is a row instead. */}
+        <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
           {([
             ['Names tracked', namesTracked, 'text-ink'],
             ['Emerging now', emergingNow, 'text-positive'],
             ['Flagged risky', flaggedRisky, 'text-negative-soft'],
           ] as const).map(([label, value, tone]) => (
-            <div key={label} className="rounded-cell border border-line-strong bg-panel p-2">
+            <div key={label} className="rounded-cell border border-line-strong bg-panel p-2 max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-3">
               <p className="md:truncate text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">{label}</p>
-              <p className={`numeric mt-0.5 font-mono text-sm font-semibold md:text-base ${tone}`}>{value}</p>
+              <p className={`numeric mt-0.5 font-mono text-sm font-semibold max-sm:mt-0 md:text-base ${tone}`}>{value}</p>
             </div>
           ))}
         </div>

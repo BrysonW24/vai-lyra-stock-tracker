@@ -144,6 +144,22 @@ describe('/small-caps on a phone', () => {
     expect(small).toEqual([]);
   });
 
+  it('never asks a label or a name to fit a box narrower than one of its words', () => {
+    const { container } = openScreen();
+    // Three across at 320px leaves a 68px box, and one word of an uppercase label ("EMERGING") is wider.
+    const tile = [...container.querySelectorAll('p')].find((el) => el.textContent === 'Emerging now');
+    const tiles = tile?.parentElement?.parentElement as Element;
+    expect(classesOf(tiles)).toEqual(expect.arrayContaining(['grid-cols-1', 'sm:grid-cols-3']));
+    expect(classesOf(tiles)).not.toContain('grid-cols-3');
+    // Beside the ticker, the theme, the score and the action, a company name was squeezed to a few pixels.
+    const names = [...container.querySelectorAll('button[aria-expanded] > span.flex-1')];
+    expect(names.length).toBeGreaterThan(5);
+    for (const name of names) {
+      expect(classesOf(name)).toEqual(expect.arrayContaining(['max-md:order-last', 'max-md:basis-full']));
+      expect(classesOf(name.parentElement as Element)).toContain('max-md:flex-wrap');
+    }
+  });
+
   it('shows the score cells two across, not four', () => {
     const { container } = openScreen();
     const fourAcross = [...container.querySelectorAll('.grid')].filter((el) => classesOf(el).includes('grid-cols-4'));
