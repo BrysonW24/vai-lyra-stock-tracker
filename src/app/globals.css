@@ -518,6 +518,8 @@ textarea {
   .text-\[11px\],
   .text-\[11\.5px\],
   .md\:text-\[10px\],
+  .sm\:text-\[9px\],
+  .sm\:text-\[10px\],
   .sm\:text-\[9\.5px\] {
     font-size: max(var(--lyra-type-floor), 11px);
   }

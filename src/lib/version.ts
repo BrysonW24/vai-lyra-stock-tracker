@@ -25,10 +25,12 @@ export const RELEASES: Release[] = [
   {
     version: '0.177.0',
     date: '2026-12-10',
-    title: 'Without an account, no setup or opening events are sent',
+    title: 'No setup or opening events without an account; summary tiles fit a phone',
     highlights: [
       'Without an account, setup no longer sends the app setup-step events',
       'Without an account, opening a ticker, theme or candidate no longer sends the app opening event',
+      'On a narrow screen the summary tiles wrap or step down a size, so values, gains and labels are no longer cut off.',
+      'When share splits could not be read, the Largest tile names no holding.',
     ],
   },
   {

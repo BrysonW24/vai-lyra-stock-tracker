@@ -10,18 +10,22 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
  *
  * The first face also renders invisibly in normal flow as the sizer, so the tile
  * keeps its height while the visible faces animate absolutely on top of it -
- * faces must share the same structure/height.
+ * faces must share the same structure/height. Where a face can wrap onto more
+ * lines than the first, pass fitTallest: the faces then share one grid cell and
+ * the tile takes the height of the tallest.
  */
 export function RotatingFaces({
   faces,
   intervalMs = 5200,
   offsetMs = 0,
   className = '',
+  fitTallest = false,
 }: {
   faces: ReactNode[];
   intervalMs?: number;
   offsetMs?: number;
   className?: string;
+  fitTallest?: boolean;
 }) {
   const [index, setIndex] = useState(0);
   const pausedRef = useRef(false);
@@ -56,7 +60,7 @@ export function RotatingFaces({
 
   return (
     <div
-      className={`relative overflow-hidden ${className}`}
+      className={`relative overflow-hidden ${fitTallest ? 'grid grid-cols-[minmax(0,1fr)]' : ''} ${className}`}
       onMouseEnter={() => {
         pausedRef.current = true;
       }}
@@ -65,9 +69,11 @@ export function RotatingFaces({
       }}
     >
       {/* Sizer - keeps the tile's height; the animated faces overlay it. */}
-      <div className="invisible" aria-hidden>
-        {faces[0]}
-      </div>
+      {fitTallest ? null : (
+        <div className="invisible" aria-hidden>
+          {faces[0]}
+        </div>
+      )}
       {faces.map((face, i) => {
         const cls =
           i === index
@@ -76,7 +82,7 @@ export function RotatingFaces({
               ? '-translate-y-full opacity-0 transition-all duration-500 ease-out'
               : 'translate-y-full opacity-0 transition-none';
         return (
-          <div key={i} className={`absolute inset-0 ${cls}`} aria-hidden={i !== index}>
+          <div key={i} className={`${fitTallest ? '[grid-area:1/1]' : 'absolute inset-0'} ${cls}`} aria-hidden={i !== index}>
             {face}
           </div>
         );
