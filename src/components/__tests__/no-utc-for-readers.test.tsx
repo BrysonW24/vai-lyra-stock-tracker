@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 /** Row 529: a reader is never shown a UTC time. Their own zone, or Sydney time named, never a bare UTC stamp. */
+import { renderToStaticMarkup } from 'react-dom/server';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { LocalTime } from '@/components/LocalTime';
@@ -13,10 +14,11 @@ const AT = '2026-12-10T02:30:00Z'; // 1:30pm Thursday in Sydney (daylight time)
 
 describe('no reader-facing UTC', () => {
   it('LocalTime paints Sydney time named, then the browser zone, never UTC', async () => {
+    const first = renderToStaticMarkup(<LocalTime iso={AT} />);
+    expect(first).not.toMatch(/UTC/);
+    expect(first).toContain('Sydney time');
+    expect(first).toMatch(/1:30\s?pm/i);
     const { container } = render(<LocalTime iso={AT} />);
-    expect(container.textContent).not.toMatch(/UTC/);
-    expect(container.textContent).toContain('Sydney time');
-    expect(container.textContent).toMatch(/1:30\s?pm/i);
     await waitFor(() => expect(container.textContent).not.toContain('Sydney time'));
     expect(container.textContent).not.toMatch(/UTC/);
   });
