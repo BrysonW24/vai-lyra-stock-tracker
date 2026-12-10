@@ -98,6 +98,8 @@ export interface ScannerRun {
   portfolioOverlaysCreated: number;
   watchlistOverlaysCreated: number;
   alertsSent: number;
+  /** A newer scan has started and not finished: every figure above is from the last finished run. */
+  scanning?: boolean;
 }
 
 export interface AlertRow {
