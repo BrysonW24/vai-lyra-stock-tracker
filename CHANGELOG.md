@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.196.0] - 2026-12-11
+
+Train 40.
+
+### Changed
+
+- The watchlist says when each price is from: Each watchlist price now says what session it is from: a time in the exchange's own zone while the market is open (15:42 New York), the close and its day otherwise (close, Wed 9 Dec), and the word stale when it is more than one trading day old. No stamp, no mark.
+- A first holding is not an alarm, a running scan says so, and a ticker page knows your book: A book of one name no longer shows a red 1 urgent: one holding is all of the book by arithmetic, so the concentration warning only appears when there is something to compare it with.
+- A phone shows when a row is the last hourly scan: On a phone, a Signal Radar row that is the last hourly scan carries a small "hourly bars" mark beside its status, so it is clear its averages count hourly bars, not days, without a tooltip.
+
 ## [0.195.0] - 2026-12-11
 
 Train 39.
