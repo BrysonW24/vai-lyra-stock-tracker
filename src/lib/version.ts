@@ -23,11 +23,23 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.193.39',
+    version: '0.194.42',
     date: '2026-12-10',
     title: 'Score band wording comes from one place',
     highlights: [
       'The 60 (worth watching) and 75 (strong setup) lines are now read from the same constants by the scoring engine, the notification settings text, the watchlist tooltip, the default alert floor and the next-best-action list, so the words and the engine cannot drift apart.',
+    ],
+  },
+  {
+    version: '0.194.0',
+    date: '2026-12-11',
+    title: 'Train 38: a true privacy line, honest provenance, stored-scan wording, open models first',
+    highlights: [
+      'Landing page tells the truth about your book, drops the hosting list, and adds Disclaimer and Support: The Solo line now reads Your book stays in this browser. It goes to our server only when you use the AI chat or the daily brief, matching the privacy page.',
+      'Migration headers say what is live (097, 098): The headers of migrations 097 and 098 now say they are applied to the live database. Words only; the SQL is unchanged.',
+      'Open models answer first, the house key is a counted fall-back: Free open models now answer first; the house key only steps in when they cannot, and each use is counted.',
+      'Fundamentals, calendar events, IPOs and live awards carry their source: Every Fundamentals row, and each calendar event, IPO and live government award, now shows the Source line: who it came from, the day it was read in your zone, and a button to the original page. Rows kept before the source was stored show nothing rather than a guess.',
+      'A stored scan says which bars its averages count: When prices cannot be re-read and a stock page shows the last hourly scan, a line under Price vs moving averages says those averages count hourly bars, not days: the 200 covers about 31 trading days.',
     ],
   },
   {
