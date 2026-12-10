@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.195.144] - 2026-12-11
+
+Live trading is named for what it is, and its demo order uses a made-up ticker.
+
+### Changed
+
+- The /trading page, its tab and its menu entry read Live trading (switched off) in place of Live Bot.
+- The demo order the risk engine refuses is an Example order on a made-up ticker, EXMPL, never a real company beside BUY. The Demo - not your account banner and every gate stay as they were.
+
 ## [0.195.0] - 2026-12-11
 
 Train 39.
@@ -4263,7 +4272,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.144...HEAD
+[0.195.144]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.0...v0.195.144
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0

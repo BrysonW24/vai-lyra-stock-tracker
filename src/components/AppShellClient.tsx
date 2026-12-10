@@ -129,8 +129,8 @@ const navItems: NavItem[] = [
   { href: '/track-record', label: 'Track Record', short: 'Record', icon: Trophy, bucket: 'practice' },
   { href: '/calculators', label: 'Calculators', short: 'Calc', icon: Coins, bucket: 'practice' },
   // LEARN & SET UP
-  // The Live Bot is the real-money desk, so it does not sit under "no real money" (audit V4-034).
-  { href: '/trading', label: 'Live Bot', short: 'Live Bot', icon: ShieldCheck, bucket: 'learn' },
+  // Live trading is the real-money desk, switched off, so it does not sit under "no real money" (audit V4-034, V4-046).
+  { href: '/trading', label: 'Live trading (switched off)', short: 'Live (off)', icon: ShieldCheck, bucket: 'learn' },
   { href: '/education', label: 'Education', short: 'Learn', icon: GraduationCap, bucket: 'learn' },
   { href: '/settings', label: 'Strategy Rules', short: 'Rules', icon: SlidersHorizontal, bucket: 'learn' },
   { href: '/saved', label: 'Saved', short: 'Saved', icon: Bookmark, bucket: 'learn' },
