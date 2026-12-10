@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.178.51',
+    date: '2026-12-10',
+    title: 'Small icon buttons are wide enough to tap on a phone',
+    highlights: [
+      'On a phone, the Switch insight view button, the two How it works help buttons, the Previous and Next panel buttons and the holding Collapse button are at least 28px wide as well as tall.',
+    ],
+  },
+  {
     version: '0.178.49',
     date: '2026-12-10',
     title: 'Setup steps show one idea at a readable size on a phone',
