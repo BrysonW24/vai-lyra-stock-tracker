@@ -47,6 +47,7 @@
     "check:schema-drift": "node scripts/check-schema-drift.mjs",
     "check:deploy": "node scripts/check-deploy-health.mjs",
     "check:chains": "node scripts/check-skill-chains.mjs",
+    "check:client-boundary": "node scripts/check-client-boundary.mjs",
     "check:static-routes": "node scripts/check-static-routes.mjs",
     "check:app-columns": "node scripts/check-app-columns.mjs",
     "deploy:solo": "node scripts/deploy-solo.mjs",
