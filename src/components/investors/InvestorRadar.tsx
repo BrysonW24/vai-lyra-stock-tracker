@@ -17,6 +17,7 @@ const ACTION_CHIP: Record<InvestorAction, string> = {
   hold: 'border-line-hair bg-panel text-ink-2',
   reduce: 'border-accent-border bg-accent-tint text-accent',
   exit: 'border-negative/40 bg-negative/10 text-negative-soft',
+  sold_options: 'border-accent-border bg-accent-tint text-accent',
   listed: 'border-line-hair bg-panel text-ink-2',
 };
 
@@ -26,6 +27,7 @@ const ACTION_LABEL: Record<InvestorAction, string> = {
   hold: 'HELD',
   reduce: 'TRIMMED',
   exit: 'EXITED',
+  sold_options: 'SHARES SOLD; OPTIONS HELD',
   listed: 'HOLDS',
 };
 
@@ -109,7 +111,7 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
             {inv.filingType} - period ended {inv.periodEnd} - filed {inv.filingDate} -{' '}
             {inv.source === 'sec' ? 'read from the SEC filing' : 'typed by hand'}
           </p>
-          {inv.source === 'sec' && Date.now() - new Date(`${inv.filingDate}T00:00:00Z`).getTime() > 150 * 86_400_000 && (
+          {inv.source === 'sec' && Date.now() - new Date(`${inv.periodEnd}T00:00:00Z`).getTime() > 135 * 86_400_000 && (
             <p className="mt-0.5 text-[10px] text-accent">Last filed {inv.filingDate}. No newer 13F has been filed, so this is the latest the SEC has, not a current picture.</p>
           )}
           <p className="mt-1 text-[11px] leading-snug text-ink-2">{inv.strategy}</p>

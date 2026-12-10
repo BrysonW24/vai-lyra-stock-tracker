@@ -35,10 +35,12 @@ export function investorFromFiling(roster: Investor, filing: FilingRow): Investo
     const beside = optionFor(p.cusip)
       .filter((o) => o.pct_of_shares_book != null)
       .map((o) => `${o.kind} options on it worth ${o.pct_of_shares_book!.toFixed(1)}% of the shares book`);
+    // A name with no shares left but options still reported is not "exited": the book holds calls or puts on it.
+    const soldButOptions = p.action === 'exit' && optionFor(p.cusip).length > 0;
     return {
       symbol: p.symbol ?? '',
       name: p.name,
-      action: ACTIONS[p.action] ?? 'listed',
+      action: soldButOptions ? 'sold_options' : (ACTIONS[p.action] ?? 'listed'),
       ...(p.weight_pct != null ? { weightPct: Math.round(p.weight_pct * 1000) / 1000 } : {}),
       ...(beside.length ? { note: `Also reports ${beside.join(' and ')} - not counted in the weight.` } : {}),
     };

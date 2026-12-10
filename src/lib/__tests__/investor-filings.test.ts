@@ -51,3 +51,20 @@ describe('investor filings', () => {
     expect(merged[1].moves[0].weightPct).toBe(16.4);
   });
 });
+
+describe('a name sold down to options', () => {
+  it('is not called exited while the filing still reports options on it', () => {
+    const row = filing({
+      positions: [
+        { cusip: 'S', symbol: 'SNDK', name: 'Sandisk', weight_pct: 0, action: 'exit' },
+        { cusip: 'G', symbol: 'GONE', name: 'Gone Inc', weight_pct: 0, action: 'exit' },
+      ],
+      options: [{ cusip: 'S', symbol: 'SNDK', name: 'Sandisk', kind: 'call', pct_of_shares_book: 34.3 }],
+    });
+    const moves = mergeFilings([roster('a')], [row])[0].moves;
+    expect(moves.find((m) => m.symbol === 'SNDK')?.action).toBe('sold_options');
+    expect(moves.find((m) => m.symbol === 'SNDK')?.note).toContain('call options');
+    expect(moves.find((m) => m.symbol === 'GONE')?.action).toBe('exit');
+  });
+});
+
