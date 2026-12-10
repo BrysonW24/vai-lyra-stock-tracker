@@ -53,7 +53,7 @@ describe('V5B-040 what the price is as of', () => {
   });
 
   it('says latest daily close, with the fetch time as small print', () => {
-    render(<PriceAsOfTile solo sample={false} lastUpdated={new Date(Date.now() - 28_000).toISOString()} />);
+    render(<PriceAsOfTile daily sample={false} lastUpdated={new Date(Date.now() - 28_000).toISOString()} />);
     expect(screen.getByText('Price as of')).toBeTruthy();
     expect(screen.getByText('Latest daily close')).toBeTruthy();
     expect(screen.getByText(/^fetched /)).toBeTruthy();

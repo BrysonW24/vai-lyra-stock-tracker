@@ -1,9 +1,11 @@
-import type { SignalRow } from '@/types/scanner';
+import type { ReactNode } from 'react';
+import { ChevronDown } from 'lucide-react';
+import type { SignalRow, SignalStatus } from '@/types/scanner';
 import { StatusBadge } from '@/components/StatusBadge';
 import { OutcomeHistoryPanel } from '@/components/tickers/OutcomeHistoryPanel';
 import { TickerInsightsPanel, type TickerIntelProps } from '@/components/tickers/TickerInsightsPanel';
 import { SetupScorecard } from '@/components/tickers/SetupScorecard';
-import { ScanDeltaPanel } from '@/components/tickers/ScanDeltaPanel';
+import { ScanDeltaPanel, isDailyRead } from '@/components/tickers/ScanDeltaPanel';
 import { SaveButton } from '@/components/research/SaveButton';
 import { ShareButton } from '@/components/native/ShareButton';
 import { MetricHelp } from '@/components/education/MetricHelp';
@@ -13,6 +15,8 @@ import { stateLabel } from '@/lib/portfolio-actions';
 
 interface TickerDetailProps {
   signal: SignalRow;
+  /** The price chart. Rendered after the plain read, so price, score and meaning come first. */
+  chart?: ReactNode;
   /** Live-or-sample news + calendar context, resolved server-side by the page. */
   intel: Omit<TickerIntelProps, 'signal'>;
 }
@@ -55,7 +59,20 @@ function ExplanationList({ title, items, tone }: { title: string; items: string[
   );
 }
 
-export function TickerDetail({ signal, intel }: TickerDetailProps) {
+/**
+ * One clause that places the score on its scale, so 12 cannot be read like 82. It reads the
+ * band the engine already decided (signal.status); no threshold is re-derived on the screen.
+ */
+const SCORE_BAND_CLAUSE: Record<SignalStatus, string> = {
+  strong_setup: 'in the strong setup band, the top of the scale',
+  watchlist_setup: 'in the watchlist band, the middle of the scale',
+  no_signal: 'below the watchlist band, so Lyra reads no setup here',
+  weakening: 'and falling, so the setup is weakening',
+  invalidated: 'and out of the strong band, so the earlier setup no longer holds',
+  overextended: 'but the price has already run, so Lyra reads it as overextended',
+};
+
+export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
   const solo = intel.pageMode === 'solo';
   return (
     <section className="space-y-3">
@@ -79,6 +96,9 @@ export function TickerDetail({ signal, intel }: TickerDetailProps) {
               />
             </div>
             <p className="mt-1 text-sm text-ink-3">{signal.companyName}</p>
+            <p className="mt-2 max-w-xl text-[13px] leading-5 text-ink-2" data-testid="ticker-plain-read">
+              Score {signal.score} out of 100, {SCORE_BAND_CLAUSE[signal.status]}. This is the oversold-recovery score: higher means a more beaten-down stock that has started to turn up. It is research, not a call to buy or sell.
+            </p>
           </div>
           <div className="grid grid-cols-2 gap-1.5 text-right font-mono sm:grid-cols-4 lg:min-w-[520px]">
             <div className="rounded-cell border border-line-strong bg-panel p-2">
@@ -93,7 +113,7 @@ export function TickerDetail({ signal, intel }: TickerDetailProps) {
               <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">Score</p>
               <p className="truncate text-sm font-semibold md:text-base">{signal.score}/100 <span className={toneClass(signal.scoreDelta)}>{formatSignedNumber(signal.scoreDelta, 0)}</span></p>
             </div>
-            <PriceAsOfTile solo={solo} sample={signal.sample === true} lastUpdated={signal.lastUpdated} />
+            <PriceAsOfTile daily={isDailyRead(signal, solo)} sample={signal.sample === true} lastUpdated={signal.lastUpdated} />
           </div>
         </div>
       </div>
@@ -101,39 +121,6 @@ export function TickerDetail({ signal, intel }: TickerDetailProps) {
       <div className="grid gap-3 xl:grid-cols-[1.3fr_0.7fr]">
         <TickerInsightsPanel signal={signal} {...intel} />
         <SetupScorecard signal={signal} />
-      </div>
-
-      <div className="grid gap-3 xl:grid-cols-[0.85fr_1.15fr]">
-        <ScanDeltaPanel signal={signal} solo={solo} />
-
-        <section className="terminal-panel rounded-panel p-4">
-          <div className="grid gap-4 md:grid-cols-2">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Current metrics</p>
-              <p className="mt-1 text-[10px] leading-snug text-ink-dim">Tap the ? on any metric for what it means and a link into the academy.</p>
-              <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 font-mono text-xs">
-                <span className="inline-flex items-center gap-1 text-ink-3">RSI <MetricHelp moduleId="rsi" /></span>
-                <span className="text-right text-ink-title">{formatNumber(signal.rsi)} {trendArrow(signal.rsiDelta)} {formatSignedNumber(signal.rsiDelta)}</span>
-                <span className="inline-flex items-center gap-1 text-ink-3">MACD Hist <MetricHelp moduleId="macd-histogram" /></span>
-                <span className="text-right text-ink-title">{formatNumber(signal.macdHistogram, 2)} {trendArrow(signal.histDelta)} {formatSignedNumber(signal.histDelta, 2)}</span>
-                <span className="inline-flex items-center gap-1 text-ink-3">Volume ratio <MetricHelp moduleId="volume-confirmation" /></span>
-                <span className="text-right text-ink-title">{formatNumber(signal.volumeRatio, 2)}x</span>
-                <span className="inline-flex items-center gap-1 text-ink-3">60D low distance <MetricHelp moduleId="distance-from-low" /></span>
-                <span className="text-right text-ink-title">{formatPercent(signal.distanceFromLow)}</span>
-                <span className="inline-flex items-center gap-1 text-ink-3">MACD state <MetricHelp moduleId="macd" /></span>
-                <span className="text-right text-ink-title">{signal.macdState}</span>
-              </div>
-            </div>
-            <div>
-              <p className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Price vs moving averages <MetricHelp moduleId="moving-averages" /></p>
-              <div className="mt-3 space-y-3">
-                <MetricBar label="20MA" value={signal.priceVsSma20} />
-                <MetricBar label="50MA" value={signal.priceVsSma50} />
-                <MetricBar label="200MA" value={signal.priceVsSma200} />
-              </div>
-            </div>
-          </div>
-        </section>
       </div>
 
       <section className="terminal-panel rounded-panel p-4">
@@ -145,6 +132,49 @@ export function TickerDetail({ signal, intel }: TickerDetailProps) {
       </section>
 
       <OutcomeHistoryPanel signalType={signal.signalType} signalStatus={signal.status} />
+
+      {chart}
+
+      <details className="group/more terminal-panel rounded-panel p-3" data-testid="ticker-more">
+        <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 text-[12px] font-semibold text-ink-2 sm:min-h-0 [&::-webkit-details-marker]:hidden">
+          <span>More detail: RSI, MACD, moving averages and the change since yesterday</span>
+          <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-ink-3 transition-transform group-open/more:rotate-180" />
+        </summary>
+        <div className="mt-3 space-y-3">
+      <div className="grid gap-3 xl:grid-cols-[0.85fr_1.15fr]">
+            <ScanDeltaPanel signal={signal} solo={solo} />
+    
+            <section className="terminal-panel rounded-panel p-4">
+              <div className="grid gap-4 md:grid-cols-2">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Current metrics</p>
+                  <p className="mt-1 text-[10px] leading-snug text-ink-dim">Tap the ? on any metric for what it means and a link into the academy.</p>
+                  <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 font-mono text-xs">
+                    <span className="inline-flex items-center gap-1 text-ink-3">RSI <MetricHelp moduleId="rsi" /></span>
+                    <span className="text-right text-ink-title">{formatNumber(signal.rsi)} {trendArrow(signal.rsiDelta)} {formatSignedNumber(signal.rsiDelta)}</span>
+                    <span className="inline-flex items-center gap-1 text-ink-3">MACD Hist <MetricHelp moduleId="macd-histogram" /></span>
+                    <span className="text-right text-ink-title">{formatNumber(signal.macdHistogram, 2)} {trendArrow(signal.histDelta)} {formatSignedNumber(signal.histDelta, 2)}</span>
+                    <span className="inline-flex items-center gap-1 text-ink-3">Volume ratio <MetricHelp moduleId="volume-confirmation" /></span>
+                    <span className="text-right text-ink-title">{formatNumber(signal.volumeRatio, 2)}x</span>
+                    <span className="inline-flex items-center gap-1 text-ink-3">60D low distance <MetricHelp moduleId="distance-from-low" /></span>
+                    <span className="text-right text-ink-title">{formatPercent(signal.distanceFromLow)}</span>
+                    <span className="inline-flex items-center gap-1 text-ink-3">MACD state <MetricHelp moduleId="macd" /></span>
+                    <span className="text-right text-ink-title">{signal.macdState}</span>
+                  </div>
+                </div>
+                <div>
+                  <p className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Price vs moving averages <MetricHelp moduleId="moving-averages" /></p>
+                  <div className="mt-3 space-y-3">
+                    <MetricBar label="20MA" value={signal.priceVsSma20} />
+                    <MetricBar label="50MA" value={signal.priceVsSma50} />
+                    <MetricBar label="200MA" value={signal.priceVsSma200} />
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </details>
     </section>
   );
 }

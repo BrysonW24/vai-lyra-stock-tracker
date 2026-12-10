@@ -40,7 +40,7 @@ interface TourStep {
 const STEPS: TourStep[] = [
   { icon: Sparkles, title: 'Welcome to your console', body: 'This is the Command Centre - your daily home. The strongest setups, your holdings, and a plain-English brief, all in one glance.' },
   { icon: BrainCircuit, title: 'Daily brief', body: 'Every visit opens with a grounded read of the day: the market backdrop, the leading setup, what is moving in your book, and what to watch.' },
-  { icon: Radar, title: 'Signal Radar', body: 'Each US name in the hourly scan is scored 0-100 from hard maths - RSI, MACD, trend, volume, price location. Ranked so you always know what deserves attention.', href: '/radar', hrefLabel: 'Open Radar' },
+  { icon: Radar, title: 'Signal Radar', body: 'Each US name in the scan, about twice an hour, is scored 0-100 from hard maths - RSI, MACD, trend, volume, price location. Ranked so you always know what deserves attention.', href: '/radar', hrefLabel: 'Open Radar' },
   { icon: BarChart3, title: 'Ticker detail', body: 'Click any ticker for the full picture: candles, the momentum chart, the score breakdown, and exactly why it is flagged - plus what would invalidate it.' },
   { icon: BriefcaseBusiness, title: 'Your portfolio', body: 'Add what you own and the signals get personal: what to review, what is cooling, your momentum board front and centre.', href: '/portfolio', hrefLabel: 'Add holdings' },
   { icon: Star, title: 'Your watchlist', body: 'Track the setups you want to catch. Set a target and Lyra tells you when one is getting close.', href: '/watchlist', hrefLabel: 'Build a watchlist' },
