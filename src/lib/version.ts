@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.188.24',
+    date: '2026-12-10',
+    title: 'Old setups always get measured; GlobalFoundries is a chip foundry',
+    highlights: [
+      'The nightly outcome job now looks back 125 days instead of 90, past the 120-day cut-off the retention script uses, so a setup can no longer reach pruning age without a measured outcome (which made the prune refuse to run). GlobalFoundries moves from the cybersecurity theme to semiconductors.',
+    ],
+  },
+  {
     version: '0.188.0',
     date: '2026-12-11',
     title: 'Train 32: your own today, phone fixes, a shared Source link',
