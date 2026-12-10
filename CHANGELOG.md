@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.194.185] - 2026-12-11
+
+More small controls are 44px on a touch screen.
+
+### Changed
+
+- The "?" rings on the radar, catalysts, themes and supply chain, and the Emerging Winner explain dot, are 44px buttons everywhere with the small ring drawn inside, so nothing beside them moves.
+- On a phone or tablet, the Ask Lyra chevron, the Insight view switch, the Comparison remove chips and the plan's checkbox labels reach 44px.
+
 ## [0.194.184] - 2026-12-11
 
 Small controls are 44px on a touch screen.
@@ -4258,7 +4267,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.194.184...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.194.185...HEAD
+[0.194.185]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.194.184...v0.194.185
 [0.194.184]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.194.0...v0.194.184
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0

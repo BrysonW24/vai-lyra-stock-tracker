@@ -1,4 +1,5 @@
 'use client';
+import { TAP } from '@/lib/tap';
 
 import { useState, useEffect, useMemo } from 'react';
 import type { DashboardData, SignalRow } from '@/types/scanner';
@@ -100,7 +101,7 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
                   type="button"
                   onClick={() => removeTicker(t)}
                   title="Remove"
-                  className="inline-flex items-center gap-1 rounded-full border border-line-strong bg-panel-deep px-2 py-0.5 font-mono text-[11px] font-semibold text-ink max-md:min-h-11 max-md:px-3 max-md:text-xs transition hover:border-negative/50"
+                  className={`inline-flex items-center gap-1 rounded-full border border-line-strong bg-panel-deep px-2 py-0.5 font-mono text-[11px] font-semibold text-ink max-md:min-h-11 max-md:px-3 max-md:text-xs transition hover:border-negative/50 ${TAP}`}
                 >
                   {t} <span className="text-ink-3">×</span>
                 </button>

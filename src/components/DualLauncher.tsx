@@ -89,7 +89,7 @@ export function DualLauncher() {
               type="button"
               onClick={flip}
               aria-label="Switch action"
-              className="grid h-7 w-6 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-9 place-items-center rounded-full text-ink-dim transition hover:text-ink-title"
+              className="grid h-7 w-6 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-9 [@media(pointer:coarse)]:min-w-11 place-items-center rounded-full text-ink-dim transition hover:text-ink-title"
             >
               <ChevronRight size={14} />
             </button>

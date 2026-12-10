@@ -77,7 +77,7 @@ function fmtVal(v: number | string | null): string {
 }
 
 /** A "?" toggle that reveals a one-line plain-English definition on tap. Start simple, expand to complex. */
-function Explain({ label, children }: { label: string; children: React.ReactNode }) {
+export function Explain({ label, children }: { label: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <span className="inline-flex flex-wrap items-baseline gap-x-1.5">
@@ -86,9 +86,12 @@ function Explain({ label, children }: { label: string; children: React.ReactNode
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-label={open ? 'Hide explanation' : 'What does this mean?'}
-        className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-line text-ink-3 hover:text-ink-title"
+        // A 44px button around the 15px dot (row 605); the margin, (44 - 15) / 2, gives the space back.
+        className="-m-[14.5px] inline-flex h-11 w-11 shrink-0 items-center justify-center text-ink-3 hover:text-ink-title"
       >
-        <Info size={10} />
+        <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-line">
+          <Info size={10} />
+        </span>
       </button>
       {open && (
         <span className="mt-1 block w-full text-[11px] leading-snug text-ink-3">{children}</span>

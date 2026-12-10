@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.194.185',
+    date: '2026-12-11',
+    title: 'More small controls are 44px on a touch screen',
+    highlights: [
+      'The "?" rings on the radar, catalysts, themes and supply chain, and the Emerging Winner explain dot, are 44px buttons everywhere with the small ring drawn inside, so nothing beside them moves.',
+      'On a phone or tablet, the Ask Lyra chevron, the Insight view switch, the Comparison remove chips and the plan\'s checkbox labels reach 44px.',
+    ],
+  },
+  {
     version: '0.194.184',
     date: '2026-12-11',
     title: 'Small controls are 44px on a touch screen',

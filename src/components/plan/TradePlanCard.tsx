@@ -1,4 +1,5 @@
 'use client';
+import { TAP } from '@/lib/tap';
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -340,11 +341,11 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
               <p className={glossCls}>Risk % is the share of the account you would lose if the stop is hit. Max pos % is the most of the account one position may take.</p>
             </div>
             <div className="flex flex-wrap gap-4 pt-1">
-              <label className="flex items-center gap-2 text-xs text-ink-2 max-sm:min-h-[44px]">
+              <label className={`flex items-center gap-2 text-xs text-ink-2 max-sm:min-h-[44px] ${TAP}`}>
                 <input type="checkbox" checked={wholeShares} onChange={(e) => setWholeShares(e.target.checked)} />
                 Whole shares only
               </label>
-              <label className="flex items-center gap-2 text-xs text-ink-2 max-sm:min-h-[44px]">
+              <label className={`flex items-center gap-2 text-xs text-ink-2 max-sm:min-h-[44px] ${TAP}`}>
                 <input type="checkbox" checked={crossCurrency} onChange={(e) => setCrossCurrency(e.target.checked)} />
                 Cross-currency (FX cost)
               </label>
