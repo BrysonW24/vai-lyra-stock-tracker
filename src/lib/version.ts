@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.50',
+    date: '2026-12-10',
+    title: 'A pull request that cannot run its checks is no longer read as clean',
+    highlights: [
+      'A one-line readiness check (npm run pr-ready -- <number>) reports whether a pull request conflicts with main, which commit it is at, and every CI job result, and fails when a job is missing, unfinished or red.',
+    ],
+  },
+  {
     version: '0.178.49',
     date: '2026-12-10',
     title: 'Setup steps show one idea at a readable size on a phone',
