@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { resolveGovAwards } from '@/lib/ingestion/usaspending';
+import { storeLiveAwards } from '@/lib/ingestion/store-awards';
+import { createSupabaseServiceClient } from '@/lib/supabase/server';
 
 // Node runtime (uses the shared cache + resilience helpers); revalidated by the 6h cache inside
 // resolveGovAwards, so this route is cheap even under frequent polling.
@@ -13,10 +15,19 @@ export const dynamic = 'force-dynamic';
  * disclose staleness. The underlying pull is cached 6h and degrades to the sample on any failure, so
  * this is safe to call on the request path and safe to warm from a cron tick.
  *
- * Public + read-only: federal award data is public and no secret is involved.
+ * Public GET: federal award data is public and no secret is involved. It also keeps the live awards it
+ * read (migration 095), but only when the 6h cache has refreshed since the last keep, so polling the
+ * route cannot drive writes.
  */
+let lastKeptFetchAt = '';
 export async function GET() {
   const resolved = await resolveGovAwards();
+  // Keep what was read, with its source link (migration 095; a no-op until it is applied).
+  let stored = 0;
+  if (resolved.fetchedAt !== lastKeptFetchAt) {
+    lastKeptFetchAt = resolved.fetchedAt;
+    stored = await storeLiveAwards(createSupabaseServiceClient(), resolved.awards, resolved.fetchedAt);
+  }
   return NextResponse.json(
     {
       ok: true,
@@ -27,6 +38,7 @@ export async function GET() {
         live: resolved.liveAwardCount,
         recipientsQueried: resolved.recipientsQueried,
         recipientsWithAwards: resolved.recipientsWithAwards,
+        stored,
       },
       awards: resolved.awards,
     },

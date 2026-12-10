@@ -633,8 +633,8 @@ function RadarDetail({ s }: { s: SignalRow }) {
 }
 
 /** Notable sub-signals to surface as "fundamentals inspected" - real values the engine actually read. */
-function inspectedSubsignals(domains: EWDomain[]): { label: string; value: string; score: number | null }[] {
-  const out: { label: string; value: string; score: number | null }[] = [];
+function inspectedSubsignals(domains: EWDomain[]): { label: string; value: string; score: number | null; text?: string }[] {
+  const out: { label: string; value: string; score: number | null; text?: string }[] = [];
   for (const d of domains) {
     if (d.coverage === 'unavailable') continue;
     for (const s of d.subsignals) {
@@ -645,7 +645,12 @@ function inspectedSubsignals(domains: EWDomain[]): { label: string; value: strin
             ? s.value.toLocaleString('en-US')
             : String(Number(s.value.toFixed(2)))
           : String(s.value ?? '-');
-      out.push({ label: s.name.replace(/_/g, ' '), value, score: s.score });
+      // The 13F figure is only the 8 tracked managers' largest listed positions: say so wherever it is printed.
+      const text =
+        s.name === 'institutional_ownership_change_pct' && typeof s.value === 'number'
+          ? `Institutional ownership change: ${s.value > 0 ? '+' : ''}${Number(s.value.toFixed(1))}% among the managers Lyra tracks (their largest listed positions only)`
+          : undefined;
+      out.push({ label: s.name.replace(/_/g, ' '), value, score: s.score, ...(text ? { text } : {}) });
     }
   }
   return out.slice(0, 10);
@@ -712,7 +717,9 @@ function EwDetail({ r, focus }: { r: EmergingWinnerResult; focus: string[] }) {
       {funds.length ? (
         <Section title="Fundamentals inspected">
           <div className="space-y-1">
-            {funds.map((f, i) => (
+            {funds.map((f, i) => f.text ? (
+              <p key={i} className="text-[12px] text-ink-2">{f.text}</p>
+            ) : (
               <div key={i} className="flex items-baseline justify-between gap-2 text-[11px]">
                 <span className="truncate text-ink-2">{f.label}</span>
                 <span className="flex shrink-0 items-baseline gap-2">
