@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.179.31] - 2026-12-10
+
+A sample price is never used as a price on Saved, Plan or the paper account.
+
+### Changed
+
+- When Lyra could not read a live price for a name, the sample price it falls back to is no longer shown as the current price on Saved or used to size a trade on Plan.
+- The paper account no longer marks a position to a sample price, in the saved account or on the device; it shows the position at its entry price until a real price is read.
+
 ## [0.179.0] - 2026-12-10
 
 Train 23: honest messages, send results, phone sizes and paper figures.
@@ -3961,7 +3970,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.31...HEAD
+[0.179.31]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.179.31
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49
 [0.178.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.0

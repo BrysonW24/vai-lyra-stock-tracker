@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.31',
+    date: '2026-12-10',
+    title: 'A sample price is never used as a price on Saved, Plan or the paper account',
+    highlights: [
+      'When Lyra could not read a live price for a name, the sample price it falls back to is no longer shown as the current price on Saved or used to size a trade on Plan.',
+      'The paper account no longer marks a position to a sample price, in the saved account or on the device; it shows the position at its entry price until a real price is read.',
+    ],
+  },
+  {
     version: '0.179.0',
     date: '2026-12-10',
     title: 'Train 23: honest messages, send results, phone sizes and paper figures',
