@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.183.43] - 2026-12-10
+
+A stored hourly scan says its averages are hourly bars, not days.
+
+### Changed
+
+- When prices could not be re-read and a ticker shows the worker's last hourly scan, its averages read "200 bars (hourly)", "50 bars (hourly)" and "20 bars (hourly)" (about 31, 8 and 3 trading days) and RSI reads "RSI 14 (hourly bars)", on the radar table, the ticker page, the setup read and the model lab. A line says why it is shown. A recomputed row keeps the day wording.
+
 ## [0.183.31] - 2026-12-10
 
 A stored hourly scan says its averages are hourly bars, not days.
@@ -4053,7 +4061,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.31...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.43...HEAD
+[0.183.43]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.183.43
 [0.183.31]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.183.31
 [0.183.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.183.0
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
