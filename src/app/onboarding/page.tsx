@@ -1026,6 +1026,7 @@ export default function OnboardingPage() {
             value={state.strategy! as StrategyValue}
             onChange={(strategy) => setState({ ...state, strategy })}
             onNext={handleNext}
+            beginner={state.profile?.experienceLevel === 'beginner'}
           />
         );
 

@@ -88,7 +88,7 @@ export const EDUCATION_MODULES: EducationModule[] = [
     howConsoleUsesIt:
       'Distance from low (52-week or recent) is displayed in the signal table. Support and resistance levels inform watchlist target zones. Portfolio risk state accounts for proximity to support.',
     liveExampleHint:
-      'Check the watchlist to see target buy zones-these are derived from support levels. A stock approaching its target buy zone has declining trigger distance.',
+      'Check the watchlist to see the levels you set. A stock approaching your level is getting closer to it each day.',
   },
   {
     id: 'momentum-recovery',

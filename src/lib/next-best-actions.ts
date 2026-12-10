@@ -105,7 +105,7 @@ export function computeNextBestActions(
       symbol: s.symbol,
       // Named as the ticker page names it: the oversold-recovery score, not a momentum reading.
       title: `${s.symbol} scores ${Math.round(s.score)} - a strong oversold-recovery setup`,
-      detail: `${s.companyName ?? s.symbol} is not on your watchlist yet - track it to catch the trigger.`,
+      detail: `${s.companyName ?? s.symbol} is not on your watchlist yet. Add it to see when it reaches your level.`,
       cta: { label: 'Add to watchlist', addWatchlist: true },
     });
   }
