@@ -12,7 +12,7 @@
 --
 -- The old 7-argument function is dropped (a second overload would make rpc() calls ambiguous), and the
 -- new one gets the same grants as 092: signed-in accounts only, not public or anon.
--- NOT APPLIED. Idempotent: add column if not exists, drop if exists, create or replace.
+-- Applied to the live database on 11 Dec 2026. Idempotent: add column if not exists, drop if exists, create or replace.
 
 alter table public.user_trade_logs add column if not exists fee numeric not null default 0;
 alter table public.user_trade_logs add column if not exists traded_on date;
