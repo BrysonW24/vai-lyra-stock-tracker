@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.187.95] - 2026-12-11
+
+Radar on a phone: the price is back on each row.
+
+### Changed
+
+- On a phone each radar row shows the price again, beside the company name; only the name is shortened when space runs out.
+
 ## [0.186.82] - 2026-12-11
 
 Radar on a phone: three things a row, and filters that say what they keep.
@@ -4123,7 +4131,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.82...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.95...HEAD
+[0.187.95]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.82...v0.187.95
 [0.186.82]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.80...v0.186.82
 [0.186.80]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.186.80
 [0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0

@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.187.95',
+    date: '2026-12-11',
+    title: 'Radar on a phone: the price is back on each row',
+    highlights: [
+      'On a phone each radar row shows the price again, beside the company name; only the name is shortened when space runs out.',
+    ],
+  },
+  {
     version: '0.186.82',
     date: '2026-12-11',
     title: 'Radar on a phone: three things a row, and filters that say what they keep',
