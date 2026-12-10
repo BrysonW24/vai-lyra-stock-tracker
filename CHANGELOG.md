@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.192.140] - 2026-12-11
+
+Watchlist: plain column names, and counts only once there is something to count.
+
+### Changed
+
+- The watchlist table says Your level, Alert, RSI (0-100), MACD trend and Volume vs normal, x in place of Target Zone, Trigger, RSI, Hist and Vol, and each column explains itself when you point at it.
+- In an account the count tiles appear once you watch a name, and each one says what it counts with one tap.
+
 ## [0.192.0] - 2026-12-11
 
 Train 36.
@@ -4212,7 +4221,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.140...HEAD
+[0.192.140]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.0...v0.192.140
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0

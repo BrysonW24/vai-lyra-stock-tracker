@@ -65,7 +65,7 @@ export function WatchTriggers(props: Props) {
               <th className="px-3 py-2">Ticker</th>
               <th className="px-3 py-2">Company</th>
               <th className="px-3 py-2">Category</th>
-              <th className="px-3 py-2">Target Zone</th>
+              <th className="px-3 py-2" title="The price, or failing that the setup score, you asked to be told about">Your level</th>
               <th className="px-3 py-2">Current</th>
               <th className="px-3 py-2">Distance</th>
               <th className="px-3 py-2">
@@ -74,10 +74,10 @@ export function WatchTriggers(props: Props) {
                 </TapTip>
               </th>
               <th className="px-3 py-2">Status</th>
-              <th className="px-3 py-2">Trigger</th>
-              <th className="px-3 py-2">RSI</th>
-              <th className="px-3 py-2">Hist</th>
-              <th className="px-3 py-2">Vol</th>
+              <th className="px-3 py-2" title="Whether your level has been reached">Alert</th>
+              <th className="px-3 py-2" title="Relative strength index, 0-100: under 30 is oversold, over 70 overbought">RSI (0-100)</th>
+              <th className="px-3 py-2" title="The MACD histogram: above 0 the short-term trend is rising, below 0 falling">MACD trend</th>
+              <th className="px-3 py-2" title="Volume against its usual level: 1.0x is a normal day">Volume vs normal, x</th>
               <th className="px-3 py-2">Note</th>
             </tr>
           </thead>

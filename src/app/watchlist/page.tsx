@@ -1,7 +1,6 @@
 import { scoreBandsText } from '@/lib/score-bands';
 import { BellPlus } from 'lucide-react';
-import { APPROACHING_RULE } from '@/lib/watchlist-rule';
-import { RuleTile } from '@/components/TapTip';
+import { WatchlistCounts } from '@/components/watchlist/WatchlistCounts';
 import { AppShell } from '@/components/AppShell';
 import { AddWatchRuleForm } from '@/components/watchlist/AddWatchRuleForm';
 import {
@@ -24,30 +23,13 @@ export default async function WatchlistPage() {
   // Static demo watchlist rows are a market showcase, not this Solo user's watchlist: Solo rows
   // are built in the browser by WatchTriggers.
   const watchlist = soloMode ? [] : data.watchlist;
-  const approaching = watchlist.filter((item) => item.triggerState === 'approaching').length;
-  const triggered = watchlist.filter((item) => item.triggerState === 'triggered').length;
-  // Only this reader's own names: the last run's global counts (names tracked, alerts sent across
-  // every account) are not theirs and are left off.
-  const scoredCount = watchlist.filter((item) => item.scanned !== false).length;
-  const bestScore = Math.max(...watchlist.map((item) => item.signalScore), 0);
-
   return (
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
         {soloMode ? (
           <SoloWatchlistMetrics signals={data.signals} />
         ) : (
-        <section className="grid grid-cols-2 gap-1.5 min-[400px]:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
-          {[
-            ['Watching', watchlist.length.toString(), 'text-ink'],
-            ['Approaching', approaching.toString(), 'text-accent'],
-            ['Triggered', triggered.toString(), triggered > 0 ? 'text-positive' : 'text-ink-3'],
-            ['Best setup', bestScore.toString(), 'text-ink'],
-            ['Scored', scoredCount.toString(), 'text-blue-focus'],
-          ].map(([label, value, tone]) => (
-            <RuleTile key={label} label={label} value={value} tone={tone} rule={label === 'Approaching' ? APPROACHING_RULE : undefined} />
-          ))}
-        </section>
+          <WatchlistCounts rows={watchlist} />
         )}
 
         {soloMode && <LocalWatchRules showEmpty />}
