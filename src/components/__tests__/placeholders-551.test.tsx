@@ -5,7 +5,7 @@
  * dim ink (readable, well under typed text) and say "e.g.". The rating prompt's Send, before a star
  * is picked, is a flat grey button with readable words, not white on a faded gradient.
  */
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -77,13 +77,38 @@ describe('the rating prompt before a star is picked', () => {
     window.history.pushState({}, '', '/?rate=now');
     render(<RatingPrompt />);
     const send = (await waitFor(() => screen.getByRole('button', { name: 'Send' }))) as HTMLButtonElement;
-    expect(send.disabled).toBe(true);
+    expect(send.getAttribute('aria-disabled')).toBe('true');
     const classes = classesOf(send);
     // The gradient is taken off and the fill and words are set; nothing fades the button.
-    expect(classes).toEqual(expect.arrayContaining(['disabled:bg-none', 'disabled:bg-panel-deep', 'disabled:text-ink-dim']));
-    expect(classes.filter((cls) => /^disabled:opacity-/.test(cls))).toEqual([]);
+    expect(classes).toEqual(expect.arrayContaining(['aria-disabled:bg-none', 'aria-disabled:bg-panel-deep', 'aria-disabled:text-ink-dim']));
+    expect(classes.filter((cls) => /^(aria-)?disabled:opacity-/.test(cls))).toEqual([]);
     for (const theme of THEMES) {
       expect(contrast(token('ink-dim', theme), token('panel-deep', theme))).toBeGreaterThanOrEqual(4.5);
     }
+  });
+
+  it('says in words why Send does nothing yet, keeps it reachable, and drops the reason after a star', async () => {
+    window.history.pushState({}, '', '/?rate=now');
+    const fetchSpy = vi.fn(async () => ({ ok: true, json: async () => ({}) }));
+    vi.stubGlobal('fetch', fetchSpy);
+    render(<RatingPrompt />);
+    const send = (await waitFor(() => screen.getByRole('button', { name: 'Send' }))) as HTMLButtonElement;
+    // Not natively disabled, so it stays in the tab order and a keyboard reader reaches it.
+    expect(send.disabled).toBe(false);
+    send.focus();
+    expect(document.activeElement).toBe(send);
+    const why = screen.getByText('Pick a star to send.');
+    expect(why.id).toBe('rating-send-why');
+    expect(send.getAttribute('aria-describedby')).toBe('rating-send-why');
+    // 12px, visible text.
+    expect(classesOf(why)).toContain('text-xs');
+    // A click before a star sends nothing.
+    fireEvent.click(send);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    // After one star the reason goes, and Send is live.
+    fireEvent.click(screen.getAllByRole('button', { name: /star/i })[3]);
+    expect(screen.queryByText('Pick a star to send.')).toBeNull();
+    expect(send.getAttribute('aria-disabled')).toBe('false');
+    expect(send.getAttribute('aria-describedby')).toBeNull();
   });
 });

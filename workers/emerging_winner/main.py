@@ -122,6 +122,14 @@ def load_real_candidates(*, limit: int) -> list[tuple[str, dict]]:
         except Exception:  # noqa: BLE001 - no names -> government stays honestly unavailable
             company_names = {}
 
+    # What the tracked managers' 13F filings say about each name (empty until investor_filings has rows).
+    try:
+        from .institutional_source import load_changes
+
+        institutional = load_changes(EmergingWinnerRepo().client)
+    except Exception:  # noqa: BLE001 - no 13F data -> that sub-signal stays not measured
+        institutional = {}
+
     out: list[tuple[str, dict]] = []
     themed = with_sponsorship = with_government = 0
     for sym in symbols:
@@ -140,6 +148,9 @@ def load_real_candidates(*, limit: int) -> list[tuple[str, dict]]:
                     sponsorship = sponsorship_features(cik, bundle, source_cache, as_of=today)
                 except Exception:  # noqa: BLE001 - insider read failure never fails the name
                     sponsorship = None
+            held_change = institutional.get(sym.upper())
+            if held_change is not None:
+                sponsorship = {**(sponsorship or {}), "institutional_ownership_change_pct": held_change}
             government = None
             name_ent = company_names.get(sym.upper()) if usaspending_on else None
             if name_ent:
