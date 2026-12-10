@@ -2,7 +2,6 @@
 /** Row 481 (V5B-035, 036, 040, 045): Solo screens say the true reason, one wording, what a price is as of, and where cash is set. */
 import { lastBarIsFinal } from '@/lib/live-signals';
 import { HowLyraWorks } from '@/components/HowLyraWorks';
-import { SCORE_BANDS_SENTENCE } from '@/lib/score-bands';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
