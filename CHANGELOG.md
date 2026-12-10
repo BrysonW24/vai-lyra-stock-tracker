@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.195.82] - 2026-12-11
+
+The accelerating pill reads clearly in light.
+
+### Changed
+
+- On Themes, the green accelerating pill and the Research tag are a step darker in the light theme, so they read clearly on every background.
+
 ## [0.195.0] - 2026-12-11
 
 Train 39.
@@ -4263,7 +4271,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.82...HEAD
+[0.195.82]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.0...v0.195.82
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
