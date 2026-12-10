@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.183.41',
+    date: '2026-12-11',
+    title: 'Rules that were hover-only now open with a tap',
+    highlights: [
+      'On the Watchlist the Approaching tile is a 44px tap that shows its rule, and its label is no longer cut to "APPROAC...". The Setup column heading explains the score on a tap, and "priced, not scored yet" is visible 12px text instead of a hover note.',
+    ],
+  },
+  {
     version: '0.183.0',
     date: '2026-12-10',
     title: 'Train 27: your own day, a reference stock list, marked samples, honest reads',
