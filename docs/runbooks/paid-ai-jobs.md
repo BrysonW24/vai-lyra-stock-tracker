@@ -8,7 +8,7 @@ Three scheduled jobs spend Anthropic credit. Founder ruling, 10 Dec 2026: they a
 | Daily Read (8pm Sydney, Tue-Sat) | `daily-read.yml` | `ENABLE_DAILY_READ` | US$10 | `SUMMARY_MONTHLY_BUDGET_USD` |
 | Content Review (after the close, Tue-Sat) | `content-review.yml` | `ENABLE_CONTENT_JUDGE` | US$5 | `JUDGE_MONTHLY_BUDGET_USD` |
 
-Together the caps are US$55 a month at most. A job whose month is used up makes no paid call and says so in its log: the briefing and the content review skip that night, and the daily read still sends its figures without the AI wording. None goes over its cap.
+Together the caps are US$55 a month at most. A job whose month is used up makes no paid call and says so in its log: the briefing and the content review skip that night, and the daily read still sends its figures without the AI wording. Each job stops starting new paid calls once the month's spend reaches its cap; a single run can finish a little over.
 
 ## What is true today (checked 10 Dec 2026)
 
@@ -48,7 +48,7 @@ gh variable set BRIEFING_MONTHLY_BUDGET_USD --body 25 --repo BrysonW24/vai-lyra-
 for w in ai-briefing.yml daily-read.yml content-review.yml; do gh workflow disable "$w" --repo BrysonW24/vai-lyra-stock-tracker; done
 ```
 
-That is the state they are in today. Setting `ENABLE_AI_BRIEFING`, `ENABLE_DAILY_READ` or `ENABLE_CONTENT_JUDGE` to `false` also makes a run exit without a paid call, and removing the `ANTHROPIC_API_KEY` secret makes each fail red with nothing spent. The free-model chat and the deterministic reads are not affected.
+That is the state they are in today. Setting `ENABLE_AI_BRIEFING`, `ENABLE_DAILY_READ` or `ENABLE_CONTENT_JUDGE` to `false` also makes a run exit without a paid call, and removing the `ANTHROPIC_API_KEY` secret spends nothing and fails nothing, but it is not a quiet switch: with no key the briefing still sends the owner a "No briefing tonight" note each night, the daily read sends its figures without the AI wording, and the content review logs and skips. Use `gh workflow disable` to stop them. The free-model chat and the deterministic reads are not affected.
 
 ## What stays free
 
