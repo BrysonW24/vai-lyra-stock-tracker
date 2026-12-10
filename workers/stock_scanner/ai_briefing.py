@@ -83,7 +83,7 @@ from workers.stock_scanner.feedback import last_part_markup, taps_reach_the_webh
 from workers.stock_scanner.fun_facts import FunFact, fact_for, fact_html
 from workers.stock_scanner.generation_record import PRODUCTION, REHEARSAL, Generation, prompt_version, record_generation
 from workers.stock_scanner.logger import get_logger
-from workers.stock_scanner.notification_dispatch import dispatch_notification
+from workers.stock_scanner.notification_dispatch import dispatch_notification, log_dispatch_outcome
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 from workers.stock_scanner.message_ledger import count_send
 from workers.stock_scanner.message_log import log_send
@@ -670,6 +670,13 @@ def load_user_ids(client: Any, repository: SupabaseRepository, default_user_id: 
 # The run.
 
 
+def already_sent_today(*, users_attempted: int, users_deduped: int, subscribers_attempted: int, operator_error: str | None) -> bool:
+    """True when the only thing tried was account readers and every one was deduped - the briefing
+    reached them on an earlier run today. Any other channel tried, or any failed/suppressed reader,
+    keeps the exit red."""
+    return users_attempted > 0 and users_deduped == users_attempted and subscribers_attempted == 0 and not operator_error
+
+
 def run(now: datetime | None = None) -> int:
     now = now or datetime.now(timezone.utc)
     settings = load_settings()
@@ -863,7 +870,7 @@ def run(now: datetime | None = None) -> int:
         count_send("briefing", "telegram", "sent" if operator_delivered else "failed")
         log_send(client, settings.default_user_id, "ai_briefing", "telegram", "sent" if operator_delivered else "failed")
 
-    users_attempted = users_reached = 0
+    users_attempted = users_reached = users_deduped = 0
     if kept and settings.notification_dispatch_enabled:
         title = router_title(kept, day_label)
         body = router_body(kept)
@@ -883,8 +890,11 @@ def run(now: datetime | None = None) -> int:
                 notification_type=NOTIFICATION_TYPE,
                 url="/briefing",
             )
-            if result.reached_someone:
+            outcome = log_dispatch_outcome(LOGGER, "ai_briefing", user_id, result)
+            if outcome == "reached":
                 users_reached += 1
+            elif outcome == "deduped":
+                users_deduped += 1
 
     # The subscribe-by-link audience (no account): the same checked items, reordered per person -
     # their holdings first, then their topics - on Telegram through the app's bot or by email. Each
@@ -940,6 +950,13 @@ def run(now: datetime | None = None) -> int:
         ledger["ai"], research_result.reason, research_result.model, research_result.effort, research_result.searches, research_result.fetches,
         research_result.continuations, research_result.input_tokens, research_result.cache_read_tokens, research_result.output_tokens, research_result.cost_usd, spent_after, budget,
     )
+    if briefing_exists and not briefing_delivered and already_sent_today(
+        users_attempted=users_attempted, users_deduped=users_deduped, subscribers_attempted=subscribers.attempted, operator_error=operator_error
+    ):
+        # A rerun after the briefing already went out: the router refused every copy as a duplicate.
+        # That is success, not a failure to deliver (same rule as the RBA job).
+        LOGGER.info("The briefing was already sent earlier today (%d account readers, all deduped).", users_deduped)
+        return 0
     if briefing_exists and not briefing_delivered:
         LOGGER.error("The briefing was NOT delivered anywhere: %s", operator_error or "no channel reached anyone")
         return 1

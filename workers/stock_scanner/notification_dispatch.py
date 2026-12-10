@@ -61,7 +61,8 @@ def log_dispatch_outcome(logger, job: str, user_id: str, result: DispatchResult,
     non-sensitive labels such as a ticker or an event kind."""
     kind = classify_dispatch(result)
     labels = "".join(f" {key}={value}" for key, value in extra.items())
-    logger.info(
+    # A dispatch that errored is a warning in the log; the rest are routine.
+    (logger.warning if kind == "failed" else logger.info)(
         "%s dispatch: user=%s%s outcome=%s ok=%s deduped=%s delivered_channels=%s error=%s",
         job,
         user_id,
