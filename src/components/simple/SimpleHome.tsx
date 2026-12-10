@@ -10,6 +10,7 @@ import type { SetupStatus } from '@/lib/setup-status';
 import { formatNumber, relativeTime, statusLabel } from '@/lib/format';
 import { SimpleSection, SimpleEmpty } from '@/components/simple/SimpleSection';
 import { DataLabel } from '@/components/phone/DataLabel';
+import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
 import { ListRow } from '@/components/phone/ListRow';
 import { TickerLogo } from '@/components/TickerLogo';
 import { awardAmount, awardDate, nameCase, sentenceCase } from '@/components/simple/award-text';
@@ -124,6 +125,8 @@ export function SimpleHome({
       <SimpleSection title="Your book" hint="What you own and how it is doing." href="/portfolio" linkLabel="Open portfolio">
         <SimpleBook data={data} />
       </SimpleSection>
+
+      <MarketStoryCard />
 
       {economySlot}
 

@@ -12,7 +12,7 @@ Today in the market: one short story, every line sourced.
 
 ### Changed
 
-- A new Today in the market card on Today, and a page of its own at /story. It tells the day in four parts - what moved, why, your names, what is next - from stored facts only. No model writes it.
+- A new Today in the market card on Today (Simple and Full views), and a page of its own at /story. It tells the day in four parts - what moved, why, your names, what is next - from stored facts only. No model writes it.
 - Each line names its source with a link back to the origin and shows the time Lyra read it, in your own day and time zone. A part with nothing behind it says so plainly, for example "No company events read yet", and is never filled in.
 - Text is at least 12px and every link is a 44px tap target.
 
