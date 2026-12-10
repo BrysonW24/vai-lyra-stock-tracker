@@ -17,7 +17,9 @@ def _counting_modules() -> set[str]:
     return {
         path.stem
         for path in PACKAGE.glob("*.py")
-        if path.stem != "message_ledger" and "message_ledger import" in path.read_text(encoding="utf-8")
+        if path.stem not in {"message_ledger", "scheduled_send"}
+        # scheduled_send is where the morning guide, evening read and AI briefing now count; whoever imports it counts.
+        and any(marker in path.read_text(encoding="utf-8") for marker in ("message_ledger import", "scheduled_send import"))
     }
 
 
