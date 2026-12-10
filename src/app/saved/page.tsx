@@ -1,4 +1,5 @@
 import { AppShell } from '@/components/AppShell';
+import { PageHeading } from '@/components/PageHeading';
 import { ResearchQueueView, type CurrentSnapshot } from '@/components/research/ResearchQueueView';
 import { getDashboardData } from '@/lib/data';
 
@@ -15,6 +16,7 @@ export default async function SavedPage() {
 
   return (
     <AppShell data={data}>
+      <PageHeading>Saved</PageHeading>
       <div className="space-y-3 pb-28 xl:pb-6">
         <ResearchQueueView current={current} />
       </div>

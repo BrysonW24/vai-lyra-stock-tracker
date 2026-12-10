@@ -5,7 +5,7 @@ import { BrandLogo } from '@/components/BrandLogo';
 import { BRAND_NAME } from '@/lib/brand';
 
 export const metadata: Metadata = {
-  title: `Terms of Service - ${BRAND_NAME}`,
+  title: 'Terms of Service',
   description: `The terms you agree to when using ${BRAND_NAME}.`,
 };
 

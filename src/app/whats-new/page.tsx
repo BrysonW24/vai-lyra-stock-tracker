@@ -4,7 +4,7 @@ import { WhatsNewClient } from '@/components/WhatsNewClient';
 import { getDashboardData } from '@/lib/data';
 
 export const metadata = {
-  title: "What's New · Stock Momentum Radar",
+  title: "What's New",
 };
 
 export default async function WhatsNewPage() {

@@ -18,6 +18,12 @@ export function generateStaticParams(): { slug: string }[] {
   return getThemes().map((theme) => ({ slug: theme.slug }));
 }
 
+/** The tab is named for the theme: "Power Grid · Lyra". */
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  return { title: getTheme(slug)?.name ?? 'Theme' };
+}
+
 export default async function ThemeDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const theme = getTheme(slug);

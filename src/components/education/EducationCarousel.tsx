@@ -156,7 +156,7 @@ export function EducationCarousel() {
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <GraduationCap className="text-[#8aa2ff]" size={18} />
-          <h1 className="text-sm font-semibold uppercase tracking-[0.14em] text-[#dbe5ee]">Learn the basics</h1>
+          <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-[#dbe5ee]">Learn the basics</h2>
         </div>
         <span className="font-mono text-xs text-[#8190a0]">{i + 1} / {TOTAL}</span>
       </div>
