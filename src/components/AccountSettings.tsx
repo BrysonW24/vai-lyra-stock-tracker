@@ -59,6 +59,8 @@ function Panel({ icon: Icon, title, subtitle, children }: { icon: typeof UserRou
 // tabular data (tables, code, tickers) keeps font-mono elsewhere; prose inputs like name/email do not.
 const inputClass =
   'w-full rounded-cell border border-line-strong bg-panel px-2.5 py-1.5 text-[13px] text-ink-title outline-none transition focus:border-line-hair focus:ring-1 focus:ring-blue-focus/40';
+// The Solo profile boxes are a full 44px target on a phone, like the trade plan's boxes.
+const profileInputClass = `${inputClass} max-sm:min-h-[44px]`;
 const labelClass = 'mb-0.5 block text-[10px] font-medium uppercase tracking-wide text-ink-3';
 const buttonPrimary =
   'inline-flex items-center justify-center gap-1.5 rounded-cell border border-positive/40 bg-positive-tint px-3 py-1.5 text-[11px] font-medium text-positive transition hover:bg-positive/15 disabled:opacity-40';
@@ -387,7 +389,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
               <label className={labelClass} htmlFor="acct-name">Display name</label>
               <input
                 id="acct-name"
-                className={profileProblems.name ? `${inputClass} ${FIELD_INVALID_CLASS}` : inputClass}
+                className={profileProblems.name ? `${profileInputClass} ${FIELD_INVALID_CLASS}` : profileInputClass}
                 value={profile.displayName}
                 placeholder="e.g. Bryson"
                 maxLength={NAME_MAX}
@@ -406,7 +408,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
                 type="email"
                 inputMode="email"
                 autoComplete="email"
-                className={profileProblems.email ? `${inputClass} ${FIELD_INVALID_CLASS}` : inputClass}
+                className={profileProblems.email ? `${profileInputClass} ${FIELD_INVALID_CLASS}` : profileInputClass}
                 value={profile.email}
                 placeholder="you@example.com"
                 onChange={(event) => {
