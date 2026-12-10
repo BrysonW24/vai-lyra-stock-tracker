@@ -286,7 +286,7 @@ export function SoloCommandLayout({
     typeof capital?.cashAvailable === 'number' ? capital.cashAvailable : 0;
   // One currency, priced holdings only; whatever that leaves out is said beside the total.
   const baseCurrency = capital?.baseCurrency ?? 'USD';
-  const book = bookTotals(holdings, baseCurrency, cashAvailable);
+  const book = bookTotals(holdings, baseCurrency, cashAvailable, sourceData.fx ?? null);
   const inBase = book.currency === baseCurrency;
   const equity = book.value + cashAvailable;
   const goal = computeGoalProgress({

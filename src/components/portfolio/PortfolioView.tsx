@@ -134,8 +134,13 @@ export function PortfolioView({ data }: { data: DashboardData }) {
   const strongInHoldings = holdings.filter((h) => h.signalStatus === 'strong_setup').length;
 
   // Headline: what it is worth, then the change since purchase. One line per currency, never added.
-  const sinceBought = totals.map((t) => {
-    const pct = bookTotals(holdings, t.currency).pnlPct;
+  const convertedTotal = converted && converted.note?.startsWith('Includes') ? converted : null;
+  // With the day's rate the gain is one figure in the account's currency, like the total above it.
+  const gainLines: Array<CurrencyTotal & { pct: number }> = convertedTotal
+    ? [{ ...convertedTotal, pct: convertedTotal.pnlPct }]
+    : totals.map((t) => ({ ...t, pct: bookTotals(holdings, t.currency).pnlPct }));
+  const sinceBought = gainLines.map((t) => {
+    const pct = t.pct;
     const sign = t.pnl > 0 ? '+' : '';
     const known = Number.isFinite(t.pnl);
     return {
@@ -149,7 +154,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
     ['Holdings', formatNumber(holdings.length, 0), 'text-ink'],
     ['Strong', formatNumber(strongInHoldings, 0), 'text-positive'],
     ['Risky', formatNumber(dailyRisk, 0), dailyRisk > 0 ? 'text-negative' : 'text-ink-3'],
-    ['Cost basis', totals.length > 0 && totals.every((t) => !Number.isFinite(t.pnl)) ? noGainWords(holdings) : costBasisText(totals, formatCurrency) || formatCurrency(0), 'text-ink-2'],
+    ['Cost basis', gainLines.length > 0 && gainLines.every((t) => !Number.isFinite(t.pnl)) ? noGainWords(holdings) : costBasisText(convertedTotal ? [convertedTotal] : totals, formatCurrency) || formatCurrency(0), 'text-ink-2'],
     ['Last trade', lastTrade, 'text-ink-2'],
     // Labelled by what it IS: the scan timeframe constant. The old 'Last scan' label
     // read as permanent freshness even with a dead scanner (2026-08-14 audit).
@@ -163,6 +168,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
           <p className="text-[12px] uppercase tracking-[0.12em] text-ink-3">Total value</p>
           <p className="numeric mt-0.5 break-words font-mono text-2xl font-semibold text-ink">{converted && converted.note?.startsWith('Includes') ? formatCurrency(converted.value, converted.currency) : money((t) => t.value)}</p>
           {converted?.note?.startsWith('Includes') && <p className="text-[11px] text-ink-3">{converted.note}</p>}
+          {convertedTotal && <p className="text-[11px] text-ink-3">Cost and gain use today's rate, so a gain or loss from the exchange rate since you bought is not separated out.</p>}
           {sinceBought.map((line) => (
             <p key={line.currency} className="mt-0.5 text-[13px] text-ink-3">
               <span className={`numeric font-mono font-semibold ${line.tone}`}>{line.text}</span>{line.known ? ' since you bought' : ''}
