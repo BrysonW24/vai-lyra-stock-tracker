@@ -8,6 +8,8 @@ interface CalibrationShellProps {
   children: ReactNode;
   step: number;
   totalSteps: number;
+  /** The word before the count. The intro tour says Tour so it is not read as setup progress. */
+  label?: string;
   onSkip: () => void;
   showSkip?: boolean;
   onBack?: () => void;
@@ -26,6 +28,7 @@ export function CalibrationShell({
   children,
   step,
   totalSteps,
+  label = 'Step',
   onSkip,
   showSkip = true,
   onBack,
@@ -100,7 +103,7 @@ export function CalibrationShell({
 
         {/* Step Label */}
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">
-          Step {step} of {totalSteps}
+          {label} {step} of {totalSteps}
         </p>
 
         {/* Manual advance - let the user move on when ready */}

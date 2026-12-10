@@ -62,6 +62,7 @@ export function PortfolioFrame({ holdings }: { holdings: PortfolioHolding[] }) {
           <p className="mt-2 font-mono text-xs text-ink-2">
             About {formatCurrency(totalAud, 'AUD')}
             {known?.audPerUsd && byCurrency.some((c) => c.name === 'USD') ? ` at ${known.audPerUsd} AUD per USD (Yahoo Finance, ${known.rateSession})` : ''}
+            {unchecked && <span className="text-accent"> - {unchecked === 'pending' ? 'Checking splits' : 'split unchecked, so this may be off'}</span>}
           </p>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <Shares title="By name" rows={byName} unchecked={unchecked} />

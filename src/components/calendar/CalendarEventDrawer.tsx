@@ -113,7 +113,7 @@ export function CalendarEventDrawer({
           </div>
           <div className="mt-2 flex items-center justify-between">
             <span className="text-ink-3">Event risk</span>
-            <span className="text-ink-title">{eventRiskForTicker(event.ticker, signals, events, today)}</span>
+            <span className="text-ink-title">{source === 'sample' ? 'not assessed' : eventRiskForTicker(event.ticker, signals, events, today)}</span>
           </div>
         </div>
       )}

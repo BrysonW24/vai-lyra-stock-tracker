@@ -56,7 +56,8 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
   });
 
   // Find tickers with elevated event risk
-  const elevatedRiskTickers = signals
+  // Never from the sample set: its dates are made up, so a risk alert built on them would be invented.
+  const elevatedRiskTickers = (source === 'sample' ? [] : signals)
     .filter((signal) => {
       const risk = eventRiskForTicker(signal.symbol, signals, allEvents, today);
       return risk === 'elevated' || risk === 'moderate';
@@ -88,7 +89,7 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
           </h2>
           <p className="mt-2 text-xs text-ink-2">
             {elevatedRiskTickers.length} ticker
-            {elevatedRiskTickers.length !== 1 ? 's have' : ' has'} active signals with upcoming high-importance
+            {elevatedRiskTickers.length !== 1 ? 's have' : ' has'} active signals with upcoming high or medium importance
             events within 7 days.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -109,7 +110,7 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
                   className={`rounded-cell border px-3 py-1 font-mono text-xs ${eventRiskClass(risk)}`}
                 >
                   <span className="font-semibold">{signal.symbol}</span>
-                  {days !== null && <span className="ml-2 text-[10px] opacity-80">in {days}d</span>}
+                  {days !== null && <span className="ml-2 text-[10px]">in {days}d</span>}
                 </div>
               );
             })}

@@ -85,6 +85,7 @@ export function ActivationSequence({ mode = 'outro', onDone }: { mode?: 'intro' 
     <CalibrationShell
       step={currentScene.step}
       totalSteps={SCENES.length}
+      label="Tour"
       onSkip={handleSkip}
       showSkip={!isLastScene}
       onBack={handleBack}

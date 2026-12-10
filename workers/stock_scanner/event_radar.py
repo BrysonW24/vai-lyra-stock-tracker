@@ -27,7 +27,7 @@ from zoneinfo import ZoneInfo
 from workers.stock_scanner.config import Settings
 from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
-from workers.stock_scanner.notification_dispatch import dispatch_notification
+from workers.stock_scanner.notification_dispatch import dispatch_notification, log_dispatch_outcome
 from workers.stock_scanner.reader_guide import evening_calendar_names
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
@@ -180,7 +180,8 @@ def send_event_notices(
                     notification_type="capital_event",
                     url="/calendar",
                 )
-                if result.reached_someone:
+                kind = log_dispatch_outcome(LOGGER, "event radar", user_id, result, symbol=notice.symbol, kind_of=notice.kind)
+                if kind == "reached":
                     sent += 1
         except Exception as exc:  # noqa: BLE001 - one reader's failure must not cost the others theirs
             failed += 1

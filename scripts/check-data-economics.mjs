@@ -62,7 +62,7 @@ const MONITORED = [
   { table: 'message_log', ageColumn: 'sent_at', horizonDays: 365, budgetMb: 20, prunedBy: 'none', awaitingApply: true, feeds: 'message centre, once it switches over' },
   { table: 'message_events', ageColumn: 'at', horizonDays: 365, budgetMb: 20, prunedBy: 'none', awaitingApply: true, feeds: 'message centre, once it switches over' },
   // Market moves worth a look, a few hundred rows a year. Migration 080 is applied by hand.
-  { table: 'market_events', ageColumn: 'session_date', horizonDays: 90, budgetMb: 5, prunedBy: 'none', awaitingApply: true, feeds: 'nothing yet - the message jobs, once built' },
+  { table: 'market_events', ageColumn: 'session_date', horizonDays: 90, budgetMb: 5, prunedBy: 'nightly prune-old-rows.sql (off until PRUNE_OLD_ROWS is set; skipped while the table is absent)', awaitingApply: true, feeds: 'nothing yet - the message jobs, once built' },
   // The weekly reference stock list (migration 089, applied by hand): a few thousand rows, rewritten in place.
   { table: 'reference_stocks', ageColumn: 'profiled_at', horizonDays: null, budgetMb: 5, prunedBy: 'keep', awaitingApply: true, feeds: 'ticker type-ahead, company logos and size sorting' },
   { table: 'world_sessions', ageColumn: 'session_date', horizonDays: 730, budgetMb: 40, prunedBy: 'none', awaitingApply: true, feeds: 'world board + circle reads (100d)' },

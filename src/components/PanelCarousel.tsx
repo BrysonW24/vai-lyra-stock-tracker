@@ -81,7 +81,7 @@ export function PanelCarousel({ slides }: { slides: CarouselSlide[] }) {
             onClick={() => go(index - 1)}
             disabled={index === 0}
             aria-label="Previous panel"
-            className="rounded-cell border border-line-strong bg-panel p-1 text-ink-2 transition enabled:hover:text-ink disabled:opacity-30"
+            className="inline-flex items-center justify-center max-sm:min-w-[28px] rounded-cell border border-line-strong bg-panel p-1 text-ink-2 transition enabled:hover:text-ink disabled:opacity-30"
           >
             <ChevronLeft size={14} />
           </button>
@@ -90,7 +90,7 @@ export function PanelCarousel({ slides }: { slides: CarouselSlide[] }) {
             onClick={() => go(index + 1)}
             disabled={index === last}
             aria-label="Next panel"
-            className="rounded-cell border border-line-strong bg-panel p-1 text-ink-2 transition enabled:hover:text-ink disabled:opacity-30"
+            className="inline-flex items-center justify-center max-sm:min-w-[28px] rounded-cell border border-line-strong bg-panel p-1 text-ink-2 transition enabled:hover:text-ink disabled:opacity-30"
           >
             <ChevronRight size={14} />
           </button>

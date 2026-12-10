@@ -46,7 +46,7 @@ from zoneinfo import ZoneInfo
 
 from workers.stock_scanner.ai_read_guard import FactSheet, guard_ai_read
 from workers.stock_scanner.config import Settings, load_settings
-from workers.stock_scanner.feedback import buttons_live, vote_keyboard
+from workers.stock_scanner.feedback import buttons_live, message_keyboard
 from workers.stock_scanner.generation_record import PRODUCTION, REHEARSAL, Generation, prompt_version, record_generation
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.open_model import PROVIDERS
@@ -1383,7 +1383,7 @@ def run(now: datetime | None = None) -> int:
         chat_id=chat_id,
         silent=silent,
         parse_mode="HTML",
-        reply_markup=vote_keyboard(generation.id, settings.app_base_url) if recorded and buttons_live(bot_token, settings.telegram_bot_token) else None,
+        reply_markup=message_keyboard(generation.id, settings.app_base_url, live=recorded and buttons_live(bot_token, settings.telegram_bot_token)),
     )
     delivered = delivery.sent_status == "sent"
     count_send("daily_read", "telegram", delivery.sent_status)
