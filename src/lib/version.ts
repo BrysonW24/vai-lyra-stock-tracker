@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.184.40',
+    date: '2026-12-11',
+    title: 'Ticker page: the band words follow the reading',
+    highlights: [
+      'The setup scorecard says "in the band 35-50" for an RSI of 36.4 and "0.8x+ - confirms" for 0.98x volume; it only says "wants" when the reading is outside the band, decided from the reading and not from the points.',
+      'The "still missing" line no longer says "RSI is not yet below 50 and rising" beside an RSI below 50: it says "RSI is below 50 but not rising yet".',
+      'The "Price as of" tile wraps its words instead of cutting them off on a phone.',
+    ],
+  },
+  {
     version: '0.184.0',
     date: '2026-12-11',
     title: 'Train 28: your own day everywhere, honest chat, typed calculators, safer Solo',

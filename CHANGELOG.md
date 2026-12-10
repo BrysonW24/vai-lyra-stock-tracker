@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.184.40] - 2026-12-11
+
+Ticker page: the band words follow the reading.
+
+### Changed
+
+- The setup scorecard says "in the band 35-50" for an RSI of 36.4 and "0.8x+ - confirms" for 0.98x volume; it only says "wants" when the reading is outside the band, decided from the reading and not from the points.
+- The "still missing" line no longer says "RSI is not yet below 50 and rising" beside an RSI below 50: it says "RSI is below 50 but not rising yet".
+- The "Price as of" tile wraps its words instead of cutting them off on a phone.
+
 ## [0.184.0] - 2026-12-11
 
 Train 28: your own day everywhere, honest chat, typed calculators, safer Solo.
@@ -4067,7 +4077,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.40...HEAD
+[0.184.40]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.184.40
 [0.184.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.184.0
 [0.183.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.183.0
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0

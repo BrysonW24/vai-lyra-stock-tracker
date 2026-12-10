@@ -437,6 +437,7 @@
         "src/lib/pilot.ts",
         "src/lib/mark-price.ts",
         "src/lib/score-bands.ts",
+        "src/lib/reading-words.ts",
         "src/lib/watch-rule-reason.ts"
       ],
       "chains": [
