@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.191.122',
+    date: '2026-12-11',
+    title: 'The home capital card waits for your prices and names its currency',
+    highlights: [
+      'On Solo the Your capital card shows a placeholder until your book and its first prices have been read, so it never flashes A$0.00 first.',
+      'When your holdings are in another currency than your account, the card says US$ on every figure and that the total is not converted.',
+    ],
+  },
+  {
     version: '0.191.0',
     date: '2026-12-11',
     title: 'Train 35: setup that never replaces what you saved, a truthful privacy page, readable examples, phone fixes',
