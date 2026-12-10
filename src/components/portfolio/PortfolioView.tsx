@@ -1,5 +1,7 @@
 'use client';
 
+import { localDayIso } from '@/lib/local-day';
+import { deviceTimezone } from '@/lib/timezone';
 import { costBasisText } from '@/lib/cost-basis';
 import { bookTotals, totalsByCurrency, unpricedNote, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal } from '@/lib/portfolio-totals';
 import { useEffect, useState } from 'react';
@@ -87,7 +89,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
   // Client-side clock for CGT badges; set after mount to keep SSR/CSR markup identical.
   const [todayIso, setTodayIso] = useState('');
   useEffect(() => {
-    setTodayIso(new Date().toISOString().slice(0, 10));
+    setTodayIso(localDayIso(new Date(), deviceTimezone()));
   }, []);
 
   const [planRead, setPlanRead] = useState<PlanRead>({ state: 'loading', plans: new Map() });
@@ -179,7 +181,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
     ['Holdings', formatNumber(holdings.length, 0), 'text-ink'],
     ['Strong', formatNumber(strongInHoldings, 0), 'text-positive'],
     ['Risky', formatNumber(dailyRisk, 0), dailyRisk > 0 ? 'text-negative' : 'text-ink-3'],
-    ['Cost basis', totals.length > 0 && totals.every((t) => !Number.isFinite(t.pnl)) ? noGainWords(holdings) : costBasisText(totals, formatCurrency) || formatCurrency(0), 'text-ink-2'],
+    ['Cost basis', totals.length > 0 && totals.every((t) => !Number.isFinite(t.pnl)) ? noGainWords(holdings) : costBasisText(totals, formatCurrency), 'text-ink-2'],
     ['Last trade', lastTrade, 'text-ink-2'],
     // Labelled by what it IS: the scan timeframe constant. The old 'Last scan' label
     // read as permanent freshness even with a dead scanner (2026-08-14 audit).
