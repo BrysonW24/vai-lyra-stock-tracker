@@ -5,8 +5,7 @@
  * Resolution order for a ticker (best first):
  *   1. a curated local override under /public/logos (most reliable, offline-safe)
  *   2. the self-hosted logo from the manifest (Finnhub profile, fetched once)
- *   3. interim: the live favicon for tickers the manifest does not cover yet
- *   4. (caller) a deterministic coloured letter badge
+ *   3. (caller) a deterministic coloured letter badge
  *
  * Always render through the shared `TickerLogo` component so the fallback chain and
  * contrast-safe chip are applied consistently - never hand-roll a favicon <img>.
@@ -92,9 +91,7 @@ export function tickerLogoSources(symbol: string, size = 32): string[] {
     sources.push(hosted);
     return sources; // a self-hosted mark needs no third-party call; the letter badge is the fallback
   }
-  // Interim only: tickers the one-time fetch has not covered yet still use the favicon.
-  const domain = TICKER_DOMAINS[key];
-  if (domain) sources.push(faviconUrl(domain, size));
+  // No third-party call from the reader's browser: a ticker with no stored logo gets the letter badge.
   return sources;
 }
 

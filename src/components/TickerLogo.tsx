@@ -20,7 +20,7 @@ function hueFromString(str: string): number {
 
 /**
  * Company logo for a ticker - the single component every surface uses (tables, drawers,
- * watchlist, onboarding). Resolves through the shared logo router (override -> favicon)
+ * watchlist, onboarding). Resolves through the shared logo router (override -> self-hosted -> letter badge)
  * and walks the source list on error, finally falling back to a deterministic coloured
  * letter badge. Logos render on a contrast-safe light chip so dark marks (e.g. AMD's)
  * stay visible against the dark theme.

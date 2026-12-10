@@ -28,7 +28,7 @@ export const RELEASES: Release[] = [
     title: 'Company logos are self-hosted, not fetched from a favicon service',
     highlights: [
       'Company logos are read once from the company profile and served from Lyra itself, so a logo no longer depends on a third-party favicon call each time it is drawn.',
-      'A name without a stored logo yet keeps its favicon until the one-time fetch covers it; the letter badge is still the last fallback.',
+      'A name with no stored logo shows its letter badge: Lyra no longer asks a favicon service for any company mark from your browser.',
     ],
   },
   {
