@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.184.39',
+    date: '2026-12-11',
+    title: 'Plain words on the demo: no raw UTC, no internal ids',
+    highlights: [
+      '/trading says when the demo was checked in your own time zone, and no longer prints the internal intent id.',
+      '/small-caps shows when the board was worked out as visible text in your zone, not a hover note in UTC.',
+      'The home tiles say "4 holdings, 6 watched", "hourly" or "daily" and "Lyra\u2019s bot" instead of "Overlay 4/6", "1H" and "Backend bot".',
+      'The step before the end of the intro tour says Continue; only the last step finishes the tour.',
+    ],
+  },
+  {
     version: '0.184.0',
     date: '2026-12-11',
     title: 'Train 28: your own day everywhere, honest chat, typed calculators, safer Solo',
