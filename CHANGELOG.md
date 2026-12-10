@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.179.80] - 2026-12-10
+
+Calendar tags and status chips are readable in both themes.
+
+### Changed
+
+- The calendar "high" tags and the alert chips such as "NVDA in 2d" were red letters on a dark red block (2.07 to 1 in light, 3.61 to 1 in dark). They are now a pale tinted chip with dark text, 4.5 to 1 or better in both themes.
+- In the light theme, red, amber and green status text (Strong Setup, Watchlist Setup, Weakening, Invalidated, Risk, score changes such as -20) is one step darker, so it holds 4.5 to 1 on its own tint and on grey surfaces. Dark theme colours are unchanged.
+- The "in 2d" part of an alert chip is no longer dimmed.
+
 ## [0.178.49] - 2026-12-10
 
 Setup steps show one idea at a readable size on a phone.
@@ -3936,7 +3946,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.80...HEAD
+[0.179.80]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.80
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49
 [0.178.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.0
 [0.177.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.177.0

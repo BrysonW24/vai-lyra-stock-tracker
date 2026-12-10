@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.80',
+    date: '2026-12-10',
+    title: 'Calendar tags and status chips are readable in both themes',
+    highlights: [
+      'The calendar "high" tags and the alert chips such as "NVDA in 2d" were red letters on a dark red block (2.07 to 1 in light, 3.61 to 1 in dark). They are now a pale tinted chip with dark text, 4.5 to 1 or better in both themes.',
+      'In the light theme, red, amber and green status text (Strong Setup, Watchlist Setup, Weakening, Invalidated, Risk, score changes such as -20) is one step darker, so it holds 4.5 to 1 on its own tint and on grey surfaces. Dark theme colours are unchanged.',
+      'The "in 2d" part of an alert chip is no longer dimmed.',
+    ],
+  },
+  {
     version: '0.178.49',
     date: '2026-12-10',
     title: 'Setup steps show one idea at a readable size on a phone',
