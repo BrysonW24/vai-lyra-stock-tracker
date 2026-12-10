@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.192.110',
+    date: '2026-12-11',
+    title: 'Migration 102 repairs two missing columns',
+    highlights: [
+      'A repair migration adds the two columns the nightly check reports missing, the person record link on briefing sign-ups and the date a watch level was set, so levels carry their date and a split never rescales a level set after it.',
+    ],
+  },
+  {
     version: '0.192.0',
     date: '2026-12-11',
     title: 'Train 36: setup that only adds, labelled sign-in, honest figures, GMT days, phone and theme fixes',
