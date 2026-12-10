@@ -570,8 +570,8 @@ textarea {
   }
   input[type='checkbox'],
   input[type='radio'] {
-    min-width: 24px;
-    min-height: 24px;
+    min-width: 28px;
+    min-height: 28px;
   }
 }
 

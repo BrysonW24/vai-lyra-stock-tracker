@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.178.18',
+    date: '2026-12-10',
+    title: 'Phone: no text under 11px, no control under 28px',
+    highlights: [
+      'The small company badges no longer carry a letter too small to read; the ticker beside each one names the company.',
+      'The investigation graph labels are set at 11px.',
+      'Checkboxes and radio buttons are at least 28px, and the All catalysts and Updates links are easier to hit on a phone.',
+    ],
+  },
+  {
     version: '0.176.0',
     date: '2026-12-07',
     title: 'Share splits counted in chat and marked where unchecked',

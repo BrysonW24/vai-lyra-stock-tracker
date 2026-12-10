@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.178.18] - 2026-12-10
+
+Phone: no text under 11px, no control under 28px.
+
+### Changed
+
+- The small company badges no longer carry a letter too small to read; the ticker beside each one names the company.
+- The investigation graph labels are set at 11px.
+- Checkboxes and radio buttons are at least 28px, and the All catalysts and Updates links are easier to hit on a phone.
+
 ## [0.176.0] - 2026-12-07
 
 Share splits counted in chat and marked where unchecked.
@@ -3895,7 +3905,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.18...HEAD
+[0.178.18]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.178.18
 [0.176.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.6...v0.176.0
 [0.175.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.5...v0.175.6
 [0.175.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.4...v0.175.5
