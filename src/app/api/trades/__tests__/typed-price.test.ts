@@ -42,4 +42,23 @@ describe('POST /api/trades', () => {
     }
     expect(rpc).not.toHaveBeenCalled();
   });
+
+  it('passes a typed fee and day to the log, only with a typed count and price (row 396)', async () => {
+    expect((await post({ notional: 1, shares: 5, price: 120, fee: 9.5, tradedOn: '2026-12-02' })).ok).toBe(true);
+    expect(rpc.mock.calls[0][1]).toMatchObject({ p_notional: 600, p_fee: 9.5, p_traded_on: '2026-12-02' });
+    rpc.mockClear();
+    await post({ notional: 500, fee: 9.5, tradedOn: '2026-12-02' });
+    expect(rpc.mock.calls[0][1]).not.toHaveProperty('p_fee');
+    expect(rpc.mock.calls[0][1]).not.toHaveProperty('p_traded_on');
+    rpc.mockClear();
+    await post({ notional: 1, shares: 5, price: 120 });
+    expect(rpc.mock.calls[0][1]).not.toHaveProperty('p_fee');
+  });
+
+  it('refuses a negative fee, a made-up day and a future day', async () => {
+    for (const extra of [{ fee: -1 }, { tradedOn: '2026-02-30' }, { tradedOn: 'yesterday' }, { tradedOn: '2999-01-01' }]) {
+      expect((await post({ notional: 1, shares: 5, price: 120, ...extra })).ok).toBe(false);
+    }
+    expect(rpc).not.toHaveBeenCalled();
+  });
 });

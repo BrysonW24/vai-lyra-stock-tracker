@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.28',
+    date: '2026-12-10',
+    title: 'Account holdings can have no cost, and chat buys keep their fee and day',
+    highlights: [
+      'On an account, a holding can now be saved with no cost (leave the price empty). It shows as \'No cost saved\' and is left out of gain, never read as a free position. A price of 0 is still refused.',
+      'A chat buy that carries a fee and a day (\'5 AMD at $120 on 2 December with a $9.50 fee\') now saves both on an account: the fee comes out of cash and counts in the cost, the day dates a new holding, and undo puts the holding, its fee, its date and the cash back exactly. Needs migration 093.',
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-12-10',
     title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',
