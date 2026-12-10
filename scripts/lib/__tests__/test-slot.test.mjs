@@ -77,9 +77,9 @@ describe('test-slot', () => {
     fs.mkdirSync(gate);
     fs.writeFileSync(path.join(gate, 'owner'), JSON.stringify({ pid: 999998, at: 1, n: 1 })); // crashed owner
     const alive = (p) => p !== 999999 && p !== 999998;
-    tryAcquire(lock, {}, { alive }); // clears the crashed gate (not yet the lock)
-    expect(fs.existsSync(gate)).toBe(false);
+    // One call clears the crashed gate, then the dead holder, and takes the slot.
     expect(tryAcquire(lock, { cwd: 'X' }, { alive }).acquired).toBe(true);
+    expect(fs.existsSync(gate)).toBe(false);
 
     // A fresh live gate (another waiter inside) is left alone.
     release(lock);
