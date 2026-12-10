@@ -6,12 +6,15 @@ import { Zap, Check, Loader2, Undo2, ArrowUpRight, AlertTriangle, TrendingUp, Pl
 import { accountSave } from '@/lib/account-save';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { addLocalWatchItem, removeLocalWatchItem } from '@/lib/local-watchlist';
+import { reportNextActions } from '@/lib/today';
 import { computeNextBestActions, type NextAction, type NbaProfile, type NbaSignal, type NbaHolding, type NbaWatch } from '@/lib/next-best-actions';
 
 interface Props {
   signals: NbaSignal[];
   portfolio: NbaHolding[];
   watchlist: NbaWatch[];
+  /** Report-only wording, for the Today page. */
+  report?: boolean;
 }
 
 type ActState = 'running' | 'done' | 'demo' | 'failed' | 'undone';
@@ -27,7 +30,7 @@ const TONE: Record<string, { ring: string; icon: typeof Zap; iconColor: string }
  * (next-best-actions.ts) builds a short, prioritised, profile-personalised list from the real
  * signals/holdings/watchlist; the watchlist suggestions carry a reversible confirm-to-act button.
  */
-export function NextBestActions({ signals, portfolio, watchlist }: Props) {
+export function NextBestActions({ signals, portfolio, watchlist, report = false }: Props) {
   const [profile, setProfile] = useState<NbaProfile | null>(null);
   const [acted, setActed] = useState<Record<string, ActState>>({});
   const [undoIds, setUndoIds] = useState<Record<string, string>>({});
@@ -37,10 +40,10 @@ export function NextBestActions({ signals, portfolio, watchlist }: Props) {
     if (s) setProfile({ experienceLevel: s.experienceLevel, riskComfort: s.riskComfort, watchlistCount: s.watchlistCount, portfolioCount: s.portfolioCount });
   }, []);
 
-  const actions = useMemo(
-    () => computeNextBestActions({ signals, portfolio, watchlist, profile }, 5),
-    [signals, portfolio, watchlist, profile],
-  );
+  const actions = useMemo(() => {
+    const ranked = computeNextBestActions({ signals, portfolio, watchlist, profile }, 5);
+    return report ? reportNextActions(ranked) : ranked;
+  }, [signals, portfolio, watchlist, profile, report]);
 
   async function addWatch(a: NextAction) {
     if (!a.symbol || acted[a.id] === 'running') return;
@@ -98,8 +101,10 @@ export function NextBestActions({ signals, portfolio, watchlist }: Props) {
           <Zap size={13} />
         </span>
         <div>
-          <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Next best actions</h2>
-          <p className="text-[10px] text-ink-3">Your top {actions.length} {actions.length === 1 ? 'priority' : 'priorities'} right now, ranked from your data.</p>
+          <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">{report ? 'Also in your data' : 'Next best actions'}</h2>
+          <p className="text-[10px] text-ink-3">
+            {report ? `${actions.length} ${actions.length === 1 ? 'item' : 'items'}, ranked by code.` : `Your top ${actions.length} ${actions.length === 1 ? 'priority' : 'priorities'} right now, ranked from your data.`}
+          </p>
         </div>
       </div>
 

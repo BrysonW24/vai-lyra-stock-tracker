@@ -63,7 +63,7 @@ export default function ErrorBoundary({ error, reset }: { error: Error & { diges
             href="/"
             className="rounded-cell border border-line-strong bg-panel px-4 py-2 text-sm text-ink-2 transition hover:text-ink"
           >
-            Back to Command
+            Back to Home
           </Link>
         </div>
       </div>

@@ -98,6 +98,32 @@ export function unpricedNote(holdings: PortfolioHolding[]): string | null {
   return `${missing.length} holding${missing.length === 1 ? '' : 's'} not priced: ${missing.join(', ')}`;
 }
 
+/** Exchange rates for one day: how many US dollars one unit of each currency buys. USD is always 1. */
+export interface FxRates {
+  /** The day the rates are from, as shown to the reader, e.g. "10 Dec". */
+  asOf: string;
+  usdPer: Record<string, number>;
+}
+
+function convert(amount: number, from: string, to: string, fx: FxRates | null): number | null {
+  if (!fx) return from === to ? amount : null;
+  const rate = (code: string) => (code === 'USD' ? 1 : fx.usdPer[code]);
+  const a = rate(from);
+  const b = rate(to);
+  return a > 0 && b > 0 ? (amount * a) / b : null;
+}
+
+/** "0.6500 USD per AUD" style: one unit of the foreign currency in the book's currency. */
+function rateWords(from: string, to: string, fx: FxRates): string {
+  const one = convert(1, from, to, fx) as number;
+  return `${one.toFixed(4)} ${to} per ${from}`;
+}
+
+/** The AUD/USD price from the market snapshot as rates, or null when there is none. */
+export function fxFromAudUsd(audusd: number | null | undefined, asOf: string): FxRates | null {
+  return typeof audusd === 'number' && Number.isFinite(audusd) && audusd > 0 ? { asOf, usdPer: { AUD: audusd } } : null;
+}
+
 export interface Book extends CurrencyTotal {
   pnlPct: number;
   /** The holdings the figures cover. */
@@ -116,28 +142,46 @@ export interface Book extends CurrencyTotal {
 
 /**
  * One total for the surfaces that can only show one. It is in the preferred (cash) currency when the
- * book has anything in it, otherwise in the currency the holdings are actually in. No exchange rate
- * is applied: other currencies are named beside the total instead.
+ * book has anything in it, otherwise in the currency the holdings are actually in. With no `fx` no
+ * exchange rate is applied: other currencies are named beside the total instead. With `fx`, every
+ * currency it can convert is brought into the total at that rate and the note says which rate and
+ * which day (board row 297); a currency it has no rate for is still named beside the total.
  */
-export function bookTotals(holdings: PortfolioHolding[], preferred = 'USD', cash = 0): Book {
+export function bookTotals(holdings: PortfolioHolding[], preferred = 'USD', cash = 0, fx: FxRates | null = null): Book {
   const totals = totalsByCurrency(holdings);
   const currency =
     cash > 0 || totals.some((total) => total.currency === preferred) ? preferred : (totals[0]?.currency ?? preferred);
-  const own = totals.find((total) => total.currency === currency) ?? { currency, value: 0, pnl: 0, cost: 0 };
+  const base = totals.find((total) => total.currency === currency) ?? { currency, value: 0, pnl: 0, cost: 0 };
+  const converted = fx ? totals.filter((total) => total.currency !== currency && convert(1, total.currency, currency, fx) !== null) : [];
+  const into = (amount: number, from: string) => convert(amount, from, currency, fx) as number;
+  const costedConverted = converted.filter((total) => Number.isFinite(total.pnl));
+  const own: CurrencyTotal = {
+    currency,
+    value: base.value + finiteSum(converted.map((total) => into(total.value, total.currency))),
+    cost: base.cost + finiteSum(converted.map((total) => into(total.cost, total.currency))),
+    pnl:
+      Number.isFinite(base.pnl) || costedConverted.length > 0
+        ? (Number.isFinite(base.pnl) ? base.pnl : 0) + finiteSum(costedConverted.map((total) => into(total.pnl, total.currency)))
+        : Number.NaN,
+  };
   const others = totals
-    .filter((total) => total.currency !== currency)
+    .filter((total) => total.currency !== currency && !converted.includes(total))
     .map((total) => `${formatCurrency(total.value, total.currency)} in ${total.currency} (no exchange rate applied)`);
+  const usedRates = converted.map((total) => rateWords(total.currency, currency, fx as FxRates));
   const left = [...others, unpricedNote(holdings)].filter(Boolean);
-  const covered = holdings.filter((holding) => isPriced(holding) && currencyOf(holding) === currency);
+  const coveredCurrencies = new Set([currency, ...converted.map((total) => total.currency)]);
+  const covered = holdings.filter((holding) => isPriced(holding) && coveredCurrencies.has(currencyOf(holding)));
+  const uncosted = covered.filter((holding) => !hasGain(holding));
+  const inNote = usedRates.length > 0 ? `Includes ${converted.map((total) => formatCurrency(total.value, total.currency)).join(' and ')} converted at ${usedRates.join(', ')} (${(fx as FxRates).asOf}).` : null;
   return {
     ...own,
     pnlPct: own.cost > 0 ? (own.pnl / own.cost) * 100 : Number.NaN,
     holdings: covered,
-    uncostedValue: finiteSum(covered.filter((holding) => !hasGain(holding)).map((holding) => holding.marketValue)),
+    uncostedValue: finiteSum(uncosted.map((holding) => into(holding.marketValue, currencyOf(holding)) ?? holding.marketValue)),
     gainNote: gainNotes(covered),
     noGain: noGainWords(covered),
     doubted: covered.some((holding) => holding.splitCheck === 'failed' && hasCost(holding)),
-    note: left.length > 0 ? `Not in this total: ${left.join('; ')}` : null,
+    note: [inNote, left.length > 0 ? `Not in this total: ${left.join('; ')}` : null].filter(Boolean).join(' ') || null,
   };
 }
 
