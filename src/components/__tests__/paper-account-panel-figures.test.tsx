@@ -1,0 +1,50 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { PaperAccountPanel } from '@/components/paper-bot/PaperAccountPanel';
+import type { Account } from '@/components/paper-bot/paper-bot-types';
+
+vi.mock('@/components/paper-bot/PaperAccountCharts', () => ({ PaperAccountCharts: () => null }));
+
+// Start 5,000, buy 10 @ 100 with fee 1, price now 120 -> equity 5,199, market value 1,200, cash 3,999.
+const account: Account = {
+  positions: [
+    { symbol: 'NVDA', quantity: 10, avgEntryPrice: 100, currentPrice: 120, marketValue: 1200, unrealisedPnl: 199, unrealisedPnlPct: 19.9 },
+    { symbol: 'ZZZ', quantity: 1, avgEntryPrice: 50, currentPrice: 50, marketValue: 50, unrealisedPnl: -12.34, unrealisedPnlPct: -24.7, priceMissing: true },
+  ],
+  totalInvested: 1000,
+  marketValue: 1200,
+  unrealisedPnl: 199,
+  unrealisedPnlPct: 19.9,
+  openPositions: 1,
+  fillCount: 1,
+  startingEquity: 5000,
+  equity: 5199,
+  equityCurve: [5000, 5199],
+  realisedPnl: -50,
+  closedTrades: 1,
+  winRate: 0,
+  avgWin: 0,
+  avgLoss: 50,
+  expectancy: -50,
+  dataSource: 'persisted',
+};
+
+const props = { tourStep: 0, closing: null, onClosePosition: () => {}, onTourDismiss: () => {}, onTourReplay: () => {} };
+
+describe('PaperAccountPanel figures', () => {
+  it('shows cash free as 3,999, not 4,199, and signs a loss before the dollar sign', () => {
+    const { container } = render(<PaperAccountPanel account={account} {...props} />);
+    const text = container.textContent ?? '';
+    expect(text).toContain('$3,999');
+    expect(text).not.toContain('$4,199');
+    expect(text).toContain('-$50.00');
+    expect(text).not.toMatch(/\$-\d/);
+  });
+
+  it('does not show a fees-only loss as a measured P/L when there is no price', () => {
+    render(<PaperAccountPanel account={account} {...props} />);
+    expect(screen.getByText('No price yet')).toBeTruthy();
+    expect(screen.queryByText('-$12.34')).toBeNull();
+  });
+});
