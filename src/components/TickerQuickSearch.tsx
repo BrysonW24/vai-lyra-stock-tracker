@@ -1,9 +1,10 @@
 'use client';
 
-import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search } from 'lucide-react';
-import { searchUniverse } from '@/lib/universe';
+import { SuggestionNote } from '@/components/SuggestionNote';
+import { useUniverseSearch } from '@/lib/use-universe-search';
 import { TickerLogo } from '@/components/TickerLogo';
 
 /**
@@ -39,7 +40,7 @@ export function TickerQuickSearch() {
   const hint = HINT[useSyncExternalStore<Room>(onRoomChange, room, () => 'wide')];
 
   const query = value.trim();
-  const suggestions = useMemo(() => searchUniverse(query, 6), [query]);
+  const suggestions = useUniverseSearch(query, 6);
   const showSuggestions = focused && query.length > 0 && suggestions.length > 0;
 
   /** Return on "PALO" means Palo Alto Networks, not a ticker called PALO. */
@@ -120,6 +121,7 @@ export function TickerQuickSearch() {
               <div className="flex min-w-0 flex-1 items-center gap-1.5">
                 <span className="font-mono text-[12px] font-bold text-ink">{s.symbol}</span>
                 <span className="truncate text-[9px] text-ink-dim">{s.name}</span>
+                <SuggestionNote stock={s} />
               </div>
             </button>
           ))}

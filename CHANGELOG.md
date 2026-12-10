@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.182.74] - 2026-12-10
+## [0.183.74] - 2026-12-10
 
 The questions about you: a chosen answer you can see, one Continue button, and what the risk answer changes.
 
@@ -18,7 +18,7 @@ The questions about you: a chosen answer you can see, one Continue button, and w
 - Opening the questions on their own, from the home checklist or from "Change my setup", no longer shows a progress bar, ten progress dots and a "0/1" counter for a journey you are not on. The arrow at the top is named "Back to Lyra".
 - On the tour of an account build, where you are not signed in, the step says before you answer that your answers are saved on this device only, with a link to sign up. It no longer asks the account for saved answers it can only be refused.
 
-## [0.182.72] - 2026-12-11
+## [0.183.72] - 2026-12-11
 
 Lyra works from the keyboard: skip to the page, see where you are, and menus that keep hold of focus.
 
@@ -31,7 +31,7 @@ Lyra works from the keyboard: skip to the page, see where you are, and menus tha
 - A screen reader no longer hears each company named twice: the logo beside a ticker is silent, and the side rail is a named landmark.
 - When the device is offline a line across the page says so, and the loading screen says "Loading the page" under its dots.
 
-## [0.182.71] - 2026-12-10
+## [0.183.71] - 2026-12-10
 
 The top bar fits a phone, and "Change my setup" works.
 
@@ -44,6 +44,34 @@ The top bar fits a phone, and "Change my setup" works.
 - Picking one thing from "Change my setup" ends after that one question. It no longer walks on to the next two. On Solo the holdings question says that adding a ticker you already hold replaces its shares and price.
 - On a phone the dot for release notes you have not opened is on the account button and beside "What's new" in its menu, since the megaphone is not in the bar there.
 - The sign-up nudge while you look around says "You are looking around", matching the welcome screen, with full-size buttons on a phone.
+
+## [0.183.0] - 2026-12-10
+
+Train 27: your own day, a reference stock list, marked samples, honest reads.
+
+### Changed
+
+- The calendar, review dates and the 12-month CGT badge count today in your own time zone, not UTC, so a Sydney morning is no longer a day behind; the dividends panel decides upcoming or recent by the New York day, since ex-dates are New York dates.
+- A weekly job builds one reference list of US and ASX stocks from Finnhub, and the ticker search reads it as you type, biggest company first, finding ASX names such as CBA; a name Lyra prices but does not score yet is marked priced, not scored yet. Until the list is switched on it falls back to a short built-in list. Needs migration 089.
+- Two lots of one company each show their own value, gain and share of your book, and the shares of your book add up to 100%.
+- A sample price is never shown as the current price on Saved, never used to size a trade on Plan, and the paper account shows a position at its entry price until a real price is read.
+- With no holdings the Cost basis tile reads No holdings yet, not $0.00, and on Solo Add a holding has an I do not know my cost box that keeps the holding as No cost saved, never as a free position.
+- Sample figures are marked as made up: the IPO page says so in a banner and on every row and tile, and Smart Money sample rows carry an Example mark with no invented ages.
+- If Lyra is updated while a page is loading or open it reloads itself once, and if that does not fix it a bar says Lyra could not load part of this page with a Reload button; the loading screen offers Reload after about 8 seconds and the error screen's Reload really reloads.
+- Typing We bought $500 of NVDA or I bought 10 NVDA at $180 a pop gives a log-trade card, as 10 shares at $180 each; hedged or hypothetical wording still never produces a card.
+- The AI settings page says one true thing about the free model: when it answers you, the Model box reads Free open model and the key box is optional.
+- The ticker setup read calls the trend weak, mixed or constructive from the same trend score, and a factor that is not in band says what Lyra wanted.
+- Lyra can assemble one short account of the day from stored facts, each sentence tied to its source, in your own time zone; nothing shows on screen yet.
+- Nightly jobs read every row, not the first thousand: the Emerging Winner outcome check, the signal efficacy rebuild, the briefing subscriber list, the profile list and the scout stoplists now page through everything.
+- Solo's market read no longer sticks on an old session: a read is kept for days only when it is for the newest session, and one that is behind is shown with its own date and worked out again within minutes.
+- Company fundamentals are now read from Finnhub every night: the worker names the real company profile and TTM ratios endpoints (market cap, P/E, price to sales, margins, revenue and EPS growth) and leaves anything Finnhub does not give as not available.
+- A nightly job reads each tracked name's dividend history into one row per ex-dividend date, each keeping its source name, a link to the source page and the time it was read. Nothing shows them on a screen yet. Needs migration 094.
+- On an account a holding can be saved with no cost (leave the price empty): it shows as No cost saved and is left out of gain, a price of 0 is still refused. A chat buy with a fee and a day now saves both, and undo puts the holding, its fee, its date and the cash back exactly. Needs migration 093.
+- The price tile says close only when the session has closed: while the US market is open the ticker page says Latest daily price, and once the session has finished it says Latest daily close with when it was fetched.
+- The score bands read one way everywhere (60 or more is worth watching, 75 or more is a strong setup), in the same words as the engine, and Solo no longer mentions alerts because it sends none.
+- A Solo watchlist card now leads with your own rule, the price against your buy level and then the score against your target, with the engine note after as context; the plan and the home goal card link to guided setup, where available cash is really set.
+- The scan cadence says what is true: the Cadence tile reads Every 30 min with hourly bars for alerts and daily bars for scores, the header chip reads Scanned 14 min ago, and the Mode tile says No account for a signed-out visitor, not Live.
+- Runbooks: the paid AI jobs and the kill switch are written down in docs/runbooks.
 
 ## [0.182.0] - 2026-12-10
 
@@ -4056,10 +4084,11 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.74...HEAD
-[0.182.74]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.72...v0.182.74
-[0.182.72]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.71...v0.182.72
-[0.182.71]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.182.71
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.74...HEAD
+[0.183.74]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.72...v0.183.74
+[0.183.72]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.71...v0.183.72
+[0.183.71]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.183.71
+[0.183.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.183.0
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
 [0.181.27]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.27
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
