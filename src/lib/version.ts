@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.180.7',
+    date: '2026-12-10',
+    title: 'Solo Updates says when a newer US session may have closed',
+    highlights: [
+      'The Updates page on Solo now shows the same note as the account page when the session it worked out is older than the last US close: "A newer US session may have closed since this one."',
+      'Before, only the account page showed it, so a Solo read of 4 December could sit on a page opened on 10 December with nothing saying it was behind.',
+    ],
+  },
+  {
     version: '0.180.0',
     date: '2026-12-10',
     title: 'Train 24: honest simulation, split and price figures, readable chips',

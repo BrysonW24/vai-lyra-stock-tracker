@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.180.7] - 2026-12-10
+
+Solo Updates says when a newer US session may have closed.
+
+### Changed
+
+- The Updates page on Solo now shows the same note as the account page when the session it worked out is older than the last US close: "A newer US session may have closed since this one."
+- Before, only the account page showed it, so a Solo read of 4 December could sit on a page opened on 10 December with nothing saying it was behind.
+
 ## [0.180.0] - 2026-12-10
 
 Train 24: honest simulation, split and price figures, readable chips.
@@ -3976,7 +3985,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.7...HEAD
+[0.180.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.180.7
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49
