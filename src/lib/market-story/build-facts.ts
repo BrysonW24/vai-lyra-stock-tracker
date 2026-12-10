@@ -236,9 +236,11 @@ function whyFacts(input: StoryInputs, moved: Fact[]): Fact[] {
       return name.length >= 4 && name.toUpperCase() !== sym && new RegExp(`\\b${escape(name)}\\b`, 'i').test(text);
     });
   const closeMs = input.previousCloseAt ? new Date(input.previousCloseAt).getTime() : null;
-  const afterClose = (iso: string) => closeMs === null || new Date(iso).getTime() >= closeMs;
+  // With the close before the session described, that close IS the window (a Friday headline is still
+  // fair on a Tuesday after a holiday Monday, 80 hours on). Without one, fall back to the age cap.
+  const withinWindow = (iso: string) => (closeMs === null ? ageHours(iso, input.now) <= HEADLINE_MAX_AGE_HOURS : new Date(iso).getTime() >= closeMs);
   const out: Fact[] = [];
-  const fresh = input.headlines.filter((h) => ageHours(h.at, input.now) >= 0 && ageHours(h.at, input.now) <= HEADLINE_MAX_AGE_HOURS && afterClose(h.at) && /^https?:\/\//.test(h.url));
+  const fresh = input.headlines.filter((h) => ageHours(h.at, input.now) >= 0 && withinWindow(h.at) && /^https:\/\//.test(h.url));
   for (const h of fresh) {
     const syms = mentions(h.headline);
     if (syms.length === 0 && !(marketMoved && /\b(stocks?|markets?|wall street|nasdaq|s&p|dow|fed|yields?|oil|inflation)\b/i.test(h.headline))) continue;
@@ -255,7 +257,7 @@ function whyFacts(input: StoryInputs, moved: Fact[]): Fact[] {
     });
   }
   for (const o of input.official) {
-    if (ageHours(o.at, input.now) < 0 || ageHours(o.at, input.now) > HEADLINE_MAX_AGE_HOURS || !afterClose(o.at) || !/^https?:\/\//.test(o.url)) continue;
+    if (ageHours(o.at, input.now) < 0 || !withinWindow(o.at) || !/^https:\/\//.test(o.url)) continue;
     const syms = (o.symbols ?? []).map((s) => s.toUpperCase());
     const relevant = syms.length > 0 ? syms.some((s) => movedSymbols.has(s)) : marketMoved;
     if (!relevant) continue;

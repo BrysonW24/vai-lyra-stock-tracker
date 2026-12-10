@@ -32,14 +32,20 @@ const shiftDay = (date: string, by: number): string => {
   return new Date(Date.UTC(y, m - 1, d + by)).toISOString().slice(0, 10);
 };
 
-/** 16:00 New York on `date`, as an instant: 20:00Z in daylight time, 21:00Z otherwise. */
+/** Early closes (13:00 New York): the day after Thanksgiving, Christmas Eve. Same coverage as the holidays. */
+const US_MARKET_HALF_DAYS = new Set(['2026-11-27', '2026-12-24', '2027-11-26']);
+/** The last day the two lists above are known for. Past it a holiday would count as a trading day. */
+export const US_MARKET_CALENDAR_END = '2027-12-31';
+
+/** The cash close on `date` (16:00 New York, 13:00 on a half-day), as an instant. */
 function closeOn(date: string): Date {
   const [y, m, d] = date.split('-').map(Number);
-  for (const hourUtc of [20, 21]) {
+  const hour = US_MARKET_HALF_DAYS.has(date) ? 13 : 16;
+  for (const hourUtc of [hour + 4, hour + 5]) {
     const candidate = new Date(Date.UTC(y, m - 1, d, hourUtc));
-    if (nyParts(candidate).minutes === 16 * 60) return candidate;
+    if (nyParts(candidate).minutes === hour * 60) return candidate;
   }
-  return new Date(Date.UTC(y, m - 1, d, 21));
+  return new Date(Date.UTC(y, m - 1, d, hour + 5));
 }
 
 /**
@@ -61,6 +67,11 @@ export function previousUsClose(now: Date): string {
   let before = shiftDay(session, -1);
   while (!isTradingDay(before)) before = shiftDay(before, -1);
   return closeOn(before).toISOString();
+}
+
+/** Where the news query starts: the cutoff, less a margin for a clock that is a little off. Not a fixed number of hours. */
+export function newsSince(now: Date, marginHours = 2): string {
+  return new Date(new Date(previousUsClose(now)).getTime() - marginHours * 3_600_000).toISOString();
 }
 
 export function snapshotForStory(snapshot: MarketContextSnapshot): StorySnapshot {

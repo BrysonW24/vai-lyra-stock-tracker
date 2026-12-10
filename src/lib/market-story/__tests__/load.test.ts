@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { headlinesForStory, payloadForStory, previousUsClose } from '@/lib/market-story/load';
+import { headlinesForStory, newsSince, payloadForStory, previousUsClose, US_MARKET_CALENDAR_END } from '@/lib/market-story/load';
 
 describe('previousUsClose: the close BEFORE the session being described', () => {
   const cut = (iso: string) => previousUsClose(new Date(iso));
@@ -18,10 +18,29 @@ describe('previousUsClose: the close BEFORE the session being described', () => 
   });
   it('skips a US market holiday: the day after Thanksgiving describes Wednesday, cutoff Tuesday', () => {
     expect(cut('2026-11-27T01:00:00Z')).toBe('2026-11-24T21:00:00.000Z'); // Thursday 20:00 NY (holiday)
-    expect(cut('2026-11-30T15:00:00Z')).toBe('2026-11-27T21:00:00.000Z'); // Monday after: session Monday, cutoff Friday
+    expect(cut('2026-11-30T15:00:00Z')).toBe('2026-11-27T18:00:00.000Z'); // Monday after: session Monday, cutoff Friday's 13:00 early close
   });
   it('is 20:00Z in daylight time', () => {
     expect(cut('2026-07-09T23:30:00Z')).toBe('2026-07-08T20:00:00.000Z');
+  });
+});
+
+describe('half-days, holiday Mondays and the end of the calendar', () => {
+  const cut = (iso: string) => previousUsClose(new Date(iso));
+  it('a half-day close is 13:00 New York: the cutoff after Black Friday is 18:00Z, not 21:00Z', () => {
+    expect(cut('2026-11-30T23:30:00Z')).toBe('2026-11-27T18:00:00.000Z'); // Monday after close: session Monday, cutoff = Friday's early close
+    expect(cut('2026-12-28T23:30:00Z')).toBe('2026-12-24T18:00:00.000Z'); // Christmas Eve half-day, Christmas a holiday
+    expect(cut('2027-11-29T23:30:00Z')).toBe('2027-11-26T18:00:00.000Z');
+  });
+  it('the news query starts at the cutoff, not 72 hours back: a holiday Monday is covered', () => {
+    const tuesday = new Date('2027-01-18T21:00:00Z'); // 08:00 Sydney Tuesday; Monday 18 Jan is Martin Luther King Day
+    expect(previousUsClose(tuesday)).toBe('2027-01-14T21:00:00.000Z'); // describes Friday: cutoff is Thursday's close
+    expect(new Date(newsSince(tuesday)).getTime()).toBeLessThanOrEqual(Date.parse('2027-01-14T21:00:00Z') - 3_600_000);
+    expect(tuesday.getTime() - Date.parse(newsSince(tuesday))).toBeGreaterThan(72 * 3_600_000);
+  });
+  it('fails once today is within a year of the end of the holiday list, so someone has to extend it', () => {
+    const end = Date.parse(`${US_MARKET_CALENDAR_END}T00:00:00Z`);
+    expect(Date.now(), 'extend US_MARKET_HOLIDAYS and US_MARKET_HALF_DAYS in market-story/load.ts, then US_MARKET_CALENDAR_END').toBeLessThan(end - 365 * 86_400_000);
   });
 });
 

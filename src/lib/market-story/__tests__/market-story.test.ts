@@ -285,3 +285,14 @@ describe('a headline from the session itself is told after the close, in any rea
     expect(told.some((x) => x.includes('Old news'))).toBe(false);
   });
 });
+
+describe('a Friday headline is still told on the Tuesday after a holiday Monday', () => {
+  it('80 hours on, because the window is the close before the session, not a fixed age', () => {
+    const now = new Date('2027-01-18T21:00:00Z'); // Tuesday 08:00 Sydney
+    const friday = { headline: 'Wall Street slides as yields jump', source: 'Reuters', url: 'https://example.com/a', at: '2027-01-15T20:00:00Z' };
+    const facts = buildFacts(base({ now, snapshot: snapshot({ sp500ChangePct: -2, capturedAt: '2027-01-15T21:05:00Z' }), headlines: [friday], previousCloseAt: previousUsClose(now) }));
+    expect(facts.some((f) => f.kind === 'headline')).toBe(true);
+    const noClose = buildFacts(base({ now, snapshot: snapshot({ sp500ChangePct: -2, capturedAt: '2027-01-15T21:05:00Z' }), headlines: [friday], previousCloseAt: null }));
+    expect(noClose.some((f) => f.kind === 'headline')).toBe(false); // without a close, the 36 hour cap still applies
+  });
+});

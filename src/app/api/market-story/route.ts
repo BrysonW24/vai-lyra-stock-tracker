@@ -3,7 +3,7 @@ import { getDashboardData } from '@/lib/data';
 import { getMarketContextLive } from '@/lib/market-context-live';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { headlinesForStory, payloadForStory } from '@/lib/market-story/load';
+import { headlinesForStory, newsSince, payloadForStory } from '@/lib/market-story/load';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +24,8 @@ export async function GET() {
   try {
     const supabase = await createSupabaseServerClient();
     if (supabase) {
-      const since = new Date(now.getTime() - 72 * 3_600_000).toISOString();
+      // From the close before the session described - after a holiday weekend that is 96 hours back or more.
+      const since = newsSince(now);
       const { data: rows } = await supabase
         .from('news_items')
         .select('title, source, url, published_at')
