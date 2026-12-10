@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { EconomyRead } from '@/lib/economy/types';
 import { getEconomyRead } from '@/lib/economy/live';
+import { periodLabel } from '@/lib/economy/period';
 import { SimpleSection, SimpleEmpty, SimpleChip } from '@/components/simple/SimpleSection';
 import { VerdictChip } from '@/components/economy/VerdictChip';
 import { QUESTION_SHORT } from '@/components/economy/economy-format';
@@ -29,7 +30,7 @@ export function SimpleEconomy({ read }: { read: EconomyRead }) {
       href="/economy"
       linkLabel="See what is behind it"
       // Monthly and quarterly national figures are never "live": say which period they are as of, and when some could not be read.
-      chip={<SimpleChip tone="live">{read.missing.length > 0 ? `Partial - as of ${read.asOf}` : `As of ${read.asOf}`}</SimpleChip>}
+      chip={<SimpleChip tone="live">{read.missing.length > 0 ? `Partial - as of ${periodLabel(read.asOf)}` : `As of ${periodLabel(read.asOf)}`}</SimpleChip>}
     >
       <p className="text-base leading-relaxed text-ink-title">{read.headline}</p>
       <div className="mt-1 flex flex-wrap gap-x-2">
