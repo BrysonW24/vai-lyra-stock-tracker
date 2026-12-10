@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.33',
+    date: '2026-12-10',
+    title: 'The crossover engine: when several independent sources are active on one name',
+    highlights: [
+      'A new engine counts independent source families (filings, insider buying, 13F, awards, price and volume, market events, news) that are unusually active on one name or theme in a 10-trading-day window. It lists the sources with links and never gives a direction. Nothing is shown on a screen yet.',
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-12-10',
     title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',
