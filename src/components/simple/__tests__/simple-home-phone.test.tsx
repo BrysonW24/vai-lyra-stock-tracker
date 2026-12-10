@@ -3,11 +3,11 @@
  * Simple home on a phone (board row 423; audit V4-013, V4-014, V4-015, V4-127; phone standard 1, 3,
  * 3a, 3b, 5, 7, 8). Renders the real page body and reads the rendered nodes.
  */
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SimpleBook } from '@/components/simple/SimpleBook';
+import { PRICE_WAIT_MS, SimpleBook } from '@/components/simple/SimpleBook';
 import { SimpleHome, type SimpleHomeProps } from '@/components/simple/SimpleHome';
 import { SimpleSetup } from '@/components/simple/SimpleSetup';
 import { awardAmount, awardDate, nameCase, sentenceCase } from '@/components/simple/award-text';
@@ -197,5 +197,84 @@ describe('nothing is stated before it is known (V4-127)', () => {
     expect(container.querySelector('[data-skeleton]')).toBeNull();
     expect(container.textContent).toContain('A$773.00');
     expect(container.textContent).toContain('BHP.AX');
+  });
+});
+
+describe('a slow or failed Solo price read (follow-up to #336)', () => {
+  const BHP = { symbol: 'BHP.AX', quantity: 10, averageBuyPrice: 40.5 };
+
+  /** Every piece of text that was on screen at any commit, not only the last one. */
+  function everythingDrawn(container: HTMLElement) {
+    const seen: string[] = [];
+    const observer = new MutationObserver(() => {});
+    observer.observe(container, { childList: true, subtree: true, characterData: true, characterDataOldValue: true });
+    return () => {
+      for (const record of observer.takeRecords()) {
+        for (const node of [...record.addedNodes, ...record.removedNodes]) seen.push(node.textContent ?? '');
+        if (record.oldValue) seen.push(record.oldValue);
+      }
+      observer.disconnect();
+      return [...seen, container.textContent ?? ''].join(' | ');
+    };
+  }
+
+  it('when a slow price arrives, no frame says the holding is not priced', () => {
+    store([BHP]);
+    const { container, rerender } = render(<SimpleBook data={solo} />);
+    const drawn = everythingDrawn(container);
+
+    quotes.current = { 'BHP.AX': { price: 77.3, currency: 'AUD', splitsRead: 'ok' } };
+    rerender(<SimpleBook data={solo} />);
+
+    const text = drawn();
+    expect(text).toContain('A$773.00');
+    expect(text).not.toMatch(/not priced|not in (this|the) total|\$0\.00/i);
+  });
+
+  it('after the wait, a read still running says it is reading, and never "not priced"', () => {
+    vi.useFakeTimers();
+    try {
+      store([BHP]);
+      const { container } = render(<SimpleBook data={solo} />);
+      expect(container.querySelector('[data-skeleton]')).toBeTruthy();
+      act(() => void vi.advanceTimersByTime(PRICE_WAIT_MS));
+
+      expect(container.querySelector('[data-skeleton]')).toBeNull();
+      expect(screen.getByRole('status').textContent).toBe("Reading BHP.AX's price. It is not in the total above yet.");
+      expect(container.textContent).not.toMatch(/not priced|could not read|\$0\.00/i);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a read that ended with no price says so in those words, and shows no total of zero', () => {
+    store([BHP]);
+    quotes.current = { 'BHP.AX': { currency: null, splitsRead: 'failed' } };
+    const { container } = render(<SimpleBook data={solo} />);
+
+    expect(screen.getByText("Could not read BHP.AX's price just now. It is not in the total above.")).toBeTruthy();
+    expect(container.textContent).not.toMatch(/holding not priced|Reading|\$0\.00/);
+    expect(container.textContent).toContain('Not priced yet');
+  });
+
+  it('names each holding by why it has no price, and totals the rest', () => {
+    store([BHP, { symbol: 'CBA.AX', quantity: 2, averageBuyPrice: 100 }, { symbol: 'WES.AX', quantity: 1, averageBuyPrice: 50 }, { symbol: 'OLD', quantity: 1, averageBuyPrice: 5 }]);
+    quotes.current = {
+      'BHP.AX': { price: 77.3, currency: 'AUD', splitsRead: 'ok' },
+      'CBA.AX': { currency: null, splitsRead: 'failed' },
+      OLD: { currency: null, retired: true },
+    };
+    vi.useFakeTimers();
+    try {
+      const { container } = render(<SimpleBook data={solo} />);
+      act(() => void vi.advanceTimersByTime(PRICE_WAIT_MS));
+      expect(container.textContent).toContain('A$773.00');
+      expect(container.textContent).toContain("Reading WES.AX's price.");
+      expect(container.textContent).toContain("Could not read CBA.AX's price just now.");
+      expect(container.textContent).toContain('No longer covered, so not priced: OLD.');
+      expect(container.textContent).not.toMatch(/holdings? not priced:/);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
