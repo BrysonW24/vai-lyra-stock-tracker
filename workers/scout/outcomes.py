@@ -121,8 +121,10 @@ def load_attach_exceptions(repo: SupabaseRepository) -> frozenset[tuple[str, str
     Empty on any failure: a missed exception degrades to one more night of a known
     mis-attach, never a crash."""
     try:
-        result = repo.client.table("scout_attach_exceptions").select("theme, term").limit(2000).execute()
-        return frozenset((str(r["theme"]), str(r["term"]).lower()) for r in (result.data or []))
+        from workers.stock_scanner.supabase_repo import every_row
+
+        rows = every_row(lambda: repo.client.table("scout_attach_exceptions").select("theme, term").order("theme").order("term"))
+        return frozenset((str(r["theme"]), str(r["term"]).lower()) for r in rows)
     except Exception as exc:  # noqa: BLE001
         logger.error("load attach exceptions failed: %s", exc)
         return frozenset()
@@ -132,8 +134,9 @@ def load_stoplist(repo: SupabaseRepository) -> set[str]:
     """Slugs the clusterer must never promote or drumbeat again. Empty on any failure -
     a missed stoplist degrades to a re-filed card a human declines again, never a crash."""
     try:
-        result = repo.client.table("scout_stoplist").select("slug").limit(5000).execute()
-        return {row["slug"] for row in (result.data or [])}
+        from workers.stock_scanner.supabase_repo import every_row
+
+        return {row["slug"] for row in every_row(lambda: repo.client.table("scout_stoplist").select("slug").order("slug"))}
     except Exception as exc:  # noqa: BLE001
         logger.error("load stoplist failed: %s", exc)
         return set()

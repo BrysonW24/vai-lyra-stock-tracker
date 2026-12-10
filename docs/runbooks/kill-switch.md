@@ -31,6 +31,7 @@ Live AI surfaces run through the server-side gateway (`src/lib/ai/gateway.ts`). 
 | Hosted OpenAI | Unset `OPENAI_API_KEY` in Vercel, redeploy | Keyless OpenAI chat/briefs return `ok:false, reason:'no_key'`; deterministic brief still renders |
 | Shared Google fallback | Unset `GOOGLE_AI_KEY`, redeploy | Keyless Google fallback is unavailable |
 | User BYOK | Delete the key in Settings, or clear `lyra.account.ai` from localStorage | That user's provider requests stop using their browser key |
+| Paid AI jobs (briefing, daily read, content review) | `gh workflow disable` ai-briefing.yml, daily-read.yml, content-review.yml (the real switch; the `ENABLE_*` variables default to on). Removing the `ANTHROPIC_API_KEY` secret stops the spend but not the nightly messages; see [paid-ai-jobs.md](paid-ai-jobs.md) | The three scheduled jobs that spend Anthropic credit stop; each stops starting new paid calls once its monthly cap is reached (one run can finish a little over) |
 | Legacy worker explanations | Keep `ENABLE_AI_EXPLANATIONS=false` or unset `ANTHROPIC_API_KEY` | Worker-side AI explanation paths stay off |
 
 The route's failure posture is total: any error, empty response, or disabled mode returns `ok:false` and the client keeps the deterministic brief. Killing AI can never blank a page.
