@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.191.32',
+    date: '2026-12-10',
+    title: 'Watchlist rows show the day\'s change',
+    highlights: [
+      "Each watchlist row now has a Day column: the change the scan stored for names it covers, and the live quote's change for names it does not. When there is no day change yet it says so instead of showing 0%.",
+    ],
+  },
+  {
     version: '0.191.0',
     date: '2026-12-11',
     title: 'Train 35: setup that never replaces what you saved, a truthful privacy page, readable examples, phone fixes',
