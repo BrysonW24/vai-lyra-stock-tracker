@@ -76,7 +76,7 @@ export function GettingStartedBanner() {
       onClick={dismiss}
       type="button"
       aria-label="Dismiss"
-      className="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded text-ink-3 transition hover:text-ink"
+      className="absolute right-0 top-0 grid h-11 w-11 place-items-center sm:right-2 sm:top-2 sm:h-7 sm:w-7 rounded text-ink-3 transition hover:text-ink"
     >
       <X size={15} />
     </button>

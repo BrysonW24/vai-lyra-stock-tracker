@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.37',
+    date: '2026-12-10',
+    title: 'Home: Dismiss buttons and the catalysts link are phone-sized targets',
+    highlights: [
+      'The Dismiss buttons on the AI offer, the getting-started banner and the rating prompt, and the All catalysts link, are now at least 44 pixels on a phone.',
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-12-10',
     title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',

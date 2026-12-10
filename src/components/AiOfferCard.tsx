@@ -72,7 +72,7 @@ export function AiOfferCard() {
           type="button"
           onClick={dismiss}
           aria-label="Dismiss"
-          className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded text-ink-dim transition hover:bg-line/50 hover:text-ink"
+          className="absolute right-0 top-0 grid h-11 w-11 place-items-center sm:right-2 sm:top-2 sm:h-6 sm:w-6 rounded text-ink-dim transition hover:bg-line/50 hover:text-ink"
         >
           <X size={13} />
         </button>
