@@ -1,0 +1,149 @@
+"""The weekly reference stock list: symbol, name, exchange, currency, market cap and website domain
+for US and ASX common stocks, from Finnhub (board row 442).
+
+Finnhub lists symbols in one call per exchange but gives market cap and website only per company,
+one call each at about 54 a minute. A run therefore profiles a bounded batch, never-profiled names
+first and then the oldest, so the list fills in over a few weeks and stays fresh after that. Symbols
+Lyra already knows (the scanner's names, the type-ahead seed) go first.
+
+Run: python -m workers.reference_stocks.main
+"""
+
+from __future__ import annotations
+
+import os
+from datetime import datetime, timezone
+from typing import Any
+from urllib.parse import urlparse
+
+from workers.finnhub_http import FinnhubError, finnhub_get
+from workers.stock_scanner.config import load_settings
+from workers.stock_scanner.logger import get_logger
+from workers.stock_scanner.supabase_repo import SupabaseRepository
+
+LOGGER = get_logger("reference_stocks")
+
+# Finnhub exchange code -> the suffix a Yahoo-style symbol carries. US names carry none.
+EXCHANGES = {"US": "", "AU": ".AX"}
+# Profile calls per run (about 54 a minute): 2,400 is about 45 minutes.
+BATCH = int(os.environ.get("REFERENCE_STOCKS_BATCH", "2400"))
+COMMON = "Common Stock"
+
+
+def domain_of(url: str | None) -> str | None:
+    """'https://www.commbank.com.au/personal' -> 'commbank.com.au'."""
+    if not url:
+        return None
+    host = urlparse(url if "//" in url else f"//{url}").hostname or ""
+    host = host.lower().removeprefix("www.")
+    return host or None
+
+
+def symbol_of(raw: str, suffix: str) -> str:
+    """Finnhub writes ASX names as 'CBA.AX' already; US names bare. Never double the suffix."""
+    raw = raw.strip().upper()
+    return raw if (not suffix or raw.endswith(suffix.upper())) else f"{raw}{suffix}"
+
+
+def listed(api_key: str, get=finnhub_get) -> dict[str, str]:
+    """Every common stock Finnhub lists on the exchanges above, as {symbol: name}."""
+    found: dict[str, str] = {}
+    for exchange, suffix in EXCHANGES.items():
+        for row in get("stock/symbol", {"exchange": exchange}, api_key, timeout=60) or []:
+            if row.get("type") != COMMON or not row.get("symbol"):
+                continue
+            found[symbol_of(str(row["symbol"]), suffix)] = str(row.get("description") or row["symbol"]).title()
+    return found
+
+
+def row_from_profile(symbol: str, listed_name: str, profile: dict[str, Any], now: datetime) -> dict[str, Any] | None:
+    """One table row, or None when Finnhub has no profile for the name (it is skipped, not invented)."""
+    if not profile or not profile.get("ticker"):
+        return None
+    cap = profile.get("marketCapitalization")
+    return {
+        "symbol": symbol,
+        "name": str(profile.get("name") or listed_name),
+        "exchange": str(profile.get("exchange") or ""),
+        "currency": profile.get("currency") or None,
+        "country": profile.get("country") or None,
+        "market_cap_m": float(cap) if isinstance(cap, (int, float)) and cap > 0 else None,
+        "domain": domain_of(profile.get("weburl")),
+        "industry": profile.get("finnhubIndustry") or None,
+        "profiled_at": now.isoformat(),
+    }
+
+
+def listing_row(symbol: str, name: str, now: datetime) -> dict[str, Any] | None:
+    """The row for a listed name with no profile: only what the listing itself says."""
+    if not symbol.endswith(".AX"):
+        return None
+    return {"symbol": symbol, "name": name, "exchange": "ASX", "currency": "AUD", "country": "AU", "market_cap_m": None, "domain": None, "industry": None, "profiled_at": now.isoformat()}
+
+
+def order(symbols: dict[str, str], profiled: dict[str, str], priority: set[str]) -> list[str]:
+    """Priority names first, then never-profiled, then the stalest. Stable and deterministic."""
+    def key(symbol: str) -> tuple[int, str, str]:
+        return (0 if symbol in priority else 1, profiled.get(symbol, ""), symbol)
+
+    return sorted(symbols, key=key)
+
+
+def table_missing(client: Any) -> bool:
+    try:
+        client.table("reference_stocks").select("symbol").limit(1).execute()
+        return False
+    except Exception as exc:  # noqa: BLE001 - only "no such table" means "not applied yet"
+        if getattr(exc, "code", "") == "PGRST205":
+            return True
+        raise
+
+
+def run(client: Any, api_key: str, priority: set[str], get=finnhub_get, batch: int = BATCH, now: datetime | None = None) -> dict[str, int]:
+    now = now or datetime.now(timezone.utc)
+    symbols = listed(api_key, get)
+    stored = client.table("reference_stocks").select("symbol,profiled_at").limit(100000).execute().data or []
+    profiled = {row["symbol"]: str(row["profiled_at"]) for row in stored}
+    written = skipped = failed = 0
+    for symbol in order(symbols, profiled, priority)[:batch]:
+        try:
+            profile = get("stock/profile2", {"symbol": symbol}, api_key)
+        except FinnhubError:
+            profile = {}
+            failed += 1
+        row = row_from_profile(symbol, symbols[symbol], profile, now)
+        if row is None:
+            # A name Finnhub lists but will not profile (its free plan profiles US names only) is still
+            # worth finding by name: it is stored with no size or domain, never with invented ones.
+            row = listing_row(symbol, symbols[symbol], now)
+            if row is None:
+                skipped += 1
+                continue
+        client.table("reference_stocks").upsert(row, on_conflict="symbol").execute()
+        written += 1
+    return {"listed": len(symbols), "written": written, "skipped": skipped, "failed": failed}
+
+
+def known_symbols() -> set[str]:
+    from workers.stock_scanner.universe import NASDAQ_TECH_UNIVERSE
+
+    return {ticker.symbol.upper() for ticker in NASDAQ_TECH_UNIVERSE}
+
+
+def main() -> None:
+    api_key = os.environ.get("FINNHUB_API_KEY", "")
+    repo = SupabaseRepository(load_settings())
+    if not api_key or not repo.enabled:
+        print("::notice::reference stocks skipped: FINNHUB_API_KEY or the database is not set, so there is nothing real to fetch or store.")
+        return
+    if table_missing(repo.client):
+        print("::notice::reference_stocks does not exist yet (migration 088 not applied), so nothing was recorded.")
+        return
+    counts = run(repo.client, api_key, known_symbols())
+    LOGGER.info("Reference stocks: listed=%s written=%s skipped=%s failed=%s", counts["listed"], counts["written"], counts["skipped"], counts["failed"])
+    if counts["written"] == 0 and counts["failed"] > 0:
+        raise SystemExit("reference stocks: every profile call failed")
+
+
+if __name__ == "__main__":
+    main()

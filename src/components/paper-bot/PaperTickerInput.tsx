@@ -1,9 +1,9 @@
 'use client';
 
 import { requestTickerLookup } from '@/lib/request-quote';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Search, Loader2, TrendingUp, TrendingDown, Minus, AlertCircle, Zap } from 'lucide-react';
-import { searchUniverse } from '@/lib/universe';
+import { useUniverseSearch } from '@/lib/use-universe-search';
 import { TickerLogo } from '@/components/TickerLogo';
 
 export interface MarketQuote {
@@ -46,7 +46,7 @@ export function PaperTickerInput({
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const query = input.trim().toUpperCase();
-  const suggestions = useMemo(() => searchUniverse(query), [query]);
+  const suggestions = useUniverseSearch(query);
   const showSuggestions = focused && query.length > 0 && suggestions.length > 0;
 
   // Debounced quote fetch

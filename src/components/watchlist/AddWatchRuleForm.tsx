@@ -1,11 +1,11 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { accountSave } from '@/lib/account-save';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { Search } from 'lucide-react';
-import { searchUniverse } from '@/lib/universe';
+import { useUniverseSearch } from '@/lib/use-universe-search';
 import { addLocalWatchItem } from '@/lib/local-watchlist';
 import { TickerLogo } from '@/components/TickerLogo';
 
@@ -31,7 +31,7 @@ export function AddWatchRuleForm() {
   const [activeIdx, setActiveIdx] = useState(-1);
 
   const query = formData.symbol.trim().toUpperCase();
-  const suggestions = useMemo(() => searchUniverse(query), [query]);
+  const suggestions = useUniverseSearch(query);
   const showSuggestions = focused && query.length > 0 && suggestions.length > 0;
 
   function pickSuggestion(sym: string) {

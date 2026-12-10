@@ -1,9 +1,9 @@
 'use client';
 
 import { requestTickerLookup } from '@/lib/request-quote';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Search, Loader2, X } from 'lucide-react';
-import { searchUniverse } from '@/lib/universe';
+import { useUniverseSearch } from '@/lib/use-universe-search';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { TickerLogo } from '@/components/TickerLogo';
 
@@ -62,7 +62,7 @@ export function TickerLookupInput({
   }, [account]);
 
   const query = input.trim();
-  const suggestions = useMemo(() => searchUniverse(query), [query]);
+  const suggestions = useUniverseSearch(query);
   const showSuggestions = focused && query.length > 0 && suggestions.length > 0;
   const showFetchHint = focused && query.length >= 1 && suggestions.length === 0;
 

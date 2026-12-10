@@ -1,5 +1,8 @@
 /**
- * The names Lyra actively scans (its universe). Used to power type-ahead in the
+ * The bundled starter list for the ticker type-ahead. The real list is the weekly reference list
+ * (`reference_stocks`, built by workers/reference_stocks from Finnhub and read through
+ * /api/reference/stocks); this file is what answers before that table exists, offline, and while a
+ * lookup is in flight. Original note: the names Lyra actively scans (its universe). Used to power type-ahead in the
  * ticker lookup: as the user types, we suggest matches from this list so the
  * common picks are one tap. A symbol NOT in the latest scan resolves to the ticker
  * page's honest "not scanned yet" state - Lyra scans a focused universe and does not
@@ -9,7 +12,27 @@
 export interface UniverseTicker {
   symbol: string;
   name: string;
+  /** From the reference list only: in millions of the listing currency. */
+  marketCapM?: number | null;
+  /** From the reference list only: the company's website host, for its logo. */
+  domain?: string | null;
+  exchange?: string | null;
+  currency?: string | null;
 }
+
+/** A few ASX names so Australian users find their own market before the reference list is switched on. */
+export const SEED_ASX_TICKERS: UniverseTicker[] = [
+  { symbol: 'CBA.AX', name: 'Commonwealth Bank of Australia', exchange: 'ASX', currency: 'AUD' },
+  { symbol: 'BHP.AX', name: 'BHP Group', exchange: 'ASX', currency: 'AUD' },
+  { symbol: 'CSL.AX', name: 'CSL', exchange: 'ASX', currency: 'AUD' },
+  { symbol: 'WBC.AX', name: 'Westpac Banking', exchange: 'ASX', currency: 'AUD' },
+  { symbol: 'NAB.AX', name: 'National Australia Bank', exchange: 'ASX', currency: 'AUD' },
+  { symbol: 'ANZ.AX', name: 'ANZ Group', exchange: 'ASX', currency: 'AUD' },
+  { symbol: 'WES.AX', name: 'Wesfarmers', exchange: 'ASX', currency: 'AUD' },
+  { symbol: 'MQG.AX', name: 'Macquarie Group', exchange: 'ASX', currency: 'AUD' },
+  { symbol: 'FMG.AX', name: 'Fortescue', exchange: 'ASX', currency: 'AUD' },
+  { symbol: 'TLS.AX', name: 'Telstra Group', exchange: 'ASX', currency: 'AUD' },
+];
 
 export const UNIVERSE_TICKERS: UniverseTicker[] = [
   { symbol: 'AAPL', name: 'Apple' },
@@ -67,15 +90,16 @@ export const UNIVERSE_TICKERS: UniverseTicker[] = [
  * Strips a leading "$" and any exchange suffix (e.g. .AX) the user might type, and is case-insensitive.
  * E.g. "s" -> SE/SHOP/SNAP..., "sales" -> Salesforce, "micro" -> Micron / Super Micro / Microsoft.
  */
-export function searchUniverse(query: string, limit = 7): UniverseTicker[] {
+export function rankTickers(list: UniverseTicker[], query: string, limit = 7): UniverseTicker[] {
   const q = query
     .trim()
     .toUpperCase()
     .replace(/^\$/, '')
     .replace(/\.(AX|US|NYSE|NASDAQ)$/i, '');
   if (!q) return [];
-  const scored = UNIVERSE_TICKERS.map((t) => {
-    const sym = t.symbol.toUpperCase();
+  const scored = list.map((t) => {
+    // "CBA.AX" is found by typing CBA: rank on the symbol without its exchange suffix.
+    const sym = t.symbol.toUpperCase().replace(/\.[A-Z]{1,3}$/, '');
     const name = t.name.toUpperCase();
     const nameWords = name.split(/[^A-Z0-9]+/).filter(Boolean);
     let score = -1;
@@ -88,6 +112,11 @@ export function searchUniverse(query: string, limit = 7): UniverseTicker[] {
     return { t, score };
   })
     .filter((x) => x.score >= 0)
-    .sort((a, b) => b.score - a.score || a.t.symbol.localeCompare(b.t.symbol));
+    .sort((a, b) => b.score - a.score || (b.t.marketCapM ?? 0) - (a.t.marketCapM ?? 0) || a.t.symbol.localeCompare(b.t.symbol));
   return scored.slice(0, limit).map((x) => x.t);
+}
+
+/** The bundled starter list only. Components use `useUniverseSearch`, which adds the reference list. */
+export function searchUniverse(query: string, limit = 7): UniverseTicker[] {
+  return rankTickers([...UNIVERSE_TICKERS, ...SEED_ASX_TICKERS], query, limit);
 }

@@ -1,9 +1,9 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search } from 'lucide-react';
-import { searchUniverse } from '@/lib/universe';
+import { useUniverseSearch } from '@/lib/use-universe-search';
 import { TickerLogo } from '@/components/TickerLogo';
 
 /**
@@ -21,7 +21,7 @@ export function TickerQuickSearch() {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const query = value.trim();
-  const suggestions = useMemo(() => searchUniverse(query, 6), [query]);
+  const suggestions = useUniverseSearch(query, 6);
   const showSuggestions = focused && query.length > 0 && suggestions.length > 0;
 
   /** Return on "PALO" means Palo Alto Networks, not a ticker called PALO. */

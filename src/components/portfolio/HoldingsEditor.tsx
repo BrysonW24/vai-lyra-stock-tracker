@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import { accountSave } from '@/lib/account-save';
@@ -10,7 +10,7 @@ import { formatCurrency } from '@/lib/format';
 import { addLocalHolding, loadLocalHoldings, removeLocalHolding, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { currencyForSymbol } from '@/lib/symbols';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
-import { searchUniverse } from '@/lib/universe';
+import { useUniverseSearch } from '@/lib/use-universe-search';
 import type { DashboardData } from '@/types/scanner';
 
 /**
@@ -87,7 +87,7 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
   const symbol = form.symbol.trim().toUpperCase();
   const quantity = toNumber(form.quantity);
   const price = toNumber(form.price);
-  const suggestions = useMemo(() => (symbol ? searchUniverse(symbol, 4) : []), [symbol]);
+  const suggestions = useUniverseSearch(symbol, 4);
   const lots = (code: string) => rows.filter((row) => row.symbol === code).length;
 
   const open = (next: Screen) => {

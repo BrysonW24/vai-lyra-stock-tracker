@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.24',
+    date: '2026-12-10',
+    title: 'One reference stock list, rebuilt weekly',
+    highlights: [
+      'A weekly job builds one reference list of US and ASX stocks from Finnhub: symbol, name, exchange, currency, market cap and website domain.',
+      'The ticker search now looks names up in that list as you type, biggest company first, and finds ASX names such as CBA. Until the list is switched on it falls back to a short built-in list.',
+    ],
+  },
+  {
     version: '0.178.49',
     date: '2026-12-10',
     title: 'Setup steps show one idea at a readable size on a phone',

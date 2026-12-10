@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.179.24] - 2026-12-10
+
+One reference stock list, rebuilt weekly.
+
+### Changed
+
+- A weekly job builds one reference list of US and ASX stocks from Finnhub: symbol, name, exchange, currency, market cap and website domain.
+- The ticker search now looks names up in that list as you type, biggest company first, and finds ASX names such as CBA. Until the list is switched on it falls back to a short built-in list.
+
 ## [0.178.49] - 2026-12-10
 
 Setup steps show one idea at a readable size on a phone.
@@ -3936,7 +3945,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.24...HEAD
+[0.179.24]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.24
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49
 [0.178.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.0
 [0.177.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.177.0
