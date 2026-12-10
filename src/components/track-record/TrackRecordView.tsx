@@ -38,12 +38,15 @@ function returnColour(value: number | null): string {
 const horizonCard = 'max-sm:rounded-cell max-sm:border max-sm:border-line max-sm:px-2';
 
 function HorizonCell({ stat }: { stat: HorizonStat }) {
-  const label = <div className="text-[11px] text-ink-3 sm:hidden">{stat.horizon.replace('d', '')} day{stat.horizon === '1d' ? '' : 's'}</div>;
+  const days = stat.horizon.replace('d', '');
+  const label = <div className="text-[11px] text-ink-3 sm:hidden">{days} day{stat.horizon === '1d' ? '' : 's'}</div>;
+  // No rate is shown for a horizon no setup has reached: n counts only returns that were actually measured.
   if (stat.n === 0) {
     return (
       <td className={`px-3 py-2 text-center font-mono text-[12px] text-ink-dim ${horizonCard}`}>
         {label}
-        n/a
+        <div>n/a</div>
+        <div className="text-[10px]">No setup has been followed for {days} trading day{stat.horizon === '1d' ? '' : 's'} yet.</div>
       </td>
     );
   }
@@ -58,6 +61,9 @@ function HorizonCell({ stat }: { stat: HorizonStat }) {
       </div>
       <div className="font-mono text-[10px] text-ink-3">
         avg <span className={returnColour(stat.avgReturnPct)}>{formatPct(stat.avgReturnPct)}</span> · med {formatPct(stat.medianReturnPct)}
+      </div>
+      <div className="font-mono text-[10px] text-ink-3" data-testid="horizon-basis">
+        after {days} trading day{stat.horizon === '1d' ? '' : 's'}, {stat.n} setup{stat.n === 1 ? '' : 's'}
       </div>
     </td>
   );

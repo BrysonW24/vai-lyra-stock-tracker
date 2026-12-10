@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.194.40',
+    date: '2026-12-11',
+    title: 'Track record: every horizon says how long was followed and how many setups',
+    highlights: [
+      'Each track record figure now reads "after 20 trading days, 34 setups", and a horizon no setup has reached shows no rate, only that none has been followed that long yet.',
+    ],
+  },
+  {
     version: '0.193.0',
     date: '2026-12-11',
     title: 'Train 37: one total across currencies, a Today page, readable buttons and tips, data honesty',
