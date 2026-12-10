@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.192.234',
+    date: '2026-12-11',
+    title: 'Small-cap cards say what their score means',
+    highlights: [
+      'Opening a small-cap card now starts with its score out of 100, when its research was written and that only momentum is live from the scanner. Screen readers hear the score as out of 100 on the closed card too. The research date comes from one place, so the page note and the cards cannot disagree.',
+    ],
+  },
+  {
     version: '0.192.0',
     date: '2026-12-11',
     title: 'Train 36: setup that only adds, labelled sign-in, honest figures, GMT days, phone and theme fixes',

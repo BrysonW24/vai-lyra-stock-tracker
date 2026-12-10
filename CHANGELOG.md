@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.192.234] - 2026-12-11
+
+Small-cap cards say what their score means.
+
+### Changed
+
+- Opening a small-cap card now starts with its score out of 100, when its research was written and that only momentum is live from the scanner. Screen readers hear the score as out of 100 on the closed card too. The research date comes from one place, so the page note and the cards cannot disagree.
+
 ## [0.192.0] - 2026-12-11
 
 Train 36.
@@ -4212,7 +4220,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.234...HEAD
+[0.192.234]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.0...v0.192.234
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
