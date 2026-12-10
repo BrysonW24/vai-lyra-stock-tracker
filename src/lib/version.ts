@@ -23,7 +23,7 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.182.81',
+    version: '0.182.82',
     date: '2026-12-10',
     title: 'Trade plan and Solo profile say what is wrong under the box',
     highlights: [
