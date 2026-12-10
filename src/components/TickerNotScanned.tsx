@@ -2,6 +2,7 @@ import { PILOT_OPENING } from '@/lib/pilot';
 import Link from 'next/link';
 import { Radar, SearchX } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
+import { OwnedNotScored, type OwnedLine } from '@/components/OwnedNotScored';
 
 /**
  * Honest destination for a ticker Lyra has not scanned - shown instead of a bare 404 when a
@@ -15,12 +16,15 @@ export function TickerNotScanned({
   scannedCount,
   examples,
   retired = false,
+  accountLots = [],
 }: {
   symbol: string;
   scannedCount: number;
   examples: { symbol: string; companyName: string }[];
   /** Lyra used to cover this symbol and switched it off - say that, with no name or price. */
   retired?: boolean;
+  /** The signed-in reader's own lots of this name; Solo readers' are read from the browser. */
+  accountLots?: OwnedLine[];
 }) {
   const clean = symbol.trim().toUpperCase();
   return (
@@ -47,6 +51,8 @@ export function TickerNotScanned({
             </>
           )}
         </p>
+
+        {!retired && <OwnedNotScored symbol={clean} accountLots={accountLots} />}
 
         {examples.length > 0 && (
           <div className="mt-6 text-left">
