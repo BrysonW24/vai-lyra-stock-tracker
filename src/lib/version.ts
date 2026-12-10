@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.183.14',
+    date: '2026-12-11',
+    title: 'Ask Lyra says when prices and scores were last read',
+    highlights: [
+      'Ask Lyra is now given when the latest scan finished, in your own time zone (for example "12:27 am Sydney time"), so "when were these prices last updated?" gets the same time as the Prices read tile. If the time is not known it says so and does not guess.',
+      'Follow-up suggestions are written by the model each time; they now have to follow from your question and the answer, not switch to an unrelated topic.',
+    ],
+  },
+  {
     version: '0.182.18',
     date: '2026-12-10',
     title: 'Chat: dates in your zone, a clearer trade card, readable text',

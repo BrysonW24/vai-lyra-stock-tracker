@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.183.14] - 2026-12-11
+
+Ask Lyra says when prices and scores were last read.
+
+### Changed
+
+- Ask Lyra is now given when the latest scan finished, in your own time zone (for example "12:27 am Sydney time"), so "when were these prices last updated?" gets the same time as the Prices read tile. If the time is not known it says so and does not guess.
+- Follow-up suggestions are written by the model each time; they now have to follow from your question and the answer, not switch to an unrelated topic.
+
 ## [0.182.18] - 2026-12-10
 
 Chat: dates in your zone, a clearer trade card, readable text.
@@ -4039,7 +4048,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.18...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.14...HEAD
+[0.183.14]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.18...v0.183.14
 [0.182.18]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.17...v0.182.18
 [0.182.17]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.182.17
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
