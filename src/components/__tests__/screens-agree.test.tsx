@@ -14,7 +14,9 @@ vi.mock('@/lib/prime-setups', () => ({
   derivePrimeSetups: (signals: SignalRow[]) => ({
     prime: [],
     approaching: signals.map((signal) => ({ signal, tier: 'approaching', confirming: 3, reasons: [] })),
+    closingInTotal: signals.length,
   }),
+  risingNote: () => null,
 }));
 
 import { MetricStrip } from '@/components/MetricStrip';
