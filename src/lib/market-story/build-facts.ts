@@ -1,5 +1,5 @@
 import type { Fact, FactSource } from './types';
-import { formatCalendarDate, formatInZone } from './zone';
+import { daysUntilInZone, formatCalendarDate, formatInZone } from './zone';
 
 export interface StorySnapshot {
   capturedAt: string;
@@ -23,6 +23,8 @@ export interface StorySignal {
   status: string;
   priceChange1d: number;
   lastUpdated: string;
+  /** Sample data is never told as today's news: a 'sample' signal makes no fact. */
+  dataSource: 'live' | 'sample';
 }
 
 export interface StoryCatalyst {
@@ -33,8 +35,8 @@ export interface StoryCatalyst {
   dateConfidence: 'confirmed' | 'expected' | 'rumored';
   tickers: string[];
   category: string;
-  /** Whole days from today; negative = passed. */
-  daysUntil: number;
+  /** Sample catalysts are never told as dates to watch. */
+  dataSource: 'live' | 'sample';
   sources?: Array<{ name: string; domain: string }>;
 }
 
@@ -56,17 +58,35 @@ export interface StoryOfficialItem {
   symbols?: string[];
 }
 
-/** Many independent sources pointing at one name or theme (row 526). The shape is shared with Lyra-data. */
+/**
+ * Many independent source families pointing at one name or theme (row 526, stored in migration 096).
+ * This is the shape agreed with Lyra-data. The story may quote k, the family list and the links;
+ * it never adds a direction, a forecast or the word "hype".
+ */
 export interface StoryCrossover {
-  id: string;
-  subject: string;
-  /** A ticker when the subject is a listed name, otherwise a theme. */
-  symbol?: string;
-  sourceCount: number;
-  sources: Array<{ name: string; url: string }>;
-  windowHours: number;
-  firstSeenAt: string;
+  subject: { kind: 'symbol' | 'theme'; id: string };
+  /** Exchange date, YYYY-MM-DD. */
+  windowEnd: string;
+  windowTradingDays: number;
+  k: number;
+  families: Array<{
+    family: 'filings' | 'insider' | 'institutions' | 'awards' | 'tape' | 'market_events' | 'news';
+    reading: string;
+    sources: Array<{ name: string; url: string; readAt: string }>;
+  }>;
+  weights?: Array<{ kind: 'government' | 'domestic'; label: string; factor: number }>;
+  wording?: string;
 }
+
+const FAMILY_WORDS: Record<StoryCrossover['families'][number]['family'], string> = {
+  filings: 'company filings',
+  insider: 'insider trades',
+  institutions: 'institutional holdings',
+  awards: 'contract awards',
+  tape: 'price and volume',
+  market_events: 'market events',
+  news: 'news',
+};
 
 export interface StoryInputs {
   now: Date;
@@ -80,6 +100,8 @@ export interface StoryInputs {
   headlines: StoryHeadline[];
   official: StoryOfficialItem[];
   crossovers: StoryCrossover[];
+  /** ISO instant of the previous market close. A headline published before it cannot explain today's move. */
+  previousCloseAt: string | null;
 }
 
 export const SCAN_SOURCE: FactSource = { name: 'Lyra scan', url: '/radar' };
@@ -198,14 +220,21 @@ function nameMoveFacts(input: StoryInputs): Fact[] {
 function whyFacts(input: StoryInputs, moved: Fact[]): Fact[] {
   const movedSymbols = new Set(moved.flatMap((f) => f.symbols));
   const marketMoved = moved.some((f) => f.kind === 'index_move' || f.kind === 'cross_asset');
+  const escape = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // The whole company name (less a suffix like Inc or Corp) or the ticker, each on word boundaries:
+  // "Meta" never matches "metals" and "Advanced" never matches "advanced economies".
   const nameFor = (sym: string): string =>
-    input.signals.find((s) => s.symbol.toUpperCase() === sym)?.companyName?.split(/[\s,.]/)[0]?.toLowerCase() ?? '';
-  const mentions = (text: string): string[] => {
-    const lower = text.toLowerCase();
-    return [...movedSymbols].filter((sym) => new RegExp(`\\b${sym.toLowerCase()}\\b`).test(lower) || (nameFor(sym).length >= 4 && lower.includes(nameFor(sym))));
-  };
+    (input.signals.find((s) => s.symbol.toUpperCase() === sym)?.companyName ?? '').replace(/[,.]/g, ' ').replace(/\b(inc|corp|corporation|co|company|ltd|limited|plc|holdings|group|class [a-c])\b/gi, ' ').replace(/\s+/g, ' ').trim();
+  const mentions = (text: string): string[] =>
+    [...movedSymbols].filter((sym) => {
+      if (new RegExp(`\\b${escape(sym)}\\b`).test(text)) return true;
+      const name = nameFor(sym);
+      return name.length >= 4 && name.toUpperCase() !== sym && new RegExp(`\\b${escape(name)}\\b`, 'i').test(text);
+    });
+  const closeMs = input.previousCloseAt ? new Date(input.previousCloseAt).getTime() : null;
+  const afterClose = (iso: string) => closeMs === null || new Date(iso).getTime() >= closeMs;
   const out: Fact[] = [];
-  const fresh = input.headlines.filter((h) => ageHours(h.at, input.now) >= 0 && ageHours(h.at, input.now) <= HEADLINE_MAX_AGE_HOURS && /^https?:\/\//.test(h.url));
+  const fresh = input.headlines.filter((h) => ageHours(h.at, input.now) >= 0 && ageHours(h.at, input.now) <= HEADLINE_MAX_AGE_HOURS && afterClose(h.at) && /^https?:\/\//.test(h.url));
   for (const h of fresh) {
     const syms = mentions(h.headline);
     if (syms.length === 0 && !(marketMoved && /\b(stocks?|markets?|wall street|nasdaq|s&p|dow|fed|yields?|oil|inflation)\b/i.test(h.headline))) continue;
@@ -222,7 +251,7 @@ function whyFacts(input: StoryInputs, moved: Fact[]): Fact[] {
     });
   }
   for (const o of input.official) {
-    if (ageHours(o.at, input.now) < 0 || ageHours(o.at, input.now) > HEADLINE_MAX_AGE_HOURS || !/^https?:\/\//.test(o.url)) continue;
+    if (ageHours(o.at, input.now) < 0 || ageHours(o.at, input.now) > HEADLINE_MAX_AGE_HOURS || !afterClose(o.at) || !/^https?:\/\//.test(o.url)) continue;
     const syms = (o.symbols ?? []).map((s) => s.toUpperCase());
     const relevant = syms.length > 0 ? syms.some((s) => movedSymbols.has(s)) : marketMoved;
     if (!relevant) continue;
@@ -263,21 +292,34 @@ function yoursFacts(input: StoryInputs): Fact[] {
     };
   });
   const book = new Set(symbols);
-  for (const c of input.crossovers) {
-    const sym = c.symbol?.toUpperCase();
-    if (!sym || !book.has(sym) || c.sources.length === 0) continue;
-    facts.push({
-      id: `crossover:${c.id}`,
+  facts.push(...crossoverFacts(input.crossovers, book, 'yours'));
+  return facts;
+}
+
+/** A crossover on a name in the reader's book (beat 3) or on a theme (beat 2). Links come from the stored sources only. */
+export function crossoverFacts(crossovers: StoryCrossover[], book: Set<string>, beat: 'yours'): Fact[] {
+  const out: Fact[] = [];
+  for (const c of crossovers) {
+    const id = c.subject.id.toUpperCase();
+    const isName = c.subject.kind === 'symbol';
+    if (isName ? !book.has(id) : false) continue;
+    const links: FactSource[] = c.families.flatMap((f) => f.sources).filter((s) => /^https?:\/\//i.test(s.url)).map((s) => ({ name: s.name, url: s.url }));
+    if (links.length === 0 || c.k < 1) continue;
+    const families = c.families.filter((f) => f.sources.length > 0).map((f) => FAMILY_WORDS[f.family]);
+    const readAt = c.families.flatMap((f) => f.sources.map((s) => s.readAt)).sort().at(-1) ?? c.windowEnd;
+    out.push({
+      id: `crossover:${c.subject.kind}:${id}:${c.windowEnd}`,
       kind: 'crossover',
-      beat: 'yours',
-      text: `${c.sourceCount} independent sources mentioned ${c.subject} in the last ${Math.round(c.windowHours)} hours: ${c.sources.slice(0, 3).map((s) => s.name).join(', ')}.`,
-      values: { count: c.sourceCount, window: c.windowHours },
-      observedAt: c.firstSeenAt,
-      source: { name: c.sources[0].name, url: c.sources[0].url },
-      symbols: [sym],
+      beat: isName ? beat : 'why',
+      text: `${c.k} ${c.k === 1 ? 'source' : 'sources'} active on ${isName ? id : c.subject.id} in the ${c.windowTradingDays} trading days to ${c.windowEnd}: ${families.join(', ')}.`,
+      values: { count: c.k, window: c.windowTradingDays },
+      observedAt: readAt,
+      source: links[0],
+      moreSources: links.slice(1),
+      symbols: isName ? [id] : [],
     });
   }
-  return facts;
+  return out;
 }
 
 /** Beat 4: what is next - dated items only, no forecasts. */
@@ -285,6 +327,7 @@ function nextFacts(input: StoryInputs): Fact[] {
   const { symbols } = focusSymbols(input);
   const book = new Set(symbols);
   const upcoming = input.catalysts
+    .map((c) => ({ ...c, daysUntil: daysUntilInZone(c.date, input.now, input.timeZone) }))
     .filter((c) => c.daysUntil >= 0 && c.daysUntil <= 14)
     .filter((c) => c.tickers.some((t) => book.has(t.toUpperCase())) || c.category === 'macro' || (book.size === 0 && c.dateConfidence === 'confirmed'))
     .sort((a, b) => a.daysUntil - b.daysUntil || a.id.localeCompare(b.id))
@@ -302,7 +345,8 @@ function nextFacts(input: StoryInputs): Fact[] {
 }
 
 /** Every fact the day supports, built by code from stored data. */
-export function buildFacts(input: StoryInputs): Fact[] {
+export function buildFacts(raw: StoryInputs): Fact[] {
+  const input: StoryInputs = { ...raw, signals: raw.signals.filter((s) => s.dataSource === 'live'), catalysts: raw.catalysts.filter((c) => c.dataSource === 'live') };
   const moved = [...movedFacts(input), ...nameMoveFacts(input)];
   return [...moved, ...whyFacts(input, moved), ...yoursFacts(input), ...nextFacts(input)];
 }

@@ -31,6 +31,8 @@ export interface Fact {
   symbols: string[];
   /** For headline and macro_release facts: the outlet's own words, kept for quoting. */
   quote?: string;
+  /** Further links behind this fact beyond `source` (a crossover has one per source). */
+  moreSources?: FactSource[];
 }
 
 export interface StoryBeat {
