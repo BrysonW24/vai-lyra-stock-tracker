@@ -23,7 +23,7 @@ import {
 } from '@/lib/local-watchlist';
 import { stateLabel } from '@/lib/portfolio-actions';
 import { useDirectCalls } from '@/components/DirectCalls';
-import { AllColumnsButton, FIT_BOX, LIST_UNTIL, TABLE_FROM, showFrom, useAllColumns, type ShowFrom } from '@/components/tables/fit';
+import { AllColumnsButton, FIT_BOX, LIST_UNTIL, TABLE_FROM, hiddenColumns, showFrom, useAllColumns, useBoxRem, type ShowFrom } from '@/components/tables/fit';
 
 // Per-column plain-English help + the academy module it deep-links to. Native title=
 // tooltips read this on hover; the header "?" drawer renders the same set so the two
@@ -138,6 +138,9 @@ export function SignalTable({
   const [sort, setSort] = useState<SortMode>('score');
   const [dense, setDense] = useState(true);
   const [allColumns, setAllColumns] = useAllColumns('radar');
+  const [tableBox, tableBoxRem] = useBoxRem<HTMLDivElement>();
+  // Solo has no Last Alert column, so it is not counted among the ones left out.
+  const columnFroms = (Object.keys(COLUMNS) as ColumnName[]).filter((name) => showLastAlert || name !== 'lastAlert').map((name) => COLUMNS[name][1]);
   /** Header cell: width plus when it shows. Body cell: when it shows. */
   const head = (name: ColumnName) => `${COLUMNS[name][0]} ${showFrom(COLUMNS[name][1], allColumns)}`;
   const cell = (name: ColumnName) => showFrom(COLUMNS[name][1], allColumns);
@@ -284,7 +287,7 @@ export function SignalTable({
                 <option value="volume">Volume</option>
               </select>
             </label>
-            <AllColumnsButton all={allColumns} onChange={setAllColumns} />
+            <AllColumnsButton all={allColumns} onChange={setAllColumns} hidden={hiddenColumns(columnFroms, tableBoxRem)} />
             <button
               type="button"
               className="flex h-11 items-center gap-2 rounded-cell border border-line-strong bg-panel px-2 text-[11px] text-ink-2 transition hover:text-ink sm:h-8"
@@ -317,7 +320,7 @@ export function SignalTable({
         </div>
       )}
 
-      <div className={FIT_BOX}>
+      <div ref={tableBox} className={FIT_BOX}>
       <div data-view="table" className={`${TABLE_FROM} overflow-x-auto`}>
         <table className={`w-full table-fixed text-left text-xs ${allColumns ? (showLastAlert ? 'min-w-[136rem]' : 'min-w-[128rem]') : ''}`}>
           <thead className="sticky top-0 z-10 bg-chrome font-mono uppercase text-ink-3">

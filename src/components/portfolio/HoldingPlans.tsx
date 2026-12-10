@@ -181,9 +181,11 @@ export function HoldingPlans({
   return (
     <section ref={panel} className="terminal-panel scroll-mt-24 rounded-panel p-3" aria-label="Your plan for each holding">
       <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Your plan for each holding</h2>
+      {/* Never a bare heading: while the plans load the card says so. */}
+      {state === 'loading' && <p className="mt-2 text-xs text-ink-3">Reading your saved plans.</p>}
       {state === 'unreadable' && <p className="mt-2 text-xs text-negative">Could not load your saved plans. Reload to try again.</p>}
       {state === 'ready' && (deviceOnly || [...plans.values()].some((p) => p.onDevice)) && (
-        <p className="mt-1 text-[11px] text-ink-3">{deviceOnly ? 'Saved on this device only.' : 'Plans marked "this device" are saved on this device only.'}</p>
+        <p className="mt-1 text-[11px] max-md:text-xs text-ink-3">{deviceOnly ? 'Saved on this device only.' : 'Plans marked "this device" are saved on this device only.'}</p>
       )}
       {state === 'ready' && (
         <div className="mt-3 space-y-3">

@@ -33,6 +33,7 @@ export const RELEASES: Release[] = [
       'Your plan for each holding works from the keyboard: opening it puts you in the first box, Escape closes it, and focus goes back to the button. Save plan is a real button and confirms the save.',
       'The plan editor says what is wrong under the box: a level of 0 or less, a review date that has passed, or nothing filled in. It used to close or drop the value without a word.',
       'In the holdings table, Review due is now a button that opens that holding\'s plan.',
+      'No text on the portfolio screen is under 12px on a phone: the small labels on holdings, plans, the broker import, the whole-portfolio card, dividends and the status badges are all raised.',
     ],
   },
   {
@@ -41,8 +42,10 @@ export const RELEASES: Release[] = [
     title: 'Radar and holdings tables fit the screen on a laptop',
     highlights: [
       'On a laptop the radar table no longer runs off the right edge. It shows the columns there is room for, and Explain now sits straight after Signal status with its own heading, so it is always on screen.',
-      'The holdings table takes the full width of the page, with Unrealised P/L beside Market value and the remove button always in view. The add, plan and import panels sit in a row underneath, and an Add holding link in the table header goes to the form.',
-      'Both tables have a Show all columns button for the full grid, which scrolls sideways. The choice is remembered on this device. Phone screens are unchanged.',
+      'The holdings table takes the full width of the page, with Unrealised P/L beside Market value and the remove button always in view. On a laptop it also shows what you paid (Avg price) and how long you have held each name; when room runs out RSI and MACD go first, then Risk.',
+      'Under the holdings table the Add holding and broker import forms sit side by side, with your plans and the signal overlay together beside or below them, so no card is left as an empty strip. While your plans load the card says so. An Add holding link in the table header goes to the form.',
+      'The button on both tables says how many columns are left out, for example "Show 9 more columns", so a missing column is never taken for missing data. It opens the full grid, which scrolls sideways, and then reads "Show fewer columns". The choice is remembered on this device.',
+      'A tablet keeps the table: it shows wherever its always-on columns fit (a 600px space or wider), and the short list only below that. Phone screens are unchanged.',
     ],
   },
   {
