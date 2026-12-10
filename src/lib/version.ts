@@ -23,7 +23,7 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.190.166',
+    version: '0.191.170',
     date: '2026-12-11',
     title: 'The watch rule form and your watch rules show what a name costs now',
     highlights: [
@@ -32,7 +32,7 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '0.190.165',
+    version: '0.191.169',
     date: '2026-12-11',
     title: 'The watch rule form refuses a ticker that is not a ticker',
     highlights: [
