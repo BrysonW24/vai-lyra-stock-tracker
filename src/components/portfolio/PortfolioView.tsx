@@ -206,6 +206,12 @@ export function PortfolioView({ data }: { data: DashboardData }) {
             </p>
           ) : (
             <>
+              {soloMode && holdings.some((holding) => holding.scanned === false) && (
+                <p className="border-b border-line px-3 py-2 font-mono text-[11px] text-ink-3">
+                  Names you added yourself are priced but not scored on Solo. Your book stays on this device, so Lyra&apos;s
+                  servers never see it and cannot score it.
+                </p>
+              )}
               {/* relative: keeps the header's screen-reader label inside this scroll box, not past the page edge */}
               <div className="relative hidden overflow-x-auto md:block">
                 <table className="min-w-[1180px] text-left text-xs">

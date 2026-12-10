@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.12',
+    date: '2026-12-10',
+    title: 'Solo says names you add yourself are priced but not scored',
+    highlights: [
+      'On the Solo portfolio, a note now says that names you added yourself are priced but not scored: your book stays on this device, so Lyra cannot score it.',
+    ],
+  },
+  {
     version: '0.178.49',
     date: '2026-12-10',
     title: 'Setup steps show one idea at a readable size on a phone',
