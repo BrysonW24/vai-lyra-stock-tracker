@@ -206,7 +206,7 @@ export function TradingViewChart({
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Price chart</p>
           <p className="mt-1 font-mono text-xs text-ink-2">
-            {companyName ? `${companyName} · ` : ''}{tvSymbol} · {studyLabel} · live market data
+            {companyName ? `${companyName} · ` : ''}{tvSymbol} · {studyLabel} · delayed market data
           </p>
         </div>
         {intervalButtons}

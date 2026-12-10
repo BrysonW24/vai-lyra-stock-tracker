@@ -1,0 +1,352 @@
+import type { Fact, FactSource } from './types';
+import { daysUntilInZone, formatCalendarDate, formatInZone } from './zone';
+
+export interface StorySnapshot {
+  capturedAt: string;
+  source: 'live' | 'sample' | 'unavailable';
+  regime: 'risk_on' | 'neutral' | 'risk_off';
+  sp500ChangePct: number | null;
+  nasdaqChangePct: number | null;
+  dowChangePct: number | null;
+  vixPrice: number | null;
+  vixChangePct: number | null;
+  oilChangePct: number | null;
+  yield10yChangePct: number | null;
+  goldChangePct: number | null;
+}
+
+export interface StorySignal {
+  symbol: string;
+  companyName: string;
+  score: number;
+  scoreDelta: number;
+  status: string;
+  priceChange1d: number;
+  lastUpdated: string;
+  /** Sample data is never told as today's news: a 'sample' signal makes no fact. */
+  dataSource: 'live' | 'sample';
+}
+
+export interface StoryCatalyst {
+  id: string;
+  title: string;
+  /** YYYY-MM-DD. */
+  date: string;
+  dateConfidence: 'confirmed' | 'expected' | 'rumored';
+  tickers: string[];
+  category: string;
+  /** Sample catalysts are never told as dates to watch. */
+  dataSource: 'live' | 'sample';
+  sources?: Array<{ name: string; domain: string }>;
+}
+
+export interface StoryHeadline {
+  headline: string;
+  source: string;
+  url: string;
+  at: string;
+}
+
+/** An official release or filing (Fed, RBA, ABS, BLS, EDGAR): a dated item from a primary source. */
+export interface StoryOfficialItem {
+  id: string;
+  title: string;
+  publisher: string;
+  url: string;
+  at: string;
+  /** Tickers, for a filing. Empty for a macro release. */
+  symbols?: string[];
+}
+
+/**
+ * Many independent source families pointing at one name or theme (row 526, stored in migration 096).
+ * This is the shape agreed with Lyra-data. The story may quote k, the family list and the links;
+ * it never adds a direction, a forecast or the word "hype".
+ */
+export interface StoryCrossover {
+  subject: { kind: 'symbol' | 'theme'; id: string };
+  /** Exchange date, YYYY-MM-DD. */
+  windowEnd: string;
+  windowTradingDays: number;
+  k: number;
+  families: Array<{
+    family: 'filings' | 'insider' | 'institutions' | 'awards' | 'tape' | 'market_events' | 'news';
+    reading: string;
+    sources: Array<{ name: string; url: string; readAt: string }>;
+  }>;
+  weights?: Array<{ kind: 'government' | 'domestic'; label: string; factor: number }>;
+  wording?: string;
+}
+
+const FAMILY_WORDS: Record<StoryCrossover['families'][number]['family'], string> = {
+  filings: 'company filings',
+  insider: 'insider trades',
+  institutions: 'institutional holdings',
+  awards: 'contract awards',
+  tape: 'price and volume',
+  market_events: 'market events',
+  news: 'news',
+};
+
+export interface StoryInputs {
+  now: Date;
+  timeZone: string;
+  snapshot: StorySnapshot | null;
+  signals: StorySignal[];
+  /** Upper-case tickers. Held first, then watched. Empty for a visitor with no book. */
+  held: string[];
+  watched: string[];
+  catalysts: StoryCatalyst[];
+  headlines: StoryHeadline[];
+  official: StoryOfficialItem[];
+  crossovers: StoryCrossover[];
+  /** ISO instant of the previous market close. A headline published before it cannot explain today's move. */
+  previousCloseAt: string | null;
+}
+
+export const SCAN_SOURCE: FactSource = { name: 'Lyra scan', url: '/radar' };
+export const MARKET_SOURCE: FactSource = { name: 'Lyra market snapshot', url: '/economy' };
+export const CALENDAR_SOURCE: FactSource = { name: 'Lyra calendar', url: '/calendar' };
+
+const STATUS_WORDS: Record<string, string> = {
+  strong_setup: 'strong setup',
+  watchlist_setup: 'watchlist setup',
+  no_signal: 'no signal',
+  weakening: 'weakening',
+  invalidated: 'invalidated',
+  overextended: 'overextended',
+};
+
+const HEADLINE_MAX_AGE_HOURS = 36;
+const NAME_MOVE_MIN_PCT = 3;
+const INDEX_MOVE_MIN_PCT = 0.3;
+
+const pct = (n: number): string => `${n > 0 ? '+' : n < 0 ? '-' : ''}${Math.abs(n).toFixed(1)}%`;
+const signed = (n: number): string => (n > 0 ? `+${Math.round(n)}` : `${Math.round(n)}`);
+const upper = (list: string[]): string[] => list.map((s) => s.toUpperCase());
+const ageHours = (iso: string, now: Date): number => (now.getTime() - new Date(iso).getTime()) / 3_600_000;
+
+const REGIME_WORDS = { risk_on: 'risk-on', neutral: 'neutral', risk_off: 'risk-off' } as const;
+
+/** Beat 1: what moved. Index moves, the regime, and one cross-asset fact only when it is unusual. */
+function movedFacts(input: StoryInputs): Fact[] {
+  const { snapshot } = input;
+  if (!snapshot || snapshot.source !== 'live') return [];
+  const facts: Fact[] = [];
+  const at = snapshot.capturedAt;
+  const parts: Array<[string, number | null]> = [
+    ['S&P 500', snapshot.sp500ChangePct],
+    ['Nasdaq', snapshot.nasdaqChangePct],
+    ['Dow', snapshot.dowChangePct],
+  ];
+  const present = parts.filter((p): p is [string, number] => typeof p[1] === 'number');
+  if (present.length > 0 && present.some(([, v]) => Math.abs(v) >= INDEX_MOVE_MIN_PCT)) {
+    const line = present.map(([name, v]) => `${name} ${pct(v)}`).join(', ');
+    facts.push({
+      id: `index_move:${at}`,
+      kind: 'index_move',
+      beat: 'moved',
+      text: `${line} (as of ${formatInZone(at, input.timeZone)}).`,
+      values: Object.fromEntries(present),
+      observedAt: at,
+      source: MARKET_SOURCE,
+      symbols: [],
+    });
+  }
+  facts.push({
+    id: `regime:${at}`,
+    kind: 'regime',
+    beat: 'moved',
+    text: `Lyra reads the market regime as ${REGIME_WORDS[snapshot.regime]}.`,
+    values: { regime: snapshot.regime },
+    observedAt: at,
+    source: MARKET_SOURCE,
+    symbols: [],
+  });
+  const unusual: Array<[string, number | null, number]> = [
+    ['VIX', snapshot.vixChangePct, 10],
+    ['Oil', snapshot.oilChangePct, 3],
+    ['The 10-year yield', snapshot.yield10yChangePct, 3],
+    ['Gold', snapshot.goldChangePct, 2],
+  ];
+  const biggest = unusual
+    .filter((u): u is [string, number, number] => typeof u[1] === 'number' && Math.abs(u[1]) >= u[2])
+    .sort((a, b) => Math.abs(b[1]) / b[2] - Math.abs(a[1]) / a[2])[0];
+  if (biggest) {
+    facts.push({
+      id: `cross_asset:${biggest[0]}:${at}`,
+      kind: 'cross_asset',
+      beat: 'moved',
+      text: `${biggest[0]} ${pct(biggest[1])} on the day.`,
+      values: { [biggest[0]]: biggest[1] },
+      observedAt: at,
+      source: MARKET_SOURCE,
+      symbols: [],
+    });
+  }
+  return facts;
+}
+
+/** The names the story is about: held first, then watched. A visitor with no book gets the scan's biggest mover. */
+function focusSymbols(input: StoryInputs): { symbols: string[]; fromBook: boolean } {
+  const book = [...new Set([...upper(input.held), ...upper(input.watched)])];
+  const scanned = new Set(input.signals.map((s) => s.symbol.toUpperCase()));
+  const inScan = book.filter((s) => scanned.has(s));
+  if (inScan.length > 0) return { symbols: inScan, fromBook: true };
+  return { symbols: [], fromBook: false };
+}
+
+function nameMoveFacts(input: StoryInputs): Fact[] {
+  const { symbols, fromBook } = focusSymbols(input);
+  const pool = fromBook ? input.signals.filter((s) => symbols.includes(s.symbol.toUpperCase())) : input.signals;
+  const mover = [...pool].sort((a, b) => Math.abs(b.priceChange1d) - Math.abs(a.priceChange1d))[0];
+  if (!mover || Math.abs(mover.priceChange1d) < NAME_MOVE_MIN_PCT) return [];
+  const sym = mover.symbol.toUpperCase();
+  return [
+    {
+      id: `name_move:${sym}:${mover.lastUpdated}`,
+      kind: 'name_move',
+      beat: 'moved',
+      text: `${sym} ${pct(mover.priceChange1d)} on the day${fromBook ? ', the biggest move among the names you hold or watch' : ', the biggest move on the scan'}.`,
+      values: { symbol: sym, change: mover.priceChange1d },
+      observedAt: mover.lastUpdated,
+      source: { name: 'Lyra scan', url: `/tickers/${sym}` },
+      symbols: [sym],
+    },
+  ];
+}
+
+/** Beat 2: why - only a quoted, dated, linked source. */
+function whyFacts(input: StoryInputs, moved: Fact[]): Fact[] {
+  const movedSymbols = new Set(moved.flatMap((f) => f.symbols));
+  const marketMoved = moved.some((f) => f.kind === 'index_move' || f.kind === 'cross_asset');
+  const escape = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // The whole company name (less a suffix like Inc or Corp) or the ticker, each on word boundaries:
+  // "Meta" never matches "metals" and "Advanced" never matches "advanced economies".
+  const nameFor = (sym: string): string =>
+    (input.signals.find((s) => s.symbol.toUpperCase() === sym)?.companyName ?? '').replace(/[,.]/g, ' ').replace(/\b(inc|corp|corporation|co|company|ltd|limited|plc|holdings|group|class [a-c])\b/gi, ' ').replace(/\s+/g, ' ').trim();
+  const mentions = (text: string): string[] =>
+    [...movedSymbols].filter((sym) => {
+      if (new RegExp(`\\b${escape(sym)}\\b`).test(text)) return true;
+      const name = nameFor(sym);
+      return name.length >= 4 && name.toUpperCase() !== sym && new RegExp(`\\b${escape(name)}\\b`, 'i').test(text);
+    });
+  const closeMs = input.previousCloseAt ? new Date(input.previousCloseAt).getTime() : null;
+  const afterClose = (iso: string) => closeMs === null || new Date(iso).getTime() >= closeMs;
+  const out: Fact[] = [];
+  const fresh = input.headlines.filter((h) => ageHours(h.at, input.now) >= 0 && ageHours(h.at, input.now) <= HEADLINE_MAX_AGE_HOURS && afterClose(h.at) && /^https?:\/\//.test(h.url));
+  for (const h of fresh) {
+    const syms = mentions(h.headline);
+    if (syms.length === 0 && !(marketMoved && /\b(stocks?|markets?|wall street|nasdaq|s&p|dow|fed|yields?|oil|inflation)\b/i.test(h.headline))) continue;
+    out.push({
+      id: `headline:${h.url}`,
+      kind: 'headline',
+      beat: 'why',
+      text: `Reported as: “${h.headline}” - ${h.source}, ${formatInZone(h.at, input.timeZone)}.`,
+      values: {},
+      observedAt: h.at,
+      source: { name: h.source || 'Outlet', url: h.url },
+      symbols: syms,
+      quote: h.headline,
+    });
+  }
+  for (const o of input.official) {
+    if (ageHours(o.at, input.now) < 0 || ageHours(o.at, input.now) > HEADLINE_MAX_AGE_HOURS || !afterClose(o.at) || !/^https?:\/\//.test(o.url)) continue;
+    const syms = (o.symbols ?? []).map((s) => s.toUpperCase());
+    const relevant = syms.length > 0 ? syms.some((s) => movedSymbols.has(s)) : marketMoved;
+    if (!relevant) continue;
+    out.push({
+      id: `macro_release:${o.id}`,
+      kind: 'macro_release',
+      beat: 'why',
+      text: `${o.publisher} published: “${o.title}” (${formatInZone(o.at, input.timeZone)}).`,
+      values: {},
+      observedAt: o.at,
+      source: { name: o.publisher, url: o.url },
+      symbols: syms,
+      quote: o.title,
+    });
+  }
+  // Newest first; two is plenty for a short story.
+  return out.sort((a, b) => b.observedAt.localeCompare(a.observedAt)).slice(0, 2);
+}
+
+/** Beat 3: how it touches the reader's names. */
+function yoursFacts(input: StoryInputs): Fact[] {
+  const { symbols, fromBook } = focusSymbols(input);
+  const rows = fromBook
+    ? symbols.map((s) => input.signals.find((x) => x.symbol.toUpperCase() === s)).filter((x): x is StorySignal => Boolean(x)).slice(0, 4)
+    : [];
+  const facts: Fact[] = rows.map((r) => {
+    const sym = r.symbol.toUpperCase();
+    const held = upper(input.held).includes(sym);
+    return {
+      id: `name_read:${sym}:${r.lastUpdated}`,
+      kind: 'name_read' as const,
+      beat: 'yours' as const,
+      text: `${sym} (${held ? 'held' : 'watched'}): score ${Math.round(r.score)} (${signed(r.scoreDelta)}), ${STATUS_WORDS[r.status] ?? r.status.replace(/_/g, ' ')}, ${pct(r.priceChange1d)} on the day.`,
+      values: { symbol: sym, score: Math.round(r.score), scoreDelta: Math.round(r.scoreDelta), change: r.priceChange1d },
+      observedAt: r.lastUpdated,
+      source: { name: 'Lyra scan', url: `/tickers/${sym}` },
+      symbols: [sym],
+    };
+  });
+  const book = new Set(symbols);
+  facts.push(...crossoverFacts(input.crossovers, book, 'yours'));
+  return facts;
+}
+
+/** A crossover on a name in the reader's book (beat 3) or on a theme (beat 2). Links come from the stored sources only. */
+export function crossoverFacts(crossovers: StoryCrossover[], book: Set<string>, beat: 'yours'): Fact[] {
+  const out: Fact[] = [];
+  for (const c of crossovers) {
+    const id = c.subject.id.toUpperCase();
+    const isName = c.subject.kind === 'symbol';
+    if (isName ? !book.has(id) : false) continue;
+    const links: FactSource[] = c.families.flatMap((f) => f.sources).filter((s) => /^https?:\/\//i.test(s.url)).map((s) => ({ name: s.name, url: s.url }));
+    if (links.length === 0 || c.k < 1) continue;
+    const families = c.families.filter((f) => f.sources.length > 0).map((f) => FAMILY_WORDS[f.family]);
+    const readAt = c.families.flatMap((f) => f.sources.map((s) => s.readAt)).sort().at(-1) ?? c.windowEnd;
+    out.push({
+      id: `crossover:${c.subject.kind}:${id}:${c.windowEnd}`,
+      kind: 'crossover',
+      beat: isName ? beat : 'why',
+      text: `${c.k} ${c.k === 1 ? 'source' : 'sources'} active on ${isName ? id : c.subject.id} in the ${c.windowTradingDays} trading days to ${c.windowEnd}: ${families.join(', ')}.`,
+      values: { count: c.k, window: c.windowTradingDays },
+      observedAt: readAt,
+      source: links[0],
+      moreSources: links.slice(1),
+      symbols: isName ? [id] : [],
+    });
+  }
+  return out;
+}
+
+/** Beat 4: what is next - dated items only, no forecasts. */
+function nextFacts(input: StoryInputs): Fact[] {
+  const { symbols } = focusSymbols(input);
+  const book = new Set(symbols);
+  const upcoming = input.catalysts
+    .map((c) => ({ ...c, daysUntil: daysUntilInZone(c.date, input.now, input.timeZone) }))
+    .filter((c) => c.daysUntil >= 0 && c.daysUntil <= 14)
+    .filter((c) => c.tickers.some((t) => book.has(t.toUpperCase())) || c.category === 'macro' || (book.size === 0 && c.dateConfidence === 'confirmed'))
+    .sort((a, b) => a.daysUntil - b.daysUntil || a.id.localeCompare(b.id))
+    .slice(0, 3);
+  return upcoming.map((c) => ({
+    id: `catalyst:${c.id}`,
+    kind: 'catalyst' as const,
+    beat: 'next' as const,
+    text: `${formatCalendarDate(c.date)}: ${c.title} (${c.dateConfidence}).`,
+    values: { date: c.date, daysUntil: c.daysUntil },
+    observedAt: `${c.date}T00:00:00.000Z`,
+    source: c.sources?.[0] ? { name: c.sources[0].name, url: `https://${c.sources[0].domain}` } : CALENDAR_SOURCE,
+    symbols: c.tickers.map((t) => t.toUpperCase()),
+  }));
+}
+
+/** Every fact the day supports, built by code from stored data. */
+export function buildFacts(raw: StoryInputs): Fact[] {
+  const input: StoryInputs = { ...raw, signals: raw.signals.filter((s) => s.dataSource === 'live'), catalysts: raw.catalysts.filter((c) => c.dataSource === 'live') };
+  const moved = [...movedFacts(input), ...nameMoveFacts(input)];
+  return [...moved, ...whyFacts(input, moved), ...yoursFacts(input), ...nextFacts(input)];
+}

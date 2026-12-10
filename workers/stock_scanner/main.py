@@ -12,6 +12,7 @@ from workers.stock_scanner.alert_engine import (
     signal_alert_decision,
     watchlist_alert_decisions,
 )
+from workers.stock_scanner.reader_day import reader_date
 from workers.stock_scanner.candle_persistence import candles_to_persist, previous_signal_time
 from workers.stock_scanner.config import load_settings
 from workers.stock_scanner.indicators import calculate_indicators
@@ -54,6 +55,15 @@ class _TickerScan:
     not_scored: str | None = None
     previous_close: float | None = None
 
+
+
+def split_adjusted(positions, items, prices, split_history, user_id, now=None):
+    """A reader's holdings and levels adjusted for splits as of the READER's calendar day, not the UTC day."""
+    today = reader_date(now, user_id)
+    return (
+        adjust_positions_for_splits(positions, prices, split_history, today),
+        adjust_watchlist_for_splits(items, split_history, today, prices),
+    )
 
 def _scan_ticker(repository: SupabaseRepository, provider, settings, ticker: Ticker) -> _TickerScan:
     """Fetch, score and persist one ticker. Raises on failure; the caller isolates it."""
@@ -380,7 +390,9 @@ def main() -> None:
                 extra = repository.load_added_tickers({t.symbol for t in tickers}, unowned_only=not active_user_ids)
             if extra:
                 added = read_added_names(provider, settings, extra)
-                LOGGER.info("Added names: scored=%s not_scored=%s", len(added), len(extra) - len(added))
+                from workers.stock_scanner import added_names as _added
+
+                LOGGER.info("Added names: scored=%s not_scored=%s skipped_by_reason=%s", len(added), len(extra) - len(added), _added.last_skips)
         except Exception as exc:  # noqa: BLE001 - counted; the universe's overlays still run
             added_failed = True
             LOGGER.error("Added names could not be read: %s", type(exc).__name__)
@@ -403,8 +415,7 @@ def main() -> None:
 
                 if split_history:
                     prices = {symbol: snapshot.close for symbol, snapshot in latest_by_symbol.items()}
-                    positions = adjust_positions_for_splits(positions, prices, split_history, datetime.now(timezone.utc).date())
-                    items = adjust_watchlist_for_splits(items, split_history, datetime.now(timezone.utc).date(), prices)
+                    positions, items = split_adjusted(positions, items, prices, split_history, user_id)
                 portfolio_overlays = with_readings(calculate_portfolio_overlays(positions, latest_by_symbol, overlay_signals), added)
                 watchlist_overlays = with_readings(calculate_watchlist_overlays(items, latest_by_symbol, overlay_signals), added)
 

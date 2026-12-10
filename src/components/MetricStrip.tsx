@@ -1,5 +1,6 @@
 'use client';
 
+import { derivePrimeSetups } from '@/lib/prime-setups';
 import { bookTotals, weightText, isPriced, noGainWords, splitsUnchecked } from '@/lib/portfolio-totals';
 import { Activity, BellRing, BriefcaseBusiness, Radar, TrendingDown, TrendingUp, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -8,6 +9,7 @@ import { RotatingFaces } from '@/components/RotatingFaces';
 import { PILOT_OPENING } from '@/lib/pilot';
 import { useAlertPrefs, ALERT_MODES } from '@/lib/alert-prefs';
 import { formatCurrency, formatNumber, formatSignedNumber, formatSignedPercent, scanTimeframe } from '@/lib/format';
+import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { useRelativeTime } from '@/lib/use-relative-time';
 import { stateLabel } from '@/lib/portfolio-actions';
 import { useDirectCalls } from '@/components/DirectCalls';
@@ -72,10 +74,20 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
   const ago = useRelativeTime();
   const direct = useDirectCalls();
   const { activeMode, statusLabel } = useAlertPrefs();
+  const [signedOut, setSignedOut] = useState(false);
+  useEffect(() => {
+    const client = soloMode || !isSupabaseConfigured() ? null : createSupabaseBrowserClient();
+    if (!client) return;
+    let live = true;
+    void client.auth.getSession().then(({ data: s }) => live && setSignedOut(!s.session)).catch(() => undefined);
+    return () => { live = false; };
+  }, [soloMode]);
   const modeMeta = ALERT_MODES.find((m) => m.value === activeMode) ?? ALERT_MODES[0];
 
   const strong = data.signals.filter((s) => s.status === 'strong_setup').length;
-  const watchlistCount = data.signals.filter((s) => s.status === 'watchlist_setup').length;
+  // One definition of "closing in" for the tile, the Near tile and the Prime Setups card: derivePrimeSetups.
+  const closing = derivePrimeSetups(data.signals);
+  const closingCount = closing.closingInTotal;
   const invalidations = data.signals.filter((s) => s.status === 'invalidated' || s.status === 'weakening').length;
 
   const bySignal = [...data.signals].sort((a, b) => b.score - a.score);
@@ -85,7 +97,8 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
   const highestRisk = byDelta[0];
   const secondRisk = byDelta[1];
 
-  const nearTrigger = [...data.watchlist].sort((a, b) => b.scoreDelta - a.scoreDelta)[0];
+  // The strongest riser among ALL scanned names closing in (not only the reader's own watchlist), from the same function the card uses.
+  const nearTrigger = closing.approaching[0]?.signal;
 
   const book = bookTotals(data.portfolio);
   const topHolding = [...book.holdings].sort((a, b) => b.marketValue - a.marketValue)[0];
@@ -124,10 +137,10 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
       key: 'signals',
       icon: TrendingUp,
       faces: [
-        { label: 'Strong', value: strong.toString(), detail: `${watchlistCount} closing in / ${invalidations} risk`, tone: 'text-positive' },
+        { label: 'Strong', value: strong.toString(), detail: `${closingCount} closing in / ${invalidations} risk`, tone: 'text-positive' },
         nearTrigger
-          ? { label: 'Near', value: nearTrigger.symbol, detail: `score ${nearTrigger.signalScore} ${formatSignedNumber(nearTrigger.scoreDelta, 0)}`, tone: 'text-accent' }
-          : { label: 'Near', value: '-', detail: 'None close', tone: 'text-ink-3' },
+          ? { label: 'Top riser', value: nearTrigger.symbol, detail: `score ${nearTrigger.score} ${formatSignedNumber(nearTrigger.scoreDelta, 0)}`, tone: 'text-accent' }
+          : { label: 'Top riser', value: '-', detail: 'None rising', tone: 'text-ink-3' },
         { label: 'Risk', value: invalidations.toString(), detail: highestRisk ? `${highestRisk.symbol} ${formatSignedNumber(highestRisk.scoreDelta, 0)}` : 'None', tone: invalidations > 0 ? 'text-negative' : 'text-positive' },
       ],
     },
@@ -191,7 +204,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
           ]
         : [
             { label: scanStale ? (runFailed ? 'Scan failed' : 'Scan stale') : 'Scan', value: ago(data.latestRun.finishedAt), detail: scanDetail, tone: scanTone, detailTone: scanStale ? scanTone : undefined },
-            { label: 'Cadence', value: scanTimeframe(data), detail: 'Scans about twice an hour · scores daily', tone: 'text-blue-info' },
+            { label: 'Cadence', value: 'Every 30 min', detail: 'Hourly bars for alerts · daily bars for scores', tone: 'text-blue-info' },
             { label: 'Coverage', value: formatNumber(data.latestRun.tickersScanned, 0), detail: coverage, tone: 'text-ink-title', detailTone: coverage.length > 14 ? 'text-ink-3 max-sm:tracking-tighter' : undefined },
           ],
     },
@@ -206,7 +219,10 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
           ]
         : [
             { label: 'Alerts', value: formatNumber(data.latestRun.alertsSent, 0), detail: `Overlay ${data.latestRun.portfolioOverlaysCreated}/${data.latestRun.watchlistOverlaysCreated}`, tone: 'text-blue-focus' },
-            { label: 'Mode', value: statusLabel, detail: 'Tap avatar', tone: modeMeta.tone.split(' ').find((c) => c.startsWith('text-')) ?? 'text-ink-2' },
+            // A visitor with no account has no alert mode: say so, never the device default (Live).
+            signedOut
+              ? { label: 'Mode', value: 'No account', detail: 'Sign in for alerts', tone: 'text-ink-2' }
+              : { label: 'Mode', value: statusLabel, detail: 'Tap avatar', tone: modeMeta.tone.split(' ').find((c) => c.startsWith('text-')) ?? 'text-ink-2' },
             { label: 'Delivery', value: 'Telegram', detail: 'Backend bot', tone: 'text-ink-2' },
           ],
     },

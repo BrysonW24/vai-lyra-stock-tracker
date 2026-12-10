@@ -7,6 +7,7 @@
  *
  * Worked out once per session and kept in this copy's own cache (`lyra:demo:` - see storePrefix).
  */
+import { isStrongSetup, strongSetups } from '@/lib/strong-setups';
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { computeSessionFacts, currentSession, type SessionFacts, type SessionRow } from '@/lib/updates/facts';
 import type { FigureBlock, PublishedRead } from '@/lib/updates/store';
@@ -36,7 +37,7 @@ export function soloFigures(facts: SessionFacts): FigureBlock[] {
   const down = moves.filter((item) => item.move < 0).reverse();
   const line = (item: { row: SessionRow; move: number }) => `${item.row.symbol} ${signed(item.move)}`;
   const status = (row: SessionRow, bar: 0 | 1) => row.stock_signals[bar]!.signal_status;
-  const strong = facts.rows.filter((row) => status(row, 0) === 'strong_setup');
+  const strong = strongSetups(facts.rows, (row) => status(row, 0));
   return [
     {
       title: 'The session',
@@ -50,8 +51,8 @@ export function soloFigures(facts: SessionFacts): FigureBlock[] {
       title: 'Setups at the close',
       lines: [
         counted('Strong setups', strong),
-        counted('New this session', strong.filter((row) => status(row, 1) !== 'strong_setup')),
-        counted('No longer strong', facts.rows.filter((row) => status(row, 1) === 'strong_setup' && status(row, 0) !== 'strong_setup')),
+        counted('New this session', strong.filter((row) => !isStrongSetup(status(row, 1)))),
+        counted('No longer strong', facts.rows.filter((row) => isStrongSetup(status(row, 1)) && !isStrongSetup(status(row, 0)))),
         counted('Watch setups', facts.rows.filter((row) => status(row, 0) === 'watchlist_setup')),
       ],
     },
@@ -79,11 +80,19 @@ async function work(): Promise<PublishedRead | null> {
   const session = await currentSession();
   if (!session) return null;
   const key = `solo-read:v1:${session}`;
-  const kept = await cacheGet<PublishedRead | { failed: true }>(key);
-  if (kept) return 'failed' in kept ? null : kept;
+  const kept = await cacheGet<PublishedRead | { failed: true } | { behind: PublishedRead }>(key);
+  // A kept read is only good if it is for the session it is kept under. One that is not (kept by an
+  // older build, or written while prices were behind) is worked out again, not shown for days.
+  // A `behind` wrapper is this code's own short retry entry (below), good only for its few minutes.
+  if (kept && 'behind' in kept) return kept.behind;
+  if (kept && ('failed' in kept || kept.session === session)) return 'failed' in kept ? null : kept;
   const result = await computeSessionFacts();
   const read = result.ok ? composeSoloRead(result.facts) : null;
-  await cacheSet(key, read ?? { failed: true }, read ? TTL : RETRY_AFTER);
+  // Row 492: on 10 Dec this kept a read of Friday 4 December for four days under the key for the 9th,
+  // because Yahoo had briefly served old bars for most names. A read the names did not agree on the
+  // newest session for is shown (its date is on it) but asked again in minutes, never pinned.
+  const current = read !== null && read.session === session;
+  await cacheSet(key, read === null ? { failed: true } : current ? read : { behind: read }, current ? TTL : RETRY_AFTER);
   return read;
 }
 

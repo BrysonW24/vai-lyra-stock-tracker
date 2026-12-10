@@ -1,0 +1,131 @@
+import { describe, it, expect, afterEach } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { DEFAULT_VITEST_MAX_MS, judge, tryAcquire, release, commandFor, heartbeat, DEFAULT_LOCK_DIR, DEFAULT_STALE_MS, CONFIRM_MIN_MS, CONFIRM_MAX_MS } from '../test-slot.mjs';
+
+const dirs = [];
+const lockPath = () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'slot-test-'));
+  dirs.push(base);
+  return path.join(base, 'lock');
+};
+const seed = (lock, info) => {
+  fs.mkdirSync(lock);
+  fs.writeFileSync(path.join(lock, 'info.json'), JSON.stringify(info));
+};
+afterEach(() => {
+  for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
+});
+
+describe('test-slot', () => {
+  it('lives under the user home, not the (possibly per-sandbox) temp dir', () => {
+    expect(DEFAULT_LOCK_DIR.startsWith(os.homedir())).toBe(true);
+  });
+
+  it('judges by the heartbeat: live+beating busy, dead owner dead, silent holder stale, unreadable dead', () => {
+    const now = 1_000_000_000;
+    expect(judge({ pid: 5, startedAt: now - 3_600_000 }, now - 1000, now, () => true)).toBe('busy'); // long run, still beating
+    expect(judge({ pid: 5, startedAt: now - 1000 }, now - 1000, now, () => false)).toBe('dead-owner');
+    expect(judge({ pid: 5, startedAt: now - 1000 }, now - DEFAULT_STALE_MS - 1, now, () => true)).toBe('stale');
+    expect(judge(null, null, now, () => true)).toBe('dead-owner');
+  });
+
+  it('takes a free slot, refuses a second taker while the first is alive, and frees on release', () => {
+    const lock = lockPath();
+    expect(tryAcquire(lock, { cwd: 'a' }).acquired).toBe(true);
+    const second = tryAcquire(lock, { cwd: 'b' });
+    expect(second.acquired).toBe(false);
+    expect(second.holder.cwd).toBe('a');
+    expect(release(lock)).toBe(true);
+    expect(tryAcquire(lock, { cwd: 'b' }).acquired).toBe(true);
+  });
+
+  it('a dead holder cannot hold the slot for ever', () => {
+    const lock = lockPath();
+    seed(lock, { pid: 999999, startedAt: Date.now() });
+    expect(tryAcquire(lock, {}, { alive: (p) => p !== 999999 }).acquired).toBe(true);
+  });
+
+  it('a run past the stale time keeps its slot while it beats; a silent one is cleared only on a second look', () => {
+    const lock = lockPath();
+    expect(tryAcquire(lock, {}, { now: 1000 }).acquired).toBe(true);
+    heartbeat(lock);
+    const later = Date.now() + 60 * 60 * 1000;
+    const seen = new Map();
+    const live = { alive: () => true, seen };
+    expect(tryAcquire(lock, {}, { ...live, now: later, staleMs: 2 * 60 * 60 * 1000 }).acquired).toBe(false); // still beating
+    expect(tryAcquire(lock, {}, { ...live, now: later }).acquired).toBe(false); // silent: first look only notes it
+    expect(tryAcquire(lock, {}, { ...live, now: later + CONFIRM_MIN_MS }).acquired).toBe(true); // second look: cleared
+  });
+
+  it('after a sleep (a long gap between looks) the first look no longer counts, so a woken holder keeps its slot', () => {
+    const lock = lockPath();
+    tryAcquire(lock, {}, { now: 1000 });
+    const later = Date.now() + 60 * 60 * 1000;
+    const seen = new Map();
+    const live = { alive: () => true, seen };
+    expect(tryAcquire(lock, {}, { ...live, now: later }).acquired).toBe(false);
+    heartbeat(lock); // the holder woke and beat
+    expect(tryAcquire(lock, {}, { ...live, now: later + CONFIRM_MAX_MS + 1 }).acquired).toBe(false);
+  });
+
+  it('a crashed takeover gate is cleared, and a waiter that judged an old gate cannot remove a newer one', () => {
+    const lock = lockPath();
+    const gate = `${lock}.takeover`;
+    seed(lock, { pid: 999999, startedAt: 1 });
+    fs.mkdirSync(gate);
+    fs.writeFileSync(path.join(gate, 'owner'), JSON.stringify({ pid: 999998, at: 1, n: 1 })); // crashed owner
+    const alive = (p) => p !== 999999 && p !== 999998;
+    // One call clears the crashed gate, then the dead holder, and takes the slot.
+    expect(tryAcquire(lock, { cwd: 'X' }, { alive }).acquired).toBe(true);
+    expect(fs.existsSync(gate)).toBe(false);
+
+    // A fresh live gate (another waiter inside) is left alone.
+    release(lock);
+    seed(lock, { pid: 999999, startedAt: 1 });
+    fs.mkdirSync(gate);
+    fs.writeFileSync(path.join(gate, 'owner'), JSON.stringify({ pid: process.pid, at: Date.now(), n: 2 }));
+    expect(tryAcquire(lock, {}, { alive }).acquired).toBe(false);
+    expect(fs.existsSync(gate)).toBe(true);
+  });
+
+  it('two takers that saw the same dead holder cannot both get the slot', () => {
+    const lock = lockPath();
+    seed(lock, { pid: 999999, startedAt: 1 });
+    const alive = (p) => p !== 999999;
+    let a;
+    // B has judged the dead holder; before B clears it, A clears it and takes the slot.
+    const b = tryAcquire(lock, { cwd: 'B' }, { alive, beforeClear: () => { a = tryAcquire(lock, { cwd: 'A' }, { alive }); } });
+    expect(a.acquired).toBe(true);
+    expect(b.acquired).toBe(false);
+    expect(JSON.parse(fs.readFileSync(path.join(lock, 'info.json'), 'utf8')).cwd).toBe('A'); // A's lock survived B
+  });
+
+  it('does not release a slot it does not own', () => {
+    const lock = lockPath();
+    seed(lock, { pid: process.pid + 1, startedAt: Date.now() });
+    expect(release(lock)).toBe(false);
+    expect(fs.existsSync(lock)).toBe(true);
+  });
+
+  it('runs vitest capped at 2 workers with TZ=UTC set, or any command after --cmd as typed', () => {
+    expect(commandFor(['src/lib'])).toEqual({ file: 'npx', args: ['vitest', 'run', '--maxWorkers=2', 'src/lib'], env: { TZ: 'UTC' }, maxMs: DEFAULT_VITEST_MAX_MS });
+    expect(commandFor(['--cmd', 'npx', 'tsc', '--noEmit'])).toEqual({ file: 'npx', args: ['tsc', '--noEmit'], env: {}, maxMs: null });
+    expect(() => commandFor(['--cmd'])).toThrow();
+  });
+
+  it('the default vitest path is capped at 30 min; --max-minutes overrides it and 0 (typed) lifts it; --cmd has no cap', () => {
+    expect(DEFAULT_VITEST_MAX_MS).toBe(30 * 60_000);
+    expect(commandFor(['--max-minutes', '5', 'src/lib']).maxMs).toBe(300_000);
+    expect(commandFor(['--max-minutes', '0', 'src/lib']).maxMs).toBeNull();
+    expect(commandFor(['--cmd', 'npx', 'tsc']).maxMs).toBeNull();
+  });
+
+  it('--max-minutes belongs to the slot before --cmd and to the command after it', () => {
+    expect(commandFor(['--max-minutes', '10', '--cmd', 'npm', 'run', 'dev']).maxMs).toBe(600_000);
+    expect(commandFor(['--cmd', 'node', 'x.js', '--max-minutes', '10'])).toMatchObject({ args: ['x.js', '--max-minutes', '10'], maxMs: null });
+    expect(() => commandFor(['--max-minutes', 'abc', '--cmd', 'x'])).toThrow();
+    expect(() => commandFor(['--max-minutes', '--cmd', 'x'])).toThrow();
+  });
+});

@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.182.182] - 2026-12-11
+## [0.186.83] - 2026-12-11
 
 Light theme: the education Next button and other dark fills read clearly.
 
@@ -16,7 +16,88 @@ Light theme: the education Next button and other dark fills read clearly.
 - Five more fills that stayed dark in light now have a light value: the candle lesson card in the Academy, three hover fills on education rows and buttons, and the icon tile on What's New.
 - On the home panels the unselected Chart, Setup and Intel tabs show their colour at full strength in both themes (they were faded to 2.3 to 1 in light and 3.4 in dark); the selected tab is marked by its fill and border.
 - The Beta label on the research queue slide of the tour reads at 4.5 to 1 or better in light.
-- The Dismiss buttons on the AI offer card and the rating prompt are 28px square, and 44px on a phone.
+
+## [0.186.0] - 2026-12-11
+
+Train 30: filings in the right units, a link to every news source, honest signed-out screens, phone screens you can read.
+
+### Changed
+
+- Investor Radar: a manager whose 13F reports values in thousands (Duquesne) is rescaled to dollars by checking the implied price per share, foreign issuers OpenFIGI does not list (IREN, Seagate, Nebius, Bitdeer) get their ticker from the SEC's own list when the name matches exactly one filer, and a manager's last filing older than about five months is labelled Last filed, not current.
+- News and scout items link to where they were read: every live news row and every scout item carries a Source line with the outlet, when it was read, and a button that opens the original article; a row with no stored address says so.
+- Notifications, signed out: the sign-in notice comes first with a Sign in button and says what an account is for, every switch, box and button is switched off and greyed, the switches come on only once your settings have loaded, and the Telegram off and WhatsApp off labels no longer read as your own settings.
+- Calendar on a phone: every control is a full-size tap target with a name, My Events says so at every width, no text is under 12px, and +2 more opens the rest of that day in place.
+- The weekly reference stock list no longer stops when one exchange is refused: it carries on with the others, and when the ASX list is refused Australian names come from the ASX's own public listed-companies file.
+- A lot you just edited is valued at once: its value, gain and share of your book use the new quantity straight away.
+- The Simple home economy card says which period it is, As of November 2026, not Live, matching the Full view.
+- Phone screens: Setups turning up shows the word Today beside each percent, the trade log says buy or sell and points to the form when it is empty, Findings cards wrap their text in full, and the context-bar city wraps instead of being cut.
+- Chat and Updates name the same strong setups: Ask Lyra names every name the engine calls a strong setup, the same list and count the Updates page shows.
+- Times on Updates name their zone: the market read and the world board each give your own day and time with the place named, the Full-home price tiles fit at 320 wide, and the Prime setups reason line wraps in full.
+
+## [0.185.0] - 2026-12-11
+
+Train 29: a source on every row, a stricter market story, your own yesterday.
+
+### Changed
+
+- Every stored source row now keeps where it came from and when: calendar events, IPOs, fundamentals and market moves keep a source name, a link and the time they were read, and government awards keep a link to the award record on USAspending. Writers keep working if migration 095 is not applied yet.
+- 13F filings now feed the Emerging Winner sponsorship score (tracked managers only, change in shares since the previous quarter), an amended 13F replaces its quarter, and names readers added beyond 200 are scored in rotation instead of being cut alphabetically.
+- The market story guard is stricter: a cause can only be the outlet's own quoted words, any new name or noun the model adds is dropped, headlines match a company by its whole name or ticker, and only headlines after the previous close count.
+- A typed trade's yesterday is your yesterday: the chat sends your time zone, so bought 5 AMD at 120 yesterday works out the day in your zone, and the trade card carries its fee, its day and your zone to the account log.
+- The watch rule form no longer throws a level away in silence: a negative buy-under price or a score above 100 is refused with a message, a second rule for a watched name says it replaced the first, and the Solo watchlist tiles show real counts.
+- Closing in means one thing on every Home tile: the Strong tile, the Near tile and the Prime Setups card come from the same rule, so they can no longer disagree.
+- The Signal Radar's Delta, RSI Delta and Hist Delta tips say since the previous trading day when the scores were read from daily prices, and since the last scan only for rows that kept the stored hourly scan.
+- The Dividends and splits panel gives the time of its read, such as read at 3:42 pm, which stays true while the page is open.
+
+## [0.184.0] - 2026-12-11
+
+Train 28: your own day everywhere, honest chat, typed calculators, safer Solo.
+
+### Changed
+
+- Ask Lyra first-run fixes: the chat never shows the scan's internal labels, opens with two short lines when your book stays on this device, agrees with its own header about where answers come from, announces new answers to a screen reader, and points you to the trade log when you describe a trade with a fee or date while your book is off.
+- Ask Lyra no longer quotes an old or sample conviction score as current: a score built only from sample or seeded context is not given to the chat, and when the newest signal behind a score is more than 45 days old the chat gets the date and no score at all.
+- Times are in your own zone, never UTC: the Updates page, the SEC fundamentals note, the community boards and the AI's headline and source dates show your browser's zone (or Sydney time, named, until the page loads), and a new account defaults to Australia/Sydney.
+- Dates in your messages are your own day: alert de-duplication, the daily digest, the weekly report and the monthly, quarterly and yearly reviews work out today and period ends on your account timezone, so a Sydney reader before 11am no longer gets yesterday's UTC date.
+- The free-pool Telegram line and the /ai-ops free-pool panel use Sydney time and count Sydney days.
+- The delivery sweep reads every failed and held message, not the first 1,000, so rows past the cut in an outage are no longer silently never retried.
+- Your own watchlist counts: the account watchlist tiles count your own names (Scored), a name with no score yet shows a dash and Not scored yet, and the last setup step no longer repeats the Coverage line.
+- The saved list reads your saved price in today's shares, so a split since you saved a name no longer reads as a big fall; whether a split came after your save is read on the exchange's own trading day. Until the split history is read, no price change is shown.
+- Solo says names outside the hourly scan are priced but not scored, and with an account Lyra scores names you add within about an hour.
+- The ticker page names a trend weak, mixed or constructive from how much of its 15 points it earned, and never says constructive beside a price below its average.
+- Home: the Dismiss buttons, the All catalysts links and the watchlist ticker link are at least 44 pixels on a phone.
+- The Alerts badge is honest and recovers on its own: a failed or offline read keeps it neutral, it re-reads when you return to the tab or the connection comes back, and tapping it says why it is neutral and retries.
+- Trade plan and Solo profile say what is wrong under the box: a wrong-side stop or target, a risk or position size out of range, an impossible price or an email that is not an email gets one plain sentence, and the plan shows no figures until the boxes are right.
+- Calculators take a typed figure: every figure has a box beside its slider, Position Size says what is wrong with a stop on the wrong side, shares show as whole shares with an exact-figure line when the sum is not whole, and the Dividends and Dollar-Cost Avg prices are no longer capped at $500.
+- Solo: Clear local data opens a sheet listing everything it removes and nothing goes until you choose Clear everything, and a new Download a copy saves one JSON file of your book, profile, settings and notes, leaving out your PIN, any AI key, Slack link and voting key.
+
+## [0.183.0] - 2026-12-10
+
+Train 27: your own day, a reference stock list, marked samples, honest reads.
+
+### Changed
+
+- The calendar, review dates and the 12-month CGT badge count today in your own time zone, not UTC, so a Sydney morning is no longer a day behind; the dividends panel decides upcoming or recent by the New York day, since ex-dates are New York dates.
+- A weekly job builds one reference list of US and ASX stocks from Finnhub, and the ticker search reads it as you type, biggest company first, finding ASX names such as CBA; a name Lyra prices but does not score yet is marked priced, not scored yet. Until the list is switched on it falls back to a short built-in list. Needs migration 089.
+- Two lots of one company each show their own value, gain and share of your book, and the shares of your book add up to 100%.
+- A sample price is never shown as the current price on Saved, never used to size a trade on Plan, and the paper account shows a position at its entry price until a real price is read.
+- With no holdings the Cost basis tile reads No holdings yet, not $0.00, and on Solo Add a holding has an I do not know my cost box that keeps the holding as No cost saved, never as a free position.
+- Sample figures are marked as made up: the IPO page says so in a banner and on every row and tile, and Smart Money sample rows carry an Example mark with no invented ages.
+- If Lyra is updated while a page is loading or open it reloads itself once, and if that does not fix it a bar says Lyra could not load part of this page with a Reload button; the loading screen offers Reload after about 8 seconds and the error screen's Reload really reloads.
+- Typing We bought $500 of NVDA or I bought 10 NVDA at $180 a pop gives a log-trade card, as 10 shares at $180 each; hedged or hypothetical wording still never produces a card.
+- The AI settings page says one true thing about the free model: when it answers you, the Model box reads Free open model and the key box is optional.
+- The ticker setup read calls the trend weak, mixed or constructive from the same trend score, and a factor that is not in band says what Lyra wanted.
+- Lyra can assemble one short account of the day from stored facts, each sentence tied to its source, in your own time zone; nothing shows on screen yet.
+- Nightly jobs read every row, not the first thousand: the Emerging Winner outcome check, the signal efficacy rebuild, the briefing subscriber list, the profile list and the scout stoplists now page through everything.
+- Solo's market read no longer sticks on an old session: a read is kept for days only when it is for the newest session, and one that is behind is shown with its own date and worked out again within minutes.
+- Company fundamentals are now read from Finnhub every night: the worker names the real company profile and TTM ratios endpoints (market cap, P/E, price to sales, margins, revenue and EPS growth) and leaves anything Finnhub does not give as not available.
+- A nightly job reads each tracked name's dividend history into one row per ex-dividend date, each keeping its source name, a link to the source page and the time it was read. Nothing shows them on a screen yet. Needs migration 094.
+- On an account a holding can be saved with no cost (leave the price empty): it shows as No cost saved and is left out of gain, a price of 0 is still refused. A chat buy with a fee and a day now saves both, and undo puts the holding, its fee, its date and the cash back exactly. Needs migration 093.
+- The price tile says close only when the session has closed: while the US market is open the ticker page says Latest daily price, and once the session has finished it says Latest daily close with when it was fetched.
+- The score bands read one way everywhere (60 or more is worth watching, 75 or more is a strong setup), in the same words as the engine, and Solo no longer mentions alerts because it sends none.
+- A Solo watchlist card now leads with your own rule, the price against your buy level and then the score against your target, with the engine note after as context; the plan and the home goal card link to guided setup, where available cash is really set.
+- The scan cadence says what is true: the Cadence tile reads Every 30 min with hourly bars for alerts and daily bars for scores, the header chip reads Scanned 14 min ago, and the Mode tile says No account for a signed-out visitor, not Live.
+- Runbooks: the paid AI jobs and the kill switch are written down in docs/runbooks.
 
 ## [0.182.0] - 2026-12-10
 
@@ -4029,8 +4110,12 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.182...HEAD
-[0.182.182]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.182.182
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.83...HEAD
+[0.186.83]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.186.83
+[0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0
+[0.185.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.185.0
+[0.184.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.184.0
+[0.183.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.183.0
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
 [0.181.27]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.27
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0

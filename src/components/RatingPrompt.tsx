@@ -105,7 +105,7 @@ export function RatingPrompt() {
               <p className="text-[12px] font-semibold text-ink">Has Lyra helped you trade?</p>
               <p className="mt-0.5 text-[11px] leading-snug text-ink-3">You have used it for a couple of weeks - how is it going?</p>
             </div>
-            <button type="button" onClick={snooze} aria-label="Dismiss" className="grid h-7 w-7 shrink-0 place-items-center rounded text-[14px] leading-none text-ink-dim hover:text-ink-2 max-md:-mr-2 max-md:-mt-2 max-md:h-11 max-md:w-11">
+            <button type="button" onClick={snooze} aria-label="Dismiss" className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded px-1.5 text-[14px] leading-none sm:min-h-0 sm:min-w-0 sm:px-1.5 text-ink-dim hover:text-ink-2">
               x
             </button>
           </div>
