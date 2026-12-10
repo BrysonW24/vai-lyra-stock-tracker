@@ -76,9 +76,18 @@ begin
 end $$;
 
 -- A reader ahead of UTC may type their own today: the function accepts up to the latest date on earth.
+-- Bought at 101, not 100: undo closes this lot but keeps its row, and uq_portfolio_positions_lot counts
+-- closed rows. The next step opens a lot dated the session's today at 100, and wherever the session's
+-- day is the GMT+14 day (UTC from 00:00 to 10:00, Sydney nearly always, Kiritimati always) the two lots
+-- had the same symbol, date and price, and the script failed on the index, not on anything it tests.
 do $$
+declare r jsonb; pos record;
 begin
-  perform public.log_buy_trade('FEEDAY', 100, 1, 100, 'chat', null, 'USD', 0, (now() at time zone 'Etc/GMT-14')::date);
+  r := public.log_buy_trade('FEEDAY', 101, 1, 101, 'chat', null, 'USD', 0, (now() at time zone 'Etc/GMT-14')::date);
+  select * into pos from public.portfolio_positions where user_id = auth.uid() and symbol = 'FEEDAY' and is_active;
+  if pos.purchase_date <> (now() at time zone 'Etc/GMT-14')::date then
+    raise exception 'the latest date on earth was not kept: %', pos.purchase_date;
+  end if;
 end $$;
 do $$
 begin
