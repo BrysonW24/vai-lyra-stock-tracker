@@ -32,7 +32,7 @@ def provenance_of(event: dict[str, Any]) -> dict[str, Any]:
     names = (event.get("evidence") or {}).get("names") or []
     first = names[0] if names else {}
     symbol = first.get("symbol") or event["subject"]
-    if event["kind"] in ("name_move", "drawdown"):
+    if event.get("kind") in ("name_move", "drawdown"):
         return {
             "source_name": "Yahoo Finance hourly bars, stored by Lyra",
             "source_url": f"https://finance.yahoo.com/quote/{quote(str(event['subject']), safe='')}/",
