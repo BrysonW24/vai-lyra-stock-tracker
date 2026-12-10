@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.43',
+    date: '2026-12-10',
+    title: 'Dividends split upcoming from recent by the New York day',
+    highlights: [
+      'The dividends panel now decides whether an ex-dividend date is upcoming or recent by the New York day, since ex-dates are New York dates.',
+      'Before, it used the UTC day, so for part of every day a dividend whose ex-date had not yet arrived in New York was shown as already paid.',
+    ],
+  },
+  {
     version: '0.178.39',
     date: '2026-12-10',
     title: 'Today is your day on the calendar and the CGT badge',

@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.179.43] - 2026-12-10
+
+Dividends split upcoming from recent by the New York day.
+
+### Changed
+
+- The dividends panel now decides whether an ex-dividend date is upcoming or recent by the New York day, since ex-dates are New York dates.
+- Before, it used the UTC day, so for part of every day a dividend whose ex-date had not yet arrived in New York was shown as already paid.
+
 ## [0.178.39] - 2026-12-10
 
 Today is your day on the calendar and the CGT badge.
@@ -3917,7 +3926,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.39...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.43...HEAD
+[0.179.43]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.39...v0.179.43
 [0.178.39]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.39
 [0.177.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.177.0
 [0.176.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.6...v0.176.0
