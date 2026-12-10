@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.182.84',
+    date: '2026-12-10',
+    title: 'Radar and holdings tables fit the screen on a laptop',
+    highlights: [
+      'On a laptop the radar table no longer runs off the right edge. It shows the columns there is room for, and Explain now sits straight after Signal status with its own heading, so it is always on screen.',
+      'The holdings table takes the full width of the page, with Unrealised P/L beside Market value and the remove button always in view. The add, plan and import panels sit in a row underneath, and an Add holding link in the table header goes to the form.',
+      'Both tables have a Show all columns button for the full grid, which scrolls sideways. The choice is remembered on this device. Phone screens are unchanged.',
+    ],
+  },
+  {
     version: '0.182.0',
     date: '2026-12-10',
     title: 'Train 26: SEC 13F filings, stock-only regime, level alert switch, one-a-day reads',

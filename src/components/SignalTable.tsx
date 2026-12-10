@@ -23,6 +23,7 @@ import {
 } from '@/lib/local-watchlist';
 import { stateLabel } from '@/lib/portfolio-actions';
 import { useDirectCalls } from '@/components/DirectCalls';
+import { AllColumnsButton, FIT_BOX, LIST_UNTIL, TABLE_FROM, showFrom, useAllColumns, type ShowFrom } from '@/components/tables/fit';
 
 // Per-column plain-English help + the academy module it deep-links to. Native title=
 // tooltips read this on hover; the header "?" drawer renders the same set so the two
@@ -46,6 +47,35 @@ const COLUMN_HELP: Array<HelpTerm & { tip: string }> = [
 ];
 
 const tip = (term: string): string => COLUMN_HELP.find((c) => c.term === term)?.tip ?? '';
+
+// Each column: its fixed width, and the box width (rem) from which it has room to show (0 = always).
+// The columns showing at any box width add up to no more than that width, so the table never runs
+// past its box: 40rem always, 58 from 58, 63 from 64, 75 from 76, 81 from 84, 91 from 96, 109 from 110
+// and all 136 from 136. "Show all columns" shows every one and scrolls sideways.
+const COLUMNS = {
+  ticker: ['w-28', 0],
+  company: ['w-48', 76],
+  price: ['w-24', 0],
+  day: ['w-20', 0],
+  score: ['w-16', 0],
+  delta: ['w-16', 0],
+  status: ['w-36', 0],
+  explain: ['w-20', 0],
+  action: ['w-32', 58],
+  rsi: ['w-16', 58],
+  rsiDelta: ['w-20', 96],
+  hist: ['w-24', 58],
+  histDelta: ['w-20', 96],
+  macdState: ['w-48', 136],
+  vol: ['w-24', 84],
+  ma20: ['w-24', 110],
+  ma50: ['w-24', 110],
+  ma200: ['w-24', 110],
+  low: ['w-20', 64],
+  lifecycle: ['w-28', 136],
+  lastAlert: ['w-32', 136],
+} as const satisfies Record<string, readonly [string, ShowFrom]>;
+type ColumnName = keyof typeof COLUMNS;
 
 type FilterMode =
   | 'all'
@@ -86,11 +116,15 @@ const filterLabels: Array<{ value: FilterMode; label: string }> = [
   { value: 'delta_gt_8', label: 'Delta > 8' },
 ];
 
+// One shared empty list: a fresh [] default on every render re-ran the ownership effect, which set
+// state, which rendered again, without end, the first time anything on the table changed.
+const NO_SYMBOLS: string[] = [];
+
 export function SignalTable({
   signals,
   compact = false,
-  portfolioSymbols = [],
-  watchlistSymbols = [],
+  portfolioSymbols = NO_SYMBOLS,
+  watchlistSymbols = NO_SYMBOLS,
   title = 'Signal Radar',
   soloPersonalize = false,
   pilotLine = true,
@@ -103,6 +137,10 @@ export function SignalTable({
   const [filter, setFilter] = useState<FilterMode>(compact ? 'all' : 'all');
   const [sort, setSort] = useState<SortMode>('score');
   const [dense, setDense] = useState(true);
+  const [allColumns, setAllColumns] = useAllColumns('radar');
+  /** Header cell: width plus when it shows. Body cell: when it shows. */
+  const head = (name: ColumnName) => `${COLUMNS[name][0]} ${showFrom(COLUMNS[name][1], allColumns)}`;
+  const cell = (name: ColumnName) => showFrom(COLUMNS[name][1], allColumns);
   const [selected, setSelected] = useState<SignalRow | null>(null);
   // Mobile card list is capped so 80 signals never become one endless thumb-scroll;
   // "Show more" extends in pages. Desktop table is unaffected.
@@ -246,6 +284,7 @@ export function SignalTable({
                 <option value="volume">Volume</option>
               </select>
             </label>
+            <AllColumnsButton all={allColumns} onChange={setAllColumns} />
             <button
               type="button"
               className="flex h-11 items-center gap-2 rounded-cell border border-line-strong bg-panel px-2 text-[11px] text-ink-2 transition hover:text-ink sm:h-8"
@@ -278,33 +317,35 @@ export function SignalTable({
         </div>
       )}
 
-      <div className="hidden overflow-x-auto md:block">
-        <table className="min-w-[1500px] table-fixed text-left text-xs">
+      <div className={FIT_BOX}>
+      <div data-view="table" className={`${TABLE_FROM} overflow-x-auto`}>
+        <table className={`w-full table-fixed text-left text-xs ${allColumns ? (showLastAlert ? 'min-w-[136rem]' : 'min-w-[128rem]') : ''}`}>
           <thead className="sticky top-0 z-10 bg-chrome font-mono uppercase text-ink-3">
             <tr>
-              <th className={`${rowPadding} sticky left-0 z-20 w-28 bg-chrome font-semibold`}>
+              <th className={`${rowPadding} ${head('ticker')} sticky left-0 z-20 bg-chrome font-semibold`}>
                 <span className="inline-flex items-center gap-1"><Pin size={12} /> Ticker</span>
               </th>
-              <th className={`${rowPadding} w-48 font-semibold`}>Company</th>
-              <th className={`${rowPadding} w-24 font-semibold`}>Price</th>
-              <th className={`${rowPadding} w-20 font-semibold`}>1D %</th>
-              <th className={`${rowPadding} w-24 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('Score')}>Score</th>
-              <th className={`${rowPadding} w-24 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('Delta')}>Delta</th>
-              <th className={`${rowPadding} w-36 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('Signal Status')}>Signal Status</th>
-              <th className={`${rowPadding} w-32 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('Action')}>Action</th>
-              <th className={`${rowPadding} w-20 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('RSI')}>RSI</th>
-              <th className={`${rowPadding} w-20 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('RSI Delta')}>RSI Delta</th>
-              <th className={`${rowPadding} w-24 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('MACD Hist')}>MACD Hist</th>
-              <th className={`${rowPadding} w-20 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('Hist Delta')}>Hist Delta</th>
-              <th className={`${rowPadding} w-28 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('MACD State')}>MACD State</th>
-              <th className={`${rowPadding} w-24 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('Vol Ratio')}>Vol Ratio</th>
-              <th className={`${rowPadding} w-24 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('vs 20MA')}>vs 20MA</th>
-              <th className={`${rowPadding} w-24 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('vs 50MA')}>vs 50MA</th>
-              <th className={`${rowPadding} w-24 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('vs 200MA')}>vs 200MA</th>
-              <th className={`${rowPadding} w-24 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('60D Low')}>60D Low</th>
-              <th className={`${rowPadding} w-28 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('Lifecycle')}>Lifecycle</th>
-              {showLastAlert && <th className={`${rowPadding} w-32 font-semibold`} title="The last alert Lyra sent you for this name">Last Alert</th>}
-              <th className={`${rowPadding} w-12 font-semibold`}><span className="sr-only">Explain</span></th>
+              <th className={`${rowPadding} ${head('company')} font-semibold`}>Company</th>
+              <th className={`${rowPadding} ${head('price')} font-semibold`}>Price</th>
+              <th className={`${rowPadding} ${head('day')} font-semibold`}>1D %</th>
+              <th className={`${rowPadding} ${head('score')} cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('Score')}>Score</th>
+              <th className={`${rowPadding} ${head('delta')} cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('Delta')}>Delta</th>
+              <th className={`${rowPadding} ${head('status')} cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('Signal Status')}>Signal Status</th>
+              {/* Explain is the one column in plain words, so it sits beside the status, never off the edge. */}
+              <th className={`${rowPadding} ${head('explain')} font-semibold`}>Explain</th>
+              <th className={`${rowPadding} ${head('action')} cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('Action')}>Action</th>
+              <th className={`${rowPadding} ${head('rsi')} cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('RSI')}>RSI</th>
+              <th className={`${rowPadding} ${head('rsiDelta')} cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('RSI Delta')}>RSI Delta</th>
+              <th className={`${rowPadding} ${head('hist')} cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('MACD Hist')}>MACD Hist</th>
+              <th className={`${rowPadding} ${head('histDelta')} cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('Hist Delta')}>Hist Delta</th>
+              <th className={`${rowPadding} ${head('macdState')} cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('MACD State')}>MACD State</th>
+              <th className={`${rowPadding} ${head('vol')} cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('Vol Ratio')}>Vol Ratio</th>
+              <th className={`${rowPadding} ${head('ma20')} cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('vs 20MA')}>vs 20MA</th>
+              <th className={`${rowPadding} ${head('ma50')} cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('vs 50MA')}>vs 50MA</th>
+              <th className={`${rowPadding} ${head('ma200')} cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('vs 200MA')}>vs 200MA</th>
+              <th className={`${rowPadding} ${head('low')} cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('60D Low')}>60D Low</th>
+              <th className={`${rowPadding} ${head('lifecycle')} cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('Lifecycle')}>Lifecycle</th>
+              {showLastAlert && <th className={`${rowPadding} ${head('lastAlert')} font-semibold`} title="The last alert Lyra sent you for this name">Last Alert</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -334,25 +375,12 @@ export function SignalTable({
                     <ArrowUpRight className="opacity-0 transition group-hover:opacity-100" size={12} />
                   </Link>
                 </td>
-                <td className={`${rowPadding} truncate text-ink-2`}>{signal.companyName}</td>
+                <td className={`${rowPadding} ${cell('company')} truncate text-ink-2`}>{signal.companyName}</td>
                 <td className={rowPadding}>{formatCurrency(signal.close)}</td>
                 <td className={`${rowPadding} ${toneClass(signal.priceChange1d)}`}>{formatSignedPercent(signal.priceChange1d)}</td>
                 <td className={`${rowPadding} text-lg font-semibold text-ink`}>{signal.score}</td>
                 <td className={`${rowPadding} ${toneClass(signal.scoreDelta)}`}>{formatSignedNumber(signal.scoreDelta, 0)}</td>
                 <td className={rowPadding}><StatusBadge status={signal.status} /></td>
-                <td className={`${rowPadding} text-accent`}>{stateLabel(signal.actionState, direct)}</td>
-                <td className={rowPadding}>{formatNumber(signal.rsi)}</td>
-                <td className={`${rowPadding} ${toneClass(signal.rsiDelta)}`}>{trendArrow(signal.rsiDelta)} {formatSignedNumber(signal.rsiDelta)}</td>
-                <td className={rowPadding}>{formatNumber(signal.macdHistogram, 2)}</td>
-                <td className={`${rowPadding} ${toneClass(signal.histDelta)}`}>{trendArrow(signal.histDelta)} {formatSignedNumber(signal.histDelta, 2)}</td>
-                <td className={`${rowPadding} truncate`}>{signal.macdState}</td>
-                <td className={rowPadding}>{formatNumber(signal.volumeRatio, 2)}x</td>
-                <td className={`${rowPadding} ${toneClass(signal.priceVsSma20)}`}>{formatSignedPercent(signal.priceVsSma20)}</td>
-                <td className={`${rowPadding} ${toneClass(signal.priceVsSma50)}`}>{formatSignedPercent(signal.priceVsSma50)}</td>
-                <td className={`${rowPadding} ${toneClass(signal.priceVsSma200)}`}>{formatSignedPercent(signal.priceVsSma200)}</td>
-                <td className={rowPadding}>{formatPercent(signal.distanceFromLow)}</td>
-                <td className={`${rowPadding} text-ink-2`}>{signal.lifecycleState.replaceAll('_', ' ')}</td>
-                {showLastAlert && <td className={`${rowPadding} text-ink-3`}>{signal.lastAlert ?? 'none'}</td>}
                 <td className={rowPadding}>
                   <button
                     type="button"
@@ -364,13 +392,26 @@ export function SignalTable({
                     <Info size={13} />
                   </button>
                 </td>
+                <td className={`${rowPadding} ${cell('action')} text-accent`}>{stateLabel(signal.actionState, direct)}</td>
+                <td className={`${rowPadding} ${cell('rsi')}`}>{formatNumber(signal.rsi)}</td>
+                <td className={`${rowPadding} ${cell('rsiDelta')} ${toneClass(signal.rsiDelta)}`}>{trendArrow(signal.rsiDelta)} {formatSignedNumber(signal.rsiDelta)}</td>
+                <td className={`${rowPadding} ${cell('hist')}`}>{formatNumber(signal.macdHistogram, 2)}</td>
+                <td className={`${rowPadding} ${cell('histDelta')} ${toneClass(signal.histDelta)}`}>{trendArrow(signal.histDelta)} {formatSignedNumber(signal.histDelta, 2)}</td>
+                <td className={`${rowPadding} ${cell('macdState')}`}>{signal.macdState}</td>
+                <td className={`${rowPadding} ${cell('vol')}`}>{formatNumber(signal.volumeRatio, 2)}x</td>
+                <td className={`${rowPadding} ${cell('ma20')} ${toneClass(signal.priceVsSma20)}`}>{formatSignedPercent(signal.priceVsSma20)}</td>
+                <td className={`${rowPadding} ${cell('ma50')} ${toneClass(signal.priceVsSma50)}`}>{formatSignedPercent(signal.priceVsSma50)}</td>
+                <td className={`${rowPadding} ${cell('ma200')} ${toneClass(signal.priceVsSma200)}`}>{formatSignedPercent(signal.priceVsSma200)}</td>
+                <td className={`${rowPadding} ${cell('low')}`}>{formatPercent(signal.distanceFromLow)}</td>
+                <td className={`${rowPadding} ${cell('lifecycle')} text-ink-2`}>{signal.lifecycleState.replaceAll('_', ' ')}</td>
+                {showLastAlert && <td className={`${rowPadding} ${cell('lastAlert')} text-ink-3`}>{signal.lastAlert ?? 'none'}</td>}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
 
-      <div className="divide-y divide-line md:hidden">
+      <div data-view="list" className={`divide-y divide-line ${LIST_UNTIL}`}>
         {rows.length === 0 && (
           <p className="px-3 py-6 text-center font-mono text-xs text-ink-3">
             No signals match{search ? ` "${search}"` : ''} with the current filter.
@@ -411,6 +452,7 @@ export function SignalTable({
             Show {Math.min(20, rows.length - mobileVisible)} more of {rows.length}
           </button>
         )}
+      </div>
       </div>
 
       <SignalDrawer signal={selected} onClose={closeSignal} />
