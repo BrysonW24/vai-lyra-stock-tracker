@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.193.81',
+    date: '2026-12-11',
+    title: 'Notification and subscribe buttons say what they wait for',
+    highlights: [
+      'Enable push, Send test and Connect Telegram say in words why they cannot be used yet, and can still be reached with the keyboard.',
+      'The subscribe button says when subscriptions are not switched on.',
+    ],
+  },
+  {
     version: '0.193.0',
     date: '2026-12-11',
     title: 'Train 37: one total across currencies, a Today page, readable buttons and tips, data honesty',
