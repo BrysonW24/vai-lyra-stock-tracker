@@ -565,7 +565,9 @@
         "workers/fundamentals_worker/",
         "workers/intelligence_worker/",
         "workers/dividends/",
-        "supabase/migrations/094_dividends.sql"
+        "supabase/migrations/094_dividends.sql",
+        "workers/crossover/",
+        "supabase/migrations/101_crossover_signals.sql"
       ],
       "chains": [
         "data-integrity"
