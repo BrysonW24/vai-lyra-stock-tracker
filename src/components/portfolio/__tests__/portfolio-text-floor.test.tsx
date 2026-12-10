@@ -111,6 +111,7 @@ describe('the portfolio screen on a phone', () => {
   it('paints a status badge at 12px on a phone', () => {
     const { container } = render(<StatusBadge status="strong_setup" />);
     expect(textUnder12(container)).toEqual([]);
-    expect(classesOf(container.firstElementChild as Element)).toContain('max-md:text-xs');
+    // Main sets the badge at 12px on every width (text-xs); a phone-only floor would also do.
+    expect(classesOf(container.firstElementChild as Element).some((cls) => cls === 'text-xs' || cls === 'max-md:text-xs')).toBe(true);
   });
 });
