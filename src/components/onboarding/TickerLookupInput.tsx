@@ -153,7 +153,7 @@ export function TickerLookupInput({
                   <span className="font-mono text-[13px] font-semibold text-ink">{s.symbol}</span>
                   <span className="truncate text-[11px] text-ink-3">{s.name}</span>
                   <SuggestionNote stock={s} />
-                  {scanned?.has(s.symbol) && <span className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-positive" title="Scanned hourly" />}
+                  {scanned?.has(s.symbol) && <span className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-positive" title="Scanned about twice an hour" />}
                 </button>
               ))}
             </div>
