@@ -48,17 +48,17 @@ function ConvergenceBar({ score }: { score: number }) {
 
 function DataPointRow({ p }: { p: SignalDataPoint }) {
   return (
-    <li className="flex items-start gap-1.5 text-[9px] leading-snug">
+    <li className="flex items-start gap-1.5 text-[9px] max-md:text-xs leading-snug">
       <span className="mt-px shrink-0">{KIND_ICON[p.kind]}</span>
       <span className="min-w-0 flex-1">
         <span className="font-semibold text-ink-title">{p.headline}</span>
         <span className="text-ink-3"> - {p.detail}</span>
       </span>
-      <span className="shrink-0 font-mono text-[8px] text-ink-dim">{p.date ?? '·'}</span>
-      <span className={`shrink-0 rounded px-1 py-px font-mono text-[8px] ${p.freshness === 'live' ? 'bg-positive-tint text-positive' : 'bg-panel text-ink-dim'}`}>
+      <span className="shrink-0 font-mono text-[8px] max-md:text-xs text-ink-dim">{p.date ?? '·'}</span>
+      <span className={`shrink-0 rounded px-1 py-px font-mono text-[8px] max-md:text-xs ${p.freshness === 'live' ? 'bg-positive-tint text-positive' : 'bg-panel text-ink-dim'}`}>
         {p.freshness === 'live' ? 'live' : 'smpl'}
       </span>
-      <span className="numeric w-5 shrink-0 text-right font-mono text-[9px] font-semibold text-ink-title">{p.score}</span>
+      <span className="numeric w-5 shrink-0 text-right font-mono text-[9px] max-md:text-xs font-semibold text-ink-title">{p.score}</span>
     </li>
   );
 }
@@ -72,7 +72,7 @@ export function SignalIntelligenceBoard({ convergence, stats, generatedAt }: Sig
         <Radar size={16} className="text-positive" />
         <h2 className="text-sm font-semibold text-ink">Signal intelligence</h2>
         <span
-          className="ml-auto rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] text-ink-3"
+          className="ml-auto rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs text-ink-3"
         >
           {stats.dataPoints} signals · {stats.convergentEntities} converging
         </span>
@@ -85,14 +85,14 @@ export function SignalIntelligenceBoard({ convergence, stats, generatedAt }: Sig
           footnote="Every score here is deterministic. The AI can explain a convergence but never invents one. Research only - nothing here is a buy or sell call."
         />
       </div>
-      <p className="text-[10px] leading-snug text-ink-3">
+      <p className="text-[10px] max-md:text-xs leading-snug text-ink-3">
         Worked out <LocalTime iso={generatedAt} />.
       </p>
-      <p className="text-[10px] leading-snug text-ink-2">
+      <p className="text-[10px] max-md:text-xs leading-snug text-ink-2">
         Where multiple independent signals line up right now - government backing, capital, institutional buying,
         supply-chain bottlenecks and turning momentum - ranked by conviction. The most effective data points, first.
       </p>
-      <p className="text-[10px] leading-snug text-ink-dim">
+      <p className="text-[10px] max-md:text-xs leading-snug text-ink-dim">
         Conviction measures how strongly signals agree today - it is not a track record. No forward-return outcomes are
         recorded for convergence yet, so a high score has no proven hit rate behind it. Research only.
       </p>
@@ -108,10 +108,11 @@ export function SignalIntelligenceBoard({ convergence, stats, generatedAt }: Sig
               }
             }}
           >
-            <summary className="flex cursor-pointer list-none items-center gap-2 px-2.5 py-2 transition hover:bg-panel">
+            <summary className="flex cursor-pointer list-none items-center gap-2 px-2.5 py-2 transition hover:bg-panel max-md:min-h-11 max-md:flex-wrap">
               <TickerLogo symbol={c.entity} companyName={c.name} size={13} />
-              <span className="shrink-0 font-mono text-[11px] font-semibold text-ink">{c.entity}</span>
-              <span className="min-w-0 flex-1 line-clamp-2 sm:line-clamp-1 text-[10px] text-ink-3">{c.narrative}</span>
+              <span className="shrink-0 font-mono text-[11px] font-semibold text-ink max-md:mr-auto max-md:text-xs">{c.entity}</span>
+              {/* On a phone the sentence takes its own line under the name and score, whole. */}
+              <span className="min-w-0 flex-1 text-[10px] text-ink-3 max-md:order-last max-md:basis-full max-md:text-xs md:line-clamp-1">{c.narrative}</span>
               <span className="hidden shrink-0 items-center gap-1 sm:flex">
                 {c.kinds.map((k) => (
                   <span key={k} title={SIGNAL_KIND_LABEL[k]}>{KIND_ICON[k]}</span>
@@ -130,11 +131,11 @@ export function SignalIntelligenceBoard({ convergence, stats, generatedAt }: Sig
           </details>
         ))}
         {top.length === 0 && (
-          <p className="p-2 text-[11px] text-ink-2">No multi-signal convergence in the current data window.</p>
+          <p className="p-2 text-[11px] max-md:text-xs text-ink-2">No multi-signal convergence in the current data window.</p>
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-2 font-mono text-[9px] text-ink-dim">
+      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-2 font-mono text-[9px] max-md:text-xs text-ink-dim">
         <span className="inline-flex items-center gap-1"><Landmark size={9} className="text-pending" /> gov</span>
         <span className="inline-flex items-center gap-1"><Cpu size={9} className="text-accent" /> big-tech</span>
         <span className="inline-flex items-center gap-1"><Wallet size={9} className="text-positive" /> institutional</span>
