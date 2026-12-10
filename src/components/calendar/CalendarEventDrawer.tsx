@@ -1,5 +1,6 @@
 'use client';
 
+import { localDayIso } from '@/lib/local-day';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import type { SignalRow } from '@/types/scanner';
@@ -48,7 +49,7 @@ export function CalendarEventDrawer({
 }) {
   if (!event) return null;
 
-  const today = todayIso ? new Date(todayIso + 'T00:00:00Z') : new Date();
+  const today = new Date(`${todayIso ?? localDayIso(new Date())}T00:00:00Z`);
   const days = daysUntil(event.date, today);
   const when = days === 0 ? 'Today' : days < 0 ? `${Math.abs(days)}d ago` : `in ${days}d`;
   const isEarnings = event.type === 'earnings';
