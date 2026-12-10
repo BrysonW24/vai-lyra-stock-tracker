@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.193.178] - 2026-12-11
+
+The quick tour is four short steps, opens once for every new visitor on Simple home, and comes back from the account menu.
+
+### Changed
+
+- The quick tour never showed on Simple home and could not be reopened. It is now four short steps (Home, your book, setups worth a look, ask and learn) with nothing about features that are switched off, it opens once for every new visitor whether or not they finished setup, and Skip or Finish marks it seen.
+- The account menu has Take the tour: on Home it opens at once, from any other page it takes you Home and opens it.
+
 ## [0.193.0] - 2026-12-11
 
 Train 37.
@@ -4236,7 +4245,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.193.178...HEAD
+[0.193.178]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.193.0...v0.193.178
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
