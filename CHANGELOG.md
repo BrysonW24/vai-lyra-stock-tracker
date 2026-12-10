@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.182.83] - 2026-12-10
+
+Calculators take a typed figure and say what is wrong.
+
+### Changed
+
+- Every calculator figure now has a box to type the exact number beside its slider, and each label is tied to its box. Slider stops land on round numbers, so $50,000 can be reached again.
+- Position Size: an emptied entry stays empty, and a stop above or equal to the entry, a negative price or an impossible price gets one plain sentence under the box. The answer panel says why it is empty where it used to disappear.
+- Shares show as whole shares (100, not 100.0000); tick "Show part shares" for the fraction.
+- Share prices on the Dividends and Dollar-Cost Avg calculators are typed boxes, no longer capped at $500.
+
 ## [0.182.82] - 2026-12-10
 
 Trade plan and Solo profile say what is wrong under the box.
@@ -3998,7 +4009,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.82...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.83...HEAD
+[0.182.83]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.82...v0.182.83
 [0.182.82]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.182.82
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0

@@ -25,12 +25,11 @@ describe('CalculatorsView', () => {
   it('shows the position size for the risk on screen: 2% of $50,000 is 200 shares and $1,000', () => {
     render(<CalculatorsView />);
     open('Position Size');
-    expect(answer('Shares')).toBe('100.0000');
+    expect(answer('Shares')).toBe('100');
 
-    const risk = screen.getByText(/Risk % per Trade/).nextElementSibling as HTMLInputElement;
-    fireEvent.change(risk, { target: { value: '2' } });
+    fireEvent.change(screen.getByLabelText('Risk % per Trade'), { target: { value: '2' } });
 
-    expect(answer('Shares')).toBe('200.0000');
+    expect(answer('Shares')).toBe('200');
     expect(answer('Risk $ per Trade')).toContain('1,000');
   });
 
@@ -52,8 +51,95 @@ describe('CalculatorsView', () => {
   it('shows no position size while a price box is empty', () => {
     render(<CalculatorsView />);
     open('Position Size');
-    const entry = screen.getByText(/Entry Price/).nextElementSibling as HTMLInputElement;
-    fireEvent.change(entry, { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Entry Price'), { target: { value: '' } });
     expect(screen.queryByText('Position Details')).toBeNull();
+  });
+});
+
+/** Board row 460: the calculators say what is wrong, keep a panel where the answer goes, and take a typed figure. */
+describe('CalculatorsView, what a wrong figure gets', () => {
+  const TABS = ['Compound Interest', 'Dividends', 'Position Size', 'CAGR / Rule 72', 'Dollar-Cost Avg', 'Profit Target'];
+  const errorOf = (field: HTMLElement) => {
+    const id = field.getAttribute('aria-describedby');
+    return id ? document.getElementById(id)?.textContent ?? null : null;
+  };
+  const type = (label: string, value: string) => {
+    const field = screen.getByLabelText(label) as HTMLInputElement;
+    fireEvent.change(field, { target: { value } });
+    return field;
+  };
+
+  it('keeps an emptied entry box empty, says what to type, and says why there is no answer', () => {
+    render(<CalculatorsView />);
+    open('Position Size');
+    const entry = type('Entry Price', '');
+    expect(entry.value).toBe('');
+    expect(errorOf(entry)).toBe('Enter a price above 0.');
+    expect(screen.getByText('Fix the marked box to see the answer')).toBeTruthy();
+  });
+
+  it('does not size a stop above the entry, or one equal to it', () => {
+    render(<CalculatorsView />);
+    open('Position Size');
+    const stop = type('Stop Loss Price', '150');
+    expect(errorOf(stop)).toBe('A stop for a buy sits below the entry. Enter a price under the entry.');
+    expect(screen.queryByText('Shares', { selector: 'p' })).toBeNull();
+    fireEvent.change(stop, { target: { value: '100' } });
+    expect(errorOf(stop)).toBe('Entry and stop are the same, so there is no risk to size. Enter a stop below the entry.');
+    fireEvent.change(stop, { target: { value: '95' } });
+    expect(stop.getAttribute('aria-invalid')).toBeNull();
+    expect(answer('Shares')).toBe('100');
+  });
+
+  it('refuses a negative price and a price of twenty 9s in a sentence', () => {
+    render(<CalculatorsView />);
+    open('Position Size');
+    expect(errorOf(type('Entry Price', '-50'))).toBe('Enter a price above 0.');
+    expect(errorOf(type('Entry Price', '9'.repeat(20)))).toBe('That price is too large. Enter a price under 1,000,000.');
+    expect(document.body.textContent).not.toContain('100000000000000000000');
+  });
+
+  it('shows whole shares, and the fraction only when asked', () => {
+    render(<CalculatorsView />);
+    open('Position Size');
+    type('Stop Loss Price', '93');
+    expect(answer('Shares')).toBe('71');
+    expect(answer('Position Size')).toContain('7,100');
+    fireEvent.click(screen.getByLabelText('Show part shares'));
+    expect(answer('Shares')).toBe('71.4286');
+  });
+
+  it('takes a typed account size the slider cannot reach, and lands back on $50,000 with the slider', () => {
+    render(<CalculatorsView />);
+    open('Position Size');
+    type('Account Size', '123456');
+    expect(answer('Risk $ per Trade')).toContain('1,234.56');
+    const slider = screen.getByLabelText('Account Size slider') as HTMLInputElement;
+    fireEvent.change(slider, { target: { value: '55000' } });
+    fireEvent.change(slider, { target: { value: '50000' } });
+    expect((screen.getByLabelText('Account Size') as HTMLInputElement).value).toBe('50000');
+    expect(answer('Risk $ per Trade')).toContain('500');
+  });
+
+  it.each(TABS)('%s: every figure has a labelled box, and every slider a name and a scale of round stops', (tab) => {
+    render(<CalculatorsView />);
+    open(tab);
+    const sliders = [...document.querySelectorAll<HTMLInputElement>('input[type=range]')];
+    const boxes = [...document.querySelectorAll<HTMLInputElement>('input[type=number]')];
+    expect(boxes.length).toBeGreaterThanOrEqual(sliders.length);
+    expect(boxes.length).toBeGreaterThanOrEqual(3);
+    for (const box of boxes) expect(box.labels?.length, box.id).toBe(1);
+    for (const slider of sliders) {
+      expect(slider.getAttribute('aria-label')).toMatch(/ slider$/);
+      const stops = Number(slider.min) / Number(slider.step);
+      expect(Math.abs(stops - Math.round(stops)), `${slider.getAttribute('aria-label')} starts at ${slider.min} in steps of ${slider.step}`).toBeLessThan(1e-6);
+    }
+  });
+
+  it('says the range when a typed figure is outside it', () => {
+    render(<CalculatorsView />);
+    expect(errorOf(type('Annual Rate', '250'))).toBe('Enter a figure between 0% and 20%.');
+    expect(screen.getByText('Fix the marked box to see the answer')).toBeTruthy();
+    expect(screen.queryByText('Final Balance')).toBeNull();
   });
 });

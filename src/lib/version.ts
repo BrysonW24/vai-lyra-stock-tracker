@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.182.83',
+    date: '2026-12-10',
+    title: 'Calculators take a typed figure and say what is wrong',
+    highlights: [
+      'Every calculator figure now has a box to type the exact number beside its slider, and each label is tied to its box. Slider stops land on round numbers, so $50,000 can be reached again.',
+      'Position Size: an emptied entry stays empty, and a stop above or equal to the entry, a negative price or an impossible price gets one plain sentence under the box. The answer panel says why it is empty where it used to disappear.',
+      'Shares show as whole shares (100, not 100.0000); tick "Show part shares" for the fraction.',
+      'Share prices on the Dividends and Dollar-Cost Avg calculators are typed boxes, no longer capped at $500.',
+    ],
+  },
+  {
     version: '0.182.82',
     date: '2026-12-10',
     title: 'Trade plan and Solo profile say what is wrong under the box',

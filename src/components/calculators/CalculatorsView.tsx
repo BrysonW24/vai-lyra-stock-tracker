@@ -12,6 +12,7 @@ import {
   calculateDCA,
   calculateProfitTarget,
 } from '@/lib/calculators';
+import { AmountField, amountProblem, type AmountRange } from '@/components/forms/AmountField';
 import { formatCurrency, formatNumber, formatPercent, formatSignedPercent } from '@/lib/format';
 
 type Tab = 'compound' | 'dividends' | 'position' | 'cagr' | 'dca' | 'profit';
@@ -90,6 +91,18 @@ function SimpleLineChart({
   );
 }
 
+/** Stands where the answer goes while a box is wrong, so the answer never just disappears. */
+function FixFirst() {
+  return (
+    <div className="terminal-panel flex items-center justify-center rounded-panel px-3 py-6 text-center" role="status">
+      <div>
+        <p className="text-sm font-semibold text-ink-title">Fix the marked box to see the answer</p>
+        <p className="mt-1 text-xs text-ink-3">The line under it says what to type. Nothing is worked out from a figure that is wrong.</p>
+      </div>
+    </div>
+  );
+}
+
 export function CalculatorsView() {
   const [activeTab, setActiveTab] = useState<Tab>('compound');
 
@@ -131,24 +144,71 @@ export function CalculatorsView() {
   const [profitStop, setProfitStop] = useState(5);
   const [profitShares, setProfitShares] = useState(100);
 
+  const [posPartShares, setPosPartShares] = useState(false);
+
+  // Every figure box: its label, its range, and what is wrong with what is in it right now.
+  const field = (id: string, label: string, value: number, onChange: (value: number) => void, range: AmountRange) => ({
+    id,
+    label,
+    value,
+    onChange,
+    ...range,
+    error: amountProblem(value, range),
+  });
+  const F = {
+    ciPrincipal: field('ci-principal', 'Initial Principal', ciPrincipal, setCiPrincipal, { min: 100, max: 100000, step: 500, unit: '$', most: 100_000_000 }),
+    ciMonthly: field('ci-monthly', 'Monthly Contribution', ciMonthly, setCiMonthly, { min: 0, max: 5000, step: 50, unit: '$', most: 100_000_000 }),
+    ciRate: field('ci-rate', 'Annual Rate', ciRate, setCiRate, { min: 0, max: 20, step: 0.1, unit: '%' }),
+    ciYears: field('ci-years', 'Years', ciYears, setCiYears, { min: 1, max: 50, step: 1, unit: '' }),
+    divInvestment: field('div-investment', 'Initial Investment', divInvestment, setDivInvestment, { min: 100, max: 100000, step: 500, unit: '$', most: 100_000_000 }),
+    divPrice: field('div-price', 'Share Price', divPrice, setDivPrice, { min: 0.01, max: 1_000_000, step: 0.01, unit: '$', slider: false }),
+    divYield: field('div-yield', 'Dividend Yield', divYield, setDivYield, { min: 0, max: 15, step: 0.1, unit: '%' }),
+    divGrowth: field('div-growth', 'Annual Dividend Growth', divGrowth, setDivGrowth, { min: 0, max: 10, step: 0.1, unit: '%' }),
+    divYears: field('div-years', 'Years', divYears, setDivYears, { min: 1, max: 30, step: 1, unit: '' }),
+    posAccount: field('pos-account', 'Account Size', posAccount, setPosAccount, { min: 1000, max: 1000000, step: 5000, unit: '$', most: 100_000_000 }),
+    posRisk: field('pos-risk', 'Risk % per Trade', posRisk, setPosRisk, { min: 0.1, max: 5, step: 0.1, unit: '%' }),
+    posEntry: field('pos-entry', 'Entry Price', posEntry, setPosEntry, { min: 0.01, max: 1_000_000, step: 0.01, unit: '$', slider: false }),
+    posStop: field('pos-stop', 'Stop Loss Price', posStop, setPosStop, { min: 0.01, max: 1_000_000, step: 0.01, unit: '$', slider: false }),
+    cagrStart: field('cagr-start', 'Start Value', cagrStart, setCAGRStart, { min: 100, max: 100000, step: 500, unit: '$', most: 100_000_000 }),
+    cagrEnd: field('cagr-end', 'End Value', cagrEnd, setCAGREnd, { min: 100, max: 500000, step: 500, unit: '$', most: 100_000_000 }),
+    cagrYears: field('cagr-years', 'Years', cagrYears, setCAGRYears, { min: 1, max: 50, step: 1, unit: '' }),
+    dcaAmount: field('dca-amount', 'Periodic Amount', dcaAmount, setDcaAmount, { min: 100, max: 10000, step: 100, unit: '$', most: 100_000_000 }),
+    dcaPeriods: field('dca-periods', 'Periods (months)', dcaPeriods, setDcaPeriods, { min: 1, max: 120, step: 1, unit: '' }),
+    dcaCurrentPrice: field('dca-current-price', 'Current Price', dcaCurrentPrice, setDcaCurrentPrice, { min: 0.01, max: 1_000_000, step: 0.01, unit: '$', slider: false }),
+    dcaAveragePrice: field('dca-average-price', 'Average Price Paid', dcaAveragePrice, setDcaAveragePrice, { min: 0.01, max: 1_000_000, step: 0.01, unit: '$', slider: false }),
+    profitEntry: field('profit-entry', 'Entry Price', profitEntry, setProfitEntry, { min: 0.01, max: 1_000_000, step: 0.01, unit: '$', slider: false }),
+    profitTarget: field('profit-target', 'Profit Target', profitTarget, setProfitTarget, { min: 0.1, max: 50, step: 0.1, unit: '%' }),
+    profitStop: field('profit-stop', 'Stop Loss', profitStop, setProfitStop, { min: 0.1, max: 20, step: 0.1, unit: '%' }),
+    profitShares: field('profit-shares', 'Position Size (shares)', profitShares, setProfitShares, { min: 1, max: 10000, step: 1, unit: '' }),
+  };
+  // A position is sized for a buy, so the stop sits under the entry.
+  if (!F.posEntry.error && !F.posStop.error) {
+    if (posStop > posEntry) F.posStop.error = 'A stop for a buy sits below the entry. Enter a price under the entry.';
+    else if (posStop === posEntry) F.posStop.error = 'Entry and stop are the same, so there is no risk to size. Enter a stop below the entry.';
+  }
+  const ok = (...names: Array<keyof typeof F>) => names.every((name) => !F[name].error);
+
   // Results are derived from the inputs on every render. Holding them in state meant each change
   // handler read the value from before the change, so every answer was one input behind and the
-  // panels stayed empty until something moved.
-  const ciResult = calculateCompoundInterest(ciPrincipal, ciMonthly, ciRate, ciYears, ciCompounding);
-  const divResult = calculateDividends(divInvestment, divPrice, divYield, divYears, divDrip, divGrowth);
-  // A cleared number box reads as 0: show no answer rather than "Infinity shares".
-  const posResult = posEntry > 0 && posStop > 0 ? calculatePositionSizing(posAccount, posRisk, posEntry, posStop) : null;
-  const cagrResult = calculateCAGR(cagrStart, cagrEnd, cagrYears);
-  const r72Result = calculateRule72(cagrResult.annualGrowthRate * 100);
+  // panels stayed empty until something moved. Nothing is worked out while a box on that
+  // calculator is wrong: the panel says so instead (FixFirst).
+  const ciResult = ok('ciPrincipal', 'ciMonthly', 'ciRate', 'ciYears') ? calculateCompoundInterest(ciPrincipal, ciMonthly, ciRate, ciYears, ciCompounding) : null;
+  const divResult = ok('divInvestment', 'divPrice', 'divYield', 'divGrowth', 'divYears') ? calculateDividends(divInvestment, divPrice, divYield, divYears, divDrip, divGrowth) : null;
+  const posResult = ok('posAccount', 'posRisk', 'posEntry', 'posStop') ? calculatePositionSizing(posAccount, posRisk, posEntry, posStop) : null;
+  // Whole shares unless the reader asks for the fraction: nobody buys 100.0000 shares.
+  const posShares = posResult ? (posPartShares ? posResult.positionSizeShares : Math.floor(posResult.positionSizeShares)) : 0;
+  const cagrResult = ok('cagrStart', 'cagrEnd', 'cagrYears') ? calculateCAGR(cagrStart, cagrEnd, cagrYears) : null;
+  const r72Result = cagrResult ? calculateRule72(cagrResult.annualGrowthRate * 100) : null;
 
   // Deterministic price path: straight interpolation from average to current price, so the same
   // inputs always give the same answer.
-  const dcaPrices = Array.from({ length: dcaPeriods }, (_, i) => {
+  const dcaOk = ok('dcaAmount', 'dcaPeriods', 'dcaCurrentPrice', 'dcaAveragePrice');
+  const dcaPrices = Array.from({ length: dcaOk ? Math.round(dcaPeriods) : 0 }, (_, i) => {
     const t = dcaPeriods > 1 ? i / (dcaPeriods - 1) : 0;
     return dcaAveragePrice + t * (dcaCurrentPrice - dcaAveragePrice);
   });
-  const dcaResult = calculateDCA(dcaAmount, dcaPeriods, dcaPrices, dcaCurrentPrice);
-  const profitResult = profitEntry > 0 ? calculateProfitTarget(profitEntry, profitTarget, profitStop, profitShares) : null;
+  const dcaResult = dcaOk ? calculateDCA(dcaAmount, dcaPeriods, dcaPrices, dcaCurrentPrice) : null;
+  const profitResult = ok('profitEntry', 'profitTarget', 'profitStop', 'profitShares') ? calculateProfitTarget(profitEntry, profitTarget, profitStop, profitShares) : null;
 
   return (
     <div className="space-y-3 pb-20 md:pb-0">
@@ -180,62 +240,10 @@ export function CalculatorsView() {
               <p className="mt-1 font-mono text-xs text-ink-2">Project investment growth</p>
             </div>
             <div className="space-y-3 p-3">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Initial Principal ${ciPrincipal.toLocaleString()}</label>
-                <input
-                  type="range"
-                  min="100"
-                  max="100000"
-                  step="500"
-                  value={ciPrincipal}
-                  onChange={(e) => {
-                    setCiPrincipal(Number(e.target.value));
-                  }}
-                  className="mt-1 w-full"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Monthly Contribution ${ciMonthly.toLocaleString()}</label>
-                <input
-                  type="range"
-                  min="0"
-                  max="5000"
-                  step="50"
-                  value={ciMonthly}
-                  onChange={(e) => {
-                    setCiMonthly(Number(e.target.value));
-                  }}
-                  className="mt-1 w-full"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Annual Rate {ciRate.toFixed(2)}%</label>
-                <input
-                  type="range"
-                  min="0"
-                  max="20"
-                  step="0.1"
-                  value={ciRate}
-                  onChange={(e) => {
-                    setCiRate(Number(e.target.value));
-                  }}
-                  className="mt-1 w-full"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Years {ciYears}</label>
-                <input
-                  type="range"
-                  min="1"
-                  max="50"
-                  step="1"
-                  value={ciYears}
-                  onChange={(e) => {
-                    setCiYears(Number(e.target.value));
-                  }}
-                  className="mt-1 w-full"
-                />
-              </div>
+              <AmountField {...F.ciPrincipal} />
+              <AmountField {...F.ciMonthly} />
+              <AmountField {...F.ciRate} />
+              <AmountField {...F.ciYears} />
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Compounding</label>
                 <select
@@ -254,6 +262,7 @@ export function CalculatorsView() {
             </div>
           </div>
 
+          {ciResult ? (
           <div className="terminal-panel overflow-hidden rounded-panel">
             <div className="border-b border-line px-3 py-3">
               <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-title">Projection</p>
@@ -281,6 +290,9 @@ export function CalculatorsView() {
               )}
             </div>
           </div>
+          ) : (
+            <FixFirst />
+          )}
         </section>
       )}
 
@@ -293,48 +305,9 @@ export function CalculatorsView() {
               <p className="mt-1 font-mono text-xs text-ink-2">Model dividend growth + DRIP</p>
             </div>
             <div className="space-y-3 p-3">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Initial Investment ${divInvestment.toLocaleString()}</label>
-                <input
-                  type="range"
-                  min="100"
-                  max="100000"
-                  step="500"
-                  value={divInvestment}
-                  onChange={(e) => {
-                    setDivInvestment(Number(e.target.value));
-                  }}
-                  className="mt-1 w-full"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Share Price ${divPrice.toFixed(2)}</label>
-                <input
-                  type="range"
-                  min="1"
-                  max="500"
-                  step="0.5"
-                  value={divPrice}
-                  onChange={(e) => {
-                    setDivPrice(Number(e.target.value));
-                  }}
-                  className="mt-1 w-full"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Dividend Yield {divYield.toFixed(2)}%</label>
-                <input
-                  type="range"
-                  min="0"
-                  max="15"
-                  step="0.1"
-                  value={divYield}
-                  onChange={(e) => {
-                    setDivYield(Number(e.target.value));
-                  }}
-                  className="mt-1 w-full"
-                />
-              </div>
+              <AmountField {...F.divInvestment} />
+              <AmountField {...F.divPrice} />
+              <AmountField {...F.divYield} />
               <div>
                 <label className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">
                   <input
@@ -348,38 +321,13 @@ export function CalculatorsView() {
                   Enable DRIP Reinvestment
                 </label>
               </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Annual Dividend Growth {divGrowth.toFixed(2)}%</label>
-                <input
-                  type="range"
-                  min="0"
-                  max="10"
-                  step="0.1"
-                  value={divGrowth}
-                  onChange={(e) => {
-                    setDivGrowth(Number(e.target.value));
-                  }}
-                  className="mt-1 w-full"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Years {divYears}</label>
-                <input
-                  type="range"
-                  min="1"
-                  max="30"
-                  step="1"
-                  value={divYears}
-                  onChange={(e) => {
-                    setDivYears(Number(e.target.value));
-                  }}
-                  className="mt-1 w-full"
-                />
-              </div>
+              <AmountField {...F.divGrowth} />
+              <AmountField {...F.divYears} />
               <p className="mt-4 border-t border-line pt-3 text-[11px] uppercase tracking-[0.14em] text-ink-3">Estimates only - not financial advice</p>
             </div>
           </div>
 
+          {divResult ? (
           <div className="terminal-panel overflow-hidden rounded-panel">
             <div className="border-b border-line px-3 py-3">
               <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-title">Income Projection</p>
@@ -415,6 +363,9 @@ export function CalculatorsView() {
               )}
             </div>
           </div>
+          ) : (
+            <FixFirst />
+          )}
         </section>
       )}
 
@@ -427,65 +378,15 @@ export function CalculatorsView() {
               <p className="mt-1 font-mono text-xs text-ink-2">Risk-based position calculator</p>
             </div>
             <div className="space-y-3 p-3">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Account Size ${posAccount.toLocaleString()}</label>
-                <input
-                  type="range"
-                  min="1000"
-                  max="1000000"
-                  step="5000"
-                  value={posAccount}
-                  onChange={(e) => {
-                    setPosAccount(Number(e.target.value));
-                  }}
-                  className="mt-1 w-full"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Risk % per Trade {posRisk.toFixed(2)}%</label>
-                <input
-                  type="range"
-                  min="0.1"
-                  max="5"
-                  step="0.1"
-                  value={posRisk}
-                  onChange={(e) => {
-                    setPosRisk(Number(e.target.value));
-                  }}
-                  className="mt-1 w-full"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Entry Price ${posEntry.toFixed(2)}</label>
-                <input
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  value={posEntry}
-                  onChange={(e) => {
-                    setPosEntry(Number(e.target.value));
-                  }}
-                  className="mt-1 w-full rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-sm text-ink"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Stop Loss Price ${posStop.toFixed(2)}</label>
-                <input
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  value={posStop}
-                  onChange={(e) => {
-                    setPosStop(Number(e.target.value));
-                  }}
-                  className="mt-1 w-full rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-sm text-ink"
-                />
-              </div>
+              <AmountField {...F.posAccount} />
+              <AmountField {...F.posRisk} />
+              <AmountField {...F.posEntry} />
+              <AmountField {...F.posStop} />
               <p className="mt-4 border-t border-line pt-3 text-[11px] uppercase tracking-[0.14em] text-ink-3">Estimates only - not financial advice</p>
             </div>
           </div>
 
-          {posResult && (
+          {posResult ? (
             <div className="terminal-panel overflow-hidden rounded-panel">
               <div className="border-b border-line px-3 py-3">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-title">Position Details</p>
@@ -494,13 +395,20 @@ export function CalculatorsView() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <p className="text-xs text-ink-3">Position Size</p>
-                    <p className="mt-1 text-lg font-semibold text-ink">{formatCurrency(posResult.positionSizeDollars)}</p>
+                    <p className="mt-1 text-lg font-semibold text-ink">{formatCurrency(Math.round(posShares * posEntry * 100) / 100)}</p>
                   </div>
                   <div>
                     <p className="text-xs text-ink-3">Shares</p>
-                    <p className="mt-1 text-lg font-semibold text-ink">{formatNumber(posResult.positionSizeShares, 4)}</p>
+                    <p className="mt-1 text-lg font-semibold text-ink">{formatNumber(posShares, posPartShares ? 4 : 0)}</p>
                   </div>
                 </div>
+                {posShares === 0 && (
+                  <p className="text-xs leading-snug text-ink-2">Less than one whole share fits this risk. Tick &quot;Show part shares&quot; to see the fraction.</p>
+                )}
+                <label className="flex min-h-11 items-center gap-2 font-sans text-xs text-ink-2">
+                  <input type="checkbox" checked={posPartShares} onChange={(e) => setPosPartShares(e.target.checked)} />
+                  Show part shares
+                </label>
                 <div>
                   <p className="text-xs text-ink-3">Risk $ per Trade</p>
                   <p className="mt-1 font-semibold text-negative">{formatCurrency(posResult.riskDollars)}</p>
@@ -526,6 +434,8 @@ export function CalculatorsView() {
                 </Link>
               </div>
             </div>
+          ) : (
+            <FixFirst />
           )}
         </section>
       )}
@@ -539,52 +449,14 @@ export function CalculatorsView() {
               <p className="mt-1 font-mono text-xs text-ink-2">Growth rates and doubling times</p>
             </div>
             <div className="space-y-3 p-3">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Start Value ${cagrStart.toLocaleString()}</label>
-                <input
-                  type="range"
-                  min="100"
-                  max="100000"
-                  step="500"
-                  value={cagrStart}
-                  onChange={(e) => {
-                    setCAGRStart(Number(e.target.value));
-                  }}
-                  className="mt-1 w-full"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">End Value ${cagrEnd.toLocaleString()}</label>
-                <input
-                  type="range"
-                  min="100"
-                  max="500000"
-                  step="500"
-                  value={cagrEnd}
-                  onChange={(e) => {
-                    setCAGREnd(Number(e.target.value));
-                  }}
-                  className="mt-1 w-full"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Years {cagrYears}</label>
-                <input
-                  type="range"
-                  min="1"
-                  max="50"
-                  step="1"
-                  value={cagrYears}
-                  onChange={(e) => {
-                    setCAGRYears(Number(e.target.value));
-                  }}
-                  className="mt-1 w-full"
-                />
-              </div>
+              <AmountField {...F.cagrStart} />
+              <AmountField {...F.cagrEnd} />
+              <AmountField {...F.cagrYears} />
               <p className="mt-4 border-t border-line pt-3 text-[11px] uppercase tracking-[0.14em] text-ink-3">Estimates only - not financial advice</p>
             </div>
           </div>
 
+          {cagrResult && r72Result ? (
           <div className="terminal-panel overflow-hidden rounded-panel">
             <div className="border-b border-line px-3 py-3">
               <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-title">Results</p>
@@ -608,6 +480,9 @@ export function CalculatorsView() {
               </div>
             </div>
           </div>
+          ) : (
+            <FixFirst />
+          )}
         </section>
       )}
 
@@ -620,66 +495,15 @@ export function CalculatorsView() {
               <p className="mt-1 font-mono text-xs text-ink-2">Simulate regular periodic investing</p>
             </div>
             <div className="space-y-3 p-3">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Periodic Amount ${dcaAmount.toLocaleString()}</label>
-                <input
-                  type="range"
-                  min="100"
-                  max="10000"
-                  step="100"
-                  value={dcaAmount}
-                  onChange={(e) => {
-                    setDcaAmount(Number(e.target.value));
-                  }}
-                  className="mt-1 w-full"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Periods (months) {dcaPeriods}</label>
-                <input
-                  type="range"
-                  min="1"
-                  max="120"
-                  step="1"
-                  value={dcaPeriods}
-                  onChange={(e) => {
-                    setDcaPeriods(Number(e.target.value));
-                  }}
-                  className="mt-1 w-full"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Current Price ${dcaCurrentPrice.toFixed(2)}</label>
-                <input
-                  type="range"
-                  min="1"
-                  max="500"
-                  step="0.5"
-                  value={dcaCurrentPrice}
-                  onChange={(e) => {
-                    setDcaCurrentPrice(Number(e.target.value));
-                  }}
-                  className="mt-1 w-full"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Average Price Paid ${dcaAveragePrice.toFixed(2)}</label>
-                <input
-                  type="range"
-                  min="1"
-                  max="500"
-                  step="0.5"
-                  value={dcaAveragePrice}
-                  onChange={(e) => {
-                    setDcaAveragePrice(Number(e.target.value));
-                  }}
-                  className="mt-1 w-full"
-                />
-              </div>
+              <AmountField {...F.dcaAmount} />
+              <AmountField {...F.dcaPeriods} />
+              <AmountField {...F.dcaCurrentPrice} />
+              <AmountField {...F.dcaAveragePrice} />
               <p className="mt-4 border-t border-line pt-3 text-[11px] uppercase tracking-[0.14em] text-ink-3">Estimates only - not financial advice</p>
             </div>
           </div>
 
+          {dcaResult ? (
           <div className="terminal-panel overflow-hidden rounded-panel">
             <div className="border-b border-line px-3 py-3">
               <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-title">DCA Summary</p>
@@ -713,6 +537,9 @@ export function CalculatorsView() {
               </div>
             </div>
           </div>
+          ) : (
+            <FixFirst />
+          )}
         </section>
       )}
 
@@ -725,66 +552,15 @@ export function CalculatorsView() {
               <p className="mt-1 font-mono text-xs text-ink-2">Risk-reward analysis &amp; breakeven</p>
             </div>
             <div className="space-y-3 p-3">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Entry Price ${profitEntry.toFixed(2)}</label>
-                <input
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  value={profitEntry}
-                  onChange={(e) => {
-                    setProfitEntry(Number(e.target.value));
-                  }}
-                  className="mt-1 w-full rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-sm text-ink"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Profit Target {profitTarget.toFixed(2)}%</label>
-                <input
-                  type="range"
-                  min="0.1"
-                  max="50"
-                  step="0.1"
-                  value={profitTarget}
-                  onChange={(e) => {
-                    setProfitTarget(Number(e.target.value));
-                  }}
-                  className="mt-1 w-full"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Stop Loss {profitStop.toFixed(2)}%</label>
-                <input
-                  type="range"
-                  min="0.1"
-                  max="20"
-                  step="0.1"
-                  value={profitStop}
-                  onChange={(e) => {
-                    setProfitStop(Number(e.target.value));
-                  }}
-                  className="mt-1 w-full"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Position Size (shares) {profitShares.toLocaleString()}</label>
-                <input
-                  type="range"
-                  min="1"
-                  max="10000"
-                  step="1"
-                  value={profitShares}
-                  onChange={(e) => {
-                    setProfitShares(Number(e.target.value));
-                  }}
-                  className="mt-1 w-full"
-                />
-              </div>
+              <AmountField {...F.profitEntry} />
+              <AmountField {...F.profitTarget} />
+              <AmountField {...F.profitStop} />
+              <AmountField {...F.profitShares} />
               <p className="mt-4 border-t border-line pt-3 text-[11px] uppercase tracking-[0.14em] text-ink-3">Estimates only - not financial advice</p>
             </div>
           </div>
 
-          {profitResult && (
+          {profitResult ? (
             <div className="terminal-panel overflow-hidden rounded-panel">
               <div className="border-b border-line px-3 py-3">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-title">Trade Analysis</p>
@@ -820,6 +596,8 @@ export function CalculatorsView() {
                 </div>
               </div>
             </div>
+          ) : (
+            <FixFirst />
           )}
         </section>
       )}
