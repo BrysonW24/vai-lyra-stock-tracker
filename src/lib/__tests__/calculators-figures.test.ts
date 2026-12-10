@@ -13,7 +13,7 @@ const closedForm = (periodsPerYear: number) => {
 };
 
 describe('compound interest contributions', () => {
-  it.each([12, 4, 1])('adds the same $70,000 of contributions at %i periods a year', (periods) => {
+  it.each([12, 4, 1])('adds the same 70,000 of contributions at %i periods a year', (periods) => {
     const result = calculateCompoundInterest(10_000, 500, 7, 10, periods);
     // 10,000 + 500 * 120 months
     expect(result.totalContributed).toBe(70_000);
