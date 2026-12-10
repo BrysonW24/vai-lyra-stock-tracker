@@ -19,7 +19,8 @@ export default async function CalendarPage() {
     <AppShell data={data}>
       {calendar.unavailable ? (
         <DataUnavailable what="the calendar" />
-      ) : calendar.source === 'live' && calendar.events.length === 0 ? (
+      ) : (calendar.source === 'live' && calendar.events.length === 0) || (calendar.source === 'sample' && data.mode !== 'demo') ? (
+        // Solo has no synced calendar: the sample set (made-up dates) is shown on the demo tour only.
         <NothingSyncedYet what="upcoming events" />
       ) : (
         <CalendarView

@@ -36,7 +36,6 @@ export interface HoldingSplit {
 const SMALL = Math.log(1.25);
 /** How far a price paid may sit from the day's close and still count as that price. */
 const TOLERANCE = Math.log(1.35);
-const YEAR_MS = 365 * 86_400_000;
 
 const near = (ratio: number, target: number, factor: number) => Math.abs(Math.log(ratio / target)) < Math.min(TOLERANCE, Math.abs(Math.log(factor)) / 2);
 
@@ -60,15 +59,16 @@ export function holdingSplit(
 ): HoldingSplit | null {
   const bought = record.purchaseDate || null;
   const splits = actions.splits
-    .filter((split) => split.date <= today && (bought ? split.date > bought : Date.parse(today) - Date.parse(split.date) <= YEAR_MS))
+    .filter((split) => split.date <= today && (bought ? split.date > bought : true))
     .sort((a, b) => a.date.localeCompare(b.date));
   const factor = splits.reduce((product, split) => product * split.factor, 1);
   if (!splits.length || !(factor > 0) || Math.abs(Math.log(factor)) <= SMALL) return null;
 
   if (!bought) {
-    // No purchase date: speak up only when the price paid looks like an old-share price today.
-    const looksOld = typeof currentPrice === 'number' && currentPrice > 0 && near(record.averagePrice / currentPrice, factor, factor);
-    return looksOld ? { state: 'unknown', factor, splits } : null;
+    // No purchase date: a split of any age may be missing from the record. Only a price paid close to today's
+    // price says the record is in today's shares; anything else cannot be checked.
+    const looksNew = typeof currentPrice === 'number' && currentPrice > 0 && near(record.averagePrice / currentPrice, 1, factor);
+    return looksNew ? null : { state: 'unknown', factor, splits };
   }
   const close = closeOn(actions.closes, bought);
   const ratio = close && close > 0 ? record.averagePrice / close : null;
