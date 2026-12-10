@@ -4,7 +4,7 @@
     "HARNESS.md"
   ],
   "stats": {
-    "sections": 40,
+    "sections": 41,
     "chains": 16,
     "gates": 10,
     "layers": 5
@@ -299,7 +299,8 @@
         "src/lib/api/",
         "src/lib/daily-brief.ts",
         "src/lib/saved-prompts.ts",
-        "content/"
+        "content/",
+        "src/lib/market-story/"
       ],
       "chains": [
         "ai-quality"
@@ -413,7 +414,6 @@
       "paths": [
         "src/lib/supabase/",
         "src/lib/cache.ts",
-        "src/lib/mark-price.ts",
         "src/lib/data.ts",
         "src/lib/dashboard-columns.json",
         "src/lib/demo-data.ts",
@@ -433,7 +433,8 @@
         "src/lib/person-data.ts",
         "src/lib/trade-journal.ts",
         "src/lib/people/",
-        "src/lib/pilot.ts"
+        "src/lib/pilot.ts",
+        "src/lib/mark-price.ts"
       ],
       "chains": [
         "data-integrity"
@@ -564,6 +565,19 @@
         ".github/workflows/investor-filings.yml",
         "supabase/migrations/091_investor_filings.sql",
         "src/lib/investor-filings.ts"
+      ],
+      "chains": [
+        "data-integrity"
+      ]
+    },
+    {
+      "section": "Reference stock list (weekly Finnhub list for type-ahead, logos, company size)",
+      "paths": [
+        "workers/reference_stocks/",
+        ".github/workflows/reference-stocks.yml",
+        "supabase/migrations/089_reference_stocks.sql",
+        "src/app/api/reference/",
+        "src/lib/use-universe-search.ts"
       ],
       "chains": [
         "data-integrity"

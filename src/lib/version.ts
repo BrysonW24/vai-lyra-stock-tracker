@@ -23,6 +23,27 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.183.0',
+    date: '2026-12-10',
+    title: 'Train 27: your own day, a reference stock list, marked samples, honest reads',
+    highlights: [
+      'The calendar, review dates and the 12-month CGT badge count today in your own time zone, not UTC, so a Sydney morning is no longer a day behind; the dividends panel decides upcoming or recent by the New York day, since ex-dates are New York dates.',
+      'A weekly job builds one reference list of US and ASX stocks from Finnhub, and the ticker search reads it as you type, biggest company first, finding ASX names such as CBA; a name Lyra prices but does not score yet is marked priced, not scored yet. Until the list is switched on it falls back to a short built-in list. Needs migration 089.',
+      'Two lots of one company each show their own value, gain and share of your book, and the shares of your book add up to 100%.',
+      'A sample price is never shown as the current price on Saved, never used to size a trade on Plan, and the paper account shows a position at its entry price until a real price is read.',
+      'With no holdings the Cost basis tile reads No holdings yet, not $0.00, and on Solo Add a holding has an I do not know my cost box that keeps the holding as No cost saved, never as a free position.',
+      'Sample figures are marked as made up: the IPO page says so in a banner and on every row and tile, and Smart Money sample rows carry an Example mark with no invented ages.',
+      'If Lyra is updated while a page is loading or open it reloads itself once, and if that does not fix it a bar says Lyra could not load part of this page with a Reload button; the loading screen offers Reload after about 8 seconds and the error screen\'s Reload really reloads.',
+      'Typing We bought $500 of NVDA or I bought 10 NVDA at $180 a pop gives a log-trade card, as 10 shares at $180 each; hedged or hypothetical wording still never produces a card.',
+      'The AI settings page says one true thing about the free model: when it answers you, the Model box reads Free open model and the key box is optional.',
+      'The ticker setup read calls the trend weak, mixed or constructive from the same trend score, and a factor that is not in band says what Lyra wanted.',
+      'Lyra can assemble one short account of the day from stored facts, each sentence tied to its source, in your own time zone; nothing shows on screen yet.',
+      'Nightly jobs read every row, not the first thousand: the Emerging Winner outcome check, the signal efficacy rebuild, the briefing subscriber list, the profile list and the scout stoplists now page through everything.',
+      'Solo\'s market read no longer sticks on an old session: a read is kept for days only when it is for the newest session, and one that is behind is shown with its own date and worked out again within minutes.',
+      'Runbooks: the paid AI jobs and the kill switch are written down in docs/runbooks.',
+    ],
+  },
+  {
     version: '0.182.0',
     date: '2026-12-10',
     title: 'Train 26: SEC 13F filings, stock-only regime, level alert switch, one-a-day reads',
