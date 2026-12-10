@@ -388,6 +388,8 @@ export default async function OverviewPage() {
   return (
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
+        {/* The page's one main heading (audit V4-154). Read out, not drawn. */}
+        <h1 className="sr-only">Command</h1>
         <ProductTour />
 
         {setupStatus.signedIn ? <SetupChecklist status={setupStatus} /> : <GettingStartedBanner />}

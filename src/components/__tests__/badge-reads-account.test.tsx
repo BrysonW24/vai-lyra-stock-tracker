@@ -79,7 +79,7 @@ describe('alert badge on a fresh load', () => {
   });
 
   it.each([
-    ['muted', 'Muted', false],
+    ['muted', 'Alerts off', false],
     ['quiet', 'Quiet', true],
     ['custom', 'Custom', true],
   ])('shows the account\'s %s mode, not the device default Live, without the menu', async (alertMode, label, perStockPings) => {
