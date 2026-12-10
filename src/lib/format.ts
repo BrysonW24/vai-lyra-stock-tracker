@@ -56,10 +56,18 @@ export function formatCompactCurrency(value: number): string {
   return formatCurrency(value);
 }
 
-/** The bar size behind the scores. Solo scores daily bars in the browser, not the hourly scan. */
+/**
+ * The bar size the scan itself stores. Solo has no scan: it scores daily bars in the browser ('1D'). An
+ * account's worker scans about every 30 minutes and stores the run's own timeframe (hourly bars, '1H', by
+ * default) - the bars alerts use. The score the screens show is recomputed on daily bars when prices can be
+ * read (see ACCOUNT_BARS_NOTE), so name this only as what the scan stores, never as what the score is.
+ */
 export function scanTimeframe(data: { mode?: string; latestRun: { timeframe: string } }): string {
   return data.mode === 'solo' ? '1D' : data.latestRun.timeframe.toUpperCase();
 }
+
+/** The one true sentence about which bars an account's numbers come from. Used wherever both are on screen. */
+export const ACCOUNT_BARS_NOTE = 'Alerts use the hourly scan; the score shown is recomputed on daily bars.';
 
 export function relativeTime(isoDate: string | null): string {
   if (!isoDate) {
@@ -135,7 +143,21 @@ export function displaySymbol(symbol: string): string {
   return symbol.replace(/\.AX$/i, '');
 }
 
-/** How often a setup score moves. Without a database nothing runs hourly - scores come from daily bars. */
+/** How often a setup score moves. Without a database nothing is scanned - scores come from daily bars. */
 export function scoreCadence(noDatabase: boolean): string {
-  return noDatabase ? 'Recomputed from daily prices.' : 'Recomputed hourly.';
+  return noDatabase ? 'Recomputed from daily prices.' : 'Scanned about twice an hour; the score shown is recomputed on daily bars.';
+}
+
+/**
+ * When something was read, as a clock time: "at 3:42 pm", or "on 9 Dec at 3:42 pm" when that was
+ * not today. Unlike a relative time it stays true however long the page is left open. The zone is
+ * the reader's own unless one is given.
+ */
+export function clockTime(isoDate: string, now: Date = new Date(), timeZone?: string): string {
+  const read = new Date(isoDate);
+  const day = (instant: Date) => instant.toLocaleDateString('en-CA', { timeZone });
+  // Some runtimes put a narrow no-break space before am/pm; a plain space reads the same everywhere.
+  const time = read.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone }).replace(/[\u00a0\u202f]/g, ' ');
+  if (day(read) === day(now)) return `at ${time}`;
+  return `on ${read.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone })} at ${time}`;
 }

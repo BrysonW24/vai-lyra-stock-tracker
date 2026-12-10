@@ -42,4 +42,51 @@ describe('POST /api/trades', () => {
     }
     expect(rpc).not.toHaveBeenCalled();
   });
+
+  it('passes a typed fee and day to the log, only with a typed count and price (row 396)', async () => {
+    expect((await post({ notional: 1, shares: 5, price: 120, fee: 9.5, tradedOn: '2026-12-02' })).ok).toBe(true);
+    expect(rpc.mock.calls[0][1]).toMatchObject({ p_notional: 600, p_fee: 9.5, p_traded_on: '2026-12-02' });
+    rpc.mockClear();
+    await post({ notional: 500, fee: 9.5, tradedOn: '2026-12-02' });
+    expect(rpc.mock.calls[0][1]).not.toHaveProperty('p_fee');
+    expect(rpc.mock.calls[0][1]).not.toHaveProperty('p_traded_on');
+    rpc.mockClear();
+    await post({ notional: 1, shares: 5, price: 120 });
+    expect(rpc.mock.calls[0][1]).not.toHaveProperty('p_fee');
+  });
+
+  it('refuses a negative fee, a made-up day and a future day', async () => {
+    for (const extra of [{ fee: -1 }, { tradedOn: '2026-02-30' }, { tradedOn: 'yesterday' }, { tradedOn: '2999-01-01' }]) {
+      expect((await post({ notional: 1, shares: 5, price: 120, ...extra })).ok).toBe(false);
+    }
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('a chat card post with a fee, a day and the reader\'s zone is saved by the route with all three', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-10T20:30:00Z')); // 11 Dec in Sydney
+    expect((await post({ notional: 1, shares: 5, price: 120, fee: 9.5, tradedOn: '2026-12-11', timezone: 'Australia/Sydney' })).ok).toBe(true);
+    expect(rpc.mock.calls[0][1]).toMatchObject({ p_notional: 600, p_fee: 9.5, p_traded_on: '2026-12-11' });
+    vi.useRealTimers();
+  });
+
+  it("decides today in the reader's zone, not UTC (a Sydney reader just after midnight)", async () => {
+    const { localDayIso } = await import('@/lib/local-day');
+    const { latestDayAnywhere } = await import('@/lib/latest-day-anywhere');
+    const utcMorning = new Date('2026-12-10T20:30:00Z'); // 07:30 on 11 Dec in Sydney
+    expect(localDayIso(utcMorning, 'Australia/Sydney')).toBe('2026-12-11');
+    expect(localDayIso(utcMorning, 'America/New_York')).toBe('2026-12-10');
+    // With no usable zone the bound is the latest day anywhere on earth (UTC+14), never the UTC day.
+    expect(latestDayAnywhere(utcMorning)).toBe('2026-12-11');
+    expect(latestDayAnywhere(new Date('2026-12-10T09:59:00Z'))).toBe('2026-12-10');
+    expect(latestDayAnywhere(new Date('2026-12-10T10:00:00Z'))).toBe('2026-12-11');
+  });
+
+  it('accepts a Sydney reader typing their own today just after midnight there', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-10T20:30:00Z')); // 11 Dec in Sydney, still the 10th in UTC
+    expect((await post({ notional: 1, shares: 5, price: 120, tradedOn: '2026-12-11', timezone: 'Australia/Sydney' })).ok).toBe(true);
+    expect((await post({ notional: 1, shares: 5, price: 120, tradedOn: '2026-12-12', timezone: 'Australia/Sydney' })).ok).toBe(false);
+    vi.useRealTimers();
+  });
 });

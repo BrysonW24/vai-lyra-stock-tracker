@@ -11,6 +11,7 @@
  * Verification boundary: the pure mapping (averaging, rollup) is unit-tested; the live round-trip
  * requires a configured Supabase project + an authenticated session (the demo/sim has neither).
  */
+import { markPrice } from '@/lib/mark-price';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getDashboardData } from '@/lib/data';
 import { DEFAULT_PAPER_STARTING_CASH } from '@/lib/edge/costs';
@@ -324,13 +325,13 @@ export async function persistCloseIfAuthed(symbol: string, exitPrice: number, ex
   }
 }
 
-async function readPersistedSummary(
+export async function readPersistedSummary(
   supabase: ServerClient,
   userId: string,
   account: { id: string; starting_cash: number },
 ): Promise<PaperAccountSummary | null> {
   const data = await getDashboardData();
-  const priceOf = (symbol: string) => data.signals.find((s) => s.symbol === symbol)?.close ?? 0;
+  const priceOf = (symbol: string) => markPrice(data.signals.find((s) => s.symbol === symbol));
 
   const [posRes, tradeRes, snapRes] = await Promise.all([
     supabase.from('paper_positions').select('symbol, quantity, average_price').eq('paper_account_id', account.id),

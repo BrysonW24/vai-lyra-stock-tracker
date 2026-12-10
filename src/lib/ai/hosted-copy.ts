@@ -24,6 +24,8 @@ export interface AiHostingCopy {
   openaiOptgroupLabel: string;
   /** Label on the OpenAI option in the model picker. */
   openaiOptionLabel: string;
+  /** Note under the key box when the OpenAI entry is selected and no hosted key comes with it. */
+  openaiKeyNote: string;
 }
 
 export function aiHostingCopy(hostedAvailable: boolean, freeAnswers = false): AiHostingCopy {
@@ -33,8 +35,10 @@ export function aiHostingCopy(hostedAvailable: boolean, freeAnswers = false): Ai
         'Lyra answers with a free open-source model - nothing to set up. Add your own key below to use a model of your choice instead.',
       panelSubtitle:
         'Free by default: an open-source model hosted by Cloudflare or Groq, with a daily allowance shared by everyone. Your own key, if you add one, stays in this browser and has no such limit.',
-      openaiOptgroupLabel: 'Your own key',
-      openaiOptionLabel: 'OpenAI GPT-5.5 (your key)',
+      openaiOptgroupLabel: 'Free by default',
+      openaiOptionLabel: 'Free open model (or your OpenAI key)',
+      openaiKeyNote:
+        'The key is optional. Leave it empty and the free open model answers; paste an OpenAI key only if you want that model instead. It stays in this browser, only ever sent to the provider.',
     };
   }
   if (hostedAvailable) {
@@ -44,6 +48,7 @@ export function aiHostingCopy(hostedAvailable: boolean, freeAnswers = false): Ai
       panelSubtitle: 'Hosted OpenAI beta by default. Optional BYOK when you want control.',
       openaiOptgroupLabel: 'Hosted beta',
       openaiOptionLabel: 'OpenAI GPT-5.5',
+      openaiKeyNote: "Hosted beta uses Lyra's server-side OpenAI key when available. Add your own key here only if you want to override it; browser keys are never stored on Lyra's servers.",
     };
   }
   return {
@@ -52,5 +57,7 @@ export function aiHostingCopy(hostedAvailable: boolean, freeAnswers = false): Ai
     panelSubtitle: 'Bring your own provider key to switch AI on. Lyra stores it only in this browser.',
     openaiOptgroupLabel: 'Your own key',
     openaiOptionLabel: 'OpenAI GPT-5.5 (BYOK)',
+    openaiKeyNote:
+      'No hosted key here - paste your own OpenAI key to turn AI on. It stays in this browser, only ever sent to the provider.',
   };
 }

@@ -36,7 +36,7 @@ test('a newcomer can finish onboarding and the book is saved', async ({ page, pr
   for (const answer of ['Intermediate', 'Long-term investor', 'Grow my portfolio', 'Weekly', 'Balanced']) {
     await button(answer).click();
   }
-  await button('Next: Market universe').click();
+  await button('Continue').click();
   await heading(/market universe/);
   await button('Continue').click();
 
@@ -173,9 +173,10 @@ test.describe('someone already set up', () => {
   test('calculators answer for the inputs on screen, not the previous ones', async ({ page }) => {
     await page.goto('/calculators');
     await page.getByRole('button', { name: 'Position Size' }).click();
-    await page.locator('input[type=range]').nth(1).fill('2');
-    // $50,000 account, 2% risk, $5 stop distance = 200 shares (fixed in v0.146.0).
-    await expect(page.getByText('200.0000')).toBeVisible();
+    // Each figure has a box to type in, named by its label; the slider beside it is "<label> slider".
+    await page.getByLabel('Risk % per Trade', { exact: true }).fill('2');
+    // $50,000 account, 2% risk, $5 stop distance = 200 shares (fixed in v0.146.0), shown as whole shares.
+    await expect(page.getByText('Shares', { exact: true }).locator('xpath=following-sibling::p[1]')).toHaveText('200');
   });
 
   test('a Solo watch rule appears in the watchlist triggers table', async ({ page }) => {

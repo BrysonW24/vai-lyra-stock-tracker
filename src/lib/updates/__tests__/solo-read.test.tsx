@@ -28,6 +28,7 @@ const session: facts.SessionFacts = {
 
 beforeEach(() => resetCacheForTests());
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.restoreAllMocks();
 });
@@ -37,7 +38,7 @@ describe('Solo market read', () => {
     const read = composeSoloRead(session);
     const lines = read.figures.flatMap((block) => block.lines);
     expect(lines).toContain('3 of 4 listed names read.');
-    expect(lines).toContain('2 closed higher, 1 lower, 0 unchanged.');
+    expect(lines).toContain('2 closed higher, 1 lower, 0 flat.');
     expect(lines).toContain('Middle move +1.0%.');
     expect(lines).toContain('New this session: 1 (AAA).');
     expect(lines).toContain('No longer strong: 1 (BBB).');
@@ -46,12 +47,74 @@ describe('Solo market read', () => {
     expect(lines.join(' ')).not.toMatch(/\b(buy|sell)\b/i);
   });
 
+  it('counts a move inside the flat band as flat, the way the written read does (finding F7)', () => {
+    // The real rows of 9 December 2026: PTC closed 196.85 against 196.90 (-0.03%, inside the band)
+    // and Entegris 147.39 against 147.31 (+0.054%, just outside it).
+    const read = composeSoloRead({
+      ...session,
+      listed: 4,
+      rows: [
+        row('ENTG', 147.39, 147.31, 'no_signal', 'no_signal'),
+        row('PTC', 196.85, 196.9, 'no_signal', 'no_signal'),
+        row('BBB', 95, 100, 'no_signal', 'no_signal'),
+        row('SAME', 50, 50, 'no_signal', 'no_signal'),
+      ],
+    });
+    const lines = read.figures.flatMap((block) => block.lines);
+    expect(lines).toContain('1 closed higher, 1 lower, 2 flat.');
+    expect(lines).toContain('ENTG +0.1%');
+    expect(lines).toContain('BBB -5.0%');
+    // A flat name is in neither list, and nothing prints with a signed zero.
+    expect(lines.join(' ')).not.toContain('PTC');
+    expect(lines.join(' ')).not.toMatch(/[+-]0\.0%/);
+    expect(lines.join(' ')).not.toContain('unchanged');
+  });
+
+  it('prints a middle move that rounds to zero with no sign', () => {
+    const read = composeSoloRead({
+      ...session,
+      rows: [row('AAA', 110, 100, 'no_signal', 'no_signal'), row('PTC', 196.85, 196.9, 'no_signal', 'no_signal'), row('BBB', 95, 100, 'no_signal', 'no_signal')],
+    });
+    expect(read.figures.flatMap((block) => block.lines)).toContain('Middle move 0.0%.');
+  });
+
   it('works a session out once, however many readers ask', async () => {
     vi.spyOn(facts, 'currentSession').mockResolvedValue('2026-12-04');
     const compute = vi.spyOn(facts, 'computeSessionFacts').mockResolvedValue({ ok: true, facts: session });
     const [a, b] = await Promise.all([loadSoloRead(), loadSoloRead()]);
     const c = await loadSoloRead();
     expect([a?.session, b?.session, c?.session]).toEqual(['2026-12-04', '2026-12-04', '2026-12-04']);
+    expect(compute).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not keep a read of an older session for days when the newest session is a later one (row 492)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-10T11:44:00Z'));
+    vi.spyOn(facts, 'currentSession').mockResolvedValue('2026-12-09');
+    const compute = vi
+      .spyOn(facts, 'computeSessionFacts')
+      .mockResolvedValueOnce({ ok: true, facts: session }) // prices came back six days behind: the 4th
+      .mockResolvedValue({ ok: true, facts: { ...session, session: '2026-12-09', hash: 'new' } });
+    expect((await loadSoloRead())?.session).toBe('2026-12-04');
+    // Within the retry window it is not asked again...
+    expect((await loadSoloRead())?.session).toBe('2026-12-04');
+    expect(compute).toHaveBeenCalledTimes(1);
+    // ...and a few minutes later it is, and the right session replaces it.
+    vi.setSystemTime(new Date('2026-12-10T11:51:00Z'));
+    expect((await loadSoloRead())?.session).toBe('2026-12-09');
+    expect(compute).toHaveBeenCalledTimes(2);
+    // The right one is then kept.
+    expect((await loadSoloRead())?.session).toBe('2026-12-09');
+    expect(compute).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
+  it('works out again a kept read whose session is not the one it is kept under', async () => {
+    const { cacheSet } = await import('@/lib/cache');
+    await cacheSet('solo-read:v2:2026-12-09', { ...composeSoloRead(session) }, 4 * 86_400);
+    vi.spyOn(facts, 'currentSession').mockResolvedValue('2026-12-09');
+    const compute = vi.spyOn(facts, 'computeSessionFacts').mockResolvedValue({ ok: true, facts: { ...session, session: '2026-12-09', hash: 'n' } });
+    expect((await loadSoloRead())?.session).toBe('2026-12-09');
     expect(compute).toHaveBeenCalledTimes(1);
   });
 
@@ -66,8 +129,10 @@ describe('Solo market read', () => {
   });
 
   it('names its source and promises no writer', () => {
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ timeZone: 'Australia/Sydney' } as Intl.ResolvedDateTimeFormatOptions);
     render(<SoloMarketReadView read={composeSoloRead(session)} />);
-    expect(screen.getByText(/Yahoo Finance daily prices, worked out 5 Dec/)).toBeTruthy();
+    expect(document.body.textContent).toMatch(/Prices worked out 5 Dec.*1:30 pm Sydney time/);
+    expect(document.body.textContent).not.toMatch(/UTC/);
     expect(document.body.textContent).toContain('No model writes commentary here.');
     expect(document.body.textContent).not.toContain('published');
   });
