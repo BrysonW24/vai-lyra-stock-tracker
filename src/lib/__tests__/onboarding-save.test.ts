@@ -1,5 +1,16 @@
 import { describe, it, expect } from 'vitest';
-import { classifySaveResponse, shouldBlockCompletion } from '@/lib/onboarding-save';
+import { DEFAULT_ALERTS, DEFAULT_STRATEGY } from '@/lib/onboarding';
+import {
+  alertsAnswered,
+  alreadyHeldNotice,
+  answeredProfile,
+  capitalAnswered,
+  classifySaveResponse,
+  holdingsToAdd,
+  profileAnswered,
+  shouldBlockCompletion,
+  strategyAnswered,
+} from '@/lib/onboarding-save';
 
 /**
  * 2026-07-27 audit V7: handleFinish's save orchestration - the most user-critical logic in the
@@ -50,5 +61,69 @@ describe('shouldBlockCompletion', () => {
   it('blocks the success beat when any real failure landed', () => {
     expect(shouldBlockCompletion(['your portfolio holdings'])).toBe(true);
     expect(shouldBlockCompletion(['2 watchlist tickers', 'your profile and preferences'])).toBe(true);
+  });
+});
+
+// Board row 494: a second run of setup writes only what was answered in that run.
+describe('what counts as answered in one run of setup', () => {
+  it('a profile with nothing chosen is not an answer, and only chosen questions are kept', () => {
+    expect(profileAnswered({})).toBe(false);
+    expect(profileAnswered(undefined)).toBe(false);
+    expect(profileAnswered({ riskComfort: 'aggressive' })).toBe(true);
+    expect(answeredProfile({ riskComfort: 'aggressive', experienceLevel: undefined })).toEqual({ riskComfort: 'aggressive' });
+  });
+
+  it('the currency the money form fills in by itself is not an answer', () => {
+    expect(capitalAnswered(undefined)).toBe(false);
+    expect(capitalAnswered({})).toBe(false);
+    expect(capitalAnswered({ baseCurrency: 'AUD' })).toBe(false);
+    expect(capitalAnswered({ baseCurrency: 'AUD', simulationEnabled: false })).toBe(false);
+    expect(capitalAnswered({ baseCurrency: 'NZD' })).toBe(true);
+    expect(capitalAnswered({ baseCurrency: 'AUD', cashAvailable: 0 })).toBe(true);
+    expect(capitalAnswered({ baseCurrency: 'AUD', simulationEnabled: true })).toBe(true);
+  });
+
+  it('alert choices left as the step opened are not an answer, whatever push says', () => {
+    expect(alertsAnswered(undefined)).toBe(false);
+    expect(alertsAnswered(DEFAULT_ALERTS)).toBe(false);
+    expect(alertsAnswered({ ...DEFAULT_ALERTS, pushEnabled: false })).toBe(false);
+    expect(alertsAnswered({ ...DEFAULT_ALERTS, macroAlerts: true })).toBe(true);
+    expect(alertsAnswered({ ...DEFAULT_ALERTS, digestTime: '07:30' })).toBe(true);
+  });
+
+  it('Push counts as an answer only where this browser has granted it, or the reader moved the switch', () => {
+    // Not granted: the step shows Push off by itself, so "off" is not the reader's answer.
+    expect(alertsAnswered({ ...DEFAULT_ALERTS, pushEnabled: false }, { granted: false })).toBe(false);
+    // Granted: the step opens on Push on, so "off" is a choice and "on" is how it opened.
+    expect(alertsAnswered({ ...DEFAULT_ALERTS, pushEnabled: false }, { granted: true })).toBe(true);
+    expect(alertsAnswered({ ...DEFAULT_ALERTS, pushEnabled: true }, { granted: true })).toBe(false);
+    // Turning Push on is what grants it, so the switch then matches the default: the move itself counts.
+    expect(alertsAnswered({ ...DEFAULT_ALERTS, pushEnabled: true }, { granted: true, changed: true })).toBe(true);
+  });
+
+  it('the strategy the step opens on is not an answer', () => {
+    expect(strategyAnswered(undefined)).toBe(false);
+    expect(strategyAnswered(DEFAULT_STRATEGY)).toBe(false);
+    expect(strategyAnswered({ ...DEFAULT_STRATEGY, overrides: { rsiLow: 30 } })).toBe(true);
+    expect(strategyAnswered({ strategyId: 'another-strategy', overrides: {} })).toBe(true);
+  });
+});
+
+describe('setup only adds to a book', () => {
+  const typed = [{ symbol: 'nvda ' }, { symbol: 'AMD' }, { symbol: 'CBA.AX' }];
+
+  it('does not send a ticker already held, or one an earlier try of this run added', () => {
+    expect(holdingsToAdd(typed, new Set(['NVDA']), new Set())).toEqual([{ symbol: 'AMD' }, { symbol: 'CBA.AX' }]);
+    expect(holdingsToAdd(typed, new Set(['NVDA']), new Set(['AMD']))).toEqual([{ symbol: 'CBA.AX' }]);
+    expect(holdingsToAdd(typed, new Set(['NVDA', 'AMD', 'CBA.AX']), new Set())).toEqual([]);
+  });
+
+  it('sends everything when the book could not be read: the endpoint then leaves a held ticker alone', () => {
+    expect(holdingsToAdd(typed, null, new Set())).toEqual(typed);
+  });
+
+  it('says which tickers were left alone, for one and for several', () => {
+    expect(alreadyHeldNotice(['NVDA'])).toBe('You already hold NVDA, so it was left as it is. Change it in Portfolio.');
+    expect(alreadyHeldNotice(['NVDA', 'AMD'])).toBe('You already hold NVDA, AMD, so they were left as they are. Change them in Portfolio.');
   });
 });

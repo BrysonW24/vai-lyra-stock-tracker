@@ -56,22 +56,22 @@ function BackingBadges({ candidate }: { candidate: LifecycleCandidate }) {
   return (
     <>
       {b.government && (
-        <span className="inline-flex items-center gap-1 rounded border border-blue-info/40 bg-blue-tint px-1 py-0.5 font-mono text-[9px] text-pending" title="Government contract, grant or backer on record">
+        <span className="inline-flex items-center gap-1 rounded border border-blue-info/40 bg-blue-tint px-1 py-0.5 font-mono text-[9px] max-md:text-xs text-pending" title="Government contract, grant or backer on record">
           <Landmark size={9} /> Gov
         </span>
       )}
       {b.bigTech && (
-        <span className="inline-flex items-center gap-1 rounded border border-accent-border bg-accent-tint px-1 py-0.5 font-mono text-[9px] text-accent" title="Hyperscaler / big-tech / big-AI capital or partnership">
+        <span className="inline-flex items-center gap-1 rounded border border-accent-border bg-accent-tint px-1 py-0.5 font-mono text-[9px] max-md:text-xs text-accent" title="Hyperscaler / big-tech / big-AI capital or partnership">
           <Cpu size={9} /> Big-tech
         </span>
       )}
       {b.smartMoney && (
-        <span className="inline-flex items-center gap-1 rounded border border-positive/40 bg-positive-tint px-1 py-0.5 font-mono text-[9px] text-positive" title="Tracked 13F institutional filer holds the name">
+        <span className="inline-flex items-center gap-1 rounded border border-positive/40 bg-positive-tint px-1 py-0.5 font-mono text-[9px] max-md:text-xs text-positive" title="Tracked 13F institutional filer holds the name">
           <Wallet size={9} /> Smart money
         </span>
       )}
       {b.strength === 0 && (
-        <span className="rounded border border-line-strong bg-panel px-1 py-0.5 font-mono text-[9px] text-ink-dim">No disclosed backing</span>
+        <span className="rounded border border-line-strong bg-panel px-1 py-0.5 font-mono text-[9px] max-md:text-xs text-ink-dim">No disclosed backing</span>
       )}
     </>
   );
@@ -102,7 +102,7 @@ const UPSIDE_TONE: Record<UpsideTier, string> = {
 function UpsideBadge({ upside }: { upside: UpsideEstimate }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded border px-1 py-0.5 font-mono text-[9px] ${UPSIDE_TONE[upside.tier]}`}
+      className={`inline-flex items-center gap-1 rounded border px-1 py-0.5 font-mono text-[9px] max-md:text-xs ${UPSIDE_TONE[upside.tier]}`}
       title={`Model estimate of asymmetry (NOT a price target): bear ${upside.bearMultiple}x / base ${upside.baseMultiple}x / bull ${upside.bullMultiple}x. Downside ${upside.downsideRiskPct}%, asymmetry ${upside.asymmetryRatio}:1.`}
     >
       {UPSIDE_TIER_LABEL[upside.tier]} · +{Math.round(upside.impliedUpsidePct)}% base · {upside.asymmetryRatio}:1
@@ -122,10 +122,10 @@ function LifecycleArc({ distribution, active }: { distribution: Record<Lifecycle
             }`}
             title={LIFECYCLE_BLURB[stage]}
           >
-            <p className="break-words font-mono text-[9px] uppercase leading-tight sm:tracking-[0.1em]">{LIFECYCLE_LABEL[stage]}</p>
+            <p className="break-words font-mono text-[9px] max-md:text-xs uppercase leading-tight sm:tracking-[0.1em]">{LIFECYCLE_LABEL[stage]}</p>
             <p className="numeric font-mono text-sm font-semibold">{distribution[stage]}</p>
           </div>
-          {i < LIFECYCLE_ORDER.length - 1 && <span className="hidden shrink-0 text-[10px] text-line-hair sm:inline">{'->'}</span>}
+          {i < LIFECYCLE_ORDER.length - 1 && <span className="hidden shrink-0 text-[10px] max-md:text-xs text-line-hair sm:inline">{'->'}</span>}
         </div>
       ))}
     </div>
@@ -147,7 +147,7 @@ export function EmergenceShortlist({ shortlist, distribution, chainsByTheme, ver
         <div className="flex items-center gap-2">
           <Sparkles size={16} className="text-positive" />
           <h2 className="text-sm font-semibold text-ink">Emergence shortlist</h2>
-          <span className="ml-auto rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] text-ink-3">
+          <span className="ml-auto rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs text-ink-3">
             {shortlist.length} early + backed
           </span>
           <HelpDrawer
@@ -159,17 +159,17 @@ export function EmergenceShortlist({ shortlist, distribution, chainsByTheme, ver
             footnote="Everything here is a deterministic research rank built on disclosed evidence and backing. Small caps carry real liquidity and dilution risk. Nothing here is a buy or sell call. Research only."
           />
         </div>
-        <p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-ink-2">
+        <p className="mt-1 max-w-2xl text-[11px] max-md:text-xs leading-relaxed text-ink-2">
           Catch them early: names still concept-to-contracted in an emerging market, already carrying government
           or big-tech capital and real evidence, ranked by the emergence engine. Select one to trace it end-to-end.
         </p>
-        <p className="mt-1 max-w-2xl text-[10px] leading-snug text-ink-dim">
+        <p className="mt-1 max-w-2xl text-[10px] max-md:text-xs leading-snug text-ink-dim">
           The emergence score and upside tier are deterministic model estimates of shape, not price targets or a proven
           hit rate - no forward-return outcomes are tracked for these names yet. Research only.
         </p>
 
         <div className="mt-2.5">
-          <p className="mb-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-ink-3">
+          <p className="mb-1 text-[9px] max-md:text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">
             Lifecycle arc - the whole small-cap universe by stage
           </p>
           <LifecycleArc distribution={distribution} active={active?.stage} />
@@ -189,23 +189,23 @@ export function EmergenceShortlist({ shortlist, distribution, chainsByTheme, ver
                   setSelected(c.symbol);
                   captureInteraction({ eventType: 'drawer_open', entityType: 'candidate', entityId: c.symbol, meta: { stage: c.stage } });
                 }}
-                className={`w-full rounded-cell border p-2 text-left transition ${
+                className={`w-full rounded-cell border p-2 text-left transition max-md:min-h-11 ${
                   isSel ? 'border-positive bg-positive-tint' : 'border-line bg-panel-deep hover:bg-panel'
                 }`}
               >
                 <div className="flex items-center gap-2">
                   <TickerLogo symbol={c.symbol} companyName={c.name} size={14} />
                   <span className="shrink-0 font-mono text-[12px] font-semibold text-ink">{c.symbol}</span>
-                  <span className="min-w-0 flex-1 truncate text-[10px] text-ink-3">{c.name}</span>
+                  <span className="min-w-0 flex-1 md:truncate text-[10px] max-md:text-xs text-ink-3">{c.name}</span>
                   <span className={`numeric shrink-0 font-mono text-sm font-semibold ${scoreTone(c.emergence.total)}`}>
                     {c.emergence.total}
                   </span>
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-1">
-                  <span className={`rounded border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] ${STAGE_TONE[c.stage]}`}>
+                  <span className={`rounded border px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs uppercase tracking-[0.1em] ${STAGE_TONE[c.stage]}`}>
                     {LIFECYCLE_LABEL[c.stage]}
                   </span>
-                  <span className="rounded border border-line-strong bg-panel px-1 py-0.5 font-mono text-[9px] text-ink-3" title={c.themeName}>
+                  <span className="rounded border border-line-strong bg-panel px-1 py-0.5 font-mono text-[9px] max-md:text-xs text-ink-3" title={c.themeName}>
                     {c.themeEmoji} {c.themeName}
                   </span>
                   <BackingBadges candidate={c} />
@@ -215,7 +215,7 @@ export function EmergenceShortlist({ shortlist, distribution, chainsByTheme, ver
             );
           })}
           {shortlist.length === 0 && (
-            <p className="p-2 text-[11px] text-ink-2">No early + backed names surfaced from the current data.</p>
+            <p className="p-2 text-[11px] max-md:text-xs text-ink-2">No early + backed names surfaced from the current data.</p>
           )}
         </section>
 
@@ -225,7 +225,7 @@ export function EmergenceShortlist({ shortlist, distribution, chainsByTheme, ver
             <StoryDrawer candidate={active} position={positionsBySymbol[active.symbol] ?? null} />
           ) : (
             <section className="terminal-panel rounded-panel p-3">
-              <p className="text-[11px] text-ink-2">Select a name to see its story and trace its value chain.</p>
+              <p className="text-[11px] max-md:text-xs text-ink-2">Select a name to see its story and trace its value chain.</p>
             </section>
           )}
 

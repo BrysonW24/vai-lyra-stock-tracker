@@ -15,6 +15,12 @@ interface TickerPageProps {
   searchParams: Promise<{ view?: string }>;
 }
 
+/** The tab is named for the stock: "NVDA · Lyra". */
+export async function generateMetadata({ params }: TickerPageProps) {
+  const { symbol } = await params;
+  return { title: decodeURIComponent(symbol).toUpperCase() };
+}
+
 export default async function TickerPage({ params, searchParams }: TickerPageProps) {
   const { symbol } = await params;
   const { view } = await searchParams;

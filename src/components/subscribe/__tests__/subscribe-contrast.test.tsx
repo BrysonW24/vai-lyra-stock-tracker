@@ -54,6 +54,21 @@ describe('/subscribe helper text', () => {
     expect(contrast('#9AA6B6', PAGE)).toBeLessThan(3);
   });
 
+  it('draws every placeholder at 4.5 to 1 or better, on the page and on the white box', () => {
+    const { container } = render(<SubscribeForm telegram email />);
+    const fields = [...container.querySelectorAll('input[placeholder], textarea[placeholder]')];
+    expect(fields.length).toBeGreaterThan(0);
+    const faint = fields.flatMap((field) => {
+      const ink = classesOf(field).map((cls) => cls.match(/^placeholder:text-\[(#[0-9A-Fa-f]{6})\]$/)).find(Boolean)?.[1];
+      // The page's own palette sets its placeholder colour; the global rule does not reach it.
+      if (!ink) return [`${field.getAttribute('placeholder')} (no placeholder colour)`];
+      return [PAGE, '#FFFFFF']
+        .filter((behind) => contrast(ink, behind) < 4.5)
+        .map((behind) => `${field.getAttribute('placeholder')} (${ink} on ${behind}, ${contrast(ink, behind).toFixed(2)})`);
+    });
+    expect(faint).toEqual([]);
+  });
+
   it('has no text under 12px on a phone', () => {
     const { container } = render(<SubscribeForm telegram email />);
     const small = [...container.querySelectorAll('*')].filter((el) => {
