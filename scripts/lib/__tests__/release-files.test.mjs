@@ -1,5 +1,7 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   BUILD_HISTORY_RE,
@@ -70,5 +72,42 @@ describe('served Setup Companion matches its source', () => {
   it('public/setup-companion.html equals docs/onboarding/setup-companion.html', () => {
     if (!existsSync(join(root, 'docs', 'onboarding', 'setup-companion.html'))) return;
     expect(read('public', 'setup-companion.html')).toBe(read('docs', 'onboarding', 'setup-companion.html'));
+  });
+});
+
+// knowledge.json and the harness map come from their own generators, which write straight into the
+// repo. Run each on a copy of its sources in a scratch folder and compare with the committed output.
+describe('knowledge and harness map match their sources', () => {
+  /** Runs a generator on a copy of its sources and returns the named outputs as text. */
+  const runInCopy = (script, sources, outputs) => {
+    const dir = mkdtempSync(join(tmpdir(), 'lyra-gen-'));
+    try {
+      for (const rel of [`scripts/${script}`, ...sources]) {
+        if (!existsSync(join(root, rel))) continue;
+        mkdirSync(dirname(join(dir, rel)), { recursive: true });
+        copyFileSync(join(root, rel), join(dir, rel));
+      }
+      mkdirSync(join(dir, 'src', 'lib', 'generated'), { recursive: true });
+      mkdirSync(join(dir, 'public'), { recursive: true });
+      execFileSync(process.execPath, [join(dir, 'scripts', script)], { cwd: dir, stdio: 'pipe' });
+      return Object.fromEntries(outputs.map((rel) => [rel, readFileSync(join(dir, rel), 'utf8')]));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  it('src/lib/generated/knowledge.json', () => {
+    const script = read('scripts', 'build-knowledge.mjs');
+    const list = script.match(/const SOURCES = \[([\s\S]*?)\];/)?.[1] ?? '';
+    const sources = [...list.matchAll(/^\s*'([^']+)'/gm)].map((m) => m[1]);
+    expect(sources.length).toBeGreaterThan(0);
+    const rel = 'src/lib/generated/knowledge.json';
+    expect(read(rel)).toBe(runInCopy('build-knowledge.mjs', sources, [rel])[rel]);
+  });
+
+  it('src/lib/generated/harness-map.json and public/harness-map.html', () => {
+    const outputs = ['src/lib/generated/harness-map.json', 'public/harness-map.html'];
+    const fresh = runInCopy('build-harness-map.mjs', ['SKILL-CHAIN.md', 'HARNESS.md'], outputs);
+    for (const rel of outputs) expect(read(rel), rel).toBe(fresh[rel]);
   });
 });
