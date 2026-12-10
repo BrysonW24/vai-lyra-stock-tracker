@@ -20,9 +20,11 @@ const intel = { news: [], newsSource: 'sample' as const, events: [], eventsSourc
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Solo ticker page', () => {
-  it('says when the price was read, with no scan wording', () => {
+  it('says what the price is as of and when it was fetched, with no scan wording', () => {
     const html = renderToStaticMarkup(<TickerDetail signal={read} intel={intel} />);
-    expect(html).toContain('Price read');
+    expect(html).toContain('Price as of');
+    expect(html).toContain('Latest daily close');
+    expect(html).toContain('fetched');
     expect(html).toContain('4 minutes ago');
     expect(html).not.toMatch(/last scan|previous scan|two scans/i);
   });

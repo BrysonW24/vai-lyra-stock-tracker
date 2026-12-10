@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.180.1] - 2026-12-10
+
+Solo screens say the real reason, one score wording, what the price is as of, and where cash is set.
+
+### Changed
+
+- A watchlist card now leads with your own rule: the price against your buy level, then the score against your target. The engine note about volume comes after, as context.
+- The score lines read one way everywhere: 60 or more is worth watching, 75 or more is a strong setup. Solo no longer mentions alerts, because it sends none.
+- The ticker page calls the chart delayed market data, and the price tile says Latest daily close with when it was fetched in small print, not "read 28 seconds ago".
+- The plan and the home goal card link to guided setup, where available cash is really set, instead of a settings field that does not exist.
+
 ## [0.180.0] - 2026-12-10
 
 Train 24: honest simulation, split and price figures, readable chips.
@@ -3976,7 +3987,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.1...HEAD
+[0.180.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.180.1
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49
