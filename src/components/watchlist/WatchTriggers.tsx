@@ -10,6 +10,7 @@ import { buildLocalWatchlistRows } from '@/lib/local-dashboard';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT, type LocalWatchItem } from '@/lib/local-watchlist';
 import { currencyForSymbol } from '@/lib/symbols';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
+import { useSplitHistory } from '@/lib/use-split-history';
 import type { SignalRow, WatchlistRow } from '@/types/scanner';
 
 interface Props {
@@ -23,6 +24,7 @@ interface Props {
 function useTriggerRows({ rows, signals, soloMode }: Props): WatchlistRow[] {
   const [items, setItems] = useState<LocalWatchItem[]>([]);
   const quotes = useSoloQuotes(signals, soloMode);
+  const splitHistory = useSplitHistory(items.filter((item) => item.targetBuyPrice).map((item) => item.symbol));
 
   useEffect(() => {
     if (!soloMode) return;
@@ -32,8 +34,10 @@ function useTriggerRows({ rows, signals, soloMode }: Props): WatchlistRow[] {
     return () => window.removeEventListener(WATCHLIST_CHANGED_EVENT, sync);
   }, [soloMode]);
 
-  return soloMode ? buildLocalWatchlistRows(items, signals, quotes) : rows;
+  return soloMode ? buildLocalWatchlistRows(items, signals, quotes, splitHistory) : rows;
 }
+
+const triggerWord = (item: WatchlistRow) => (item.levelUnchecked ? 'not checked' : item.triggerState.replaceAll('_', ' '));
 
 export function WatchTriggers(props: Props) {
   const watchlist = useTriggerRows(props);
@@ -87,6 +91,7 @@ export function WatchTriggers(props: Props) {
                   {item.targetBuyZone === null
                     ? `score ≥${item.targetSignalScore}`
                     : formatCurrency(item.targetBuyZone, currencyForSymbol(item.symbol))}
+                  {item.levelNote && <p className="mt-1 w-64 whitespace-normal font-sans text-[11px] leading-4 text-accent">{item.levelNote}</p>}
                 </td>
                 <td className="px-3 py-2">{formatCurrency(item.currentPrice, currencyForSymbol(item.symbol))}</td>
                 <td className="px-3 py-2">{formatPercent(item.distanceToTarget)}</td>
@@ -96,7 +101,7 @@ export function WatchTriggers(props: Props) {
                 <td className="px-3 py-2">
                   <StatusBadge status={item.signalStatus} />
                 </td>
-                <td className="px-3 py-2 text-accent">{item.triggerState.replaceAll('_', ' ')}</td>
+                <td className="px-3 py-2 text-accent">{triggerWord(item)}</td>
                 <td className="px-3 py-2">{formatNumber(item.rsi)}</td>
                 <td className="px-3 py-2">{formatNumber(item.macdHistogram, 2)}</td>
                 <td className="px-3 py-2">{formatNumber(item.volumeRatio, 2)}x</td>
@@ -128,13 +133,14 @@ export function WatchTriggers(props: Props) {
                 <p>
                   {item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span>
                 </p>
-                <p className="text-xs text-accent">{item.triggerState.replaceAll('_', ' ')}</p>
+                <p className="text-xs text-accent">{triggerWord(item)}</p>
               </div>
             </div>
             <p className="mt-2 font-mono text-xs text-ink-2">
               RSI {formatNumber(item.rsi)} | Hist {formatNumber(item.macdHistogram, 2)} | Vol {formatNumber(item.volumeRatio, 2)}x
               | {formatPercent(item.distanceToTarget)}
             </p>
+            {item.levelNote && <p className="mt-1 text-sm leading-5 text-accent">{item.levelNote}</p>}
           </Link>
         ))}
       </div>
@@ -154,9 +160,9 @@ export function TriggerExplanations(props: Props) {
           <div className="border-b border-line pb-3 last:border-b-0 last:pb-0" key={item.symbol}>
             <div className="flex justify-between font-mono text-xs">
               <span className="font-semibold text-ink">{item.symbol}</span>
-              <span className="text-accent">{item.triggerState.replaceAll('_', ' ')}</span>
+              <span className="text-accent">{triggerWord(item)}</span>
             </div>
-            <p className="mt-1 text-xs leading-5 text-ink-2">{item.explanation.missingConfirmation[0] ?? item.notes}</p>
+            <p className="mt-1 text-xs leading-5 text-ink-2">{item.levelNote ?? item.explanation.missingConfirmation[0] ?? item.notes}</p>
           </div>
         ))}
       </div>

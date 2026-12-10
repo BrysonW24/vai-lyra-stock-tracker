@@ -8,7 +8,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [0.177.0] - 2026-12-10
 
-No setup or opening events without an account; summary tiles fit a phone.
+Share splits reach your price levels; no setup events without an account; tiles fit a phone.
 
 ### Changed
 
@@ -16,6 +16,8 @@ No setup or opening events without an account; summary tiles fit a phone.
 - Without an account, opening a ticker, theme or candidate no longer sends the app opening event
 - On a narrow screen the summary tiles wrap or step down a size, so values, gains and labels are no longer cut off.
 - When share splits could not be read, the Largest tile names no holding.
+- A watch or plan price level set before a share split is now read in the new shares, and the screen says so. Your saved number is not changed.
+- Where Lyra cannot tell when a level was set, or cannot read the split history, it does not check the level: no trigger and no distance, and it asks you to set the level again.
 
 ## [0.176.0] - 2026-12-07
 

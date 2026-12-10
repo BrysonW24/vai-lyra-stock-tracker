@@ -435,7 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
-0.177.0  2026-12-10  No setup or opening events without an account; summary tiles fit a phone
+0.177.0  2026-12-10  Share splits reach your price levels; no setup events without an account; tiles fit a phone
 0.176.0  2026-12-07  Share splits counted in chat and marked where unchecked
 0.175.6  2026-12-07  Without an account, a save stays on your device
 0.175.5  2026-12-07  No position size notice from an unchecked share count

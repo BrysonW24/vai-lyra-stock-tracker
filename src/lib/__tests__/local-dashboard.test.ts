@@ -39,6 +39,8 @@ describe('Solo local dashboard projection', () => {
     const [row] = buildLocalWatchlistRows(
       [{ symbol: signal.symbol, targetBuyPrice: target }],
       [signal],
+      {},
+      () => ({ splits: [] }),
     );
 
     expect(row.distanceToTarget).toBeCloseTo(4.8, 5);

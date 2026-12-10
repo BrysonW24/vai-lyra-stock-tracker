@@ -15,6 +15,8 @@ import { TickerLogo } from '@/components/TickerLogo';
 import { buildLocalWatchlistRows } from '@/lib/local-dashboard';
 import { currencyForSymbol } from '@/lib/symbols';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
+import { readLevel } from '@/lib/level-splits';
+import { useSplitHistory } from '@/lib/use-split-history';
 import type { SignalRow } from '@/types/scanner';
 
 /**
@@ -36,6 +38,10 @@ export function LocalWatchRules({ showEmpty = false }: { showEmpty?: boolean }) 
     return () => window.removeEventListener(WATCHLIST_CHANGED_EVENT, sync);
   }, []);
 
+  const splitHistory = useSplitHistory(items.filter((item) => item.targetBuyPrice).map((item) => item.symbol));
+  const levelNote = (item: LocalWatchItem) =>
+    item.targetBuyPrice ? readLevel(item.symbol, item.targetBuyPrice, item.levelSetAt, splitHistory(item.symbol)).note : null;
+
   if (items.length === 0 && !showEmpty) return null;
 
   return (
@@ -51,7 +57,7 @@ export function LocalWatchRules({ showEmpty = false }: { showEmpty?: boolean }) 
       ) : (
       <ul className="mt-2 divide-y divide-line">
         {items.map((item) => (
-          <li className="flex items-center gap-2 py-1.5" key={item.symbol}>
+          <li className="flex flex-wrap items-center gap-2 py-1.5" key={item.symbol}>
             <Link prefetch={false} href={`/tickers/${item.symbol}`} className="flex min-w-0 flex-1 items-center gap-2">
               <TickerLogo symbol={item.symbol} size={18} />
               <span className="font-mono text-xs font-semibold text-ink">{item.symbol}</span>
@@ -69,6 +75,7 @@ export function LocalWatchRules({ showEmpty = false }: { showEmpty?: boolean }) 
             >
               <X size={12} />
             </button>
+            {levelNote(item) && <p className="w-full text-sm leading-5 text-accent">{levelNote(item)}</p>}
           </li>
         ))}
       </ul>
@@ -92,7 +99,8 @@ export function SoloWatchlistMetrics({ signals }: { signals: SignalRow[] }) {
     return () => window.removeEventListener(WATCHLIST_CHANGED_EVENT, sync);
   }, []);
 
-  const rows = buildLocalWatchlistRows(items, signals, quotes);
+  const splitHistory = useSplitHistory(items.filter((item) => item.targetBuyPrice).map((item) => item.symbol));
+  const rows = buildLocalWatchlistRows(items, signals, quotes, splitHistory);
   const approaching = rows.filter(
     (row) => row.triggerState === 'approaching',
   ).length;

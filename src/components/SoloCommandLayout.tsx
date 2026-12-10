@@ -29,6 +29,7 @@ import {
   buildLocalWatchlistRows,
 } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
+import { useSplitHistory } from '@/lib/use-split-history';
 import { bookTotals, weightText, NO_COST, hasCost, gainTone, splitCaveat } from '@/lib/portfolio-totals';
 import {
   loadOnboardingSummary,
@@ -242,6 +243,7 @@ export function SoloCommandLayout({
   const [summary, setSummary] = useState<OnboardingSummary | null>(null);
 
   const quotes = useSoloQuotes(sourceData.signals);
+  const splitHistory = useSplitHistory(localWatchlist.filter((item) => item.targetBuyPrice).map((item) => item.symbol));
 
   useEffect(() => {
     const syncPortfolio = () =>
@@ -271,8 +273,8 @@ export function SoloCommandLayout({
   }, [sourceData.signals, quotes]);
 
   const watchRows = useMemo(
-    () => buildLocalWatchlistRows(localWatchlist, sourceData.signals, quotes),
-    [localWatchlist, sourceData.signals, quotes],
+    () => buildLocalWatchlistRows(localWatchlist, sourceData.signals, quotes, splitHistory),
+    [localWatchlist, sourceData.signals, quotes, splitHistory],
   );
   const personalData = useMemo<DashboardData>(
     () => ({ ...sourceData, portfolio: holdings, watchlist: watchRows }),

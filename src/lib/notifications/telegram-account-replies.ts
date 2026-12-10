@@ -76,7 +76,7 @@ async function level(ctx: AccountContext, args: string): Promise<string> {
 
   const { data, error } = await ctx.client
     .from('watchlist_items')
-    .update({ target_price: off ? null : price })
+    .update({ target_price: off ? null : price, updated_at: new Date().toISOString() })
     .eq('user_id', ctx.userId)
     .eq('symbol', symbol)
     .eq('is_active', true)

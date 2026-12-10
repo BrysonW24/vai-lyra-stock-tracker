@@ -7,7 +7,7 @@ const plan = (over: Partial<HoldingPlan>): PlanRead => ({
   state: 'ready',
   plans: new Map([['NVDA', { symbol: 'NVDA', reason: '', level: null, reviewDate: null, ...over }]]),
 });
-const text = (read: PlanRead, price = 130) => planStatus(read, 'NVDA', price, 'USD', '2026-12-07').text;
+const text = (read: PlanRead, price = 130) => planStatus(read, 'NVDA', price, 'USD', '2026-12-07', { splits: [] }).text;
 
 afterEach(cleanup);
 

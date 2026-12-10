@@ -8,6 +8,7 @@
  */
 
 import { formatCurrency } from '@/lib/format';
+import { readLevel, type SplitHistory } from '@/lib/level-splits';
 
 export interface HoldingPlan {
   symbol: string;
@@ -15,6 +16,8 @@ export interface HoldingPlan {
   level: number | null;
   /** YYYY-MM-DD */
   reviewDate: string | null;
+  /** When the level was set, for reading it across share splits. */
+  levelSetAt?: string;
 }
 
 export const PLAN_REASON_MAX = 500;
@@ -30,7 +33,9 @@ export function normalisePlan(input: unknown): HoldingPlan | null {
   if (!SYMBOL_RE.test(symbol)) return null;
   const level = raw.level === null || raw.level === '' || raw.level === undefined ? NaN : Number(raw.level);
   const date = typeof raw.reviewDate === 'string' ? raw.reviewDate : '';
+  const setAt = typeof raw.levelSetAt === 'string' && !Number.isNaN(Date.parse(raw.levelSetAt)) ? raw.levelSetAt : null;
   return {
+    ...(setAt ? { levelSetAt: setAt } : {}),
     symbol,
     reason: typeof raw.reason === 'string' ? raw.reason.trim().slice(0, PLAN_REASON_MAX) : '',
     level: Number.isFinite(level) && level > 0 ? level : null,
@@ -51,11 +56,20 @@ export function loadDevicePlans(owner: string | null): HoldingPlan[] {
   }
 }
 
+/** A level that has not changed keeps its date (or its lack of one); a new level is dated now. */
+export function datedLevel(plan: HoldingPlan, before: HoldingPlan | undefined): HoldingPlan {
+  const { levelSetAt: _carried, ...rest } = plan;
+  if (plan.level === null) return rest;
+  const levelSetAt = before?.level === plan.level ? before.levelSetAt : new Date().toISOString();
+  return levelSetAt ? { ...rest, levelSetAt } : rest;
+}
+
 /** Save, or remove when blank. False when the browser would not store it. */
 export function saveDevicePlan(owner: string | null, plan: HoldingPlan): boolean {
   try {
-    const next = loadDevicePlans(owner).filter((p) => p.symbol !== plan.symbol);
-    if (!isBlank(plan)) next.push(plan);
+    const before = loadDevicePlans(owner);
+    const next = before.filter((p) => p.symbol !== plan.symbol);
+    if (!isBlank(plan)) next.push(datedLevel(plan, before.find((p) => p.symbol === plan.symbol)));
     window.localStorage.setItem(keyFor(owner), JSON.stringify(next));
     return true;
   } catch {
@@ -73,7 +87,14 @@ export interface PlanRead {
  * Where a holding stands against the reader's own plan, review first. It reports the two things the
  * plan holds - a date and one price level - and never says what to do about either.
  */
-export function planStatus(read: PlanRead, symbol: string, price: number, currency: string | undefined, todayIso: string): { text: string; due: boolean } {
+export function planStatus(
+  read: PlanRead,
+  symbol: string,
+  price: number,
+  currency: string | undefined,
+  todayIso: string,
+  history?: SplitHistory,
+): { text: string; due: boolean } {
   if (read.state === 'loading') return { text: 'Reading your plan', due: false };
   if (read.state === 'unreadable') return { text: 'Plan data unavailable', due: false };
   const plan = read.plans.get(symbol);
@@ -83,9 +104,15 @@ export function planStatus(read: PlanRead, symbol: string, price: number, curren
   const reviewDue = Boolean(todayIso && plan.reviewDate && plan.reviewDate <= todayIso);
   if (reviewDue) parts.push('Review due');
   if (plan.level !== null) {
-    const level = formatCurrency(plan.level, currency);
-    if (!Number.isFinite(price)) parts.push(`Your level ${level}, price unavailable`);
-    else parts.push(`${price > plan.level ? 'Above' : price < plan.level ? 'Below' : 'At'} your level of ${level}`);
+    const split = readLevel(symbol, plan.level, plan.levelSetAt, history, todayIso || undefined);
+    if (split.level === null) {
+      parts.push(split.state === 'loading' ? `Your level ${formatCurrency(plan.level, currency)}, checking for share splits` : (split.note as string));
+    } else {
+      const level = formatCurrency(split.level, currency);
+      const adjusted = split.state === 'converted' ? ' (adjusted for a share split)' : '';
+      if (!Number.isFinite(price)) parts.push(`Your level ${level}${adjusted}, price unavailable`);
+      else parts.push(`${price > split.level ? 'Above' : price < split.level ? 'Below' : 'At'} your level of ${level}${adjusted}`);
+    }
   }
   if (parts.length === 0) parts.push(plan.reviewDate ? `Review date ${plan.reviewDate}` : 'Plan has no level or review date');
   return { text: parts.join(' · '), due: reviewDue };

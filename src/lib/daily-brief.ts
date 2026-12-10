@@ -121,8 +121,9 @@ export function buildDailyBrief(data: DashboardData, market: MarketContextSnapsh
   }
 
   // Closest watchlist trigger
-  if (data.watchlist.length > 0) {
-    const nearest = [...data.watchlist].sort((a, b) => Math.abs(a.distanceToTarget) - Math.abs(b.distanceToTarget))[0];
+  const measured = data.watchlist.filter((item) => Number.isFinite(item.distanceToTarget));
+  if (measured.length > 0) {
+    const nearest = [...measured].sort((a, b) => Math.abs(a.distanceToTarget) - Math.abs(b.distanceToTarget))[0];
     if (nearest) {
       lines.push({
         label: 'Watchlist',

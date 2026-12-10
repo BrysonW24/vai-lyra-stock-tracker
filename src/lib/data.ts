@@ -7,7 +7,8 @@ import { directCallsAllowed } from '@/lib/ai/recommend/levels';
 import { RISK_READ } from '@/lib/portfolio-actions';
 import { lookupMarketQuote, type MarketQuote } from '@/lib/market/quote';
 import { currencyForSymbol } from '@/lib/symbols';
-import { withSplits } from '@/lib/holding-splits-server';
+import { splitHistories, withSplits } from '@/lib/holding-splits-server';
+import { laterDate, readLevel, type SplitHistory } from '@/lib/level-splits';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
 import dashboardColumns from '@/lib/dashboard-columns.json';
 import type {
@@ -115,6 +116,10 @@ type WatchlistItemRecord = {
   target_signal_score: number | null;
   notes: string | null;
   is_active: boolean | null;
+  /** Migration 086; absent until it is applied. */
+  target_price_set_at?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
 };
 
 type WatchlistOverlayRecord = {
@@ -426,6 +431,7 @@ function mapWatchlist(
   tickers: TickerSetting[],
   signalsBySymbol: Map<string, SignalRow>,
   quotes: Map<string, MarketQuote>,
+  histories: Map<string, SplitHistory>,
 ): WatchlistRow[] {
   const overlayBySymbol = latestPerSymbol(overlays);
   const tickerBySymbol = new Map(tickers.map((ticker) => [ticker.symbol, ticker]));
@@ -438,7 +444,7 @@ function mapWatchlist(
       const overlay = signal || isRecent(latest) ? latest : null;
       const readings = signal ? null : readingsFrom(overlay);
       const ticker = tickerBySymbol.get(item.symbol);
-      const triggerState = (overlay?.watchlist_trigger_state ?? 'not_ready') as WatchlistRow['triggerState'];
+      const scanState = (overlay?.watchlist_trigger_state ?? 'not_ready') as WatchlistRow['triggerState'];
 
       // No overlay row AND no fetched signal = nothing has been measured for this
       // symbol yet. The old zero defaults rendered '$0.00' as a quote and 'RSI 0.0' as
@@ -446,15 +452,29 @@ function mapWatchlist(
       const scanned = overlay != null || signal != null;
       const quoted = scanned ? null : (quotes.get(item.symbol)?.price ?? null);
       const currentPrice = overlay?.current_price ?? signal?.close ?? quoted ?? Number.NaN;
-      const quotedDistance =
-        quoted != null && item.target_price ? ((quoted - item.target_price) / item.target_price) * 100 : Number.NaN;
+      const reading = item.target_price
+        ? readLevel(item.symbol, item.target_price, item.target_price_set_at ?? laterDate(item.created_at, item.updated_at), histories.get(item.symbol) ?? null)
+        : null;
+      const level = reading ? reading.level : null;
+      const unchecked = reading !== null && level === null;
+      const distance = level !== null && Number.isFinite(currentPrice) ? ((currentPrice - level) / level) * 100 : Number.NaN;
+      // The scanner's state may have been reached against the level as typed: hold it to the level read here.
+      let triggerState = scanState;
+      if (unchecked) triggerState = scanState === 'invalidated' ? scanState : 'not_ready';
+      else if (reading?.state === 'converted') {
+        if (scanState === 'triggered' && !(currentPrice <= (level as number))) triggerState = 'approaching';
+        if (scanState === 'missed' && !(currentPrice > (level as number) * 1.15)) triggerState = 'not_ready';
+      }
       return {
         symbol: item.symbol,
         companyName: ticker?.companyName ?? signal?.companyName ?? item.symbol,
         category: ticker?.category ?? ticker?.sector ?? 'Tracked',
-        targetBuyZone: item.target_price ?? null,
+        targetBuyZone: level ?? item.target_price ?? null,
+        ...(reading?.note ? { levelNote: reading.note } : {}),
+        ...(unchecked ? { levelUnchecked: true } : {}),
         currentPrice,
-        distanceToTarget: overlay?.distance_to_target_price_pct ?? quotedDistance,
+        distanceToTarget:
+          reading?.state === 'as_set' ? (overlay?.distance_to_target_price_pct ?? (quoted != null ? distance : Number.NaN)) : reading?.state === 'converted' ? distance : Number.NaN,
         signalScore: Math.round(overlay?.signal_score ?? signal?.score ?? 0),
         scoreDelta: signal?.scoreDelta ?? readings?.scoreDelta ?? 0,
         signalStatus: (overlay?.signal_status ?? signal?.status ?? 'watchlist_setup') as SignalStatus,
@@ -467,7 +487,7 @@ function mapWatchlist(
         rsi: signal?.rsi ?? readings?.rsi ?? Number.NaN,
         macdHistogram: signal?.macdHistogram ?? readings?.macdHistogram ?? Number.NaN,
         volumeRatio: signal?.volumeRatio ?? readings?.volumeRatio ?? Number.NaN,
-        alertStatus: TRIGGER_ALERT_STATUS[triggerState] ?? 'Dormant',
+        alertStatus: unchecked ? 'Not checked' : (TRIGGER_ALERT_STATUS[triggerState] ?? 'Dormant'),
         notes: item.notes ?? '',
         explanation: explanationFromPayload(overlay?.explanation ?? null, 'watch'),
       };
@@ -755,6 +775,9 @@ export async function getDashboardData(): Promise<DashboardData> {
         retired,
       )
     ).map((holding) => (retired.has(holding.symbol) ? { ...holding, retired: true, suggestedAction: 'No longer covered' } : holding));
+    const histories = await splitHistories(
+      ((watchlistItemsResult.data ?? []) as WatchlistItemRecord[]).filter((row) => row.target_price && !retired.has(row.symbol)).map((row) => row.symbol),
+    );
     const watchlist = mapWatchlist(
       (watchlistItemsResult.data ?? []) as WatchlistItemRecord[],
       // A leftover overlay row would put the dead symbol's price back on the watch row.
@@ -762,6 +785,7 @@ export async function getDashboardData(): Promise<DashboardData> {
       tickers,
       signalsBySymbol,
       quotes,
+      histories,
     );
 
     return {
