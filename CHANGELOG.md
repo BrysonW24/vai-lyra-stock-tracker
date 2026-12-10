@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.187.133] - 2026-12-11
+## [0.188.133] - 2026-12-11
 
 Setup cannot add the same holding twice, and a holding with no price is kept.
 
@@ -16,12 +16,13 @@ Setup cannot add the same holding twice, and a holding with no price is kept.
 - In setup on an account, a holding with a share count and no price is now saved with no cost, the same as ticking "I don't know my cost" in Portfolio. Before, it was sent as a price of 0 and refused, or refused as incomplete.
 - A price of 0, or a word in the price box, is still refused and named: that is a free position or a typo, not a missing cost.
 
-## [0.187.78] - 2026-12-11
+## [0.188.78] - 2026-12-11
 
 Setup boxes that say what they did, and a share count that is never made up.
 
 ### Changed
 
+- The strategy step reads its distance-from-the-low rule as the percent it is: the preset says within 12% of the low, not 1200%, and a number you type is saved as that percent.
 - The money boxes in setup keep what you type. 12.34 stays 12.34 (it used to become 1,234), and a minus sign, a stray comma, a third decimal place or a figure over a billion is refused with the reason under the box. The sign in front follows your account currency, and the empty box shows "e.g. 5000" in place of a figure that looked filled in.
 - The RSI and volume boxes on the strategy step say "Highest allowed is 100" or "The low must be under the high" and keep the rule that was in force, where they used to change the figure without a word.
 - The strategy step names no match until you have answered two of its questions, and asks how much up-and-down you can sit through in place of what growth you are targeting. If you said you are new to this, setup skips the step and uses the standard strategy.
@@ -4153,9 +4154,9 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.133...HEAD
-[0.187.133]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.78...v0.187.133
-[0.187.78]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.76...v0.187.78
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.133...HEAD
+[0.188.133]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.78...v0.188.133
+[0.188.78]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.76...v0.188.78
 [0.187.76]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.187.76
 [0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0
 [0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0

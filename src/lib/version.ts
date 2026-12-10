@@ -23,7 +23,7 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.187.133',
+    version: '0.188.133',
     date: '2026-12-11',
     title: 'Setup cannot add the same holding twice, and a holding with no price is kept',
     highlights: [
@@ -33,10 +33,11 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '0.187.78',
+    version: '0.188.78',
     date: '2026-12-11',
     title: 'Setup boxes that say what they did, and a share count that is never made up',
     highlights: [
+      'The strategy step reads its distance-from-the-low rule as the percent it is: the preset says within 12% of the low, not 1200%, and a number you type is saved as that percent.',
       'The money boxes in setup keep what you type. 12.34 stays 12.34 (it used to become 1,234), and a minus sign, a stray comma, a third decimal place or a figure over a billion is refused with the reason under the box. The sign in front follows your account currency, and the empty box shows "e.g. 5000" in place of a figure that looked filled in.',
       'The RSI and volume boxes on the strategy step say "Highest allowed is 100" or "The low must be under the high" and keep the rule that was in force, where they used to change the figure without a word.',
       'The strategy step names no match until you have answered two of its questions, and asks how much up-and-down you can sit through in place of what growth you are targeting. If you said you are new to this, setup skips the step and uses the standard strategy.',
