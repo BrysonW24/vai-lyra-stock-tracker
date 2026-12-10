@@ -56,17 +56,35 @@ export interface StoryOfficialItem {
   symbols?: string[];
 }
 
-/** Many independent sources pointing at one name or theme (row 526). The shape is shared with Lyra-data. */
+/**
+ * Many independent source families pointing at one name or theme (row 526, stored in migration 096).
+ * This is the shape agreed with Lyra-data. The story may quote k, the family list and the links;
+ * it never adds a direction, a forecast or the word "hype".
+ */
 export interface StoryCrossover {
-  id: string;
-  subject: string;
-  /** A ticker when the subject is a listed name, otherwise a theme. */
-  symbol?: string;
-  sourceCount: number;
-  sources: Array<{ name: string; url: string }>;
-  windowHours: number;
-  firstSeenAt: string;
+  subject: { kind: 'symbol' | 'theme'; id: string };
+  /** Exchange date, YYYY-MM-DD. */
+  windowEnd: string;
+  windowTradingDays: number;
+  k: number;
+  families: Array<{
+    family: 'filings' | 'insider' | 'institutions' | 'awards' | 'tape' | 'market_events' | 'news';
+    reading: string;
+    sources: Array<{ name: string; url: string; readAt: string }>;
+  }>;
+  weights?: Array<{ kind: 'government' | 'domestic'; label: string; factor: number }>;
+  wording?: string;
 }
+
+const FAMILY_WORDS: Record<StoryCrossover['families'][number]['family'], string> = {
+  filings: 'company filings',
+  insider: 'insider trades',
+  institutions: 'institutional holdings',
+  awards: 'contract awards',
+  tape: 'price and volume',
+  market_events: 'market events',
+  news: 'news',
+};
 
 export interface StoryInputs {
   now: Date;
@@ -263,21 +281,34 @@ function yoursFacts(input: StoryInputs): Fact[] {
     };
   });
   const book = new Set(symbols);
-  for (const c of input.crossovers) {
-    const sym = c.symbol?.toUpperCase();
-    if (!sym || !book.has(sym) || c.sources.length === 0) continue;
-    facts.push({
-      id: `crossover:${c.id}`,
+  facts.push(...crossoverFacts(input.crossovers, book, 'yours'));
+  return facts;
+}
+
+/** A crossover on a name in the reader's book (beat 3) or on a theme (beat 2). Links come from the stored sources only. */
+export function crossoverFacts(crossovers: StoryCrossover[], book: Set<string>, beat: 'yours'): Fact[] {
+  const out: Fact[] = [];
+  for (const c of crossovers) {
+    const id = c.subject.id.toUpperCase();
+    const isName = c.subject.kind === 'symbol';
+    if (isName ? !book.has(id) : false) continue;
+    const links: FactSource[] = c.families.flatMap((f) => f.sources).filter((s) => /^https?:\/\//i.test(s.url)).map((s) => ({ name: s.name, url: s.url }));
+    if (links.length === 0 || c.k < 1) continue;
+    const families = c.families.filter((f) => f.sources.length > 0).map((f) => FAMILY_WORDS[f.family]);
+    const readAt = c.families.flatMap((f) => f.sources.map((s) => s.readAt)).sort().at(-1) ?? c.windowEnd;
+    out.push({
+      id: `crossover:${c.subject.kind}:${id}:${c.windowEnd}`,
       kind: 'crossover',
-      beat: 'yours',
-      text: `${c.sourceCount} independent sources mentioned ${c.subject} in the last ${Math.round(c.windowHours)} hours: ${c.sources.slice(0, 3).map((s) => s.name).join(', ')}.`,
-      values: { count: c.sourceCount, window: c.windowHours },
-      observedAt: c.firstSeenAt,
-      source: { name: c.sources[0].name, url: c.sources[0].url },
-      symbols: [sym],
+      beat: isName ? beat : 'why',
+      text: `${c.k} ${c.k === 1 ? 'source' : 'sources'} active on ${isName ? id : c.subject.id} in the ${c.windowTradingDays} trading days to ${c.windowEnd}: ${families.join(', ')}.`,
+      values: { count: c.k, window: c.windowTradingDays },
+      observedAt: readAt,
+      source: links[0],
+      moreSources: links.slice(1),
+      symbols: isName ? [id] : [],
     });
   }
-  return facts;
+  return out;
 }
 
 /** Beat 4: what is next - dated items only, no forecasts. */

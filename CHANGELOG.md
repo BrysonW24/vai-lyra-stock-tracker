@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.181.20] - 2026-12-10
+
+Market story takes the agreed crossover shape.
+
+### Changed
+
+- The market story reads crossovers in the shape agreed with the data lane: a name or theme, a ten-trading-day window, a count of sources, the families that were active and a link for each. It quotes the count, the families and the links, and nothing more.
+
 ## [0.181.15] - 2026-12-10
 
 The market story, groundwork: facts with their sources.
@@ -3998,7 +4006,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.15...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.20...HEAD
+[0.181.20]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.15...v0.181.20
 [0.181.15]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.15
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0

@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.20',
+    date: '2026-12-10',
+    title: 'Market story takes the agreed crossover shape',
+    highlights: [
+      'The market story reads crossovers in the shape agreed with the data lane: a name or theme, a ten-trading-day window, a count of sources, the families that were active and a link for each. It quotes the count, the families and the links, and nothing more.',
+    ],
+  },
+  {
     version: '0.181.15',
     date: '2026-12-10',
     title: 'The market story, groundwork: facts with their sources',

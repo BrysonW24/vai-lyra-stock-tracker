@@ -127,10 +127,34 @@ describe('golden days', () => {
     expect(story.sources.every((s) => s.url)).toBe(true);
   });
 
-  it('a crossover on a held name joins "yours"', () => {
-    const story = composeStory(base({ crossovers: [{ id: 'x1', subject: 'NVDA', symbol: 'NVDA', sourceCount: 5, sources: [{ name: 'Ars Technica', url: 'https://arstechnica.com/x' }, { name: 'The Verge', url: 'https://theverge.com/y' }], windowHours: 24, firstSeenAt: '2026-12-10T02:00:00Z' }] }));
-    expect(story.beats[2].facts.map((f) => f.kind)).toContain('crossover');
+  const CROSS = (kind: 'symbol' | 'theme', id: string) => ({
+    subject: { kind, id },
+    windowEnd: '2026-12-09',
+    windowTradingDays: 10,
+    k: 3,
+    families: [
+      { family: 'filings' as const, reading: 'A new 13D', sources: [{ name: 'SEC EDGAR', url: 'https://www.sec.gov/x', readAt: '2026-12-09T20:00:00Z' }] },
+      { family: 'awards' as const, reading: 'A contract award', sources: [{ name: 'USAspending', url: 'https://usaspending.gov/y', readAt: '2026-12-09T22:00:00Z' }] },
+      { family: 'news' as const, reading: 'Coverage', sources: [{ name: 'The Verge', url: 'javascript:alert(1)', readAt: '2026-12-09T23:00:00Z' }] },
+    ],
+    wording: 'N sources active',
   });
+
+  it('a crossover on a held name joins "yours", quotes k and the families, and links only safe sources', () => {
+    const story = composeStory(base({ crossovers: [CROSS('symbol', 'NVDA')] }));
+    const fact = story.beats[2].facts.find((f) => f.kind === 'crossover');
+    expect(fact?.text).toBe('3 sources active on NVDA in the 10 trading days to 2026-12-09: company filings, contract awards, news.');
+    expect(fact?.text).not.toMatch(/hype|will|expect|bullish|bearish/i);
+    expect([fact?.source.url, ...(fact?.moreSources ?? []).map((s) => s.url)]).toEqual(['https://www.sec.gov/x', 'https://usaspending.gov/y']);
+    expect(story.sources.map((s) => s.name)).toEqual(expect.arrayContaining(['SEC EDGAR', 'USAspending']));
+  });
+
+  it('a crossover on a name outside the book is left out; a theme goes to "why"', () => {
+    const story = composeStory(base({ crossovers: [CROSS('symbol', 'ZZZZ'), CROSS('theme', 'uranium')] }));
+    expect(story.beats[2].facts.some((f) => f.kind === 'crossover')).toBe(false);
+    expect(story.beats[1].facts.some((f) => f.kind === 'crossover')).toBe(true);
+  });
+
 
   it('is deterministic: the same inputs give the same story', () => {
     expect(composeStory(base({ catalysts: [nvdaEarnings] }))).toEqual(composeStory(base({ catalysts: [nvdaEarnings] })));
