@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.191.171',
+    date: '2026-12-11',
+    title: 'Simple home uses two columns on a wide screen',
+    highlights: [
+      'On a screen 1100px wide or more, Simple home now shows two columns: the setups, your book, your watchlist and the economy on the left, and what moved, government awards, small caps and themes on the right. A phone still gets one column.',
+    ],
+  },
+  {
     version: '0.191.0',
     date: '2026-12-11',
     title: 'Train 35: setup that never replaces what you saved, a truthful privacy page, readable examples, phone fixes',

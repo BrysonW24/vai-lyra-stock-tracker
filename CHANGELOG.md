@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.191.171] - 2026-12-11
+
+Simple home uses two columns on a wide screen.
+
+### Changed
+
+- On a screen 1100px wide or more, Simple home now shows two columns: the setups, your book, your watchlist and the economy on the left, and what moved, government awards, small caps and themes on the right. A phone still gets one column.
+
 ## [0.191.0] - 2026-12-11
 
 Train 35: setup that never replaces what you saved, a truthful privacy page, readable examples, phone fixes.
@@ -4177,7 +4185,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.171...HEAD
+[0.191.171]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...v0.191.171
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
