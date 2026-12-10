@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { accountSave } from '@/lib/account-save';
 import { addLocalHolding, loadLocalHoldings } from '@/lib/local-portfolio';
@@ -55,8 +55,11 @@ export function AddHoldingForm() {
     setActiveIdx(-1);
   }
 
+  // A number box holds '' for a half-typed value such as "1e" (validity.badInput). That is not a blank: remember it.
+  const badInput = useRef<Record<string, boolean>>({});
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
+    badInput.current[name] = e.target.validity?.badInput === true;
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
@@ -64,13 +67,13 @@ export function AddHoldingForm() {
     const next: typeof errors = {};
     if (!formData.symbol.trim()) next.symbol = 'Enter a ticker.';
     const qty = Number(formData.quantity);
-    if (formData.quantity.trim() === '' || !Number.isFinite(qty) || qty <= 0) next.quantity = 'Enter how many shares you hold, more than 0.';
+    if (badInput.current.quantity || formData.quantity.trim() === '' || !Number.isFinite(qty) || qty <= 0) next.quantity = 'Enter how many shares you hold, more than 0.';
     if (!noCost) {
       const price = Number(formData.averageBuyPrice);
-      if (formData.averageBuyPrice.trim() === '' || !Number.isFinite(price) || price < 0) next.averageBuyPrice = canSkipCost ? 'Enter your average price, 0 or more, or tick I don\u2019t know my cost.' : 'Enter your average price, 0 or more.';
+      if (badInput.current.averageBuyPrice || formData.averageBuyPrice.trim() === '' || !Number.isFinite(price) || price < 0) next.averageBuyPrice = canSkipCost ? 'Enter your average price, 0 or more, or tick I don\u2019t know my cost.' : 'Enter your average price, 0 or more.';
       else if (price === 0 && !canSkipCost) next.averageBuyPrice = 'Price must be more than 0.';
     }
-    if (formData.brokerageFee.trim() !== '' && !(Number.isFinite(Number(formData.brokerageFee)) && Number(formData.brokerageFee) >= 0)) next.brokerageFee = 'Fees must be 0 or more.';
+    if (badInput.current.brokerageFee || (formData.brokerageFee.trim() !== '' && !(Number.isFinite(Number(formData.brokerageFee)) && Number(formData.brokerageFee) >= 0))) next.brokerageFee = 'Fees must be 0 or more.';
     setErrors(next);
     return Object.keys(next).length === 0;
   }

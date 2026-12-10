@@ -63,6 +63,11 @@ const saves: Array<[string, string, () => unknown]> = [
     '/api/portfolio',
     () => {
       render(<AddHoldingForm />);
+      // A real entry: the form never invents a quantity or a price for a blank box (row 507), so an empty
+      // submit rightly posts nothing. Typed numbers reach the endpoint.
+      fireEvent.change(screen.getByPlaceholderText('Ticker'), { target: { value: 'NVDA' } });
+      fireEvent.change(screen.getByPlaceholderText('Quantity'), { target: { value: '5' } });
+      fireEvent.change(screen.getByPlaceholderText('Average buy price'), { target: { value: '120' } });
       submit(screen.getByPlaceholderText('Quantity'));
     },
   ],

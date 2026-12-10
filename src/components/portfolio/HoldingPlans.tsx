@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatCurrency } from '@/lib/format';
 import { readLevel, type SplitHistory } from '@/lib/level-splits';
 import { isBlank, loadDevicePlans, normalisePlan, PLAN_REASON_MAX, datedLevel, saveDevicePlan, type HoldingPlan, type PlanRead } from '@/lib/holding-plans';
@@ -42,6 +42,8 @@ export function HoldingPlans({
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A number box holds '' for a half-typed value such as "1e" (validity.badInput): not a blank, so not "no level".
+  const levelBad = useRef(false);
 
   useEffect(() => {
     let live = true;
@@ -79,7 +81,7 @@ export function HoldingPlans({
     // A level that is not a number above 0 is refused in words, never quietly dropped (it used to save
     // as no level, so -5 looked like a button that did nothing).
     const typedLevel = next.level.trim();
-    if (typedLevel !== '' && !(Number.isFinite(Number(typedLevel)) && Number(typedLevel) > 0)) {
+    if (levelBad.current || (typedLevel !== '' && !(Number.isFinite(Number(typedLevel)) && Number(typedLevel) > 0))) {
       setError('Level must be more than 0. Leave it empty for no level.');
       return;
     }
@@ -147,6 +149,7 @@ export function HoldingPlans({
                       aria-label={`${plan ? 'Edit' : 'Add'} plan for ${symbol}`}
                       onClick={() => {
                         setError(null);
+                        levelBad.current = false;
                         setDraft({ symbol, reason: plan?.reason ?? '', level: plan?.level?.toString() ?? '', reviewDate: plan?.reviewDate ?? '' });
                       }}
                     >
@@ -184,7 +187,10 @@ export function HoldingPlans({
                     </label>
                     <label className="block text-[11px] text-ink-3">
                       Your level (price)
-                      <input className={field} type="number" inputMode="decimal" min="0" step="any" value={draft.level} onChange={(e) => setDraft({ ...draft, level: e.target.value })} />
+                      <input className={field} type="number" inputMode="decimal" min="0" step="any" value={draft.level} onChange={(e) => {
+                        levelBad.current = e.target.validity?.badInput === true;
+                        setDraft({ ...draft, level: e.target.value });
+                      }} />
                     </label>
                     <label className="block text-[11px] text-ink-3">
                       Review date
