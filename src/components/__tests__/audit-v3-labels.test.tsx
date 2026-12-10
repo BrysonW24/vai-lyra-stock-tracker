@@ -6,6 +6,7 @@ import { CalendarView } from '@/components/calendar/CalendarView';
 import { InvestigationDrawerStack } from '@/components/findings/InvestigationDrawerStack';
 import { MarketContextStrip } from '@/components/MarketContextStrip';
 import { MarketReadView } from '@/components/updates/MarketReadView';
+import { SoloMarketReadView } from '@/components/updates/SoloMarketRead';
 import { DEMO_FINDINGS } from '@/lib/findings/demo-findings';
 import { demoMarketContext } from '@/lib/market-context';
 import { latestClosedSession, readMayBeStale } from '@/lib/updates/view';
@@ -64,5 +65,20 @@ describe('the finding drawer', () => {
     const unrated = { ...DEMO_FINDINGS[0]!, scores: { ...DEMO_FINDINGS[0]!.scores, total: 0 } };
     render(<InvestigationDrawerStack finding={unrated} stack={[{ type: 'finding', id: unrated.id }]} onPush={() => {}} onBack={() => {}} onClose={() => {}} />);
     expect(screen.getByText('Total').nextElementSibling?.textContent).toBe('NR');
+  });
+});
+
+
+describe('the Solo updates page (row 408)', () => {
+  const read = { kind: 'market_read', session: '2026-12-04', factsHash: 'h', publishedAt: '2026-12-10T01:00:00.000Z', figures: [], prose: null, proseNote: null, writer: null } as never;
+
+  it('says a newer US session may have closed when the read is older than the last close', () => {
+    render(<SoloMarketReadView read={read} now={new Date('2026-12-10T03:25:00Z')} />);
+    expect(screen.getByText(/A newer US session may have closed since this one/)).toBeTruthy();
+  });
+
+  it('says nothing when the read is the latest close', () => {
+    render(<SoloMarketReadView read={{ ...(read as object), session: '2026-12-09' } as never} now={new Date('2026-12-10T03:25:00Z')} />);
+    expect(screen.queryByText(/A newer US session may have closed/)).toBeNull();
   });
 });

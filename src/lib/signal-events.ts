@@ -168,13 +168,17 @@ export function deriveSignalEvents(signals: SignalRow[], now: Date): SignalEvent
     // Bollinger needs band data the scan rows do not carry yet (worker-side next);
     // detectBollingerBreak/computeBollinger are wired + tested for when it lands.
 
+    // The event happened on the bar the scan read, not when this browser first saw it.
+    const barMs = Date.parse(s.lastUpdated);
+    const detectedAt = Number.isFinite(barMs) && barMs <= now.getTime() ? new Date(barMs).toISOString() : now.toISOString();
+
     for (const type of found) {
       events.push({
         id: `${s.symbol}:${type}:${day}`,
         symbol: s.symbol,
         companyName: s.companyName,
         type,
-        detectedAt: now.toISOString(),
+        detectedAt,
         pinnedUntil,
         closeAtDetection: s.close,
         scoreAtDetection: s.score,

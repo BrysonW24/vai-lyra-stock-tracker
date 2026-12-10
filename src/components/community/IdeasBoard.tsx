@@ -1,5 +1,6 @@
 'use client';
 
+import { LocalDay } from '@/components/LocalTime';
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronUp, Lightbulb, Loader2, Plus, X } from 'lucide-react';
 import { communityApiBase, communityParticipantKey, communityStoredKey, forgetCommunityKey } from '@/lib/community';
@@ -31,14 +32,6 @@ interface IdeasResponse {
   demo?: boolean;
   pendingMigration?: boolean;
   error?: string;
-}
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-function fmtDate(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  // The reader's own zone (this renders after load, in the browser), never UTC.
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 
 /** Statuses the maintainer can set; anything else renders as "open" (no badge). */
@@ -274,7 +267,7 @@ export function IdeasBoard() {
               <li key={idea.id} className="glass-row flex items-start gap-3 px-3 py-2.5">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-ink-dim">{fmtDate(idea.createdAt)}</span>
+                    <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-ink-dim"><LocalDay iso={idea.createdAt} /></span>
                     {status && (
                       <span className={`rounded-full border px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.08em] ${status.cls}`}>{status.label}</span>
                     )}

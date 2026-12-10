@@ -67,7 +67,7 @@ describe('Solo market read', () => {
 
   it('names its source and promises no writer', () => {
     render(<SoloMarketReadView read={composeSoloRead(session)} />);
-    expect(screen.getByText(/Yahoo Finance daily prices, worked out 5 Dec/)).toBeTruthy();
+    expect(screen.getByText((_, el) => el?.tagName === 'P' && /Yahoo Finance daily prices, worked out 5 Dec/.test(el.textContent ?? ''))).toBeTruthy();
     expect(document.body.textContent).toContain('No model writes commentary here.');
     expect(document.body.textContent).not.toContain('published');
   });

@@ -49,6 +49,7 @@ export const DROP_REASONS = {
   paperTradeAlertsDisabled: 'paper trade alerts disabled',
   orderApprovalAlertsDisabled: 'order approval alerts disabled',
   watchlistMovementAlertsDisabled: 'watchlist movement alerts disabled',
+  levelAlertsDisabled: 'level alerts disabled',
   portfolioMovementAlertsDisabled: 'portfolio movement alerts disabled',
   themeAlertsDisabled: 'theme alerts disabled',
   macroAlertsDisabled: 'macro alerts disabled',
@@ -290,6 +291,12 @@ export function routeNotification(
       return { deliver: false, reason: DROP_REASONS.noChannels };
     }
     return { deliver: true, channels, deferredToDigest: false };
+  }
+
+  // 4a. The reader's own switch for the "your level" alert. It is on by default and stays outside the
+  // quiet, per-stock and watchlist switches below: a level is something they asked to hear about.
+  if (isReaderLevel(event) && prefs.levelAlerts === false) {
+    return { deliver: false, reason: DROP_REASONS.levelAlertsDisabled };
   }
 
   // 4b. Quiet mode - server-enforced (the localStorage-only version was theatre: the founder
