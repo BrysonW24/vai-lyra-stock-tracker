@@ -23,7 +23,7 @@ const BACKER_KIND: Record<Backer, string> = { government: 'Gov', 'big-tech': 'Bi
 /** The visible mark on every example row: no invented catalyst sits unmarked beside a real company name. */
 function ExampleChip() {
   return (
-    <span data-example-mark className="shrink-0 rounded border border-accent-border/60 bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] font-medium uppercase tracking-[0.08em] text-accent">
+    <span data-example-mark className="shrink-0 rounded border border-accent-border/60 bg-accent-tint px-1.5 py-0.5 font-mono text-xs font-medium uppercase tracking-[0.08em] text-accent">
       Example, made-up
     </span>
   );
@@ -43,7 +43,7 @@ export function SmartMoneyCard({ items = SMART_MONEY, live = false }: { items?: 
         {live ? (
           <span className="shrink-0 rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-ink-2">As of last scan</span>
         ) : (
-          <span className="shrink-0 rounded border border-accent-border bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-accent">Sample</span>
+          <span className="shrink-0 rounded border border-accent-border bg-accent-tint px-1.5 py-0.5 font-mono text-xs uppercase tracking-[0.12em] text-accent">Sample</span>
         )}
       </div>
       <div className="divide-y divide-line">
@@ -59,12 +59,12 @@ export function SmartMoneyCard({ items = SMART_MONEY, live = false }: { items?: 
                 <TickerLogo symbol={item.ticker} size={16} />
                 <span className="font-mono text-sm font-semibold text-ink">{item.ticker}</span>
                 <span className="sm:truncate text-[10px] text-ink-3">{item.company}</span>
-                {!live && <ExampleChip />}
               </div>
               <span className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] ${BACKER_STYLE[item.backer]}`}>
                 {BACKER_KIND[item.backer]} · {item.backerName}
               </span>
             </div>
+            {!live && <div className="mt-1"><ExampleChip /></div>}
             <p className="mt-1 text-[11px] leading-snug text-ink-title">{item.catalyst}</p>
             {/* An example row has no real date: an age beside an invented catalyst reads as news. */}
             {live && <p className="mt-0.5 font-mono text-[10px] text-ink-3">{ago(item.date)}</p>}
@@ -107,7 +107,7 @@ export function SmartMoneyCard({ items = SMART_MONEY, live = false }: { items?: 
               <span className="text-ink-3">Surfaced</span>
               <span className="text-right text-ink-title">{live ? ago(selected.date) : 'Example, no real date'}</span>
               <span className="text-ink-3">Source</span>
-              <span className="text-right text-ink-title">{selected.source}</span>
+              <span className="text-right text-ink-title">{live ? selected.source : 'Example'}</span>
             </div>
             <Link
               href={`/tickers/${selected.ticker}`}

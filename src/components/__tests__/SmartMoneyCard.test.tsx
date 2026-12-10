@@ -42,7 +42,7 @@ describe('SmartMoneyCard', () => {
     render(<SmartMoneyCard />);
     fireEvent.click(screen.getByRole('button', { name: new RegExp(item.company) }));
     // Text queries: jsdom throws computing styles for a role query once the drawer is open.
-    expect(await screen.findByText(item.source)).toBeTruthy();
+    expect(await screen.findByText('Example', { selector: 'span.text-right' })).toBeTruthy();
     expect(screen.getByText(`Open ${item.ticker}`).closest('a')?.getAttribute('href')).toBe(`/tickers/${item.ticker}`);
   });
 });

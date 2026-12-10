@@ -29,7 +29,7 @@ export default async function SmartMoneyPage() {
               ['Big AI', bigAi, 'text-positive'],
             ] as const).map(([label, count, tone]) => (
               <div className="rounded-cell border border-line-strong bg-panel p-2" key={label}>
-                <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{label}{live ? '' : ' (example)'}</p>
+                <p className="text-xs uppercase tracking-[0.04em] text-ink-3">{label}{live ? '' : <span className="block normal-case tracking-normal text-accent">example</span>}</p>
                 <p className={`numeric mt-0.5 truncate font-mono text-sm font-semibold md:text-base ${tone}`}>{count}</p>
               </div>
             ))}
