@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.178.17',
+    date: '2026-12-10',
+    title: 'The demo tour no longer says you are signed in',
+    highlights: [
+      'On the demo tour the account menu now says Demo tour and Not signed in, and offers a free account instead of Sign out.',
+      'Signed-in people see no change.',
+    ],
+  },
+  {
     version: '0.176.0',
     date: '2026-12-07',
     title: 'Share splits counted in chat and marked where unchecked',

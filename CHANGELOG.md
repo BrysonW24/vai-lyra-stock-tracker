@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.178.17] - 2026-12-10
+
+The demo tour no longer says you are signed in.
+
+### Changed
+
+- On the demo tour the account menu now says Demo tour and Not signed in, and offers a free account instead of Sign out.
+- Signed-in people see no change.
+
 ## [0.176.0] - 2026-12-07
 
 Share splits counted in chat and marked where unchecked.
@@ -3895,7 +3904,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.17...HEAD
+[0.178.17]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.178.17
 [0.176.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.6...v0.176.0
 [0.175.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.5...v0.175.6
 [0.175.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.4...v0.175.5
