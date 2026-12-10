@@ -1,4 +1,5 @@
 import { SampleNote } from '@/components/SampleNote';
+import { SourceLink } from '@/components/SourceLink';
 import { Award, FileText, Landmark, type LucideIcon } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
 import { SourceFavicon } from '@/components/SourceFavicon';
@@ -6,12 +7,12 @@ import { listAwards, type GovAward } from '@/lib/gov-awards';
 import type { GovAwardsProvenance } from '@/lib/ingestion/usaspending';
 import { relativeTime } from '@/lib/format';
 
-const KIND_ICON: Record<GovAward['kind'], LucideIcon> = { contract: FileText, grant: Award };
-
-/** A live award is a USAspending row (its id is built as `usa-...`); every other award is a curated example. */
-export function isLiveAward(award: GovAward): boolean {
+/** A live USAspending row carries the `usa-` id the ingest gives it; every other row is a curated example. */
+export function isLiveAward(award: Pick<GovAward, 'id'>): boolean {
   return award.id.startsWith('usa-');
 }
+
+const KIND_ICON: Record<GovAward['kind'], LucideIcon> = { contract: FileText, grant: Award };
 
 /**
  * Audit V4-065: every amount names its currency. Australian amounts already read "A$"; a US amount
@@ -23,7 +24,7 @@ export function amountWithCode(award: GovAward): string {
   return a;
 }
 
-function AwardCard({ award }: { award: GovAward }) {
+function AwardCard({ award, readAt = null }: { award: GovAward; readAt?: string | null }) {
   const Icon = KIND_ICON[award.kind];
   return (
     <div className="rounded-cell border border-line bg-panel p-2.5">
@@ -36,6 +37,11 @@ function AwardCard({ award }: { award: GovAward }) {
             <span className="text-[12px] font-semibold leading-snug text-ink">{award.agency}</span>
             <span className="rounded border border-line-strong bg-chrome px-1 py-0.5 font-mono text-[8px] uppercase tracking-[0.1em] text-ink-2">{award.kind}</span>
             <span className="font-mono text-[9px] text-ink-dim">{award.date}</span>
+            {!isLiveAward(award) && (
+              <span data-example-mark className="rounded border border-accent-border/60 bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] font-medium uppercase tracking-[0.1em] text-accent">
+                Example, made-up figures
+              </span>
+            )}
           </div>
           <p className="mt-0.5 text-[11px] leading-snug text-ink-2">{award.summary}</p>
         </div>
@@ -53,20 +59,25 @@ function AwardCard({ award }: { award: GovAward }) {
             <TickerLogo symbol={t} size={12} /> {t}
           </span>
         ))}
-        <a
-          href={award.source.url}
-          target="_blank"
-          rel="noreferrer"
-          className="ml-auto inline-flex items-center gap-1 font-mono text-[9px] text-ink-3 transition hover:text-ink-title"
-        >
-          <SourceFavicon domain={award.source.domain} sourceName={award.source.name} /> {award.source.name}
-        </a>
+        {isLiveAward(award) ? (
+          // A live award is the record as read: its own source link and the time it was read (row 579).
+          <SourceLink name={award.source.name} href={award.source.url} readAt={readAt} className="ml-auto" />
+        ) : (
+          <a
+            href={award.source.url}
+            target="_blank"
+            rel="noreferrer"
+            className="ml-auto inline-flex items-center gap-1 font-mono text-[9px] text-ink-3 transition hover:text-ink-title"
+          >
+            <SourceFavicon domain={award.source.domain} sourceName={award.source.name} /> {award.source.name}
+          </a>
+        )}
       </div>
     </div>
   );
 }
 
-function RegionSection({ title, flag, awards }: { title: string; flag: string; awards: GovAward[] }) {
+function RegionSection({ title, flag, awards, readAt = null }: { title: string; flag: string; awards: GovAward[]; readAt?: string | null }) {
   return (
     <div>
       <p className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">
@@ -74,7 +85,7 @@ function RegionSection({ title, flag, awards }: { title: string; flag: string; a
       </p>
       <div className="grid gap-2 lg:grid-cols-2">
         {awards.map((a) => (
-          <AwardCard key={a.id} award={a} />
+          <AwardCard key={a.id} award={a} readAt={readAt} />
         ))}
       </div>
     </div>
@@ -147,7 +158,7 @@ export function GovAwardsView({
         </div>
       </div>
 
-      {live.length > 0 && <RegionSection title="Live: United States, from USAspending" flag="🇺🇸" awards={live} />}
+      {live.length > 0 && <RegionSection title="Live: United States, from USAspending" flag="🇺🇸" awards={live} readAt={fetchedAt || null} />}
 
       {examples.length > 0 && (
         <div className="space-y-3" aria-label="Example awards">

@@ -38,7 +38,9 @@ const SECTION_HOME: Record<string, string> = { '/auth': '/auth/login', '/tickers
 
 /** Heatmap tile - amber intensity scales with how much you use the surface. */
 function HeatTile({ surface, label, visits, intensity }: { surface: string; label: string; visits: number; intensity: number }) {
-  const alpha = 0.1 + intensity * 0.85;
+  // The tint stops at 56% so the words on it stay full ink at 4.5 to 1 or better in both themes
+  // (4.69 dark, 6.53 light at the strongest tint); the most-used tiles are marked by their edge.
+  const alpha = 0.1 + intensity * 0.46;
   const strong = intensity >= 0.55;
   return (
     <Link
@@ -48,11 +50,11 @@ function HeatTile({ surface, label, visits, intensity }: { surface: string; labe
       // color-mix on the CSS variable - no raw hex, stays bound to --lyra-accent / --lyra-line.
       style={{
         backgroundColor: `color-mix(in srgb, var(--lyra-accent) ${Math.round(alpha * 100)}%, transparent)`,
-        borderColor: strong ? 'color-mix(in srgb, var(--lyra-accent) 50%, transparent)' : 'var(--lyra-line)',
+        borderColor: strong ? 'var(--lyra-accent)' : 'var(--lyra-line)',
       }}
     >
-      <span className={`text-[11px] font-semibold leading-snug ${strong ? 'text-accent-tint' : 'text-ink'}`}>{label}</span>
-      <span className={`mt-2 font-mono text-[10px] ${strong ? 'text-accent-tint' : 'text-ink-3'}`}>{visits} visit{visits === 1 ? '' : 's'}</span>
+      <span className="text-[11px] font-semibold leading-snug text-ink max-md:text-xs">{label}</span>
+      <span className="mt-2 font-mono text-[10px] text-ink max-md:text-xs">{visits} visit{visits === 1 ? '' : 's'}</span>
     </Link>
   );
 }
