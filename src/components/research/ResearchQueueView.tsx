@@ -74,11 +74,14 @@ export function ResearchQueueView({ current }: { current: Record<string, Current
     return (
       <section className="terminal-panel rounded-panel p-5 text-center">
         <Bookmark className="mx-auto text-ink-dim" size={22} />
-        <p className="mt-2 text-sm font-semibold text-ink">Your research queue is empty</p>
-        <p className="mx-auto mt-1 max-w-sm text-[11px] leading-snug text-ink-3">
-          Tap <span className="text-accent">Save</span> on any ticker. Come back and Lyra shows what has changed since
-          you saved it - score, price, and your own notes.
+        <p className="mt-2 text-sm font-semibold text-ink">Nothing saved yet</p>
+        <p className="mx-auto mt-1 max-w-sm text-xs leading-snug text-ink-3">
+          Open any ticker and tap <span className="text-accent">Save</span> (the bookmark). Saved names appear here, and Lyra shows
+          what has changed since you saved them - score, price, and your own notes.
         </p>
+        <Link href="/radar" className="mt-2 inline-flex min-h-11 items-center px-3 text-xs font-semibold text-accent underline underline-offset-2">
+          Find a name on the Radar
+        </Link>
       </section>
     );
   }
@@ -86,7 +89,7 @@ export function ResearchQueueView({ current }: { current: Record<string, Current
   return (
     <section className="terminal-panel overflow-hidden rounded-panel">
       <div className="border-b border-line px-3 py-2">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Research queue · {items.length}</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Saved · {items.length}</p>
         <p className="mt-0.5 font-mono text-[10px] text-ink-2">Saved ideas, and what has changed since you saved them.</p>
       </div>
       <div className="divide-y divide-line">

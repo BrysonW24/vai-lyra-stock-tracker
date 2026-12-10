@@ -1,6 +1,7 @@
 'use client';
 
 import { Radar, Landmark, Cpu, Wallet, Building2, Gauge, TrendingUp, Layers } from 'lucide-react';
+import { LocalTime } from '@/components/LocalTime';
 import { TickerLogo } from '@/components/TickerLogo';
 import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
 import { SIGNAL_KIND_LABEL, type SignalConvergence, type SignalKind, type SignalDataPoint } from '@/lib/signal-intelligence';
@@ -72,7 +73,6 @@ export function SignalIntelligenceBoard({ convergence, stats, generatedAt }: Sig
         <h2 className="text-sm font-semibold text-ink">Signal intelligence</h2>
         <span
           className="ml-auto rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] text-ink-3"
-          title={`Generated ${generatedAt}`}
         >
           {stats.dataPoints} signals · {stats.convergentEntities} converging
         </span>
@@ -85,6 +85,9 @@ export function SignalIntelligenceBoard({ convergence, stats, generatedAt }: Sig
           footnote="Every score here is deterministic. The AI can explain a convergence but never invents one. Research only - nothing here is a buy or sell call."
         />
       </div>
+      <p className="text-[10px] leading-snug text-ink-3">
+        Worked out <LocalTime iso={generatedAt} />.
+      </p>
       <p className="text-[10px] leading-snug text-ink-2">
         Where multiple independent signals line up right now - government backing, capital, institutional buying,
         supply-chain bottlenecks and turning momentum - ranked by conviction. The most effective data points, first.

@@ -31,7 +31,7 @@ const since = () => screen.getByText(/Since saved:/).textContent;
 describe('ResearchQueueView', () => {
   it('says the queue is empty before anything is saved', () => {
     render(<ResearchQueueView current={now} />);
-    expect(screen.getByText('Your research queue is empty')).toBeTruthy();
+    expect(screen.getByText('Nothing saved yet')).toBeTruthy();
   });
 
   it('shows the score and price move since the name was saved', async () => {
@@ -77,6 +77,6 @@ describe('ResearchQueueView', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove AAA' }));
     expect(loadQueue()).toEqual([]);
-    expect(screen.getByText('Your research queue is empty')).toBeTruthy();
+    expect(screen.getByText('Nothing saved yet')).toBeTruthy();
   });
 });
