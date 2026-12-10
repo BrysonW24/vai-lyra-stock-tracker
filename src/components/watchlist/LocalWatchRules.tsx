@@ -1,5 +1,6 @@
 'use client';
 
+import { RuleTile } from '@/components/TapTip';
 import { APPROACHING_RULE } from '@/lib/watchlist-rule';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -120,16 +121,9 @@ export function SoloWatchlistMetrics({ signals }: { signals: SignalRow[] }) {
   ];
 
   return (
-    <section className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+    <section className="grid grid-cols-2 gap-1.5 min-[400px]:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
       {metrics.map(([label, value, tone]) => (
-        <div className="terminal-panel rounded-cell p-2" key={label} title={label === 'Approaching' ? APPROACHING_RULE : undefined}>
-          <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">
-            {label}
-          </p>
-          <p className={`numeric mt-0.5 truncate font-mono text-sm font-semibold md:text-base ${tone}`}>
-            {value}
-          </p>
-        </div>
+        <RuleTile key={label} label={label} value={value} tone={tone} rule={label === 'Approaching' ? APPROACHING_RULE : undefined} />
       ))}
     </section>
   );
