@@ -1,0 +1,63 @@
+// @vitest-environment jsdom
+/**
+ * V4-072, V4-073, V4-074 (board row 437): three settings screens a first-time user could not read.
+ * The alert score had no explanation, the schedule did not say which time zone its times were in
+ * beside the times, and the AI screen led with five vendors, a key box and a "coming soon" tick box.
+ */
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AccountSettings } from '@/components/AccountSettings';
+import { SchedulePicker } from '@/components/account/SchedulePicker';
+import { PushNotificationSetup } from '@/components/notifications/PushNotificationSetup';
+import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
+
+vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false, createSupabaseBrowserClient: () => null }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
+
+beforeEach(() => {
+  installMemoryStorage();
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('{}', { status: 200 }))));
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('V4-072: what the score levels mean', () => {
+  it('explains 60 and 75 beside the minimum score, and ties the explanation to the slider', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: false, error: 'Sign in to set up notifications.' }), { status: 401 }));
+    render(<PushNotificationSetup />);
+    await screen.findByRole('status');
+    const help = document.getElementById('score-floor-help');
+    expect(help?.textContent).toMatch(/60 and above is a setup that is forming/);
+    expect(help?.textContent).toMatch(/75 and above is a strong one/);
+    expect(document.getElementById('score-floor')?.getAttribute('aria-describedby')).toBe('score-floor-help');
+  });
+});
+
+describe('V4-073: the schedule names its time zone beside the times', () => {
+  it('says which zone the times are in right under the morning and evening note', async () => {
+    render(<SchedulePicker />);
+    const zone = await screen.findByTestId('schedule-zone');
+    expect(zone.textContent).toMatch(/^Times are in .+, this device's time zone\.$/);
+    const heading = screen.getByRole('heading', { name: 'Morning and evening' });
+    expect(heading.compareDocumentPosition(zone) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByLabelText('Morning').compareDocumentPosition(zone) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+  });
+});
+
+describe('V4-074: the AI screen leads with one plain line', () => {
+  it('keeps the vendor list, the key box and the "coming soon" tick box inside an Advanced fold', () => {
+    render(<AccountSettings section="ai" />);
+    expect(screen.getByTestId('ai-plain-line').textContent).toMatch(/Lyra explains in plain English/);
+    const fold = document.querySelector('details') as HTMLDetailsElement;
+    expect(fold.querySelector('summary')?.textContent).toMatch(/^Advanced/);
+    expect(within(fold).getByLabelText('Model')).toBeTruthy();
+    expect(within(fold).getByLabelText(/API key/)).toBeTruthy();
+    expect(within(fold).getByText('Trading bot (paper)')).toBeTruthy();
+    // The confirm-to-act switch is a real choice, so it stays outside the fold.
+    expect(within(fold).queryByText('AI actions (confirm-to-act)')).toBeNull();
+    expect(screen.getByText('AI actions (confirm-to-act)')).toBeTruthy();
+  });
+});

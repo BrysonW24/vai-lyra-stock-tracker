@@ -6,6 +6,7 @@
 // ====== TYPES ======
 
 import type { CapTier } from '@/lib/preferences/profile';
+import type { Beat } from '@/lib/onboarding-beat';
 
 export type SetupPath = 'quick_start' | 'watchlist_first' | 'portfolio_first' | 'full_setup';
 
@@ -141,6 +142,8 @@ export interface OnboardingState {
   capital?: CapitalContext;
   alerts?: AlertPreferences;
   completedSteps: number[];
+  /** Questions passed with "Skip for now" on this run: nothing of theirs is saved (rows 514, 523, 451). */
+  skipped?: Beat[];
 }
 
 // ====== DEFAULTS & CONSTANTS ======
@@ -376,10 +379,14 @@ export function calculateCompletion(state: OnboardingState): number {
  * Snapshots (6) beats - they have no portfolio to enter - so the flow never asks for data that cannot
  * exist. Pure and exported (audit V7): the never-traded disqualifier was inline in the onboarding page
  * with no test, so a regression that stopped dropping 5/6 (or dropped the wrong steps) would ship green.
+ *
+ * They also skip Strategy (10): four more questions about day trading and growth targets, asked of
+ * someone who has just said they are new to this (audit V5-019). They get the standard strategy and
+ * can change it later from the strategy page.
  */
 export function effectiveStepsFor(path: SetupPath, neverTraded: boolean): number[] {
   const steps = SETUP_PATHS[path].steps;
-  return neverTraded ? steps.filter((s) => s !== 5 && s !== 6) : [...steps];
+  return neverTraded ? steps.filter((s) => s !== 5 && s !== 6 && s !== 10) : [...steps];
 }
 
 /**

@@ -1,5 +1,6 @@
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { formatCurrency } from '@/lib/format';
+import { PRESET_STRATEGIES } from '@/lib/strategy';
 
 /**
  * Signed-in user constraints from operator_profiles. This lets Lyra CHECK ideas against the
@@ -29,6 +30,11 @@ export interface UserConstraints {
   beginnerInvolvement?: string | null;
   beginnerLearningStyle?: string | null;
   beginnerHorizon?: string | null;
+  /**
+   * Read from the reader's own saved profile row (not a hand-built object). Only then is a blank a
+   * real gap - a setup question they skipped - that the AI may ask about (audit rows 514, 523, 451).
+   */
+  fromProfile?: boolean;
 }
 
 // Columns present since the onboarding baseline (migrations 003 + 022). Every one is guaranteed on
@@ -81,6 +87,7 @@ export async function getUserConstraints(): Promise<UserConstraints | null> {
     const { data: profile } = await supabase.from('profiles').select('base_currency').eq('id', user.id).maybeSingle();
 
     return {
+      fromProfile: true,
       experienceLevel: (row.experience_level as string) ?? undefined,
       investingStyle: (row.investing_style as string) ?? undefined,
       preferredTimeframe: (row.preferred_timeframe as string) ?? undefined,
@@ -185,6 +192,9 @@ export function buildConstraintsBlock(c: UserConstraints, cardStatesGoal = false
   if (c.investingStyle) lines.push(`- Investing style: ${c.investingStyle.replace(/_/g, ' ')}`);
   if (c.preferredTimeframe) lines.push(`- Preferred timeframe: ${c.preferredTimeframe}`);
   if (effectiveExperience) lines.push(`- Experience: ${effectiveExperience}`);
+  // The strategy question's answer (rows 514, 523, 451): setups are read against the rules they chose.
+  const strategy = c.strategyId ? PRESET_STRATEGIES.find((s) => s.id === c.strategyId) : undefined;
+  if (strategy) lines.push(`- How they pick names: ${strategy.name} - ${strategy.description}`);
 
   // Beginner-branch individualisation. Only populated when tradedBefore === 'no'; each answer earns
   // its own line so the model tailors depth, tone and framing to what THIS beginner told us.
@@ -208,6 +218,30 @@ export function buildConstraintsBlock(c: UserConstraints, cardStatesGoal = false
   }
   if (c.simulationEnabled) lines.push('- Paper/simulation mode is ON - no real money is at stake.');
 
-  if (!lines.length) return '';
-  return `YOUR PROFILE & CONSTRAINTS (CHECK ideas against these and relate them to the goal - flag when something breaches the max position size or does not fit the available cash - but never prescribe a share count or dollar amount; the NOT ADVICE rule wins):\n${lines.join('\n')}`;
+  const missing = c.fromProfile ? missingAnswersBlock(c) : '';
+  if (!lines.length) return missing;
+  return `${missing ? `${missing}\n\n` : ''}YOUR PROFILE & CONSTRAINTS (CHECK ideas against these and relate them to the goal - flag when something breaches the max position size or does not fit the available cash - but never prescribe a share count or dollar amount; the NOT ADVICE rule wins):\n${lines.join('\n')}`;
 }
+
+/**
+ * The setup answers a reader has not given yet. Setup lets every question be skipped ("Skip for now"),
+ * so the AI asks for an answer only when a reply needs it, in context, one at a time - and never
+ * fills the gap with a guess. Empty when nothing is missing.
+ */
+export function missingAnswers(c: UserConstraints): string[] {
+  const brandNew = c.tradedBefore === 'no';
+  const missing: string[] = [];
+  if (!(typeof c.cashAvailable === 'number' && c.cashAvailable > 0)) missing.push('Money to invest (cash available)');
+  if (!brandNew && !c.riskComfort) missing.push('Risk comfort');
+  if (!brandNew && !c.experienceLevel) missing.push('Experience');
+  if (!c.primaryGoal && !c.primaryOutcome) missing.push('Goal');
+  if (!c.strategyId) missing.push('How they pick names (strategy)');
+  return missing;
+}
+
+function missingAnswersBlock(c: UserConstraints): string {
+  const missing = missingAnswers(c);
+  if (!missing.length) return '';
+  return `SETUP ANSWERS NOT GIVEN YET (the reader skipped these; never guess them): ${missing.join('; ')}.\nOnly when a reply genuinely depends on one of these (for example, whether an idea fits their cash), ask for that one answer in one short question, say they can also add it under Change my setup, and answer as far as you can without it. Ask for at most one per reply, and not at all when the question does not depend on it.`;
+}
+

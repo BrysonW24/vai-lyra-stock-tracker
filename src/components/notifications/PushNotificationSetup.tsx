@@ -771,7 +771,11 @@ export function PushNotificationSetup() {
               value={prefs.minRelevanceScore}
               onChange={(event) => updatePrefs({ minRelevanceScore: Number(event.target.value) })}
               className="w-full accent-blue-focus"
+              aria-describedby="score-floor-help"
             />
+            <p id="score-floor-help" className="mt-1 text-[11px] leading-snug text-ink-3">
+              What the score means: 60 and above is a setup that is forming, 75 and above is a strong one. Lower this to hear about more, raise it to hear about fewer.
+            </p>
           </div>
           <input
             type="number"

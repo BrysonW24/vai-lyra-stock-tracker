@@ -142,6 +142,8 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
             <p className="mt-1.5 text-[11px] leading-snug text-ink-2">{goal.subline}</p>
           </>
         )}
+        {/* No goal: no progress or pace, but what the book did against the money put in is still true. */}
+        {noGoal && !noHoldings && <p className="mt-1.5 text-[11px] leading-snug text-ink-2">{goal.returnLine}</p>}
         {totalsNote && <p className="mt-1 text-[11px] leading-snug text-accent">{totalsNote}</p>}
         {otherCurrency && (
           <p data-currency-note className="mt-1 text-[11px] leading-snug text-ink-3">

@@ -66,11 +66,22 @@ describe('buildTradePlan cost + expectancy', () => {
     expect(p.flags).toContain('cost-drag-high');
   });
 
-  it('flags negative expectancy from the base rates', () => {
+  it('flags negative expectancy only from measured history', () => {
+    const outcome = { winRatePct: 70, avgWinPct: 2, avgLossPct: 8 };
+    const measured = buildTradePlan({ ...base, outcome, provenance: 'measured' });
+    expect(measured.expectancy?.edge).toBe('negative');
+    expect(measured.flags).toContain('negative-expectancy');
+    expect(measured.notes.some((note) => /negative expectancy/.test(note))).toBe(true);
+    expect(renderTradePlanText(measured)).toContain('negative-expectancy');
+  });
+
+  it('raises no negative-expectancy flag and no note on illustrative rates', () => {
     const p = buildTradePlan({ ...base, outcome: { winRatePct: 70, avgWinPct: 2, avgLossPct: 8 }, provenance: 'illustrative' });
     expect(p.expectancy?.edge).toBe('negative');
-    expect(p.flags).toContain('negative-expectancy');
     expect(p.provenance).toBe('illustrative');
+    expect(p.flags).not.toContain('negative-expectancy');
+    expect(p.notes.some((note) => /negative expectancy/.test(note))).toBe(false);
+    expect(renderTradePlanText(p)).not.toContain('negative-expectancy');
   });
 
   it('flags cost-exceeds-edge when friction wipes out a thin positive edge', () => {

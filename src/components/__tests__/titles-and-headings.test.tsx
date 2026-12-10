@@ -68,10 +68,10 @@ describe('tab titles', () => {
 describe('one main heading a screen', () => {
   it('sign in and create account each have one, in the words under the logo', () => {
     const login = render(<AuthForm mode="login" />);
-    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Sign in to your console']);
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Sign in to Lyra']);
     login.unmount();
     render(<AuthForm mode="signup" />);
-    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Create your operator account']);
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Create your Lyra account']);
   });
 
   it('a screen with no visible title gets a heading that takes no space', () => {
