@@ -20,6 +20,9 @@ export default function Loading() {
           <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-info [animation-delay:-0.15s]" />
           <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-deep" />
         </div>
+        {/* Words from the first moment: a mark and three dots alone say nothing to a new visitor or a
+            screen reader (audit V5B-022). The watchdog adds the reload offer if the wait runs long. */}
+        <p role="status" className="text-sm text-ink-3">Loading Lyra...</p>
         <LoadingWatchdog />
       </div>
     </div>

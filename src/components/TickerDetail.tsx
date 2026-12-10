@@ -148,7 +148,7 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Current metrics</p>
-                  <p className="mt-1 text-[10px] leading-snug text-ink-dim">Tap the ? on any metric for what it means and a link into the academy.</p>
+                  <p className="mt-1 text-[10px] leading-snug text-ink-dim">Select the ? on any metric for what it means and a link into the academy.</p>
                   <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 font-mono text-xs">
                     <span className="inline-flex items-center gap-1 text-ink-3">RSI <MetricHelp moduleId="rsi" /></span>
                     <span className="text-right text-ink-title">{formatNumber(signal.rsi)} {trendArrow(signal.rsiDelta)} {formatSignedNumber(signal.rsiDelta)}</span>

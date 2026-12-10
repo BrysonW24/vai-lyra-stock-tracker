@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.185.131',
+    date: '2026-12-11',
+    title: 'The loading screen says it is loading',
+    highlights: [
+      'While a page loads, the screen now says "Loading Lyra..." under the mark. Before, it showed the mark and three dots with no words until eight seconds had passed.',
+      'On a stock page the hint above the metrics says "Select the ?" in place of "Tap the ?", which only made sense on a phone.',
+    ],
+  },
+  {
     version: '0.185.0',
     date: '2026-12-11',
     title: 'Train 29: a source on every row, a stricter market story, your own yesterday',
