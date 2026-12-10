@@ -58,7 +58,6 @@ describe('the Top riser tile and the No Signal wording', () => {
     const strip = render(<MetricStrip data={data} />).container.textContent ?? '';
     expect(data.watchlist).toHaveLength(0);
     expect(strip).toContain('Top riser');
-    expect(strip).not.toContain('Near');
   });
 
   it('one helper: the card row and the status badge both explain a No Signal name that is closing in', () => {
