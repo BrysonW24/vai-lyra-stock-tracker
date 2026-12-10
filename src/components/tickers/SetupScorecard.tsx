@@ -1,6 +1,7 @@
 import type { ScoreBreakdown, SignalRow, SignalStatus } from '@/types/scanner';
 import { buildScoreBreakdown } from '@/lib/score-breakdown';
 import { formatSignedPercent } from '@/lib/format';
+import { FACTOR_BANDS } from '@/lib/score-bands';
 import { TrackRecordLink } from '@/components/track-record/TrackRecordLink';
 
 /**
@@ -35,15 +36,15 @@ export function trendWord(pct: number, vsAverage: number): string {
 export function reading(signal: SignalRow, key: keyof ScoreBreakdown, pct = 100): { metric: string; band: string } {
   switch (key) {
     case 'rsiScore':
-      return { metric: `RSI ${signal.rsi.toFixed(1)}`, band: 'reset band 35-50' };
+      return { metric: `RSI ${signal.rsi.toFixed(1)}`, band: FACTOR_BANDS.rsi };
     case 'macdScore':
-      return { metric: `hist ${signal.macdHistogram.toFixed(2)} · ${signal.macdState.toLowerCase()}`, band: 'negative, turning up' };
+      return { metric: `hist ${signal.macdHistogram.toFixed(2)} · ${signal.macdState.toLowerCase()}`, band: FACTOR_BANDS.macd };
     case 'priceLocationScore':
-      return { metric: `${signal.distanceFromLow.toFixed(1)}% above 60d low`, band: 'within ~10%' };
+      return { metric: `${signal.distanceFromLow.toFixed(1)}% above 60d low`, band: FACTOR_BANDS.priceLocation };
     case 'trendScore':
       return { metric: `${formatSignedPercent(signal.priceVsSma200)} vs 200MA`, band: trendWord(pct, signal.priceVsSma200) };
     case 'volumeScore':
-      return { metric: `${signal.volumeRatio.toFixed(2)}x volume`, band: '0.8x+ confirms' };
+      return { metric: `${signal.volumeRatio.toFixed(2)}x volume`, band: FACTOR_BANDS.volume };
     default:
       return { metric: '', band: '' };
   }

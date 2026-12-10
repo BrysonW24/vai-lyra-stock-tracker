@@ -8,6 +8,7 @@ import { isPriced, totalsByCurrency, NO_COST, hasCost, splitCaveat, gainNotes } 
 import { tradingCurrency } from '@/lib/fx';
 import type { DashboardData } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
+import { rsiInBand, scoringBandsLine } from '@/lib/score-bands';
 import { SAMPLE_MACRO_LINE, scanBasisLine, screenLine } from '@/lib/ai/scan-basis';
 import { derivePrimeSetups } from '@/lib/prime-setups';
 import { deriveCatalystRadar } from '@/lib/catalysts';
@@ -349,6 +350,13 @@ export function buildGrounding(
   lines.push(scanBasisLine(data.latestRun?.finishedAt, now));
   const where = screenLine(screen);
   if (where) lines.push(where);
+  lines.push(scoringBandsLine());
+  // On a ticker page the reader is looking at that name's scorecard: its reading against the band, decided here.
+  const onPage = /^\/tickers\/([A-Za-z0-9.-]{1,12})$/.exec(screen ?? '')?.[1]?.toUpperCase();
+  const pageSignal = onPage ? data.signals.find((s) => s.symbol === onPage) : undefined;
+  if (pageSignal) {
+    lines.push(`THIS PAGE: ${pageSignal.symbol} RSI ${pageSignal.rsi.toFixed(1)} - ${rsiInBand(pageSignal.rsi) ? 'inside' : 'outside'} the RSI reset band 35-50.`);
+  }
 
   if (data.portfolio.length > 0) {
     const book = totalsByCurrency(data.portfolio)
