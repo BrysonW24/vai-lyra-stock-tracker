@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.182.20] - 2026-12-10
+
+The Solo watchlist says when a name is priced but not scored.
+
+### Changed
+
+- On the Solo watchlist, a note now says that names outside Lyra's hourly scan are priced but not scored on Solo, and that with an account Lyra scores names you add within about an hour, when it can read their price history. It sits where the name is added, as on the portfolio.
+
 ## [0.182.12] - 2026-12-10
 
 Solo says names outside the hourly scan are priced but not scored.
@@ -4025,7 +4033,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.12...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.20...HEAD
+[0.182.20]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.12...v0.182.20
 [0.182.12]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.182.12
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
 [0.181.27]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.27

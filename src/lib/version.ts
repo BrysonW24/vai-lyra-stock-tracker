@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.182.20',
+    date: '2026-12-10',
+    title: 'The Solo watchlist says when a name is priced but not scored',
+    highlights: [
+      'On the Solo watchlist, a note now says that names outside Lyra\'s hourly scan are priced but not scored on Solo, and that with an account Lyra scores names you add within about an hour, when it can read their price history. It sits where the name is added, as on the portfolio.',
+    ],
+  },
+  {
     version: '0.182.12',
     date: '2026-12-10',
     title: 'Solo says names outside the hourly scan are priced but not scored',
