@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.23',
+    date: '2026-12-10',
+    title: 'Track record: a return is only shown once its days have happened',
+    highlights: [
+      'The 5, 20 and 60 day columns of the track record no longer fill in a young setup with its latest return. A horizon stays blank until its days have passed, and nightly labelling fills it in.',
+    ],
+  },
+  {
     version: '0.178.49',
     date: '2026-12-10',
     title: 'Setup steps show one idea at a readable size on a phone',
