@@ -1,7 +1,10 @@
+import { relativeTime } from '@/lib/format';
+
 /**
  * The one label for content that is not live fact (phone standard section 7): a chip plus a short
- * phrase, on one line, directly under the screen title. A screen shows at most one; where several
- * apply the strongest wins (Example, then Sample, then Stale) - use `strongestLabel`.
+ * phrase, directly under the screen title. A screen shows at most one; where several apply the
+ * strongest wins (Example, then Sample, then Stale) - use `strongestLabel`. The short default
+ * phrases fit one line; a long custom phrase wraps to a second line and never ends in an ellipsis.
  */
 export type DataLabelKind = 'example' | 'sample' | 'stale';
 
@@ -18,12 +21,13 @@ export function strongestLabel(kinds: ReadonlyArray<DataLabelKind | null | undef
   return ORDER.find((kind) => kinds.includes(kind)) ?? null;
 }
 
-export function DataLabel({ kind, phrase }: { kind: DataLabelKind; phrase?: string }) {
+export function DataLabel({ kind, phrase, updatedAt }: { kind: DataLabelKind; phrase?: string; /** Stale only: ISO timestamp of the last good data, read as "Updated 3 hours ago". */ updatedAt?: string | null }) {
   const copy = COPY[kind];
+  const text = phrase ?? (kind === 'stale' && updatedAt ? `Updated ${relativeTime(updatedAt)}` : copy.phrase);
   return (
-    <p role="note" data-label={kind} className="mb-3 flex items-center gap-2 whitespace-nowrap font-mono text-xs text-ink-2">
-      <span className="rounded border border-line-strong bg-chrome px-1.5 py-0.5 font-semibold uppercase tracking-[0.1em] text-ink">{copy.chip}</span>
-      <span className="truncate">{phrase ?? copy.phrase}</span>
+    <p role="note" data-label={kind} className="mb-3 flex items-start gap-2 font-mono text-xs text-ink-2">
+      <span className="shrink-0 whitespace-nowrap rounded border border-line-strong bg-chrome px-1.5 py-0.5 font-semibold uppercase tracking-[0.1em] text-ink">{copy.chip}</span>
+      <span className="min-w-0 py-0.5">{text}</span>
     </p>
   );
 }

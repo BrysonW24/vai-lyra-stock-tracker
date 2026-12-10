@@ -28,7 +28,8 @@ export const RELEASES: Release[] = [
     title: 'Shared phone pieces: one example label, empty state, stat tile and list row',
     highlights: [
       'New shared building blocks for phone screens: one Example, Sample or Stale label that stays on one line, an empty-state card, a stat tile that is never more than two across, and a 44px list row.',
-      'The stat tile and list row take a loading state: a skeleton in place of the figure, never a placeholder value that reads as an answer.',
+      'The stat tile and list row format typed figures themselves: a money figure is never cut with an ellipsis (it steps down a size, then wraps), a missing value shows a dash and the reason, and every change carries a sign and an up or down mark. They take a loading state that is the same height as the loaded one.',
+      'The empty-state learn-more link is a 44px tap target, and the stale label reads how old the data is.',
       'Nothing on screen changes yet: the next releases move each screen onto these pieces.',
     ],
   },

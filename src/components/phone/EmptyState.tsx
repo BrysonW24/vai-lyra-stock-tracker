@@ -31,7 +31,7 @@ export function EmptyState({
         </button>
       )}
       {learnMore && (
-        <Link prefetch={false} href={learnMore.href} className="inline-block py-1 text-sm text-blue-info underline-offset-2 hover:underline">
+        <Link prefetch={false} href={learnMore.href} className="inline-flex min-h-11 min-w-11 items-center justify-center px-3 text-sm text-blue-info underline-offset-2 hover:underline">
           {learnMore.label}
         </Link>
       )}
