@@ -17,6 +17,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from workers.stock_scanner.cgt_radar import send_cgt_notices
+from workers.stock_scanner.reader_day import reader_date
 from workers.stock_scanner.config import Settings, load_settings
 from workers.stock_scanner.event_radar import send_event_notices
 from workers.stock_scanner.goal_standing import add_goal_standing
@@ -187,7 +188,8 @@ def send_digests(
         return 0
 
     split_history = split_history or YahooSplits()
-    day = now.date().isoformat()
+    # One run a week-night, so the Friday session's weekly report is decided on the run's weekday; every date a
+    # reader sees or a dedupe key carries is the READER's calendar day (row 529), set per account below.
     is_friday = now.weekday() == 4
     sent = 0
 
@@ -212,6 +214,8 @@ def send_digests(
             if unreadable == len(user_ids):
                 raise
             continue
+        today = reader_date(now, user_id)
+        day = today.isoformat()
         jobs: list[tuple[str, str, list[dict[str, Any]], datetime]] = []
         # With reader guides on, a holder's morning message is their guide: one, not two.
         guided = guide_replaces_digest(getattr(repo, "client", None), user_id)
@@ -228,7 +232,7 @@ def send_digests(
             alerts = repo.load_alerts_since(since, user_id=user_id)
             title, body, payload = compose_digest(signals, alerts, window_label)
             if notification_type == "daily_digest":
-                items = adjust_watchlist_for_splits(repo.load_watchlist_items(user_id=user_id), split_history, now.date())
+                items = adjust_watchlist_for_splits(repo.load_watchlist_items(user_id=user_id), split_history, today)
                 # A level that cannot be checked is never reported as not crossed.
                 resplit = [item.level_note for item in sorted(items, key=lambda item: item.symbol) if item.target_unchecked]
                 levelled = [item.symbol for item in items if item.target_price]
@@ -255,7 +259,7 @@ def send_digests(
                         lines.insert(max(len(lines) - 1, 0), aud_line)
                         body = "\n".join(lines)
                 body = add_goal_standing(repo, settings.default_timeframe, user_id, body, now)
-            result = queued_send(queue, user_id, "digest", notification_type, now.date(), now, lambda: dispatch_notification(
+            result = queued_send(queue, user_id, "digest", notification_type, today, now, lambda: dispatch_notification(
                 settings,
                 user_id=user_id,
                 symbol="MARKET",
