@@ -10,15 +10,6 @@ interface ModelsAnimationProps {
 }
 
 // The six-model pipeline, in scan order. Mirrors src/lib/models/registry.ts labelling.
-const PIPELINE = [
-  { key: 'M1', label: 'Domain scores' },
-  { key: 'M2', label: 'Winner classifier' },
-  { key: 'M3', label: 'Analogues' },
-  { key: 'M4', label: 'Archetype & rank' },
-  { key: 'M5', label: 'Risk gates' },
-  { key: 'M6', label: 'Timing & network' },
-];
-
 // Real output from the engine's illustrative demo run (see src/lib/emerging-winner/demo.ts) - not
 // invented numbers: QBIT surfaces as the top candidate, HYPE is blocked by the risk gates.
 const CANDIDATE = {
@@ -73,57 +64,35 @@ export function ModelsAnimation({ onComplete }: ModelsAnimationProps) {
 
       <ExampleNote />
 
-      {/* Six-model pipeline strip */}
-      <div
-        className="mb-2 flex flex-wrap items-center justify-center gap-1.5 transition-all duration-500"
-        style={{ opacity: stage >= 1 ? 1 : 0, transform: stage >= 1 ? 'translateY(0)' : 'translateY(10px)' }}
-      >
-        {PIPELINE.map((m, i) => (
-          <span key={m.key} className="flex items-center gap-1.5">
-            <span
-              className="terminal-panel rounded border border-pending/25 px-2 py-1"
-              style={{
-                opacity: stage >= 1 ? 1 : 0,
-                transition: `opacity 350ms ease ${i * 110}ms`,
-              }}
-            >
-              <span className="font-mono text-[9px] font-semibold text-pending">{m.key}</span>{' '}
-              <span className="font-mono text-[9px] text-ink-2">{m.label}</span>
-            </span>
-            {i < PIPELINE.length - 1 && <span className="font-mono text-[9px] text-ink-dim">→</span>}
-          </span>
-        ))}
-      </div>
-
       {/* Candidate scorecard */}
       <div
         className="terminal-panel mb-2 overflow-hidden rounded-panel border border-blue-focus/25 transition-all duration-500"
         style={{ opacity: stage >= 2 ? 1 : 0, transform: stage >= 2 ? 'translateY(0)' : 'translateY(12px)' }}
       >
         <div className="flex items-center justify-between border-b border-line bg-chrome px-3 py-2">
-          <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-blue-focus">
-            Emerging Winner Engine · Research queue
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-blue-focus">
+            Research queue
           </span>
-          <span className="rounded-full border border-blue-focus/30 bg-blue-tint px-2 py-0.5 font-mono text-[9px] text-blue-focus">
+          <span className="rounded-full border border-blue-focus/30 bg-blue-tint px-2 py-0.5 font-mono text-[11px] text-blue-focus">
             Beta
           </span>
         </div>
         <div className="p-3">
-          <div className="mb-2 flex items-baseline gap-3">
+          <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1.5">
             <span className="text-sm font-semibold text-ink">{CANDIDATE.ticker}</span>
-            <span className="rounded border border-accent/40 bg-accent-tint px-2 py-0.5 font-mono text-[10px] text-accent">
+            <span className="whitespace-nowrap rounded border border-accent/40 bg-accent-tint px-2 py-0.5 font-mono text-[11px] text-accent">
               {CANDIDATE.archetype}
             </span>
-            <span className="ml-auto font-mono text-xs text-ink-2">
-              Winner similarity <span className="font-semibold text-positive">{CANDIDATE.similarity}</span>/100
+            <span className="w-full whitespace-nowrap font-mono text-xs text-ink-2">
+              Similarity <span className="font-semibold text-positive">{CANDIDATE.similarity}</span>/100
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-2">
             {CANDIDATE.domains.map((d, i) => (
               <div key={d.label}>
                 <div className="mb-0.5 flex items-baseline justify-between">
-                  <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-ink-3">{d.label}</span>
-                  <span className="font-mono text-[10px] font-semibold text-ink">{d.value}</span>
+                  <span className="truncate font-mono text-[11px] uppercase tracking-[0.06em] text-ink-3">{d.label}</span>
+                  <span className="font-mono text-[11px] font-semibold text-ink">{d.value}</span>
                 </div>
                 <div className="h-1 overflow-hidden rounded-full bg-well">
                   <div
@@ -137,7 +106,7 @@ export function ModelsAnimation({ onComplete }: ModelsAnimationProps) {
               </div>
             ))}
           </div>
-          <p className="mt-2 font-mono text-[9px] text-ink-dim">
+          <p className="mt-2 font-mono text-[11px] text-ink-dim">
             Scored against the shape of past winners · what&apos;s missing is always shown
           </p>
         </div>
@@ -145,17 +114,17 @@ export function ModelsAnimation({ onComplete }: ModelsAnimationProps) {
 
       {/* Risk gate verdicts - the honest half */}
       <div
-        className="mb-2 grid grid-cols-1 gap-2 md:grid-cols-2 transition-all duration-500"
+        className="grid grid-cols-1 gap-2 transition-all duration-500"
         style={{ opacity: stage >= 3 ? 1 : 0, transform: stage >= 3 ? 'translateY(0)' : 'translateY(10px)' }}
       >
         <div className="terminal-panel rounded-panel border border-positive/30 px-3 py-2">
           <div className="flex items-center justify-between">
             <span className="font-mono text-xs font-semibold text-ink">{CANDIDATE.ticker}</span>
-            <span className="rounded border border-positive/50 bg-positive-tint px-2 py-0.5 font-mono text-[9px] font-semibold text-positive">
+            <span className="rounded border border-positive/50 bg-positive-tint px-2 py-0.5 font-mono text-[11px] font-semibold text-positive">
               RISK GATES · PASS
             </span>
           </div>
-          <p className="mt-1 font-mono text-[9px] leading-snug text-ink-3">
+          <p className="mt-1 font-mono text-[11px] leading-snug text-ink-3">
             Survivability, dilution, manipulation, liquidity, downside - all five gates clear. Surfaced
             for deep research.
           </p>
@@ -163,27 +132,14 @@ export function ModelsAnimation({ onComplete }: ModelsAnimationProps) {
         <div className="terminal-panel rounded-panel border border-negative/30 px-3 py-2">
           <div className="flex items-center justify-between">
             <span className="font-mono text-xs font-semibold text-ink">{BLOCKED.ticker}</span>
-            <span className="rounded border border-negative/50 bg-negative/10 px-2 py-0.5 font-mono text-[9px] font-semibold text-negative-soft">
+            <span className="rounded border border-negative/50 bg-negative/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-negative-soft">
               BLOCKED · EXCLUDED
             </span>
           </div>
-          <p className="mt-1 font-mono text-[9px] leading-snug text-ink-3">
+          <p className="mt-1 font-mono text-[11px] leading-snug text-ink-3">
             {BLOCKED.reason}. The pump signature is caught and kept out of the queue.
           </p>
         </div>
-      </div>
-
-      {/* Shadow-live honesty footer */}
-      <div
-        className="relative overflow-hidden rounded-panel border border-blue-focus/20 bg-gradient-to-r from-ground via-blue-tint to-ground px-4 py-3 transition-all duration-500"
-        style={{ opacity: stage >= 4 ? 1 : 0, transform: stage >= 4 ? 'translateY(0)' : 'translateY(8px)' }}
-      >
-        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-blue-focus/40 to-transparent" />
-        <p className="font-mono text-[10px] leading-snug text-ink-dim">
-          Built, not switched on yet. Once it is, every prediction is logged and judged against what actually happened.
-          A model is promoted only after its track record earns it. Research only - the engine never
-          says what to trade, and the risks are always on the card.
-        </p>
       </div>
     </div>
   );

@@ -97,7 +97,7 @@ export function ChooseMarketAnimation({
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">
               Portfolio
             </p>
-            <span className="inline-flex items-center justify-center w-5 h-5 rounded border border-line-strong text-[9px] text-blue-focus font-mono">
+            <span className="inline-flex items-center justify-center w-5 h-5 rounded border border-line-strong text-[11px] text-blue-focus font-mono">
               {PORTFOLIO_EXAMPLE.length}
             </span>
           </div>
@@ -130,7 +130,7 @@ export function ChooseMarketAnimation({
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">
               Watchlist
             </p>
-            <span className="inline-flex items-center justify-center w-5 h-5 rounded border border-line-strong text-[9px] text-positive font-mono">
+            <span className="inline-flex items-center justify-center w-5 h-5 rounded border border-line-strong text-[11px] text-positive font-mono">
               {WATCHLIST_EXAMPLE.length}
             </span>
           </div>
