@@ -15,6 +15,12 @@ function billions(usdM: number): string {
   return `$${(usdM / 1000).toFixed(1)}B`;
 }
 
+/** The tab is named for the listing: "HELX IPO · Lyra". */
+export async function generateMetadata({ params }: { params: Promise<{ symbol: string }> }) {
+  const { symbol } = await params;
+  return { title: `${decodeURIComponent(symbol).toUpperCase()} IPO` };
+}
+
 export default async function IpoDetailPage({ params }: { params: Promise<{ symbol: string }> }) {
   const { symbol } = await params;
   const lookup = await getIpoBySymbolLive(symbol);

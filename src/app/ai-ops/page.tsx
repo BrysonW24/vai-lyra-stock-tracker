@@ -32,6 +32,8 @@ function Tile({ label, value, tone }: { label: string; value: string; tone?: str
 }
 
 // PanelCard (PATTERNS.md): soft glass panel for the grouped tables/lists.
+export const metadata = { title: 'AI Ops' };
+
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="terminal-panel-soft rounded-panel p-3">

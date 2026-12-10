@@ -6,7 +6,7 @@ import { BRAND_NAME } from '@/lib/brand';
 import { POLICY } from './policy-date';
 
 export const metadata: Metadata = {
-  title: `Privacy Policy - ${BRAND_NAME}`,
+  title: 'Privacy Policy',
   description: `How ${BRAND_NAME} collects, uses, and protects your data.`,
 };
 
