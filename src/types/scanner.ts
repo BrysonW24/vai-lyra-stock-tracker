@@ -185,6 +185,8 @@ export interface WatchlistRow {
   /** The level could not be checked: no trigger and no distance, and targetBuyZone is what was typed. */
   levelUnchecked?: boolean;
   currentPrice: number;
+  /** The day's change in percent, or null when there is no day change yet (one daily bar, or no quote). */
+  dayChangePct?: number | null;
   distanceToTarget: number;
   signalScore: number;
   scoreDelta: number;

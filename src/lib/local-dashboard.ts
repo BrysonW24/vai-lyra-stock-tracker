@@ -9,6 +9,7 @@ import type {
 } from '@/types/scanner';
 import type { LocalHolding } from '@/lib/local-portfolio';
 import { inNewShares, type HoldingSplit } from '@/lib/holding-splits';
+import { dayChangeOf } from '@/lib/day-change';
 import { readLevel, type SplitHistory } from '@/lib/level-splits';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
 import { currencyForSymbol } from '@/lib/symbols';
@@ -16,7 +17,11 @@ import { APPROACHING_WITHIN_PCT, DEFAULT_TARGET_SIGNAL_SCORE } from '@/lib/watch
 import type { LocalWatchItem } from '@/lib/local-watchlist';
 
 /** Live prices for names outside the scan, by symbol, and what a share split means for a holding. */
+<<<<<<< HEAD
 export type LocalQuotes = Record<string, { price?: number; currency: string | null; asOf?: string | null; split?: HoldingSplit; retired?: boolean; splitsRead?: 'ok' | 'failed' }>;
+=======
+export type LocalQuotes = Record<string, { price?: number; changePercent?: number | null; currency: string | null; split?: HoldingSplit; retired?: boolean; splitsRead?: 'ok' | 'failed' }>;
+>>>>>>> origin/main
 
 /**
  * Keep the shared market scan while removing every private-looking sample field.
@@ -243,6 +248,7 @@ export function buildLocalWatchlistRows(
         ...(reading.note ? { levelNote: reading.note } : {}),
         ...(level === null ? { levelUnchecked: true } : {}),
         currentPrice,
+        dayChangePct: dayChangeOf(scanned, signal?.priceChange1d, quotes[item.symbol]?.changePercent),
         distanceToTarget,
         signalScore: signal?.score ?? 0,
         scoreDelta: signal?.scoreDelta ?? 0,

@@ -80,6 +80,7 @@ import { ViewModeToggle } from '@/components/simple/ViewModeToggle';
 import { DEFAULT_VIEW_MODE, SHORT_NAV_HREFS, SHORT_NAV_NAMES, SIMPLE_NAV_HREFS, SIMPLE_NAV_NAMES, type ViewMode } from '@/lib/view-mode';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { openLauncher } from '@/lib/launcher-events';
+import { BRIEFING_NAV_LABEL } from '@/lib/nav-labels';
 
 // The full section map, grouped BY JOB (what you're trying to do), not by data type. A slim set of
 // daily-drivers (`primary`) stays permanently on the rail / bottom bar; everything else lives one
@@ -108,7 +109,7 @@ const navItems: NavItem[] = [
   { href: '/wire', label: 'Live Wire', short: 'Wire', icon: Rss, bucket: 'discover' },
   { href: '/findings', label: 'Findings', short: 'Find', icon: Telescope, bucket: 'discover' },
   // RESEARCH - dig into the evidence
-  { href: '/briefing', label: 'AI Briefing', short: 'Brief', icon: Radio, bucket: 'research' },
+  { href: '/briefing', label: BRIEFING_NAV_LABEL, short: 'Brief', icon: Radio, bucket: 'research' },
   { href: '/updates', label: 'Updates', short: 'Updates', icon: Sunrise, bucket: 'research' },
   { href: '/intelligence', label: 'Intelligence', short: 'Intel', icon: Newspaper, bucket: 'research' },
   { href: '/filings', label: 'Filings & Evidence', short: 'Filings', icon: FileText, bucket: 'research' },

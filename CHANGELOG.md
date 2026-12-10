@@ -6,13 +6,28 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.194.102] - 2026-12-11
+## [0.195.102] - 2026-12-11
 
 The portfolio says when each price is from.
 
 ### Changed
 
 - Each price in your portfolio now says what session it is from, the same way the watchlist does: a time in the exchange's zone while the market is open, the close and its day otherwise, and stale when it is more than a trading day old.
+
+## [0.195.0] - 2026-12-11
+
+Train 39.
+
+### Changed
+
+- Investor changes say when a quarter is missing: When the filing a manager's changes are compared with is more than a quarter older, the card says so.
+- Change my setup rows open their question: Each of the seven rows in Change my setup (What you own, Names to watch, Markets and company sizes, Goal and risk, How you pick a name, Money to invest, Alerts) now opens its own question when tapped; before, the address changed but the list stayed on screen and nothing could be changed without reloading.
+- Honest track record and simulation wording: The track record shows 12,688 with a comma, says when Strong has not beaten Watchlist, and explains that counts overlap.
+- Home lists show three each on a phone: Home shows three items in each list (news, contract awards, government-backed small caps and themes) instead of five or all of them, so the page stays short on a phone. Each list keeps its link to the full page.
+- Watchlist rows show the day's change
+- An empty IPO page points back to Calendar: When no IPO listings have synced, the IPO page now offers a Back to Calendar button instead of ending there, and says when the feed was last checked if that time is known. It never shows a time it does not have.
+- A page for a stock you hold, even when Lyra does not score it: Opening a stock you hold that Lyra does not scan no longer says only that it is not in the current scan. The page now says you hold it, with your shares, your average cost, its live price and your gain, and still says plainly that it has no score.
+- AI Briefing is marked paused in the menu: The menu entry for the AI Briefing now says it is paused. The page and its past briefings are still there to read.
 
 ## [0.194.0] - 2026-12-11
 
@@ -4256,8 +4271,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.194.102...HEAD
-[0.194.102]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.194.0...v0.194.102
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.102...HEAD
+[0.195.102]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.0...v0.195.102
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0

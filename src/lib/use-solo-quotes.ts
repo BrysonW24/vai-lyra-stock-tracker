@@ -25,9 +25,15 @@ const cache = new Map<string, { at: number; quote: Promise<Quote | null> }>();
 async function requestQuote(symbol: string): Promise<Quote | null> {
   try {
     const response = await requestTickerLookup(symbol);
+<<<<<<< HEAD
     const body = (await response.json()) as { valid?: boolean; retired?: boolean; price?: number | null; currency?: string | null; asOf?: string | null };
     if (body.retired) return { currency: null, retired: true };
     return body.valid && typeof body.price === 'number' ? { price: body.price, currency: body.currency ?? null, asOf: body.asOf ?? null } : null;
+=======
+    const body = (await response.json()) as { valid?: boolean; retired?: boolean; price?: number | null; currency?: string | null; changePercent?: number | null };
+    if (body.retired) return { currency: null, retired: true };
+    return body.valid && typeof body.price === 'number' ? { price: body.price, currency: body.currency ?? null, changePercent: body.changePercent ?? null } : null;
+>>>>>>> origin/main
   } catch {
     return null;
   }
