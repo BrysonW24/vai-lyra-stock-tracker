@@ -23,3 +23,23 @@ describe('smart money extraction check', () => {
     expect(SMART_MONEY_EXTRACTION.check('no json here', { headlines }, SMART_MONEY_EXTRACTION.render({ headlines })).status).toBe('validation_failed');
   });
 });
+
+describe('with the source articles known (every item shows its link)', () => {
+  const articles = [
+    { url: 'https://news.example/rklb', source: 'Wire', datetime: 1_764_547_200 },
+    { url: 'javascript:alert(1)', source: 'Bad', datetime: 1_764_547_200 },
+  ];
+  const run = (rows: unknown[]) => SMART_MONEY_EXTRACTION.check(JSON.stringify(rows), { headlines, articles }, SMART_MONEY_EXTRACTION.render({ headlines, articles }));
+
+  it('takes the link, outlet and date from the article, not from the model', () => {
+    const result = run([{ ...row('RKLB', 'Rocket Lab'), n: 1, source: 'made up', date: '1999-01-01' }]);
+    expect(result.status === 'ok' && result.value[0]).toMatchObject({ url: 'https://news.example/rklb', source: 'Wire', date: '2025-12-01T00:00:00.000Z' });
+  });
+
+  it('drops a row with no headline number, a wrong one, an unsafe link, or a headline that does not name it', () => {
+    expect(run([row('RKLB', 'Rocket Lab')]).status).toBe('validation_failed');
+    expect(run([{ ...row('RKLB', 'Rocket Lab'), n: 9 }]).status).toBe('validation_failed');
+    expect(run([{ ...row('IONQ', 'IonQ Inc'), n: 2 }]).status).toBe('validation_failed');
+    expect(run([{ ...row('IONQ', 'IonQ Inc'), n: 1 }]).status).toBe('validation_failed');
+  });
+});

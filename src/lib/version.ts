@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.192.12',
+    date: '2026-12-11',
+    title: 'Smart money runs live on the open models, every item linked',
+    highlights: [
+      'Smart money can now be extracted live by the free open models; every item links to its article and rows without a real link are dropped.',
+      'Text on the card is 12px or larger.',
+    ],
+  },
+  {
     version: '0.192.0',
     date: '2026-12-11',
     title: 'Train 36: setup that only adds, labelled sign-in, honest figures, GMT days, phone and theme fixes',
