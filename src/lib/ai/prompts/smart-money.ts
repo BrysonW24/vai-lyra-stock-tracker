@@ -59,7 +59,7 @@ export function namedInHeadlines(item: Pick<SmartMoneyItem, 'ticker' | 'company'
 export const SMART_MONEY_EXTRACTION: PromptSpec<SmartMoneyInput, SmartMoneyItem[]> = {
   feature: 'smart_money',
   promptVersion: 'smart-money-v2',
-  words: { headlines: 'outlet' },
+  words: { headlines: 'outlet', articles: 'outlet' },
   maxTokens: 900,
   budgetTokens: 900,
   render(input) {
