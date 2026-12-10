@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.193.235',
+    date: '2026-12-11',
+    title: 'Theme cards say what their scores mean',
+    highlights: [
+      'Each theme card now says its six scores run 0 to 100 and were written up to June 2026, so they are not read as live figures beside prices. The theme dossier says the same, and the date comes from one place.',
+    ],
+  },
+  {
     version: '0.193.0',
     date: '2026-12-11',
     title: 'Train 37: one total across currencies, a Today page, readable buttons and tips, data honesty',

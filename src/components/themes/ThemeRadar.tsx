@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { MATURITY_TONE, scoreTone, type Theme } from '@/lib/world-radar';
 import { TickerLogo } from '@/components/TickerLogo';
 import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
+import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { pageTitleClass } from '@/lib/ui';
 
 // Authored-editorial framing on purpose: these scores are hand-set in the theme research
@@ -114,8 +115,11 @@ export function ThemeRadar({ themes, topBySlug, latestEventBySlug }: ThemeRadarP
 
               <p className="mt-1 text-[11px] max-md:text-xs leading-snug text-ink-2 md:line-clamp-2">{t.thesis}</p>
 
+              <p className="mt-2 text-[10px] max-md:text-xs text-ink-3" data-testid="theme-score-scale">
+                Research scores, 0 to 100, written up to {RESEARCH_AS_OF}
+              </p>
               {/* Three across needs a box wider than one word of the label; on a phone each figure is a row instead. */}
-              <div className="mt-2 grid grid-cols-3 gap-1 max-md:grid-cols-1">
+              <div className="mt-1 grid grid-cols-3 gap-1 max-md:grid-cols-1">
                 {themeStats(t).map((stat) => (
                   <div key={stat.label} className="rounded border border-line bg-panel px-1.5 py-1 max-md:flex max-md:items-baseline max-md:justify-between max-md:gap-3">
                     <p className="md:truncate text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">{stat.label}</p>
