@@ -11,7 +11,7 @@ describe('SessionOpenNote', () => {
 
   it('is 12px and wraps instead of being cut at 320 (no truncate, no nowrap, long words break)', () => {
     const html = renderToStaticMarkup(<SessionOpenNote scoredThrough="2026-12-09" />);
-    expect(html).toContain('text-[12px]');
+    expect(html).toContain("text-[12px]");
     expect(html).toContain('break-words');
     expect(html).not.toMatch(/truncate|whitespace-nowrap|overflow-hidden/);
   });
