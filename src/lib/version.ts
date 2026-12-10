@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.188.160',
+    date: '2026-12-11',
+    title: 'Help tips stay on the screen and open the topic; the 404 page says Home and has a search',
+    highlights: [
+      'The small question-mark tips fit a phone: a tip that would run off the right edge opens to the left instead, it no longer inherits the capitals and spacing of the heading it sits in, and the question mark is a 44px tap target.',
+      'Learn more on a tip opens the topic you asked about and scrolls to it, with a Back button to the screen you came from, instead of landing at the top of the Education page.',
+      'The page-not-found screen calls the first screen Home, like the bottom bar does, has a ticker search to recover from a mistyped link, and its buttons are 44px high. The error screen says Home too.',
+    ],
+  },
+  {
     version: '0.188.0',
     date: '2026-12-11',
     title: 'Train 32: your own today, phone fixes, a shared Source link',
