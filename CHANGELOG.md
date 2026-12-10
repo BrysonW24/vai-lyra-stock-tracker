@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.180.4] - 2026-12-10
+## [0.181.36] - 2026-12-10
 
 Signed-out visitors: no dead doors and no signed-in controls.
 
@@ -17,6 +17,18 @@ Signed-out visitors: no dead doors and no signed-in controls.
 - The public Updates and What's new pages show a Sign in link instead of the Live chip, alert badge, bell and avatar a signed-out visitor cannot use.
 - The AI transparency page has a Back to Lyra link.
 - A book with cash and no holdings is no longer graded: no On track badge and no red 0 urgent chip.
+
+## [0.181.0] - 2026-12-10
+
+Train 25: ticker pages lead with the score, honest alert and scan wording.
+
+### Changed
+
+- A ticker page opens with the price, the score and a plain sentence on what the score means, before the chart; the sentence names the score band and missing confirmation and risk notes stay in front. RSI, MACD, moving averages and the change since yesterday sit under More detail, and the chart indicator buttons and Pine export under Chart tools, each with an arrow.
+- On a ticker page the time shown is labelled Price read when the score was read from daily prices and Last scan when it shows the stored scan; the panel comparing two reads says which they are, Past similar setups links to the measured Track Record, and the past-signals sentence names the median and the average.
+- If your account has never been given an alert mode, the header badge and account menu say Not set instead of Live, and show a neutral Alerts label until your account has been read; your device timezone is stored when the app loads so quiet hours follow where you are.
+- The home screen says Lyra is in pilot once, not twice. Setup says the scan runs about twice an hour and that the sample scores used when prices cannot be read are written by hand; the Cadence tile now reads Scans about twice an hour, scores daily instead of Alerts hourly (the scan runs at 17 and 47 past each hour).
+- Adding to a holding you already own no longer resets its purchase date to today, so the 12-month mark is counted from your first buy. Migration 088; it takes effect once applied.
 
 ## [0.180.0] - 2026-12-10
 
@@ -3988,8 +4000,9 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.4...HEAD
-[0.180.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.180.4
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.36...HEAD
+[0.181.36]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.36
+[0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49

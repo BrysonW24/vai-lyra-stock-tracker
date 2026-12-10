@@ -255,7 +255,7 @@ export const MARKET_CATEGORIES: Record<MarketCategory, { label: string; tickers:
 // ====== WHAT SOLO SCORES ======
 
 /** The one wording for what Solo scores, used on every setup screen so they cannot drift. */
-export const SOLO_SCORED = 'a few US tech names from daily prices, or sample data if those cannot be read';
+export const SOLO_SCORED = 'a few US tech names from daily prices, or, if those cannot be read, sample scores written by hand';
 
 // ====== SETUP PATHS ======
 
