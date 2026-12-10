@@ -43,7 +43,16 @@ export class FakeQuery {
     this.filters.push((row) => String(row[column] ?? '') < value);
     return this;
   }
-  order() {
+  private orderBy: Array<{ column: string; ascending: boolean }> = [];
+  private from = 0;
+  private to: number | null = null;
+  order(column?: string, options?: { ascending?: boolean }) {
+    if (column) this.orderBy.push({ column, ascending: options?.ascending !== false });
+    return this;
+  }
+  range(from: number, to: number) {
+    this.from = from;
+    this.to = to;
     return this;
   }
   limit(count: number) {
@@ -60,7 +69,12 @@ export class FakeQuery {
   }
   private matches(): Row[] {
     const filtered = this.rows.filter((row) => this.filters.every((filter) => filter(row)));
-    return this.max === null ? filtered : filtered.slice(0, this.max);
+    for (const { column, ascending } of [...this.orderBy].reverse()) {
+      filtered.sort((a, b) => String(a[column] ?? '').localeCompare(String(b[column] ?? '')) * (ascending ? 1 : -1));
+    }
+    // Like PostgREST: an unpaged read is silently cut at 1,000 rows.
+    if (this.to !== null) return filtered.slice(this.from, this.to + 1);
+    return filtered.slice(0, this.max ?? 1000);
   }
   private run(): { data: Row[] | null; error: { code?: string; message: string } | null } {
     if (this.inserted) {
