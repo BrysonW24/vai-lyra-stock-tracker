@@ -15,7 +15,7 @@ export function composeStory(input: StoryInputs): Story {
   const facts = buildFacts(input);
   const beats = BEATS.map((beat) => ({ beat, facts: facts.filter((f) => f.beat === beat), emptyNote: EMPTY_NOTES[beat] }));
   const seen = new Map<string, FactSource>();
-  for (const f of facts) if (!seen.has(sourceKey(f.source))) seen.set(sourceKey(f.source), f.source);
+  for (const f of facts) for (const src of [f.source, ...(f.moreSources ?? [])]) if (!seen.has(sourceKey(src))) seen.set(sourceKey(src), src);
   const sources = [...seen.values()];
   return {
     generatedAt: input.now.toISOString(),
