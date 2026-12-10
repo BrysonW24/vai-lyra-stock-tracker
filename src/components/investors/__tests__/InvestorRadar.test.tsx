@@ -57,7 +57,26 @@ describe('InvestorRadar - read from the filing', () => {
     expect(screen.queryByRole('note')).toBeNull();
     expect(screen.getByText(/read from the SEC filing/)).toBeTruthy();
     expect(screen.getByText(/Option lines - not counted in any weight/)).toBeTruthy();
-    expect(screen.getByText(/BE calls: underlying worth 73\.1%/)).toBeTruthy();
+    expect(screen.getByText(/BE calls over shares worth 73\.1% of the share book/)).toBeTruthy();
     expect(screen.getByText('Iren Limited')).toBeTruthy();
+  });
+
+  it('puts the long sold-to-options chip on its own line on a phone, whole and untruncated', () => {
+    const investors = [
+      manager('c', [
+        { symbol: 'BE', name: 'Bloom Energy', action: 'sold_options', optionsHeld: 'calls and puts', weightPct: 12.3 },
+        { symbol: 'AMZN', name: 'Amazon', action: 'exit' },
+      ]),
+    ];
+    render(<InvestorRadar investors={investors} themesBySlug={{}} smallCapSymbols={[]} />);
+    const chips = screen.getAllByTestId('move-chip');
+    const long = chips.find((c) => /SHARES SOLD/.test(c.textContent ?? ''));
+    expect(long?.textContent).toBe('SHARES SOLD; CALLS AND PUTS STILL HELD');
+    expect(long?.className).toMatch(/\bw-full\b/);
+    expect(long?.className).not.toMatch(/truncate|overflow-hidden|(^|\s)shrink-0/);
+    expect(long?.parentElement?.className).toMatch(/\bflex-wrap\b/);
+    const short = chips.find((c) => c.textContent && !/SHARES SOLD/.test(c.textContent));
+    expect(short?.className).toMatch(/(^|\s)shrink-0/);
+    expect(short?.className).not.toMatch(/\bw-full\b/);
   });
 });
