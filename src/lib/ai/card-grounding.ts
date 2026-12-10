@@ -13,6 +13,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { buildContextCard, type CardHolding, type CardRule, type ContextCard } from '@/lib/ai/context-card';
 import { formatCurrency } from '@/lib/format';
 import { tradingCurrency } from '@/lib/fx';
+import type { DashboardData } from '@/types/scanner';
 
 /** A card slower than this is left out rather than eating the model's share of the route. */
 const CARD_TIMEOUT_MS = 4_000;
@@ -37,6 +38,9 @@ const PLAN_WORDS: Record<CardHolding['plan'], string> = {
 };
 
 function holdingLine(holding: CardHolding, currency: string, owns: boolean): string {
+  if (holding.split === 'unchecked' || holding.split === 'unclear') {
+    return `- ${holding.symbol}: ${holding.quantity} shares as recorded. Its value may not account for a share split, so give no value, weight, gain, stop or target for it.`;
+  }
   const parts = [`${holding.quantity} shares`];
   if (owns) {
     parts.push(`worth ${formatCurrency(holding.value as number, currency)}`, `${holding.weightPct}% of the book`);
@@ -44,6 +48,11 @@ function holdingLine(holding: CardHolding, currency: string, owns: boolean): str
   }
   if (holding.stop !== null) parts.push(`their stop ${level(holding.symbol, holding.stop)}`);
   if (holding.target !== null) parts.push(`their target ${level(holding.symbol, holding.target)}`);
+  if (holding.split === 'converted') {
+    if (owns && holding.plan !== 'unpriced' && holding.plan !== 'no_plan') parts.push(PLAN_WORDS[holding.plan]);
+    const why = holding.levelsLeftOut ? ' Their stop or target is left out because Lyra cannot tell whether it was written before or after the split: if asked, say so and give no figure for it.' : '';
+    return `- ${holding.symbol}: ${parts.join(', ')}, counted in shares after a split.${why}`;
+  }
   // A plan checked against a close the card is not quoting would be a second price.
   parts.push(owns || holding.plan === 'no_plan' ? PLAN_WORDS[holding.plan] : 'check the plan against the price in CONTEXT');
   return `- ${holding.symbol}: ${parts.join(', ')}.`;
@@ -54,6 +63,26 @@ function ruleLine(rule: CardRule): string | null {
   if (rule.kind === 'watch_score') return `- ${rule.symbol}: watching for a score of ${rule.value}.`;
   if (rule.kind === 'max_weight') return `- ${rule.symbol}: above their own limit of ${rule.value}% for one holding.`;
   return null; // stops and targets are on the holding's line
+}
+
+/**
+ * The scan's own book figures, with nothing left that a split could have made wrong: no value or gain
+ * for a holding the card could not read across one, and then no weights, which share its total.
+ */
+export function withoutSplitDoubt(data: DashboardData, card: ContextCard | null): DashboardData {
+  const doubted = new Set((card?.holdings ?? []).filter((holding) => holding.split === 'unchecked' || holding.split === 'unclear').map((holding) => holding.symbol));
+  if (!doubted.size) return data;
+  const none = Number.NaN;
+  return {
+    ...data,
+    portfolio: data.portfolio.map((holding) => ({
+      ...holding,
+      portfolioWeight: none,
+      ...(doubted.has(holding.symbol)
+        ? { marketValue: none, unrealisedPnl: none, unrealisedPnlPercent: none, splitNote: holding.splitNote ?? `${holding.symbol} may not account for a share split.` }
+        : {}),
+    })),
+  };
 }
 
 /** The block for the prompt, or '' when the card has nothing to say. */

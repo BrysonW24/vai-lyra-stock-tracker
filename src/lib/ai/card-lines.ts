@@ -16,13 +16,23 @@ const PLAN_WORDS: Partial<Record<CardHolding['plan'], string>> = {
   at_or_above_target: 'at or above your target',
 };
 
+const predatesSplit = (symbol: string) => `Your ${symbol} level was set before a share split and is not being checked.`;
+const notChecked = (symbols: string[]) => `Levels not checked, because share split history could not be read: ${symbols.join(', ')}.`;
+
+/** Why a level they wrote is not being checked, or nothing when every one is. */
+function leftOutWords(holding: CardHolding): string {
+  if (!holding.levelsLeftOut) return '';
+  return holding.levelsPredateSplit ? predatesSplit(holding.symbol) : notChecked([holding.symbol]);
+}
+
 function linesFor(card: ContextCard, symbol: string | null): string[] {
   if (symbol) {
     const holding = card.holdings?.find((entry) => entry.symbol === symbol);
     if (holding) {
       const weight = holding.weightPct === null ? '' : `, ${holding.weightPct}% of it`;
       const plan = PLAN_WORDS[holding.plan];
-      return [`${symbol} is in your book${weight}${plan ? `, ${plan}` : ''}.`];
+      const why = leftOutWords(holding);
+      return [`${symbol} is in your book${weight}${plan ? `, ${plan}` : ''}.${why ? ` ${why}` : ''}`];
     }
     // An unread book is not an empty one, so nothing is said about whether they hold it.
     return card.holdings !== null && card.follows.watch?.includes(symbol) ? [`${symbol} is on your watchlist.`] : [];
@@ -35,6 +45,10 @@ function linesFor(card: ContextCard, symbol: string | null): string[] {
     past('at_or_above_target').length ? `at or above your target: ${past('at_or_above_target').join(', ')}` : '',
   ].filter(Boolean);
   if (levels.length) lines.push(`In your book, ${levels.join('; ')}.`);
+  const leftOut = (card.holdings ?? []).filter((entry) => entry.levelsLeftOut);
+  for (const entry of leftOut.filter((entry) => entry.levelsPredateSplit)) lines.push(predatesSplit(entry.symbol));
+  const unread = leftOut.filter((entry) => !entry.levelsPredateSplit).map((entry) => entry.symbol);
+  if (unread.length) lines.push(notChecked(unread));
   return lines;
 }
 

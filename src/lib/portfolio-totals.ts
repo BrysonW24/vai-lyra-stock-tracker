@@ -55,16 +55,23 @@ export const gainTone = (holding: PortfolioHolding): string => toneClass(holding
 /** Goes after a holding's figure when its splits could not be read. */
 export const splitCaveat = (holding: PortfolioHolding): string => (holding.splitCheck === 'failed' && Number.isFinite(holding.unrealisedPnl) ? ' (split unchecked)' : '');
 
+/** Whether the book's weights rest on a share count not yet checked for splits. */
+export function splitsUnchecked(holdings: PortfolioHolding[]): 'pending' | 'failed' | null {
+  const unchecked = holdings.filter((holding) => holding.splitCheck && isPriced(holding));
+  if (unchecked.some((holding) => holding.splitCheck === 'pending')) return 'pending';
+  return unchecked.length > 0 ? 'failed' : null;
+}
+
 /** Every reason a figure is missing from, or doubtful in, the gain; null when there is none. */
 export function gainNotes(holdings: PortfolioHolding[]): string | null {
   const named = (check: 'pending' | 'failed') =>
-    holdings.filter((holding) => isPriced(holding) && hasCost(holding) && holding.splitCheck === check).map((holding) => holding.symbol).join(', ');
+    holdings.filter((holding) => isPriced(holding) && holding.splitCheck === check).map((holding) => holding.symbol).join(', ');
   const pending = named('pending');
   const failed = named('failed');
   return [
     noCostNote(holdings),
     pending && `Checking share splits for ${pending}.`,
-    failed && `Share splits could not be read for ${failed}: the gain may not account for a split.`,
+    failed && `Share splits could not be read for ${failed}: value, weights and gain may not account for a split.`,
   ].filter(Boolean).join(' ') || null;
 }
 
