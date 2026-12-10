@@ -3,9 +3,8 @@ import { loadSoloRead } from '@/lib/updates/solo-read';
 import type { PublishedRead } from '@/lib/updates/store';
 import { readMayBeStale, sessionLabel, STALE_READ_NOTE } from '@/lib/updates/view';
 import { pageTitleClass, panelClass, panelSoftClass } from '@/lib/ui';
+import { ReadAt } from '@/components/updates/ReadAt';
 import { FigureGrid } from '@/components/updates/MarketReadView';
-
-const READ_AT = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' });
 
 /** Solo's read: figures this copy worked out itself. `read` undefined means still working. */
 export function SoloMarketReadView({ read, now = new Date() }: { read: PublishedRead | null | undefined; now?: Date }) {
@@ -26,7 +25,7 @@ export function SoloMarketReadView({ read, now = new Date() }: { read: Published
         <>
           <h2 className="text-sm font-semibold text-ink">US session of {sessionLabel(read.session)}</h2>
           {readMayBeStale(read.session, now) && <p className={`${panelSoftClass} p-3 text-xs text-ink-muted`}>{STALE_READ_NOTE}</p>}
-          <p className="text-[11px] text-ink-3">Yahoo Finance daily prices, worked out {READ_AT.format(new Date(read.publishedAt))} UTC.</p>
+          <p className="text-[11px] text-ink-3">Yahoo Finance daily prices, worked out <ReadAt iso={read.publishedAt} />.</p>
           <FigureGrid figures={read.figures} />
         </>
       )}

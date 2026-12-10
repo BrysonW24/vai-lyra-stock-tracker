@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.183.44',
+    date: '2026-12-11',
+    title: 'The Solo market read says when it was worked out in your time',
+    highlights: [
+      'Updates on Solo said "worked out 10 Dec, 13:27 UTC", the UTC day and time. It now shows that moment in your own day and time (your device zone, Sydney until it loads), with no UTC.',
+    ],
+  },
+  {
     version: '0.183.0',
     date: '2026-12-10',
     title: 'Train 27: your own day, a reference stock list, marked samples, honest reads',
