@@ -128,3 +128,15 @@ def test_every_hosted_target_the_workflow_names_parses(workflow_target):
     workflow = (mb.FIXTURE_DIR.parents[2] / ".github" / "workflows" / "model-bakeoff.yml").read_text(encoding="utf-8")
     assert workflow_target in workflow
     assert [target.spec for target in om.parse_chain(workflow_target)] == [workflow_target]
+
+
+def test_a_case_filter_runs_only_the_named_cases_and_keeps_the_full_ticker_universe(monkeypatch, tmp_path):
+    from workers.stock_scanner import model_bakeoff as mb
+
+    sessions, articles = mb.load_fixtures()
+    labels = {a["label"] for a in articles}
+    assert "weekly-roundup" in labels
+    assert [a["label"] for a in mb._only(articles, {"weekly-roundup"})] == ["weekly-roundup"]
+    assert mb._only(sessions, {"weekly-roundup"}) == []
+    # The universe the item prompt is given is the one from every session, never the filtered (empty) one.
+    assert mb._universe(sessions) and mb._universe([]) == []

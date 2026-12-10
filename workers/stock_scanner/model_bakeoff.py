@@ -58,6 +58,7 @@ TARGETS_ENV = "BAKEOFF_TARGETS"
 RESULTS_ENV = "BAKEOFF_RESULTS"
 PAUSE_ENV = "BAKEOFF_PAUSE_SECONDS"
 REPEATS_ENV = "BAKEOFF_REPEATS"  # how many times each session is read: one sample of a model's writing is an anecdote
+CASES_ENV = "BAKEOFF_CASES"  # optional, comma-separated fixture labels: run only those
 TASKS_ENV = "BAKEOFF_TASKS"  # "read,item" (default), or one of them
 DEFAULT_RESULTS = "bakeoff-results.json"
 DEFAULT_PAUSE = 6.0  # between calls to a hosted target: a free tier's per-minute token limit is small
@@ -228,13 +229,14 @@ def run(
     checkpoint: Any = None,
     repeats: int = 1,
     tasks: tuple[str, ...] = ("read", "item"),
+    universe: list[str] | None = None,
     **call: Any,
 ) -> dict[str, Any]:
     """Every target over every fixture. `checkpoint(results)` is called after each case, so a job
     that runs out of time still leaves the cases it finished. `repeats` reads each session that
     many times (the model samples, so each is a different piece of writing); pages are read once -
     an item is an extraction, and one answer shows whether the model can do it."""
-    universe = sorted({row["symbol"] for session in sessions for row in session.get("rows", [])})
+    universe = universe if universe is not None else _universe(sessions)
     cases: list[dict[str, Any]] = []
 
     def results() -> dict[str, Any]:
@@ -268,13 +270,26 @@ def run(
     return results()
 
 
+def _universe(sessions: list[dict[str, Any]]) -> list[str]:
+    return sorted({row["symbol"] for session in sessions for row in session.get("rows", [])})
+
+
+def _only(fixtures: list[dict[str, Any]], labels: set[str]) -> list[dict[str, Any]]:
+    return [fixture for fixture in fixtures if fixture.get("label") in labels]
+
+
 def main() -> int:
     targets = parse_chain(os.environ.get(TARGETS_ENV))
     if not targets:
         LOGGER.error("%s names no usable target - nothing to measure", TARGETS_ENV)
         return 2
     sessions, articles = load_fixtures()
-    if not sessions or not articles:
+    universe = _universe(sessions)  # every session, whatever is filtered: it is part of the item request
+    only = {part.strip() for part in (os.environ.get(CASES_ENV) or "").split(",") if part.strip()}
+    if only:
+        # The universe of tickers is read from every session, so filter after it is known to run().
+        sessions, articles = _only(sessions, only), _only(articles, only)
+    if not sessions and not articles or (not only and (not sessions or not articles)):
         LOGGER.error("the bake-off fixtures are missing from %s", FIXTURE_DIR.name)
         return 2
     try:
@@ -291,7 +306,7 @@ def main() -> int:
     def save(results: dict[str, Any]) -> None:
         out.write_text(json.dumps(results, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
-    results = run(targets, sessions, articles, pause=pause, checkpoint=save, repeats=repeats, tasks=tasks)
+    results = run(targets, sessions, articles, pause=pause, checkpoint=save, repeats=repeats, tasks=tasks, universe=universe)
     save(results)
     print(render(results["summary"]))
     # A run in which no model answered anything measured nothing: say so with the exit code.
