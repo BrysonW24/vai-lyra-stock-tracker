@@ -24,7 +24,6 @@ import {
 import { stateLabel } from '@/lib/portfolio-actions';
 import { useDirectCalls } from '@/components/DirectCalls';
 import { isDailyRead } from '@/components/tickers/ScanDeltaPanel';
-import { isSupabaseConfigured } from '@/lib/supabase/client';
 
 // Per-column plain-English help + the academy module it deep-links to. Native title=
 // tooltips read this on hover; the header "?" drawer renders the same set so the two
