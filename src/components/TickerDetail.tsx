@@ -77,6 +77,9 @@ const SCORE_BAND_CLAUSE: Record<SignalStatus, string> = {
 
 export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
   const solo = intel.pageMode === 'solo';
+  // An hourly move is shown only where hourly prices exist: the stored hourly scan with a real 1h figure.
+  // A daily read (Solo, or an account whose score is recomputed on daily bars) has no hourly price, so no 1H.
+  const hourly = !solo && isStoredRead(signal) && Number.isFinite(signal.priceChange1h);
   return (
     <section className="space-y-3">
       <div className="terminal-panel rounded-panel px-3 py-3">
@@ -109,8 +112,8 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
               <p className="truncate text-sm font-semibold md:text-base">{formatCurrency(signal.close)}</p>
             </div>
             <div className="rounded-cell border border-line-strong bg-panel p-2">
-              <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{solo ? '1D' : '1H / 1D'}</p>
-              <p className={`truncate text-sm font-semibold md:text-base ${toneClass(solo ? signal.priceChange1d : signal.priceChange1h)}`}>{solo ? '' : `${formatSignedPercent(signal.priceChange1h)} / `}{formatSignedPercent(signal.priceChange1d)}</p>
+              <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{hourly ? '1H / 1D' : '1D'}</p>
+              <p className={`truncate text-sm font-semibold md:text-base ${toneClass(hourly ? signal.priceChange1h : signal.priceChange1d)}`}>{hourly ? `${formatSignedPercent(signal.priceChange1h)} / ` : ''}{formatSignedPercent(signal.priceChange1d)}</p>
             </div>
             <div className="rounded-cell border border-line-strong bg-panel p-2">
               <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">Score</p>

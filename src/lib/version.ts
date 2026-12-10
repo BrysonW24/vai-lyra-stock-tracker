@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.127',
+    date: '2026-12-11',
+    title: 'Ticker page: no hourly move where prices are daily',
+    highlights: [
+      'On a ticker page the move tile shows "1D" alone when the score and price come from daily bars. "1H / 1D" now appears only where an hourly price exists, so 1H is never shown as a dash.',
+    ],
+  },
+  {
     version: '0.195.0',
     date: '2026-12-11',
     title: 'Train 39: all seven Change my setup rows, watchlist and nav fixes, honest wording, three-item Home lists',
