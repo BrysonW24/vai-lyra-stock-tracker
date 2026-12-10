@@ -10,8 +10,20 @@ describe('landing and sample honesty', () => {
     expect(listInsiderFlow().filter((t) => t.txType === 'open_market_buy')).toEqual([]);
   });
 
-  it('the landing says worth a closer look, not Buy review', () => {
-    expect(read('src/components/FutureStateAI.tsx')).not.toContain('Buy review');
+  it('V4-001/002/005/053: three doors, no co-pilot block, every card an example, not daily', () => {
+    const page = read('src/app/welcome/page.tsx');
+    expect(page).not.toContain('Explore the demo first');
+    expect(page).not.toContain('FutureStateAI');
+    expect(page).not.toContain('every morning');
+    const tiles = read('src/components/FeatureTiles.tsx');
+    expect(tiles.match(/>Example</g)?.length).toBe(2);
+    expect(tiles).toContain('Example brief');
+  });
+
+  it('V4-060: the demo Emerging Winners card makes no trained-on-real-outcomes claim', () => {
+    const v = read('src/components/emerging-winner/EmergingWinnerView.tsx');
+    expect(v).not.toContain('trained on real outcomes');
+    expect(v).toContain('{demo ? null : (');
   });
 
   it('the Solo privacy line matches the privacy page, and the stack/costs list is gone', () => {

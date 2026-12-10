@@ -9,7 +9,6 @@ import { VersionBadge } from '@/components/VersionBadge';
 import { BrandHeroGlass } from '@/components/BrandHeroGlass';
 import { ArtisticTradingView } from '@/components/ArtisticTradingView';
 import { PortfolioTile, BriefTile, AlertTile } from '@/components/FeatureTiles';
-import { FutureStateAI } from '@/components/FutureStateAI';
 import { ExchangeStrip } from '@/components/ExchangeStrip';
 import { UltimateGoals } from '@/components/landing/UltimateGoals';
 import { ModelsShowcase } from '@/components/landing/ModelsShowcase';
@@ -94,7 +93,7 @@ export default async function WelcomePage() {
                 {[
                   { icon: Gauge, lead: <>The <span className="text-[#1E63FF]">maths</span> makes the call</>, body: 'every setup scored on RSI, MACD, trend & volume.' },
                   { icon: Wallet, lead: <>Your <span className="text-[#1E63FF]">book</span>, in context</>, body: 'your holdings and watchlist overlaid on every signal.' },
-                  { icon: Newspaper, lead: <><span className="text-[#1E63FF]">Clarity</span>, every morning</>, body: "what's setting up, why it matters, what to watch." },
+                  { icon: Newspaper, lead: <><span className="text-[#1E63FF]">Clarity</span>, whenever you open it</>, body: "what's setting up, why it matters, what to watch." },
                   {
                     icon: BellRing,
                     lead: <><span className="text-[#1E63FF]">{supabaseConfigured ? 'Alerts' : 'Changes'}</span> worth your attention</>,
@@ -126,17 +125,6 @@ export default async function WelcomePage() {
               {supabaseConfigured && (
                 <Link href="/auth/login" className="inline-flex items-center gap-2 rounded-md border border-[#0E1E3A]/10 bg-white/70 px-5 py-3 text-sm font-medium text-[#0E1E3A] backdrop-blur transition hover:border-[#1E63FF]/30">
                   Sign in
-                </Link>
-              )}
-              {supabaseConfigured && (
-                // See-before-signup doctrine: a cold visitor can walk the real console read-only
-                // (via the lyra_demo cookie the middleware honours) before creating an account.
-                <Link
-                  href="/api/demo"
-                  prefetch={false}
-                  className="inline-flex items-center gap-2 rounded-md border border-[#1E63FF]/25 bg-[#1E63FF]/5 px-5 py-3 text-sm font-medium text-[#1E63FF] backdrop-blur transition hover:border-[#1E63FF]/50"
-                >
-                  Explore the demo first
                 </Link>
               )}
             </div>
@@ -207,11 +195,6 @@ export default async function WelcomePage() {
               <AlertTile soloMode={!supabaseConfigured} />
             </div>
           </div>
-        </section>
-
-        {/* Future state - AI / LLM intelligence layer */}
-        <section id="future" className="scroll-mt-6 pb-12">
-          <FutureStateAI soloMode={!supabaseConfigured} />
         </section>
 
         {/* The modelling stack - six models, one honest research queue */}

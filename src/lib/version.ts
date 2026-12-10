@@ -30,7 +30,9 @@ export const RELEASES: Release[] = [
       'The Solo line now reads Your book stays in this browser. It goes to our server only when you use the AI chat or the daily brief, matching the privacy page.',
       'The hosting and costs list at the end of the landing page is gone.',
       'The footer on the landing page and in the app has Disclaimer (a new public page) and Support (email), with no Terms link yet.',
-      'The sample Capital Flows page no longer shows invented insider buys by named companies, and the landing says Worth a closer look in place of Buy review.',
+      'The sample Capital Flows page no longer shows invented insider buys by named companies.',
+      'The landing page has three doors (Create account, Look around first, Sign in), no co-pilot block or Ranks the trades line, and its example cards say Example. It no longer promises a daily morning read.',
+      'The sample Emerging Winners cards no longer claim to be trained on real outcomes.',
     ],
   },
   {
