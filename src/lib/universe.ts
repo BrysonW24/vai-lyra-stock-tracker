@@ -100,8 +100,10 @@ export function rankTickers(list: UniverseTicker[], query: string, limit = 7): U
     .replace(/\.(AX|US|NYSE|NASDAQ)$/i, '');
   if (!q) return [];
   const scored = list.map((t) => {
-    // "CBA.AX" is found by typing CBA: rank on the symbol without its exchange suffix.
-    const sym = t.symbol.toUpperCase().replace(/\.[A-Z]{1,3}$/, '');
+    const full = t.symbol.toUpperCase();
+    // "CBA.AX" is found by typing CBA, and "ABBN.SW" by typing it whole: rank on whichever form matches.
+    const bare = full.replace(/\.[A-Z]{1,3}$/, '');
+    const sym = full === q || bare === q ? q : full.startsWith(q) ? full : bare;
     const name = t.name.toUpperCase();
     const nameWords = name.split(/[^A-Z0-9]+/).filter(Boolean);
     let score = -1;
