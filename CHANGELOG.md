@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.182.87] - 2026-12-10
+
+Notifications, signed out: the sign-in notice comes first and the settings are switched off.
+
+### Changed
+
+- Signed out, the notifications page used to show working-looking switches and a Send test button, with "Sign in to set up notifications" as its last line. The notice is now at the top with a Sign in button.
+- While you are signed out every switch, box and button on that page is switched off and greyed, so nothing looks as if it will be saved or sent.
+
 ## [0.181.0] - 2026-12-10
 
 Train 25: ticker pages lead with the score, honest alert and scan wording.
@@ -3988,7 +3997,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.87...HEAD
+[0.182.87]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.182.87
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0

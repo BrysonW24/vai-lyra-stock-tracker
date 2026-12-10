@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.182.87',
+    date: '2026-12-10',
+    title: 'Notifications, signed out: the sign-in notice comes first and the settings are switched off',
+    highlights: [
+      'Signed out, the notifications page used to show working-looking switches and a Send test button, with "Sign in to set up notifications" as its last line. The notice is now at the top with a Sign in button.',
+      'While you are signed out every switch, box and button on that page is switched off and greyed, so nothing looks as if it will be saved or sent.',
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-12-10',
     title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',

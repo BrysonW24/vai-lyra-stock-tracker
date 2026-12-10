@@ -4,6 +4,7 @@ import { AlertModeChoice, type ChoosableMode } from '@/components/notifications/
 import { saveAlertPrefsOnDevice } from '@/lib/alert-prefs';
 import { deviceTimezone } from '@/lib/timezone';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { AlertTriangle, BellRing, Check, ExternalLink, Save, Smartphone, X } from 'lucide-react';
 import { DEFAULT_NOTIFICATION_PREFERENCES, type NotificationPreferences } from '@/lib/notifications/types';
 import {
@@ -181,6 +182,8 @@ export function PushNotificationSetup() {
   const [snoozedUntil, setSnoozedUntil] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Signed out, nothing here can be saved: say so first and switch the controls off.
+  const [signedOut, setSignedOut] = useState(false);
   const [testResult, setTestResult] = useState<NotificationTestResult | null>(null);
   const [telegramVerified, setTelegramVerified] = useState(false);
   // "Connect Telegram": the deep link the pair API minted; while it is set and the channel is not yet
@@ -227,6 +230,10 @@ export function PushNotificationSetup() {
     try {
       const response = await fetch('/api/notifications', { cache: 'no-store' });
       const data = (await response.json()) as NotificationApiState;
+      if (response.status === 401) {
+        setSignedOut(true);
+        return;
+      }
       if (!response.ok || data.ok === false) {
         if (!data.demo) setError(data.error || 'Could not load notification settings.');
         return;
@@ -484,6 +491,16 @@ export function PushNotificationSetup() {
 
   return (
     <div className="space-y-4">
+      {signedOut && (
+        <div role="status" className="rounded-cell border border-accent-border bg-accent-tint p-3">
+          <p className="text-sm font-semibold text-ink">Sign in to set up notifications.</p>
+          <p className="mt-1 text-xs leading-relaxed text-ink-2">The settings below are switched off until you do. Nothing on this page is saved or sent while you are signed out.</p>
+          <Link prefetch={false} href="/auth/login" className="mt-2 inline-flex min-h-11 items-center rounded-cell border border-line-strong bg-panel px-4 text-sm font-semibold text-ink-title transition hover:border-accent hover:text-accent">
+            Sign in
+          </Link>
+        </div>
+      )}
+      <fieldset disabled={signedOut} aria-label="Notification settings" className="m-0 min-w-0 space-y-4 border-0 p-0 disabled:opacity-60">
       <div className="flex flex-wrap gap-1.5">
         <StatusPill on={pushTone === 'on'} tone={pushTone} label={pushPillLabel} />
         <StatusPill
@@ -821,6 +838,7 @@ export function PushNotificationSetup() {
           <Save size={13} /> {busy === 'prefs' ? 'Saving...' : 'Save preferences'}
         </button>
       </section>
+      </fieldset>
 
       {notice && <p className="font-mono text-[11px] text-positive">{notice}</p>}
       {error && <p className="font-mono text-[11px] text-negative">{error}</p>}
