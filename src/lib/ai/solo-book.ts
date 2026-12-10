@@ -14,7 +14,6 @@ const BUDGET_MS = 3_000;
 /** A saved scan price this close to a split may still be an old-share price. */
 const RECENT_MS = 7 * 86_400_000;
 /** As holding-splits.ts: an undated record is judged against splits this recent and this large. */
-const YEAR_MS = 365 * 86_400_000;
 const SMALL = Math.log(1.25);
 
 export interface SentHolding {
@@ -72,7 +71,7 @@ export async function soloHoldingsForModel(held: LocalHolding[], nowMs: number =
       const read = readAcrossSplits({ quantity, averagePrice: averageBuyPrice, purchaseDate }, known, today, price);
       const recent = read.lastSplit !== undefined && nowMs - Date.parse(read.lastSplit) <= RECENT_MS;
       // No date and no price: a record in old shares cannot be told from one in new shares.
-      const unjudged = !purchaseDate && price === null && (known?.splits ?? []).some((event) => event.date <= today && nowMs - Date.parse(event.date) <= YEAR_MS && Math.abs(Math.log(event.factor)) > SMALL);
+      const unjudged = !purchaseDate && price === null && (known?.splits ?? []).some((event) => event.date <= today && Math.abs(Math.log(event.factor)) > SMALL);
       const split = recent || unjudged ? 'unchecked' : read.split === 'converted' ? undefined : read.split;
       return { symbol, quantity: read.quantity, averageBuyPrice: read.averagePrice, ...(split ? { split } : {}) };
     }),
