@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.40',
+    date: '2026-12-10',
+    title: 'Approaching means the same thing everywhere',
+    highlights: [
+      'A watchlist name is "approaching" when its price is above the level you set and within 5% of it, on Solo and on an account, and in every message that says so.',
+      'Before, an account counted a name as approaching when its score was within 10 of your target, however far the price was from your level.',
+      'The Approaching tile now says the rule when you hover it.',
+    ],
+  },
+  {
     version: '0.178.49',
     date: '2026-12-10',
     title: 'Setup steps show one idea at a readable size on a phone',

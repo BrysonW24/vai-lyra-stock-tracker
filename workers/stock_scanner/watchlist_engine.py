@@ -9,6 +9,12 @@ def distance_to_target(current_price: float | None, target_price: float | None) 
     return ((current_price - target_price) / target_price) * 100
 
 
+# "Approaching" means one thing everywhere: the price is above the level the reader set, and within
+# this many percent of it. Solo (src/lib/local-dashboard.ts) and the account read (src/lib/data.ts) use
+# the same number; the score has no part in it.
+APPROACHING_WITHIN_PCT = 5.0
+
+
 def watchlist_trigger_state(item: WatchlistItem, indicator: IndicatorSnapshot, signal: SignalResult) -> str:
     current_price = indicator.close
     price_condition_met = not item.target_unchecked and (item.target_price is None or (current_price is not None and current_price <= item.target_price))
@@ -23,7 +29,8 @@ def watchlist_trigger_state(item: WatchlistItem, indicator: IndicatorSnapshot, s
         return "invalidated"
     if signal.signal_score >= item.target_signal_score and price_condition_met and rsi_condition_met and macd_condition_met and volume_condition_met:
         return "triggered"
-    if signal.signal_score >= item.target_signal_score - 10:
+    distance = None if item.target_unchecked else distance_to_target(current_price, item.target_price)
+    if distance is not None and 0 < distance <= APPROACHING_WITHIN_PCT:
         return "approaching"
     if item.target_price is not None and current_price is not None and current_price > item.target_price * 1.15:
         return "missed"

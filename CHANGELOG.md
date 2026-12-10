@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.179.40] - 2026-12-10
+
+Approaching means the same thing everywhere.
+
+### Changed
+
+- A watchlist name is "approaching" when its price is above the level you set and within 5% of it, on Solo and on an account, and in every message that says so.
+- Before, an account counted a name as approaching when its score was within 10 of your target, however far the price was from your level.
+- The Approaching tile now says the rule when you hover it.
+
 ## [0.178.49] - 2026-12-10
 
 Setup steps show one idea at a readable size on a phone.
@@ -3936,7 +3946,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.40...HEAD
+[0.179.40]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.40
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49
 [0.178.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.0
 [0.177.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.177.0
