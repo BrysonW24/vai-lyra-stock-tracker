@@ -1,5 +1,5 @@
 import { Bell } from 'lucide-react';
-import { tickerLogoUrl } from '@/lib/ticker-logos';
+import { TickerLogo } from '@/components/TickerLogo';
 
 /**
  * Feature visualisation tiles for the light premium "Why Lyra" band.
@@ -8,7 +8,6 @@ import { tickerLogoUrl } from '@/lib/ticker-logos';
  * matching the Vivacity.ai brand-image style. Presentational, server-safe.
  */
 
-const favicon = (sym: string) => tickerLogoUrl(sym, 16) ?? '';
 
 const CARD = 'relative overflow-hidden rounded-2xl border border-white/70 bg-white/65 p-4 shadow-[0_24px_60px_-38px_rgba(14,30,58,0.4)] backdrop-blur-xl';
 const SHEEN = 'pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent';
@@ -31,8 +30,7 @@ export function PortfolioTile() {
         {HOLDINGS.map((h) => (
           <div key={h.sym} className="flex items-center gap-2.5 rounded-xl border border-white/60 bg-white/70 px-2.5 py-1.5">
             <span className="grid h-6 w-6 shrink-0 place-items-center overflow-hidden rounded-md border border-black/5 bg-white">
-              {/* eslint-disable-next-line @next/next/no-img-element -- favicon CDN, not a bundled asset */}
-              <img src={favicon(h.sym)} alt={h.sym} width={16} height={16} />
+              <TickerLogo symbol={h.sym} size={16} />
             </span>
             <span className="font-mono text-[12px] font-semibold text-[#0E1E3A]">{h.sym}</span>
             <span className={`ml-auto font-mono text-[11px] font-semibold ${h.up ? 'text-[#1FA971]' : 'text-[#E5484D]'}`}>{h.chg}</span>

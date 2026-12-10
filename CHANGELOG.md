@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.181.56] - 2026-12-10
+
+Landing page logos fall back to a letter badge, never a broken image.
+
+### Changed
+
+- The landing-page trading view and portfolio tile use the shared logo component, so a ticker with no stored mark shows its letter badge instead of an empty image.
+
 ## [0.181.34] - 2026-12-10
 
 Company logos are self-hosted, not fetched from a favicon service.
@@ -3996,7 +4004,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.34...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.56...HEAD
+[0.181.56]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.34...v0.181.56
 [0.181.34]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.34
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0

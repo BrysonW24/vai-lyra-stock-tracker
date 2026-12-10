@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.56',
+    date: '2026-12-10',
+    title: 'Landing page logos fall back to a letter badge, never a broken image',
+    highlights: [
+      'The landing-page trading view and portfolio tile use the shared logo component, so a ticker with no stored mark shows its letter badge instead of an empty image.',
+    ],
+  },
+  {
     version: '0.181.34',
     date: '2026-12-10',
     title: 'Company logos are self-hosted, not fetched from a favicon service',

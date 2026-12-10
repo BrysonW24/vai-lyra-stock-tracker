@@ -1,4 +1,4 @@
-import { tickerLogoUrl } from '@/lib/ticker-logos';
+import { TickerLogo } from '@/components/TickerLogo';
 
 /**
  * Artistic trading view for the light premium "Why Lyra" band.
@@ -66,8 +66,8 @@ export function ArtisticTradingView() {
         {/* header */}
         <div className="mb-3 flex items-center gap-2.5">
           <span className="grid h-9 w-9 place-items-center overflow-hidden rounded-xl border border-black/5 bg-white shadow-sm">
-            {/* eslint-disable-next-line @next/next/no-img-element -- favicon CDN, not a bundled asset */}
-            <img src={tickerLogoUrl('NVDA', 24) ?? ''} alt="NVIDIA" width={24} height={24} />
+            {/* The stored mark when there is one, else the letter badge: never an empty image. */}
+            <TickerLogo symbol="NVDA" companyName="NVIDIA" size={24} />
           </span>
           <div className="leading-tight">
             <p className="font-mono text-[13px] font-semibold text-[#0E1E3A]">NVDA <span className="ml-1 text-[#1FA971]">▲ 2.1%</span></p>
