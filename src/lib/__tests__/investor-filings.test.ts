@@ -35,7 +35,7 @@ describe('investor filings', () => {
     expect(inv.periodEnd).toBe('2026-09-30');
     const nvda = inv.moves[0];
     expect(nvda.weightPct).toBe(0.004); // the shares are 0.004%, not the 11.5% the puts represent
-    expect(nvda.note).toMatch(/put options on it worth 11\.5% of the shares book.*not counted in the weight/);
+    expect(nvda.note).toMatch(/put options over shares worth 11\.5% of its share book.*not what the options cost.*not counted in the weight/);
     expect(inv.options?.[0]).toMatchObject({ kind: 'put', pctOfSharesBook: 11.5 });
   });
 
