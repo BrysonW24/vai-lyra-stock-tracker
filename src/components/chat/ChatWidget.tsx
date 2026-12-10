@@ -437,7 +437,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
           ? { symbol }
           : type === 'add_portfolio'
             ? { symbol, quantity: msg.qty ?? 10, averageBuyPrice: msg.price ?? 0 }
-            : { side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: msg.action.typedShares, price: msg.action.typedPrice, fee: msg.action.typedFee, tradedOn: msg.action.typedDate, source: 'chat' };
+            : { side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: msg.action.typedShares, price: msg.action.typedPrice, fee: msg.action.typedFee, tradedOn: msg.action.typedDate, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, source: 'chat' };
       const res = await accountSave(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const data = (await res.json()) as { ok?: boolean; demo?: boolean; data?: { id?: string; quantity?: number; fillPrice?: number }; error?: string };
       let outcome: Pick<ChatMessage, 'actionStatus' | 'undoId' | 'actionError' | 'recorded'>;
