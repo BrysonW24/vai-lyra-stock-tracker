@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.145',
+    date: '2026-12-11',
+    title: 'Settings says what Lyra scans',
+    highlights: [
+      'On an account the settings page is headed What Lyra scans in place of Ticker universe, says in one line how many names are scanned and how many are paused, and keeps the full list behind one fold.',
+    ],
+  },
+  {
     version: '0.195.0',
     date: '2026-12-11',
     title: 'Train 39: all seven Change my setup rows, watchlist and nav fixes, honest wording, three-item Home lists',
