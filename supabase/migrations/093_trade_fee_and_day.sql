@@ -64,7 +64,9 @@ begin
   if v_fee < 0 then
     raise exception 'A fee cannot be negative.';
   end if;
-  if v_day > v_today then
+  -- The route holds the reader to THEIR today. Here the bound is the latest date anywhere on earth
+  -- (UTC+14), so a reader ahead of UTC is never refused for typing their own today.
+  if v_day > (now() at time zone 'Etc/GMT-14')::date then
     raise exception 'A trade cannot be dated in the future.';
   end if;
 
@@ -239,7 +241,8 @@ begin
       update public.portfolio_positions
         set quantity = v_log.previous_quantity,
             average_buy_price = v_log.previous_average_buy_price,
-            brokerage_fee = case when v_log.previous_brokerage_fee is not null then v_log.previous_brokerage_fee else brokerage_fee end,
+            -- A lot with no fee before the buy (NULL) goes back to 0, not left carrying this buy's fee.
+            brokerage_fee = case when v_log.traded_on is not null then coalesce(v_log.previous_brokerage_fee, 0) else brokerage_fee end,
             purchase_date = case when v_log.traded_on is not null then v_log.previous_purchase_date else purchase_date end,
             is_active = true,
             updated_at = now()

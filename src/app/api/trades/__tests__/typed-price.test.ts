@@ -61,4 +61,13 @@ describe('POST /api/trades', () => {
     }
     expect(rpc).not.toHaveBeenCalled();
   });
+
+  it("decides today in the reader's zone, not UTC (a Sydney reader just after midnight)", async () => {
+    const { readerToday } = await import('@/lib/reader-today');
+    const utcMorning = new Date('2026-12-10T20:30:00Z'); // 07:30 on 11 Dec in Sydney
+    expect(readerToday('Australia/Sydney', utcMorning)).toBe('2026-12-11');
+    expect(readerToday('America/New_York', utcMorning)).toBe('2026-12-10');
+    expect(readerToday('Not/AZone', utcMorning)).toBe('2026-12-11');
+    expect(readerToday(undefined, new Date('2026-12-10T20:30:00Z'))).toBe('2026-12-11');
+  });
 });

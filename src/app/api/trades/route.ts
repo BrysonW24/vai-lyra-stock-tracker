@@ -1,3 +1,4 @@
+import { readerToday } from '@/lib/reader-today';
 import { normaliseSymbol } from '@/lib/symbols';
 import { isTypedPair } from '@/lib/trading/trade-intent';
 import { NextRequest, NextResponse } from 'next/server';
@@ -15,6 +16,8 @@ interface LogTradeRequest {
   /** A brokerage fee and the day the reader typed with that count and price (YYYY-MM-DD). Kept with the lot on an account (migration 093). */
   fee?: number;
   tradedOn?: string;
+  /** The reader's IANA zone (the browser's). "Today" and "the future" are decided in it, never in UTC. */
+  timezone?: string;
   rawText?: string;
   source?: string;
 }
@@ -119,7 +122,7 @@ export async function POST(request: NextRequest) {
         if (!Number.isFinite(parsed) || new Date(parsed).toISOString().slice(0, 10) !== day) {
           return NextResponse.json({ ok: false, error: 'The day must be a real date, as YYYY-MM-DD.' }, { status: 400 });
         }
-        if (day > new Date().toISOString().slice(0, 10)) return NextResponse.json({ ok: false, error: 'A trade cannot be dated in the future.' }, { status: 400 });
+        if (day > readerToday(body.timezone)) return NextResponse.json({ ok: false, error: 'A trade cannot be dated in the future.' }, { status: 400 });
         tradedOn = day;
       }
     }

@@ -61,11 +61,30 @@ begin
   end if;
 end $$;
 
+-- Time zone and a NULL starting fee.
+do $$
+declare
+  r jsonb;
+  fee numeric;
+begin
+  -- A reader ahead of UTC may type their own today: the function accepts up to the latest date on earth.
+  perform public.log_buy_trade('FEEDAY', 100, 1, 100, 'chat', null, 'USD', 0, (now() at time zone 'Etc/GMT-14')::date);
+  perform public.undo_trade_log((select id from public.user_trade_logs where user_id = auth.uid() order by created_at desc limit 1));
+  -- A lot that had no fee (NULL) before a fee buy goes back to 0 on undo, not left carrying the fee.
+  perform public.log_buy_trade('FEEDAY', 100, 1, 100, 'chat', null, 'USD', 0, null);
+  update public.portfolio_positions set brokerage_fee = null where user_id = auth.uid() and symbol = 'FEEDAY' and is_active;
+  r := public.log_buy_trade('FEEDAY', 100, 1, 100, 'chat', null, 'USD', 7, null);
+  perform public.undo_trade_log((r->>'id')::uuid);
+  select brokerage_fee into fee from public.portfolio_positions where user_id = auth.uid() and symbol = 'FEEDAY' and is_active;
+  if fee is distinct from 0 then raise exception 'undo left fee % on a lot that had none', fee; end if;
+  perform public.undo_trade_log((select id from public.user_trade_logs where user_id = auth.uid() and status = 'applied' order by created_at desc limit 1));
+end $$;
+
 -- Refusals.
 do $$
 begin
   begin
-    perform public.log_buy_trade('FEEDAY', 100, 1, 100, 'chat', null, 'USD', 0, current_date + 1);
+    perform public.log_buy_trade('FEEDAY', 100, 1, 100, 'chat', null, 'USD', 0, (now() at time zone 'Etc/GMT-14')::date + 1);
     raise exception 'a future-dated trade was accepted';
   exception when raise_exception then
     if sqlerrm like 'a future-dated%' then raise; end if;
