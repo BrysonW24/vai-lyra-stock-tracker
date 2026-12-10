@@ -5,7 +5,7 @@
  * had no title of their own, and a dozen screens had no main heading. One pattern now: the page
  * sets its own words, the layout adds " · Lyra", and each screen has one h1 saying the same words.
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -96,6 +96,15 @@ describe('one main heading a screen', () => {
   ] as const)('%s has exactly one, and it says what the tab says', async (_route, load) => {
     const page = (await load()) as unknown as { metadata: Meta; default: (props: object) => ReactNode | Promise<ReactNode> };
     render(<>{await page.default({ searchParams: Promise.resolve({}) })}</>);
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual([titleOf(page.metadata)]);
+  });
+
+  it('/education still has one main heading after the beginner walkthrough opens', async () => {
+    const page = (await import('@/app/education/page')) as unknown as { metadata: Meta; default: (props: object) => ReactNode | Promise<ReactNode> };
+    render(<>{await page.default({ searchParams: Promise.resolve({}) })}</>);
+    fireEvent.click(screen.getByRole('button', { name: /Start the beginner walkthrough/ }));
+    // The walkthrough's own title is a section heading under the page's.
+    expect(screen.getByRole('heading', { level: 2, name: 'Learn the basics' })).toBeTruthy();
     expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual([titleOf(page.metadata)]);
   });
 });

@@ -55,3 +55,37 @@ export function planProblems(fields: PlanFields): PlanProblems {
   if (!Number.isFinite(maxPositionPct) || maxPositionPct < 1 || maxPositionPct > 100) problems.maxPositionPct = 'Max position must be between 1 and 100%.';
   return problems;
 }
+
+export interface HoldingFields {
+  symbol: string;
+  quantity: string;
+  averageBuyPrice: string;
+  brokerageFee: string;
+  purchaseDate: string;
+}
+
+export type HoldingProblems = Partial<Record<keyof HoldingFields, string>>;
+
+/** The shape every store of holdings accepts: letters, digits, a dot or a dash, up to 12. */
+const TICKER = /^[A-Z0-9.-]{1,12}$/;
+
+/** A holding as typed into the add-holding form. `todayIso` is the reader's own day, YYYY-MM-DD. */
+export function holdingProblems(fields: HoldingFields, todayIso: string): HoldingProblems {
+  const problems: HoldingProblems = {};
+  const symbol = fields.symbol.trim().toUpperCase();
+  if (!symbol) problems.symbol = 'Type the ticker, like NVDA or BHP.AX.';
+  else if (!TICKER.test(symbol)) problems.symbol = 'A ticker is up to 12 letters, digits, dots or dashes, like NVDA or BHP.AX.';
+
+  const quantity = Number(fields.quantity);
+  if (fields.quantity.trim() === '' || !Number.isFinite(quantity) || quantity <= 0) problems.quantity = 'Enter how many shares you hold, more than 0.';
+
+  const price = Number(fields.averageBuyPrice);
+  if (fields.averageBuyPrice.trim() === '' || !Number.isFinite(price) || price <= 0) problems.averageBuyPrice = 'Enter the average price you paid per share, above 0.';
+
+  if (fields.brokerageFee.trim() !== '') {
+    const fee = Number(fields.brokerageFee);
+    if (!Number.isFinite(fee) || fee < 0) problems.brokerageFee = 'Fees cannot be below 0. Enter the amount, or leave it empty.';
+  }
+  if (fields.purchaseDate && fields.purchaseDate > todayIso) problems.purchaseDate = 'That date is in the future. Pick today or an earlier day.';
+  return problems;
+}

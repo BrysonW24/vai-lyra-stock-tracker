@@ -63,6 +63,10 @@ const saves: Array<[string, string, () => unknown]> = [
     '/api/portfolio',
     () => {
       render(<AddHoldingForm />);
+      // The form checks its boxes first, so a save needs the three it requires.
+      fireEvent.change(screen.getByPlaceholderText('Ticker'), { target: { value: 'NVDA' } });
+      fireEvent.change(screen.getByPlaceholderText('Quantity'), { target: { value: '2' } });
+      fireEvent.change(screen.getByPlaceholderText('Average buy price'), { target: { value: '100' } });
       submit(screen.getByPlaceholderText('Quantity'));
     },
   ],

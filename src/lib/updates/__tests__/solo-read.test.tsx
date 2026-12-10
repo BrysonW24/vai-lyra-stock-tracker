@@ -38,13 +38,44 @@ describe('Solo market read', () => {
     const read = composeSoloRead(session);
     const lines = read.figures.flatMap((block) => block.lines);
     expect(lines).toContain('3 of 4 listed names read.');
-    expect(lines).toContain('2 closed higher, 1 lower, 0 unchanged.');
+    expect(lines).toContain('2 closed higher, 1 lower, 0 flat.');
     expect(lines).toContain('Middle move +1.0%.');
     expect(lines).toContain('New this session: 1 (AAA).');
     expect(lines).toContain('No longer strong: 1 (BBB).');
     expect(lines).toContain('BBB -5.0%');
     expect(read.prose).toBeNull();
     expect(lines.join(' ')).not.toMatch(/\b(buy|sell)\b/i);
+  });
+
+  it('counts a move inside the flat band as flat, the way the written read does (finding F7)', () => {
+    // The real rows of 9 December 2026: PTC closed 196.85 against 196.90 (-0.03%, inside the band)
+    // and Entegris 147.39 against 147.31 (+0.054%, just outside it).
+    const read = composeSoloRead({
+      ...session,
+      listed: 4,
+      rows: [
+        row('ENTG', 147.39, 147.31, 'no_signal', 'no_signal'),
+        row('PTC', 196.85, 196.9, 'no_signal', 'no_signal'),
+        row('BBB', 95, 100, 'no_signal', 'no_signal'),
+        row('SAME', 50, 50, 'no_signal', 'no_signal'),
+      ],
+    });
+    const lines = read.figures.flatMap((block) => block.lines);
+    expect(lines).toContain('1 closed higher, 1 lower, 2 flat.');
+    expect(lines).toContain('ENTG +0.1%');
+    expect(lines).toContain('BBB -5.0%');
+    // A flat name is in neither list, and nothing prints with a signed zero.
+    expect(lines.join(' ')).not.toContain('PTC');
+    expect(lines.join(' ')).not.toMatch(/[+-]0\.0%/);
+    expect(lines.join(' ')).not.toContain('unchanged');
+  });
+
+  it('prints a middle move that rounds to zero with no sign', () => {
+    const read = composeSoloRead({
+      ...session,
+      rows: [row('AAA', 110, 100, 'no_signal', 'no_signal'), row('PTC', 196.85, 196.9, 'no_signal', 'no_signal'), row('BBB', 95, 100, 'no_signal', 'no_signal')],
+    });
+    expect(read.figures.flatMap((block) => block.lines)).toContain('Middle move 0.0%.');
   });
 
   it('works a session out once, however many readers ask', async () => {
@@ -80,7 +111,7 @@ describe('Solo market read', () => {
 
   it('works out again a kept read whose session is not the one it is kept under', async () => {
     const { cacheSet } = await import('@/lib/cache');
-    await cacheSet('solo-read:v1:2026-12-09', { ...composeSoloRead(session) }, 4 * 86_400);
+    await cacheSet('solo-read:v2:2026-12-09', { ...composeSoloRead(session) }, 4 * 86_400);
     vi.spyOn(facts, 'currentSession').mockResolvedValue('2026-12-09');
     const compute = vi.spyOn(facts, 'computeSessionFacts').mockResolvedValue({ ok: true, facts: { ...session, session: '2026-12-09', hash: 'n' } });
     expect((await loadSoloRead())?.session).toBe('2026-12-09');
@@ -98,8 +129,10 @@ describe('Solo market read', () => {
   });
 
   it('names its source and promises no writer', () => {
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ timeZone: 'Australia/Sydney' } as Intl.ResolvedDateTimeFormatOptions);
     render(<SoloMarketReadView read={composeSoloRead(session)} />);
-    expect(screen.getByText((_, el) => el?.tagName === 'P' && /Yahoo Finance daily prices, worked out 5 Dec/.test(el.textContent ?? ''))).toBeTruthy();
+    expect(document.body.textContent).toMatch(/Prices worked out 5 Dec.*1:30 pm Sydney time/);
+    expect(document.body.textContent).not.toMatch(/UTC/);
     expect(document.body.textContent).toContain('No model writes commentary here.');
     expect(document.body.textContent).not.toContain('published');
   });
