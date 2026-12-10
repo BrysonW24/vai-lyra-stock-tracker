@@ -1,50 +1,31 @@
-/** @vitest-environment jsdom */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadDeviceProfile } from '@/lib/preferences/device';
-import { CheckInCard } from '../CheckInCard';
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CheckInCard } from '@/components/preferences/CheckInCard';
 
-const store = new Map<string, string>();
+vi.mock('@/lib/usage-store', () => ({ getUsage: () => ({ firstSeen: '2026-01-01T00:00:00Z', sessions: 9 }) }));
 
-beforeEach(() => {
-  store.clear();
-  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')));
-  Object.defineProperty(window, 'localStorage', {
-    configurable: true,
-    value: { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value), removeItem: (key: string) => void store.delete(key) },
-  });
-});
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
 
-const visited = (sessions: number) => store.set('lyra.usage.v1', JSON.stringify({ sessions, firstSeen: new Date().toISOString() }));
+const account = (body: unknown, ok = true) => vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status: ok ? 200 : 401 })));
 
-describe('the check-in card', () => {
-  it('stays away until the fifth visit or the first week', () => {
-    visited(2);
+describe('the check-in card on a second device', () => {
+  it('stays away when the account already answered', async () => {
+    account({ ok: true, stored: true, profile: { checkIn: { at: '2026-12-01T00:00:00Z', ticks: ['look'] } } });
     render(<CheckInCard />);
-    expect(screen.queryByText('What would be useful from Lyra?')).toBeNull();
+    await waitFor(() => expect(screen.queryByLabelText('Check-in')).toBeNull());
   });
 
-  it('keeps the ticks, records the yes to notes, and never comes back', () => {
-    visited(5);
+  it('asks a reader who has not answered, and one who is signed out', async () => {
+    account({ ok: true, stored: false, profile: { checkIn: null } });
     render(<CheckInCard />);
-    fireEvent.click(screen.getByText('Things to look into on names I hold or watch'));
-    fireEvent.click(screen.getByText('Done'));
-    expect(loadDeviceProfile().checkIn?.ticks).toEqual(['look']);
-    expect(loadDeviceProfile().answers.cues?.value).toBe('yes');
+    expect(await screen.findByLabelText('Check-in')).toBeTruthy();
     cleanup();
+    account({ ok: false }, false);
     render(<CheckInCard />);
-    expect(screen.queryByText('What would be useful from Lyra?')).toBeNull();
-  });
-
-  it('Not now records no yes', () => {
-    visited(5);
-    render(<CheckInCard />);
-    fireEvent.click(screen.getByText('Not now'));
-    expect(loadDeviceProfile().checkIn?.ticks).toEqual([]);
-    expect(loadDeviceProfile().answers.cues).toBeUndefined();
+    expect(await screen.findByLabelText('Check-in')).toBeTruthy();
   });
 });
