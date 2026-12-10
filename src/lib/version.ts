@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.55',
+    date: '2026-12-10',
+    title: 'The price tile says close only when the session has closed',
+    highlights: [
+      'While the US market is open the ticker page now says "Latest daily price" (session may still be open) instead of "Latest daily close", because the newest bar is still moving. It says close once the session has finished.',
+      'How Lyra works states the score bands in the same words as the engine (60 or more is worth watching, 75 or more is a strong setup).',
+    ],
+  },
+  {
     version: '0.181.30',
     date: '2026-12-10',
     title: 'Solo screens say the real reason, one score wording, what the price is as of, and where cash is set',
