@@ -100,16 +100,30 @@ export function buildEmergenceGrounding(momentumBySymbol: Record<string, number>
  * buying, bottleneck exposure, momentum) line up. This is the deterministic "most effective data
  * points" selection made first-class to the AI so chat/brief can answer "what's converging and why".
  */
+/** A dated signal older than this is not quoted as current (row 541). */
+export const CONVERGENCE_FRESH_DAYS = 45;
+
+function plainDay(iso: string): string {
+  const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`);
+  return Number.isNaN(d.getTime()) ? iso : new Intl.DateTimeFormat('en-AU', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }).format(d);
+}
+
 export function buildConvergenceGrounding(momentumBySymbol: Record<string, number> = {}, nowMs: number = Date.now()): string {
   const intel = buildSignalIntelligence(momentumBySymbol, nowMs);
-  const top = topConvergence(intel, 6, 2);
+  // A sample or seed convergence is never a reading: only names with a live signal behind them are quoted.
+  const top = topConvergence(intel, 6, 2).filter((c) => c.freshness === 'live');
   if (top.length === 0) return '';
   const lines: string[] = [
     `SIGNAL CONVERGENCE (deterministic cross-signal intelligence - ${intel.stats.dataPoints} data points across ${intel.stats.entities} names, ${intel.stats.liveDataPoints} live; research only):`,
   ];
   for (const c of top) {
     const kinds = c.kinds.join(', ');
-    lines.push(`- ${c.entity} (${c.name}, ${c.themeName}): conviction ${c.convergenceScore}/100 from ${c.kinds.length} independent signals [${kinds}]${c.latestDate ? `, latest ${c.latestDate}` : ''}.`);
+    const ageDays = c.latestDate ? (nowMs - Date.parse(c.latestDate)) / 86_400_000 : 0;
+    const stale = c.latestDate !== undefined && ageDays > CONVERGENCE_FRESH_DAYS;
+    const when = !c.latestDate ? '' : stale
+      ? `, newest signal ${plainDay(c.latestDate)}, OLDER than ${CONVERGENCE_FRESH_DAYS} days: say "the last read I have is from ${plainDay(c.latestDate)}" and do not quote the score as current`
+      : `, latest ${c.latestDate}`;
+    lines.push(`- ${c.entity} (${c.name}, ${c.themeName}): conviction ${c.convergenceScore}/100 from ${c.kinds.length} independent signals [${kinds}]${when}.`);
   }
   return lines.join('\n');
 }

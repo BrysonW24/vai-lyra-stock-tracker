@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.182.19',
+    date: '2026-12-10',
+    title: 'Ask Lyra no longer quotes an old or sample conviction score as current',
+    highlights: [
+      'A conviction score built only from sample or seeded context is no longer given to the chat as a reading.',
+      'When the newest signal behind a score is more than 45 days old, the chat is told to say "the last read I have is from <date>" and not to quote the score as current. This fixes NVDA 53/100 "as of 10 June" showing as if live in December.',
+    ],
+  },
+  {
     version: '0.182.0',
     date: '2026-12-10',
     title: 'Train 26: SEC 13F filings, stock-only regime, level alert switch, one-a-day reads',

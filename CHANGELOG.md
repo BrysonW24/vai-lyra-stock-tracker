@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.182.19] - 2026-12-10
+
+Ask Lyra no longer quotes an old or sample conviction score as current.
+
+### Changed
+
+- A conviction score built only from sample or seeded context is no longer given to the chat as a reading.
+- When the newest signal behind a score is more than 45 days old, the chat is told to say "the last read I have is from <date>" and not to quote the score as current. This fixes NVDA 53/100 "as of 10 June" showing as if live in December.
+
 ## [0.182.0] - 2026-12-10
 
 Train 26: SEC 13F filings, stock-only regime, level alert switch, one-a-day reads.
@@ -4017,7 +4026,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.19...HEAD
+[0.182.19]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.182.19
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
 [0.181.27]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.27
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
