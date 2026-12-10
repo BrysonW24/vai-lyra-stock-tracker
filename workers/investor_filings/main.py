@@ -51,14 +51,20 @@ def roster() -> list[dict[str, Any]]:
 
 
 def latest_13f(submissions: dict[str, Any], count: int = 2) -> list[dict[str, str]]:
-    """The newest `count` original 13F-HR filings: {accession, filing_date, period_end, form}."""
+    """The newest `count` quarters' 13F-HR filings: {accession, filing_date, period_end, form}.
+
+    A manager may amend a quarter (13F-HR/A). For each quarter the newest filing wins, so a restated
+    quarter replaces the original; the stored accession tells the run when that has happened.
+    """
     recent = submissions.get("filings", {}).get("recent", {})
-    found = []
+    newest: dict[str, dict[str, str]] = {}
     for i, form in enumerate(recent.get("form", [])):
-        if form == "13F-HR":
-            found.append({"accession": recent["accessionNumber"][i], "filing_date": recent["filingDate"][i], "period_end": recent["reportDate"][i], "form": form})
-    found.sort(key=lambda f: f["period_end"], reverse=True)
-    return found[:count]
+        if form in ("13F-HR", "13F-HR/A"):
+            item = {"accession": recent["accessionNumber"][i], "filing_date": recent["filingDate"][i], "period_end": recent["reportDate"][i], "form": form}
+            held = newest.get(item["period_end"])
+            if held is None or (item["filing_date"], item["accession"]) > (held["filing_date"], held["accession"]):
+                newest[item["period_end"]] = item
+    return sorted(newest.values(), key=lambda f: f["period_end"], reverse=True)[:count]
 
 
 def info_table_xml(cik: int, accession: str, get: Callable[[str], bytes] = http_get) -> str:
@@ -123,7 +129,7 @@ def build_row(manager: dict[str, Any], filing: dict[str, str], current: str, pre
 
 def run(client: Any, get: Callable[[str], bytes] = http_get, post=None) -> dict[str, int]:
     stored = client.table("investor_filings").select("manager_id,period_end,accession,positions").execute().data or []
-    have = {(r["manager_id"], r["period_end"]) for r in stored}
+    have = {(r["manager_id"], r["period_end"]): r.get("accession") for r in stored}
     known = {p["cusip"]: p["symbol"] for r in stored for p in (r.get("positions") or []) if p.get("symbol")}
     counts = {"managers": 0, "written": 0, "current": 0, "failed": 0}
     for manager in roster():
@@ -134,7 +140,7 @@ def run(client: Any, get: Callable[[str], bytes] = http_get, post=None) -> dict[
                 counts["failed"] += 1
                 continue
             newest = filings[0]
-            if (manager["id"], newest["period_end"]) in have:
+            if have.get((manager["id"], newest["period_end"])) == newest["accession"]:
                 counts["current"] += 1
                 continue
             current = info_table_xml(int(manager["cik"]), newest["accession"], get)

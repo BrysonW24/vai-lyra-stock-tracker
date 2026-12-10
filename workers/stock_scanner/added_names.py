@@ -59,23 +59,57 @@ def _read_one(provider, settings, ticker: Ticker) -> AddedRead | None:
     return AddedRead(ticker, indicators[-1], signal, indicators[-2].close)
 
 
-def read_added_names(provider, settings, tickers: list[Ticker]) -> dict[str, AddedRead]:
-    """One read per name that could be scored. Silent: the caller logs counts."""
+def window(tickers: list[Ticker], run_index: int, size: int = MAX_ADDED_NAMES) -> tuple[list[Ticker], int]:
+    """The names this run scores, and how many wait for a later run.
+
+    Past `size` names, a fixed cut would leave the late-alphabet ones unscored for good. Instead the
+    sorted list is walked in slices, one slice per run (`run_index` is the hour count), so every name
+    is reached within ceil(n / size) runs. Deterministic: no state to store.
+    """
+    ordered = sorted(tickers, key=lambda t: t.symbol)
+    if len(ordered) <= size:
+        return ordered, 0
+    start = (run_index * size) % len(ordered)
+    doubled = ordered + ordered
+    return doubled[start : start + size], len(ordered) - size
+
+
+def run_index(now: datetime | None = None) -> int:
+    """Hours since the epoch: advances once per hourly run."""
+    return int((now or datetime.now(timezone.utc)).timestamp() // 3600)
+
+
+def read_added_names(provider, settings, tickers: list[Ticker], now: datetime | None = None) -> dict[str, AddedRead]:
+    """One read per name that could be scored. Silent: the caller logs counts.
+
+    Names are readers' private holdings, so a skip is never logged by name (Actions logs are public):
+    `last_skips` holds counts by reason for the caller to log.
+    """
+    global last_skips
     reads: dict[str, AddedRead] = {}
+    chosen, deferred = window(tickers, run_index(now))
+    skips = {"deferred_to_a_later_run": deferred, "no_usable_read": 0, "error": 0}
     muted = logging.root.manager.disable
     logging.disable(logging.CRITICAL)  # the provider names the symbol in its own warnings
     try:
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-            for ticker in tickers[:MAX_ADDED_NAMES]:
+            for ticker in chosen:
                 try:
                     read = _read_one(provider, settings, ticker)
                 except Exception:  # noqa: BLE001 - one name must not cost the others
+                    skips["error"] += 1
                     continue
                 if read:
                     reads[ticker.symbol] = read
+                else:
+                    skips["no_usable_read"] += 1  # no candles, an unhealthy listing, or too little history
     finally:
         logging.disable(muted)
+    last_skips = skips
     return reads
+
+
+last_skips: dict[str, int] = {}
 
 
 def with_readings(overlays: list, reads: dict[str, AddedRead]) -> list:

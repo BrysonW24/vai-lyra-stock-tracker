@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.182.1',
+    date: '2026-12-10',
+    title: '13F now feeds the sponsorship score; added names rotate; amended 13Fs are read',
+    highlights: [
+      "The Emerging Winner sponsorship score now uses what the tracked managers' own 13F filings say about a name (change in shares since the quarter before, tracked managers only). An amended 13F replaces its quarter. Names readers added beyond 200 are scored in rotation instead of being cut alphabetically, and the scan logs counts of what it skipped and why, never the names.",
+    ],
+  },
+  {
     version: '0.182.0',
     date: '2026-12-10',
     title: 'Train 26: SEC 13F filings, stock-only regime, level alert switch, one-a-day reads',
