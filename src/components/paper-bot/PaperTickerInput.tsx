@@ -3,6 +3,7 @@
 import { requestTickerLookup } from '@/lib/request-quote';
 import { useEffect, useRef, useState } from 'react';
 import { Search, Loader2, TrendingUp, TrendingDown, Minus, AlertCircle, Zap } from 'lucide-react';
+import { SuggestionNote } from '@/components/SuggestionNote';
 import { useUniverseSearch } from '@/lib/use-universe-search';
 import { TickerLogo } from '@/components/TickerLogo';
 
@@ -177,6 +178,7 @@ export function PaperTickerInput({
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-[13px] font-bold text-ink">{s.symbol}</span>
                       <span className="truncate text-[10px] text-ink-dim">{s.name}</span>
+                      <SuggestionNote stock={s} />
                     </div>
                   </div>
                   {/* No badge here: universe membership is not a verified live quote - the old

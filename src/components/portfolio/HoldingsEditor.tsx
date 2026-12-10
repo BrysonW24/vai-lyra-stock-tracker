@@ -10,6 +10,7 @@ import { formatCurrency } from '@/lib/format';
 import { addLocalHolding, loadLocalHoldings, removeLocalHolding, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { currencyForSymbol } from '@/lib/symbols';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
+import { SuggestionNote } from '@/components/SuggestionNote';
 import { useUniverseSearch } from '@/lib/use-universe-search';
 import type { DashboardData } from '@/types/scanner';
 
@@ -267,6 +268,7 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
                   <TickerLogo symbol={s.symbol} companyName={s.name} size={24} />
                   <span className="font-mono text-ink">{s.symbol}</span>
                   <span className="truncate text-xs text-ink-3">{s.name}</span>
+                  <SuggestionNote stock={s} />
                 </button>
               ))}
             </>

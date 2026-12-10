@@ -1,4 +1,4 @@
--- 088_reference_stocks.sql
+-- 089_reference_stocks.sql
 -- One reference stock list (board row 442): symbol, name, exchange, currency, market cap and website
 -- domain for US and ASX names, rebuilt weekly from Finnhub by workers/reference_stocks. It feeds the
 -- ticker type-ahead, company logos and company-size sorting. Market facts only, never an account:

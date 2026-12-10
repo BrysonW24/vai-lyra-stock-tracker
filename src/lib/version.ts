@@ -29,6 +29,7 @@ export const RELEASES: Release[] = [
     highlights: [
       'A weekly job builds one reference list of US and ASX stocks from Finnhub: symbol, name, exchange, currency, market cap and website domain.',
       'The ticker search now looks names up in that list as you type, biggest company first, and finds ASX names such as CBA. Until the list is switched on it falls back to a short built-in list.',
+      'A name Lyra prices but does not score yet, such as an ASX name, is marked "priced, not scored yet" in the search.',
     ],
   },
   {

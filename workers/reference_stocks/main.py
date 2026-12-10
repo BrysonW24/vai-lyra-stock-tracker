@@ -137,7 +137,7 @@ def main() -> None:
         print("::notice::reference stocks skipped: FINNHUB_API_KEY or the database is not set, so there is nothing real to fetch or store.")
         return
     if table_missing(repo.client):
-        print("::notice::reference_stocks does not exist yet (migration 088 not applied), so nothing was recorded.")
+        print("::notice::reference_stocks does not exist yet (migration 089 not applied), so nothing was recorded.")
         return
     counts = run(repo.client, api_key, known_symbols())
     LOGGER.info("Reference stocks: listed=%s written=%s skipped=%s failed=%s", counts["listed"], counts["written"], counts["skipped"], counts["failed"])

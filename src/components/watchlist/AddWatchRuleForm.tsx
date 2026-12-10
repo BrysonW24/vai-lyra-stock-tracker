@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { accountSave } from '@/lib/account-save';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { Search } from 'lucide-react';
+import { SuggestionNote } from '@/components/SuggestionNote';
 import { useUniverseSearch } from '@/lib/use-universe-search';
 import { addLocalWatchItem } from '@/lib/local-watchlist';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -175,6 +176,7 @@ export function AddWatchRuleForm() {
                   <div className="flex items-center gap-1.5">
                     <span className="font-mono text-[12px] font-bold text-ink">{s.symbol}</span>
                     <span className="truncate text-[9px] text-ink-dim">{s.name}</span>
+                    <SuggestionNote stock={s} />
                   </div>
                 </div>
               </button>

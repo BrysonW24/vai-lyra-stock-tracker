@@ -3,6 +3,7 @@
 import { requestTickerLookup } from '@/lib/request-quote';
 import { useEffect, useState } from 'react';
 import { Search, Loader2, X } from 'lucide-react';
+import { SuggestionNote } from '@/components/SuggestionNote';
 import { useUniverseSearch } from '@/lib/use-universe-search';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -151,6 +152,7 @@ export function TickerLookupInput({
                   <TickerLogo symbol={s.symbol} companyName={s.name} size={20} />
                   <span className="font-mono text-[13px] font-semibold text-ink">{s.symbol}</span>
                   <span className="truncate text-[11px] text-ink-3">{s.name}</span>
+                  <SuggestionNote stock={s} />
                   {scanned?.has(s.symbol) && <span className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-positive" title="Scanned hourly" />}
                 </button>
               ))}

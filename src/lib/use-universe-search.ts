@@ -3,11 +3,35 @@
 import { useEffect, useMemo, useState } from 'react';
 import { searchUniverse, type UniverseTicker } from '@/lib/universe';
 
+/** The names Lyra scores, read once per page load. Null until it answers, or when no live scan can say. */
+let scoredPromise: Promise<Set<string> | null> | null = null;
+function scoredNames(): Promise<Set<string> | null> {
+  scoredPromise ??= fetch('/api/names-scored')
+    .then((res) => (res.ok ? res.json() : null))
+    .then((body: { symbols?: string[] | null } | null) => (body?.symbols ? new Set(body.symbols.map((symbol) => symbol.toUpperCase())) : null))
+    .catch(() => null);
+  return scoredPromise;
+}
+
 /**
  * Type-ahead suggestions: the bundled starter list at once, then the weekly reference list merged in
  * when it answers (a short pause after the last key). A failed or slow lookup leaves the starter list.
  */
 export function useUniverseSearch(query: string, limit = 7): UniverseTicker[] {
+  const [scored, setScored] = useState<Set<string> | null>(null);
+  useEffect(() => {
+    let live = true;
+    scoredNames().then((names) => live && setScored(names));
+    return () => {
+      live = false;
+    };
+  }, []);
+  const merged = useMerged(query, limit);
+  // scored is true or false only when a live scan could say; otherwise it is left unknown and nothing is claimed.
+  return useMemo(() => (scored ? merged.map((t) => ({ ...t, scored: scored.has(t.symbol.toUpperCase()) })) : merged), [merged, scored]);
+}
+
+function useMerged(query: string, limit: number): UniverseTicker[] {
   const starter = useMemo(() => searchUniverse(query, limit), [query, limit]);
   const [fetched, setFetched] = useState<{ query: string; stocks: UniverseTicker[] }>({ query: '', stocks: [] });
 

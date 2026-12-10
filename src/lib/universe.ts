@@ -18,6 +18,8 @@ export interface UniverseTicker {
   domain?: string | null;
   exchange?: string | null;
   currency?: string | null;
+  /** Whether Lyra scores this name today; undefined when no live scan could say. */
+  scored?: boolean;
 }
 
 /** A few ASX names so Australian users find their own market before the reference list is switched on. */

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { accountSave } from '@/lib/account-save';
 import { addLocalHolding } from '@/lib/local-portfolio';
 import { Search } from 'lucide-react';
+import { SuggestionNote } from '@/components/SuggestionNote';
 import { useUniverseSearch } from '@/lib/use-universe-search';
 import { TickerLogo } from '@/components/TickerLogo';
 
@@ -161,6 +162,7 @@ export function AddHoldingForm() {
                   <div className="flex items-center gap-1.5">
                     <span className="font-mono text-[11px] font-bold text-ink">{s.symbol}</span>
                     <span className="truncate text-[9px] text-ink-dim">{s.name}</span>
+                    <SuggestionNote stock={s} />
                   </div>
                 </div>
               </button>
