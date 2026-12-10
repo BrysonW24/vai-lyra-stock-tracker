@@ -33,19 +33,19 @@ export function ExecutiveStrip({ panels }: { panels: StripPanel[] }) {
           As of last scan
         </span>
       </div>
-      <div className="grid grid-cols-4 gap-1.5 px-3 pb-2.5">
+      <div className="grid grid-cols-4 gap-1 px-3 pb-2.5 min-[400px]:gap-1.5">
         {panel.signals.slice(0, 4).map((s) => (
           <button
             key={s.symbol}
             type="button"
             onClick={() => setSelected(s)}
-            className="flex min-w-0 flex-col gap-0.5 rounded-cell border border-line bg-panel px-2 py-1.5 text-left transition hover:border-line-hair"
+            className="flex min-w-0 flex-col gap-0.5 rounded-cell border border-line bg-panel px-1 py-1.5 text-left min-[400px]:px-2 transition hover:border-line-hair"
           >
             <div className="flex items-center gap-1">
               <TickerLogo symbol={s.symbol} companyName={s.companyName} size={13} />
               <span className="truncate font-mono text-[11px] font-semibold text-ink">{s.symbol}</span>
             </div>
-            <span className="whitespace-nowrap font-mono text-[11px] tracking-tight text-ink-title max-[360px]:text-[10px]">{formatCurrency(s.close)}</span>
+            <span className="whitespace-nowrap font-mono text-[11px] tracking-tight text-ink-title">{formatCurrency(s.close)}</span>
             <span className={`font-mono text-[10px] ${toneClass(s.priceChange1d)}`}>{formatSignedPercent(s.priceChange1d)}</span>
           </button>
         ))}
