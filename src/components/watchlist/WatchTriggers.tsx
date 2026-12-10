@@ -101,15 +101,11 @@ export function WatchTriggers(props: Props) {
                     : formatCurrency(item.targetBuyZone, currencyForSymbol(item.symbol))}
                   {item.levelNote && <p className="mt-1 w-64 whitespace-normal font-sans text-[11px] leading-4 text-accent">{item.levelNote}</p>}
                 </td>
-<<<<<<< HEAD
                 <td className="px-3 py-2">
                   {formatCurrency(item.currentPrice, currencyForSymbol(item.symbol))}
                   {Number.isFinite(item.currentPrice) && <PriceAsOf stamp={item.priceAsOf} symbol={item.symbol} className="block" />}
                 </td>
-=======
-                <td className="px-3 py-2">{formatCurrency(item.currentPrice, currencyForSymbol(item.symbol))}</td>
                 <td className="px-3 py-2">{item.dayChangePct == null ? <span className="font-sans text-ink-3">{NO_DAY_CHANGE}</span> : <span className={toneClass(item.dayChangePct)}>{formatSignedPercent(item.dayChangePct)}</span>}</td>
->>>>>>> origin/main
                 <td className="px-3 py-2">{formatPercent(item.distanceToTarget)}</td>
                 <td className="px-3 py-2">
                   {item.scanned === false ? '-' : <>{item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span></>}
