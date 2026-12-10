@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.191.173] - 2026-12-11
+
+The setup tour is four screens and no longer sells the trading bot or the six-model engine.
+
+### Changed
+
+- The tour before setup was six screens and spent two of them on the Live Trading Bot and the six-model engine, which a new reader cannot use yet. It is now four (market, momentum, console, ready) and says Tour 1 of 4.
+
 ## [0.191.0] - 2026-12-11
 
 Train 35: setup that never replaces what you saved, a truthful privacy page, readable examples, phone fixes.
@@ -4177,7 +4185,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.173...HEAD
+[0.191.173]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...v0.191.173
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
