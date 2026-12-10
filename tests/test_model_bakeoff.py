@@ -103,7 +103,7 @@ def test_the_results_are_saved_after_every_case_so_a_job_that_runs_out_of_time_s
     saved: list[int] = []
     post = Recorder(FakeResponse(payload=chat(GOOD)))
     mb.run(om.parse_chain("local:gemma-4-12b-qat"), SESSIONS, ARTICLES, pause=0, checkpoint=lambda results: saved.append(len(results["cases"])), env={}, post=post)
-    assert saved == [1, 2, 3, 4, 5, 6, 7]
+    assert saved == list(range(1, 13))
 
 
 def test_main_writes_the_results_file_and_its_exit_code_says_whether_anything_was_measured(monkeypatch, tmp_path, capsys):
