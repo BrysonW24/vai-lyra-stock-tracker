@@ -23,12 +23,22 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.187.22',
+    version: '0.188.22',
     date: '2026-12-10',
     title: 'Data honesty fixes: dates, skipped scans, example awards, IPO unknowns, tax day',
     highlights: [
       "The smart money page now takes each event's date, outlet and link from the news feed's own headline, not from the model. A scan the market-hours guard skipped is no longer shown as the last scan. Example award rows are marked one by one, an IPO page with no valuation says so instead of showing $0.0B or an arbitrary top row, and a moved earnings date no longer leaves a duplicate on the calendar.",
       'The 12-months-held mark now shows from the day after the anniversary (a calendar date, so a leap year is not a day early), in the portfolio badge and the notification, with a line that it is a guide and not tax advice. The Emerging Winner score text no longer says it is not a probability.',
+    ],
+  },
+  {
+    version: '0.188.0',
+    date: '2026-12-11',
+    title: 'Train 32: your own today, phone fixes, a shared Source link',
+    highlights: [
+      'The app decides today in your day, not the UTC day: before 11am in Sydney an IPO dated today no longer reads as past and the trade-journal, level, dividend and AI checks are no longer a day behind, because the web app uses your device zone in the browser and your saved zone on the server; a new account records your browser\'s zone at sign-up.',
+      'IPOs, the message schedule and Subscribe on a phone: the IPO tiles sit two across and grow to fit, the seven day buttons on the message schedule sit four across, Subscribe\'s labels are dark enough to read, and a long side-drawer title wraps with a full-size Close button.',
+      'A shared Source link component: the source\'s name, when it was read in your own zone, and a button that opens the original page; it only links real web addresses and says no link stored instead of pointing nowhere. Screens adopt it as each source\'s address is listed.',
     ],
   },
   {
