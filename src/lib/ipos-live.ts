@@ -58,6 +58,9 @@ interface IpoRow {
   domain?: string | null;
   updated_at?: string | null;
   created_at?: string | null;
+  source_name?: string | null;
+  source_url?: string | null;
+  read_at?: string | null;
 }
 
 const STATUSES: ReadonlySet<string> = new Set(['upcoming', 'priced', 'recent']);
@@ -118,6 +121,7 @@ export function mapIpoRow(row: IpoRow): IpoCompany | null {
       : [],
     description: row.description ?? '',
     domain: row.domain ?? '',
+    ...(row.source_name ? { source: { name: row.source_name, url: row.source_url ?? null, readAt: row.read_at ?? null } } : {}),
   };
   return hydrateIpoSeed(seed);
 }
