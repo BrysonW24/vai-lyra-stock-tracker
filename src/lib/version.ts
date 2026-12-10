@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.192.11',
+    date: '2026-12-11',
+    title: 'Open models answer first, the house key is a counted fall-back',
+    highlights: [
+      'Free open models now answer first; the house key only steps in when they cannot, and each use is counted.',
+      'A refused model answer is recovered when the JSON can be read from it.',
+    ],
+  },
+  {
     version: '0.192.0',
     date: '2026-12-11',
     title: 'Train 36: setup that only adds, labelled sign-in, honest figures, GMT days, phone and theme fixes',

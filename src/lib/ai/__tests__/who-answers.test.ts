@@ -8,7 +8,7 @@
  * selected provider, house keys and pool.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { resolveAiCredentials, getAiRuntimeStatus } from '../credentials';
+import { resolveAiCredentials, getAiRuntimeStatus, openFirstEnabled } from '../credentials';
 import { whoAnswers, type AiStatusFacts } from '../who-answers';
 
 const PROVIDERS = ['openai', 'google', 'anthropic', 'openrouter', 'xai'] as const;
@@ -19,7 +19,7 @@ function statusFor(authenticated: boolean, aiIncluded: boolean): AiStatusFacts {
   const status = getAiRuntimeStatus();
   const freeAvailable = status.freePool === true;
   if (!authenticated) return { freeAvailable, authenticated: false };
-  return { ...status, freeAvailable, aiIncluded, authenticated: true };
+  return { ...status, freeAvailable, aiIncluded, authenticated: true, openFirst: openFirstEnabled() };
 }
 
 describe('whoAnswers', () => {
@@ -44,6 +44,15 @@ describe('whoAnswers', () => {
     expect(cases).toBe(160);
   });
 
+  it('agrees with the server resolver when open-first is switched off', () => {
+    vi.stubEnv('LYRA_OPEN_FIRST', '0');
+    vi.stubEnv('OPENAI_API_KEY', 'sk-hosted');
+    vi.stubEnv('GROQ_API_KEY', 'groq-free');
+    const source = resolveAiCredentials({ provider: 'openai' }, { authenticated: true, aiIncluded: true, allowFreePool: true }).source;
+    expect(source).toBe('hosted_openai');
+    expect(whoAnswers(statusFor(true, true), 'openai')).toBe('hosted');
+  });
+
   it('says free - not hosted - when the house holds a key for the OTHER provider', () => {
     // The case a per-deployment "hosted is available" flag gets wrong: only a Google key exists,
     // the reader is entitled and on the default OpenAI. The server sends them to the free pool.
@@ -56,5 +65,27 @@ describe('whoAnswers', () => {
     expect(whoAnswers({ authenticated: false, freeAvailable: true, hostedOpenAi: true, aiIncluded: true }, 'openai')).toBe('free');
     expect(whoAnswers({ freeAvailable: false }, 'openai')).toBe('none');
     expect(whoAnswers(null, 'openai')).toBe('none');
+  });
+});
+
+describe('open-first resolution (row 531)', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('an entitled signed-in reader with a house key resolves to the pool, with the house key as the stated fall-back', () => {
+    vi.stubEnv('OPENAI_API_KEY', 'sk-hosted');
+    vi.stubEnv('GROQ_API_KEY', 'groq-free');
+    const creds = resolveAiCredentials({ provider: 'openai' }, { authenticated: true, aiIncluded: true, allowFreePool: true });
+    expect(creds.source).toBe('free_pool');
+    expect(creds.houseFallback).toMatchObject({ source: 'hosted_openai', apiKey: 'sk-hosted' });
+  });
+
+  it('with no pool the house key answers as before, and a reader who is not entitled never gets one', () => {
+    vi.stubEnv('OPENAI_API_KEY', 'sk-hosted');
+    vi.stubEnv('GROQ_API_KEY', '');
+    expect(resolveAiCredentials({ provider: 'openai' }, { authenticated: true, aiIncluded: true, allowFreePool: true }).source).toBe('hosted_openai');
+    vi.stubEnv('GROQ_API_KEY', 'groq-free');
+    const out = resolveAiCredentials({ provider: 'openai' }, { authenticated: true, aiIncluded: false, allowFreePool: true });
+    expect(out.source).toBe('free_pool');
+    expect(out.houseFallback).toBeUndefined();
   });
 });
