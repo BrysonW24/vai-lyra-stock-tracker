@@ -10,6 +10,7 @@ import {
   compareIpoDates,
   ipoCategoryLabel,
   ipoStatusClass,
+  offerPriceLabel,
   type IpoCompany,
   type IpoCategory,
   type IpoStatus,
@@ -41,6 +42,11 @@ function billions(usdM: number): string {
   // '$0.0B' read as a measured raise/valuation (2026-08-14 audit).
   if (!Number.isFinite(usdM)) return '-';
   return `$${(usdM / 1000).toFixed(1)}B`;
+}
+/** Sum of the known figures only; NaN (shown as '-') when none is known, never a $0.0B made of unknowns. */
+function sumKnown(values: number[]): number {
+  const known = values.filter((v) => Number.isFinite(v));
+  return known.length ? known.reduce((a, b) => a + b, 0) : Number.NaN;
 }
 /** Sort/sum guard: NaN (untracked) ranks last and adds nothing. */
 function fin(v: number): number {
@@ -99,21 +105,26 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
   const upcomingIpos = all.filter((i) => i.status === 'upcoming');
   const recentIpos = all.filter((i) => i.status === 'recent');
   const pricedIpos = all.filter((i) => i.status === 'priced');
-  const profitableIpos = all.filter((i) => i.profitable);
+  // Profit is known only where the filing figures are: Finnhub's calendar carries none, and "not shown" is not "no".
+  const profitKnown = all.filter((i) => i.profitable || Number.isFinite(i.netIncomeUsdM ?? Number.NaN));
+  const profitableIpos = profitKnown.filter((i) => i.profitable || (i.netIncomeUsdM ?? 0) > 0);
   const sectorCount = new Set(all.map((i) => i.category)).size;
-  const topIpo = all[0];
+  // The largest KNOWN valuation; with none known there is no top row, not an arbitrary first one.
+  const topIpo = [...all].filter((i) => Number.isFinite(i.valuationUsdM)).sort((a, b) => b.valuationUsdM - a.valuationUsdM)[0];
   const nextUp = [...upcomingIpos].sort((a, b) => a.ipoDate.localeCompare(b.ipoDate))[0];
   const biggestUpcoming = [...upcomingIpos].sort((a, b) => fin(b.valuationUsdM) - fin(a.valuationUsdM))[0];
   const withReturns = all.filter((i) => i.returnSinceIpoPct !== undefined);
   const bestReturn = [...withReturns].sort((a, b) => (b.returnSinceIpoPct ?? 0) - (a.returnSinceIpoPct ?? 0))[0];
   const worstReturn = [...withReturns].sort((a, b) => (a.returnSinceIpoPct ?? 0) - (b.returnSinceIpoPct ?? 0))[0];
   const largestRaise = [...all].sort((a, b) => fin(b.proceedsUsdM) - fin(a.proceedsUsdM))[0];
-  const totalRaisedM = all.reduce((s, i) => s + fin(i.proceedsUsdM), 0);
+  const totalRaisedM = sumKnown(all.map((i) => i.proceedsUsdM));
+  const raisesKnown = all.filter((i) => Number.isFinite(i.proceedsUsdM)).length;
   const fastestGrowth = [...all]
     .filter((i) => i.revenueGrowthPct !== undefined)
     .sort((a, b) => (b.revenueGrowthPct ?? 0) - (a.revenueGrowthPct ?? 0))[0];
-  const top5ValM = all.slice(0, 5).reduce((s, i) => s + fin(i.valuationUsdM), 0);
-  const medianValM = [...all].sort((a, b) => fin(a.valuationUsdM) - fin(b.valuationUsdM))[Math.floor(all.length / 2)]?.valuationUsdM ?? 0;
+  const top5ValM = sumKnown([...all].filter((i) => Number.isFinite(i.valuationUsdM)).sort((a, b) => b.valuationUsdM - a.valuationUsdM).slice(0, 5).map((i) => i.valuationUsdM));
+  const knownVals = all.map((i) => i.valuationUsdM).filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
+  const medianValM = knownVals.length ? knownVals[Math.floor(knownVals.length / 2)] : Number.NaN;
 
   const statTiles: { key: string; faces: IpoFace[] }[] = [
     {
@@ -151,7 +162,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
     {
       key: 'valuation',
       faces: [
-        { label: 'Top valuation', value: billions(topIpo?.valuationUsdM ?? 0), detail: topIpo ? topIpo.companyName : '-', tone: 'text-ink' },
+        { label: 'Top valuation', value: billions(topIpo?.valuationUsdM ?? Number.NaN), detail: topIpo ? topIpo.companyName : '-', tone: 'text-ink' },
         topIpo
           ? { label: 'Who it is', value: topIpo.symbol, detail: ipoCategoryLabel(topIpo.category), tone: 'text-ink-title' }
           : { label: 'Who it is', value: '-', detail: '-', tone: 'text-ink-3' },
@@ -165,17 +176,17 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
         largestRaise
           ? { label: 'Largest raise', value: largestRaise.symbol, detail: billions(largestRaise.proceedsUsdM), tone: 'text-accent' }
           : { label: 'Largest raise', value: '-', detail: '-', tone: 'text-ink-3' },
-        { label: 'Average raise', value: billions(all.length ? totalRaisedM / all.length : 0), detail: 'Per deal', tone: 'text-ink-title' },
+        { label: 'Average raise', value: billions(raisesKnown ? totalRaisedM / raisesKnown : Number.NaN), detail: 'Per deal', tone: 'text-ink-title' },
       ],
     },
     {
       key: 'profitable',
       faces: [
-        { label: 'Profitable', value: profitableIpos.length.toString(), detail: `${Math.round((profitableIpos.length / Math.max(1, all.length)) * 100)}% of the set`, tone: 'text-positive' },
+        { label: 'Profitable', value: profitableIpos.length.toString(), detail: profitKnown.length === 0 ? 'No profit figures in this set' : `${Math.round((profitableIpos.length / profitKnown.length) * 100)}% of the ${profitKnown.length} with figures`, tone: 'text-positive' },
         fastestGrowth
           ? { label: 'Top grower', value: fastestGrowth.symbol, detail: `${formatPercent(fastestGrowth.revenueGrowthPct ?? 0)} revenue YoY`, tone: 'text-positive' }
           : { label: 'Top grower', value: '-', detail: '-', tone: 'text-ink-3' },
-        { label: 'Pre-profit', value: (all.length - profitableIpos.length).toString(), detail: 'Story stage - mind risk', tone: 'text-accent' },
+        { label: 'Pre-profit', value: (profitKnown.length - profitableIpos.length).toString(), detail: profitKnown.length === all.length ? 'Story stage - mind risk' : `${all.length - profitKnown.length} have no profit figures`, tone: 'text-accent' },
       ],
     },
   ];
@@ -273,7 +284,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
                   </td>
                   <td className="px-3 py-2">{ipo.ipoDate}</td>
                   <td className="px-3 py-2"><span className={`rounded-full border px-2 py-0.5 text-[10px] max-md:text-xs uppercase tracking-[0.1em] ${ipoStatusClass(ipo.status)}`}>{ipo.status}</span></td>
-                  <td className="px-3 py-2">{formatCurrency(ipo.offerPrice)}</td>
+                  <td className="px-3 py-2">{offerPriceLabel(ipo, formatCurrency)}</td>
                   <td className="px-3 py-2">{billions(ipo.proceedsUsdM)}</td>
                   <td className="px-3 py-2 font-semibold text-ink">{billions(ipo.valuationUsdM)}</td>
                   <td className={`px-3 py-2 ${toneClass(ipo.returnSinceIpoPct ?? 0)}`}>{ipo.returnSinceIpoPct !== undefined ? formatSignedPercent(ipo.returnSinceIpoPct) : '-'}</td>

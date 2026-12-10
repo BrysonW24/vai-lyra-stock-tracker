@@ -95,7 +95,7 @@ export type SettingsSection = 'account' | 'ai' | 'notifications';
 const SECTION_HEADERS: Record<SettingsSection, { title: string; subtitle: string }> = {
   account: {
     title: 'Account',
-    subtitle: 'Your profile, a local device lock, and your data - stored in this browser. Lyra is research software, not a broker, and never holds your money or trades.',
+    subtitle: 'Your profile, a device lock, and your data. Saved on this device, and synced to your account when you sign in. Lyra is research software, not a broker, and never holds your money or trades.',
   },
   ai: {
     title: 'AI Settings',
@@ -381,11 +381,11 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
                     ref={emojiInputRef}
                     value={profile.avatarEmoji}
                     onChange={(event) => pickEmoji(event.target.value)}
-                    aria-label="Tap to pick an emoji from your keyboard"
+                    aria-label="Pick an emoji from your keyboard"
                     className="absolute inset-0 h-full w-full cursor-pointer rounded-full bg-transparent text-transparent caret-transparent opacity-0"
                   />
                 </label>
-                <p className="text-[10px] leading-snug text-ink-3">Tap the circle to pick any emoji from your keyboard.</p>
+                <p className="text-[10px] leading-snug text-ink-3">Select the circle to pick any emoji from your keyboard.</p>
               </div>
             </div>
             <div>
@@ -394,7 +394,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
                 id="acct-name"
                 className={profileProblems.name ? `${profileInputClass} ${FIELD_INVALID_CLASS}` : profileInputClass}
                 value={profile.displayName}
-                placeholder="e.g. Bryson"
+                placeholder="e.g. Sam"
                 maxLength={NAME_MAX}
                 onChange={(event) => {
                   setProfile({ ...profile, displayName: event.target.value });
@@ -460,7 +460,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
         )}
 
         {section === 'account' && (
-        <Panel icon={Lock} title="Security · local PIN" subtitle="A light lock for this browser. Not account-level security.">
+        <Panel icon={Lock} title="Device lock" subtitle="A light lock for this browser, separate from your sign-in PIN. Not account-level security.">
           <div className="space-y-3">
             <div className="flex items-center gap-2 rounded-cell border border-line-strong bg-panel px-3 py-2 text-xs">
               <ShieldCheck size={14} className={lock.enabled ? 'text-positive' : 'text-ink-3'} />
@@ -534,6 +534,12 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
                     : `AI is included free for ${trialDaysLeft} more ${trialDaysLeft === 1 ? 'day' : 'days'}. After that, add your own provider key below to keep AI on - your watchlist, portfolio and alerts are unaffected either way.`}
                 </div>
               )}
+              <p className="text-[11px] leading-relaxed text-ink-2" data-testid="ai-plain-line">
+                Lyra explains in plain English. {effectiveHosted ? 'No key needed.' : 'Add your own key below to turn it on.'}
+              </p>
+              <details className="rounded-cell border border-line bg-chrome p-2.5" open={!effectiveHosted || undefined}>
+                <summary className="cursor-pointer text-[12px] font-semibold text-ink-title">Advanced: choose a different AI or use your own key</summary>
+                <div className="mt-2.5 space-y-2.5">
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className={labelClass} htmlFor="acct-provider">Model</label>
@@ -662,6 +668,8 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
                   </span>
                 </span>
               </label>
+                </div>
+              </details>
 
               <label className="flex cursor-pointer items-start gap-2 rounded-cell border border-line bg-chrome p-2.5">
                 <input

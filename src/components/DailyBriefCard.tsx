@@ -8,7 +8,7 @@ import type { MarketContextSnapshot } from '@/lib/market-context';
 import { buildDailyBrief, type BriefTone } from '@/lib/daily-brief';
 import { BriefAiNarration } from '@/components/BriefAiNarration';
 import { useDirectCalls } from '@/components/DirectCalls';
-import { formatSignedNumber } from '@/lib/format';
+import { formatSignedNumber, formatVolumeRatio } from '@/lib/format';
 
 const TONE_DOT: Record<BriefTone, string> = {
   pos: 'bg-positive',
@@ -51,7 +51,7 @@ function buildLivePool(data: DashboardData): LiveLineData[] {
       pool.push({
         id: `vol-${s.symbol}`,
         label: 'Mover',
-        text: `${s.symbol} trading ${s.volumeRatio.toFixed(1)}x average volume - participation is real.`,
+        text: `${s.symbol} trading ${formatVolumeRatio(s.volumeRatio)} average volume - participation is real.`,
         tone: 'pos',
         chip: s.volumeRatio >= 2 ? 'HOT' : 'NEW',
         symbol: s.symbol,

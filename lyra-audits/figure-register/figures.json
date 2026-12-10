@@ -1,0 +1,2865 @@
+{
+ "audited": "2026-12-07",
+ "auditedVersion": "v0.162-v0.176",
+ "source": "audits/v3-source-to-screen/figures.json (Lyra-source-to-screen), row 521 item C9",
+ "note": "Each entry is one figure on screen: where it is drawn, loaded and written, where its numbers come from, its unit, how old it can be, and what it shows when the value is missing. status is the audit verdict at the time (PROVEN, READ-ONLY-CHECKED, BROKEN); a BROKEN figure may since have been fixed - update the entry and its status when you fix one. The test checks every named file still exists.",
+ "figures": [
+  {
+   "id": "A01",
+   "screen": "TICKER /tickers/[symbol] header",
+   "component": "src/components/TickerDetail.tsx:85 (Price cell)",
+   "loader_or_api": "getDashboardData (src/lib/data.ts:643) -> applyLiveSignals (src/lib/live-signals.ts:496) -> buildLiveSignal (live-signals.ts:319); per-name refresh GET /api/signals/[symbol]",
+   "writer": "stock_signals.raw_payload written by workers/stock_scanner/signal_engine.py:225-247 via supabase_repo (hourly worker, yfinance 1h bars); OVERWRITTEN on screen by the live daily recompute",
+   "outside_source": "Yahoo Finance chart API query1.finance.yahoo.com/v8/finance/chart/<SYM>?range=1y&interval=1d (fetched server-side by src/lib/live-signals.ts:69-126, UA Mozilla/5.0, Next fetch cache revalidate 600s)",
+   "unit_currency": "USD, last daily close (live bar while the US session is open)",
+   "max_age_and_labelled": "Up to 10 min (Yahoo fetch cache). No age shown beside the price; the \"Last scan\" cell (A05) shows the Yahoo read time, not a scan.",
+   "missing_stale_failed_behaviour": "Yahoo fail: falls back to the DB worker row close (hourly bar, older); if the name has no DB row the page shows TickerNotScanned. formatCurrency renders \"-\" for NaN.",
+   "status": "PROVEN",
+   "evidence": "NVDA: /api/signals/NVDA close 132.82000732421875 = Yahoo 1d last close 132.82000732421875 = meta.regularMarketPrice 132.82 (fetched 2026-12-10 03:25Z). AAPL 352.27, MSFT 457.89, AMD 437.85 also equal Yahoo. Currency hard-coded USD by formatCurrency default (format.ts:35) - fine for the 99 US names.",
+   "files": [
+    "src/components/TickerDetail.tsx",
+    "src/lib/data.ts",
+    "src/lib/live-signals.ts",
+    "workers/stock_scanner/signal_engine.py"
+   ]
+  },
+  {
+   "id": "A02",
+   "screen": "TICKER header",
+   "component": "src/components/TickerDetail.tsx:88-89 (1H half of \"1H / 1D\")",
+   "loader_or_api": "src/lib/data.ts:215 numberFromPayload(raw_payload,\"price_change_1h\") default 0 -> kept by live-signals.ts:522-525 because 0 is finite",
+   "writer": "NOBODY: workers never write price_change_1h (IndicatorSnapshot in workers/stock_scanner/models.py:41-71 has no such field; grep of workers/ finds none)",
+   "outside_source": "none (should be Yahoo 1h bars)",
+   "unit_currency": "percent",
+   "max_age_and_labelled": "n/a",
+   "missing_stale_failed_behaviour": "Missing key is read as 0 and shown as \"+0.0%\" in neutral grey on every live ticker page; the drawer/API path serialises NaN as null instead.",
+   "status": "BROKEN",
+   "evidence": "data.ts:215 defaults the absent key to 0, live-signals.ts:523 keeps it (\"base db and finite\"), TickerDetail.tsx:89 renders \"+0.0%\". Live /api/signals/NVDA priceChange1h = null, Yahoo 1h bars show 19:30Z 129.65 -> 20:30Z 132.92 = +2.52% for the last full hour. Screen says +0.0%, truth is unmeasured (or +2.5%).",
+   "files": [
+    "src/components/TickerDetail.tsx",
+    "src/lib/data.ts",
+    "src/lib/live-signals.ts",
+    "workers/stock_scanner/models.py"
+   ]
+  },
+  {
+   "id": "A03",
+   "screen": "TICKER header + RADAR 1D % column + HOME ExecutiveStrip",
+   "component": "TickerDetail.tsx:89; SignalTable.tsx:333 (1D %); ExecutiveStrip.tsx:49",
+   "loader_or_api": "getDashboardData (src/lib/data.ts:643) -> applyLiveSignals (src/lib/live-signals.ts:496) -> buildLiveSignal (live-signals.ts:319)",
+   "writer": "computed in live-signals.ts:372 from Yahoo daily closes",
+   "outside_source": "Yahoo Finance chart API query1.finance.yahoo.com/v8/finance/chart/<SYM>?range=1y&interval=1d (fetched server-side by src/lib/live-signals.ts:69-126, UA Mozilla/5.0, Next fetch cache revalidate 600s)",
+   "unit_currency": "percent (x100 already applied), signed",
+   "max_age_and_labelled": "Up to 10 min; not labelled. During US hours it is today-so-far vs yesterday close.",
+   "missing_stale_failed_behaviour": "Yahoo fail: DB price_change_1d which the worker never writes -> numberFromPayload default 0 -> \"+0.0%\" (data.ts:216). Prev close missing -> 0 (live-signals.ts:372) also shown as +0.0%.",
+   "status": "PROVEN",
+   "evidence": "NVDA API priceChange1d 2.2793829508354677; recomputed (132.82-129.86)/129.86 = 2.2794; Yahoo regularMarketChangePercent 2.279. AAPL -0.5028, MSFT -3.9821, AMD +4.5088 all match recompute. Null-as-zero on the DB fallback path is the residual risk.",
+   "files": [
+    "src/components/TickerDetail.tsx",
+    "src/components/SignalTable.tsx",
+    "src/components/ExecutiveStrip.tsx",
+    "src/lib/data.ts",
+    "src/lib/live-signals.ts"
+   ]
+  },
+  {
+   "id": "A04",
+   "screen": "TICKER header Score cell, RADAR Score column, HOME strongest/compact tables, drawer title",
+   "component": "TickerDetail.tsx:93; SignalTable.tsx:334; page.tsx:340,369; SignalDrawer.tsx (title)",
+   "loader_or_api": "getDashboardData (src/lib/data.ts:643) -> applyLiveSignals (src/lib/live-signals.ts:496) -> buildLiveSignal (live-signals.ts:319) -> computeLyraScore (src/lib/score-model.ts:60)",
+   "writer": "DB score from signal_engine.py:23 calculate_score is replaced by the TS daily recompute",
+   "outside_source": "Yahoo daily OHLCV (see A01)",
+   "unit_currency": "integer 0-100 points",
+   "max_age_and_labelled": "Up to 10 min; computed on DAILY bars although several labels say hourly/scan (see A20, A21).",
+   "missing_stale_failed_behaviour": "Yahoo fail: silently shows the worker hourly-bar score from stock_signals for that row only, with no per-row marker, so one table can mix daily and hourly scores.",
+   "status": "PROVEN",
+   "evidence": "Recomputed from raw Yahoo 1y daily bars with an independent Python port of signal_engine.calculate_score: NVDA 60 (rsi15+macd25+price15+trend0+volume5) = API 60; AAPL 65 = API 65; MSFT 80 = API 80; AMD 52 = API 52. Rubric check NVDA: RSI 33.7 is below the 35-50 band (0), RSI up 1 bar (+10) and 2 bars (+5) = 15; hist -0.115<0 (+8), hist up 1 bar (+12), hist 2-bar delta -0.418 (0), MACD<signal and improving (+5) = 25; 6.7% above 60-bar low (+10), close 132.82 <= SMA50 188.96*1.03 (+5) = 15; close 33.9% below SMA200 (0), SMA20 150.05 < SMA50*0.95 179.5 (0) = 0; vol ratio 0.73 < 0.8 (0), volume up vs prior bar (+5) = 5. TS score-model.ts weights equal signal_engine.py:36-90.",
+   "files": [
+    "src/components/TickerDetail.tsx",
+    "src/components/SignalTable.tsx",
+    "src/components/SignalDrawer.tsx",
+    "src/lib/data.ts",
+    "src/lib/live-signals.ts",
+    "src/lib/score-model.ts",
+    "workers/stock_scanner/signal_engine.py"
+   ]
+  },
+  {
+   "id": "A05",
+   "screen": "TICKER header \"Last scan\" cell",
+   "component": "src/components/TickerDetail.tsx:96-98 relativeTime(signal.lastUpdated)",
+   "loader_or_api": "live-signals.ts:391 lastUpdated = ohlcv.readAt (Yahoo response Date header)",
+   "writer": "none - it is the time Yahoo answered, not a scan",
+   "outside_source": "Yahoo HTTP Date header",
+   "unit_currency": "relative time (\"x minutes ago\")",
+   "max_age_and_labelled": "Shows 0-10 min old almost always; labelled \"Last scan\".",
+   "missing_stale_failed_behaviour": "Yahoo fail: DB candle_time (start of the last hourly bar, data.ts:231) - also not the scan finish time.",
+   "status": "BROKEN",
+   "evidence": "Label says \"Last scan\" but value is the Yahoo read time. Live: /api/signals/NVDA lastUpdated 2026-12-10T03:22:35Z (3 min before the read) while /api/health lastScanAt 2026-12-10T02:55:38Z, and the last real scan was before 17:30 ET (22:30Z Dec 9) because 02:55Z is outside the scheduler_guard window (see A18). Screen: \"3 minutes ago\"; truth: about 5 hours.",
+   "files": [
+    "src/components/TickerDetail.tsx",
+    "src/lib/live-signals.ts"
+   ]
+  },
+  {
+   "id": "A06",
+   "screen": "TICKER Setup read (SetupScorecard) factor rows",
+   "component": "src/components/tickers/SetupScorecard.tsx:50-89 via buildScoreBreakdown (src/lib/score-breakdown.ts:33)",
+   "loader_or_api": "getDashboardData (src/lib/data.ts:643) -> applyLiveSignals (src/lib/live-signals.ts:496) -> buildLiveSignal (live-signals.ts:319) scoreBreakdown",
+   "writer": "DB raw_payload rsi_score..volume_score (signal_engine.py:241-245) replaced by recompute",
+   "outside_source": "Yahoo daily OHLCV",
+   "unit_currency": "points out of 25/30/15/15/15 (sum = score); bar fill = value/max %",
+   "max_age_and_labelled": "As A04.",
+   "missing_stale_failed_behaviour": "A breakdown key missing reads 0 (score-breakdown.ts:35 \"?? 0\", data.ts:208-212 default 0) so an unscored factor shows 0/25 \"missing\" rather than unknown.",
+   "status": "PROVEN",
+   "evidence": "NVDA rsi15/25, macd25/30, price15/15, trend0/15, volume5/15 sum 60 = score; caps 25/30/15/15/15 match score-model.ts:45 and the worker comment signal_engine.py:239. Tag thresholds (>=66% in band, >=33% partial) are UI-only; RSI 15/25 = 60% shows \"partial\" with band text \"reset band 35-50\" although RSI 33.7 is outside the band.",
+   "files": [
+    "src/components/tickers/SetupScorecard.tsx",
+    "src/lib/score-breakdown.ts",
+    "src/lib/data.ts",
+    "src/lib/live-signals.ts",
+    "workers/stock_scanner/signal_engine.py"
+   ]
+  },
+  {
+   "id": "A07",
+   "screen": "TICKER Setup read factor readings text",
+   "component": "SetupScorecard.tsx:28-36 (toFixed on rsi, macdHistogram, distanceFromLow, volumeRatio)",
+   "loader_or_api": "getDashboardData (src/lib/data.ts:643) -> applyLiveSignals (src/lib/live-signals.ts:496) -> buildLiveSignal (live-signals.ts:319)",
+   "writer": "computed in live-signals.ts:180-211",
+   "outside_source": "Yahoo daily OHLCV",
+   "unit_currency": "RSI 0-100, hist in price units, % above 60d low, x volume",
+   "max_age_and_labelled": "As A04.",
+   "missing_stale_failed_behaviour": "Uses raw toFixed, not the NaN-safe formatters: an unmeasured value (NaN, live-signals.ts:383-387) renders \"NaN% above 60d low\" / \"NaNx volume\".",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Values equal A08-A11 for NVDA (33.7, -0.12, 6.7%, 0.73x). NaN path only for names with <20 or <60 daily bars (new listings).",
+   "files": [
+    "src/components/tickers/SetupScorecard.tsx",
+    "src/lib/data.ts",
+    "src/lib/live-signals.ts"
+   ]
+  },
+  {
+   "id": "A08",
+   "screen": "TICKER Current metrics RSI; RADAR RSI and RSI Delta; HOME strongest RSI; MetricStrip Read tile",
+   "component": "TickerDetail.tsx:120; SignalTable.tsx:338-339; page.tsx:371; MetricStrip.tsx:152",
+   "loader_or_api": "getDashboardData (src/lib/data.ts:643) -> applyLiveSignals (src/lib/live-signals.ts:496) -> buildLiveSignal (live-signals.ts:319) wilderRsi",
+   "writer": "DB rsi_14 replaced by recompute",
+   "outside_source": "Yahoo daily closes",
+   "unit_currency": "RSI 0-100 (1 dp); delta in RSI points vs the PREVIOUS DAILY BAR",
+   "max_age_and_labelled": "Up to 10 min; the column help says \"since the last scan\" (SignalTable.tsx:35) but the delta is day-over-day.",
+   "missing_stale_failed_behaviour": "Yahoo fail: DB hourly rsi_14, or 0 if absent (data.ts:217) - \"RSI 0.0\" would read as extreme oversold.",
+   "status": "PROVEN",
+   "evidence": "NVDA rsi 33.72176516338615 and rsiDelta 2.2518 match independent Wilder RSI(14) on Yahoo daily closes to 1e-12. Label of the delta is wrong (day, not scan).",
+   "files": [
+    "src/components/TickerDetail.tsx",
+    "src/components/SignalTable.tsx",
+    "src/components/MetricStrip.tsx",
+    "src/lib/data.ts",
+    "src/lib/live-signals.ts"
+   ]
+  },
+  {
+   "id": "A09",
+   "screen": "TICKER MACD Hist + Hist delta; RADAR MACD Hist/Hist Delta/MACD State; HOME Hist column",
+   "component": "TickerDetail.tsx:122,128; SignalTable.tsx:340-342; page.tsx:372",
+   "loader_or_api": "getDashboardData (src/lib/data.ts:643) -> applyLiveSignals (src/lib/live-signals.ts:496) -> buildLiveSignal (live-signals.ts:319) ema(12,26,9)",
+   "writer": "DB macd_histogram replaced",
+   "outside_source": "Yahoo daily closes",
+   "unit_currency": "price units (USD per share), not normalised; delta vs previous daily bar",
+   "max_age_and_labelled": "As A08.",
+   "missing_stale_failed_behaviour": "Yahoo fail: DB value or 0 (data.ts:220).",
+   "status": "PROVEN",
+   "evidence": "NVDA hist -0.11535878529447707, histDelta 0.0422402051082198, state \"Below signal, improving\" match recompute exactly. Unit is dollars so values are not comparable across names (matters for A27).",
+   "files": [
+    "src/components/TickerDetail.tsx",
+    "src/components/SignalTable.tsx",
+    "src/lib/data.ts",
+    "src/lib/live-signals.ts"
+   ]
+  },
+  {
+   "id": "A10",
+   "screen": "TICKER Volume ratio; RADAR Vol Ratio; HOME Vol column; drawer Volume",
+   "component": "TickerDetail.tsx:124; SignalTable.tsx:343; page.tsx:373",
+   "loader_or_api": "getDashboardData (src/lib/data.ts:643) -> applyLiveSignals (src/lib/live-signals.ts:496) -> buildLiveSignal (live-signals.ts:319)",
+   "writer": "live-signals.ts:205 volume[i]/SMA20(volume)",
+   "outside_source": "Yahoo daily volume",
+   "unit_currency": "multiple of 20-day average (x)",
+   "max_age_and_labelled": "Up to 10 min. Not labelled as partial-day.",
+   "missing_stale_failed_behaviour": "During the US session the last daily bar is still forming, so the ratio compares part-day volume to full-day averages and understates (feeds the volume score). Unmeasured -> NaN -> \"-\" (formatNumber).",
+   "status": "PROVEN",
+   "evidence": "NVDA 0.7302848388801789 = recompute; AAPL 0.7658, MSFT 0.9832, AMD 0.6153 match. Read after the close, so the part-day bias did not apply to this sample; buildLiveSignal (live-signals.ts:332) never drops an unfinished bar, unlike buildLiveSession (live-signals.ts:464).",
+   "files": [
+    "src/components/TickerDetail.tsx",
+    "src/components/SignalTable.tsx",
+    "src/lib/data.ts",
+    "src/lib/live-signals.ts"
+   ]
+  },
+  {
+   "id": "A11",
+   "screen": "TICKER 60D low distance; RADAR 60D Low; HOME Low column; drawer summary",
+   "component": "TickerDetail.tsx:126; SignalTable.tsx:347; page.tsx:374",
+   "loader_or_api": "getDashboardData (src/lib/data.ts:643) -> applyLiveSignals (src/lib/live-signals.ts:496) -> buildLiveSignal (live-signals.ts:319)",
+   "writer": "live-signals.ts:206 pctRatio(close, min low of 60 bars)",
+   "outside_source": "Yahoo daily high/low/close",
+   "unit_currency": "percent above the 60-day low (x100 applied)",
+   "max_age_and_labelled": "As A04.",
+   "missing_stale_failed_behaviour": "Yahoo fail: DB distance_from_60_period_low (60 HOURLY bars, about 9 trading days) or 0 when missing (data.ts:226) -> \"0.0%\" reads as sitting on the low.",
+   "status": "PROVEN",
+   "evidence": "NVDA 6.6827368066014055 = recompute; AAPL 8.2808, MSFT 2.6360, AMD 18.2100 match. Window silently changes from 60 days to 60 hours on the DB fallback.",
+   "files": [
+    "src/components/TickerDetail.tsx",
+    "src/components/SignalTable.tsx",
+    "src/lib/data.ts",
+    "src/lib/live-signals.ts"
+   ]
+  },
+  {
+   "id": "A12",
+   "screen": "TICKER Price vs moving averages bars; RADAR vs 20MA/50MA/200MA",
+   "component": "TickerDetail.tsx:134-136 MetricBar; SignalTable.tsx:344-346",
+   "loader_or_api": "getDashboardData (src/lib/data.ts:643) -> applyLiveSignals (src/lib/live-signals.ts:496) -> buildLiveSignal (live-signals.ts:319)",
+   "writer": "live-signals.ts:207-209",
+   "outside_source": "Yahoo daily closes",
+   "unit_currency": "signed percent vs SMA20/50/200",
+   "max_age_and_labelled": "As A04.",
+   "missing_stale_failed_behaviour": "Unmeasured -> NaN -> \"-\" text, but MetricBar width uses Math.abs(NaN) -> bar not drawn (ok). DB fallback defaults 0 (data.ts:227-229) -> \"+0.0%\".",
+   "status": "PROVEN",
+   "evidence": "NVDA -11.4808 / -29.7099 / -33.8781 equal recompute (SMA20 150.05, SMA50 188.96, SMA200 200.87). Bar is capped at 50% so -29.7% and -33.9% draw near-equal lengths (cap at |50|, fine).",
+   "files": [
+    "src/components/TickerDetail.tsx",
+    "src/components/SignalTable.tsx",
+    "src/lib/data.ts",
+    "src/lib/live-signals.ts"
+   ]
+  },
+  {
+   "id": "A13",
+   "screen": "TICKER Since last scan panel (Score/RSI/MACD prev -> now)",
+   "component": "src/components/tickers/ScanDeltaPanel.tsx:45-58",
+   "loader_or_api": "getDashboardData (src/lib/data.ts:643) -> applyLiveSignals (src/lib/live-signals.ts:496) -> buildLiveSignal (live-signals.ts:319) scoreDelta/rsiDelta/histDelta",
+   "writer": "previous score from live-signals.ts:344-346 (previous DAILY bar)",
+   "outside_source": "Yahoo daily OHLCV",
+   "unit_currency": "points / RSI / USD",
+   "max_age_and_labelled": "Labelled \"Since last scan ... the previous scan and now\" in live mode.",
+   "missing_stale_failed_behaviour": "Prev derived as now - delta; a missing delta (0) shows prev = now.",
+   "status": "BROKEN",
+   "evidence": "Values are the previous daily bar vs the latest, not two scans. NVDA panel would read \"Score 23 -> 60 +37\" as \"since last scan\"; recompute shows 23 is the Dec 8 daily-bar score, while the last hourly scan ran on Dec 9 (scanner :17/:47). ScanDeltaPanel.tsx:45,48 label vs live-signals.ts:344-346 data. Solo mode labels it correctly (\"Since the previous day\"). CORRECTION 2026-12-10 (after the #306 check): mode of each observation. Observed live: Production signed out (sample base rows, daily recompute overlaid, data.ts:671 applyLiveSignals(..., 'demo')) and Solo; there the two reads are the previous daily bar and the latest. Account mode was read in code only, not observed: data.ts:718 overlays the same daily recompute on every database row (live-signals.ts:518-527 spreads the computed score, deltas and status over the row; only price_change_1h survives from the worker), so in the normal case the panel is also two daily bars. A row whose recompute fails keeps the worker's stored 1h scan (live-signals.ts:529-532; worker default timeframe 1h, workers/stock_scanner/config.py:88, delta against the previous signal on that timeframe, main.py:88); for that row 'since last scan' is the correct label. So the label is wrong for a recomputed row and right for a fallback row; #306 at 4044422c keys the wording on SignalRow.scoredOn.",
+   "files": [
+    "src/components/tickers/ScanDeltaPanel.tsx",
+    "src/lib/data.ts",
+    "src/lib/live-signals.ts"
+   ]
+  },
+  {
+   "id": "A14",
+   "screen": "TICKER Past similar setups panel",
+   "component": "src/components/tickers/OutcomeHistoryPanel.tsx:18-66",
+   "loader_or_api": "none - static",
+   "writer": "none",
+   "outside_source": "none",
+   "unit_currency": "dashes",
+   "max_age_and_labelled": "Always \"Illustrative - no live backtest yet\".",
+   "missing_stale_failed_behaviour": "Always empty.",
+   "status": "BROKEN",
+   "evidence": "Panel says \"no live backtest yet ... signal_outcomes table is empty\" (OutcomeHistoryPanel.tsx:12,61) while /api/track-record reports provenance measured, totalOutcomes 12688 (watchlist 7689, strong 4999, window 2026-06-15 to 2026-12-08) and the drawer on the same name shows \"7689 past signals returned +0.6%\". Two screens disagree on whether outcome history exists.",
+   "files": [
+    "src/components/tickers/OutcomeHistoryPanel.tsx"
+   ]
+  },
+  {
+   "id": "A15",
+   "screen": "RADAR/HOME SignalDrawer outcome sentence (from /api/signals/[symbol])",
+   "component": "src/components/SignalDrawer.tsx:289-297; text built in src/app/api/signals/[symbol]/route.ts:58-68",
+   "loader_or_api": "GET /api/signals/[symbol] -> liveOutcomeSummary (route.ts:43) reads signal_outcomes",
+   "writer": "workers/stock_scanner/outcome_job.py (nightly) + outcome_engine.py compute_outcome",
+   "outside_source": "yfinance hourly candles via stock_candles",
+   "unit_currency": "\"N past signals returned +X% over 20 days (W% win rate)\"; X is the MEDIAN 20d return in percent",
+   "max_age_and_labelled": "Newest labelled signal date shown (\"8 Dec 2026, 2 days ago\").",
+   "missing_stale_failed_behaviour": "Fewer than 20 rows or read failure -> illustrative sample sentence prefixed \"Illustrative (no measured history yet)\" (see A16).",
+   "status": "BROKEN",
+   "evidence": "Median labelled as \"returned\". MSFT (strong_setup): sentence \"4999 past signals returned +0.4% over 20 days (51% win rate)\" while /api/track-record strong_setup 20d avgReturnPct -0.332 (mean is NEGATIVE), median 0.405. NVDA (watchlist): \"+0.6%\" = median 0.619 while mean 0.337. route.ts:67 uses med; nothing says \"median\". Win rate 51% = track-record winRatePct 51.16 with the same 0.3% floor (consistent).",
+   "files": [
+    "src/components/SignalDrawer.tsx",
+    "src/app/api/signals/[symbol]/route.ts",
+    "workers/stock_scanner/outcome_job.py",
+    "workers/stock_scanner/outcome_engine.py"
+   ]
+  },
+  {
+   "id": "A16",
+   "screen": "Drawer outcome sentence: \"over 20 days\" horizon content",
+   "component": "route.ts:67 sentence; data from outcome_engine.py:133-143 and outcome_job.py:39-40,117",
+   "loader_or_api": "GET /api/signals/[symbol]; GET /api/track-record",
+   "writer": "workers/stock_scanner/outcome_engine.py compute_outcome (fallback fills unresolved horizons with the latest return)",
+   "outside_source": "yfinance 1h candles",
+   "unit_currency": "percent",
+   "max_age_and_labelled": "Rows as young as 7 hourly bars (1 trading day) are included.",
+   "missing_stale_failed_behaviour": "A horizon with too few bars is filled with the latest available return instead of being left null.",
+   "status": "BROKEN",
+   "evidence": "outcome_job.py:40 MIN_BARS_TO_LABEL = 7 bars, outcome_engine.py:136-143 copies the final partial return into return_20d/return_60d. Live proof: /api/track-record watchlist_setup n = 7689 at 1d, 5d, 20d AND 60d, newest signal 2026-12-08 (2 days old). A 2-day-old signal cannot have a 20-day (140-bar) or 60-day (420-bar) return, so \"7689 past signals returned +0.6% over 20 days\" mixes 1- to 19-day returns into the 20-day figure.",
+   "files": [
+    "workers/stock_scanner/outcome_engine.py"
+   ]
+  },
+  {
+   "id": "A17",
+   "screen": "Drawer outcome sentence for no_signal / weakening names",
+   "component": "route.ts:97-103 fallback; src/lib/outcomes.ts:80-90,152-170",
+   "loader_or_api": "GET /api/signals/[symbol] (outcome.source sample)",
+   "writer": "authored constants in src/lib/outcomes.ts (not measured)",
+   "outside_source": "none",
+   "unit_currency": "sample count, % median, % win rate, expectancy %",
+   "max_age_and_labelled": "Labelled \"Illustrative (no measured history yet)\" and badge \"sample data\".",
+   "missing_stale_failed_behaviour": "Always the authored numbers for statuses the outcome job never labels (outcome_job.py:37 labels only strong/watchlist).",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "AMD (no_signal) live: \"Illustrative (no measured history yet): 156 past signals returned +1.2% over 20 days (55% win rate). Expectancy about -1.76% per trade.\" The 156 / +1.2% / 55% are authored (outcomes.ts:83-90). Labelled, but \"no measured history yet\" implies it is coming; it never will for no_signal. Positive median with negative expectancy in one sentence is confusing.",
+   "files": [
+    "src/lib/outcomes.ts"
+   ]
+  },
+  {
+   "id": "A18",
+   "screen": "App shell Live/Stale badge (every screen) and HOME MetricStrip Scan tile",
+   "component": "src/components/AppShellClient.tsx:404-438 via scanFreshness (src/lib/scan-freshness.ts:12); MetricStrip.tsx:99-108,187",
+   "loader_or_api": "src/lib/data.ts:669-674 newest stock_scanner_runs row for job hourly_stock_scanner by started_at (any status)",
+   "writer": "workers/stock_scanner/main.py:289 create_run + :307-309 finish_run(status=\"skipped\") on every cron outside 09:00-17:30 ET",
+   "outside_source": "GitHub Actions cron :17 and :47",
+   "unit_currency": "relative age + status",
+   "max_age_and_labelled": "Stale after 2h (scan-freshness.ts:10).",
+   "missing_stale_failed_behaviour": "Outside market hours every cron writes a SKIPPED run, so the badge reads red \"Scan SKIPPED\" and the tile \"Scan skipped · 0 tickers\" overnight and all weekend even though the scan is healthy.",
+   "status": "BROKEN",
+   "evidence": "/api/health lastScanAt 2026-12-10T02:55:38Z = 21:55 ET Dec 9, outside scheduler_guard.py window 09:00-17:30 ET, so that \"scan\" is a skipped run (main.py:307-309 finishes it). health route (src/app/api/health/route.ts:19-27) filters only finished_at, not status, so it reports a skip as the last scan; data.ts:669-674 likewise takes the newest run regardless of status. Health says last scan 30 min ago; the last real scan finished about 22:17-22:30Z, about 5 h earlier.",
+   "files": [
+    "src/components/AppShellClient.tsx",
+    "src/lib/scan-freshness.ts",
+    "src/components/MetricStrip.tsx",
+    "src/lib/data.ts",
+    "workers/stock_scanner/main.py"
+   ]
+  },
+  {
+   "id": "A19",
+   "screen": "HOME MetricStrip Coverage tile and Scan tile detail count",
+   "component": "MetricStrip.tsx:108,189 formatNumber(latestRun.tickersScanned)",
+   "loader_or_api": "data.ts:285 tickers_scanned ?? 0 from the newest stock_scanner_runs row",
+   "writer": "main.py finish_run(tickers_scanned=...) ; skipped runs write 0",
+   "outside_source": "none",
+   "unit_currency": "count of names",
+   "max_age_and_labelled": "Same row as A18.",
+   "missing_stale_failed_behaviour": "Null -> 0; skipped run -> 0. So outside market hours the tile reads \"Coverage 0\" while the radar lists 99 symbols.",
+   "status": "BROKEN",
+   "evidence": "Skipped runs finish with tickers_scanned default 0 (supabase_repo.py finish_run signature, main.py:309). Radar header counts data.signals.length (99, matching /api/names-scored count 99). Coverage 0 vs radar 99 whenever the newest run is a skip (from 17:30 ET to 09:00 ET and weekends).",
+   "files": [
+    "src/components/MetricStrip.tsx",
+    "src/lib/data.ts"
+   ]
+  },
+  {
+   "id": "A20",
+   "screen": "HOME MetricStrip Cadence tile; shell badge timeframe",
+   "component": "MetricStrip.tsx:188 scanTimeframe(data) + detail \"Hourly · market hrs\"; AppShellClient.tsx:431-435",
+   "loader_or_api": "src/lib/format.ts:60 -> latestRun.timeframe (\"1h\")",
+   "writer": "stock_scanner_runs.timeframe",
+   "outside_source": "none",
+   "unit_currency": "bar size",
+   "max_age_and_labelled": "Static.",
+   "missing_stale_failed_behaviour": "n/a",
+   "status": "BROKEN",
+   "evidence": "Tile says \"1H / Hourly · market hrs\" but every score on Home, Radar and Ticker is recomputed on DAILY bars by applyLiveSignals (data.ts:698, live-signals.ts:71 interval=1d). The radar header says the opposite: \"scored on daily bars\" (src/app/radar/page.tsx:28). format.ts:140 scoreCadence also says \"Recomputed hourly.\" for live mode. CORRECTION 2026-12-10 (after the #306 check): mode of each observation. The tile was observed on Production signed out, where the base rows are samples and no worker row is on screen. Account mode was read in code only: the signal table, radar and ticker scores are the daily recompute (data.ts:718), but NOT every score: an account watchlist row reads the scanner's own score first (data.ts:477 signalScore = overlay.signal_score ?? signal.score), which is the 1h scan, and alerts come from the 1h scan. So 'every score ... is recomputed on daily bars' was too wide, and scoreCadence 'Recomputed hourly.' is right for the account watchlist page where it is used (src/app/watchlist/page.tsx:62,67). Side effect not filed in v3: on an account the same name can show one score on the watchlist (1h scan) and another on its ticker page (daily bars).",
+   "files": [
+    "src/components/MetricStrip.tsx",
+    "src/components/AppShellClient.tsx",
+    "src/lib/format.ts"
+   ]
+  },
+  {
+   "id": "A21",
+   "screen": "RADAR header counts",
+   "component": "src/app/radar/page.tsx:17-18,28,38-44",
+   "loader_or_api": "getDashboardData data.signals / data.watchlist",
+   "writer": "stock_tickers + newest stock_signals (data.ts:519) then live recompute",
+   "outside_source": "Yahoo daily",
+   "unit_currency": "counts: symbols, strong, risk; Watch = size of the user watchlist",
+   "max_age_and_labelled": "Not dated.",
+   "missing_stale_failed_behaviour": "Read failure -> unavailableDashboard -> 0 symbols. Risk counts weakening+invalidated+overextended; the live recompute (statusFor, live-signals.ts:247) never emits overextended.",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "99 symbols expected (= /api/names-scored count 99). \"Watch N\" chip here is the users watchlist length (radar/page.tsx:43) while on Home the Strong tile \"N watch\" (MetricStrip.tsx:120) is the count of watchlist_setup statuses - same word, different numbers.",
+   "files": [
+    "src/app/radar/page.tsx",
+    "src/lib/data.ts"
+   ]
+  },
+  {
+   "id": "A22",
+   "screen": "RADAR / scan universe size stated in copy and lookup",
+   "component": "workers/stock_scanner/universe.py:6-76 (63 names); src/lib/universe.ts:14-62 (47 names); src/lib/generated/knowledge.json:800 and QUICKSTART text (\"49 tech names\"); daily read \"Session · 62 names\"",
+   "loader_or_api": "GET /api/names-scored (count 99); /api/updates/latest",
+   "writer": "stock_tickers (DB, seeded once from universe.py by supabase_repo.py:88, then grown by hand)",
+   "outside_source": "n/a",
+   "unit_currency": "count",
+   "max_age_and_labelled": "n/a",
+   "missing_stale_failed_behaviour": "n/a",
+   "status": "BROKEN",
+   "evidence": "Live universe = 99 (names-scored count 99, none of the 14 universe.py small caps POWL..RGTI among them). universe.py says 63, setup docs say 49, ticker type-ahead (universe.ts, commented \"The names Lyra actively scans\") lists 47 of which 13 are NOT scanned (ABBN.SW, AXP, BILL, CHKP, CLSK, DT, EBAY, ISRG, MELI, MRCY, NUWE, SE, UPST) so suggestions lead to the not-scanned page, and the latest daily read covers 62 names (only 7 of 21 semiconductors). Version note version.ts:1780 removed an \"about 100 names\" claim.",
+   "files": [
+    "workers/stock_scanner/universe.py",
+    "src/lib/universe.ts",
+    "src/lib/generated/knowledge.json",
+    "workers/stock_scanner/supabase_repo.py"
+   ]
+  },
+  {
+   "id": "A23",
+   "screen": "RADAR table row order and HOME compact feed membership",
+   "component": "page.tsx:300 data.signals.slice(0,5); SignalTable.tsx:192-199 re-sort",
+   "loader_or_api": "data.ts:243 sorts by DB hourly signal_score BEFORE the live recompute; applyLiveSignals keeps that order",
+   "writer": "signal_engine.py hourly score",
+   "outside_source": "Yahoo daily (displayed score)",
+   "unit_currency": "rank",
+   "max_age_and_labelled": "n/a",
+   "missing_stale_failed_behaviour": "n/a",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Compact ticker feed takes the first 5 by the worker hourly score, then displays and re-sorts them by the recomputed daily score, so the 5 shown need not be the 5 highest displayed scores. Radar itself re-sorts the full list so it is fine. Not value-compared (DB scores need auth).",
+   "files": [
+    "src/components/SignalTable.tsx",
+    "src/lib/data.ts",
+    "workers/stock_scanner/signal_engine.py"
+   ]
+  },
+  {
+   "id": "A24",
+   "screen": "RADAR Last Alert column",
+   "component": "SignalTable.tsx:349 signal.lastAlert ?? \"none\"",
+   "loader_or_api": "data.ts:230 lastAlert: null (hard-coded)",
+   "writer": "stock_alerts (main.py:_send_and_log_alert -> save_alert) is loaded (data.ts:677) but never joined",
+   "outside_source": "Telegram sends",
+   "unit_currency": "text",
+   "max_age_and_labelled": "n/a",
+   "missing_stale_failed_behaviour": "Always \"none\".",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Hard-coded null means every row says \"none\" even after an alert was sent for that name. Not value-compared (stock_alerts is owner-scoped).",
+   "files": [
+    "src/components/SignalTable.tsx",
+    "src/lib/data.ts"
+   ]
+  },
+  {
+   "id": "A25",
+   "screen": "RADAR Delta column, TICKER Score delta, HOME strongest Delta, MetricStrip Near/Worst/Risk",
+   "component": "SignalTable.tsx:335; TickerDetail.tsx:93; page.tsx:370; MetricStrip.tsx:122-171",
+   "loader_or_api": "getDashboardData (src/lib/data.ts:643) -> applyLiveSignals (src/lib/live-signals.ts:496) -> buildLiveSignal (live-signals.ts:319) scoreDelta = score(last daily bar) - score(previous daily bar)",
+   "writer": "live-signals.ts:346",
+   "outside_source": "Yahoo daily",
+   "unit_currency": "signed points",
+   "max_age_and_labelled": "Help text: \"Change in score since the last scan\" (SignalTable.tsx:31).",
+   "missing_stale_failed_behaviour": "prevScore 0 is treated as missing (live-signals.ts:346 \"prevScore ?\" on an object, fine) ; Yahoo fail -> DB signal_score_delta.",
+   "status": "PROVEN",
+   "evidence": "NVDA +37 (23 -> 60), AAPL -20 (85 -> 65), MSFT -20 (100 -> 80), AMD +29 (23 -> 52) all equal recompute. The value is day-over-day, the help text says scan-over-scan.",
+   "files": [
+    "src/components/SignalTable.tsx",
+    "src/components/TickerDetail.tsx",
+    "src/components/MetricStrip.tsx",
+    "src/lib/data.ts",
+    "src/lib/live-signals.ts"
+   ]
+  },
+  {
+   "id": "A26",
+   "screen": "RADAR/TICKER/HOME status badge and action label",
+   "component": "StatusBadge; SignalTable.tsx:336-337; TickerDetail.tsx:66-69",
+   "loader_or_api": "getDashboardData (src/lib/data.ts:643) -> applyLiveSignals (src/lib/live-signals.ts:496) -> buildLiveSignal (live-signals.ts:319) statusFor/actionFor (live-signals.ts:247-261)",
+   "writer": "signal_engine assign_signal_status (DB) replaced",
+   "outside_source": "Yahoo daily",
+   "unit_currency": "enum (strong >= 75, watchlist >= 60)",
+   "max_age_and_labelled": "As A04.",
+   "missing_stale_failed_behaviour": "Yahoo fail -> DB status from hourly bars.",
+   "status": "PROVEN",
+   "evidence": "NVDA 60 -> watchlist_setup/watch; MSFT 80 -> strong_setup; AAPL 65 -> watchlist_setup; AMD 52 -> no_signal; all equal thresholds in live-signals.ts:26-27.",
+   "files": [
+    "src/components/SignalTable.tsx",
+    "src/components/TickerDetail.tsx",
+    "src/lib/data.ts",
+    "src/lib/live-signals.ts"
+   ]
+  },
+  {
+   "id": "A27",
+   "screen": "HOME SignalEventsPanel \"Closest to triggering\"",
+   "component": "src/components/SignalEventsPanel.tsx:52-57,93-98",
+   "loader_or_api": "getDashboardData signals (client)",
+   "writer": "live recompute",
+   "outside_source": "Yahoo daily",
+   "unit_currency": "RSI points; MACD hist in dollars",
+   "max_age_and_labelled": "No age.",
+   "missing_stale_failed_behaviour": "NaN rsi/hist sort unpredictably; toFixed prints NaN.",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "\"nearest a cross\" picks the smallest |MACD histogram| in raw dollars across names priced from about $10 to $450+, so a cheap stock always looks \"nearest\"; not a like-for-like measure. \"(N from oversold)\" clamps to 0 below 30.",
+   "files": [
+    "src/components/SignalEventsPanel.tsx"
+   ]
+  },
+  {
+   "id": "A28",
+   "screen": "HOME Strongest setups table and mobile cards",
+   "component": "src/app/page.tsx:175-183,320-382",
+   "loader_or_api": "getDashboardData signals",
+   "writer": "live recompute",
+   "outside_source": "Yahoo daily",
+   "unit_currency": "score, delta, RSI, hist, vol x, low %",
+   "max_age_and_labelled": "Subtitle \"Ranked backend signal outputs\" - no age.",
+   "missing_stale_failed_behaviour": "No strong rows -> top-5 by score with honest subtitle.",
+   "status": "PROVEN",
+   "evidence": "Same fields as A04/A08-A11/A25, verified for NVDA/AAPL/MSFT/AMD. When strong rows exist they are NOT sorted by score (trueStrong.slice(0,5) in DB hourly order, page.tsx:178).",
+   "files": [
+    "src/app/page.tsx"
+   ]
+  },
+  {
+   "id": "A29",
+   "screen": "HOME ExecutiveStrip panels (Your book / Top signals / Watchlist leaders, losers, picks)",
+   "component": "src/components/ExecutiveStrip.tsx:48-49; page.tsx:185-212",
+   "loader_or_api": "getDashboardData",
+   "writer": "live recompute",
+   "outside_source": "Yahoo daily",
+   "unit_currency": "USD price, 1D %",
+   "max_age_and_labelled": "No age.",
+   "missing_stale_failed_behaviour": "Missing signal for a held name -> name dropped from the panel.",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Price and 1D % are A01/A03 (proven). \"Watchlist leaders\" sorted by scoreDelta, \"losers\" by 1D %, consistent with labels.",
+   "files": [
+    "src/components/ExecutiveStrip.tsx"
+   ]
+  },
+  {
+   "id": "A30",
+   "screen": "HOME MetricStrip Strong / watch / risk tile",
+   "component": "MetricStrip.tsx:70-72,120",
+   "loader_or_api": "getDashboardData signals",
+   "writer": "live recompute",
+   "outside_source": "Yahoo daily",
+   "unit_currency": "counts",
+   "max_age_and_labelled": "Not dated.",
+   "missing_stale_failed_behaviour": "Unavailable -> 0s.",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Risk = invalidated + weakening (MetricStrip.tsx:72) vs radar Risk = weakening + invalidated + overextended (radar/page.tsx:18). Equal today only because the live recompute never emits overextended.",
+   "files": [
+    "src/components/MetricStrip.tsx"
+   ]
+  },
+  {
+   "id": "A31",
+   "screen": "HOME MetricStrip Setup / Runner-up / Worst tiles",
+   "component": "MetricStrip.tsx:74-79,147-171",
+   "loader_or_api": "getDashboardData signals",
+   "writer": "live recompute",
+   "outside_source": "Yahoo daily",
+   "unit_currency": "symbol + score, RSI, hist",
+   "max_age_and_labelled": "Not dated.",
+   "missing_stale_failed_behaviour": "No signals -> N/A.",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "\"Worst\" = lowest scoreDelta (day-over-day), not a risk status; the tile is labelled Risk/Worst so a name can be \"Worst\" while its status is strong_setup (e.g. MSFT 80 strong, delta -20).",
+   "files": [
+    "src/components/MetricStrip.tsx"
+   ]
+  },
+  {
+   "id": "A32",
+   "screen": "HOME Portfolio exposure tiles (Signal score + delta, Value, P/L)",
+   "component": "src/app/page.tsx:266-288",
+   "loader_or_api": "data.ts:355-421 mapPortfolio",
+   "writer": "portfolio_signal_overlay (worker portfolio_engine.py) and live signals",
+   "outside_source": "Yahoo / worker",
+   "unit_currency": "holding currency",
+   "max_age_and_labelled": "Overlay age not shown.",
+   "missing_stale_failed_behaviour": "Out of scope details (split and currency issues already known).",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Signal column uses overlay?.signal_score (worker HOURLY) first, data.ts:403, while scoreDelta comes from the live DAILY signal (data.ts:404), so \"62 +37\" can pair an hourly score with a daily delta from a different scale.",
+   "files": [
+    "src/app/page.tsx",
+    "src/lib/data.ts",
+    "workers/stock_scanner/portfolio_engine.py"
+   ]
+  },
+  {
+   "id": "A33",
+   "screen": "TICKER not-scanned page count",
+   "component": "src/app/tickers/[symbol]/page.tsx:34-41 TickerNotScanned scannedCount",
+   "loader_or_api": "getDashboardData data.signals.length",
+   "writer": "stock_tickers",
+   "outside_source": "n/a",
+   "unit_currency": "count",
+   "max_age_and_labelled": "n/a",
+   "missing_stale_failed_behaviour": "Unavailable -> 0.",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Count equals radar symbols (99). Reached for 13 type-ahead suggestions that are not scanned (see A22).",
+   "files": [
+    "src/app/tickers/[symbol]/page.tsx"
+   ]
+  },
+  {
+   "id": "A34",
+   "screen": "/api/signals/[symbol] asOf and drawer \"Refreshed hh:mm - live engine numbers\"",
+   "component": "SignalDrawer.tsx:71-73; route.ts:110",
+   "loader_or_api": "GET /api/signals/[symbol]",
+   "writer": "route",
+   "outside_source": "Yahoo (10-min cache)",
+   "unit_currency": "local clock time",
+   "max_age_and_labelled": "asOf = server now, not the price read time.",
+   "missing_stale_failed_behaviour": "Rate limit 30/min/IP -> 429 -> drawer keeps the page-load snapshot (\"refreshing live numbers...\" stays).",
+   "status": "BROKEN",
+   "evidence": "\"Refreshed 03:25 - live engine numbers\" uses asOf = new Date() (route.ts:110) while the prices are from the cached Yahoo answer: second NVDA call asOf 2026-12-10T03:25:13Z vs signal.lastUpdated 03:22:35Z; first call asOf 03:22:38Z vs lastUpdated 02:51:20Z (31 min earlier, beyond the stated 10-min cache, likely an upstream cache).",
+   "files": [
+    "src/components/SignalDrawer.tsx"
+   ]
+  },
+  {
+   "id": "B01",
+   "screen": "/portfolio",
+   "component": "src/components/portfolio/PortfolioView.tsx:159 (Total value)",
+   "loader_or_api": "getDashboardData() src/lib/data.ts:355 mapPortfolio (account) / src/lib/local-dashboard.ts:88 buildLocalPortfolioHoldings (Solo); totals src/lib/portfolio-totals.ts:78 totalsByCurrency",
+   "writer": "portfolio_signal_overlay.market_value written by workers/stock_scanner/portfolio_engine.py:44; portfolio_positions written by /api/portfolio",
+   "outside_source": "Yahoo Finance chart via workers/stock_scanner market-data provider (yfinance) for account mode; Yahoo v8 chart in-browser/server recompute (src/lib/live-signals.ts) for Solo",
+   "unit_currency": "Per currency, never converted; 'US$' shows as '$', AUD as 'A$' (formatCurrency en-US)",
+   "max_age_and_labelled": "Hourly scan close (account) or latest daily bar (Solo); no as-of time on the card",
+   "missing_stale_failed_behaviour": "Unpriced rows left out and named (line 167); multiple currencies joined with ' + '",
+   "status": "PROVEN",
+   "evidence": "Ran totalsByCurrency with NVDA 10x(avg 100, fee 10, mv 1200), AAPL mv 500 no cost, CBA.AX mv 450: output USD value 1700, AUD 450 -> '$1,700.00 + A$450.00'. Hand sum agrees.",
+   "files": [
+    "src/components/portfolio/PortfolioView.tsx",
+    "src/lib/data.ts",
+    "src/lib/local-dashboard.ts",
+    "src/lib/portfolio-totals.ts",
+    "workers/stock_scanner/portfolio_engine.py"
+   ]
+  },
+  {
+   "id": "B02",
+   "screen": "/portfolio",
+   "component": "src/components/portfolio/PortfolioView.tsx:132-141 (gain since you bought, headline)",
+   "loader_or_api": "portfolio-totals.ts:78 totalsByCurrency + :122 bookTotals(...).pnlPct",
+   "writer": "Overlay unrealised_pl (portfolio_engine.py:46) or mv - cost (data.ts:384-389); Solo local-dashboard.ts:116",
+   "outside_source": "Yahoo Finance chart via workers/stock_scanner market-data provider (yfinance) for account mode; Yahoo v8 chart in-browser/server recompute (src/lib/live-signals.ts) for Solo",
+   "unit_currency": "Money in holding currency + percent of fee-inclusive cost",
+   "max_age_and_labelled": "As B01; unlabelled age",
+   "missing_stale_failed_behaviour": "NaN pnl -> 'No cost saved' / 'Checking splits'; tone grey when any split unchecked",
+   "status": "PROVEN",
+   "evidence": "Same fixture: pnl 190, cost 1010 -> pnlPct 18.8119 -> '+$190.00 (+18.8%) since you bought'. 190/1010*100 = 18.81 by hand. Uncosted AAPL correctly left out of both pnl and cost.",
+   "files": [
+    "src/components/portfolio/PortfolioView.tsx",
+    "src/lib/portfolio-totals.ts",
+    "workers/stock_scanner/portfolio_engine.py",
+    "src/lib/data.ts",
+    "src/lib/local-dashboard.ts"
+   ]
+  },
+  {
+   "id": "B03",
+   "screen": "/portfolio",
+   "component": "src/components/portfolio/PortfolioView.tsx:147 (Cost basis tile)",
+   "loader_or_api": "portfolio-totals.ts:89 cost = finiteSum(costed.map(costOf))",
+   "writer": "portfolio_positions.average_buy_price, brokerage_fee (user entered)",
+   "outside_source": "None (user records)",
+   "unit_currency": "Per currency joined with ' + '",
+   "max_age_and_labelled": "Not time dependent",
+   "missing_stale_failed_behaviour": "When EVERY currency has no cost it shows the no-gain words; when only SOME currencies lack a cost the uncosted currency prints as zero",
+   "status": "BROKEN",
+   "evidence": "PortfolioView.tsx:147 calls money(t=>t.cost) unless all totals are NaN. Input: USD NVDA costed (cost 1010) + AUD CBA.AX with no cost saved. Ran totalsByCurrency: costs [1010, 0] -> tile reads '$1,010.00 + A$0.00', while the AUD line of the headline says 'No cost saved'. A$0.00 is a missing value shown as zero.",
+   "files": [
+    "src/components/portfolio/PortfolioView.tsx",
+    "src/lib/portfolio-totals.ts"
+   ]
+  },
+  {
+   "id": "B04",
+   "screen": "/portfolio",
+   "component": "src/components/portfolio/PortfolioView.tsx:241 (Avg Price column)",
+   "loader_or_api": "data.ts:399 averagePrice = position.average_buy_price; Solo local-dashboard.ts:151 (split-adjusted by inNewShares)",
+   "writer": "/api/portfolio POST/PUT, CSV import, log_buy_trade RPC (supabase/migrations/027_trade_currency.sql:98-100)",
+   "outside_source": "None",
+   "unit_currency": "Holding currency",
+   "max_age_and_labelled": "n/a",
+   "missing_stale_failed_behaviour": "'-' when no cost saved (hasCost false)",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Chain read. Note the chat trade RPC re-averages ((q0*a0)+notional)/q1 into the OLDEST active lot only (027_trade_currency.sql:83-100), so with two lots the second lot's average never moves.",
+   "files": [
+    "src/components/portfolio/PortfolioView.tsx",
+    "src/lib/data.ts",
+    "src/lib/local-dashboard.ts",
+    "supabase/migrations/027_trade_currency.sql"
+   ]
+  },
+  {
+   "id": "B05",
+   "screen": "/portfolio",
+   "component": "src/components/portfolio/PortfolioView.tsx:242-243 (Current, Market Value columns)",
+   "loader_or_api": "data.ts:381-384: currentPrice = overlay.current_price ?? signal.close ?? quote.price; marketValue = overlay.market_value ?? price*qty; overlay chosen by latestPerSymbol (data.ts:328-334)",
+   "writer": "portfolio_signal_overlay (one row per position_id) from workers/stock_scanner/portfolio_engine.py:37-60",
+   "outside_source": "Yahoo Finance chart via workers/stock_scanner market-data provider (yfinance) for account mode; Yahoo v8 chart in-browser/server recompute (src/lib/live-signals.ts) for Solo",
+   "unit_currency": "Holding currency",
+   "max_age_and_labelled": "Up to one scan cycle (hourly) and up to STALE_SIGNAL_DAYS=5 for hand-added names; not labelled",
+   "missing_stale_failed_behaviour": "NaN -> '-' (formatCurrency); row excluded from totals",
+   "status": "BROKEN",
+   "evidence": "Overlays are written per position (position_id) but the screen picks ONE overlay per SYMBOL (data.ts:331, map keyed by symbol, ordered by candle_time desc). Multiple lots of a symbol are allowed (unique index on user_id,symbol,purchase_date,average_buy_price, 007_portfolio.sql:31). Input: lot A NVDA 10 @100, lot B NVDA 2 @150, close 180. Worker writes A mv 1800 pl +800, B mv 360 pl +60. Screen gives BOTH rows lot A's overlay: lot B shows Qty 2 but Market Value $1,800.00 and P/L +$800 (+80%); Total value $3,600 instead of $2,160. Same fault shows the old lot's figures after a CSV re-import replaces a position until the next hourly scan.",
+   "files": [
+    "src/components/portfolio/PortfolioView.tsx",
+    "src/lib/data.ts",
+    "workers/stock_scanner/portfolio_engine.py"
+   ]
+  },
+  {
+   "id": "B06",
+   "screen": "/portfolio",
+   "component": "src/components/portfolio/PortfolioView.tsx:281 / :318 (Unrealised P/L per row)",
+   "loader_or_api": "data.ts:388-389 (overlay.unrealised_pl, unrealised_pl_pct or mv-cost); Solo local-dashboard.ts:116-117",
+   "writer": "portfolio_engine.py:46-47 (fee-inclusive cost_base, models.py:152-156)",
+   "outside_source": "Yahoo Finance chart via workers/stock_scanner market-data provider (yfinance) for account mode; Yahoo v8 chart in-browser/server recompute (src/lib/live-signals.ts) for Solo",
+   "unit_currency": "Money in holding currency / percent (no '+' on gains, '-' on losses)",
+   "max_age_and_labelled": "As B05",
+   "missing_stale_failed_behaviour": "'No cost saved' when avg <= 0; '(split unchecked)' suffix; grey tone while split read",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Formula matches the headline (fee-inclusive). Inherits the per-symbol overlay fault of B05 for multi-lot books. Row percent prints '19.0%' for a gain while the headline prints '+18.8%': the sign convention differs between the two.",
+   "files": [
+    "src/components/portfolio/PortfolioView.tsx",
+    "src/lib/data.ts",
+    "src/lib/local-dashboard.ts",
+    "workers/stock_scanner/portfolio_engine.py",
+    "workers/stock_scanner/models.py"
+   ]
+  },
+  {
+   "id": "B07",
+   "screen": "/portfolio",
+   "component": "src/components/portfolio/PortfolioView.tsx:239 / :315 (Weight)",
+   "loader_or_api": "portfolio-totals.ts:200 withPortfolioWeights (worker portfolio_weight_pct wins when one currency)",
+   "writer": "workers/stock_scanner/portfolio_engine.py:29-48",
+   "outside_source": "Yahoo Finance chart via workers/stock_scanner market-data provider (yfinance) for account mode; Yahoo v8 chart in-browser/server recompute (src/lib/live-signals.ts) for Solo",
+   "unit_currency": "Percent of book, or '% of USD' when two currencies",
+   "max_age_and_labelled": "As B05",
+   "missing_stale_failed_behaviour": "'-' when NaN",
+   "status": "BROKEN",
+   "evidence": "Worker total uses a dict keyed by SYMBOL (portfolio_engine.py:29-34) so a second lot of the same symbol overwrites the first in total_value, while every lot is divided by that total. Input: NVDA lot 10 @ $100 close, NVDA lot 5, MSFT 10 @ $100: values={NVDA:500, MSFT:1000}, total 1500; weights NVDA lot1 1000/1500=66.7%, lot2 33.3%, MSFT 66.7% (sum 166.7%). True weights 40%/20%/40%. Single-currency books show the worker figure (portfolio-totals.ts:208). Separate from the known pre-split weight item.",
+   "files": [
+    "src/components/portfolio/PortfolioView.tsx",
+    "src/lib/portfolio-totals.ts",
+    "workers/stock_scanner/portfolio_engine.py"
+   ]
+  },
+  {
+   "id": "B08",
+   "screen": "/portfolio",
+   "component": "src/components/portfolio/PortfolioView.tsx:144 (Holdings count)",
+   "loader_or_api": "holdings.length",
+   "writer": "portfolio_positions rows (lots)",
+   "outside_source": "None",
+   "unit_currency": "Count of lots, not companies",
+   "max_age_and_labelled": "n/a",
+   "missing_stale_failed_behaviour": "0 when empty",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Counts lots: two NVDA lots read 'Holdings 2'. HoldingPlans (HoldingPlans.tsx:96) and PortfolioFrame By name (portfolio-frame.ts:40) merge by symbol, so the same book shows 2 holdings and 1 name.",
+   "files": [
+    "src/components/portfolio/PortfolioView.tsx"
+   ]
+  },
+  {
+   "id": "B09",
+   "screen": "/portfolio",
+   "component": "src/components/portfolio/PortfolioView.tsx:148 (Last trade)",
+   "loader_or_api": "max(purchaseDate) of holdings, formatShortDate (PortfolioView.tsx:25)",
+   "writer": "portfolio_positions.purchase_date; log_buy_trade sets purchase_date = current_date (UTC) on every chat buy",
+   "outside_source": "None",
+   "unit_currency": "'5 Jun' style date, no year",
+   "max_age_and_labelled": "n/a",
+   "missing_stale_failed_behaviour": "'-' when no dates",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Drops the year: a 2024 purchase and a 2026 purchase both read '5 Jun'. Shows purchase date, not a trade time; label 'Last trade' is loose.",
+   "files": [
+    "src/components/portfolio/PortfolioView.tsx"
+   ]
+  },
+  {
+   "id": "B10",
+   "screen": "/portfolio",
+   "component": "src/components/portfolio/PortfolioView.tsx:244-256 / :319-328 (Held / CGT badge)",
+   "loader_or_api": "src/lib/cgt.ts:26 cgtStatusFor(purchaseDate, todayIso) with todayIso = new Date().toISOString().slice(0,10) (UTC, PortfolioView.tsx:56)",
+   "writer": "portfolio_positions.purchase_date; worker twin workers/stock_scanner/cgt_radar.py:85 (anniversary = purchase + 365 days, Sydney date)",
+   "outside_source": "None",
+   "unit_currency": "Days held / '12mo+ held'",
+   "max_age_and_labelled": "Recomputed client-side on load",
+   "missing_stale_failed_behaviour": "null purchase date -> '-'",
+   "status": "BROKEN",
+   "evidence": "Ran cgtStatusFor: ('2025-01-01','2026-01-01') -> heldDays 365, state 'eligible', label '12mo+ held'. Under the ATO rule the acquisition day and the sale day are not counted, so a sale on 2026-01-01 is NOT held 12 months; the first qualifying day is 2026-01-02. Across a leap year ('2023-06-01','2024-05-31') it also says '12mo+ held', two days before the first qualifying day 2024-06-02. The worker notice (cgt_radar.py:85,111-116) says 'reaches 12 months held today' on the same early date. Time zone: the badge uses the UTC date, so between 00:00 and 11:00 AEDT it is one day behind the Sydney date the worker uses (e.g. 2026-01-02 08:00 AEDT -> todayIso '2026-01-01').",
+   "files": [
+    "src/components/portfolio/PortfolioView.tsx",
+    "src/lib/cgt.ts",
+    "workers/stock_scanner/cgt_radar.py"
+   ]
+  },
+  {
+   "id": "B11",
+   "screen": "/portfolio",
+   "component": "src/components/portfolio/PortfolioView.tsx:238 / :313 (Your plan status) and HoldingPlans.tsx:135-139 (Review date reached)",
+   "loader_or_api": "src/lib/holding-plans.ts:76-92 planStatus(read, symbol, currentPrice, currency, todayIso); /api/portfolio/plans",
+   "writer": "holding_plans table via /api/portfolio/plans PUT, or localStorage lyra.holding.plans",
+   "outside_source": "Price as B05",
+   "unit_currency": "'Above/Below your level of $X'; review date YYYY-MM-DD",
+   "max_age_and_labelled": "Price age as B05, unlabelled",
+   "missing_stale_failed_behaviour": "'Reading your plan' / 'Plan data unavailable' / 'price unavailable'",
+   "status": "BROKEN",
+   "evidence": "reviewDate comes from a local <input type=date>, todayIso is the UTC date (PortfolioView.tsx:56). Input: review date 2026-12-10, viewed 2026-12-10 09:00 AEDT (= 2026-12-09T22:00Z): todayIso '2026-12-09', '2026-12-10' <= '2026-12-09' is false -> no 'Review due' until 11:00 AEDT. Level comparison is correct (checked by hand: price 180 vs level 150 -> 'Above your level of $150.00').",
+   "files": [
+    "src/components/portfolio/PortfolioView.tsx",
+    "src/components/portfolio/HoldingPlans.tsx",
+    "src/lib/holding-plans.ts"
+   ]
+  },
+  {
+   "id": "B12",
+   "screen": "/portfolio",
+   "component": "src/components/portfolio/PortfolioFrame.tsx:63-64 (About A$ total, FX rate)",
+   "loader_or_api": "/api/portfolio/frame -> src/lib/fx.ts:31 fxRate('USD','AUD') ; src/lib/portfolio-frame.ts:28 spread",
+   "writer": "none (no table); 6h cache for indices",
+   "outside_source": "Yahoo chart USDAUD=X (latest daily bar via describeHolding)",
+   "unit_currency": "A$ total; rate 4 dp AUD per USD with session date",
+   "max_age_and_labelled": "Rate up to 7 days (MAX_RATE_AGE_DAYS) and labelled with its session date; while the FX day is open the 'session' value is the live price",
+   "missing_stale_failed_behaviour": "No rate -> USD holdings left out with a note (line 59)",
+   "status": "PROVEN",
+   "evidence": "Live /api/portfolio/frame returned audPerUsd 1.5162 session 2026-12-10; Yahoo USDAUD=X regularMarketPrice 1.5162. Ran spread() with USD mv 1700 + AUD 450 at 1.5162: totalAud 3027.54 (=1700*1.5162+450). Known pre-split caveat excluded.",
+   "files": [
+    "src/components/portfolio/PortfolioFrame.tsx",
+    "src/lib/fx.ts",
+    "src/lib/portfolio-frame.ts"
+   ]
+  },
+  {
+   "id": "B13",
+   "screen": "/portfolio",
+   "component": "src/components/portfolio/PortfolioFrame.tsx:67-69 (By name / theme / currency shares)",
+   "loader_or_api": "src/lib/portfolio-frame.ts:28-56",
+   "writer": "as B12",
+   "outside_source": "Yahoo FX",
+   "unit_currency": "Whole percent (toFixed(0))",
+   "max_age_and_labelled": "as B12",
+   "missing_stale_failed_behaviour": "'Checking splits' hides rows while pending",
+   "status": "PROVEN",
+   "evidence": "Same fixture: NVDA 60.1%, AAPL 25.0%, CBA.AX 14.9%; USD 85.1%, AUD 14.9% - matches hand calc. Note this weight differs from the table's Weight column for the same row (B07: '70.6% of USD' vs 60%).",
+   "files": [
+    "src/components/portfolio/PortfolioFrame.tsx",
+    "src/lib/portfolio-frame.ts"
+   ]
+  },
+  {
+   "id": "B14",
+   "screen": "/portfolio",
+   "component": "src/components/portfolio/PortfolioFrame.tsx:75-80 (Your holdings vs S&P 500 / ASX 200)",
+   "loader_or_api": "src/lib/portfolio-frame.ts:89 compareWithIndex; /api/portfolio/frame indexSeries (^GSPC, ^AXJO, 5y daily)",
+   "writer": "none; 6h cache",
+   "outside_source": "Yahoo v8 chart ^GSPC / ^AXJO",
+   "unit_currency": "Percent, price-only",
+   "max_age_and_labelled": "Index 'as at' date shown; cache up to 6h",
+   "missing_stale_failed_behaviour": "Holdings without date/price/cost/split check skipped and counted",
+   "status": "PROVEN",
+   "evidence": "Ran compareWithIndex with NVDA cost 1010 bought 2025-01-02, index 5868.55 -> 7258.07: yours 18.81%, index 23.68% (1010*7258.07/5868.55=1249.1). Live endpoint returned USD series ending 2026-12-09 7258.07 and AUD ending 2026-12-10. Wording issue: this 'since you bought' figure (+18.8% here, but excludes undated holdings) can differ from the headline 'since you bought' (B02), which includes undated holdings.",
+   "files": [
+    "src/components/portfolio/PortfolioFrame.tsx",
+    "src/lib/portfolio-frame.ts"
+   ]
+  },
+  {
+   "id": "B15",
+   "screen": "/portfolio",
+   "component": "src/components/portfolio/DividendsPanel.tsx:109-123 (dividends and splits)",
+   "loader_or_api": "/api/holdings/actions POST -> src/lib/market/corporate-actions.ts readHoldingActions; src/lib/request-holding-actions.ts",
+   "writer": "none",
+   "outside_source": "Yahoo chart events=div,split",
+   "unit_currency": "Per share in listing currency code (e.g. 'AUD 2.70')",
+   "max_age_and_labelled": "'read X ago' (oldest read); upcoming vs past split by UTC date",
+   "missing_stale_failed_behaviour": "'data unavailable' per symbol or whole panel",
+   "status": "PROVEN",
+   "evidence": "Live POST {symbols:[NVDA,CBA.AX]}: CBA.AX dividends 2025-02-19 2.25, 2025-08-20 2.6, 2026-02-18 2.35, 2026-08-19 2.7 AUD; Yahoo direct gives same amounts with ex-dates on the same Sydney days (UTC stamps 2025-02-18 23:00). NVDA 0.25 on 2026-12-02 matches Yahoo (New York date). Splits 4-for-1 2021-07-20, 10-for-1 2024-06-10.",
+   "files": [
+    "src/components/portfolio/DividendsPanel.tsx",
+    "src/lib/market/corporate-actions.ts",
+    "src/lib/request-holding-actions.ts"
+   ]
+  },
+  {
+   "id": "B16",
+   "screen": "/portfolio (Solo)",
+   "component": "src/components/portfolio/PortfolioView.tsx:242-243,281 fed by src/lib/local-dashboard.ts:105-117",
+   "loader_or_api": "getDashboardData() Solo branch data.ts:649 applyLiveSignals(demo signals,'demo') -> live-signals.ts:529-531 marks failed recomputes sample:true",
+   "writer": "none (browser)",
+   "outside_source": "Yahoo chart (live-signals buildLiveSignal); fallback = authored demo rows in demo data",
+   "unit_currency": "Holding currency",
+   "max_age_and_labelled": "Not labelled",
+   "missing_stale_failed_behaviour": "When the live recompute fails the authored sample close is kept (sample:true) and used as the price",
+   "status": "BROKEN",
+   "evidence": "local-dashboard.ts:105 scanned = signal != null && signal.close > 0 ignores signal.sample; :107 currentPrice = signal.close. Input: Solo user holds NVDA, Yahoo read fails for NVDA on render -> row shows the authored demo close as Current, Market Value and P/L, with no sample label (only buildSoloMarketDashboard:30 filters sample, for the run time). Same unguarded use in the watchlist builder (local-dashboard.ts:211), /saved (saved/page.tsx:12), /plan (plan/page.tsx:52) and paper marks.",
+   "files": [
+    "src/components/portfolio/PortfolioView.tsx",
+    "src/lib/local-dashboard.ts",
+    "src/lib/data.ts",
+    "src/lib/live-signals.ts"
+   ]
+  },
+  {
+   "id": "B17",
+   "screen": "/holdings",
+   "component": "src/components/portfolio/HoldingsEditor.tsx:199,293,343 (shares at price)",
+   "loader_or_api": "HoldingsEditor rows from data.portfolio (account) or loadLocalHoldings (Solo); money() at :44",
+   "writer": "portfolio_positions / localStorage lyra.portfolio.holdings",
+   "outside_source": "None",
+   "unit_currency": "currencyForSymbol(symbol) WITHOUT the quoted currency",
+   "max_age_and_labelled": "n/a",
+   "missing_stale_failed_behaviour": "', no cost saved' when price 0",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Editor labels currency from the suffix only (symbols.ts:18-21), the portfolio table passes the quote currency too (data.ts:410). For non-US, non-.AX listings (e.g. a .L holding) the editor prints '$' while the table may print another currency. Not reproduced end to end.",
+   "files": [
+    "src/components/portfolio/HoldingsEditor.tsx"
+   ]
+  },
+  {
+   "id": "B18",
+   "screen": "/portfolio (Solo) after a chat trade",
+   "component": "src/lib/local-trades.ts:89-105 applyTradeToLocalHoldings -> PortfolioView rows",
+   "loader_or_api": "loadLocalHoldings / addLocalHolding (local-portfolio.ts:84)",
+   "writer": "localStorage lyra.portfolio.holdings",
+   "outside_source": "Fill price from /api/ticker-lookup (Yahoo)",
+   "unit_currency": "Holding currency",
+   "max_age_and_labelled": "n/a",
+   "missing_stale_failed_behaviour": "n/a",
+   "status": "BROKEN",
+   "evidence": "addLocalHolding is called with only {symbol, quantity, averageBuyPrice, notes} (local-trades.ts:104), dropping brokerageFee and purchaseDate, and the average treats a no-cost lot as free. Input A: NVDA 10 @ $100, fee $10, purchaseDate 2025-01-02; chat buy $1,000 at $125 (8 sh) -> holding 18 @ $105.56, fee gone, Held column '-'; cost basis $1,900 instead of $1,910. Input B: BHP 10 with no cost (avg 0), buy $200 at $40 -> avg (10*0+200)/15 = $13.33, so a gain of 15*40-200 = +$400 (+200%) appears for shares that never had a cost.",
+   "files": [
+    "src/lib/local-trades.ts",
+    "src/lib/local-portfolio.ts"
+   ]
+  },
+  {
+   "id": "B19",
+   "screen": "/portfolio (account) after a chat trade",
+   "component": "supabase/migrations/027_trade_currency.sql:103-108 log_buy_trade",
+   "loader_or_api": "/api/trades POST -> RPC",
+   "writer": "portfolio_positions.purchase_date = current_date (UTC) on every buy into an existing lot",
+   "outside_source": "None",
+   "unit_currency": "Date",
+   "max_age_and_labelled": "n/a",
+   "missing_stale_failed_behaviour": "Undo (023_conversational_trade_logs.sql:244-246) restores quantity and average but not purchase_date",
+   "status": "BROKEN",
+   "evidence": "Buying more of a held name overwrites the lot's purchase_date with today. Input: NVDA bought 2025-01-02 (707 days held on 2026-12-10, badge '12mo+ held'), chat-log a $500 add on 2026-12-10 -> purchase_date 2026-12-10, Held badge changes from '12mo+ held' to 'held 0d' for ALL shares, and undo does not bring the old date back.",
+   "files": [
+    "supabase/migrations/027_trade_currency.sql"
+   ]
+  },
+  {
+   "id": "B20",
+   "screen": "/",
+   "component": "src/components/GoalCockpit.tsx:91-106 (equity, target, %, to go) and :114 (subline)",
+   "loader_or_api": "src/app/page.tsx:139-152 bookTotals + computeGoalProgress (src/lib/goal.ts:91); SoloCommandLayout.tsx:287",
+   "writer": "operator_profiles.goal_target_amount via /api/account/goal; cash_available; holdings as B01",
+   "outside_source": "None",
+   "unit_currency": "Tiles: formatCurrency(base currency). Subline: goal.ts fmt() always '$', rounded to $k",
+   "max_age_and_labelled": "As B01",
+   "missing_stale_failed_behaviour": "Explicit target <= equity silently falls back to the milestone ladder",
+   "status": "BROKEN",
+   "evidence": "Ran computeGoalProgress({equity:1000, cash 1000}): subline '$2k to go' while the tile shows remaining 1500 -> '$1,500.00 to go'. fmt (goal.ts:82) rounds 1500/1000 = 1.5 to 2. The 2,500 milestone renders '$3k' (headline '$1k of $3k'). Equity 2490 vs 2500: progressPct Math.round(99.6)=100 -> '100%' beside '$10 to go'. Subline uses '$' even for an AUD base currency.",
+   "files": [
+    "src/components/GoalCockpit.tsx",
+    "src/app/page.tsx",
+    "src/lib/goal.ts",
+    "src/components/SoloCommandLayout.tsx"
+   ]
+  },
+  {
+   "id": "B21",
+   "screen": "/",
+   "component": "src/components/GoalCockpit.tsx:95-97 (return on invested)",
+   "loader_or_api": "goal.ts:117-118,149",
+   "writer": "as B20",
+   "outside_source": "None",
+   "unit_currency": "Base currency + percent",
+   "max_age_and_labelled": "As B01",
+   "missing_stale_failed_behaviour": "returnKnown = investedBasis > 0 || uncosted === 0",
+   "status": "BROKEN",
+   "evidence": "With no holdings (equity = cash 1000, investedBasis 0, uncosted 0) computeGoalProgress returns returnKnown true, totalReturnDollars 0, totalReturnPct 0, so the tile prints '+$0.00 (+0%) invested' while the subline in the same card says 'no positions open yet'. A missing return is shown as zero.",
+   "files": [
+    "src/components/GoalCockpit.tsx",
+    "src/lib/goal.ts"
+   ]
+  },
+  {
+   "id": "B22",
+   "screen": "/api/account/goal",
+   "component": "src/app/api/account/goal/route.ts:22-34",
+   "loader_or_api": "POST only",
+   "writer": "operator_profiles.goal_target_amount (rounded to whole units)",
+   "outside_source": "None",
+   "unit_currency": "Base currency units, no currency stored",
+   "max_age_and_labelled": "n/a",
+   "missing_stale_failed_behaviour": "401 signed out; demo returns ok:false demo:true",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Target saved without a currency; page.tsx:150 ignores it when the book total is not in base currency (inBase false) - consistent, but the user is not told why their target disappeared.",
+   "files": [
+    "src/app/api/account/goal/route.ts"
+   ]
+  },
+  {
+   "id": "B23",
+   "screen": "/watchlist (account)",
+   "component": "src/app/watchlist/page.tsx:32-40 (Watching, Approaching, Triggered, Best setup)",
+   "loader_or_api": "data.ts:424-474 mapWatchlist",
+   "writer": "watchlist_signal_overlay (workers/stock_scanner/watchlist_engine.py)",
+   "outside_source": "Yahoo Finance chart via workers/stock_scanner market-data provider (yfinance) for account mode; Yahoo v8 chart in-browser/server recompute (src/lib/live-signals.ts) for Solo",
+   "unit_currency": "Counts; best setup 0-100",
+   "max_age_and_labelled": "Hourly scan, unlabelled",
+   "missing_stale_failed_behaviour": "Empty list -> Best setup '0'",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Counts derive from the same rows the table shows. 'Best setup' prints 0 for an empty list (Math.max(...,0)) rather than '-'.",
+   "files": [
+    "src/app/watchlist/page.tsx",
+    "src/lib/data.ts",
+    "workers/stock_scanner/watchlist_engine.py"
+   ]
+  },
+  {
+   "id": "B24",
+   "screen": "/watchlist (account)",
+   "component": "src/app/watchlist/page.tsx:37-40 (Tracked, Alerts sent tiles)",
+   "loader_or_api": "data.latestRun from stock_scanner_runs (data.ts:670-674, mapped :290-291)",
+   "writer": "workers/stock_scanner/main.py:295-296 counts overlays/alerts for EVERY active user in the run",
+   "outside_source": "None",
+   "unit_currency": "Counts",
+   "max_age_and_labelled": "Latest scanner run, time not shown on this page",
+   "missing_stale_failed_behaviour": "0 when no run (NO_RUN)",
+   "status": "BROKEN",
+   "evidence": "The run row is global: main.py loops all active users (main.py ~370-380) and sums watchlist_overlays_created and alerts_sent. Input: you watch 2 names; two other users watch 20 each -> 'Watching 2' beside 'Tracked 42' and 'Alerts sent' counting other people's alerts.",
+   "files": [
+    "src/app/watchlist/page.tsx",
+    "src/lib/data.ts",
+    "workers/stock_scanner/main.py"
+   ]
+  },
+  {
+   "id": "B25",
+   "screen": "/watchlist (account)",
+   "component": "src/components/watchlist/WatchTriggers.tsx:94,96 (Setup score, Status badge)",
+   "loader_or_api": "data.ts:458-460 signalScore = Math.round(overlay?.signal_score ?? signal?.score ?? 0); signalStatus default 'watchlist_setup'",
+   "writer": "watchlist_signal_overlay",
+   "outside_source": "Yahoo Finance chart via workers/stock_scanner market-data provider (yfinance) for account mode; Yahoo v8 chart in-browser/server recompute (src/lib/live-signals.ts) for Solo",
+   "unit_currency": "0-100 score",
+   "max_age_and_labelled": "Hourly",
+   "missing_stale_failed_behaviour": "row.scanned=false is computed (data.ts:445) but not used by the table",
+   "status": "BROKEN",
+   "evidence": "Input: a hand-added name with no overlay yet and no shared signal (scanned false). Table shows Setup '0 +0' and a 'Watchlist Setup' status badge - a measured-looking 0 and an invented status for a name that has not been scored. RSI/Hist/Vol correctly show '-' (NaN).",
+   "files": [
+    "src/components/watchlist/WatchTriggers.tsx",
+    "src/lib/data.ts"
+   ]
+  },
+  {
+   "id": "B26",
+   "screen": "/watchlist",
+   "component": "src/components/watchlist/WatchTriggers.tsx:92,136 (Distance)",
+   "loader_or_api": "account: overlay.distance_to_target_price_pct (watchlist_engine.py:6-9) or quotedDistance data.ts:449; Solo local-dashboard.ts:214-216",
+   "writer": "watchlist_signal_overlay",
+   "outside_source": "Yahoo Finance chart via workers/stock_scanner market-data provider (yfinance) for account mode; Yahoo v8 chart in-browser/server recompute (src/lib/live-signals.ts) for Solo",
+   "unit_currency": "Percent, (price - target)/target*100; negative = below target",
+   "max_age_and_labelled": "Hourly / daily",
+   "missing_stale_failed_behaviour": "NaN -> '-'",
+   "status": "PROVEN",
+   "evidence": "Worker and both client formulas are identical: price 105, target 100 -> 5.0%; price 95 -> -5.0% (by hand, all three paths). Unexplained sign for a reader (see notes).",
+   "files": [
+    "src/components/watchlist/WatchTriggers.tsx",
+    "workers/stock_scanner/watchlist_engine.py",
+    "src/lib/data.ts",
+    "src/lib/local-dashboard.ts"
+   ]
+  },
+  {
+   "id": "B27",
+   "screen": "/watchlist",
+   "component": "src/components/watchlist/WatchTriggers.tsx:98 (Trigger state)",
+   "loader_or_api": "account: watchlist_engine.py:12-29; Solo: local-dashboard.ts:217-227",
+   "writer": "watchlist_signal_overlay / browser",
+   "outside_source": "Yahoo Finance chart via workers/stock_scanner market-data provider (yfinance) for account mode; Yahoo v8 chart in-browser/server recompute (src/lib/live-signals.ts) for Solo",
+   "unit_currency": "State word",
+   "max_age_and_labelled": "Hourly / daily",
+   "missing_stale_failed_behaviour": "'not ready'",
+   "status": "BROKEN",
+   "evidence": "Same word, two rules. Account 'approaching' = setup score within 10 of the target score (watchlist_engine.py:26). Solo 'approaching' = price 0-5% above the target price (local-dashboard.ts:225). Solo also maps 'weakening' to 'invalidated' (:217-218); the worker does not. Input: score 55, target score 60, price 20% above target -> account 'approaching', Solo 'not ready'.",
+   "files": [
+    "src/components/watchlist/WatchTriggers.tsx",
+    "workers/stock_scanner/watchlist_engine.py",
+    "src/lib/local-dashboard.ts"
+   ]
+  },
+  {
+   "id": "B28",
+   "screen": "/watchlist (Solo)",
+   "component": "src/components/watchlist/LocalWatchRules.tsx:106-112 (Watching, With targets, Approaching, Triggered)",
+   "loader_or_api": "loadLocalWatchlist + buildLocalWatchlistRows",
+   "writer": "localStorage",
+   "outside_source": "As B16",
+   "unit_currency": "Counts",
+   "max_age_and_labelled": "Daily bars",
+   "missing_stale_failed_behaviour": "Names without a target are counted in Watching but have no trigger row",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Watching counts all device rules, trigger table lists only rules with a target (local-dashboard.ts:197-204); 'With targets' tile explains the gap.",
+   "files": [
+    "src/components/watchlist/LocalWatchRules.tsx"
+   ]
+  },
+  {
+   "id": "B29",
+   "screen": "/saved",
+   "component": "src/components/research/ResearchQueueView.tsx:57-58,80-88 (score and price since saved)",
+   "loader_or_api": "saved/page.tsx:10-13 current snapshot from data.signals; src/lib/research-queue.ts savedPrice/savedScore (browser)",
+   "writer": "localStorage research queue",
+   "outside_source": "Yahoo Finance chart via workers/stock_scanner market-data provider (yfinance) for account mode; Yahoo v8 chart in-browser/server recompute (src/lib/live-signals.ts) for Solo",
+   "unit_currency": "Score points; percent",
+   "max_age_and_labelled": "Unlabelled; current close from last scan",
+   "missing_stale_failed_behaviour": "n/a for missing score; price line hidden when no savedPrice",
+   "status": "BROKEN",
+   "evidence": "priceSince = (cur.close - savedPrice)/savedPrice*100 with no split adjustment (not covered by the known portfolio/watchlist split PRs). Input: saved at $1,000, then a 10-for-1 split, close $101 -> '-89.9% price'. Also inherits the Solo sample-close fault (B16).",
+   "files": [
+    "src/components/research/ResearchQueueView.tsx",
+    "src/lib/research-queue.ts"
+   ]
+  },
+  {
+   "id": "B30",
+   "screen": "/plan",
+   "component": "src/components/plan/TradePlanCard.tsx:290-303 (Size, Risk budget, Round-trip cost)",
+   "loader_or_api": "src/app/plan/page.tsx:52,76-79 (close from data.signals, account size and base currency from getUserConstraints); src/lib/edge/trade-plan.ts:137-142",
+   "writer": "operator_profiles cash_available, profiles.base_currency",
+   "outside_source": "Yahoo Finance chart via workers/stock_scanner market-data provider (yfinance) for account mode; Yahoo v8 chart in-browser/server recompute (src/lib/live-signals.ts) for Solo",
+   "unit_currency": "All money formatted in the account base currency (cur(), TradePlanCard.tsx:183)",
+   "max_age_and_labelled": "Close from last scan; unlabelled",
+   "missing_stale_failed_behaviour": "No capital on file -> labelled A$/US$5,000 example (line 216)",
+   "status": "BROKEN",
+   "evidence": "Signed-in user with base AUD: entry defaults to the US-dollar close (TradePlanCard.tsx:80; the AUD reset at :112 and :152 runs only in Solo) and trade-plan.ts sizes with no FX (crossCurrency only adds a cost line). Input: cash A$5,000, max 20%, NVDA close 132.82 USD -> '7 sh = A$929.74 (18.6%)'; real cost US$929.74 = A$1,409.67 at 1.5162, i.e. 28.2% of the account, over the 20% cap.",
+   "files": [
+    "src/components/plan/TradePlanCard.tsx",
+    "src/app/plan/page.tsx",
+    "src/lib/edge/trade-plan.ts"
+   ]
+  },
+  {
+   "id": "B31",
+   "screen": "/plan",
+   "component": "src/components/plan/TradePlanCard.tsx:297 (portfolio heat / theme exposure)",
+   "loader_or_api": "plan/page.tsx:34-42 open paper positions marketValue; Solo TradePlanCard.tsx:116-129 local holdings",
+   "writer": "paper_positions / in-memory paper store; localStorage",
+   "outside_source": "As B36",
+   "unit_currency": "Percent of account",
+   "max_age_and_labelled": "Unlabelled",
+   "missing_stale_failed_behaviour": "Missing price falls back to averageBuyPrice (TradePlanCard.tsx:124)",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Account mode measures heat from PAPER positions, not the user's real holdings; the label says 'deployed' without saying paper. Solo uses real local holdings. Same row, two meanings by mode.",
+   "files": [
+    "src/components/plan/TradePlanCard.tsx"
+   ]
+  },
+  {
+   "id": "B32",
+   "screen": "/trades",
+   "component": "src/components/trades/TradeLogView.tsx:149-153 (shares, Cash out, Fill)",
+   "loader_or_api": "/api/trades GET (route.ts:77-78 selects without currency) or loadLocalTradeLogs",
+   "writer": "user_trade_logs via log_buy_trade RPC (027_trade_currency.sql) / localStorage lyra.trades.logs",
+   "outside_source": "Fill from /api/ticker-lookup (Yahoo)",
+   "unit_currency": "formatCurrency(value) with default USD",
+   "max_age_and_labelled": "Logged time shown in browser local time",
+   "missing_stale_failed_behaviour": "Empty -> prompt to log in chat",
+   "status": "BROKEN",
+   "evidence": "The table always formats as USD although user_trade_logs has a currency column (027_trade_currency.sql:9) and an AUD-base user can log .AX trades. Input: AUD-base user logs 'bought A$1,000 of CBA.AX' -> Trade Log shows 'Cash out $1,000.00' and 'Fill $170.00' while /portfolio shows A$. /api/trades never selects currency (route.ts:78).",
+   "files": [
+    "src/components/trades/TradeLogView.tsx",
+    "supabase/migrations/027_trade_currency.sql"
+   ]
+  },
+  {
+   "id": "B33",
+   "screen": "/trades",
+   "component": "src/components/trades/TradeJournal.tsx:121-131 (30 and 90 days on)",
+   "loader_or_api": "src/lib/trade-journal.ts:49 outcomeAfter; /api/trades/prices (POST, GET ?symbol=)",
+   "writer": "none; 6h cache key trades:closes:SYM",
+   "outside_source": "Yahoo v8 chart range=2y interval=1d",
+   "unit_currency": "Signed percent close-to-close",
+   "max_age_and_labelled": "Series cached up to 6h; 'not yet' until target day (UTC)",
+   "missing_stale_failed_behaviour": "'no price' when series missing or far from the day",
+   "status": "PROVEN",
+   "evidence": "Live GET /api/trades/prices?symbol=NVDA last 12 closes (2026-11-23 165.05 ... 2026-12-09 132.82) equal Yahoo NVDA 1mo closes on the same New York dates. outcomeAfter uses tradeAt.slice(0,10) (UTC): an ASX trade at 10:30 AEDT on 2026-12-10 (=2026-12-09T23:30Z) starts from the 2026-12-09 close, one session early (minor).",
+   "files": [
+    "src/components/trades/TradeJournal.tsx",
+    "src/lib/trade-journal.ts"
+   ]
+  },
+  {
+   "id": "B34",
+   "screen": "/trades",
+   "component": "/api/trades/prices request shape",
+   "loader_or_api": "src/app/api/trades/prices/route.ts:21-22",
+   "writer": "n/a",
+   "outside_source": "Yahoo",
+   "unit_currency": "n/a",
+   "max_age_and_labelled": "n/a",
+   "missing_stale_failed_behaviour": "Unknown parameter -> 400 {ok:false}",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "GET with ?symbols=NVDA (plural, as in the saved live sample) returns {ok:false}; only ?symbol= or POST {symbol} work. The app uses POST, so screens are unaffected.",
+   "files": [
+    "src/app/api/trades/prices/route.ts"
+   ]
+  },
+  {
+   "id": "B35",
+   "screen": "/paper-bot",
+   "component": "src/components/paper-bot/PaperAccountPanel.tsx:17,22,28 (Equity, Unrealised P/L, Cash Free)",
+   "loader_or_api": "/api/trading/paper-account -> getPaperAccountSummaryAuthAware; paper-account-store.ts:176-231 / paper-account-repo.ts:55-110",
+   "writer": "paper_positions, paper_trades, paper_equity_snapshots (migration 020) or in-memory store",
+   "outside_source": "Scan close (data.signals) for marks",
+   "unit_currency": "'$' hard-coded, whole dollars",
+   "max_age_and_labelled": "Mark = last scan close; unlabelled",
+   "missing_stale_failed_behaviour": "Missing price falls back to the entry price",
+   "status": "BROKEN",
+   "evidence": "Cash Free = equity - totalInvested (PaperAccountPanel.tsx:28,77). Equity already includes unrealised P/L, so cash grows when prices rise. Input: start $5,000, buy 10 @ $100 fee $1, price now $120: equity 5,000+199 = 5,199, Cash Free shown 4,199; real cash 5,000-1,000-1 = 3,999.",
+   "files": [
+    "src/components/paper-bot/PaperAccountPanel.tsx",
+    "src/lib/trading/paper-account-store.ts",
+    "src/lib/trading/paper-account-repo.ts"
+   ]
+  },
+  {
+   "id": "B36",
+   "screen": "/paper-bot",
+   "component": "src/components/paper-bot/PaperAccountPanel.tsx:160-169 (per position Avg, P/L, %)",
+   "loader_or_api": "paper-account-store.ts:184 / paper-account-repo.ts:70 currentPrice = priceOf(symbol) || avgEntryPrice",
+   "writer": "as B35",
+   "outside_source": "Scan close",
+   "unit_currency": "'$' text template",
+   "max_age_and_labelled": "As B35",
+   "missing_stale_failed_behaviour": "No price -> entry price -> P/L = -fees, 0%",
+   "status": "BROKEN",
+   "evidence": "Two faults. (1) Null shown as measured: a name not in data.signals is marked at its entry price, so P/L reads '$-1.00' / '-0.1%' (fees only) as if measured. (2) Sign placement: template `${up?'+':''}$${p.unrealisedPnl.toFixed(2)}` renders a loss of -12.34 as '$-12.34'; same at :22 ('$-12'), :225 realised ('$-50') and :231 expectancy.",
+   "files": [
+    "src/components/paper-bot/PaperAccountPanel.tsx",
+    "src/lib/trading/paper-account-store.ts",
+    "src/lib/trading/paper-account-repo.ts"
+   ]
+  },
+  {
+   "id": "B37",
+   "screen": "/paper-bot",
+   "component": "src/components/paper-bot/PaperAccountPanel.tsx:213-233 (Win Rate, Realised, Expectancy); PaperBotStrip.tsx:69",
+   "loader_or_api": "paper-account-store.ts:120-131 computeTradeAnalytics over closed P/Ls; persisted: paper-account-repo.ts:321-325 one entry per paper_trades row",
+   "writer": "persistCloseIfAuthed paper-account-repo.ts:249-276; in-memory closePaperPosition store.ts:86-105",
+   "outside_source": "Scan close at close time",
+   "unit_currency": "Percent; '$' amounts",
+   "max_age_and_labelled": "n/a",
+   "missing_stale_failed_behaviour": "Panel hidden with 0 closed trades; strip shows '-'",
+   "status": "BROKEN",
+   "evidence": "(1) Persisted close ignores the exit fee (_exitFee unused, repo.ts:249,270) while the in-memory close subtracts it (store.ts:91), and the close flag message is built from the in-memory figure (paper-bot.ts:230-235). Input: 10 @ $100 fee $1, close @ $110 fee $1.10 -> message 'realised +97.9', panel Realised '+$99'. (2) Persisted win rate counts each BUY row as a trade: buys 1 @ 100, 1 @ 120, 1 @ 80, close @ 105 -> rows +5, -15, +25 -> 'Win rate 66.67%' over 3 trades; in-memory (averaged) -> 1 trade, 100%. (3) Break-even trades count as losses (p <= 0, store.ts:123).",
+   "files": [
+    "src/components/paper-bot/PaperAccountPanel.tsx",
+    "src/components/paper-bot/PaperBotStrip.tsx",
+    "src/lib/trading/paper-account-store.ts",
+    "src/lib/trading/paper-account-repo.ts"
+   ]
+  },
+  {
+   "id": "B38",
+   "screen": "/trading",
+   "component": "src/app/trading/page.tsx:28-80 (demo order, portfolio value, drawdown)",
+   "loader_or_api": "Fixed constants on the page, runPreTradeChecks",
+   "writer": "none",
+   "outside_source": "None",
+   "unit_currency": "US$ constants",
+   "max_age_and_labelled": "n/a",
+   "missing_stale_failed_behaviour": "n/a",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "All figures are fixed examples and the page says so ('Demo - not your account', page.tsx:89-92). Labelled sample - OK.",
+   "files": [
+    "src/app/trading/page.tsx"
+   ]
+  },
+  {
+   "id": "B39",
+   "screen": "/calculators",
+   "component": "src/components/calculators/CalculatorsView.tsx:265-274 (Final balance, Total interest, Total contributed) and chart :277",
+   "loader_or_api": "src/lib/calculators.ts:23-66 calculateCompoundInterest",
+   "writer": "none (pure)",
+   "outside_source": "None",
+   "unit_currency": "'$' (USD formatting)",
+   "max_age_and_labelled": "n/a",
+   "missing_stale_failed_behaviour": "Chart hidden when fewer than 2 points",
+   "status": "BROKEN",
+   "evidence": "contributionPerPeriod = monthly * (periodsPerYear/12) (calculators.ts:34) gives a third of a month's money per quarter instead of three months'. Ran: principal 10,000, $500/month, 7%, 10 years. Monthly: contributed 70,000, final 106,639.02. Quarterly: contributed 16,666.67, final 29,555.00. Annual: contributed 10,416.67, final 20,247.20. Contributions should be 70,000 in every case. The chart also disappears for Quarterly/Annual (periodBalances length 0).",
+   "files": [
+    "src/components/calculators/CalculatorsView.tsx",
+    "src/lib/calculators.ts"
+   ]
+  },
+  {
+   "id": "B40",
+   "screen": "/calculators",
+   "component": "src/components/calculators/CalculatorsView.tsx:796-816 (Target price, Risk:Reward, Win rate needed)",
+   "loader_or_api": "calculators.ts:323-351 calculateProfitTarget",
+   "writer": "none",
+   "outside_source": "None",
+   "unit_currency": "'$' and percent",
+   "max_age_and_labelled": "n/a",
+   "missing_stale_failed_behaviour": "Only entry > 0 guarded",
+   "status": "BROKEN",
+   "evidence": "Ran calculateProfitTarget(100, 10, 0, 100): riskRewardRatio Infinity -> UI '1:Infinity', winRateRequired 0 -> '0.0%' break-even win rate. Stop 0% means no stop, not a 0% break-even. Normal inputs proven: (100,10,5,100) -> target 110, 1:2.00, 33.3%.",
+   "files": [
+    "src/components/calculators/CalculatorsView.tsx",
+    "src/lib/calculators.ts"
+   ]
+  },
+  {
+   "id": "B41",
+   "screen": "/calculators",
+   "component": "src/components/calculators/CalculatorsView.tsx:497-513 (Position size, shares, risk $, max shares)",
+   "loader_or_api": "calculators.ts:161-184 calculatePositionSizing",
+   "writer": "none",
+   "outside_source": "None",
+   "unit_currency": "'$', shares",
+   "max_age_and_labelled": "n/a",
+   "missing_stale_failed_behaviour": "Hidden when entry or stop is 0",
+   "status": "PROVEN",
+   "evidence": "Ran (50,000, 1%, 100, 95): risk $500, 100 shares, $10,000, max 500 shares - matches by hand. rMultiple duplicates shares but is no longer rendered (comment at :509). Stop above entry is accepted and sized as if it were a long stop.",
+   "files": [
+    "src/components/calculators/CalculatorsView.tsx",
+    "src/lib/calculators.ts"
+   ]
+  },
+  {
+   "id": "B42",
+   "screen": "/calculators",
+   "component": "CalculatorsView.tsx:391-408 (dividends), :596-600 (CAGR, doubling), :691-711 (DCA)",
+   "loader_or_api": "calculators.ts calculateDividends / calculateCAGR / calculateRule72 / calculateDCA",
+   "writer": "none",
+   "outside_source": "None",
+   "unit_currency": "'$', percent",
+   "max_age_and_labelled": "n/a",
+   "missing_stale_failed_behaviour": "CAGR returns 0% for start <= 0 (shown as a real 0.00%)",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Formulas read and spot-checked by hand (CAGR 10k->20k in 5y = 14.87%; Rule of 72 at 14.87% = 4.8 y). Dividend growth is modelled as yield growth at a constant price. DCA 'Average Price Paid' slider only seeds a straight-line price path - the result's average cost differs from the slider value, unexplained.",
+   "files": [
+    "src/components/calculators/CalculatorsView.tsx",
+    "src/lib/calculators.ts"
+   ]
+  },
+  {
+   "id": "B43",
+   "screen": "onboarding (trade-snapshots)",
+   "component": "src/components/onboarding/TradeSnapshotExplainer.tsx:48-64",
+   "loader_or_api": "src/lib/trade-snapshots.ts:51-120 DEMO_BEST_TRADE / DEMO_WORST_TRADE",
+   "writer": "none (authored)",
+   "outside_source": "None",
+   "unit_currency": "'$' entry, signed percent",
+   "max_age_and_labelled": "Static",
+   "missing_stale_failed_behaviour": "Missing fields shown as 0 via '?? 0' (lines 52-60)",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Labelled 'Example'. Uses real tickers with authored figures: NVDA entry '2024-05-12' (a Sunday) at $820 (pre-split price), +42.8% in 60 days. Labelled, but a first-year investor may read it as NVDA history.",
+   "files": [
+    "src/components/onboarding/TradeSnapshotExplainer.tsx",
+    "src/lib/trade-snapshots.ts"
+   ]
+  },
+  {
+   "id": "C01",
+   "screen": "/track-record",
+   "component": "src/components/track-record/TrackRecordView.tsx:133",
+   "loader_or_api": "GET /api/track-record (src/app/api/track-record/route.ts) -> aggregateTrackRecord (src/lib/track-record.ts:148)",
+   "writer": "signal_outcomes, written nightly by workers/stock_scanner/outcome_job.py label_outcomes() via outcome_engine.compute_outcome (nightly-maintenance.yml)",
+   "outside_source": "Hourly OHLCV in stock_candles, fetched by the scanner from yfinance (Yahoo chart API)",
+   "unit_currency": "count of signal_outcomes rows",
+   "max_age_and_labelled": "Route cache 300s (route.ts:24); rows relabelled nightly. Window dates shown (line 137); stale banner if newest >=14 days (line 143).",
+   "missing_stale_failed_behaviour": "Supabase absent or partial paging -> provenance empty, \"Not yet measured\" (lines 118-126); fetch error -> red error panel.",
+   "status": "PROVEN",
+   "evidence": "Live /api/track-record totalOutcomes 12688 = group totalRows 7689 + 4999. Window 2026-06-15 to 2026-12-08. Same 7689 appears in /api/signals/NVDA outcome.sampleSize. Wording issue: each hourly row while a name sits in a setup is labelled (outcome_job.py:83 loads every signal row in LABELED_STATUSES), so \"12688 resolved signals\" counts overlapping hours, not independent setups.",
+   "files": [
+    "src/components/track-record/TrackRecordView.tsx",
+    "src/app/api/track-record/route.ts",
+    "src/lib/track-record.ts",
+    "workers/stock_scanner/outcome_job.py"
+   ]
+  },
+  {
+   "id": "C02",
+   "screen": "/track-record",
+   "component": "src/components/track-record/TrackRecordView.tsx:156",
+   "loader_or_api": "same",
+   "writer": "signal_outcomes, written nightly by workers/stock_scanner/outcome_job.py label_outcomes() via outcome_engine.compute_outcome (nightly-maintenance.yml)",
+   "outside_source": "Hourly OHLCV in stock_candles, fetched by the scanner from yfinance (Yahoo chart API)",
+   "unit_currency": "count per signal status",
+   "max_age_and_labelled": "as C01",
+   "missing_stale_failed_behaviour": "Group under 20 rows shows \"still measuring\" and hides rates (line 150-166).",
+   "status": "PROVEN",
+   "evidence": "watchlist_setup 7689, strong_setup 4999 in live API; groups sorted by totalRows desc (track-record.ts:167).",
+   "files": [
+    "src/components/track-record/TrackRecordView.tsx",
+    "workers/stock_scanner/outcome_job.py"
+   ]
+  },
+  {
+   "id": "C03",
+   "screen": "/track-record",
+   "component": "src/components/track-record/TrackRecordView.tsx:57 (HorizonCell, 1d column)",
+   "loader_or_api": "GET /api/track-record (src/app/api/track-record/route.ts) -> aggregateTrackRecord (src/lib/track-record.ts:148)",
+   "writer": "signal_outcomes, written nightly by workers/stock_scanner/outcome_job.py label_outcomes() via outcome_engine.compute_outcome (nightly-maintenance.yml)",
+   "outside_source": "Hourly OHLCV in stock_candles, fetched by the scanner from yfinance (Yahoo chart API)",
+   "unit_currency": "percent (0-100), share of returns > +0.3%",
+   "max_age_and_labelled": "as C01; per-horizon n is NOT shown, only group totalRows",
+   "missing_stale_failed_behaviour": "n=0 -> \"n/a\"",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Live strong 1d winRatePct 43.79 -> shown \"44%\". Threshold 0.3% (track-record.ts:37,101) matches header copy \"beat round-trip friction\" (line 100); doc comment at track-record.ts:57 still says \"strictly greater than 0\".",
+   "files": [
+    "src/components/track-record/TrackRecordView.tsx",
+    "src/app/api/track-record/route.ts",
+    "src/lib/track-record.ts",
+    "workers/stock_scanner/outcome_job.py"
+   ]
+  },
+  {
+   "id": "C04",
+   "screen": "/track-record",
+   "component": "src/components/track-record/TrackRecordView.tsx:57 and :60 (5d and 20d columns)",
+   "loader_or_api": "GET /api/track-record (src/app/api/track-record/route.ts) -> aggregateTrackRecord (src/lib/track-record.ts:148)",
+   "writer": "signal_outcomes, written nightly by workers/stock_scanner/outcome_job.py label_outcomes() via outcome_engine.compute_outcome (nightly-maintenance.yml); outcome_engine._compute_forward_returns",
+   "outside_source": "Hourly OHLCV in stock_candles, fetched by the scanner from yfinance (Yahoo chart API)",
+   "unit_currency": "percent",
+   "max_age_and_labelled": "as C01; no per-horizon sample size or \"partial\" label",
+   "missing_stale_failed_behaviour": "Rows younger than the horizon are NOT null: they carry the last available bar return",
+   "status": "BROKEN",
+   "evidence": "workers/stock_scanner/outcome_engine.py:131-143 fills return_5d/20d/60d with the final available bar when fewer bars exist, and outcome_job.py:40,117 labels a signal once it has only 7 bars. So 20d stats include signals from the last ~4 weeks measured over a few days. Live: watchlist_setup 20d n=7689 = totalRows 7689 although the group newest signal is 2026-12-08 (2 days old).",
+   "files": [
+    "src/components/track-record/TrackRecordView.tsx",
+    "src/app/api/track-record/route.ts",
+    "src/lib/track-record.ts",
+    "workers/stock_scanner/outcome_job.py"
+   ]
+  },
+  {
+   "id": "C05",
+   "screen": "/track-record",
+   "component": "src/components/track-record/TrackRecordView.tsx:57,60 (60 days column)",
+   "loader_or_api": "GET /api/track-record (src/app/api/track-record/route.ts) -> aggregateTrackRecord (src/lib/track-record.ts:148)",
+   "writer": "signal_outcomes, written nightly by workers/stock_scanner/outcome_job.py label_outcomes() via outcome_engine.compute_outcome (nightly-maintenance.yml)",
+   "outside_source": "Hourly OHLCV in stock_candles, fetched by the scanner from yfinance (Yahoo chart API)",
+   "unit_currency": "percent",
+   "max_age_and_labelled": "as C04",
+   "missing_stale_failed_behaviour": "as C04",
+   "status": "BROKEN",
+   "evidence": "Live: watchlist_setup 60d n=7689 and strong_setup 60d n=4999, both equal to totalRows, while window.to is 2026-12-08 and a 60d horizon needs 420 hourly bars (~84 calendar days). Signals after ~2026-09-16 (about half of a window starting 2026-06-15) cannot have a real 60d return, yet every row carries one (outcome_engine.py:142-143). Shown win 47%/46%, avg -0.9%/-1.2% are a mix of 60d and shorter returns.",
+   "files": [
+    "src/components/track-record/TrackRecordView.tsx",
+    "src/app/api/track-record/route.ts",
+    "src/lib/track-record.ts",
+    "workers/stock_scanner/outcome_job.py"
+   ]
+  },
+  {
+   "id": "C06",
+   "screen": "/track-record",
+   "component": "src/components/track-record/TrackRecordView.tsx:60 (avg and med under each rate)",
+   "loader_or_api": "GET /api/track-record (src/app/api/track-record/route.ts) -> aggregateTrackRecord (src/lib/track-record.ts:148)",
+   "writer": "signal_outcomes, written nightly by workers/stock_scanner/outcome_job.py label_outcomes() via outcome_engine.compute_outcome (nightly-maintenance.yml)",
+   "outside_source": "Hourly OHLCV in stock_candles, fetched by the scanner from yfinance (Yahoo chart API)",
+   "unit_currency": "percent, signed, 1 dp",
+   "max_age_and_labelled": "as C01",
+   "missing_stale_failed_behaviour": "null -> \"n/a\" (formatPct)",
+   "status": "PROVEN",
+   "evidence": "Live watchlist 20d avg 0.337 -> \"+0.3%\", med 0.619 -> \"+0.6%\"; labels \"avg\" and \"med\" match mean/median in track-record.ts:109-110 and header copy line 101. Same median 0.6% reappears in /api/signals/NVDA summary.",
+   "files": [
+    "src/components/track-record/TrackRecordView.tsx",
+    "src/app/api/track-record/route.ts",
+    "src/lib/track-record.ts",
+    "workers/stock_scanner/outcome_job.py"
+   ]
+  },
+  {
+   "id": "C07",
+   "screen": "/track-record",
+   "component": "src/components/track-record/TrackRecordView.tsx:137,145,160",
+   "loader_or_api": "same (window.from/to, group.newest)",
+   "writer": "signal_outcomes, written nightly by workers/stock_scanner/outcome_job.py label_outcomes() via outcome_engine.compute_outcome (nightly-maintenance.yml)",
+   "outside_source": "Hourly OHLCV in stock_candles, fetched by the scanner from yfinance (Yahoo chart API)",
+   "unit_currency": "YYYY-MM-DD from signal_candle_time.slice(0,10) (UTC date); age in whole UTC days (track-record.ts:129)",
+   "max_age_and_labelled": "Shown as date + \"N days ago\"; >=14 days shows \"It is not current\"",
+   "missing_stale_failed_behaviour": "window null -> line omitted",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Live window 2026-06-15 to 2026-12-08, newest per group 2026-12-08. Dates are UTC calendar days of an hourly candle; a 21:00 UTC close is the next morning in Sydney, so \"2 days ago\" can read one day off for a Sydney reader early in the day.",
+   "files": [
+    "src/components/track-record/TrackRecordView.tsx",
+    "workers/stock_scanner/outcome_job.py"
+   ]
+  },
+  {
+   "id": "C08",
+   "screen": "Signal drawer / ticker (track-record link)",
+   "component": "src/app/api/signals/[symbol]/route.ts:63-67 (outcome.summary)",
+   "loader_or_api": "GET /api/signals/[symbol]",
+   "writer": "signal_outcomes, written nightly by workers/stock_scanner/outcome_job.py label_outcomes() via outcome_engine.compute_outcome (nightly-maintenance.yml)",
+   "outside_source": "Hourly OHLCV in stock_candles, fetched by the scanner from yfinance (Yahoo chart API)",
+   "unit_currency": "count; median percent; win-rate percent",
+   "max_age_and_labelled": "Newest date and age appended to the sentence",
+   "missing_stale_failed_behaviour": "<20 rows -> illustrative demo text prefixed \"Illustrative (no measured history yet)\" (outcomes.ts:164)",
+   "status": "PROVEN",
+   "evidence": "Live NVDA: \"7689 past signals returned +0.6% over 20 days (51% win rate)\" = /api/track-record watchlist_setup n 7689, median 0.619, winRate 51.16. Wording: \"returned +0.6%\" is the MEDIAN but the sentence does not say median, while /track-record labels it \"med\"; and the 20d figure inherits the C04 partial-horizon problem.",
+   "files": [
+    "src/app/api/signals/[symbol]/route.ts",
+    "workers/stock_scanner/outcome_job.py"
+   ]
+  },
+  {
+   "id": "C09",
+   "screen": "Track record link on signal surfaces",
+   "component": "src/components/track-record/TrackRecordLink.tsx:44",
+   "loader_or_api": "GET /api/track-record window.to",
+   "writer": "signal_outcomes, written nightly by workers/stock_scanner/outcome_job.py label_outcomes() via outcome_engine.compute_outcome (nightly-maintenance.yml)",
+   "outside_source": "Hourly OHLCV in stock_candles, fetched by the scanner from yfinance (Yahoo chart API)",
+   "unit_currency": "date + age",
+   "max_age_and_labelled": "Age shown",
+   "missing_stale_failed_behaviour": "failed read -> no date line, link still shown",
+   "status": "PROVEN",
+   "evidence": "Reads the same window.to (2026-12-08) as /track-record.",
+   "files": [
+    "src/components/track-record/TrackRecordLink.tsx",
+    "workers/stock_scanner/outcome_job.py"
+   ]
+  },
+  {
+   "id": "C10",
+   "screen": "/updates",
+   "component": "src/components/updates/MarketReadView.tsx:31 (US session of ...)",
+   "loader_or_api": "loadLatestRead (src/lib/updates/store.ts) via page; public GET /api/updates/latest",
+   "writer": "Writer on GitHub runner posts to /api/updates/publish; facts from /api/updates/facts (src/lib/updates/facts.ts)",
+   "outside_source": "Yahoo daily/hourly bars via the app price reader",
+   "unit_currency": "NY session date, formatted en-AU in UTC (view.ts:7-12)",
+   "max_age_and_labelled": "Session date shown; publishedAt NOT shown; no \"this is not the latest session\" flag",
+   "missing_stale_failed_behaviour": "No read -> \"No read has been published yet\"; store off -> \"not switched on\"",
+   "status": "BROKEN",
+   "evidence": "At 2026-12-10 03:25 UTC /api/updates/facts already has session 2026-12-09 (published:false) while /api/updates/latest still serves session 2026-12-08 (publishedAt 2026-12-08T21:40Z). /updates shows \"US session of Tuesday 8 December 2026\" as the current read with no stale note, ~6.5 h after the 9 Dec close.",
+   "files": [
+    "src/components/updates/MarketReadView.tsx",
+    "src/lib/updates/store.ts",
+    "src/lib/updates/facts.ts"
+   ]
+  },
+  {
+   "id": "C11",
+   "screen": "/updates",
+   "component": "src/components/updates/MarketReadView.tsx:47 FigureGrid (\"Session - 62 names\")",
+   "loader_or_api": "as C10",
+   "writer": "src/lib/updates/facts.ts:71 listedNames() = demoDashboardData.tickers",
+   "outside_source": "Yahoo price reader",
+   "unit_currency": "count of names",
+   "max_age_and_labelled": "as C10",
+   "missing_stale_failed_behaviour": "thin coverage (<60%) -> no read",
+   "status": "BROKEN",
+   "evidence": "Read covers 62 names (facts listed 62) taken from the bundled DEMO ticker list (facts.ts:71-72), while /api/names-scored says the live scan scores 99 and onboarding states \"Lyra continuously scans 99 US names\" (MarketUniverseSelector.tsx:103). Header copy says the read is \"across the names it scans\" (MarketReadView.tsx:18). The 37 scanned names never in the read include ADI, AMAT, APP, ARM, ASML, CDNS, CSCO, CTSH, FTNT, GOOG, GOOGL, INTC (facts 62 rows, all inside the 99; 99 - 62 = 37). Semiconductors: 21 scanned vs 7 in the read.",
+   "files": [
+    "src/components/updates/MarketReadView.tsx",
+    "src/lib/updates/facts.ts"
+   ]
+  },
+  {
+   "id": "C12",
+   "screen": "/updates",
+   "component": "src/components/updates/MarketReadView.tsx:47 (\"46 up - 15 down - 1 flat - median +1.4%\")",
+   "loader_or_api": "as C10",
+   "writer": "facts.ts + writer",
+   "outside_source": "Yahoo",
+   "unit_currency": "count; percent",
+   "max_age_and_labelled": "as C10",
+   "missing_stale_failed_behaviour": "as C10",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "By-group lines sum to 60 names and 44 up, not 62 and 46: groups with fewer than 3 names are dropped (daily_read.py:450 rule mirrored) and no line says so.",
+   "files": [
+    "src/components/updates/MarketReadView.tsx",
+    "src/lib/updates/facts.ts"
+   ]
+  },
+  {
+   "id": "C13",
+   "screen": "/updates",
+   "component": "src/components/updates/MarketReadView.tsx:47 (top movers \"RPD +10.7%\")",
+   "loader_or_api": "as C10",
+   "writer": "as C10",
+   "outside_source": "Yahoo chart API",
+   "unit_currency": "percent close-to-close",
+   "max_age_and_labelled": "as C10",
+   "missing_stale_failed_behaviour": "as C10",
+   "status": "PROVEN",
+   "evidence": "Yahoo v8 chart RPD 1d closes: 12-07 17.48, 12-08 19.35 -> +10.70%, matches \"RPD +10.7%\".",
+   "files": [
+    "src/components/updates/MarketReadView.tsx"
+   ]
+  },
+  {
+   "id": "C14",
+   "screen": "/updates",
+   "component": "src/components/updates/MarketReadView.tsx:47 (Setups at the close: 4 strong, 10 on watch; new strong AAPL, SOFI, ADBE)",
+   "loader_or_api": "as C10",
+   "writer": "facts rows carry scanner score/status at the 21:00 UTC bar",
+   "outside_source": "Scanner (yfinance hourly)",
+   "unit_currency": "count of names by status",
+   "max_age_and_labelled": "as C10",
+   "missing_stale_failed_behaviour": "as C10",
+   "status": "PROVEN",
+   "evidence": "Spot check: facts AAPL 12-08 21:00 strong_setup 85 and 12-09 21:00 watchlist 65 = /api/signals/AAPL score 65 watchlist_setup close 352.27; ABNB 12-09 62 watchlist = live signal 62. Counts are within the 62-name list only (see C11).",
+   "files": [
+    "src/components/updates/MarketReadView.tsx"
+   ]
+  },
+  {
+   "id": "C15",
+   "screen": "/updates and /briefing",
+   "component": "src/components/briefing/BriefingView.tsx:237-238; LatestBriefing",
+   "loader_or_api": "getBriefings (src/lib/briefing-live.ts:26): paid rows stock_scanner_runs job ai_briefing + free briefings from updates store",
+   "writer": "workers/stock_scanner/ai_briefing.py (paid) / free_evening_briefing.py (free)",
+   "outside_source": "Claude web search/fetch (paid); free hosted model over news (free)",
+   "unit_currency": "reader-local date (Sydney)",
+   "max_age_and_labelled": "Age label \"N days old\" (briefing.ts:249) and stopped after >4 days",
+   "missing_stale_failed_behaviour": "none -> page says no briefing yet, never a sample",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Live /api/updates/briefing: latest null, covered [] - the free store holds no briefing at all, so /briefing depends only on the paid Supabase rows (not publicly checkable).",
+   "files": [
+    "src/components/briefing/BriefingView.tsx",
+    "src/lib/briefing-live.ts",
+    "workers/stock_scanner/ai_briefing.py",
+    "workers/stock_scanner/free_evening_briefing.py"
+   ]
+  },
+  {
+   "id": "C16",
+   "screen": "/briefing",
+   "component": "src/components/briefing/BriefingView.tsx:96",
+   "loader_or_api": "as C15",
+   "writer": "as C15",
+   "outside_source": "as C15",
+   "unit_currency": "count of items",
+   "max_age_and_labelled": "as C15",
+   "missing_stale_failed_behaviour": "as C15",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "\"N items, each checked against the source it was taken from\" - count is items.length of the stored payload; checking claimed by briefing_guard.py.",
+   "files": [
+    "src/components/briefing/BriefingView.tsx"
+   ]
+  },
+  {
+   "id": "C17",
+   "screen": "/wire",
+   "component": "src/components/LiveWire.tsx via src/lib/feed.ts buildLiveWire",
+   "loader_or_api": "getIntelligenceLive, getCalendarEventsLive, data.signalChanges",
+   "writer": "scanner signal events; intelligence worker; calendar",
+   "outside_source": "Finnhub news; calendar provider",
+   "unit_currency": "timestamps relative to request clock",
+   "max_age_and_labelled": "Per-item \"sample\" tag; sample rows only on demo tour (wire/page.tsx:20-23)",
+   "missing_stale_failed_behaviour": "unavailable source -> DataUnavailable banner + unread kinds",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Calendar items time = date at 00:00 UTC (feed.ts:108), so a US event day is placed at 10-11am Sydney the same date; not labelled as a date-only time.",
+   "files": [
+    "src/components/LiveWire.tsx",
+    "src/lib/feed.ts"
+   ]
+  },
+  {
+   "id": "C18",
+   "screen": "/small-caps",
+   "component": "src/components/smallcaps/SmallCapDiscovery.tsx:61 (Momentum cell) and StoryDrawer.tsx:149",
+   "loader_or_api": "page passes momentumBySymbol from getDashboardData signals; scoreCompany (src/lib/world-radar.ts:253-261)",
+   "writer": "static src/lib/generated/theme-companies.json + scanner stock_signals",
+   "outside_source": "yfinance via scanner",
+   "unit_currency": "0-100 score",
+   "max_age_and_labelled": "Labelled \"written up to June 2026; only the momentum part of a score comes from the scanner\" (small-caps/page.tsx:56-58)",
+   "missing_stale_failed_behaviour": "Name not scanned -> momentum silently set to 50 (world-radar.ts:261, small-cap-lifecycle.ts:377)",
+   "status": "BROKEN",
+   "evidence": "0 of the 30 small/micro theme companies are in the live scan (/api/names-scored 99 symbols vs theme-companies.json small/micro set), so every small-cap Momentum shows the placeholder 50 as if measured, and the SampleNote claim that momentum comes from the scanner is false for this page.",
+   "files": [
+    "src/components/smallcaps/SmallCapDiscovery.tsx",
+    "src/components/smallcaps/StoryDrawer.tsx",
+    "src/lib/world-radar.ts",
+    "src/lib/generated/theme-companies.json"
+   ]
+  },
+  {
+   "id": "C19",
+   "screen": "/small-caps",
+   "component": "src/components/smallcaps/SmallCapDiscovery.tsx:144-146 (Research backend Vol and Tech cells)",
+   "loader_or_api": "buildSmallCapResearchBackend (src/lib/small-cap-research.ts:169-182); public GET /api/small-caps/research",
+   "writer": "scanner stock_signals (none match)",
+   "outside_source": "yfinance",
+   "unit_currency": "0-100",
+   "max_age_and_labelled": "No age; header says \"Official spend, filings, buyer-volume and technical markers are blended\"",
+   "missing_stale_failed_behaviour": "No signal -> technicalScore 50, buyerVolumeScore 45 shown as numbers",
+   "status": "BROKEN",
+   "evidence": "Live /api/small-caps/research: all 30 candidates have technicalScore 50 and buyerVolumeScore 45 (defaults at small-cap-research.ts:170,178); paperBot.reason \"Not covered by the live signal scanner yet\". Screen shows \"Vol 45 Tech 50\" with no \"not measured\" label.",
+   "files": [
+    "src/components/smallcaps/SmallCapDiscovery.tsx",
+    "src/lib/small-cap-research.ts"
+   ]
+  },
+  {
+   "id": "C20",
+   "screen": "/small-caps",
+   "component": "src/components/smallcaps/SmallCapDiscovery.tsx:144 (Gov cell) and sourceHighlights",
+   "loader_or_api": "small-cap-research.ts:143-167 governmentHighlights/governmentScore",
+   "writer": "static GOV_AWARDS sample (src/lib/gov-awards.ts:36 GOV_AWARDS_SAMPLE = true) + static SMART_MONEY sample",
+   "outside_source": "none (curated sample)",
+   "unit_currency": "0-100 (+15 per highlight)",
+   "max_age_and_labelled": "Not labelled sample on the candidate",
+   "missing_stale_failed_behaviour": "n/a",
+   "status": "BROKEN",
+   "evidence": "Live: POWL governmentScore 100 with sourceHighlights \"USAspending: Multi-year award for AI training clusters...\" and \"data.gov.au: Sovereign quantum + AI compute capability grants\" - these are illustrative sample awards matched by THEME, not awards to Powell. The API payload carries no sample flag; theme matching (line 148) attaches other recipients' awards to the company.",
+   "files": [
+    "src/components/smallcaps/SmallCapDiscovery.tsx",
+    "src/lib/small-cap-research.ts",
+    "src/lib/gov-awards.ts"
+   ]
+  },
+  {
+   "id": "C21",
+   "screen": "/small-caps",
+   "component": "src/components/smallcaps/SmallCapDiscovery.tsx:160-161 (research total score)",
+   "loader_or_api": "small-cap-research.ts:230-243",
+   "writer": "mix of C18-C20 inputs",
+   "outside_source": "as above",
+   "unit_currency": "0-100",
+   "max_age_and_labelled": "as C19",
+   "missing_stale_failed_behaviour": "as C19",
+   "status": "BROKEN",
+   "evidence": "totalScore = 0.18*technical + 0.18*buyerVolume + 0.18*gov + ... ; with technical 50 / volume 45 defaults and sample gov points, 54% of the weight is placeholder or sample for all 30 names (live POWL total 70).",
+   "files": [
+    "src/components/smallcaps/SmallCapDiscovery.tsx",
+    "src/lib/small-cap-research.ts"
+   ]
+  },
+  {
+   "id": "C22",
+   "screen": "/small-caps",
+   "component": "src/components/smallcaps/SmallCapDiscovery.tsx:242 (\"1 live / 8 mapped\")",
+   "loader_or_api": "small-cap-research.ts sources list",
+   "writer": "static",
+   "outside_source": "n/a",
+   "unit_currency": "count of sources",
+   "max_age_and_labelled": "none",
+   "missing_stale_failed_behaviour": "n/a",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Live sources: only finnhub marked live-now; but no candidate field uses Finnhub data (all scanner-derived cells are defaults), so \"1 live\" overstates.",
+   "files": [
+    "src/components/smallcaps/SmallCapDiscovery.tsx",
+    "src/lib/small-cap-research.ts"
+   ]
+  },
+  {
+   "id": "C23",
+   "screen": "/small-caps",
+   "component": "src/components/smallcaps/EmergenceShortlist.tsx (stage distribution, emergence)",
+   "loader_or_api": "buildEmergenceShortlist / stageDistribution (src/lib/small-cap-lifecycle.ts:374-414)",
+   "writer": "static research json + momentum default 50",
+   "outside_source": "none live",
+   "unit_currency": "stage counts; 0-100 emergence",
+   "max_age_and_labelled": "Written-research note",
+   "missing_stale_failed_behaviour": "momentum default 50 feeds stageFor (line 222-229) - \"scaling\" needs momentum >=60, so no small cap can reach it",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Same root cause as C18: lifecycle stage and emergence for all 30 names use neutral momentum 50.",
+   "files": [
+    "src/components/smallcaps/EmergenceShortlist.tsx",
+    "src/lib/small-cap-lifecycle.ts"
+   ]
+  },
+  {
+   "id": "C24",
+   "screen": "/themes",
+   "component": "src/components/themes/ThemeRadar.tsx:55 (theme Momentum)",
+   "loader_or_api": "getThemes() static src/lib/generated/themes.json",
+   "writer": "hand-authored research",
+   "outside_source": "none",
+   "unit_currency": "0-100 analyst score",
+   "max_age_and_labelled": "\"written up to June 2026\" SampleNote (themes/page.tsx:34-37)",
+   "missing_stale_failed_behaviour": "static, never missing",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "AGI Infrastructure momentum 90 is authored, not scanner. Same word \"Momentum\" as the scanner-fed company momentum on /themes/[slug]; the page note says momentum comes from the scanner.",
+   "files": [
+    "src/components/themes/ThemeRadar.tsx",
+    "src/lib/generated/themes.json"
+   ]
+  },
+  {
+   "id": "C25",
+   "screen": "/themes and /themes/[slug]",
+   "component": "src/components/themes/ThemeDossier.tsx:292 (company Momentum) and themes/page.tsx:20 top-3 totals",
+   "loader_or_api": "scoreThemeCompanies(slug, momentumBySymbol)",
+   "writer": "theme-companies.json + scanner",
+   "outside_source": "yfinance",
+   "unit_currency": "0-100",
+   "max_age_and_labelled": "SampleNote says only momentum is from the scanner",
+   "missing_stale_failed_behaviour": "unscanned -> 50 shown as a score",
+   "status": "BROKEN",
+   "evidence": "26 of 123 theme companies are in the live 99-name scan; the other 97 show Momentum 50 (world-radar.ts:261 clamp(momentum ?? 50)) indistinguishable from a measured 50, and those defaults feed the theme top-3 ranking totals.",
+   "files": [
+    "src/components/themes/ThemeDossier.tsx"
+   ]
+  },
+  {
+   "id": "C26",
+   "screen": "/emerging-winners",
+   "component": "src/components/emerging-winner/EmergingWinnerView.tsx:264,282-284 (Winner-resemblance score)",
+   "loader_or_api": "loadEmergingWinnerQueue (src/lib/emerging-winner/load.ts); GET /api/emerging-winners",
+   "writer": "emerging_winner_predictions (migration 056) by workers/emerging_winner; else DEMO_QUEUE",
+   "outside_source": "yfinance/SEC (engine); production currently demo",
+   "unit_currency": "0-100",
+   "max_age_and_labelled": "Footer engine_version + run date; demo badge \"Illustrative demo data\"",
+   "missing_stale_failed_behaviour": "empty ledger -> DEMO_QUEUE labelled; read error -> DataUnavailable",
+   "status": "BROKEN",
+   "evidence": "workers/emerging_winner/classifier.py:234,286 sets similarity = probability * 100. Live QBIT winner_similarity 23.6, probability 0.2357. The explainer at EmergingWinnerView.tsx:283-284 says it is \"NOT a probability ... it is a similarity measure\".",
+   "files": [
+    "src/components/emerging-winner/EmergingWinnerView.tsx",
+    "src/lib/emerging-winner/load.ts"
+   ]
+  },
+  {
+   "id": "C27",
+   "screen": "/emerging-winners",
+   "component": "src/components/emerging-winner/EmergingWinnerView.tsx:501,475 (demo badge) and :546 footer",
+   "loader_or_api": "as C26",
+   "writer": "DEMO_QUEUE (src/lib/emerging-winner/demo.ts)",
+   "outside_source": "none",
+   "unit_currency": "n/a",
+   "max_age_and_labelled": "Footer shows \"emerging-winner-engine-v1-shadow-live - 1 Aug 2026\"",
+   "missing_stale_failed_behaviour": "labelled",
+   "status": "PROVEN",
+   "evidence": "Live /api/emerging-winners demo:true, note \"Illustrative demo output ... Not live market data\", 3 cards (QBIT, TCNO, HYPE) all generated_at 2026-08-01. View shows \"Illustrative demo data\" badge when queue.demo. Footer still prints \"shadow-live\", which reads as a live run.",
+   "files": [
+    "src/components/emerging-winner/EmergingWinnerView.tsx",
+    "src/lib/emerging-winner/demo.ts"
+   ]
+  },
+  {
+   "id": "C28",
+   "screen": "/emerging-winners",
+   "component": "src/components/emerging-winner/EmergingWinnerView.tsx:343-347 (Doubles 12%, 5x 5%, 10x 2%, Ruin 16%, typical drawdown -39%)",
+   "loader_or_api": "as C26",
+   "writer": "classifier outcome_distribution",
+   "outside_source": "none",
+   "unit_currency": "fraction x100 -> percent; drawdown percent",
+   "max_age_and_labelled": "as C27",
+   "missing_stale_failed_behaviour": "as C27",
+   "status": "PROVEN",
+   "evidence": "Live QBIT p_2x_24m 0.121 -> pct() \"12%\", p_ruin 0.162 -> \"16%\", expected_max_drawdown_pct -38.8 -> \"-39%\". Fractions and percents handled correctly (pct multiplies by 100 once).",
+   "files": [
+    "src/components/emerging-winner/EmergingWinnerView.tsx"
+   ]
+  },
+  {
+   "id": "C29",
+   "screen": "/emerging-winners",
+   "component": "src/components/emerging-winner/EmergingWinnerView.tsx:258,288 (risk, % data, conviction, confidence)",
+   "loader_or_api": "as C26",
+   "writer": "classifier.py:309-326",
+   "outside_source": "none",
+   "unit_currency": "labels; completeness fraction -> percent",
+   "max_age_and_labelled": "as C27",
+   "missing_stale_failed_behaviour": "as C27",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Live QBIT stage \"weak\", confidence \"high\", completeness 0.9 -> \"90% data\". confidence = distance of probability from 0.5 (classifier.py:320), so \"confidence high\" means confidently NOT a winner, shown next to \"Conviction: weak\" without explanation.",
+   "files": [
+    "src/components/emerging-winner/EmergingWinnerView.tsx",
+    "workers/emerging_winner/classifier.py"
+   ]
+  },
+  {
+   "id": "C30",
+   "screen": "/emerging-winners",
+   "component": "src/components/emerging-winner/EmergingWinnerView.tsx:450-460 (991 symbols, 27,420 rows, 1.69x lift, 0.084 calibration)",
+   "loader_or_api": "hard-coded copy",
+   "writer": "lyra-modelling generation 3 (3 Aug 2026)",
+   "outside_source": "backtest corpus (SEC EDGAR + prices)",
+   "unit_currency": "counts, ratio",
+   "max_age_and_labelled": "Dated 3 Aug 2026 in copy",
+   "missing_stale_failed_behaviour": "static",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Matches src/lib/models/registry.ts:110 word for word.",
+   "files": [
+    "src/components/emerging-winner/EmergingWinnerView.tsx"
+   ]
+  },
+  {
+   "id": "C31",
+   "screen": "/awards",
+   "component": "src/components/gov/GovAwardsView.tsx:27 (amount) and :23 (date)",
+   "loader_or_api": "resolveGovAwards (src/lib/ingestion/usaspending.ts:280-293); GET /api/ingestion/gov-awards",
+   "writer": "USAspending live pull cached 6h, merged with GOV_AWARDS sample (mergeAwards line 260)",
+   "outside_source": "USAspending.gov spending_by_award API",
+   "unit_currency": "USD compact ($6K, $5M) via formatUsd (usaspending.ts:76); AU sample in A$",
+   "max_age_and_labelled": "\"N live federal awards - synced X ago\" (line 86)",
+   "missing_stale_failed_behaviour": "sample-only -> SampleNote; mixed -> note saying AU awards are examples",
+   "status": "BROKEN",
+   "evidence": "Live /api/ingestion/gov-awards source \"mixed\": 16 live + 8 sample. 4 sample rows are US (us-dod-aicompute $3.1B 2026-06-10 source \"USAspending\", us-chips-fab $5.2B \"Grants.gov\", us-nasa-space, us-doe-nuclear). The note (GovAwardsView.tsx:135) says only Australian awards are examples; the US list sorts the sample $3.1B row second, above live FEIM $314K 2026-04-13, with no per-row sample mark.",
+   "files": [
+    "src/components/gov/GovAwardsView.tsx",
+    "src/lib/ingestion/usaspending.ts"
+   ]
+  },
+  {
+   "id": "C32",
+   "screen": "/awards",
+   "component": "src/components/gov/GovAwardsView.tsx:86 (live count, synced ago)",
+   "loader_or_api": "as C31",
+   "writer": "as C31",
+   "outside_source": "USAspending",
+   "unit_currency": "count; relative time",
+   "max_age_and_labelled": "fetchedAt shown",
+   "missing_stale_failed_behaviour": "sample -> different badge",
+   "status": "PROVEN",
+   "evidence": "Live counts.live 16 = number of awards with ids prefixed \"usa-\" (16); fetchedAt 2026-12-10T02:22Z.",
+   "files": [
+    "src/components/gov/GovAwardsView.tsx"
+   ]
+  },
+  {
+   "id": "C33",
+   "screen": "/smart-money",
+   "component": "src/app/smart-money/page.tsx:26-33 (Government / Big tech / Big AI counts)",
+   "loader_or_api": "fetchLiveSmartMoney (src/lib/smart-money-live.ts:26)",
+   "writer": "Finnhub general news -> Claude extraction, cached 1h; else static SMART_MONEY sample",
+   "outside_source": "Finnhub /api/v1/news?category=general",
+   "unit_currency": "count of items",
+   "max_age_and_labelled": "No fetch time shown; header says \"Live from Finnhub news + AI extraction\" or \"Sample shape\"",
+   "missing_stale_failed_behaviour": "missing keys or any failure -> sample with live=false (labelled)",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "An invalid backer from the model is coerced to \"government\" (src/lib/ai/prompts/smart-money.ts:27), inflating the Government count. \"Small cap\" is not checked against any market cap.",
+   "files": [
+    "src/app/smart-money/page.tsx",
+    "src/lib/smart-money-live.ts"
+   ]
+  },
+  {
+   "id": "C34",
+   "screen": "/smart-money",
+   "component": "src/components/SmartMoneyCard.tsx:59,97 (ago(item.date))",
+   "loader_or_api": "as C33",
+   "writer": "model output",
+   "outside_source": "Finnhub news datetime (not passed)",
+   "unit_currency": "relative age",
+   "max_age_and_labelled": "Shown as \"N days ago\"",
+   "missing_stale_failed_behaviour": "missing date -> now() (prompts/smart-money.ts:30)",
+   "status": "BROKEN",
+   "evidence": "smart-money-live.ts:43 sends only headlines (news.slice(0,40).map(n => n.headline)) and drops Finnhub datetime, yet the prompt asks for \"date (ISO)\"; the shown age is model-made or defaults to the extraction time, not the news time.",
+   "files": [
+    "src/components/SmartMoneyCard.tsx"
+   ]
+  },
+  {
+   "id": "C35",
+   "screen": "/flows (insider flow, linked from smart money)",
+   "component": "src/components/flows/CapitalFlowsView.tsx:25,53",
+   "loader_or_api": "listInsiderFlow (src/lib/insider-flow.ts)",
+   "writer": "static INSIDER_FLOW (INSIDER_FLOW_SAMPLE = true)",
+   "outside_source": "none (SEC EDGAR link only)",
+   "unit_currency": "USD values, share counts",
+   "max_age_and_labelled": "Sample labelled per row (\"Sample - not a real filing\")",
+   "missing_stale_failed_behaviour": "static",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Label present on every row and a footer note when INSIDER_FLOW_SAMPLE.",
+   "files": [
+    "src/components/flows/CapitalFlowsView.tsx",
+    "src/lib/insider-flow.ts"
+   ]
+  },
+  {
+   "id": "C36",
+   "screen": "/findings",
+   "component": "src/components/findings/FindingCard.tsx:36 vs InvestigationDrawerStack.tsx:189",
+   "loader_or_api": "getLiveFindings (src/lib/findings/server.ts) -> findingsFromEvents (src/lib/findings/from-events.ts:111)",
+   "writer": "notification_events (alert engine, RLS per user)",
+   "outside_source": "scanner",
+   "unit_currency": "0-100 score",
+   "max_age_and_labelled": "Live/demo badge (FindingsFeed.tsx:91-101)",
+   "missing_stale_failed_behaviour": "No events -> DEMO_FINDINGS with \"Demo findings\" badge; read error -> DataUnavailable",
+   "status": "BROKEN",
+   "evidence": "from-events.ts:111 total = signal_score ?? score ?? 0. The card shows \"NR / not rated\" for total 0 (FindingCard.tsx:36) but the drawer Scores grid shows \"Total 0\" (InvestigationDrawerStack.tsx:189 keeps every numeric value) for the same unrated finding.",
+   "files": [
+    "src/components/findings/FindingCard.tsx",
+    "src/components/findings/InvestigationDrawerStack.tsx",
+    "src/lib/findings/server.ts",
+    "src/lib/findings/from-events.ts"
+   ]
+  },
+  {
+   "id": "C37",
+   "screen": "Onboarding universe step and setup summary",
+   "component": "src/components/onboarding/MarketUniverseSelector.tsx:103; SetupSummaryCard.tsx:33",
+   "loader_or_api": "GET /api/names-scored (src/app/api/names-scored/route.ts)",
+   "writer": "stock_signals newest rows via getDashboardData",
+   "outside_source": "yfinance via scanner over stock_tickers (is_active, scan_enabled)",
+   "unit_currency": "count of names",
+   "max_age_and_labelled": "Cached 1h; no age shown",
+   "missing_stale_failed_behaviour": "null -> \"could not be read\" / \"count: data unavailable\"",
+   "status": "PROVEN",
+   "evidence": "Live count 99 = len(symbols) 99 = sum of categories (12+5+9+17+5+21+11+8+11 = 99).",
+   "files": [
+    "src/components/onboarding/MarketUniverseSelector.tsx",
+    "src/components/onboarding/SetupSummaryCard.tsx",
+    "src/app/api/names-scored/route.ts"
+   ]
+  },
+  {
+   "id": "C38",
+   "screen": "Docs / AI knowledge (universe size)",
+   "component": "docs/walkthroughs/03-go-live-supabase.md:143,148; src/lib/generated/knowledge.json:800",
+   "loader_or_api": "knowledge retrieval (src/lib/knowledge/retrieve.ts)",
+   "writer": "scripts/build-knowledge.mjs",
+   "outside_source": "n/a",
+   "unit_currency": "count of tickers",
+   "max_age_and_labelled": "static",
+   "missing_stale_failed_behaviour": "n/a",
+   "status": "BROKEN",
+   "evidence": "Walkthrough and generated knowledge say the built-in universe is \"49 tech names\" / \"Scanning 49 tickers\"; workers/stock_scanner/universe.py has 63 Ticker rows. Live scan scores 99 (stock_tickers), src/lib/universe.ts (type-ahead, header \"The names Lyra actively scans\") lists 47, 22 of which are not in universe.py, and MarketUniverseSelector.tsx:61 comment says \"~100-name universe (universe.py)\".",
+   "files": [
+    "src/lib/generated/knowledge.json",
+    "src/lib/knowledge/retrieve.ts",
+    "scripts/build-knowledge.mjs"
+   ]
+  },
+  {
+   "id": "C39",
+   "screen": "Home daily brief",
+   "component": "src/components/DailyBriefCard.tsx via src/lib/daily-brief.ts:65-72",
+   "loader_or_api": "getDashboardData signals + portfolio",
+   "writer": "scanner stock_signals",
+   "outside_source": "yfinance",
+   "unit_currency": "count of strong setups; percent P&L",
+   "max_age_and_labelled": "Not shown on the line",
+   "missing_stale_failed_behaviour": "sample rows excluded (daily-brief.ts:54)",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "\"N strong setups on the radar\" counts all 99 scanned names now, while /updates \"4 strong\" counts the 62-name list at the last close; two screens give different strong-setup counts for the same day without saying why.",
+   "files": [
+    "src/components/DailyBriefCard.tsx",
+    "src/lib/daily-brief.ts"
+   ]
+  },
+  {
+   "id": "D01",
+   "screen": "/calendar",
+   "component": "src/components/calendar/CalendarView.tsx:36,54,183-191,240; src/app/calendar/page.tsx:29 (todayIso = now.toISOString().slice(0,10))",
+   "loader_or_api": "getCalendarEventsLive (src/lib/calendar-live.ts:100); daysUntil (src/lib/calendar.ts:342)",
+   "writer": "company_events <- workers/events_worker/main.py:116; market_calendar_events <- workers/stock_scanner/macro_calendar.py:73",
+   "outside_source": "Finnhub /calendar/earnings (US date); RBA/Fed published schedules (seeded)",
+   "unit_currency": "calendar day count (Today / Tomorrow / in Nd), date YYYY-MM-DD",
+   "max_age_and_labelled": "Event dates are bare dates with no zone; \"today\" is the UTC date, so for a Sydney reader the count is one day off every day between 00:00 and 11:00 AEDT (10:00 AEST). Not labelled as UTC.",
+   "missing_stale_failed_behaviour": "n/a (pure date math)",
+   "status": "BROKEN",
+   "evidence": "Input: now = 2026-12-07T22:00Z (Tue 8 Dec 9:00am AEDT). macro_calendar.py writes rba-decision-2026-12-08 (title \"RBA Monetary Policy Decision (2:30pm Sydney)\"). page.tsx:29 todayIso = 2026-12-07, so daysUntil(\"2026-12-08\") = 1 and the agenda renders \"Tomorrow\"/\"in 1d\", while for the Sydney reader the decision is today at 2:30pm. Two values: shown \"in 1d\" vs correct \"Today (in 0d)\". Same shift hits every AU-dated event and the RBA minutes / chart-pack rows.",
+   "files": [
+    "src/components/calendar/CalendarView.tsx",
+    "src/app/calendar/page.tsx",
+    "src/lib/calendar-live.ts",
+    "src/lib/calendar.ts",
+    "workers/events_worker/main.py",
+    "workers/stock_scanner/macro_calendar.py"
+   ]
+  },
+  {
+   "id": "D02",
+   "screen": "/calendar",
+   "component": "src/components/calendar/CalendarView.tsx:159-163 (\"N events upcoming\", \"Last synced YYYY-MM-DD\")",
+   "loader_or_api": "getCalendarEventsLive: company_events limit 1000 + market_calendar_events limit 500 + ipos limit 200 over [yesterday, +35d] (calendar-live.ts:109-117)",
+   "writer": "workers/events_worker/main.py:116-148 (upsert, created_at rewritten each night)",
+   "outside_source": "Finnhub /calendar/earnings (whole US market, not the scanned universe)",
+   "unit_currency": "count of events; sync date (UTC date slice)",
+   "max_age_and_labelled": "Nightly sync; \"Last synced\" date shown (UTC date, unlabelled zone). No stale threshold: a sync that stopped weeks ago still renders as the live board with an old date.",
+   "missing_stale_failed_behaviour": "Supabase unset -> labelled sample set; read error -> DataUnavailable; empty -> NothingSyncedYet (page.tsx:19-23).",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Code chain read. Risk: Finnhub returns the whole market for 30 days; in earnings season that exceeds the 1000-row ascending cap, so later-dated earnings (and the count) are silently truncated. Not compared live (/calendar requires sign-in, no public API).",
+   "files": [
+    "src/components/calendar/CalendarView.tsx",
+    "src/lib/calendar-live.ts",
+    "workers/events_worker/main.py"
+   ]
+  },
+  {
+   "id": "D03",
+   "screen": "/calendar",
+   "component": "src/components/calendar/CalendarView.tsx:215-246 (earnings rows)",
+   "loader_or_api": "getCalendarEventsLive -> mapEventRow (calendar-live.ts:51)",
+   "writer": "workers/events_worker/events_provider.py:104 (event_id = earnings-{symbol}-{date}); main.py:147 upsert on event_id; no delete of superseded rows anywhere (grep company_events in workers/supabase)",
+   "outside_source": "Finnhub /calendar/earnings",
+   "unit_currency": "date",
+   "max_age_and_labelled": "Rows are never retired; a moved earnings date leaves the old row in place.",
+   "missing_stale_failed_behaviour": "Old row keeps rendering until it passes.",
+   "status": "BROKEN",
+   "evidence": "Input: Finnhub lists XYZ earnings 2026-12-10 on night 1, then moves it to 2026-12-11 on night 2. Night 1 writes earnings-XYZ-2026-12-10, night 2 writes earnings-XYZ-2026-12-11; nothing removes the first. The agenda shows XYZ Earnings on both 10 Dec and 11 Dec (two disagreeing dates), and eventRiskForTicker counts both. Also: Finnhub \"hour\" (bmo/amc) is dropped, so a US after-close report is shown on the US date with no time.",
+   "files": [
+    "src/components/calendar/CalendarView.tsx",
+    "src/lib/calendar-live.ts",
+    "workers/events_worker/events_provider.py"
+   ]
+  },
+  {
+   "id": "D04",
+   "screen": "/calendar",
+   "component": "src/components/calendar/CalendarView.tsx:59-72 (selection) vs :88-91 (copy)",
+   "loader_or_api": "eventRiskForTicker (src/lib/calendar.ts:354)",
+   "writer": "company_events importance from events_provider.py:111 _infer_event_importance (only NVDA, MSFT, AAPL, GOOGL, TSLA, META, AMZN are \"high\"; every other earnings is \"medium\")",
+   "outside_source": "Finnhub /calendar/earnings",
+   "unit_currency": "count of tickers",
+   "max_age_and_labelled": "Same as calendar.",
+   "missing_stale_failed_behaviour": "Callout hidden when no ticker qualifies.",
+   "status": "BROKEN",
+   "evidence": "The callout counts tickers whose risk is \"elevated\" OR \"moderate\" (line 61) but the sentence says \"N tickers have active signals with upcoming high-importance events within 7 days\" (line 89-90). Input: CRWD with status watchlist_setup and a Finnhub earnings in 3 days -> importance \"medium\" -> risk \"moderate\" -> counted in N and shown as a chip with no \"in Nd\" (days only computed for high, line 98-104). Two values: copy says high-importance; the event is medium.",
+   "files": [
+    "src/components/calendar/CalendarView.tsx",
+    "src/lib/calendar.ts",
+    "workers/events_worker/events_provider.py"
+   ]
+  },
+  {
+   "id": "D05",
+   "screen": "/calendar (drawer)",
+   "component": "src/components/calendar/CalendarEventDrawer.tsx:51-53,150-165 (timeLocal, source link)",
+   "loader_or_api": "macroEventMeta (src/lib/calendar.ts:77)",
+   "writer": "workers/stock_scanner/macro_calendar.py:73-80 + rba_schedule.py:26-31",
+   "outside_source": "RBA board meeting schedule; Federal Reserve FOMC calendar",
+   "unit_currency": "date + local time string (\"2:30pm Sydney\", \"2:00pm ET\")",
+   "max_age_and_labelled": "Seeded through 2028 (RBA) / Jan 2028 (Fed); runway test fails CI under 60 days.",
+   "missing_stale_failed_behaviour": "Unknown event ids get no time/source line.",
+   "status": "PROVEN",
+   "evidence": "RBA 2026 decision dates seeded 03-Feb, 17-Mar, 05-May, 16-Jun, 11-Aug, 29-Sep, 03-Nov, 08-Dec. Cross-check against RBA F1.1 (fetched 2026-12-10): monthly-average target 4.36 (Sep), 4.60 (Oct), 4.83 (Nov) and daily F1 target 4.85 on 07-09 Dec are exactly what 25bp moves effective 30 Sep and 4 Nov produce ((29x4.35+4.60)/30 = 4.358; (3x4.60+27x4.85)/30 = 4.825) and a hold on 8 Dec. Dates agree with the source.",
+   "files": [
+    "src/components/calendar/CalendarEventDrawer.tsx",
+    "src/lib/calendar.ts",
+    "workers/stock_scanner/macro_calendar.py",
+    "workers/stock_scanner/rba_schedule.py"
+   ]
+  },
+  {
+   "id": "D06",
+   "screen": "/calendar",
+   "component": "src/components/calendar/CalendarView.tsx:83-86,162,235-239 (Sample chips)",
+   "loader_or_api": "getDemoCalendarEvents (calendar.ts:334) re-anchored seeds",
+   "writer": "none (bundled seeds src/lib/calendar.ts DEMO_EVENT_SEEDS)",
+   "outside_source": "none",
+   "unit_currency": "dates",
+   "max_age_and_labelled": "Sample dates are invented and shifted to today; labelled per row, in the toolbar and on the risk callout.",
+   "missing_stale_failed_behaviour": "Only used when Supabase is not configured; never stands in for a failed live read (calendar-live.ts:105-106).",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Labelling read in code; production is configured (health.json mode=live) so the sample set should not appear there.",
+   "files": [
+    "src/components/calendar/CalendarView.tsx",
+    "src/lib/calendar.ts"
+   ]
+  },
+  {
+   "id": "D07",
+   "screen": "/fundamentals",
+   "component": "src/components/fundamentals/SecFundamentalsView.tsx:40 (Revenue, usd()) and :41 (Growth)",
+   "loader_or_api": "readSecFundamentals (src/lib/sec/read.ts:60) -> parseCompanyFacts (src/lib/sec/parse.ts:103); no Supabase",
+   "writer": "none (server reads SEC directly; Upstash cache sec:fundamentals:v1, 24h fresh, 7d keep)",
+   "outside_source": "SEC EDGAR data.sec.gov/api/xbrl/companyfacts/CIK##########.json + www.sec.gov/files/company_tickers.json",
+   "unit_currency": "US$ (B/M/K), growth in percent",
+   "max_age_and_labelled": "Fiscal year end and filing date printed on each row (\"Year to 25 Jan 2026 - 10-K filed 25 Feb 2026\"); figures up to 550 days past period end accepted (parse.ts:47). Read date shown as \"Read from SEC <date> (UTC) or later\".",
+   "missing_stale_failed_behaviour": "No US-GAAP USD annual figure -> row listed under \"Data unavailable - no recent US-dollar annual figures\"; SEC refusal -> \"SEC did not answer\"; budget cut-off -> \"Not read yet\"; all failed -> DataUnavailable. Individual missing figure -> \"-\".",
+   "status": "PROVEN",
+   "evidence": "Ran a line-for-line Python port of parse.ts on live SEC companyfacts (fetched 2026-12-10). NVDA: revenue 215,938,000,000 -> usd() \"$216B\"; prior-year revenue 130,497,000,000 (FY2025 10-K, matches NVDA public FY2025 revenue $130.5B) -> growth +65.5%. AAPL: $478.8B, +15.1%. MU: $133.2B, +256.3%. ARM (20-F, USD US-GAAP): $4.92B, +22.8%.",
+   "files": [
+    "src/components/fundamentals/SecFundamentalsView.tsx",
+    "src/lib/sec/read.ts",
+    "src/lib/sec/parse.ts"
+   ]
+  },
+  {
+   "id": "D08",
+   "screen": "/fundamentals",
+   "component": "src/components/fundamentals/SecFundamentalsView.tsx:42-43 (Gross margin, Op margin)",
+   "loader_or_api": "parseCompanyFacts share() (parse.ts:100,124-125)",
+   "writer": "none",
+   "outside_source": "SEC EDGAR companyfacts (GrossProfit or Revenue-CostOfRevenue; OperatingIncomeLoss)",
+   "unit_currency": "percent (0-100, one decimal)",
+   "max_age_and_labelled": "Same as D07.",
+   "missing_stale_failed_behaviour": "Missing concept -> \"-\".",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Port values: NVDA gross 71.1%, op 60.4%; AAPL 48.8% / 33.0%; ARM 97.5% / 18.3%. Percent not fraction (share() multiplies by 100, percent() prints value.toFixed(1)%). Not compared against a second provider (Yahoo fundamentals-timeseries returned empty to an unauthenticated request).",
+   "files": [
+    "src/components/fundamentals/SecFundamentalsView.tsx"
+   ]
+  },
+  {
+   "id": "D09",
+   "screen": "/fundamentals",
+   "component": "src/components/fundamentals/SecFundamentalsView.tsx:44-47 (Net income, Free cash flow, Cash, Long-term debt)",
+   "loader_or_api": "parseCompanyFacts (parse.ts:126-129)",
+   "writer": "none",
+   "outside_source": "SEC EDGAR companyfacts (NetIncomeLoss, NetCashProvidedByUsedInOperatingActivities minus PaymentsToAcquirePropertyPlantAndEquipment, CashAndCashEquivalentsAtCarryingValue, LongTermDebt)",
+   "unit_currency": "US$",
+   "max_age_and_labelled": "Same as D07.",
+   "missing_stale_failed_behaviour": "Missing -> \"-\" (ARM long-term debt null -> \"-\").",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Port values NVDA: net income $120.1B, FCF $96.7B, cash $10.6B, LTD $8.5B. \"Cash\" is cash and equivalents only (marketable securities excluded), so a large-treasury name reads far smaller than the cash-and-investments figure most sites quote; unlabelled.",
+   "files": [
+    "src/components/fundamentals/SecFundamentalsView.tsx"
+   ]
+  },
+  {
+   "id": "D10",
+   "screen": "/fundamentals",
+   "component": "src/components/fundamentals/SecFundamentalsView.tsx:33-37,48-55 (Quality)",
+   "loader_or_api": "qualityScore (src/lib/fundamentals.ts:8)",
+   "writer": "none",
+   "outside_source": "derived from SEC figures",
+   "unit_currency": "score 0-80",
+   "max_age_and_labelled": "Same as D07.",
+   "missing_stale_failed_behaviour": "Any input missing -> \"-\".",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "NVDA: min(65.47,50)x0.4 = 20.0 + 71.07x0.3 = 21.3 + FCF margin 44.8%x0.3 = 13.4 -> 54.7 -> \"55\". Units consistent (all percent). Explanation line SecFundamentalsView.tsx:89 matches the formula.",
+   "files": [
+    "src/components/fundamentals/SecFundamentalsView.tsx",
+    "src/lib/fundamentals.ts"
+   ]
+  },
+  {
+   "id": "D11",
+   "screen": "/fundamentals (vs /api/names-scored and other scanner screens)",
+   "component": "src/components/fundamentals/SecFundamentalsView.tsx:112-160 (row set and \"Data unavailable / Not read yet\" lists)",
+   "loader_or_api": "SCANNED_NAMES (src/lib/sec/names.ts:5, 63 names) vs getDashboardData signals (/api/names-scored)",
+   "writer": "workers/stock_scanner/universe.py (63 names) vs the live tickers table the scanner actually scores",
+   "outside_source": "SEC EDGAR",
+   "unit_currency": "count of companies",
+   "max_age_and_labelled": "n/a",
+   "missing_stale_failed_behaviour": "n/a",
+   "status": "BROKEN",
+   "evidence": "names.ts:2 says these are \"The US-listed names the scanner covers\". Live /api/names-scored (live/names-scored.json) count = 99. Diff: 50 scored names have no fundamentals row (AMZN, PLTR, TSM, IBM, ANET, NET, SMCI ...), and 14 fundamentals rows are not scored live (APLD, BKSY, CAMT, FLNC, HSAI, LEU, LUNR, NB, ONDS, POWL, RDW, RGTI, SERV, UUUU). Two values: 63 vs 99 names; the 22:40Z market read even says \"Session - 62 names\".",
+   "files": [
+    "src/components/fundamentals/SecFundamentalsView.tsx",
+    "src/lib/sec/names.ts",
+    "workers/stock_scanner/universe.py"
+   ]
+  },
+  {
+   "id": "D12",
+   "screen": "/fundamentals",
+   "component": "src/components/fundamentals/SecFundamentalsView.tsx:58 (filedLine), :86 (Read from SEC date)",
+   "loader_or_api": "parseCompanyFacts periodEnd/filed/form; read.ts readAt",
+   "writer": "none",
+   "outside_source": "SEC EDGAR companyfacts",
+   "unit_currency": "date (written out \"25 Jan 2026\"), form type",
+   "max_age_and_labelled": "Labelled on every row.",
+   "missing_stale_failed_behaviour": "-",
+   "status": "PROVEN",
+   "evidence": "Port on live SEC data: NVDA periodEnd 2026-01-25, filed 2026-02-25, 10-K; AAPL 2026-09-26 / 2026-11-03 10-K; ARM 2026-03-31 / 2026-05-26 20-F. Date formatter avoids locale and time zone (string slicing), so no day shift.",
+   "files": [
+    "src/components/fundamentals/SecFundamentalsView.tsx"
+   ]
+  },
+  {
+   "id": "D13",
+   "screen": "/fundamentals",
+   "component": "src/components/fundamentals/SecFundamentalsView.tsx:157 (\"no recent US-dollar annual figures\" list)",
+   "loader_or_api": "parseCompanyFacts returns null",
+   "writer": "none",
+   "outside_source": "SEC EDGAR companyfacts",
+   "unit_currency": "n/a",
+   "max_age_and_labelled": "n/a",
+   "missing_stale_failed_behaviour": "Listed by symbol rather than shown as zero.",
+   "status": "PROVEN",
+   "evidence": "ASML (CIK 937966) companyfacts fetched: port returns null (IFRS/EUR filer, no us-gaap USD FY points) -> listed under \"Data unavailable\". Also GOOG and GOOGL share CIK 1652044, so the table shows two identical rows.",
+   "files": [
+    "src/components/fundamentals/SecFundamentalsView.tsx"
+   ]
+  },
+  {
+   "id": "D14",
+   "screen": "/filings",
+   "component": "src/components/filings/FilingsView.tsx:24-53 (filedAt, form, passages)",
+   "loader_or_api": "listFilings (src/lib/filings.ts:94) - static",
+   "writer": "none (hand-written FILINGS array)",
+   "outside_source": "none (EDGAR search link only)",
+   "unit_currency": "date, form type",
+   "max_age_and_labelled": "Fixed June 2026 dates; labelled \"Sample - not a real filing\" per card and in a SampleNote.",
+   "missing_stale_failed_behaviour": "Always the same five sample cards.",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Labelled sample. Content error: id fil-tsm-6k shows form \"10-Q\" for TSMC (filings.ts:84), a foreign private issuer that files 6-K, not 10-Q.",
+   "files": [
+    "src/components/filings/FilingsView.tsx",
+    "src/lib/filings.ts"
+   ]
+  },
+  {
+   "id": "D15",
+   "screen": "/ipos",
+   "component": "src/components/ipos/IpoExplorer.tsx:97,101,110,150,154 (Top 5 value, Total raised, Average raise)",
+   "loader_or_api": "getIposLive (src/lib/ipos-live.ts:129) -> mapIpoRow posNum (ipos-live.ts:82-103)",
+   "writer": "workers/events_worker/events_provider.py:141-142 writes proceeds_usd_m = 0.0 and valuation_usd_m = 0.0 for every Finnhub row; main.py:173-174 persists them",
+   "outside_source": "Finnhub /calendar/ipo (which does send totalSharesValue, dropped)",
+   "unit_currency": "US$ billions",
+   "max_age_and_labelled": "Synced date shown; stale after 4 days (ipos-live.ts:26).",
+   "missing_stale_failed_behaviour": "Zero -> NaN -> \"-\" per row, but sums use fin() (NaN -> 0).",
+   "status": "BROKEN",
+   "evidence": "Input: every live row has proceeds_usd_m = 0.0, valuation_usd_m = 0.0 (the only values the Finnhub writer produces). posNum -> NaN; fin(NaN) = 0 (IpoExplorer.tsx:44-46); totalRaisedM = 0, top5ValM = 0; billions(0) is finite so it prints \"$0.0B\" (line 40-41) for \"Total raised\", \"Top 5 value\" and \"Average raise\". Two values: tiles say $0.0B raised; the truth is \"not tracked\" (rows show \"-\"). The comment at line 38-39 says this exact \"$0.0B\" was the bug being fixed.",
+   "files": [
+    "src/components/ipos/IpoExplorer.tsx",
+    "src/lib/ipos-live.ts",
+    "workers/events_worker/events_provider.py"
+   ]
+  },
+  {
+   "id": "D16",
+   "screen": "/ipos",
+   "component": "src/components/ipos/IpoExplorer.tsx:89-92,96,108,121,140-143,152 (Top valuation / Who it is / Biggest ahead / Largest raise / sectors covered)",
+   "loader_or_api": "getIposLive sort b.valuationUsdM - a.valuationUsdM (ipos-live.ts:144)",
+   "writer": "events_provider.py:137,141-142 (category \"pending\", valuation 0)",
+   "outside_source": "Finnhub /calendar/ipo",
+   "unit_currency": "company name/symbol; count of sectors",
+   "max_age_and_labelled": "as D15",
+   "missing_stale_failed_behaviour": "as D15",
+   "status": "BROKEN",
+   "evidence": "All live valuations are NaN, so the comparator returns NaN (treated as 0) and the order is the database order. topIpo = all[0] is an arbitrary row: \"Top valuation: -\" with that company name, and \"Who it is: <symbol> - Not categorised\". largestRaise / biggestUpcoming sort by fin() = 0 for all, so they name the first row with \"-\". sectorCount = 1 (\"1 sectors covered\") because every live row maps to uncategorised. Two values: tile names company X as the largest; no valuation exists for any row.",
+   "files": [
+    "src/components/ipos/IpoExplorer.tsx",
+    "src/lib/ipos-live.ts",
+    "workers/events_worker/events_provider.py"
+   ]
+  },
+  {
+   "id": "D17",
+   "screen": "/ipos and /ipos/[symbol]",
+   "component": "src/components/ipos/IpoExplorer.tsx:88,160,164 (Profitable n, % of set, Pre-profit); src/app/ipos/[symbol]/page.tsx:89-90 (Profitable: Not yet)",
+   "loader_or_api": "mapIpoRow profitable: row.profitable === true (ipos-live.ts:108)",
+   "writer": "events_provider.py:49 default profitable=False, never set for Finnhub rows",
+   "outside_source": "Finnhub /calendar/ipo (carries no profitability)",
+   "unit_currency": "count, percent, yes/no",
+   "max_age_and_labelled": "as D15",
+   "missing_stale_failed_behaviour": "Unknown profitability renders as \"not profitable\".",
+   "status": "BROKEN",
+   "evidence": "Input: any Finnhub-synced IPO (profitable written False by default). Explorer: \"Profitable 0 - 0% of the set\" and \"Pre-profit N - Story stage - mind risk\"; detail page: \"Profitable: Not yet\" in accent colour. Two values: shown \"not yet profitable\"; the source has no profitability field at all (unknown).",
+   "files": [
+    "src/components/ipos/IpoExplorer.tsx",
+    "src/app/ipos/[symbol]/page.tsx",
+    "src/lib/ipos-live.ts",
+    "workers/events_worker/events_provider.py"
+   ]
+  },
+  {
+   "id": "D18",
+   "screen": "/ipos/[symbol] and /ipos table",
+   "component": "src/app/ipos/[symbol]/page.tsx:63-64,107-109 (Offer price, Est. reference, Bear/Base/Bull); IpoExplorer table Offer column",
+   "loader_or_api": "mapIpoRow offerPrice (ipos-live.ts:89) -> buildEstimate (src/lib/ipos.ts:91)",
+   "writer": "events_provider.py:139,149-154 _low_price takes the low end of a range",
+   "outside_source": "Finnhub /calendar/ipo price field (\"15.00\" or \"14.00-16.00\")",
+   "unit_currency": "US$ per share",
+   "max_age_and_labelled": "as D15",
+   "missing_stale_failed_behaviour": "Missing price -> \"-\" and no scenario.",
+   "status": "BROKEN",
+   "evidence": "Input: Finnhub price \"14.00-16.00\" for an expected deal. Stored offer_price 14.0 -> \"Offer price $14.00\" (a range shown as a set price) and buildEstimate with no growth data: base $14.00, bull $17.50, bear $10.50, labelled a research range. Two values: source says 14.00-16.00 (unpriced); screen says offer $14.00.",
+   "files": [
+    "src/app/ipos/[symbol]/page.tsx",
+    "src/lib/ipos.ts",
+    "src/lib/ipos-live.ts",
+    "workers/events_worker/events_provider.py"
+   ]
+  },
+  {
+   "id": "D19",
+   "screen": "/ipos",
+   "component": "src/components/ipos/IpoExplorer.tsx:185-195 (Live calendar - synced YYYY-MM-DD / Not synced since)",
+   "loader_or_api": "getIposLive updatedAt = max(created_at, updated_at) (ipos-live.ts:124-141)",
+   "writer": "events_provider.py:186 created_at rewritten every sync",
+   "outside_source": "Finnhub /calendar/ipo",
+   "unit_currency": "date (UTC slice)",
+   "max_age_and_labelled": "4-day stale threshold, stale text in accent colour; labelled.",
+   "missing_stale_failed_behaviour": "Read error -> DataUnavailable; no rows -> NothingSyncedYet; demo rows filtered by isDemoIpoRow (ipos-demo-rows.ts:21).",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Code chain read; ipos table not reachable without sign-in. Status (upcoming/recent) is re-derived against the UTC date (ipos.ts:136-139).",
+   "files": [
+    "src/components/ipos/IpoExplorer.tsx",
+    "src/lib/ipos-live.ts",
+    "workers/events_worker/events_provider.py"
+   ]
+  },
+  {
+   "id": "D20",
+   "screen": "/ipos/[symbol]",
+   "component": "src/app/ipos/[symbol]/page.tsx:82,88 (Revenue, Net income)",
+   "loader_or_api": "getIpoBySymbolLive (ipos-live.ts:160)",
+   "writer": "events_worker demo/editorial seed for sample; Finnhub rows carry none",
+   "outside_source": "content/ipos.jsonl (editorial) / Finnhub",
+   "unit_currency": "US$ millions stored; revenue shown as $B, net income shown as \"$-20.00M\"-style",
+   "max_age_and_labelled": "Sample banner when the record is the bundled seed (page.tsx:37-42).",
+   "missing_stale_failed_behaviour": "Missing -> \"n/a\".",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Units consistent ($M stored, billions() divides by 1000). Net income prints formatCurrency(x)+\"M\" e.g. -20 -> \"-$20.00M\" next to revenue \"$0.5B\" - mixed scale on one card. Unknown symbols in a configured deploy fall back to the editorial seed, labelled.",
+   "files": [
+    "src/app/ipos/[symbol]/page.tsx",
+    "src/lib/ipos-live.ts"
+   ]
+  },
+  {
+   "id": "D21",
+   "screen": "/economy",
+   "component": "src/components/economy/EconomyReport.tsx (indicator cards) via economy-format.ts:19-21 primaryFigure; headline src/lib/economy/read.ts:116,419-436",
+   "loader_or_api": "getEconomyRead (src/lib/economy/live.ts:9) -> getEconomySnapshot (snapshot.ts:163), cache 6h per series",
+   "writer": "none (server fetch, Upstash/in-process cache)",
+   "outside_source": "ABS Data API ABS,ANA_AGG,1.0.0/M1.GPM.20.AUS.Q (levels) and M2.GPM.20.AUS.Q (q/q)",
+   "unit_currency": "percent change over the year, one decimal",
+   "max_age_and_labelled": "Each card prints its period (\"September quarter 2026\"); 6h cache.",
+   "missing_stale_failed_behaviour": "Fetch failure -> \"Not available\" and the label listed under \"Not loaded this time\"; never a seeded value.",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Fetched live: chain-volume level 2026-Q3 720,867 vs 2025-Q3 707,362 -> +1.91% -> \"+1.9% over the year\"; q/q 0.3% (Q3). GDP per person levels give the per-person line. Reproduced the code path; page itself is behind sign-in.",
+   "files": [
+    "src/components/economy/EconomyReport.tsx",
+    "src/lib/economy/read.ts",
+    "src/components/economy/economy-format.ts",
+    "src/lib/economy/live.ts",
+    "src/lib/economy/snapshot.ts"
+   ]
+  },
+  {
+   "id": "D22",
+   "screen": "/economy and Command macro strip",
+   "component": "src/components/economy/economy-format.ts:31,42-43 (cash rate to 2dp); read.ts:393-396; src/lib/market-context-live.ts:142-149 (strip \"Cash rate\")",
+   "loader_or_api": "fetchRbaSeries f1.1 FIRMMCRT (src/lib/economy/rba.ts:93)",
+   "writer": "none",
+   "outside_source": "RBA statistical table F1.1 (www.rba.gov.au/statistics/tables/csv/f1.1-data.csv), column FIRMMCRT",
+   "unit_currency": "percent, 2dp",
+   "max_age_and_labelled": "Monthly; card shows \"November 2026 - was 4.60%\"; strip implication \"November 2026 average\".",
+   "missing_stale_failed_behaviour": "Fetch failure -> unavailable; strip drops the row.",
+   "status": "PROVEN",
+   "evidence": "f1.1 fetched 2026-12-10: 30/11/2026 FIRMMCRT = 4.83 -> card \"4.83%\", prose \"The cash rate averaged 4.83% in November 2026, up from 4.60%\". Value matches the source. Display caveat: the RBA cash rate target itself has been 4.85% since 4 Nov (F1 daily 07-09 Dec = 4.85); the card title is \"Cash rate\" and only the small \"measures\" line says monthly average.",
+   "files": [
+    "src/components/economy/economy-format.ts",
+    "src/lib/market-context-live.ts",
+    "src/lib/economy/rba.ts"
+   ]
+  },
+  {
+   "id": "D23",
+   "screen": "/economy and Command macro strip",
+   "component": "economy-format.ts:30-31 (CPI cards); read.ts:377-388; market-context-live.ts:159-177 (strip CPI + RBA band text)",
+   "loader_or_api": "fetchAbsSeries CPI 2.0.0 3.10001.10.50.M (headline) and 3.999902.20.50.M (trimmed mean)",
+   "writer": "none",
+   "outside_source": "ABS Data API, Monthly CPI indicator",
+   "unit_currency": "percent year-ended, one decimal",
+   "max_age_and_labelled": "Period printed (\"October 2026\"); 6h cache.",
+   "missing_stale_failed_behaviour": "as D21",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Fetched live: headline 2026-10 = 4.9 (Sep 4.3), trimmed 2026-10 = 3.8 (Sep 3.6). Strip: \"CPI (YoY) 4.9%, +0.6, underlying 3.8% - above the RBA 2-3% band\". Values are percent (no 100x).",
+   "files": [
+    "src/components/economy/economy-format.ts",
+    "src/lib/market-context-live.ts"
+   ]
+  },
+  {
+   "id": "D24",
+   "screen": "/economy and Command macro strip",
+   "component": "read.ts:315-332 (Unemployment / underemployment / participation prose); market-context-live.ts:180-190",
+   "loader_or_api": "fetchAbsSeries LF 1.0.0 M13.3.1599.20.AUS.M, LF_UNDER 1.0.1 M23..., LF M12...",
+   "writer": "none",
+   "outside_source": "ABS Data API Labour Force",
+   "unit_currency": "percent, one decimal",
+   "max_age_and_labelled": "Period printed (\"October 2026\").",
+   "missing_stale_failed_behaviour": "as D21",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Fetched live: unemployment 2026-10 = 4.8648 -> \"4.9%\" (Sep 4.7419 -> \"4.7%\"), underemployment 6.2%, participation 66.6%. Rounding consistent between card and strip (both toFixed(1)).",
+   "files": [
+    "src/lib/market-context-live.ts"
+   ]
+  },
+  {
+   "id": "D25",
+   "screen": "/economy",
+   "component": "read.ts:243-250 (real wages prose); snapshot.ts:115-154 deriveRealWages",
+   "loader_or_api": "WPI 1.2.0 3.THRPEB.7.TOT.10.AUS.Q minus CPI 3.10001.10.50.M at the quarter-end month",
+   "writer": "none",
+   "outside_source": "ABS WPI + ABS monthly CPI",
+   "unit_currency": "percentage points (shown as %)",
+   "max_age_and_labelled": "Period printed.",
+   "missing_stale_failed_behaviour": "Either side missing -> unavailable.",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Fetched: WPI 2026-Q3 = 3.5, CPI 2026-09 = 4.3 -> -0.8 -> \"pay bought 0.8% less\". Join by period is correct (Q3 -> September).",
+   "files": [
+    "src/lib/economy/snapshot.ts"
+   ]
+  },
+  {
+   "id": "D26",
+   "screen": "/economy",
+   "component": "read.ts:127-129 (population sentence inside the growth answer)",
+   "loader_or_api": "fetchAbsSeries ERP_Q 1.0.0 3.3.TOT.AUS.Q",
+   "writer": "none",
+   "outside_source": "ABS Estimated Resident Population",
+   "unit_currency": "percent over a year",
+   "max_age_and_labelled": "Own period printed in brackets.",
+   "missing_stale_failed_behaviour": "Dropped from the sentence when missing.",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Fetched: latest population growth is 2026-Q1 (1.43%) while GDP is 2026-Q3. The sentence \"Most of the gap is population: 1.4% more people than a year earlier (March quarter 2026)\" explains a September-quarter gap with a figure two quarters older; labelled, but the join is across different periods.",
+   "files": [
+    "src/lib/economy/read.ts",
+    "src/lib/economy/series.ts"
+   ]
+  },
+  {
+   "id": "D27",
+   "screen": "Command markets strip (market-context-live)",
+   "component": "src/components/MarketContextStrip.tsx:62 (Fear & Greed, links to edition.cnn.com/markets/fear-and-greed); regime word :79-81",
+   "loader_or_api": "getMarketContextLive (src/lib/market-context-live.ts:60) latest market_context_snapshots row",
+   "writer": "workers/stock_scanner/market_context.py:30,181-193 (_fetch_fear_greed), regime :196-227",
+   "outside_source": "api.alternative.me/fng (CRYPTO Fear and Greed Index)",
+   "unit_currency": "index 0-100 + label",
+   "max_age_and_labelled": "Hourly; no captured time shown on the strip.",
+   "missing_stale_failed_behaviour": "Fetch failure -> None -> item hidden.",
+   "status": "BROKEN",
+   "evidence": "alternative.me fetched 2026-12-10: value 5, \"Extreme Fear\" - this is the Bitcoin/crypto sentiment index. The strip labels it \"Fear & Greed\" and links it to CNN's stock-market Fear & Greed Index (a different index; CNN endpoint refuses automated reads so its value could not be fetched). It also drives the regime: F&G < 30 -> \"risk off\" (market_context.py:218), while the last market read (live/updates_latest.json, session 2026-12-08) had 46 of 62 names up, median +1.4%. Two values: shown \"Fear & Greed 5\" under a CNN link; source is the crypto index.",
+   "files": [
+    "src/components/MarketContextStrip.tsx",
+    "src/lib/market-context-live.ts",
+    "workers/stock_scanner/market_context.py"
+   ]
+  },
+  {
+   "id": "D28",
+   "screen": "Command markets strip",
+   "component": "src/components/MarketContextStrip.tsx:44-60 (S&P, Nasdaq, Dow, VIX, 10Y, Gold, Oil, BTC)",
+   "loader_or_api": "getMarketContextLive (market-context-live.ts:60-101)",
+   "writer": "workers/stock_scanner/market_context.py:100-162,236-260",
+   "outside_source": "Yahoo v8 chart ^GSPC ^IXIC ^DJI ^VIX ^TNX GC=F CL=F; CoinGecko BTC",
+   "unit_currency": "index points; US$; 10Y yield percent; change in percent",
+   "max_age_and_labelled": "Hourly writer; the read takes the newest row with no age check and the strip shows no timestamp, so a stalled worker keeps showing old numbers as live.",
+   "missing_stale_failed_behaviour": "No row/error -> \"Market data unavailable\"; per-symbol failure -> item hidden.",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Change logic (_session_change) read and sound. 10Y \"change\" is the percent change of the yield (pct() of yield_10y_change_pct), not basis points - a 4.20 -> 4.25 move shows \"+1.19%\". Gold GC=F is USD/oz, unlabelled currency (Yahoo meta currency USD, 3804.6 at fetch).",
+   "files": [
+    "src/components/MarketContextStrip.tsx",
+    "src/lib/market-context-live.ts",
+    "workers/stock_scanner/market_context.py"
+   ]
+  },
+  {
+   "id": "D29",
+   "screen": "Command macro strip (AUD/USD, ASX 200, stance)",
+   "component": "src/lib/market-context-live.ts:285-339 -> MacroContextStrip.tsx",
+   "loader_or_api": "getMacroContextLive",
+   "writer": "market_context.py:256-257 (AUDUSD=X, ^AXJO)",
+   "outside_source": "Yahoo v8 chart AUDUSD=X, ^AXJO; ABS/RBA for the structural rows",
+   "unit_currency": "AUD/USD rate 4dp; index points",
+   "max_age_and_labelled": "asOf = captured_at date; seeded rows dropped when a database is configured.",
+   "missing_stale_failed_behaviour": "Missing rows removed rather than seeded (configured deploys).",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "AUDUSD=X fetched 0.6598 (prev 0.662), meta currency USD, exchange tz Europe/London. Stance \"Cash rate rising\" follows the Nov monthly average direction (4.60 -> 4.83).",
+   "files": [
+    "src/lib/market-context-live.ts",
+    "src/components/MacroContextStrip.tsx",
+    "workers/stock_scanner/market_context.py"
+   ]
+  },
+  {
+   "id": "D30",
+   "screen": "/commodities",
+   "component": "src/app/commodities/page.tsx:25,29 (Tracked, AI-buildout linked); CommoditiesCard.tsx",
+   "loader_or_api": "COMMODITIES (src/lib/commodities.ts:26) static",
+   "writer": "content/commodities.jsonl (hand-written)",
+   "outside_source": "none (producer countries from general knowledge, no citation)",
+   "unit_currency": "counts",
+   "max_age_and_labelled": "Static; \"Sample notes\" chip; header says live prices \"wire in next\".",
+   "missing_stale_failed_behaviour": "n/a",
+   "status": "PROVEN",
+   "evidence": "content/commodities.jsonl has 10 rows, 7 with ai:true -> tiles 10 and 7. Content nit: gold producers listed \"China - Australia - Russia\"; USGS 2024 order is China, Russia, Australia.",
+   "files": [
+    "src/app/commodities/page.tsx",
+    "src/components/CommoditiesCard.tsx",
+    "src/lib/commodities.ts"
+   ]
+  },
+  {
+   "id": "D31",
+   "screen": "/comparison",
+   "component": "src/components/comparison/ComparisonLab.tsx:31 (1D return, formatSignedPercent)",
+   "loader_or_api": "getDashboardData signals (same row as /api/signals/[symbol])",
+   "writer": "stock_signals <- scanner worker",
+   "outside_source": "Yahoo v8 chart",
+   "unit_currency": "percent",
+   "max_age_and_labelled": "Hourly scan; no as-of shown on this screen.",
+   "missing_stale_failed_behaviour": "Non-finite -> \"-\".",
+   "status": "PROVEN",
+   "evidence": "live/signals_NVDA.json priceChange1d = 2.2794 -> \"+2.3%\"; Yahoo yf_nvda.json regularMarketChangePercent = 2.279 (prev close 129.86 -> 132.82). Match.",
+   "files": [
+    "src/components/comparison/ComparisonLab.tsx"
+   ]
+  },
+  {
+   "id": "D32",
+   "screen": "/comparison",
+   "component": "src/components/comparison/ComparisonLab.tsx:30,32-35 (Score, RSI, MACD hist, Volume x, 60d-low dist)",
+   "loader_or_api": "getDashboardData signals",
+   "writer": "stock_signals <- scanner worker",
+   "outside_source": "derived from Yahoo hourly bars",
+   "unit_currency": "score 0-100; RSI; MACD in price units; ratio; percent",
+   "max_age_and_labelled": "No as-of on screen.",
+   "missing_stale_failed_behaviour": "Non-finite -> \"-\".",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "NVDA live: score 60, RSI 33.7, hist -0.12, volume 0.73x, 6.7% above 60-period low. Label says \"60d-low dist\" and \"20-period average\" while the scan is hourly bars (signal summary says \"60-day low\" / \"20-day average\"); period unit inconsistent across copy.",
+   "files": [
+    "src/components/comparison/ComparisonLab.tsx"
+   ]
+  },
+  {
+   "id": "D33",
+   "screen": "/supply-chain",
+   "component": "src/app/supply-chain/page.tsx:14-16; SupplyChainGraph.tsx",
+   "loader_or_api": "world-radar supply-chain-nodes.json (static)",
+   "writer": "content jsonl (hand-written)",
+   "outside_source": "none",
+   "unit_currency": "n/a",
+   "max_age_and_labelled": "Labelled \"Written research, not a live feed ... written up to June 2026\".",
+   "missing_stale_failed_behaviour": "n/a",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Static research with a dated SampleNote; no live figure.",
+   "files": [
+    "src/app/supply-chain/page.tsx",
+    "src/components/supply-chain/SupplyChainGraph.tsx"
+   ]
+  },
+  {
+   "id": "D34",
+   "screen": "/simulation",
+   "component": "src/components/simulation/SimulationLab.tsx:378 (Position weight); src/lib/simulation.ts:111-112",
+   "loader_or_api": "calculateRiskReward (client-only math)",
+   "writer": "none (user input)",
+   "outside_source": "none",
+   "unit_currency": "percent",
+   "max_age_and_labelled": "n/a",
+   "missing_stale_failed_behaviour": "n/a",
+   "status": "BROKEN",
+   "evidence": "Default inputs (SimulationLab.tsx:34-36): available cash 5,000, trade amount 2,000. positionWeightPercent = 2000 / (5000 + 2000) = 28.6%. Buying with cash does not add capital; the position is 2000 / 5000 = 40.0% of the capital entered. Two values: 28.6% shown vs 40.0%.",
+   "files": [
+    "src/components/simulation/SimulationLab.tsx",
+    "src/lib/simulation.ts"
+   ]
+  },
+  {
+   "id": "D35",
+   "screen": "/simulation",
+   "component": "src/components/simulation/SimulationLab.tsx:379 (Total portfolio exposure); src/lib/simulation.ts:162-170",
+   "loader_or_api": "calculateExposureImpact",
+   "writer": "none",
+   "outside_source": "none (holdings market values from the portfolio read)",
+   "unit_currency": "percent",
+   "max_age_and_labelled": "n/a",
+   "missing_stale_failed_behaviour": "No holdings -> equals position weight.",
+   "status": "BROKEN",
+   "evidence": "Input: cash 5,000, trade 2,000, holdings worth 10,000 in the same currency. Shown (10000 + 2000) / (5000 + 2000) = 171.4%. Capital is cash + holdings = 15,000, so exposure after the buy is 12,000 / 15,000 = 80.0%. Two values: 171.4% vs 80.0%.",
+   "files": [
+    "src/components/simulation/SimulationLab.tsx",
+    "src/lib/simulation.ts"
+   ]
+  },
+  {
+   "id": "D36",
+   "screen": "/simulation",
+   "component": "src/components/simulation/SimulationLab.tsx:35,37,171 (ticker AMD, Entry price $174.22)",
+   "loader_or_api": "none (hardcoded default state for signed-in users; Solo seeds from holdings)",
+   "writer": "none",
+   "outside_source": "none",
+   "unit_currency": "US$ per share",
+   "max_age_and_labelled": "Frozen example value, not labelled as an example.",
+   "missing_stale_failed_behaviour": "n/a",
+   "status": "BROKEN",
+   "evidence": "Signed-in default: AMD entry price 174.22. Live /api/signals/AMD (2026-12-10T03:29Z) close = 437.85. Two values: $174.22 shown as AMD entry vs $437.85 current; every risk/reward/scenario tile is computed off the stale number.",
+   "files": [
+    "src/components/simulation/SimulationLab.tsx"
+   ]
+  },
+  {
+   "id": "D37",
+   "screen": "/simulation",
+   "component": "src/components/simulation/SimulationLab.tsx:383-420 (Bull/Base/Bear P&L); src/lib/simulation.ts:118-149",
+   "loader_or_api": "calculateScenarioOutcomes",
+   "writer": "none",
+   "outside_source": "none",
+   "unit_currency": "currency of account; percent",
+   "max_age_and_labelled": "n/a",
+   "missing_stale_failed_behaviour": "n/a",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Bear row P&L is computed at the full -15% move (e.g. 2000 trade -> -$300) and marked \"lost\", although the plan has a 6% stop that would exit at -$120. Labelled \"P&L at each price level\", but a first-year reader will read it as the trade's loss.",
+   "files": [
+    "src/components/simulation/SimulationLab.tsx",
+    "src/lib/simulation.ts"
+   ]
+  },
+  {
+   "id": "D38",
+   "screen": "/strategy-lab and onboarding strategy picker",
+   "component": "src/components/onboarding/StrategyPicker.tsx:249,264-266,272-275; src/lib/strategy.ts:108-115",
+   "loader_or_api": "getStrategyList / backtestStats (static)",
+   "writer": "none (hand-authored)",
+   "outside_source": "none",
+   "unit_currency": "percent win rate, percent return",
+   "max_age_and_labelled": "Labelled \"illustrative\"; copy says \"no live backtest has run yet\".",
+   "missing_stale_failed_behaviour": "n/a",
+   "status": "BROKEN",
+   "evidence": "Oversold-recovery preset shows \"Win rate 67%\", \"Avg return 4.8%\" (strategy.ts:109-110) and says no measured record exists. /api/track-record (live/track-record.json): strong_setup n=4999, 5d win 49.4% avg +0.81%, 20d win 50.5% avg -0.33%; watchlist_setup n=7689, 20d win 51.2%. Two values: 67% vs about 50% measured; strategy.ts:16-22 itself records that the 67% is invented. StrategyLab.tsx:175 meanwhile says Lyra \"never shows a fabricated win rate\".",
+   "files": [
+    "src/components/onboarding/StrategyPicker.tsx",
+    "src/lib/strategy.ts"
+   ]
+  },
+  {
+   "id": "D39",
+   "screen": "/investors",
+   "component": "src/components/investors/InvestorRadar.tsx:119-146 (action chip, \"x% of book\", note)",
+   "loader_or_api": "getInvestors (src/lib/world-radar.ts:189) static",
+   "writer": "content/investors.jsonl (hand-written)",
+   "outside_source": "SEC EDGAR 13F-HR (claimed)",
+   "unit_currency": "percent of reported 13F value",
+   "max_age_and_labelled": "SampleNote InvestorRadar.tsx:71-74 says entered by hand for quarter to 31 Mar 2026; page header says \"latest 13F filings\".",
+   "missing_stale_failed_behaviour": "n/a",
+   "status": "BROKEN",
+   "evidence": "Situational Awareness LP shown: NVDA \"Hold 16.4% of book - core compute position unchanged\", AVGO \"Increase 12.1%\", TSM \"Hold 10.6%\", VST \"Increase 9.8%\", VRT \"New 5.2%\". Actual 13F-HR for period 2026-03-31 (CIK 2045724, acc 0002045724-26-000008, info table salp13fq1xml.xml, total $13.68B): NVDA common $0.50M (0.004%) plus NVDA PUT options $1.568B (11.5%); AVGO PUTs $1.006B (7.4%); TSM PUTs 3.9% and calls 2.6%; no VST or VRT line. Two values: \"NVDA hold 16.4%\" vs NVDA puts 11.5% (a bearish hedge).",
+   "files": [
+    "src/components/investors/InvestorRadar.tsx",
+    "src/lib/world-radar.ts"
+   ]
+  },
+  {
+   "id": "D40",
+   "screen": "/investors",
+   "component": "src/components/investors/InvestorRadar.tsx:100-102 (\"13F - period ended 2026-03-31 - filed 2026-05-15\"); src/app/investors/page.tsx:24 (\"latest 13F filings\")",
+   "loader_or_api": "getInvestors static",
+   "writer": "content/investors.jsonl",
+   "outside_source": "SEC EDGAR submissions API",
+   "unit_currency": "dates",
+   "max_age_and_labelled": "Stale by two quarters; labelled Q1 in the SampleNote but the header claims \"latest\".",
+   "missing_stale_failed_behaviour": "n/a",
+   "status": "BROKEN",
+   "evidence": "data.sec.gov/submissions/CIK0002045724.json: Q1 2026 13F-HR filed 2026-05-18 (not 2026-05-15); since then 13F-HR for 2026-06-30 (filed 2026-08-14) and 2026-09-30 (filed 2026-11-16). Two values: filed 2026-05-15 vs 2026-05-18; \"latest\" = Q1 vs actual latest Q3 2026.",
+   "files": [
+    "src/components/investors/InvestorRadar.tsx",
+    "src/app/investors/page.tsx"
+   ]
+  },
+  {
+   "id": "D41",
+   "screen": "/intelligence",
+   "component": "src/components/intelligence/IntelligenceFeed.tsx:105-130 (hype score bar, \"N recent\", trend)",
+   "loader_or_api": "getIntelligenceLive hype_scores order by hype_score limit 50 (src/lib/intelligence-live.ts:128,145-156)",
+   "writer": "workers/intelligence_worker/main.py:284-300 (upsert on ticker), hype_engine.py (0-100)",
+   "outside_source": "Finnhub company-news (7 days)",
+   "unit_currency": "score 0-100; count",
+   "max_age_and_labelled": "Rows are one per ticker and never expire; a ticker that stops being processed keeps its old score. No per-row age shown.",
+   "missing_stale_failed_behaviour": "Empty/failed hype read -> \"Hype scores have not been computed yet\" (no demo substitution).",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Code chain read; tables not reachable without sign-in. DATA-ECONOMICS.md:102,163 still says news_items persists 0 rows and these tables have \"zero code readers\", which contradicts intelligence-live.ts.",
+   "files": [
+    "src/components/intelligence/IntelligenceFeed.tsx",
+    "src/lib/intelligence-live.ts",
+    "workers/intelligence_worker/main.py",
+    "workers/intelligence_worker/hype_engine.py"
+   ]
+  },
+  {
+   "id": "D42",
+   "screen": "/intelligence",
+   "component": "src/components/intelligence/IntelligenceFeed.tsx:298,330 (\"x ago\" per item), DataSourceBanner.tsx:46-48 (\"Live - synced x ago\")",
+   "loader_or_api": "getIntelligenceLive news_items order published_at desc limit 120; ticker_news_map limit 600 with NO order (intelligence-live.ts:126-127)",
+   "writer": "intelligence_worker/main.py:221,240 (upserts, no retention)",
+   "outside_source": "Finnhub company-news",
+   "unit_currency": "relative time",
+   "max_age_and_labelled": "Banner is green \"Live\" with no stale threshold; \"synced\" uses max(updated_at, hype computed_at).",
+   "missing_stale_failed_behaviour": "Item with no ticker mapping is dropped; empty -> NothingSyncedYet; error -> DataUnavailable.",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Risk: ticker_news_map grows without retention and is read unordered with limit 600, so once it holds more than 600 rows the mappings for the newest 120 headlines may not be in the slice and current news silently drops out. Unknown category is rendered as \"Macro\" (asCategory default, intelligence-live.ts:53-55).",
+   "files": [
+    "src/components/intelligence/IntelligenceFeed.tsx",
+    "src/components/DataSourceBanner.tsx",
+    "src/lib/intelligence-live.ts"
+   ]
+  },
+  {
+   "id": "D43",
+   "screen": "all screens using relativeTime / useRelativeTime",
+   "component": "src/lib/format.ts:64-77; src/lib/use-relative-time.ts:13-16",
+   "loader_or_api": "n/a",
+   "writer": "n/a",
+   "outside_source": "n/a",
+   "unit_currency": "relative time",
+   "max_age_and_labelled": "Placeholder \"...\" until hydration.",
+   "missing_stale_failed_behaviour": "null -> \"Not sent yet\"",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Future instants read \"in X\" (correct). A null timestamp always reads \"Not sent yet\", which is notification wording; on non-message fields (e.g. TickerDetail lastUpdated, ResearchQueue savedAt) a missing time would read as \"Not sent yet\".",
+   "files": [
+    "src/lib/format.ts",
+    "src/lib/use-relative-time.ts"
+   ]
+  },
+  {
+   "id": "D44",
+   "screen": "Home catalyst radar vs /calendar",
+   "component": "src/lib/catalysts.ts:67-72 (daysUntil, server-local midnight) vs src/lib/calendar.ts:342-346 (UTC midnight)",
+   "loader_or_api": "n/a",
+   "writer": "static CATALYSTS (curated 2026-06-13)",
+   "outside_source": "none",
+   "unit_currency": "days",
+   "max_age_and_labelled": "Curated date shown via catalystRadarState.",
+   "missing_stale_failed_behaviour": "Empty board -> curated-as-of state.",
+   "status": "READ-ONLY-CHECKED",
+   "evidence": "Two different \"days until\" functions: catalysts.ts uses local midnight and new Date(\"YYYY-MM-DDT00:00:00\") (local), calendar.ts uses UTC. Same on a UTC server, but a client render in Sydney gives counts one apart between the two screens for the same date.",
+   "files": [
+    "src/lib/catalysts.ts",
+    "src/lib/calendar.ts"
+   ]
+  },
+  {
+   "id": "L-01",
+   "screen": "/radar",
+   "component": "src/components/SignalTable.tsx (Price column)",
+   "loader_or_api": "getDashboardData -> applyLiveSignals (src/lib/data.ts, live-signals.ts)",
+   "writer": "Yahoo recompute at request time (src/lib/live-signals.ts)",
+   "outside_source": "Yahoo chart v8 1d bars",
+   "unit_currency": "USD",
+   "max_age_and_labelled": "about 10 min cache; header says last scan N minutes ago",
+   "missing_stale_failed_behaviour": "falls back to worker row",
+   "status": "PROVEN",
+   "evidence": "Rendered radar on Production 10 Dec 2026 03:30Z vs Yahoo regularMarketPrice for 18 names (WDAY SWKS MSFT MU ASML RPD SNAP P XYZ GOOG SOFI S AI ZM NFLX ADBE TSLA AAPL): all 18 prices identical to the cent",
+   "files": [
+    "src/components/SignalTable.tsx",
+    "src/lib/data.ts",
+    "src/lib/live-signals.ts"
+   ]
+  },
+  {
+   "id": "L-02",
+   "screen": "/radar",
+   "component": "SignalTable.tsx (1D % column)",
+   "loader_or_api": "same",
+   "writer": "same",
+   "outside_source": "Yahoo chart v8 1d bars",
+   "unit_currency": "percent",
+   "max_age_and_labelled": "same",
+   "missing_stale_failed_behaviour": "shows 0 when payload key missing (data.ts:158 fallback=0)",
+   "status": "PROVEN",
+   "evidence": "Same 18 names: rendered 1D % equals last/previous close from Yahoo to 0.1 point (max diff 0.04). Cosmetic: PTC shows \"-0.0%\"",
+   "files": [
+    "src/components/SignalTable.tsx"
+   ]
+  },
+  {
+   "id": "L-03",
+   "screen": "/radar",
+   "component": "src/app/radar/page.tsx:43",
+   "loader_or_api": "getDashboardData().watchlist.length",
+   "writer": "account watchlist table",
+   "outside_source": "none",
+   "unit_currency": "count",
+   "max_age_and_labelled": "live",
+   "missing_stale_failed_behaviour": "0 for anonymous",
+   "status": "BROKEN",
+   "evidence": "Tile \"Watch 0\" sits beside \"Strong 7\" and \"Risk 36\", which are signal-status counts, while the table beneath lists 14 rows with status Watchlist Setup. Watch is the reader own saved-name count under a signal-bucket look",
+   "files": [
+    "src/app/radar/page.tsx"
+   ]
+  }
+ ]
+}

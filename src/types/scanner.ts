@@ -70,6 +70,11 @@ export interface SignalRow {
   scoredOn?: 'daily' | 'hourly';
   /** True when the price is a finished session's close; false or absent while that session is still open. */
   priceFinal?: boolean;
+  /**
+   * Set only while the session is open: the exchange's session day (YYYY-MM-DD) of the last full day the
+   * score, status, volume and every other engine field were read from. The price and the day's change are live.
+   */
+  scoredThrough?: string | null;
   explanation: SignalExplanation;
   summary: {
     rsi: string;
@@ -178,6 +183,8 @@ export interface WatchlistRow {
   /** The level could not be checked: no trigger and no distance, and targetBuyZone is what was typed. */
   levelUnchecked?: boolean;
   currentPrice: number;
+  /** The day's change in percent, or null when there is no day change yet (one daily bar, or no quote). */
+  dayChangePct?: number | null;
   distanceToTarget: number;
   signalScore: number;
   scoreDelta: number;

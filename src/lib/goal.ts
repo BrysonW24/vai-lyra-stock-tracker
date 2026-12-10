@@ -63,6 +63,8 @@ export interface GoalProgress {
   headline: string;
   /** Plain-English second line: what would move you toward it. */
   subline: string;
+  /** Just the return sentence ("Up 12% on the $1,200 you put in."), for a card with no goal that draws no pace. */
+  returnLine: string;
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -158,5 +160,6 @@ export function computeGoalProgress(input: GoalInput): GoalProgress {
     pace,
     headline,
     subline,
+    returnLine: `${returnBit}.`,
   };
 }

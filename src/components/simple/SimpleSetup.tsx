@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Check, ArrowRight, ChevronDown } from 'lucide-react';
 import type { SetupStatus } from '@/lib/setup-status';
+import type { Beat } from '@/lib/onboarding-beat';
+import { CHANGE_SETUP_HREF } from '@/lib/onboarding-beat';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
 import { loadOnboardingSummary, ONBOARDING_SUMMARY_CHANGED_EVENT } from '@/lib/onboarding-summary';
@@ -11,23 +13,28 @@ import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { SKELETON } from '@/components/phone/Figure';
 
 /**
- * Progressive setup - onboarding AFTER the look around, not before it.
+ * "Make Lyra yours" (rows 514, 523, 451; founder, 11 Dec). Setup asks every question up front, each
+ * with "Skip for now". What was skipped is listed here with what answering it unlocks, and a count
+ * of what is done. Each row opens that one question and comes back home; every question also stays
+ * in Change my setup.
  *
- * The old flow front-loaded ten beats before the app unlocked. The founder's call
- * (2026-09-09): "we don't necessarily have to front load everything... offer the option
- * to do it once they've had a look around". The beats themselves stay exactly as they
- * are - they are good - but they become resumable rows here, each deep-linking into its
- * own beat and returning home.
- *
- * Truth comes from getSetupStatus() (real per-user DB state), with Solo's browser-local
- * book layered on top: Solo has no Supabase, so the server read is empty there and a
- * Solo user who HAS added holdings must still see that row ticked.
+ * Truth comes from getSetupStatus() (real per-user DB state), with Solo's browser-local book layered
+ * on top, and the setup summary's list of skipped questions. A setup finished before skipping
+ * existed has no such list, so only the four questions this card always showed are listed for it.
  */
+
+interface Item {
+  id: Beat;
+  label: string;
+  unlocks: string;
+  href: string;
+  done: boolean;
+}
 
 export function SimpleSetup({ status }: { status: SetupStatus }) {
   // Solo has no backend to send anything from, so it must not offer alerts.
   const soloMode = !isSupabaseConfigured();
-  const [local, setLocal] = useState<{ holdings: number; watch: number; profile: boolean } | null>(null);
+  const [local, setLocal] = useState<{ holdings: number; watch: number; profile: boolean; skipped: Beat[] | null } | null>(null);
   useEffect(() => {
     const sync = () => {
       const answers = loadOnboardingSummary();
@@ -35,6 +42,7 @@ export function SimpleSetup({ status }: { status: SetupStatus }) {
         holdings: loadLocalHoldings().length,
         watch: loadLocalWatchlist().length,
         profile: Boolean(answers && (answers.experienceLevel || answers.riskComfort || answers.tradedBefore === 'no')),
+        skipped: answers?.skipped ?? null,
       });
     };
     sync();
@@ -48,36 +56,69 @@ export function SimpleSetup({ status }: { status: SetupStatus }) {
     };
   }, []);
 
-  const items = [
+  const skipped = local?.skipped ?? null;
+  const skippedHere = (beat: Beat) => Boolean(skipped?.includes(beat));
+  const beat = (id: Beat) => `/onboarding?beat=${id}&only=1`;
+
+  const all: (Item & { always: boolean })[] = [
     {
       id: 'holdings',
       label: 'Add what you own',
-      why: 'Lyra reads your actual positions instead of guessing.',
-      href: '/onboarding?beat=holdings&only=1',
+      unlocks: 'The AI reads your actual positions instead of guessing.',
+      href: beat('holdings'),
       done: status.hasPortfolio || (local?.holdings ?? 0) > 0,
+      always: true,
     },
     {
       id: 'watchlist',
       label: 'Add names to watch',
-      why: soloMode ? 'Lyra scores them next to what you own.' : 'You get told when one of them sets up.',
-      href: '/onboarding?beat=watchlist&only=1',
+      unlocks: soloMode ? 'Lyra scores them next to what you own.' : 'You get told when one of them sets up.',
+      href: beat('watchlist'),
       done: status.hasWatchlist || (local?.watch ?? 0) > 0,
+      always: true,
     },
     {
       id: 'profile',
       label: 'Set your goal and risk',
-      why: 'Tunes every read to the way you actually invest.',
-      href: '/onboarding?beat=profile&only=1',
-      done: status.profileComplete || (soloMode && Boolean(local?.profile)),
+      unlocks: 'Tunes every read, the AI too, to your experience and the risk you can sit through.',
+      href: beat('profile'),
+      done: !skippedHere('profile') && (status.profileComplete || (soloMode && Boolean(local?.profile))),
+      always: true,
+    },
+    {
+      id: 'markets',
+      label: 'Pick markets and company sizes',
+      unlocks: 'The AI leans on the company sizes you care about.',
+      href: beat('markets'),
+      done: !skippedHere('markets'),
+      always: false,
+    },
+    {
+      id: 'strategy',
+      label: 'Choose how you pick a name',
+      unlocks: 'The AI reads each setup against the rules you chose.',
+      href: beat('strategy'),
+      done: !skippedHere('strategy'),
+      always: false,
+    },
+    {
+      id: 'capital',
+      label: 'Say how much you have to invest',
+      unlocks: 'The AI checks an idea against your cash, in your currency.',
+      href: beat('capital'),
+      done: !skippedHere('capital'),
+      always: false,
     },
     {
       id: 'alerts',
       label: 'Turn on alerts',
-      why: 'Nothing worth acting on waits for you to open the app.',
+      unlocks: 'Nothing worth acting on waits for you to open the app.',
       href: '/account/notifications',
       done: status.hasNotifications,
+      always: true,
     },
-  ].filter((i) => !soloMode || i.id !== 'alerts');
+  ];
+  const items: Item[] = all.filter((i) => (i.always || skipped !== null) && (!soloMode || i.id !== 'alerts'));
 
   const doneCount = items.filter((i) => i.done).length;
   // Solo keeps the answers in this browser. Until they have been read, a count would say
@@ -98,7 +139,7 @@ export function SimpleSetup({ status }: { status: SetupStatus }) {
   return (
     <details className="group overflow-hidden rounded-panel border border-accent-border/50 bg-accent-tint/40">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 [&::-webkit-details-marker]:hidden">
-        <span className="text-base font-semibold text-ink-title">Finish setting up</span>
+        <span className="text-base font-semibold text-ink-title">Make Lyra yours</span>
         <span className="flex shrink-0 items-center gap-2 text-ink-2">
           <span className="font-mono text-xs tabular-nums">
             {doneCount} of {items.length} done
@@ -107,7 +148,7 @@ export function SimpleSetup({ status }: { status: SetupStatus }) {
         </span>
       </summary>
       <p className="border-t border-line/70 px-4 pt-3 text-sm leading-relaxed text-ink-2">
-        None of this is required. Each one takes about a minute and makes every read yours.
+        None of this is required. Each answer takes about a minute and makes every read yours.
       </p>
 
       <ul className="mt-3 divide-y divide-line/70 border-t border-line/70">
@@ -126,7 +167,7 @@ export function SimpleSetup({ status }: { status: SetupStatus }) {
                 <span className="h-5 w-5 shrink-0 rounded-full border border-line-strong bg-panel" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-base font-medium text-ink-title">{item.label}</span>
-                  <span className="block text-sm leading-snug text-ink-2">{item.why}</span>
+                  <span className="block text-sm leading-snug text-ink-2">{item.unlocks}</span>
                 </span>
                 <ArrowRight size={16} className="shrink-0 text-ink-3" aria-hidden />
               </Link>
@@ -134,6 +175,12 @@ export function SimpleSetup({ status }: { status: SetupStatus }) {
           </li>
         ))}
       </ul>
+      <Link
+        href={CHANGE_SETUP_HREF}
+        className="flex min-h-11 items-center border-t border-line/70 px-4 text-sm font-medium text-accent underline-offset-2 hover:underline"
+      >
+        Change my setup
+      </Link>
     </details>
   );
 }

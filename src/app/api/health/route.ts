@@ -22,6 +22,8 @@ async function lastScanAt(): Promise<string | null> {
       .select('finished_at')
       // The scanner's runs only - the nightly digest/outcome jobs log here too and are not scans.
       .eq('job_name', 'hourly_stock_scanner')
+      // A run the market-hours guard skipped is not a scan: the last scan time must be a real one.
+      .neq('status', 'skipped')
       // Finished runs only: the row a scan writes when it STARTS has no finished_at yet, so for
       // the minutes a scan was running this probe answered null - "no scan ever" - to a monitor
       // that had just seen a fresh timestamp (2026-10-08 audit).
