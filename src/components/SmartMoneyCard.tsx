@@ -37,6 +37,7 @@ export function SmartMoneyCard({ items = SMART_MONEY, live = false }: { items?: 
           <span className="shrink-0 rounded border border-accent-border bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-accent">Sample</span>
         )}
       </div>
+      {items.length === 0 && <p className="px-3 py-3 text-[11px] text-ink-2">No small-cap backing events in the latest headlines Lyra read.</p>}
       <div className="divide-y divide-line">
         {items.map((item) => (
           <button
@@ -96,7 +97,11 @@ export function SmartMoneyCard({ items = SMART_MONEY, live = false }: { items?: 
               <span className="text-ink-3">Surfaced</span>
               <span className="text-right text-ink-title">{ago(selected.date)}</span>
               <span className="text-ink-3">Source</span>
-              <span className="text-right text-ink-title">{selected.source}</span>
+              {selected.url ? (
+                <a href={selected.url} target="_blank" rel="noopener noreferrer" className="text-right text-accent underline">{selected.source}</a>
+              ) : (
+                <span className="text-right text-ink-title">{selected.source}</span>
+              )}
             </div>
             <Link
               href={`/tickers/${selected.ticker}`}

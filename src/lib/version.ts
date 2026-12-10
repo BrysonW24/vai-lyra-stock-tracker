@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.19',
+    date: '2026-12-10',
+    title: 'Smart Money runs live on the open models, every item linked to its article',
+    highlights: [
+      'Smart Money reads the latest Finnhub headlines with the free open models (no paid key needed), so the page shows live backing events in production instead of the example rows.',
+      'Every item links to the article it came from; its date and outlet are the article\'s own, and a row the headline does not name or link is not shown.',
+      'When no headline is a backing event the page says so instead of filling with examples.',
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-12-10',
     title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',

@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.181.19] - 2026-12-10
+
+Smart Money runs live on the open models, every item linked to its article.
+
+### Changed
+
+- Smart Money reads the latest Finnhub headlines with the free open models (no paid key needed), so the page shows live backing events in production instead of the example rows.
+- Every item links to the article it came from; its date and outlet are the article's own, and a row the headline does not name or link is not shown.
+- When no headline is a backing event the page says so instead of filling with examples.
+
 ## [0.181.0] - 2026-12-10
 
 Train 25: ticker pages lead with the score, honest alert and scan wording.
@@ -3988,7 +3998,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.19...HEAD
+[0.181.19]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.19
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0
