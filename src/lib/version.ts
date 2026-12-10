@@ -30,7 +30,6 @@ export const RELEASES: Release[] = [
       'Setup step 3 (Act from the console) no longer crams five components into one card: it shows two tiles and a stacked list of strongest signals, with a neutral example status.',
       'Steps 2, 4 and 5 are trimmed to the same rule: one or two components, tiles never more than two across, no clipped or wrapped headings, nothing under 11px.',
       'The Example mark sits on one line on every example card.',
-      'A saved trade with an empty or invalid currency code no longer blanks the whole trade log; it reads as US dollars.',
     ],
   },
   {
