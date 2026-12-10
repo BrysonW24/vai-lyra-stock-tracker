@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.178.38',
+    date: '2026-12-10',
+    title: 'Simulation weights and exposure add up; no invented strategy win rate',
+    highlights: [
+      'Simulation: with 5,000 cash and a 2,000 buy, the position is now 40.0% of your capital, not 28.6%.',
+      'With 10,000 of holdings, exposure after the buy is 80.0% (12,000 of 15,000), not 171.4%.',
+      'The Simulation lab now starts from the live AMD price instead of a frozen 174.22, and leaves it blank when there is none.',
+      'The strategy picker no longer shows a hand-written 67% win rate, average return or drawdown; it says not measured yet.',
+    ],
+  },
+  {
     version: '0.177.0',
     date: '2026-12-10',
     title: 'Share splits reach your price levels; no setup events without an account; tiles fit a phone',

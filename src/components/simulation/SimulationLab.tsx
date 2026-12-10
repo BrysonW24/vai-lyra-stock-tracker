@@ -34,7 +34,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
   const [availableCash, setAvailableCash] = useState(5000);
   const [ticker, setTicker] = useState('AMD');
   const [tradeAmount, setTradeAmount] = useState(2000);
-  const [entryPrice, setEntryPrice] = useState(174.22);
+  const [entryPrice, setEntryPrice] = useState(() => signals.find((signal) => signal.symbol === 'AMD')?.close ?? 0);
   const [stopPercent, setStopPercent] = useState(6);
   const [targetPercent, setTargetPercent] = useState(14);
   const [holdingPeriodDays, setHoldingPeriodDays] = useState(21);

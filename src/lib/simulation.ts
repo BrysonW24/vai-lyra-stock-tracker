@@ -110,13 +110,12 @@ export function calculatePositionSizing(inputs: TradeInputs): PositionSizing {
  * Formulas:
  * - rewardDollar = shares * (targetPrice - entryPrice)
  * - riskRewardRatio = rewardDollar / riskDollar
- * - positionWeightPercent = tradeAmount / (availableCash + tradeAmount) * 100
+ * - positionWeightPercent = tradeAmount / availableCash * 100 (buying with cash adds no capital)
  */
 export function calculateRiskReward(inputs: TradeInputs, sizing: PositionSizing): RiskRewardAnalysis {
   const rewardDollar = sizing.shares * (sizing.targetPrice - inputs.entryPrice);
   const riskRewardRatio = sizing.riskDollar > 0 ? rewardDollar / sizing.riskDollar : 0;
-  const newTotalCapital = inputs.availableCash + inputs.tradeAmount;
-  const positionWeightPercent = (inputs.tradeAmount / newTotalCapital) * 100;
+  const positionWeightPercent = (inputs.tradeAmount / inputs.availableCash) * 100;
   const riskPercent = (sizing.riskDollar / inputs.availableCash) * 100;
 
   return {
@@ -186,23 +185,23 @@ export function calculateScenarioOutcomes(
  * Calculate portfolio weight after trade and sector exposure shift.
  *
  * Formulas:
- * - newPositionWeight = tradeAmount / (availableCash + tradeAmount) * 100
- * - totalExposureAfterTrade = sum of (marketValue for all holdings + new position) / total capital
+ * - newPositionWeight = tradeAmount / availableCash * 100
+ * - totalExposureAfterTrade = (marketValue of all holdings + tradeAmount) / (availableCash + marketValue of all holdings) * 100.
+ *   Capital is cash plus holdings; spending cash on the trade moves it into a holding without adding to it.
  * - sectorExposureChange: if current holdings exist for the same sector, show before/after weight
  */
 export function calculateExposureImpact(
   inputs: TradeInputs,
   portfolio: PortfolioHolding[] | null
 ): ExposureImpact {
-  const newTotalCapital = inputs.availableCash + inputs.tradeAmount;
-  const newPositionWeight = (inputs.tradeAmount / newTotalCapital) * 100;
+  const newPositionWeight = (inputs.tradeAmount / inputs.availableCash) * 100;
 
   let sectorExposureChange: ExposureImpact['sectorExposureChange'] | undefined;
   let totalExposureAfterTrade = newPositionWeight;
 
   if (portfolio && portfolio.length > 0) {
     const totalPortfolioValue = finiteSum(portfolio.map((h) => h.marketValue));
-    totalExposureAfterTrade = ((totalPortfolioValue + inputs.tradeAmount) / newTotalCapital) * 100;
+    totalExposureAfterTrade = ((totalPortfolioValue + inputs.tradeAmount) / (inputs.availableCash + totalPortfolioValue)) * 100;
 
     // Optional: Track sector exposure if we had sector data
     // For now, just note the new position weight

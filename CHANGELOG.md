@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.178.38] - 2026-12-10
+
+Simulation weights and exposure add up; no invented strategy win rate.
+
+### Changed
+
+- Simulation: with 5,000 cash and a 2,000 buy, the position is now 40.0% of your capital, not 28.6%.
+- With 10,000 of holdings, exposure after the buy is 80.0% (12,000 of 15,000), not 171.4%.
+- The Simulation lab now starts from the live AMD price instead of a frozen 174.22, and leaves it blank when there is none.
+- The strategy picker no longer shows a hand-written 67% win rate, average return or drawdown; it says not measured yet.
+
 ## [0.177.0] - 2026-12-10
 
 Share splits reach your price levels; no setup events without an account; tiles fit a phone.
@@ -3909,7 +3920,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.38...HEAD
+[0.178.38]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.38
 [0.177.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.177.0
 [0.176.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.6...v0.176.0
 [0.175.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.5...v0.175.6
