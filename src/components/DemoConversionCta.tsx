@@ -34,19 +34,20 @@ export function DemoConversionCta() {
       <p className="flex min-w-0 items-center gap-2 text-xs text-ink-2">
         <Sparkles size={14} className="shrink-0 text-blue-info" />
         <span>
-          <span className="font-semibold text-ink">Demo tour.</span> A free account keeps your setup.
+          {/* The welcome screen calls this "Look around first"; one name for it (audit V4-016). */}
+          <span className="font-semibold text-ink">You are looking around.</span> A free account keeps your setup.
         </span>
       </p>
       <div className="ml-auto flex shrink-0 items-center gap-2">
         <Link
           href="/auth/login"
-          className="inline-flex items-center rounded-cell border border-line-strong px-2.5 py-1 max-sm:min-h-8 text-xs font-medium text-ink-2 transition hover:border-blue/40"
+          className="inline-flex items-center rounded-cell border border-line-strong px-2.5 py-1 max-sm:min-h-11 text-xs font-medium text-ink-2 transition hover:border-blue/40"
         >
           Sign in
         </Link>
         <Link
           href="/auth/signup"
-          className="inline-flex items-center gap-1.5 rounded-cell bg-blue-tint px-2.5 py-1 max-sm:min-h-8 text-xs font-semibold text-blue-info ring-1 ring-blue/40 transition hover:brightness-125"
+          className="inline-flex items-center gap-1.5 rounded-cell bg-blue-tint px-2.5 py-1 max-sm:min-h-11 text-xs font-semibold text-blue-info ring-1 ring-blue/40 transition hover:brightness-125"
         >
           Create account <ArrowRight size={13} />
         </Link>

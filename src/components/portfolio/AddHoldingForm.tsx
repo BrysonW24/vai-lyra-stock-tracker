@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { accountSave } from '@/lib/account-save';
 import { addLocalHolding } from '@/lib/local-portfolio';
@@ -9,6 +9,19 @@ import { Search } from 'lucide-react';
 import { SuggestionNote } from '@/components/SuggestionNote';
 import { useUniverseSearch } from '@/lib/use-universe-search';
 import { TickerLogo } from '@/components/TickerLogo';
+import { FIELD_INVALID_CLASS, FieldError, fieldErrorProps } from '@/components/forms/FieldError';
+import { holdingProblems, type HoldingFields } from '@/components/forms/checks';
+
+const FIELD = 'h-8 rounded-cell border border-line-strong bg-panel px-2 font-mono text-[13px] text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30 transition-all max-md:h-11 max-md:text-base';
+const LABEL = 'text-[10px] uppercase tracking-[0.14em] text-ink-3 max-md:text-xs';
+/** The order the boxes sit in, so the first wrong one takes the cursor. */
+const ORDER: Array<keyof HoldingFields> = ['symbol', 'quantity', 'averageBuyPrice', 'brokerageFee', 'purchaseDate'];
+
+/** The reader's own day, as a date input writes it. */
+function localToday(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
 
 export function AddHoldingForm() {
   const router = useRouter();
@@ -30,6 +43,17 @@ export function AddHoldingForm() {
   const [focused, setFocused] = useState(false);
   const [more, setMore] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
+  // Nothing is marked wrong before the first try to add. After it, each sentence clears as its box is fixed.
+  const [tried, setTried] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  /** What is wrong with the boxes. With "I don't know my cost" ticked the price box is off, so it is never wrong. */
+  const check = () => {
+    const found = holdingProblems(formData, localToday());
+    if (noCost) delete found.averageBuyPrice;
+    return found;
+  };
+  const problems = tried ? check() : {};
+  const cls = (name: keyof HoldingFields, base = FIELD) => (problems[name] ? `${base} ${FIELD_INVALID_CLASS}` : base);
 
   const query = formData.symbol.trim().toUpperCase();
   const suggestions = useUniverseSearch(query);
@@ -49,6 +73,15 @@ export function AddHoldingForm() {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const found = check();
+    const firstWrong = ORDER.find((name) => found[name]);
+    if (firstWrong) {
+      setTried(true);
+      setStatus({ type: 'idle' });
+      if (firstWrong === 'brokerageFee' || firstWrong === 'purchaseDate') setMore(true);
+      form.current?.querySelector<HTMLInputElement>(`[name="${firstWrong}"]`)?.focus();
+      return;
+    }
     setStatus({ type: 'loading' });
 
     try {
@@ -79,7 +112,7 @@ export function AddHoldingForm() {
           if (!saved) {
             setStatus({
               type: 'error',
-              message: 'Could not save on this device. Check browser storage permissions and try again.',
+              message: 'Could not save on this device. Your browser did not let Lyra store it. Check that storage is allowed for this site and try again.',
             });
             return;
           }
@@ -99,6 +132,7 @@ export function AddHoldingForm() {
 
       setNoCost(false);
       // Reset form
+      setTried(false);
       setFormData({
         symbol: '',
         quantity: '',
@@ -124,12 +158,14 @@ export function AddHoldingForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="grid gap-2">
+    <form ref={form} onSubmit={handleSubmit} noValidate className="grid gap-2">
+      <div>
       <label className="grid gap-1 relative">
-        <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Ticker</span>
+        <span className={LABEL}>Ticker</span>
         <div className="relative">
           <input
-            className="h-8 w-full rounded-cell border border-line-strong bg-panel pl-8 pr-2 font-mono text-[13px] text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30 transition-all"
+            className={cls('symbol', `${FIELD} w-full pl-8`)}
+            {...fieldErrorProps('add-holding-symbol-error', problems.symbol)}
             placeholder="Ticker"
             name="symbol"
             autoComplete="off"
@@ -166,8 +202,8 @@ export function AddHoldingForm() {
                 <TickerLogo symbol={s.symbol} companyName={s.name} size={20} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-[11px] font-bold text-ink">{s.symbol}</span>
-                    <span className="truncate text-[9px] text-ink-dim">{s.name}</span>
+                    <span className="font-mono text-[11px] max-md:text-xs font-bold text-ink">{s.symbol}</span>
+                    <span className="truncate text-[9px] max-md:text-xs text-ink-dim">{s.name}</span>
                     <SuggestionNote stock={s} />
                   </div>
                 </div>
@@ -176,10 +212,14 @@ export function AddHoldingForm() {
           </div>
         )}
       </label>
+      <FieldError id="add-holding-symbol-error" message={problems.symbol} />
+      </div>
+      <div>
       <label className="grid gap-1">
-        <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Quantity</span>
+        <span className={LABEL}>Quantity</span>
         <input
-          className="h-8 rounded-cell border border-line-strong bg-panel px-2 font-mono text-[13px] text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30 transition-all"
+          className={cls('quantity')}
+          {...fieldErrorProps('add-holding-quantity-error', problems.quantity)}
           placeholder="Quantity"
           name="quantity"
           type="number"
@@ -189,10 +229,14 @@ export function AddHoldingForm() {
           required
         />
       </label>
+      <FieldError id="add-holding-quantity-error" message={problems.quantity} />
+      </div>
+      <div>
       <label className="grid gap-1">
-        <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Average buy price</span>
+        <span className={LABEL}>Average buy price</span>
         <input
-          className="h-8 rounded-cell border border-line-strong bg-panel px-2 font-mono text-[13px] text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30 transition-all"
+          className={cls('averageBuyPrice')}
+          {...fieldErrorProps('add-holding-averageBuyPrice-error', problems.averageBuyPrice)}
           placeholder="Average buy price"
           name="averageBuyPrice"
           type="number"
@@ -203,6 +247,8 @@ export function AddHoldingForm() {
           required={!noCost}
         />
       </label>
+      <FieldError id="add-holding-averageBuyPrice-error" message={problems.averageBuyPrice} />
+      </div>
       {canSkipCost && (
         <label className="flex min-h-[44px] items-center gap-2 text-sm text-ink-2">
           <input type="checkbox" checked={noCost} onChange={(e) => setNoCost(e.target.checked)} className="h-4 w-4" />
@@ -218,10 +264,12 @@ export function AddHoldingForm() {
         {more ? 'Hide' : 'Add'} fees, date or a note (optional)
       </button>
       <div className={more ? 'grid gap-2' : 'hidden gap-2 sm:grid'}>
+      <div>
       <label className="grid gap-1">
-        <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Brokerage / fees</span>
+        <span className={LABEL}>Brokerage / fees</span>
         <input
-          className="h-8 rounded-cell border border-line-strong bg-panel px-2 font-mono text-[13px] text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30 transition-all"
+          className={cls('brokerageFee')}
+          {...fieldErrorProps('add-holding-brokerageFee-error', problems.brokerageFee)}
           placeholder="Brokerage / fees"
           name="brokerageFee"
           type="number"
@@ -230,10 +278,14 @@ export function AddHoldingForm() {
           onChange={handleChange}
         />
       </label>
+      <FieldError id="add-holding-brokerageFee-error" message={problems.brokerageFee} />
+      </div>
+      <div>
       <label className="grid gap-1">
-        <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Purchase date</span>
+        <span className={LABEL}>Purchase date</span>
         <input
-          className="h-8 rounded-cell border border-line-strong bg-panel px-2 font-mono text-[13px] text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30 transition-all"
+          className={cls('purchaseDate')}
+          {...fieldErrorProps('add-holding-purchaseDate-error', problems.purchaseDate)}
           placeholder="Purchase date"
           name="purchaseDate"
           type="date"
@@ -241,10 +293,12 @@ export function AddHoldingForm() {
           onChange={handleChange}
         />
       </label>
+      <FieldError id="add-holding-purchaseDate-error" message={problems.purchaseDate} />
+      </div>
       <label className="grid gap-1">
-        <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Notes</span>
+        <span className={LABEL}>Notes</span>
         <input
-          className="h-8 rounded-cell border border-line-strong bg-panel px-2 font-mono text-[13px] text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30 transition-all"
+          className={FIELD}
           placeholder="Notes"
           name="notes"
           value={formData.notes}
@@ -253,7 +307,7 @@ export function AddHoldingForm() {
       </label>
       </div>
       <button
-        className="mt-1 rounded-cell border border-accent-border bg-accent-tint px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:brightness-110 disabled:opacity-50"
+        className="mt-1 rounded-cell border border-accent-border bg-accent-tint px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:brightness-110 disabled:opacity-50 max-md:min-h-11"
         type="submit"
         disabled={status.type === 'loading'}
       >
@@ -261,6 +315,7 @@ export function AddHoldingForm() {
       </button>
       {status.message && (
         <p
+          role={status.type === 'error' ? 'alert' : 'status'}
           className={`mt-1 text-xs ${
             status.type === 'success' ? 'text-positive' : status.type === 'error' ? 'text-negative' : 'text-ink-3'
           }`}

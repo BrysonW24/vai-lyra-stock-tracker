@@ -297,7 +297,7 @@ export const ONBOARDING_STEPS = [
   {
     id: 2,
     name: 'Operator Profile',
-    title: 'How do you operate in the market?',
+    title: 'A few questions about you',
     skipAvailable: true,
   },
   {
