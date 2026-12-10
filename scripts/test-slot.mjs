@@ -2,6 +2,8 @@
 /**
  * npm run test:slot -- [vitest args]            vitest run, capped at 2 workers
  * npm run test:slot -- --cmd <command> [args]   any other heavy local command (tsc, pytest, a build)
+ * npm run test:slot -- --max-minutes 10 --cmd <command>   end the command after 10 min (a dev server) and free the slot
+ * The default vitest path sets TZ=UTC itself. SIGINT/SIGTERM/SIGHUP end the child's whole process group too.
  *
  * Takes the machine-wide slot (one heavy local run at a time), queues if another lane has it, and frees it
  * on exit. The holder beats every 20 s; a dead holder, or one silent for LYRA_SLOT_STALE_MIN (default 5), never
@@ -37,22 +39,50 @@ for (;;) {
 }
 
 const beat = setInterval(() => heartbeat(lockDir), HEARTBEAT_MS);
-const child = spawn(cmd.file, cmd.args, { stdio: 'inherit' });
+// detached = the child leads its own process group, so one kill reaches npm/node/vitest children too.
+const child = spawn(cmd.file, cmd.args, { stdio: 'inherit', detached: true, env: { ...process.env, ...cmd.env } });
+let ending = false;
+const killGroup = (signal) => {
+  try {
+    process.kill(-child.pid, signal);
+  } catch {
+    try {
+      child.kill(signal);
+    } catch {
+      /* already gone */
+    }
+  }
+};
 const free = () => {
   clearInterval(beat);
   release(lockDir);
 };
-const stop = (signal) => () => {
-  child.kill(signal);
+/** End the child (TERM, then KILL after 5 s), free the slot, and leave. Used by signals and --max-minutes. */
+const end = (code, why) => {
+  if (ending) return;
+  ending = true;
+  if (why) console.error(`[test-slot] ${why}`);
+  killGroup('SIGTERM');
+  const hard = setTimeout(() => killGroup('SIGKILL'), 5000);
+  child.on('exit', () => {
+    clearTimeout(hard);
+    free();
+    process.exit(code);
+  });
+  setTimeout(() => {
+    free();
+    process.exit(code);
+  }, 7000).unref();
 };
-process.on('SIGINT', stop('SIGINT'));
-process.on('SIGTERM', stop('SIGTERM'));
+for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) process.on(signal, () => end(code, `${signal}: ending the run and freeing the slot`));
+if (cmd.maxMs) setTimeout(() => end(124, `--max-minutes ${cmd.maxMs / 60_000} reached: ending the run and freeing the slot`), cmd.maxMs).unref();
 child.on('error', (error) => {
   free();
   console.error(`[test-slot] could not start ${cmd.file}: ${error.message}`);
   process.exit(127);
 });
 child.on('exit', (code, signal) => {
+  if (ending) return;
   free();
   process.exit(code ?? (signal ? 1 : 0));
 });

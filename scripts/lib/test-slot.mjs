@@ -224,13 +224,31 @@ export function release(lockDir = DEFAULT_LOCK_DIR) {
   return true;
 }
 
-/** The command a slot run executes: vitest capped at 2 workers, or any command after --cmd. */
+/**
+ * What a slot run executes. Flags before --cmd belong to the slot (--max-minutes <n>); after --cmd everything is
+ * the command's own. The default path is vitest capped at 2 workers with TZ=UTC set here, so a lane cannot forget
+ * it (the suite's timezone tests expect the CI runner's UTC). --cmd runs its command as typed.
+ * Returns { file, args, env, maxMs } (maxMs null = no limit).
+ */
 export function commandFor(args) {
   const at = args.indexOf('--cmd');
-  if (at >= 0) {
-    const rest = args.slice(at + 1);
-    if (rest.length === 0) throw new Error('--cmd needs a command, e.g. npm run test:slot -- --cmd npx tsc --noEmit');
-    return { file: rest[0], args: rest.slice(1) };
+  const own = at >= 0 ? args.slice(0, at) : args;
+  let maxMs = null;
+  const rest = [];
+  for (let i = 0; i < own.length; i += 1) {
+    if (own[i] === '--max-minutes') {
+      const minutes = Number(own[i + 1]);
+      if (!(minutes > 0)) throw new Error('--max-minutes needs a number of minutes above 0, e.g. --max-minutes 10');
+      maxMs = minutes * 60_000;
+      i += 1;
+    } else {
+      rest.push(own[i]);
+    }
   }
-  return { file: 'npx', args: ['vitest', 'run', '--maxWorkers=2', ...args] };
+  if (at >= 0) {
+    const command = args.slice(at + 1);
+    if (command.length === 0) throw new Error('--cmd needs a command, e.g. npm run test:slot -- --cmd npx tsc --noEmit');
+    return { file: command[0], args: command.slice(1), env: {}, maxMs };
+  }
+  return { file: 'npx', args: ['vitest', 'run', '--maxWorkers=2', ...rest], env: { TZ: 'UTC' }, maxMs };
 }

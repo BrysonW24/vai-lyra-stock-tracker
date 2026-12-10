@@ -109,9 +109,17 @@ describe('test-slot', () => {
     expect(fs.existsSync(lock)).toBe(true);
   });
 
-  it('runs vitest capped at 2 workers by default, or any command after --cmd', () => {
-    expect(commandFor(['src/lib'])).toEqual({ file: 'npx', args: ['vitest', 'run', '--maxWorkers=2', 'src/lib'] });
-    expect(commandFor(['--cmd', 'npx', 'tsc', '--noEmit'])).toEqual({ file: 'npx', args: ['tsc', '--noEmit'] });
+  it('runs vitest capped at 2 workers with TZ=UTC set, or any command after --cmd as typed', () => {
+    expect(commandFor(['src/lib'])).toEqual({ file: 'npx', args: ['vitest', 'run', '--maxWorkers=2', 'src/lib'], env: { TZ: 'UTC' }, maxMs: null });
+    expect(commandFor(['--cmd', 'npx', 'tsc', '--noEmit'])).toEqual({ file: 'npx', args: ['tsc', '--noEmit'], env: {}, maxMs: null });
     expect(() => commandFor(['--cmd'])).toThrow();
   });
+
+  it('--max-minutes belongs to the slot before --cmd and to the command after it', () => {
+    expect(commandFor(['--max-minutes', '10', '--cmd', 'npm', 'run', 'dev']).maxMs).toBe(600_000);
+    expect(commandFor(['--cmd', 'node', 'x.js', '--max-minutes', '10'])).toMatchObject({ args: ['x.js', '--max-minutes', '10'], maxMs: null });
+    expect(() => commandFor(['--max-minutes', 'abc', '--cmd', 'x'])).toThrow();
+    expect(() => commandFor(['--max-minutes', '0', '--cmd', 'x'])).toThrow();
+  });
+});
 });
