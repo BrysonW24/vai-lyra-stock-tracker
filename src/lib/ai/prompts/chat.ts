@@ -1,4 +1,5 @@
 /** Chat answer: the reader's question over the deterministic dashboard. */
+import { UNIVERSE_TICKERS } from '@/lib/universe';
 import { guardProse } from '@/lib/ai/guardrails/prose';
 import type { PromptSpec } from '@/lib/ai/model';
 import { LYRA_IDENTITY, LYRA_GUARDRAILS, LYRA_CHAT_FORMAT, composeSystem } from '@/lib/ai/system-prompt';
@@ -59,8 +60,58 @@ const ACTION_VERBS: Record<string, ProposedAction['type']> = {
   log_trade: 'log_trade',
 };
 
+
+/**
+ * Where the follow-up chips start. Strict on purpose: ordinary prose such as "useful follow-ups: check
+ * the RSI" or "you can ask follow-ups: anything" must pass through whole. The marker counts when it is
+ * the all-capitals FOLLOW_UPS: / FOLLOW-UPS: / FOLLOW UPS: (anywhere, so a run-on after the answer is caught), bold, or at the
+ * start of a line (lower case, hyphenated or spaced).
+ */
+const FOLLOW_UPS_MARKERS: RegExp[] = [
+  /[ \t]*FOLLOW[\s_-]?UPS\s*:\s*\**/, // all capitals only (no i flag): FOLLOW_UPS, FOLLOW-UPS, FOLLOW UPS
+  /[ \t]*\*\*\s*FOLLOW[\s_-]?UPS\s*:?\s*\*\*\s*:?\s*/i,
+  /^[ \t]*(?:[-*>]\s*)*FOLLOW[\s_-]?UPS\s*:\s*/im,
+];
+
+function findFollowUpsMarker(text: string): { index: number; length: number } | null {
+  let best: { index: number; length: number } | null = null;
+  for (const re of FOLLOW_UPS_MARKERS) {
+    const m = text.match(re);
+    if (m && m.index !== undefined && (!best || m.index < best.index)) best = { index: m.index, length: m[0].length };
+  }
+  return best;
+}
+
+/** Tickers that are also everyday words: only counted when written in capitals. */
+const WORD_TICKERS = new Set(['ARM', 'BILL', 'COIN', 'META', 'NET', 'NOW', 'SHOP', 'SNOW']);
+
+const KNOWN_TICKERS: ReadonlySet<string> = new Set(UNIVERSE_TICKERS.flatMap((t) => [t.symbol, t.symbol.split('.')[0]]));
+
+/** Known tickers a text names (the scored universe only), as capitals. Lower case counts unless the ticker is an everyday word. */
+function tickerWords(text: string): string[] {
+  const found: string[] = [];
+  for (const word of text.match(/\b[A-Za-z]{2,5}\b/g) ?? []) {
+    const upper = word.toUpperCase();
+    if (!KNOWN_TICKERS.has(upper)) continue;
+    if (word !== upper && (word.length < 3 || WORD_TICKERS.has(upper))) continue;
+    found.push(upper);
+  }
+  return found;
+}
+
+/** True when every known ticker a follow-up names is one the reader has mentioned or holds. */
+function namesOnlyAllowedTickers(question: string, allowed: ReadonlySet<string>): boolean {
+  return tickerWords(question).every((word) => allowed.has(word));
+}
+
+/** The tickers the reader wrote, or holds on this device or in their account: the only known ones a chip may name. */
+export function readerSymbols(input: { conversation: Array<{ role: string; content: string }>; deviceBook?: string; card?: string }): Set<string> {
+  const mine = [...input.conversation.map((m) => m.content), input.deviceBook ?? '', input.card ?? ''].join('\n');
+  return new Set(tickerWords(mine));
+}
+
 /** Split a model's reply into the visible answer, its follow-up chips and any proposed action. */
-export function parseChatReply(text: string, actionsEnabled: boolean): { answer: string; suggestions: string[]; action: ProposedAction | null } {
+export function parseChatReply(text: string, actionsEnabled: boolean, allowedSymbols?: ReadonlySet<string>): { answer: string; suggestions: string[]; action: ProposedAction | null } {
   // Strip an echoed "Lyra:" turn label, then split off the FOLLOW_UPS line into suggestion chips.
   let cleaned = text.replace(/^\s*(?:Lyra|Assistant)\s*:\s*/i, '').trim();
 
@@ -86,14 +137,18 @@ export function parseChatReply(text: string, actionsEnabled: boolean): { answer:
 
   let answer = cleaned;
   let suggestions: string[] = [];
-  const m = cleaned.match(/^([\s\S]*?)\n+\s*FOLLOW[_ ]?UPS\s*:\s*([\s\S]*)$/i);
+  // The marker may sit on its own line, run on after the answer, be bold ("**FOLLOW_UPS:**"), hyphenated
+  // or spaced, in any case. Whatever follows it is the chips; the marker itself is never shown.
+  const m = findFollowUpsMarker(cleaned);
   if (m) {
-    answer = m[1].trim();
-    suggestions = m[2]
+    answer = cleaned.slice(0, m.index).trim();
+    suggestions = cleaned
+      .slice(m.index + m.length)
       .split(/\s*\|\|\s*|\n+/)
-      .map((s) => s.replace(/^[-*\d.)\s]+/, '').trim())
-      .filter(Boolean)
-      .slice(0, 3);
+      .map((q) => q.replace(/^[-*\d.)\s]+/, '').replace(/\*+$/, '').trim())
+      .filter(Boolean);
+    if (allowedSymbols) suggestions = suggestions.filter((q) => namesOnlyAllowedTickers(q, allowedSymbols));
+    suggestions = suggestions.slice(0, 3);
   }
   return { answer: answer || cleaned, suggestions, action };
 }
@@ -139,7 +194,7 @@ export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
     return { system, prompt: `${history}\nLyra:` };
   },
   check(text, input, rendered) {
-    const { answer, suggestions, action } = parseChatReply(text, input.actionsEnabled);
+    const { answer, suggestions, action } = parseChatReply(text, input.actionsEnabled, readerSymbols(input));
     // The same doctrine the agent and GenUI paths enforce mechanically. The allow-set is every
     // numeral in what the model actually saw (system context + the screened history, so the
     // reader's own figures are echoable). Fabricated-figure sentences are stripped; advice and

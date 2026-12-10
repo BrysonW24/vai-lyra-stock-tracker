@@ -35,16 +35,21 @@ const PUBLIC: Record<string, number> = {
   'components/calendar/CalendarEventDrawer.tsx': 1,
   'components/education/EducationHub.tsx': 1,
   'components/models/lab/ResultsView.tsx': 1,
-  'components/simple/SimpleHome.tsx': 1,
+  // The small caps list and the setups list.
+  'components/simple/SimpleHome.tsx': 2,
   'components/smallcaps/StoryDrawer.tsx': 1,
   'components/strategy/StrategyLab.tsx': 2,
 };
 
 const src = join(process.cwd(), 'src');
 
-/** The opening tag of every <Link>, braces respected so an arrow function does not end it early. */
+/**
+ * The opening tag of every <Link>, braces respected so an arrow function does not end it early.
+ * <ListRow> counts too: it draws its `href` as a <Link prefetch={false}> (checked on the rendered
+ * link in simple-home-phone.test.tsx), so a row never prefetches.
+ */
 function linkTags(source: string): string[] {
-  return [...source.matchAll(/<Link\b/g)].map(({ index }) => {
+  return [...source.matchAll(/<(?:Link|ListRow)\b/g)].map(({ index }) => {
     let depth = 0;
     let end = index;
     for (; end < source.length; end++) {
@@ -71,7 +76,7 @@ describe('links to ticker pages', () => {
 
   it.each(Object.keys(OWN))('%s does not prefetch them', (file) => {
     const tags = found.find((entry) => entry.file === file)?.tags ?? [];
-    expect(tags.filter((tag) => !tag.includes('prefetch={false}'))).toEqual([]);
+    expect(tags.filter((tag) => !tag.startsWith('<ListRow') && !tag.includes('prefetch={false}'))).toEqual([]);
     expect(tags.length).toBeGreaterThan(0);
   });
 });
