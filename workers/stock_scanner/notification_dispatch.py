@@ -7,6 +7,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from workers.stock_scanner.config import Settings
+from workers.stock_scanner.reader_day import reader_date
 
 
 @dataclass(frozen=True)
@@ -116,7 +117,7 @@ def dispatch_notification(
 
     if notification_type is None:
         notification_type = alert_type_to_notification_type(alert_type)
-    day = datetime.now(timezone.utc).date().isoformat()
+    day = reader_date(user_id=user_id).isoformat()  # the reader's calendar day, not UTC
     dedupe_key = payload.get("dedupe_key") or f"{notification_type}:{symbol}:{alert_type}:{day}"
     if url is None:
         url = "/portfolio" if notification_type.startswith("portfolio") else "/watchlist" if notification_type.startswith("watchlist") else f"/tickers/{symbol}"

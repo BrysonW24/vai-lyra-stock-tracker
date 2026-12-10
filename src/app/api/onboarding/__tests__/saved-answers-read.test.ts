@@ -37,7 +37,21 @@ describe('GET /api/onboarding: the saved money answer', () => {
   it('is null when nothing was answered, even though the row and its column defaults exist', async () => {
     rows.money = { data: { cash_available: null, monthly_contribution: null, max_position_size_pct: null, default_trade_amount: null, primary_outcome: null, simulation_enabled: false }, error: null };
     rows.profiles = { data: { base_currency: 'USD' }, error: null };
-    expect((await read()).capital).toBeNull();
+    const body = await read();
+    expect(body.capital).toBeNull();
+    // The currency is saved all the same, and is handed back on its own.
+    expect(body.baseCurrency).toBe('USD');
+  });
+
+  it('hands back null for an account with no currency, and leaves the key out when it cannot be read', async () => {
+    rows.profiles = { data: { base_currency: null }, error: null };
+    expect((await read()).baseCurrency).toBeNull();
+
+    rows.profiles = { data: null, error: { message: 'down' } };
+    rows.money = { data: { cash_available: '80000', monthly_contribution: null, max_position_size_pct: null, default_trade_amount: null, primary_outcome: null, simulation_enabled: false }, error: null };
+    const body = await read();
+    expect('baseCurrency' in body).toBe(false);
+    expect(body.capital).toEqual({ cashAvailable: 80000, simulationEnabled: false });
   });
 
   it('returns the saved figures with the saved currency', async () => {

@@ -23,7 +23,7 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.183.74',
+    version: '0.184.74',
     date: '2026-12-10',
     title: 'The questions about you: a chosen answer you can see, one Continue button, and what the risk answer changes',
     highlights: [
@@ -35,7 +35,7 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '0.183.72',
+    version: '0.184.72',
     date: '2026-12-11',
     title: 'Lyra works from the keyboard: skip to the page, see where you are, and menus that keep hold of focus',
     highlights: [
@@ -48,7 +48,7 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '0.183.71',
+    version: '0.184.71',
     date: '2026-12-10',
     title: 'The top bar fits a phone, and "Change my setup" works',
     highlights: [
@@ -56,9 +56,32 @@ export const RELEASES: Release[] = [
       'On a phone the search box no longer cuts its hint to "Search a": it reads "Search ticker", and "What\'s new" moved into the account menu to make room. The logo, the Solo pill and the account button are full-size tap targets.',
       'Alerts that are switched off read "Alerts off" in plain grey in both themes, not a red-dotted "Muted" pill that looked like a fault.',
       'The "Money to invest" and "Alerts" questions opened from "Change my setup" now open on what you saved, and Continue writes nothing unless you changed something. Before, they opened blank, and Continue could replace your saved figures or alert mode with blanks and defaults.',
+      'Three more ways that screen could write over a saved answer are closed. Changing another alert on a browser that has not been granted Push no longer saves Push as off: your saved choice is written back. The Money question opens on your account\'s saved currency even when no figures are saved, and no longer writes AUD over it; when the currency cannot be read, none is saved unless you pick one. And when your saved answers cannot be read at all, the screen says "Could not read your saved answers. Try again." and Continue saves nothing until the read works.',
       'Picking one thing from "Change my setup" ends after that one question. It no longer walks on to the next two. On Solo the holdings question says that adding a ticker you already hold replaces its shares and price.',
       'On a phone the dot for release notes you have not opened is on the account button and beside "What\'s new" in its menu, since the megaphone is not in the bar there.',
       'The sign-up nudge while you look around says "You are looking around", matching the welcome screen, with full-size buttons on a phone.',
+    ],
+  },
+  {
+    version: '0.184.0',
+    date: '2026-12-11',
+    title: 'Train 28: your own day everywhere, honest chat, typed calculators, safer Solo',
+    highlights: [
+      'Ask Lyra first-run fixes: the chat never shows the scan\'s internal labels, opens with two short lines when your book stays on this device, agrees with its own header about where answers come from, announces new answers to a screen reader, and points you to the trade log when you describe a trade with a fee or date while your book is off.',
+      'Ask Lyra no longer quotes an old or sample conviction score as current: a score built only from sample or seeded context is not given to the chat, and when the newest signal behind a score is more than 45 days old the chat gets the date and no score at all.',
+      'Times are in your own zone, never UTC: the Updates page, the SEC fundamentals note, the community boards and the AI\'s headline and source dates show your browser\'s zone (or Sydney time, named, until the page loads), and a new account defaults to Australia/Sydney.',
+      'Dates in your messages are your own day: alert de-duplication, the daily digest, the weekly report and the monthly, quarterly and yearly reviews work out today and period ends on your account timezone, so a Sydney reader before 11am no longer gets yesterday\'s UTC date.',
+      'The free-pool Telegram line and the /ai-ops free-pool panel use Sydney time and count Sydney days.',
+      'The delivery sweep reads every failed and held message, not the first 1,000, so rows past the cut in an outage are no longer silently never retried.',
+      'Your own watchlist counts: the account watchlist tiles count your own names (Scored), a name with no score yet shows a dash and Not scored yet, and the last setup step no longer repeats the Coverage line.',
+      'The saved list reads your saved price in today\'s shares, so a split since you saved a name no longer reads as a big fall; whether a split came after your save is read on the exchange\'s own trading day. Until the split history is read, no price change is shown.',
+      'Solo says names outside the hourly scan are priced but not scored, and with an account Lyra scores names you add within about an hour.',
+      'The ticker page names a trend weak, mixed or constructive from how much of its 15 points it earned, and never says constructive beside a price below its average.',
+      'Home: the Dismiss buttons, the All catalysts links and the watchlist ticker link are at least 44 pixels on a phone.',
+      'The Alerts badge is honest and recovers on its own: a failed or offline read keeps it neutral, it re-reads when you return to the tab or the connection comes back, and tapping it says why it is neutral and retries.',
+      'Trade plan and Solo profile say what is wrong under the box: a wrong-side stop or target, a risk or position size out of range, an impossible price or an email that is not an email gets one plain sentence, and the plan shows no figures until the boxes are right.',
+      'Calculators take a typed figure: every figure has a box beside its slider, Position Size says what is wrong with a stop on the wrong side, shares show as whole shares with an exact-figure line when the sum is not whole, and the Dividends and Dollar-Cost Avg prices are no longer capped at $500.',
+      'Solo: Clear local data opens a sheet listing everything it removes and nothing goes until you choose Clear everything, and a new Download a copy saves one JSON file of your book, profile, settings and notes, leaving out your PIN, any AI key, Slack link and voting key.',
     ],
   },
   {
