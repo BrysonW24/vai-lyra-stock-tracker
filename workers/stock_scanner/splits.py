@@ -70,10 +70,9 @@ def split_state(
 ) -> tuple[str, float]:
     """('none' | 'before' | 'after' | 'unknown', factor)."""
     bought = str(position.purchase_date)[:10] if position.purchase_date else None
-    year_ago = (today - timedelta(days=365)).isoformat()
     factor = 1.0
     for day, ratio in splits:
-        if day <= today.isoformat() and (day > bought if bought else day >= year_ago):
+        if day <= today.isoformat() and (day > bought if bought else True):
             factor *= ratio
     if abs(math.log(factor)) <= SMALL:
         return "none", 1.0
@@ -82,8 +81,9 @@ def split_state(
         # shares were counted on. With no date either, the count cannot be checked.
         return ("before" if bought else "unknown"), factor
     if bought is None:
-        looks_old = bool(current_price and current_price > 0) and _near(position.average_buy_price / current_price, factor, factor)
-        return ("unknown" if looks_old else "none"), factor
+        # A split of any age may be missing from an undated record: only a price near today's says it is not.
+        looks_new = bool(current_price and current_price > 0) and _near(position.average_buy_price / current_price, 1.0, factor)
+        return ("none" if looks_new else "unknown"), factor
     close = close_on(position.symbol, bought)
     if not close or close <= 0:
         return "unknown", factor
