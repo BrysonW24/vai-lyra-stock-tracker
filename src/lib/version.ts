@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.191.33',
+    date: '2026-12-10',
+    title: 'Migration headers say what is live',
+    highlights: [
+      'The headers of migrations 093, 094 and 095 now say they are applied to the live database instead of not applied. Words only; the SQL is unchanged.',
+    ],
+  },
+  {
     version: '0.191.0',
     date: '2026-12-11',
     title: 'Train 35: setup that never replaces what you saved, a truthful privacy page, readable examples, phone fixes',
