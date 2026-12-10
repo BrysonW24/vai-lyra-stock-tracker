@@ -13,8 +13,8 @@ describe('row 469', () => {
     render(<StrategyPicker value={base} onChange={() => {}} />);
     expect(screen.queryByText('Your match so far')).toBeNull();
   });
-  it('shows it once an answer is given', () => {
-    render(<StrategyPicker value={{ ...base, overrides: { risk: 'balanced' } }} onChange={() => {}} />);
+  it('shows it once two answers are given ', () => {
+    render(<StrategyPicker value={{ ...base, overrides: { risk: 'balanced', approach: 'steady' } }} onChange={() => {}} />);
     expect(screen.getByText('Your match so far')).toBeTruthy();
   });
   it('offers day trading to others but not to a beginner', () => {
