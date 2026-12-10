@@ -111,7 +111,6 @@ def test_classify_dispatch_tells_the_four_outcomes_apart():
         ({}, "no readers"),
         ({"u1": "failed"}, "errored"),
         ({"u1": "suppressed"}, "held back by the reader's own settings"),
-        ({"u1": "deduped"}, "already sent earlier today"),
         ({"u1": "deduped", "u2": "failed"}, "errored"),
     ],
 )
@@ -120,11 +119,15 @@ def test_nobody_reached_line_names_which_it_was(outcomes, word):
     assert line is not None and "NOBODY" in line and word in line
 
 
+def test_every_reader_deduped_is_a_success_not_a_miss():
+    assert job.nobody_reached_line({"u1": "deduped", "u2": "deduped"}) is None
+
+
 def test_nobody_reached_line_is_silent_when_someone_was_reached():
     assert job.nobody_reached_line({"u1": "suppressed", "u2": "reached"}) is None
 
 
-@pytest.mark.parametrize("delivered,ok,deduped,word", [(False, True, False, "suppressed"), (None, False, False, "failed"), (None, True, True, "deduped")])
+@pytest.mark.parametrize("delivered,ok,deduped,word", [(False, True, False, "suppressed"), (None, False, False, "failed")])
 def test_a_decision_day_nobody_reached_exits_non_zero_without_leaking_text(monkeypatch, caplog, delivered, ok, deduped, word):
     sent_to = _stub_world(monkeypatch, fetch=lambda _now: None)
     monkeypatch.setattr(
@@ -140,3 +143,14 @@ def test_a_decision_day_nobody_reached_exits_non_zero_without_leaking_text(monke
     assert exit_info.value.code == 1
     assert f"outcome={word}" in caplog.text and "NOBODY" in caplog.text
     assert "cash rate target was" not in caplog.text  # message body is never logged
+
+
+def test_an_all_deduped_decision_day_exits_zero_and_logs_the_already_sent_line(monkeypatch, caplog):
+    _stub_world(monkeypatch, fetch=lambda _now: "leave the cash rate target unchanged at 4.85 per cent")
+    monkeypatch.setattr(job, "dispatch_notification", lambda _s, **kw: _result(deduped=True, delivered=None))
+    real_execute = job.execute
+    monkeypatch.setattr(job, "execute", lambda: real_execute(now=NOW, sleep=lambda _s: None))
+    with caplog.at_level("INFO"):
+        job.main()
+    assert "already sent earlier today" in caplog.text
+    assert not [r for r in caplog.records if r.levelname == "ERROR"]

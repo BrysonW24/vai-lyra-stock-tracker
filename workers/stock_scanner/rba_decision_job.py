@@ -210,18 +210,19 @@ def classify_dispatch(result) -> str:
 
 def nobody_reached_line(outcomes: dict[str, str]) -> Optional[str]:
     """The ERROR line for a decision day on which no reader was reached, or None when someone
-    was. Names which of failed / suppressed / deduped it was (worst first when mixed), or that
-    there was nobody to send to."""
+    was. Names which of failed / suppressed it was (worst first when mixed), or that there was
+    nobody to send to. Every reader deduped is NOT a miss: the alert already went out today."""
     if any(kind == "reached" for kind in outcomes.values()):
         return None
+    if outcomes and all(kind == "deduped" for kind in outcomes.values()):
+        return None  # already sent earlier today: a success, logged at INFO by execute()
     if not outcomes:
         return "RBA decision alert reached NOBODY: no readers (no active accounts and no DEFAULT_USER_ID)."
     counts = {kind: sum(1 for k in outcomes.values() if k == kind) for kind in ("failed", "suppressed", "deduped")}
-    worst = next(kind for kind in ("failed", "suppressed", "deduped") if counts[kind])
+    worst = next(kind for kind in ("failed", "suppressed") if counts[kind])
     meaning = {
         "failed": "the dispatch itself errored (see the per-reader lines above)",
         "suppressed": "it was accepted then held back by the reader's own settings (mute, relevance floor or no connected channel)",
-        "deduped": "it was already sent earlier today, so this firing sent nothing new",
     }[worst]
     tally = ", ".join(f"{n} {kind}" for kind, n in counts.items() if n)
     return f"RBA decision alert reached NOBODY ({tally}): {meaning}."
@@ -321,6 +322,8 @@ def execute(now: datetime | None = None, sleep=None) -> tuple[int, bool, Optiona
         if kind == "reached":
             sent += 1
     LOGGER.info("RBA decision alert: parsed=%s sent=%s", decision is not None, sent)
+    if outcomes and all(kind == "deduped" for kind in outcomes.values()):
+        LOGGER.info("RBA decision alert already sent earlier today (deduped for every reader) - nothing new to send.")
     return sent, decision is None, nobody_reached_line(outcomes)
 
 

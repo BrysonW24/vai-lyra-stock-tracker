@@ -28,7 +28,7 @@ export const RELEASES: Release[] = [
     title: 'A missed RBA rate alert now says why',
     highlights: [
       'On a Reserve Bank decision day the alert now records, for each reader, whether it reached them, was already sent, was held back by their settings, or failed.',
-      'If it reaches nobody, the run now fails and says which of those it was, instead of showing green with nothing sent.',
+      'If it fails or is held back for every reader, the run now fails and says which, instead of showing green with nothing sent. A day already sent earlier is not a failure.',
     ],
   },
   {
