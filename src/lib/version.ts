@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.48',
+    date: '2026-12-10',
+    title: 'The ticker setup read no longer calls a zero-score trend constructive',
+    highlights: [
+      'On a ticker page the trend line now reads weak, mixed or constructive from the same trend score, so "Trend 0/15" and "-33.9% vs 200MA" no longer sit beside "constructive trend". A factor that is not in band says what Lyra wanted ("wants reset band 35-50").',
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-12-10',
     title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',
