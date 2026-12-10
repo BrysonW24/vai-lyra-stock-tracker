@@ -7,6 +7,30 @@ import { RotatingFaces } from '@/components/RotatingFaces';
 import { formatCurrency, formatSignedPercent, toneClass } from '@/lib/format';
 import type { SignalRow } from '@/types/scanner';
 
+/**
+ * The price a narrow tile can hold, at the 12px floor. At 320px a tile has about 56px of room; "$457.12" is about
+ * 48px, "$1,234.56" about 62px and would overflow. Below 400px a price from 1,000 up drops its cents ("$1,235",
+ * about 41px) and from 100,000 up reads in thousands ("$700K", about 36px; "$12,345" is about 50px and fits as is).
+ * From 400px the full figure shows.
+ */
+export function shortPrice(value: number): string {
+  if (!Number.isFinite(value) || value < 1000) return formatCurrency(value);
+  if (value >= 100_000) return `$${Math.round(value / 1000).toLocaleString('en-US')}K`;
+  return value.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+}
+
+export function PriceFigure({ value }: { value: number }) {
+  const full = formatCurrency(value);
+  const short = shortPrice(value);
+  if (short === full) return <span className="whitespace-nowrap font-mono text-[11px] tracking-tight text-ink-title">{full}</span>;
+  return (
+    <span className="whitespace-nowrap font-mono text-[11px] tracking-tight text-ink-title">
+      <span className="min-[400px]:hidden">{short}</span>
+      <span className="hidden min-[400px]:inline">{full}</span>
+    </span>
+  );
+}
+
 export interface StripPanel {
   /** Header label, e.g. "Your book", "Watchlist leaders". */
   label: string;
@@ -45,7 +69,7 @@ export function ExecutiveStrip({ panels }: { panels: StripPanel[] }) {
               <TickerLogo symbol={s.symbol} companyName={s.companyName} size={13} />
               <span className="truncate font-mono text-[11px] font-semibold text-ink">{s.symbol}</span>
             </div>
-            <span className="whitespace-nowrap font-mono text-[11px] tracking-tight text-ink-title">{formatCurrency(s.close)}</span>
+            <PriceFigure value={s.close} />
             <span className={`font-mono text-[10px] ${toneClass(s.priceChange1d)}`}>{formatSignedPercent(s.priceChange1d)}</span>
           </button>
         ))}
