@@ -6,6 +6,18 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.183.88] - 2026-12-11
+
+IPOs, the message schedule and Subscribe on a phone.
+
+### Changed
+
+- The IPO stat tiles sit two across on a phone and grow to fit, so no figure or label is cut. Company names and the figures in an open listing wrap.
+- On the message schedule the seven day buttons sit four across on a phone, so each one is wide enough to tap; seven across left 35px a day on a small phone.
+- On Subscribe, "(optional)", the Themes and Desks labels and the note under the button are now dark enough to read. The words have not changed.
+- A long title in any side drawer wraps on a phone, and its Close button is a full-size tap target.
+- No text on the IPO page is under 12px on a phone.
+
 ## [0.183.0] - 2026-12-10
 
 Train 27: your own day, a reference stock list, marked samples, honest reads.
@@ -4045,7 +4057,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.88...HEAD
+[0.183.88]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.183.88
 [0.183.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.183.0
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
 [0.181.27]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.27

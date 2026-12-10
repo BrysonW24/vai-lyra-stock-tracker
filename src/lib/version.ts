@@ -23,6 +23,18 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.183.88',
+    date: '2026-12-11',
+    title: 'IPOs, the message schedule and Subscribe on a phone',
+    highlights: [
+      'The IPO stat tiles sit two across on a phone and grow to fit, so no figure or label is cut. Company names and the figures in an open listing wrap.',
+      'On the message schedule the seven day buttons sit four across on a phone, so each one is wide enough to tap; seven across left 35px a day on a small phone.',
+      'On Subscribe, "(optional)", the Themes and Desks labels and the note under the button are now dark enough to read. The words have not changed.',
+      'A long title in any side drawer wraps on a phone, and its Close button is a full-size tap target.',
+      'No text on the IPO page is under 12px on a phone.',
+    ],
+  },
+  {
     version: '0.183.0',
     date: '2026-12-10',
     title: 'Train 27: your own day, a reference stock list, marked samples, honest reads',
