@@ -23,6 +23,18 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.182.89',
+    date: '2026-12-10',
+    title: 'Trade plan: your own names first, and the trader words explained',
+    highlights: [
+      'The symbol list now starts with the names you hold or watch, and the plan opens on the first of them. If one of your names is not scanned, the page says so instead of leaving you to hunt for it.',
+      'Stop, target, risk % and max pos % each have a plain sentence under the boxes.',
+      'Where a figure needs a stop or a target, the plan says "Add a stop to see this" instead of showing a dash.',
+      'The plan no longer prints an expected return worked out from placeholder history. It says there is not enough history yet and links to how past signals turned out.',
+      'Size reads "12 shares = $1,920.00 (19.2% of account)", and the copy button is named Copy these numbers.',
+    ],
+  },
+  {
     version: '0.182.83',
     date: '2026-12-10',
     title: 'Calculators take a typed figure and say what is wrong',

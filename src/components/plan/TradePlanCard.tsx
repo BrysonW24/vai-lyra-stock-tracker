@@ -1,11 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { buildTradePlan, renderTradePlanText, type TradePlanFlag } from '@/lib/edge/trade-plan';
 import type { ExpectancyInput } from '@/lib/edge/expectancy';
 import { FIELD_INVALID_CLASS, FieldError, fieldErrorProps } from '@/components/forms/FieldError';
 import { planProblems } from '@/components/forms/checks';
 import { formatCurrency } from '@/lib/format';
+import Link from 'next/link';
+import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
 import {
   loadLocalHoldings,
   PORTFOLIO_CHANGED_EVENT,
@@ -39,6 +41,8 @@ export interface PlanSymbolContext {
 }
 
 interface Props {
+  /** Names the reader holds or watches (account mode; Solo reads its own from this browser). */
+  mine?: readonly string[];
   symbols: PlanSymbolContext[];
   defaultAccountSize: number;
   baseCurrency: string;
@@ -72,16 +76,56 @@ const toneClass: Record<'danger' | 'warn' | 'info', string> = {
 };
 
 const labelCls = 'text-[11px] uppercase tracking-[0.14em] text-ink-3';
+const glossCls = 'mt-1.5 text-xs leading-relaxed text-ink-3';
+const NO_NAMES: readonly string[] = [];
 const inputCls = 'mt-1 min-h-[44px] w-full rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-sm text-ink focus:border-blue-focus focus:outline-none sm:min-h-0';
 
-export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defaultMaxPositionPct, crossCurrencyDefault, hasCapitalOnFile, openPositionsValue, soloMode = false }: Props) {
+export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defaultMaxPositionPct, crossCurrencyDefault, hasCapitalOnFile, openPositionsValue, soloMode = false, mine = NO_NAMES }: Props) {
   const sorted = useMemo(() => [...symbols].sort((a, b) => a.symbol.localeCompare(b.symbol)), [symbols]);
-  const [symbol, setSymbol] = useState(sorted[0]?.symbol ?? '');
+  // The reader's own names lead the list. Solo keeps them in this browser, so they are read after mount.
+  const [ownNames, setOwnNames] = useState<readonly string[]>(mine);
+  // The plan opens on the first of the reader's names, so the list and the plan agree.
+  const [lead] = useState(() => {
+    const held = new Set(mine.map((name) => name.toUpperCase()));
+    return sorted.find((s) => held.has(s.symbol.toUpperCase())) ?? sorted[0];
+  });
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!soloMode) {
+      setOwnNames(mine);
+      return;
+    }
+    const read = () => {
+      const names = [...loadLocalHoldings(), ...loadLocalWatchlist()].map((item) => item.symbol);
+      setOwnNames(names);
+      // Only on the first read, before the reader can have picked anything.
+      if (opened.current) return;
+      opened.current = true;
+      const held = new Set(names.map((name) => name.toUpperCase()));
+      const first = sorted.find((s) => held.has(s.symbol.toUpperCase()));
+      if (!first) return;
+      setSymbol(first.symbol);
+      setEntryPrice(baseCurrency.toUpperCase() !== 'USD' ? 0 : first.close);
+    };
+    read();
+    window.addEventListener(PORTFOLIO_CHANGED_EVENT, read);
+    window.addEventListener(WATCHLIST_CHANGED_EVENT, read);
+    return () => {
+      window.removeEventListener(PORTFOLIO_CHANGED_EVENT, read);
+      window.removeEventListener(WATCHLIST_CHANGED_EVENT, read);
+    };
+  }, [soloMode, mine, sorted, baseCurrency]);
+  const own = useMemo(() => new Set(ownNames.map((name) => name.toUpperCase())), [ownNames]);
+  const yours = sorted.filter((s) => own.has(s.symbol.toUpperCase()));
+  const others = sorted.filter((s) => !own.has(s.symbol.toUpperCase()));
+  const listed = new Set(sorted.map((s) => s.symbol.toUpperCase()));
+  const notScanned = [...own].filter((name) => !listed.has(name)).sort();
+  const [symbol, setSymbol] = useState(lead?.symbol ?? '');
   const ctx = useMemo(() => sorted.find((s) => s.symbol === symbol), [sorted, symbol]);
 
   // The radar names are USD-quoted: for a reader whose base is not USD the entry starts blank, so a
   // US-dollar close is never sized as if it were their own currency.
-  const [entryPrice, setEntryPrice] = useState<number>(baseCurrency.toUpperCase() !== 'USD' ? 0 : (sorted[0]?.close ?? 0));
+  const [entryPrice, setEntryPrice] = useState<number>(baseCurrency.toUpperCase() !== 'USD' ? 0 : (lead?.close ?? 0));
   const [stopPrice, setStopPrice] = useState<number | ''>('');
   const [targetPrice, setTargetPrice] = useState<number | ''>('');
   const [accountSize, setAccountSize] = useState<number>(defaultAccountSize);
@@ -237,13 +281,20 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
             <div>
               <label className={labelCls} htmlFor="plan-symbol">Symbol</label>
               <select id="plan-symbol" className={inputCls} value={symbol} onChange={(e) => onPickSymbol(e.target.value)}>
-                {sorted.map((s) => (
-                  <option key={s.symbol} value={s.symbol}>
-                    {s.symbol}
-                    {s.name ? ` - ${s.name}` : ''}
-                  </option>
-                ))}
+                {yours.length > 0 ? (
+                  <>
+                    <optgroup label="Your names">{yours.map(symbolOption)}</optgroup>
+                    <optgroup label="Other names Lyra scans">{others.map(symbolOption)}</optgroup>
+                  </>
+                ) : (
+                  sorted.map(symbolOption)
+                )}
               </select>
+              {notScanned.length > 0 && (
+                <p className={glossCls} data-not-scanned>
+                  {notScanned.join(', ')} {notScanned.length === 1 ? 'is' : 'are'} not in this list: Lyra does not scan {notScanned.length === 1 ? 'it' : 'them'}, and a plan here starts from a scanned price.
+                </p>
+              )}
             </div>
             {/* The boxes of a row stay level; each row's sentences sit under the whole row, in box order. */}
             <div>
@@ -266,6 +317,7 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
               <FieldError id="plan-entry-error" message={problems.entry} />
               <FieldError id="plan-stop-error" message={problems.stop} />
               <FieldError id="plan-target-error" message={problems.target} />
+              <p className={glossCls}>Stop is the price below your entry where this plan ends at a loss. Target is the price above it where the plan ends at a gain. Both are optional.</p>
             </div>
             <div>
               <div className="grid grid-cols-3 gap-2">
@@ -285,6 +337,7 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
               <FieldError id="plan-account-error" message={problems.account} />
               <FieldError id="plan-risk-error" message={problems.riskPct} />
               <FieldError id="plan-maxpos-error" message={problems.maxPositionPct} />
+              <p className={glossCls}>Risk % is the share of the account you would lose if the stop is hit. Max pos % is the most of the account one position may take.</p>
             </div>
             <div className="flex flex-wrap gap-4 pt-1">
               <label className="flex items-center gap-2 text-xs text-ink-2 max-sm:min-h-[44px]">
@@ -303,16 +356,16 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
         <div className="terminal-panel overflow-hidden rounded-panel">
           <div className="flex items-center justify-between border-b border-line px-3 py-3">
             <span className="text-sm font-semibold text-ink">Plan for {plan.symbol}</span>
-            <button onClick={copyTicket} className="min-h-[44px] rounded-cell border border-line-strong px-2 py-1 text-[11px] uppercase tracking-[0.12em] text-ink-2 hover:border-line-hair sm:min-h-0">
-              {copied ? 'Copied' : 'Copy ticket'}
+            <button type="button" onClick={copyTicket} className="min-h-[44px] rounded-cell border border-line-strong px-2 py-1 text-[11px] uppercase tracking-[0.12em] text-ink-2 hover:border-line-hair sm:min-h-0">
+              {copied ? 'Copied' : 'Copy these numbers'}
             </button>
           </div>
           {planReady ? (
             <div className="space-y-2 px-3 py-3 font-mono text-sm tabular-nums text-ink">
-            <Row label="Size" value={plan.shares > 0 ? `${plan.shares} sh = ${cur(plan.positionValue)} (${plan.positionPctOfAccount}%)` : 'below one whole share'} />
+            <Row label="Size" value={plan.shares > 0 ? `${plan.shares} ${plan.shares === 1 ? 'share' : 'shares'} = ${cur(plan.positionValue)} (${plan.positionPctOfAccount}% of account)` : 'below one whole share'} />
             <Row label="Risk budget" value={`${cur(plan.riskDollars)} (${plan.riskPercentPerTrade}%)`} />
-            <Row label="Worst case (stop hit)" value={cur(plan.worstCaseLossDollars)} tone={plan.worstCaseLossDollars !== null ? 'danger' : undefined} />
-            <Row label="Reward-to-risk" value={plan.rMultipleToTarget !== null ? `${plan.rMultipleToTarget}:1 (break-even win ${plan.breakEvenWinRatePct}%)` : '-'} />
+            <Row label="Worst case (stop hit)" value={plan.worstCaseLossDollars !== null ? cur(plan.worstCaseLossDollars) : 'Add a stop to see this'} tone={plan.worstCaseLossDollars !== null ? 'danger' : undefined} muted={plan.worstCaseLossDollars === null} />
+            <Row label="Reward-to-risk" value={plan.rMultipleToTarget !== null ? `${plan.rMultipleToTarget}:1 (break-even win ${plan.breakEvenWinRatePct}%)` : 'Add a stop and a target to see this'} muted={plan.rMultipleToTarget === null} />
             {plan.portfolioHeatPct !== null && (
               <Row
                 label="Portfolio heat (after)"
@@ -326,11 +379,23 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
             {plan.expectancy && (
               <>
                 <div className="my-2 border-t border-line" />
-                <Row
-                  label={`Expectancy (${plan.provenance})`}
-                  value={`${plan.expectancy.expectedValuePct}% gross · ${plan.expectancyNetPct}% net`}
-                  tone={plan.expectancy.edge === 'negative' || (plan.expectancyNetPct ?? 0) <= 0 ? 'danger' : 'good'}
-                />
+                {plan.provenance === 'measured' ? (
+                  <Row
+                    label="Expectancy (measured)"
+                    value={`${plan.expectancy.expectedValuePct}% gross · ${plan.expectancyNetPct}% net`}
+                    tone={plan.expectancy.edge === 'negative' || (plan.expectancyNetPct ?? 0) <= 0 ? 'danger' : 'good'}
+                  />
+                ) : (
+                  // A placeholder basis is not printed as a precise expected return.
+                  <>
+                    <Row label="Expectancy" value="Not enough history yet" muted />
+                    <p className="text-right font-sans text-xs text-ink-3">
+                      <Link prefetch={false} href="/track-record" className="inline-flex min-h-11 items-center text-blue-info underline underline-offset-2 sm:min-h-0">
+                        See how past signals turned out
+                      </Link>
+                    </p>
+                  </>
+                )}
               </>
             )}
             </div>
@@ -389,6 +454,13 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
     </div>
   );
 }
+
+const symbolOption = (s: PlanSymbolContext) => (
+  <option key={s.symbol} value={s.symbol}>
+    {s.symbol}
+    {s.name ? ` - ${s.name}` : ''}
+  </option>
+);
 
 function Row({ label, value, tone, muted }: { label: string; value: string; tone?: 'danger' | 'good' | 'warn'; muted?: boolean }) {
   const valueColor =

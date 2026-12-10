@@ -6,6 +6,18 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.182.89] - 2026-12-10
+
+Trade plan: your own names first, and the trader words explained.
+
+### Changed
+
+- The symbol list now starts with the names you hold or watch, and the plan opens on the first of them. If one of your names is not scanned, the page says so instead of leaving you to hunt for it.
+- Stop, target, risk % and max pos % each have a plain sentence under the boxes.
+- Where a figure needs a stop or a target, the plan says "Add a stop to see this" instead of showing a dash.
+- The plan no longer prints an expected return worked out from placeholder history. It says there is not enough history yet and links to how past signals turned out.
+- Size reads "12 shares = $1,920.00 (19.2% of account)", and the copy button is named Copy these numbers.
+
 ## [0.182.83] - 2026-12-10
 
 Calculators take a typed figure and say what is wrong.
@@ -4009,7 +4021,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.83...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.89...HEAD
+[0.182.89]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.83...v0.182.89
 [0.182.83]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.82...v0.182.83
 [0.182.82]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.182.82
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
