@@ -26,3 +26,11 @@ def test_newest_filing_for_a_quarter_wins_over_the_original():
     }}}
     got = latest_13f(subs)
     assert [(f["period_end"], f["accession"], f["form"]) for f in got] == [("2026-09-30", "a2", "13F-HR/A"), ("2026-06-30", "a0", "13F-HR")]
+
+
+def test_one_big_manager_does_not_dominate_each_manager_counts_once():
+    rows = [
+        _row("big", "2026-09-30", [{"symbol": "X", "shares": 1_010_000, "prev_shares": 1_000_000}]),  # +1%
+        _row("small", "2026-09-30", [{"symbol": "X", "shares": 150, "prev_shares": 100}]),  # +50%
+    ]
+    assert changes_by_symbol(rows) == {"X": 25.5}

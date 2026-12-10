@@ -63,7 +63,7 @@ def window(tickers: list[Ticker], run_index: int, size: int = MAX_ADDED_NAMES) -
     """The names this run scores, and how many wait for a later run.
 
     Past `size` names, a fixed cut would leave the late-alphabet ones unscored for good. Instead the
-    sorted list is walked in slices, one slice per run (`run_index` is the hour count), so every name
+    sorted list is walked in slices, one slice per run (`run_index` is the half-hour count), so every name
     is reached within ceil(n / size) runs. Deterministic: no state to store.
     """
     ordered = sorted(tickers, key=lambda t: t.symbol)
@@ -75,8 +75,8 @@ def window(tickers: list[Ticker], run_index: int, size: int = MAX_ADDED_NAMES) -
 
 
 def run_index(now: datetime | None = None) -> int:
-    """Hours since the epoch: advances once per hourly run."""
-    return int((now or datetime.now(timezone.utc)).timestamp() // 3600)
+    """Half-hours since the epoch: the scan runs at :17 and :47, so each run gets its own index."""
+    return int((now or datetime.now(timezone.utc)).timestamp() // 1800)
 
 
 def read_added_names(provider, settings, tickers: list[Ticker], now: datetime | None = None) -> dict[str, AddedRead]:
@@ -88,6 +88,9 @@ def read_added_names(provider, settings, tickers: list[Ticker], now: datetime | 
     global last_skips
     reads: dict[str, AddedRead] = {}
     chosen, deferred = window(tickers, run_index(now))
+    if deferred:
+        # Words elsewhere promise a new name is scored "within about an hour"; that is false for a deferred slice.
+        logging.getLogger(__name__).warning("Added names (%s) exceed the per-run cap of %s: %s wait for a later run", len(tickers), MAX_ADDED_NAMES, deferred)
     skips = {"deferred_to_a_later_run": deferred, "no_usable_read": 0, "error": 0}
     muted = logging.root.manager.disable
     logging.disable(logging.CRITICAL)  # the provider names the symbol in its own warnings

@@ -13,22 +13,29 @@ from typing import Any
 
 
 def changes_by_symbol(filings: list[dict[str, Any]]) -> dict[str, float]:
-    """symbol -> percent change in tracked managers' shares, from each manager's newest quarter."""
+    """symbol -> average percent change in shares across the tracked managers that list it.
+
+    Each manager counts once (its own change in shares of the name), so one big manager cannot
+    dominate the figure. A manager that holds the name outside its listed top positions says nothing
+    about it (unknown, never "sold"); only a name the filing itself shows at zero shares is a sale.
+    """
     newest: dict[str, dict[str, Any]] = {}
     for row in filings:
         held = newest.get(row["manager_id"])
         if held is None or str(row["period_end"]) > str(held["period_end"]):
             newest[row["manager_id"]] = row
-    now: dict[str, float] = {}
-    before: dict[str, float] = {}
+    per_manager: dict[str, list[float]] = {}
     for row in newest.values():
         for position in row.get("positions") or []:
             symbol, prev = position.get("symbol"), position.get("prev_shares")
             if not symbol or prev is None or prev <= 0:
                 continue  # new positions and unknown history have no base to compare with
-            now[symbol] = now.get(symbol, 0.0) + float(position.get("shares") or 0.0)
-            before[symbol] = before.get(symbol, 0.0) + float(prev)
-    return {s: round((now[s] - before[s]) / before[s] * 100.0, 2) for s in before}
+            change = (float(position.get("shares") or 0.0) - float(prev)) / float(prev) * 100.0
+            per_manager.setdefault(symbol, []).append(change)
+    return {s: round(sum(v) / len(v), 2) for s, v in per_manager.items()}
+
+
+BASIS = "among the managers Lyra tracks (their largest listed positions only)"
 
 
 def load_changes(client: Any) -> dict[str, float]:

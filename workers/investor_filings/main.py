@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 import urllib.request
 from pathlib import Path
@@ -50,20 +51,47 @@ def roster() -> list[dict[str, Any]]:
     return [r for r in rows if r.get("cik")]
 
 
-def latest_13f(submissions: dict[str, Any], count: int = 2) -> list[dict[str, str]]:
+def amendment_type(primary_doc: str) -> str | None:
+    """RESTATEMENT (a full replacement table) or NEW HOLDINGS (only the added lines), from primary_doc.xml."""
+    match = re.search(r"<amendmentType>\s*([^<]*?)\s*</amendmentType>", primary_doc)
+    return match.group(1).upper() if match else None
+
+
+def usable_amendment(cik: int, filing: dict[str, str], get: Callable[[str], bytes] = http_get) -> bool:
+    """An original, or an amendment that restates the quarter. A NEW HOLDINGS amendment lists only the
+    added lines, so using it would replace a whole book with a handful: it is ignored (and logged), as
+    is one whose type cannot be read. The original stays."""
+    if filing["form"] != "13F-HR/A":
+        return True
+    try:
+        doc = get(ARCHIVE.format(cik=cik, acc=filing["accession"].replace("-", "")) + "primary_doc.xml").decode("utf-8", "replace")
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning("13F amendment type unreadable (%s): keeping the original", type(exc).__name__)
+        return False
+    kind = amendment_type(doc)
+    if kind == "RESTATEMENT":
+        return True
+    LOGGER.info("13F-HR/A %s is %s, not a restatement: ignored, the original stays", filing["accession"], kind or "of unreadable type")
+    return False
+
+
+def latest_13f(submissions: dict[str, Any], count: int = 2, accept: Callable[[dict[str, str]], bool] | None = None) -> list[dict[str, str]]:
     """The newest `count` quarters' 13F-HR filings: {accession, filing_date, period_end, form}.
 
     A manager may amend a quarter (13F-HR/A). For each quarter the newest filing wins, so a restated
     quarter replaces the original; the stored accession tells the run when that has happened.
     """
     recent = submissions.get("filings", {}).get("recent", {})
-    newest: dict[str, dict[str, str]] = {}
+    candidates = []
     for i, form in enumerate(recent.get("form", [])):
         if form in ("13F-HR", "13F-HR/A"):
-            item = {"accession": recent["accessionNumber"][i], "filing_date": recent["filingDate"][i], "period_end": recent["reportDate"][i], "form": form}
-            held = newest.get(item["period_end"])
-            if held is None or (item["filing_date"], item["accession"]) > (held["filing_date"], held["accession"]):
-                newest[item["period_end"]] = item
+            candidates.append({"accession": recent["accessionNumber"][i], "filing_date": recent["filingDate"][i], "period_end": recent["reportDate"][i], "form": form})
+    newest: dict[str, dict[str, str]] = {}
+    for item in sorted(candidates, key=lambda f: (f["filing_date"], f["accession"]), reverse=True):
+        if item["period_end"] in newest:
+            continue
+        if accept is None or accept(item):
+            newest[item["period_end"]] = item
     return sorted(newest.values(), key=lambda f: f["period_end"], reverse=True)[:count]
 
 
@@ -135,7 +163,8 @@ def run(client: Any, get: Callable[[str], bytes] = http_get, post=None) -> dict[
     for manager in roster():
         counts["managers"] += 1
         try:
-            filings = latest_13f(json.loads(get(SUBMISSIONS.format(cik=int(manager["cik"])))))
+            cik_int = int(manager["cik"])
+            filings = latest_13f(json.loads(get(SUBMISSIONS.format(cik=cik_int))), accept=lambda f: usable_amendment(cik_int, f, get))
             if not filings:
                 counts["failed"] += 1
                 continue
