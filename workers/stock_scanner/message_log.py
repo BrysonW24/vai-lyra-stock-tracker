@@ -14,6 +14,8 @@ _SCHEDULES = {
     "daily_read": "the evening read of the US session",
     "morning_guide": "your morning guide",
     "ai_briefing": "the evening AI briefing",
+    "daily_read_note": "a note that tonight's read could not be written",
+    "ai_briefing_note": "a note that tonight's briefing could not be written",
 }
 _RULES = {
     "portfolio_risk": "a risk check on your holdings",

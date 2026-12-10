@@ -281,6 +281,7 @@
         ".github/workflows/content-review.yml",
         "supabase/migrations/060_content_feedback.sql",
         "workers/stock_scanner/message_log.py",
+        "workers/stock_scanner/scheduled_send.py",
         "supabase/migrations/081_message_log.sql",
         "supabase/migrations/082_message_events.sql"
       ],

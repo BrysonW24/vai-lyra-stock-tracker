@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.179.42] - 2026-12-10
+
+The morning guide, evening read and briefing are capped at one a day each.
+
+### Changed
+
+- Each scheduled read now goes through one counted path: at most one morning guide, one evening read and one operator briefing a day, counted and logged in the same place.
+- They stay outside the alert limit; a repeat on the same day is not sent, and a forced re-run still goes out.
+- A "no read tonight" note does not use up the day's read.
+
 ## [0.178.49] - 2026-12-10
 
 Setup steps show one idea at a readable size on a phone.
@@ -3936,7 +3946,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.42...HEAD
+[0.179.42]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.42
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49
 [0.178.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.0
 [0.177.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.177.0

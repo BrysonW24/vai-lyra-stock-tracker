@@ -309,6 +309,8 @@ class _FakeQuery:
         if self.table_name == "stock_scanner_runs":
             wanted = self.filters.get("job_name")
             rows = [r for r in rows if r.get("job_name") in (wanted if isinstance(wanted, tuple) else (wanted,))]
+        if self.table_name == "message_log":
+            rows = [r for r in rows if all(r.get(k) == v for k, v in self.filters.items())]
         return SimpleNamespace(data=rows)
 
 
@@ -353,7 +355,7 @@ def harness(monkeypatch):
         sent.append({"message": message, "chat_id": chat_id, "silent": silent, "token": settings.telegram_bot_token, "parse_mode": parse_mode, "reply_markup": reply_markup})
         return db.get("telegram_result") or TelegramResult(sent_status="sent", message_id=4242)
 
-    monkeypatch.setattr(dr, "send_telegram_message", fake_send)
+    monkeypatch.setattr("workers.stock_scanner.scheduled_send.send_telegram_message", fake_send)
     for name, value in {"SUMMARY_TELEGRAM_BOT_TOKEN": "bot-token", "SUMMARY_TELEGRAM_CHAT_ID": "chat-1", "ANTHROPIC_API_KEY": "sk-test", "SUMMARY_TIMEZONE": "Australia/Sydney"}.items():
         monkeypatch.setenv(name, value)
     for name in ("SUMMARY_FORCE", "SUMMARY_MODEL", "SUMMARY_EFFORT", "SUMMARY_MONTHLY_BUDGET_USD", "SUMMARY_QUIET_HOURS", "SUMMARY_SEND_AT"):

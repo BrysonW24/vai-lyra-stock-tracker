@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.42',
+    date: '2026-12-10',
+    title: 'The morning guide, evening read and briefing are capped at one a day each',
+    highlights: [
+      'Each scheduled read now goes through one counted path: at most one morning guide, one evening read and one operator briefing a day, counted and logged in the same place.',
+      'They stay outside the alert limit; a repeat on the same day is not sent, and a forced re-run still goes out.',
+      'A "no read tonight" note does not use up the day\'s read.',
+    ],
+  },
+  {
     version: '0.178.49',
     date: '2026-12-10',
     title: 'Setup steps show one idea at a readable size on a phone',

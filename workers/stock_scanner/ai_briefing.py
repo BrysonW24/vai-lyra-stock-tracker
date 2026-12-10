@@ -85,9 +85,7 @@ from workers.stock_scanner.generation_record import PRODUCTION, REHEARSAL, Gener
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.notification_dispatch import dispatch_notification
 from workers.stock_scanner.supabase_repo import SupabaseRepository
-from workers.stock_scanner.message_ledger import count_send
-from workers.stock_scanner.message_log import log_send
-from workers.stock_scanner.telegram import send_telegram_message
+from workers.stock_scanner.scheduled_send import CAPPED, send_counted
 
 LOGGER = get_logger("stock_scanner.ai_briefing")
 
@@ -848,20 +846,24 @@ def run(now: datetime | None = None) -> int:
     operator_error: str | None = None
     if operator_chat:
         send_settings = replace(settings, telegram_bot_token=bot_token, telegram_chat_id=chat_id)
-        delivered_parts = 0
-        for index, message in enumerate(messages):
-            operator_keyboard = keyboard_id if taps_reach_the_webhook(bot_token, settings.telegram_bot_token) else None
-            delivery = send_telegram_message(
-                message, send_settings, chat_id=chat_id, silent=silent, parse_mode="HTML", reply_markup=last_part_markup(index, len(messages), operator_keyboard, settings.app_base_url)
-            )
-            if delivery.sent_status == "sent":
-                delivered_parts += 1
-            else:
-                operator_error = delivery.error_message
-                break
-        operator_delivered = delivered_parts == len(messages)
-        count_send("briefing", "telegram", "sent" if operator_delivered else "failed")
-        log_send(client, settings.default_user_id, "ai_briefing", "telegram", "sent" if operator_delivered else "failed")
+        operator_keyboard = keyboard_id if taps_reach_the_webhook(bot_token, settings.telegram_bot_token) else None
+        delivery = send_counted(
+            client,
+            send_settings,
+            user_id=settings.default_user_id,
+            message_type="ai_briefing" if kept else "ai_briefing_note",
+            messages=messages,
+            chat_id=chat_id,
+            silent=silent,
+            markup_for=lambda index, total: last_part_markup(index, total, operator_keyboard, settings.app_base_url),
+            count_as="briefing",
+            force=force,
+        )
+        operator_delivered = delivery.sent_status == "sent"
+        if delivery.sent_status == CAPPED:
+            LOGGER.info("ai briefing not re-sent to the operator: today's one has already gone")
+        elif not operator_delivered:
+            operator_error = delivery.error_message
 
     users_attempted = users_reached = 0
     if kept and settings.notification_dispatch_enabled:

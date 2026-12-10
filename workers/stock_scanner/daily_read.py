@@ -52,9 +52,7 @@ from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.open_model import PROVIDERS
 from workers.stock_scanner.read_meaning import ReadMeaning, names_for, status_word
 from workers.stock_scanner.supabase_repo import _NO_ECHO, SupabaseRepository
-from workers.stock_scanner.message_ledger import count_send
-from workers.stock_scanner.message_log import log_send
-from workers.stock_scanner.telegram import send_telegram_message
+from workers.stock_scanner.scheduled_send import CAPPED, send_counted
 
 LOGGER = get_logger("stock_scanner.daily_read")
 
@@ -1377,17 +1375,22 @@ def run(now: datetime | None = None) -> int:
         )
         return 0
 
-    delivery = send_telegram_message(
-        message,
+    markup = vote_keyboard(generation.id, settings.app_base_url) if recorded and buttons_live(bot_token, settings.telegram_bot_token) else None
+    delivery = send_counted(
+        client,
         replace(settings, telegram_bot_token=bot_token, telegram_chat_id=chat_id),
+        user_id=settings.default_user_id,
+        message_type="daily_read" if narration.text else "daily_read_note",
+        messages=[message],
         chat_id=chat_id,
         silent=silent,
-        parse_mode="HTML",
-        reply_markup=vote_keyboard(generation.id, settings.app_base_url) if recorded and buttons_live(bot_token, settings.telegram_bot_token) else None,
+        markup_for=lambda _i, _n: markup,
+        force=force,
     )
+    if delivery.sent_status == CAPPED:
+        LOGGER.info("daily read not sent: today's one has already gone")
+        return 0
     delivered = delivery.sent_status == "sent"
-    count_send("daily_read", "telegram", delivery.sent_status)
-    log_send(client, settings.default_user_id, "daily_read", "telegram", delivery.sent_status)
     _record(
         client,
         run_id,
