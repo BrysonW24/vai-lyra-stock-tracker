@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.195.0] - 2026-12-11
+
+Train 39.
+
+### Changed
+
+- Investor changes say when a quarter is missing: When the filing a manager's changes are compared with is more than a quarter older, the card says so.
+- Change my setup rows open their question: Each of the seven rows in Change my setup (What you own, Names to watch, Markets and company sizes, Goal and risk, How you pick a name, Money to invest, Alerts) now opens its own question when tapped; before, the address changed but the list stayed on screen and nothing could be changed without reloading.
+
 ## [0.194.0] - 2026-12-11
 
 Train 38.
