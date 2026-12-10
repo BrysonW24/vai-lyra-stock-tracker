@@ -56,8 +56,30 @@ const ACTION_VERBS: Record<string, ProposedAction['type']> = {
   log_trade: 'log_trade',
 };
 
+
+const FOLLOW_UPS_MARKER = /[ \t]*(?:[-*>]\s*)*\**\s*FOLLOW[\s_-]?UPS\s*\**\s*:\s*\**/i;
+
+/** Capitalised words that are not tickers: a chip may use them freely. */
+const NOT_TICKERS = new Set(['I', 'AI', 'US', 'USD', 'AUD', 'ETF', 'ETFS', 'RSI', 'MACD', 'EPS', 'PE', 'IPO', 'CPI', 'GDP', 'CAGR', 'FAQ', 'OK', 'ASX', 'NYSE', 'SEC', 'FX', 'UK', 'EU']);
+
+/** Ticker-looking words in a text (2-5 capitals, not an everyday acronym). */
+function tickerWords(text: string): string[] {
+  return (text.match(/\b[A-Z]{2,5}\b/g) ?? []).filter((word) => !NOT_TICKERS.has(word));
+}
+
+/** True when every ticker a follow-up names is one the reader has mentioned or holds. */
+function namesOnlyAllowedTickers(question: string, allowed: ReadonlySet<string>): boolean {
+  return tickerWords(question).every((word) => allowed.has(word));
+}
+
+/** The tickers the reader wrote, or holds on this device or in their account: the only ones a chip may name. */
+export function readerSymbols(input: { conversation: Array<{ role: string; content: string }>; deviceBook?: string; card?: string }): Set<string> {
+  const mine = [...input.conversation.map((m) => m.content), input.deviceBook ?? '', input.card ?? ''].join('\n');
+  return new Set(tickerWords(mine));
+}
+
 /** Split a model's reply into the visible answer, its follow-up chips and any proposed action. */
-export function parseChatReply(text: string, actionsEnabled: boolean): { answer: string; suggestions: string[]; action: ProposedAction | null } {
+export function parseChatReply(text: string, actionsEnabled: boolean, allowedSymbols?: ReadonlySet<string>): { answer: string; suggestions: string[]; action: ProposedAction | null } {
   // Strip an echoed "Lyra:" turn label, then split off the FOLLOW_UPS line into suggestion chips.
   let cleaned = text.replace(/^\s*(?:Lyra|Assistant)\s*:\s*/i, '').trim();
 
@@ -83,14 +105,18 @@ export function parseChatReply(text: string, actionsEnabled: boolean): { answer:
 
   let answer = cleaned;
   let suggestions: string[] = [];
-  const m = cleaned.match(/^([\s\S]*?)\n+\s*FOLLOW[_ ]?UPS\s*:\s*([\s\S]*)$/i);
-  if (m) {
-    answer = m[1].trim();
-    suggestions = m[2]
+  // The marker may sit on its own line, run on after the answer, be bold ("**FOLLOW_UPS:**"), hyphenated
+  // or spaced, in any case. Whatever follows it is the chips; the marker itself is never shown.
+  const m = cleaned.match(FOLLOW_UPS_MARKER);
+  if (m && m.index !== undefined) {
+    answer = cleaned.slice(0, m.index).trim();
+    suggestions = cleaned
+      .slice(m.index + m[0].length)
       .split(/\s*\|\|\s*|\n+/)
-      .map((s) => s.replace(/^[-*\d.)\s]+/, '').trim())
-      .filter(Boolean)
-      .slice(0, 3);
+      .map((q) => q.replace(/^[-*\d.)\s]+/, '').replace(/\*+$/, '').trim())
+      .filter(Boolean);
+    if (allowedSymbols) suggestions = suggestions.filter((q) => namesOnlyAllowedTickers(q, allowedSymbols));
+    suggestions = suggestions.slice(0, 3);
   }
   return { answer: answer || cleaned, suggestions, action };
 }
@@ -136,7 +162,7 @@ export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
     return { system, prompt: `${history}\nLyra:` };
   },
   check(text, input, rendered) {
-    const { answer, suggestions, action } = parseChatReply(text, input.actionsEnabled);
+    const { answer, suggestions, action } = parseChatReply(text, input.actionsEnabled, readerSymbols(input));
     // The same doctrine the agent and GenUI paths enforce mechanically. The allow-set is every
     // numeral in what the model actually saw (system context + the screened history, so the
     // reader's own figures are echoable). Fabricated-figure sentences are stripped; advice and

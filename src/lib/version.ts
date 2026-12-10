@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.11',
+    date: '2026-12-10',
+    title: 'Ask Lyra no longer shows its follow-up marker',
+    highlights: [
+      'The follow-up questions under an answer now always become tappable chips; the raw FOLLOW_UPS line and the || separators are never shown, whichever model answers.',
+      'Follow-up chips no longer name a stock you have not mentioned or hold.',
+    ],
+  },
+  {
     version: '0.178.49',
     date: '2026-12-10',
     title: 'Setup steps show one idea at a readable size on a phone',
