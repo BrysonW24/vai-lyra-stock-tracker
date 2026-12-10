@@ -86,4 +86,12 @@ describe('alert badge on a fresh load', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(calls).toHaveLength(0);
   });
+
+  it('reads a neutral Alerts, never Live, for a signed-out visitor (the demo tour has no alerts)', async () => {
+    session.current = null;
+    render(<AlertStatusBadge />);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(screen.getByText('Alerts')).toBeTruthy();
+    expect(screen.queryByText('Live')).toBeNull();
+  });
 });

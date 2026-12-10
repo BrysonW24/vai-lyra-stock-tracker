@@ -20,6 +20,7 @@ export function AlertStatusBadge() {
   // Until the account read returns, the device default (Live) is a guess, not a fact: show a neutral
   // placeholder rather than a brief green Live that may be wrong.
   const [settled, setSettled] = useState(soloMode);
+  const [signedOut, setSignedOut] = useState(false);
   // The account decides what is sent: read it once where the badge lives, so a fresh load or a new
   // device does not say Live for an account with no pings, and the device zone reaches quiet hours.
   useEffect(() => {
@@ -32,7 +33,8 @@ export function AlertStatusBadge() {
       .then(async ({ data }) => {
         if (!live) return;
         // Signed out: there is no account to read, the device value is all there is.
-        if (!data.session) return setSettled(true);
+        // A visitor with no account has no alerts: stay neutral ("Alerts"), never the device default Live.
+        if (!data.session) return setSignedOut(true);
         // A failed, offline or demo reply is not an answer: the badge stays neutral rather than
         // settle on a device default (Live) that may be wrong for this account.
         if (await readAccountSnooze()) setSettled(true);
@@ -42,7 +44,7 @@ export function AlertStatusBadge() {
       live = false;
     };
   }, []);
-  const pending = !settled;
+  const pending = !settled || signedOut;
   const meta = unset || pending
     ? { dot: '#8b93a1', tone: 'border-line-strong bg-panel text-ink-2' }
     : (ALERT_MODES.find((m) => m.value === activeMode) ?? ALERT_MODES[0]);
@@ -67,7 +69,7 @@ export function AlertStatusBadge() {
     <button
       type="button"
       onClick={() => window.dispatchEvent(new Event(OPEN_ACCOUNT_MENU_EVENT))}
-      title={pending ? 'Alerts: could not read your account yet' : `Alerts: ${statusLabel} - tap to change`}
+      title={signedOut ? 'Alerts: sign in to set up alerts' : pending ? 'Alerts: could not read your account yet' : `Alerts: ${statusLabel} - tap to change`}
       className={`flex shrink-0 items-center gap-1.5 rounded-cell border px-2 py-1.5 text-[11px] font-medium transition hover:brightness-110 ${meta.tone}`}
     >
       <span className="relative flex h-1.5 w-1.5">

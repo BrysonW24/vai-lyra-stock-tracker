@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.44',
+    date: '2026-12-10',
+    title: 'The alert badge no longer says Live to a visitor with no account',
+    highlights: [
+      'A signed-out visitor now sees a neutral "Alerts" badge, not a green "Live": with no account there are no alerts to be live.',
+    ],
+  },
+  {
     version: '0.181.40',
     date: '2026-12-10',
     title: 'The alert badge stays neutral when your account cannot be read',

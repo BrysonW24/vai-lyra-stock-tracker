@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.181.44] - 2026-12-10
+
+The alert badge no longer says Live to a visitor with no account.
+
+### Changed
+
+- A signed-out visitor now sees a neutral "Alerts" badge, not a green "Live": with no account there are no alerts to be live.
+
 ## [0.181.40] - 2026-12-10
 
 The alert badge stays neutral when your account cannot be read.
@@ -3996,7 +4004,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.40...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.44...HEAD
+[0.181.44]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.40...v0.181.44
 [0.181.40]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.40
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
