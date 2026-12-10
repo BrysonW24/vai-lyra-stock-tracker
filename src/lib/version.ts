@@ -27,8 +27,8 @@ export const RELEASES: Release[] = [
     date: '2026-12-10',
     title: 'Solo: see what "Clear local data" removes, and download a copy first',
     highlights: [
-      '"Clear local data" now opens a sheet that lists everything it removes from this browser: holdings, watchlist, plans, trade log, profile, PIN, AI key, preferences and saved notes. Nothing is removed until you choose "Clear everything"; Cancel and Escape keep it all.',
-      'New "Download a copy" beside the button in Solo and inside the sheet: one JSON file of what Lyra keeps in this browser. Your PIN, any AI key and any Slack link are left out of the file.',
+      '"Clear local data" now opens a sheet that lists everything it removes from this browser: holdings, watchlist, plans, trade log, profile, PIN, AI key, community voting key, preferences and saved notes. Nothing is removed until you choose "Clear everything"; Cancel and Escape keep it all.',
+      'New "Download a copy" beside the button in Solo and inside the sheet: one JSON file of your book, profile, settings and notes. Your PIN, any AI key, any Slack link and your community voting key are left out of the file, and so is anything the app has not named as safe to copy.',
     ],
   },
   {

@@ -155,7 +155,7 @@ export const saveAgent = (value: AgentSettings) => save(KEYS.agent, value);
 /** The button that does it, named the same wherever the reader is told to press it. */
 export const CLEAR_LOCAL_LABEL = 'Clear local data (this device)';
 
-/** Every key Lyra owns in this browser starts this way. The clear and the copy both go by it. */
+/** Every key Lyra owns in this browser starts this way. The clear goes by it; the copy goes by LOCAL_COPY_KEYS. */
 const LYRA_KEY = /^lyra[._:-]/;
 
 /**
@@ -170,12 +170,46 @@ export const CLEAR_LOCAL_REMOVES = [
   'Your profile (name, email, currency, region)',
   'Your PIN lock',
   'Any AI key you entered',
+  'Your community voting key',
   'Your preferences, alert settings and screen layout',
   'Saved prompts, research notes and setup answers',
 ] as const;
 
 /** What a copy leaves out, said in the sheet and in the file itself. */
-export const LOCAL_COPY_LEAVES_OUT = 'Your PIN, any AI key and any Slack link are left out of the copy.';
+export const LOCAL_COPY_LEAVES_OUT = 'Your PIN, any AI key, any Slack link and your community voting key are left out of the copy.';
+
+/**
+ * What a copy may carry: each key by its name and, for a key that holds a secret beside ordinary
+ * settings, the fields that may go. Anything not named here is left out, so a new key or field
+ * that identifies the reader or unlocks something stays out of the file until it is added here on
+ * purpose. The clear still goes by the prefix: it removes everything, named here or not.
+ */
+const LOCAL_COPY_KEYS: Readonly<Record<string, 'all' | readonly string[]>> = {
+  'lyra.portfolio.holdings': 'all',
+  'lyra.watchlist.items': 'all',
+  'lyra.holding.plans': 'all',
+  'lyra.trades.logs': 'all',
+  'lyra.trade.reasons': 'all',
+  [KEYS.profile]: 'all',
+  // Not apiKey.
+  [KEYS.ai]: ['mode', 'provider', 'model'],
+  // Not slackWebhook.
+  [KEYS.notifications]: ['telegramEnabled', 'telegramChatId', 'whatsappPhone'],
+  [KEYS.agent]: 'all',
+  'lyra.preferences.v1': 'all',
+  'lyra.alertPrefs': 'all',
+  'lyra.notificationPrefs.v1': 'all',
+  'lyra.chartIndicators.v2': 'all',
+  'lyra.commandLayout.v1': 'all',
+  'lyra.insightMode.v1': 'all',
+  'lyra.metricStripOrder.v1': 'all',
+  'lyra.momentumSlots': 'all',
+  'lyra.nav.primaries.v1': 'all',
+  'lyra.savedPrompts.v1': 'all',
+  'lyra.researchQueue.v1': 'all',
+  'lyra.onboarding.summary': 'all',
+  'lyra.onboarding.progress': 'all',
+};
 
 export interface LocalCopy {
   app: 'lyra';
@@ -187,25 +221,26 @@ export interface LocalCopy {
 }
 
 /**
- * One file of everything Lyra keeps in this browser, without the secrets: the PIN hash is dropped
- * and the AI key and Slack link are blanked. A value that is not JSON is kept as its text.
+ * One file of what the reader keeps in this browser: their book, profile, settings and notes.
+ * It is built from LOCAL_COPY_KEYS, so the PIN hash, the AI key, the Slack link, the community
+ * voting key and any key nobody has named are not in it. A value that is not JSON is kept as text.
  */
 export function buildLocalCopy(storage: Storage, now: Date = new Date()): LocalCopy {
   const data: Record<string, unknown> = {};
-  for (let i = 0; i < storage.length; i++) {
-    const key = storage.key(i);
-    if (!key || !LYRA_KEY.test(key) || key === KEYS.lock) continue;
-    const raw = storage.getItem(key) ?? '';
+  for (const [key, allowed] of Object.entries(LOCAL_COPY_KEYS)) {
+    const raw = storage.getItem(key);
+    if (raw === null) continue;
     let value: unknown = raw;
     try {
       value = JSON.parse(raw);
     } catch {
       /* kept as text */
     }
-    if (value && typeof value === 'object' && !Array.isArray(value)) {
+    if (allowed !== 'all') {
+      // Only the named fields of a stored object go. Anything else under this key goes nowhere.
+      if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
       const fields = value as Record<string, unknown>;
-      if (key === KEYS.ai) value = { ...fields, apiKey: '' };
-      if (key === KEYS.notifications) value = { ...fields, slackWebhook: '' };
+      value = Object.fromEntries(allowed.filter((field) => field in fields).map((field) => [field, fields[field]]));
     }
     data[key] = value;
   }
