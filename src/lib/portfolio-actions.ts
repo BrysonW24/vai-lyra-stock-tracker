@@ -217,7 +217,7 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
         ...words(
           !known ? { title: `${sym} is extended`, detail: `${gap}. ${scoreRead(h)}` } : {
             title: h.riskState === 'overextended' && h.scanned !== false ? `${sym} is ${move} and extended` : `${sym} is ${move} on what you paid`,
-            detail: `${h.unrealisedPnlPercent >= t.takeProfitPct ? `At or past the +${t.takeProfitPct}% mark ${lineOwner}. ` : ''}${scoreRead(h)}`,
+            detail: `${h.unrealisedPnlPercent >= t.takeProfitPct ? (input.riskComfort ? `At or past the +${t.takeProfitPct}% mark ${lineOwner}. ` : `You have not set a level for it; Lyra's default mark is +${t.takeProfitPct}%, and it is past that. `) : ''}${scoreRead(h)}`,
           },
           !known ? { title: `${sym} is extended`, detail: `${gap}. ${scoreRead(h)}` } : {
             title: h.scanned === false ? `${sym} is ${move} on what you paid - bank some?` : `${sym} is ${move} and extended - bank some?`,

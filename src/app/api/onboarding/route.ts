@@ -95,22 +95,22 @@ export async function POST(request: NextRequest) {
       const { error: profileError } = await supabase.from('operator_profiles').upsert(
         {
           user_id: user.id,
-          ...(profile
-            ? {
-                experience_level: profile.experienceLevel || null,
-                investing_style: profile.investingStyle || null,
-                preferred_timeframe: profile.preferredTimeframe || null,
-                risk_comfort: profile.riskComfort || null,
-                primary_goal: profile.primaryGoal || null,
-                // Beginner-specific fields
-                traded_before: profile.tradedBefore || null,
-                beginner_motivation: profile.beginnerMotivation || null,
-                beginner_knowledge: profile.beginnerKnowledge || null,
-                beginner_involvement: profile.beginnerInvolvement || null,
-                beginner_learning_style: profile.beginnerLearningStyle || null,
-                beginner_horizon: profile.beginnerHorizon || null,
-              }
-            : {}),
+          // Only the questions that were answered. An unanswered one is left out, so a later setup
+          // run cannot blank an answer that is already saved (board row 494).
+          ...answered({
+            experience_level: profile?.experienceLevel || undefined,
+            investing_style: profile?.investingStyle || undefined,
+            preferred_timeframe: profile?.preferredTimeframe || undefined,
+            risk_comfort: profile?.riskComfort || undefined,
+            primary_goal: profile?.primaryGoal || undefined,
+            // Beginner-specific fields
+            traded_before: profile?.tradedBefore || undefined,
+            beginner_motivation: profile?.beginnerMotivation || undefined,
+            beginner_knowledge: profile?.beginnerKnowledge || undefined,
+            beginner_involvement: profile?.beginnerInvolvement || undefined,
+            beginner_learning_style: profile?.beginnerLearningStyle || undefined,
+            beginner_horizon: profile?.beginnerHorizon || undefined,
+          }),
           ...answered({
             cash_available: capital?.cashAvailable,
             monthly_contribution: capital?.monthlyContribution,
@@ -157,7 +157,9 @@ export async function POST(request: NextRequest) {
             portfolio_risk_enabled: body.alerts.portfolioRiskAlerts,
             watchlist_trigger_enabled: body.alerts.watchlistTriggerAlerts,
             invalidation_enabled: body.alerts.signalInvalidationAlerts,
-            push_enabled: body.alerts.pushEnabled,
+            // Left out when not sent: a second run on a browser that has not granted Push shows the
+            // switch off by itself, and that must not be written over a saved "on".
+            ...(typeof body.alerts.pushEnabled === 'boolean' ? { push_enabled: body.alerts.pushEnabled } : {}),
             min_signal_score: body.alerts.minSignalScore ?? 75,
             paper_bot_alerts: body.alerts.paperBotAlerts,
             order_approval_alerts: body.alerts.orderApprovalAlerts,

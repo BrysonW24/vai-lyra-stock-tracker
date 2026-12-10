@@ -39,9 +39,24 @@ describe('POST /api/onboarding', () => {
     expect(columns('onboarding_progress')).toEqual(['operator_profile_completed', 'updated_at', 'user_id']);
   });
 
+  it('writes only the profile questions that were answered, so a later run cannot blank a saved answer', async () => {
+    await send({ profile: { riskComfort: 'aggressive', experienceLevel: '' } });
+    expect(columns('operator_profiles')).toEqual(['risk_comfort', 'updated_at', 'user_id']);
+  });
+
   it('one capital field writes only that field', async () => {
     await send({ capital: { cashAvailable: 500 } });
     expect(columns('operator_profiles')).toEqual(['cash_available', 'updated_at', 'user_id']);
+  });
+
+  it('alert choices sent without Push leave the saved Push choice alone', async () => {
+    await send({ alerts: { strongSetupAlerts: false, macroAlerts: true } });
+    expect(columns('user_alert_preferences')).toContain('macro_alerts');
+    expect(columns('user_alert_preferences')).not.toContain('push_enabled');
+
+    writes = [];
+    await send({ alerts: { strongSetupAlerts: false, pushEnabled: false } });
+    expect(writes[0].row.push_enabled).toBe(false);
   });
 
   it('refuses an empty body', async () => {

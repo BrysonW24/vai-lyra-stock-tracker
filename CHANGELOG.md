@@ -6,6 +6,26 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.191.0] - 2026-12-11
+
+Train 35: setup that never replaces what you saved, a truthful privacy page, readable examples, phone fixes.
+
+### Changed
+
+- Running setup again never replaces what you saved: a second run adds to your portfolio and watchlist and writes only the questions you answer in it; an account that has finished setup is taken home from a plain setup link, and Complete your profile and Answer again open the one question on your saved answers.
+- On an account setup only adds holdings: a ticker you already hold is left exactly as it is, every lot of it, and its row says You already hold NVDA, change it in Portfolio. The same holds with no account for a ticker saved on this device. A second run where only the Push switch changes is saved on a browser that has granted Push.
+- No text under 11px or tick box under 28px on a phone: a small fallback logo badge is drawn as the coloured tile alone with the ticker beside it, the investigation graph labels paint at 11px and its phone view is a list of every name with what it links to, and tick boxes and radio buttons are 28px on a touch screen.
+- The privacy page says what the app actually sends and keeps: usage analytics, the alert-open link, the Solo ticker requests (up to 30 per request), what /forget deletes, and that the answer to a reply is kept up to 7 days and readable by the people who run Lyra. Demo mode no longer claims to collect nothing at all.
+- Example text in a box reads as an example: it is a dim grey in both themes, the Log a trade boxes say e.g. NVDA, e.g. 10 and e.g. 120.50, and in the rating prompt Send is a flat grey button with a reason, Pick a star to send, until you pick a star.
+- One product name in every tab, and a main heading on every screen: every tab title follows the page then Lyra, Create account, AI Ops, Subscribe, each stock, theme and IPO page have their own title, and the pages that lacked a main heading have one for screen readers.
+- Subscribe: the example text in the boxes (NVDA, QQQ, CRWD and you@example.com) is drawn at 5 to 1 against the page and the box.
+- Copied trade plans give an expected return only from real history: Copy these numbers says Expectancy: not enough history yet unless the figure is measured, and the AI and a stock's past-signal summary get the same.
+- No goal set means no progress claim: Home draws no milestone, percent, bar or top-up nudge for a visitor with no goal, only the value and a Set a goal button, and a winner with no risk setting of yours says Lyra's default mark is +18% instead of reading as your own rule.
+- The home tile says Top riser only for a name that is rising: a first closing-in name that is flat or slipping reads Closing in with score 41, not rising yet.
+- Light theme: the education Next button and five more dark fills have a light value, the unselected Chart, Setup and Intel tabs on the home panels show their colour at full strength in both themes, and the Beta label on the tour reads at 4.5 to 1.
+- Small caps and themes on a phone: nothing is cut short (Backing and Bottleneck read whole, names wrap), the four score boxes sit two across, every pill, row, link and help button is a full-size tap target, and no text is under 12px.
+- Labels that fit and full-size buttons on Strategy Lab, Simulation, Commodities, Economy and Comparison: stat labels wrap at the same size instead of being cut, Simulation Lab's sizing figures sit two across on a narrow phone, and the section chips, source links and fold headers are full-size tap targets.
+
 ## [0.190.0] - 2026-12-11
 
 Train 34: tables that fit, a simpler Radar and Portfolio on a phone, split-day levels, honest Ask Lyra.
@@ -4157,7 +4177,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
 [0.188.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.188.0

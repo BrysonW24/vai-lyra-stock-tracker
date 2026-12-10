@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import './globals.css';
-import { BRAND_NAME, BRAND_TAGLINE } from '@/lib/brand';
+import { BRAND_NAME } from '@/lib/brand';
 import { PinGate } from '@/components/PinGate';
 import { UsageTracker } from '@/components/UsageTracker';
 import { ChunkReloadReset } from '@/components/ChunkReloadReset';
@@ -16,12 +16,12 @@ export const metadata: Metadata = {
   // Template so every page can set a one-word title and still carry the brand -
   // 40 tabs all reading the identical brand string made history/bookmarks useless.
   title: {
-    default: `${BRAND_NAME} - ${BRAND_TAGLINE}`,
+    default: BRAND_NAME,
     template: `%s · ${BRAND_NAME}`,
   },
   description: 'Deterministic momentum, portfolio, watchlist, and market-intelligence console for US technology stocks.',
   openGraph: {
-    title: `${BRAND_NAME} - ${BRAND_TAGLINE}`,
+    title: BRAND_NAME,
     description: 'US tech signals - scored, explained, overlaid on your book. Research, not advice; alerts when your setups trigger.',
     siteName: BRAND_NAME,
     type: 'website',
@@ -29,7 +29,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary',
-    title: `${BRAND_NAME} - ${BRAND_TAGLINE}`,
+    title: BRAND_NAME,
     description: 'US tech signals - scored, explained, overlaid on your book.',
     images: ['/icons/icon-512.png'],
   },
