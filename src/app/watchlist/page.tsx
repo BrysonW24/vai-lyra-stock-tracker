@@ -1,3 +1,4 @@
+import { scoreBandsText } from '@/lib/score-bands';
 import { BellPlus } from 'lucide-react';
 import { APPROACHING_RULE } from '@/lib/watchlist-rule';
 import { AppShell } from '@/components/AppShell';
@@ -24,6 +25,9 @@ export default async function WatchlistPage() {
   const watchlist = soloMode ? [] : data.watchlist;
   const approaching = watchlist.filter((item) => item.triggerState === 'approaching').length;
   const triggered = watchlist.filter((item) => item.triggerState === 'triggered').length;
+  // Only this reader's own names: the last run's global counts (names tracked, alerts sent across
+  // every account) are not theirs and are left off.
+  const scoredCount = watchlist.filter((item) => item.scanned !== false).length;
   const bestScore = Math.max(...watchlist.map((item) => item.signalScore), 0);
 
   return (
@@ -38,10 +42,7 @@ export default async function WatchlistPage() {
             ['Approaching', approaching.toString(), 'text-accent'],
             ['Triggered', triggered.toString(), triggered > 0 ? 'text-positive' : 'text-ink-3'],
             ['Best setup', bestScore.toString(), 'text-ink'],
-            ['Tracked', data.latestRun.watchlistOverlaysCreated.toString(), 'text-blue-focus'],
-            // Engine truth from the latest run - this tile used to hardcode 'Off', which was
-            // simply false for anyone with alerts configured.
-            ['Alerts sent', data.latestRun.alertsSent.toString(), data.latestRun.alertsSent > 0 ? 'text-positive' : 'text-ink-3'],
+            ['Scored', scoredCount.toString(), 'text-blue-focus'],
           ].map(([label, value, tone]) => (
             <div className="terminal-panel rounded-cell p-2" key={label} title={label === 'Approaching' ? APPROACHING_RULE : undefined}>
               <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{label}</p>
@@ -60,12 +61,12 @@ export default async function WatchlistPage() {
               {/* Desktop: help copy always visible. Mobile: collapsed behind a native
                   <details> so six lines of explanation stop pushing the list below the fold. */}
               <p className="mt-1 hidden text-[11px] leading-relaxed text-ink-3 md:block">
-                <span className="font-semibold text-ink-2">Setup score (0-100)</span> = how strongly each name reads as a beaten-down stock showing an early turn, from five signals: RSI in the reset band + an improving (still-negative) MACD histogram + price near its 60-day low + trend + volume. <span className="text-positive">60+</span> = watchlist-worthy, <span className="text-accent">75+</span> = alert. Higher means a clearer early-turn setup - not buying strength, and not a price target or fundamentals rating. {scoreCadence(soloMode)}
+                <span className="font-semibold text-ink-2">Setup score (0-100)</span> = how strongly each name reads as a beaten-down stock showing an early turn, from five signals: RSI in the reset band + an improving (still-negative) MACD histogram + price near its 60-day low + trend + volume. {scoreBandsText(!soloMode)} Higher means a clearer early-turn setup - not buying strength, and not a price target or fundamentals rating. {scoreCadence(soloMode)}
               </p>
               <details className="mt-1 md:hidden">
                 <summary className="cursor-pointer list-none py-1 font-mono text-[11px] text-blue-info">What does the setup score mean?</summary>
                 <p className="pb-1 text-[11px] leading-relaxed text-ink-3">
-                  <span className="font-semibold text-ink-2">Setup score (0-100)</span> = how strongly each name reads as a beaten-down stock showing an early turn, from five signals: RSI in the reset band + an improving (still-negative) MACD histogram + price near its 60-day low + trend + volume. <span className="text-positive">60+</span> = watchlist-worthy, <span className="text-accent">75+</span> = alert. {scoreCadence(soloMode)}
+                  <span className="font-semibold text-ink-2">Setup score (0-100)</span> = how strongly each name reads as a beaten-down stock showing an early turn, from five signals: RSI in the reset band + an improving (still-negative) MACD histogram + price near its 60-day low + trend + volume. {scoreBandsText(!soloMode)} {scoreCadence(soloMode)}
                 </p>
               </details>
             </div>

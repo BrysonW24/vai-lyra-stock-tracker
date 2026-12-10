@@ -435,9 +435,9 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
-0.182.89  2026-12-10  Trade plan: your own names first, and the trader words explained
-0.182.83  2026-12-10  Calculators take a typed figure and say what is wrong
-0.182.82  2026-12-10  Trade plan and Solo profile say what is wrong under the box
+0.184.83  2026-12-11  Trade plan: your own names first, and the trader words explained
+0.184.0  2026-12-11  Train 28: your own day everywhere, honest chat, typed calculators, safer Solo
+0.183.0  2026-12-10  Train 27: your own day, a reference stock list, marked samples, honest reads
 0.182.0  2026-12-10  Train 26: SEC 13F filings, stock-only regime, level alert switch, one-a-day reads
 0.181.27  2026-12-10  Investor Radar now reads the SEC filings
 0.181.0  2026-12-10  Train 25: ticker pages lead with the score, honest alert and scan wording

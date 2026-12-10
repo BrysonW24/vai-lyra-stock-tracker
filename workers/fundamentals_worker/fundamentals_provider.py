@@ -66,51 +66,65 @@ class FinnhubFundamentalsProvider:
         self.base_url = "https://finnhub.io/api/v1"
 
     def fetch_fundamentals(self, symbol: str) -> Fundamentals | None:
-        """Fetch fundamentals from Finnhub. A failed call raises; None means it had no data."""
+        """Fetch fundamentals from Finnhub. A failed call raises; None means it had no data.
+
+        Two documented endpoints, two calls per name: `stock/profile2` (name, industry, market cap)
+        and `stock/metric?metric=all` (TTM ratios). Only fields whose Finnhub name and unit are
+        documented are mapped; everything else stays None ("not available") rather than guessed.
+        """
         from workers.finnhub_http import finnhub_get
 
-        data = finnhub_get("company-basic-financials", {"symbol": symbol}, self.api_key)
+        profile = finnhub_get("stock/profile2", {"symbol": symbol}, self.api_key) or {}
+        data = finnhub_get("stock/metric", {"symbol": symbol, "metric": "all"}, self.api_key) or {}
+        return fundamentals_from_finnhub(symbol, profile, data.get("metric") or {})
 
-        if "series" not in data:
-            logger.warning(f"No financial series data for {symbol}")
-            return None
 
-        series = data.get("series", {})
-        annual = series.get("annual", {})
+def _num(value: object) -> float | None:
+    """A finite number, or None. Finnhub sends null, strings and 0 for 'unknown' in places."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    number = float(value)
+    return number if number == number and number not in (float("inf"), float("-inf")) else None
 
-        # Extract latest annual data
-        def get_latest(key: str) -> float | None:
-            if key not in annual:
-                return None
-            vals = annual[key]
-            if isinstance(vals, list) and vals:
-                latest = vals[0]
-                return float(latest.get("v")) if latest.get("v") is not None else None
-            return None
 
-        return Fundamentals(
-            symbol=symbol,
-            company_name=data.get("companyName", symbol),
-            sector=data.get("finnhubIndustry", "Technology"),
-            industry=data.get("finnhubIndustry", ""),
-            market_cap=get_latest("marketCapitalization"),
-            enterprise_value=get_latest("enterpriseValue"),
-            revenue=get_latest("revenue"),
-            revenue_growth_yoy=get_latest("revenueGrowth"),
-            gross_margin=get_latest("grossMargin"),
-            operating_margin=get_latest("operatingMargin"),
-            net_income=get_latest("netIncome"),
-            free_cash_flow=get_latest("freeCashFlow"),
-            ebitda=get_latest("ebitda"),
-            cash=get_latest("cash"),
-            debt=get_latest("debt"),
-            pe=get_latest("peRatio"),
-            forward_pe=get_latest("forwardPeRatio"),
-            price_to_sales=get_latest("priceToSalesTrailing12Months"),
-            ev_to_ebitda=get_latest("enterpriseValueOverEbitda"),
-            ev_to_revenue=get_latest("enterpriseValueOverRevenue"),
-            eps_growth=get_latest("epsGrowth"),
-        )
+def fundamentals_from_finnhub(symbol: str, profile: dict, metric: dict) -> Fundamentals | None:
+    """Map Finnhub profile2 + stock/metric payloads to a Fundamentals row (pure, so it is testable).
+
+    Units: marketCapitalization is USD millions (we store billions); the *TTM growth and margin
+    fields are already percent. Returns None when neither payload carries a usable number, so a
+    name Finnhub does not cover is 'no data' and not a row of blanks.
+    """
+    market_cap_m = _num(profile.get("marketCapitalization")) or _num(metric.get("marketCapitalization"))
+    mapped = dict(
+        market_cap=market_cap_m / 1000.0 if market_cap_m else None,
+        revenue_growth_yoy=_num(metric.get("revenueGrowthTTMYoy")),
+        gross_margin=_num(metric.get("grossMarginTTM")),
+        operating_margin=_num(metric.get("operatingMarginTTM")),
+        pe=_num(metric.get("peTTM")) or _num(metric.get("peBasicExclExtraTTM")),
+        price_to_sales=_num(metric.get("psTTM")),
+        eps_growth=_num(metric.get("epsGrowthTTMYoy")),
+    )
+    if all(value is None for value in mapped.values()):
+        logger.warning("No usable Finnhub fundamentals for %s", symbol)
+        return None
+    industry = str(profile.get("finnhubIndustry") or "")
+    return Fundamentals(
+        symbol=symbol,
+        company_name=str(profile.get("name") or symbol),
+        sector=industry or "Unknown",
+        industry=industry,
+        enterprise_value=None,
+        revenue=None,
+        net_income=None,
+        free_cash_flow=None,
+        ebitda=None,
+        cash=None,
+        debt=None,
+        forward_pe=None,
+        ev_to_ebitda=None,
+        ev_to_revenue=None,
+        **mapped,
+    )
 
 
 class DemoFundamentalsProvider:

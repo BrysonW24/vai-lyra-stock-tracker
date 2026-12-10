@@ -28,6 +28,7 @@ const session: facts.SessionFacts = {
 
 beforeEach(() => resetCacheForTests());
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.restoreAllMocks();
 });
@@ -55,6 +56,37 @@ describe('Solo market read', () => {
     expect(compute).toHaveBeenCalledTimes(1);
   });
 
+  it('does not keep a read of an older session for days when the newest session is a later one (row 492)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-10T11:44:00Z'));
+    vi.spyOn(facts, 'currentSession').mockResolvedValue('2026-12-09');
+    const compute = vi
+      .spyOn(facts, 'computeSessionFacts')
+      .mockResolvedValueOnce({ ok: true, facts: session }) // prices came back six days behind: the 4th
+      .mockResolvedValue({ ok: true, facts: { ...session, session: '2026-12-09', hash: 'new' } });
+    expect((await loadSoloRead())?.session).toBe('2026-12-04');
+    // Within the retry window it is not asked again...
+    expect((await loadSoloRead())?.session).toBe('2026-12-04');
+    expect(compute).toHaveBeenCalledTimes(1);
+    // ...and a few minutes later it is, and the right session replaces it.
+    vi.setSystemTime(new Date('2026-12-10T11:51:00Z'));
+    expect((await loadSoloRead())?.session).toBe('2026-12-09');
+    expect(compute).toHaveBeenCalledTimes(2);
+    // The right one is then kept.
+    expect((await loadSoloRead())?.session).toBe('2026-12-09');
+    expect(compute).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
+  it('works out again a kept read whose session is not the one it is kept under', async () => {
+    const { cacheSet } = await import('@/lib/cache');
+    await cacheSet('solo-read:v1:2026-12-09', { ...composeSoloRead(session) }, 4 * 86_400);
+    vi.spyOn(facts, 'currentSession').mockResolvedValue('2026-12-09');
+    const compute = vi.spyOn(facts, 'computeSessionFacts').mockResolvedValue({ ok: true, facts: { ...session, session: '2026-12-09', hash: 'n' } });
+    expect((await loadSoloRead())?.session).toBe('2026-12-09');
+    expect(compute).toHaveBeenCalledTimes(1);
+  });
+
   it('says data unavailable rather than showing part of a market', async () => {
     vi.spyOn(facts, 'currentSession').mockResolvedValue('2026-12-03');
     const compute = vi.spyOn(facts, 'computeSessionFacts').mockResolvedValue({ ok: false, reason: 'thin', covered: 1, listed: 4 });
@@ -67,7 +99,7 @@ describe('Solo market read', () => {
 
   it('names its source and promises no writer', () => {
     render(<SoloMarketReadView read={composeSoloRead(session)} />);
-    expect(screen.getByText(/Yahoo Finance daily prices, worked out 5 Dec/)).toBeTruthy();
+    expect(screen.getByText((_, el) => el?.tagName === 'P' && /Yahoo Finance daily prices, worked out 5 Dec/.test(el.textContent ?? ''))).toBeTruthy();
     expect(document.body.textContent).toContain('No model writes commentary here.');
     expect(document.body.textContent).not.toContain('published');
   });

@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { type AiProvider } from '@/lib/ai/gateway';
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
 import { askModel } from '@/lib/ai/model';
+import { finishChatReply } from '@/lib/ai/chat-reply';
 import { cardOwnsBook, loadReaderCard, renderContextCard, withoutSplitDoubt } from '@/lib/ai/card-grounding';
 import { asksAboutHistory, loadReaderHistory } from '@/lib/ai/reader-history';
-import { CHAT_ANSWER, parseChatReply, readerSymbols, type ChatTurn } from '@/lib/ai/prompts/chat';
+import { CHAT_ANSWER, readerSymbols, type ChatTurn } from '@/lib/ai/prompts/chat';
 import { withoutTradeTurns } from '@/lib/ai/trade-turns';
 import { figuresOnlyAnswer } from '@/lib/ai/figures-answer';
 import { explicitlyAsked, isOfferable, offerText } from '@/lib/ai/action-offer';
@@ -259,7 +260,10 @@ export async function POST(request: NextRequest) {
         text: overCash
           ? `A ${money(explicitTrade.notional, baseCurrency)} buy in ${explicitTrade.symbol} is more than your ${money(cash as number, baseCurrency)} available cash. I'll re-check on confirm - only confirm if you've topped up.`
           : proposal ?? `I can log a ${money(explicitTrade.notional, baseCurrency)} buy in ${explicitTrade.symbol}.${detail} I'll re-price at the live quote and update your holding after you confirm.`,
-        suggestions: [`What does ${explicitTrade.symbol} do?`, 'Show my portfolio risk after this', 'How much cash will I have left?'],
+        // With the book kept on the device the model cannot see it, so no chip may lead to a question about it.
+        suggestions: soloContext?.withheld
+          ? [`What does ${explicitTrade.symbol} do?`, `How does the scan read ${explicitTrade.symbol}?`]
+          : [`What does ${explicitTrade.symbol} do?`, 'Show my portfolio risk after this', 'How much cash will I have left?'],
         action: {
           type: 'log_trade',
           symbol: explicitTrade.symbol,
@@ -376,9 +380,9 @@ export async function POST(request: NextRequest) {
     const { action } = completion.value;
     // Last line of defence on every provider path: if a follow-up marker is still in the text, it is
     // moved into the chips and never shown. Chips never name a ticker the reader did not mention or hold.
-    const tidied = parseChatReply(completion.value.text, false, readerSymbols({ conversation: messages, deviceBook: soloGrounding, card: card ? renderContextCard(card) : '' }));
-    const finalText = tidied.answer;
-    const suggestions = completion.value.suggestions.length ? completion.value.suggestions : tidied.suggestions;
+    const finished = finishChatReply(completion.value.text, completion.value.suggestions, readerSymbols({ conversation: messages, deviceBook: soloGrounding, card: card ? renderContextCard(card) : '' }));
+    const finalText = finished.text;
+    const suggestions = finished.suggestions;
 
     // The Listening layer captures the question on purpose; the run itself is already on record.
     if (authenticated && last?.role === 'user') recordQuestionSignal(last.content);
