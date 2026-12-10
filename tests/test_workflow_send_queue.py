@@ -46,6 +46,27 @@ def jobs(text: str) -> dict[str, str]:
     return {name: "\n".join(body) for name, body in out.items()}
 
 
+# An env KEY (not a comment, not a bare mention) whose value reads the repository variable.
+PASSES_VARIABLE = re.compile(r"^\s*ENABLE_SEND_QUEUE:\s*.*\$\{\{[^}]*\bvars\.ENABLE_SEND_QUEUE\b[^}]*\}\}", re.M)
+
+
+def passes_variable(job_text: str) -> bool:
+    return PASSES_VARIABLE.search(job_text) is not None
+
+
+def test_what_counts_as_passing_the_variable() -> None:
+    good = "    env:\n      ENABLE_SEND_QUEUE: ${{ vars.ENABLE_SEND_QUEUE || 'false' }}\n"
+    assert passes_variable(good)
+    assert passes_variable("        env:\n          ENABLE_SEND_QUEUE: ${{ vars.ENABLE_SEND_QUEUE }}\n")
+    # A comment that names it, or a value hardcoded in the file, switches nothing on.
+    assert not passes_variable("    # ENABLE_SEND_QUEUE: ${{ vars.ENABLE_SEND_QUEUE }}\n    env: {}\n")
+    assert not passes_variable("    # remember to pass ENABLE_SEND_QUEUE here\n")
+    assert not passes_variable("    env:\n      ENABLE_SEND_QUEUE: 'false'\n")
+    assert not passes_variable("    env:\n      ENABLE_SEND_QUEUE: 'true'\n")
+    assert not passes_variable("    env:\n      ENABLE_SEND_QUEUE: ${{ secrets.SOMETHING_ELSE }}\n")
+    assert not passes_variable("    env:\n      OTHER: ${{ vars.ENABLE_SEND_QUEUE }}\n")  # wrong key
+
+
 def test_the_aware_senders_are_found() -> None:
     # If this list ever comes back empty the guard below would pass for the wrong reason.
     assert {"digest_job", "reader_guide", "delivery_canary", "review_job"} <= queue_aware_modules()
@@ -61,7 +82,7 @@ def test_every_job_that_runs_a_queue_aware_sender_passes_the_variable() -> None:
             if not senders:
                 continue
             ran += 1
-            if "ENABLE_SEND_QUEUE" not in body:
-                missing.append(f"{workflow.name} job '{name}' runs {', '.join(senders)} without ENABLE_SEND_QUEUE")
+            if not passes_variable(body):
+                missing.append(f"{workflow.name} job '{name}' runs {', '.join(senders)} without an env key ENABLE_SEND_QUEUE whose value reads vars.ENABLE_SEND_QUEUE")
     assert ran >= 3, "found too few jobs that run a queue-aware sender; the parser has drifted"
     assert not missing, "\n".join(missing)
