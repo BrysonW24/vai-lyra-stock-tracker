@@ -11,12 +11,14 @@ Run: python -m workers.reference_stocks.main
 
 from __future__ import annotations
 
+import csv
+import io
 import os
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Callable
 from urllib.parse import urlparse
 
-from workers.finnhub_http import FinnhubError, finnhub_get
+from workers.finnhub_http import FinnhubError, FinnhubKeyRefused, finnhub_get
 from workers.stock_scanner.config import load_settings
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.supabase_repo import SupabaseRepository
@@ -28,6 +30,9 @@ EXCHANGES = {"US": "", "AU": ".AX"}
 # Profile calls per run (about 54 a minute): 2,400 is about 45 minutes.
 BATCH = int(os.environ.get("REFERENCE_STOCKS_BATCH", "2400"))
 COMMON = "Common Stock"
+# The ASX's own listed-companies file is a fallback for names Finnhub will not list. OFF until the founder
+# has confirmed the ASX website terms allow storing the names and codes: set REFERENCE_STOCKS_ASX_FILE=1.
+ASX_FALLBACK_ON = os.environ.get("REFERENCE_STOCKS_ASX_FILE", "") == "1"
 
 
 def domain_of(url: str | None) -> str | None:
@@ -45,14 +50,74 @@ def symbol_of(raw: str, suffix: str) -> str:
     return raw if (not suffix or raw.endswith(suffix.upper())) else f"{raw}{suffix}"
 
 
-def listed(api_key: str, get=finnhub_get) -> dict[str, str]:
-    """Every common stock Finnhub lists on the exchanges above, as {symbol: name}."""
+ASX_FILE = "https://www.asx.com.au/asx/research/ASXListedCompanies.csv"
+
+
+def asx_listed(fetch: Callable[[str], str] | None = None) -> dict[str, str]:
+    """Every ASX-listed company from the ASX's own public listed-companies file, as {CODE.AX: name}.
+
+    Used when Finnhub will not list the ASX on this key. The file is the exchange's own list (company
+    name, code, GICS group), refreshed daily; only the name and code are kept, no prices or sizes.
+    """
+    if fetch is None:
+        import requests
+
+        def fetch(url: str) -> str:
+            response = requests.get(url, headers={"User-Agent": "Lyra research (listed names only)"}, timeout=60)
+            response.raise_for_status()
+            return response.text
+
+    lines = fetch(ASX_FILE).splitlines()
+    start = next((i for i, line in enumerate(lines) if line.lower().startswith("company name,")), None)
+    if start is None:
+        raise FinnhubError("ASX listed-companies file: header row not found")
     found: dict[str, str] = {}
+    for row in csv.DictReader(io.StringIO("\n".join(lines[start:]))):
+        code = (row.get("ASX code") or "").strip().upper()
+        name = (row.get("Company name") or "").strip().rstrip(".")
+        if 2 <= len(code) <= 5 and code.isalnum() and name:
+            found[f"{code}.AX"] = name.title()
+    return found
+
+
+def listed(
+    api_key: str,
+    get=finnhub_get,
+    refused: dict[str, str] | None = None,
+    asx: Callable[[], dict[str, str]] = asx_listed,
+    asx_fallback: bool | None = None,
+) -> dict[str, str]:
+    """Every common stock listed on the exchanges above, as {symbol: name}.
+
+    One exchange refusing (a free key is not allowed every exchange's list) does not stop the others:
+    the refusal is named, logged and recorded in `refused`, and the ASX falls back to its own public
+    file. It raises only when no exchange answered at all.
+    """
+    found: dict[str, str] = {}
+    refused = refused if refused is not None else {}
+    asx_fallback = ASX_FALLBACK_ON if asx_fallback is None else asx_fallback
     for exchange, suffix in EXCHANGES.items():
-        for row in get("stock/symbol", {"exchange": exchange}, api_key, timeout=60) or []:
+        try:
+            rows = get("stock/symbol", {"exchange": exchange}, api_key, timeout=60) or []
+        except FinnhubKeyRefused:
+            raise  # the key itself is refused: every exchange will be, and nothing may be written
+        except FinnhubError as exc:
+            refused[exchange] = str(exc)
+            LOGGER.warning("Finnhub refused the %s symbol list (%s)", exchange, exc)
+            rows = []
+        for row in rows:
             if row.get("type") != COMMON or not row.get("symbol"):
                 continue
             found[symbol_of(str(row["symbol"]), suffix)] = str(row.get("description") or row["symbol"]).title()
+    if asx_fallback and ("AU" in refused or not any(s.endswith(".AX") for s in found)):
+        try:
+            from_asx = asx()
+            found.update(from_asx)
+            LOGGER.info("ASX names from the ASX's own listed-companies file: %s", len(from_asx))
+        except Exception as exc:  # noqa: BLE001 - a missing fallback must not hide the Finnhub answer
+            LOGGER.warning("ASX listed-companies file unavailable (%s)", type(exc).__name__)
+    if not found:
+        raise FinnhubError("no exchange answered: " + "; ".join(f"{k}: {v}" for k, v in refused.items()))
     return found
 
 
@@ -117,17 +182,24 @@ def stored_rows(client: Any) -> list[dict[str, Any]]:
             return rows
 
 
-def run(client: Any, api_key: str, priority: set[str], get=finnhub_get, batch: int = BATCH, now: datetime | None = None) -> dict[str, int]:
+def run(client: Any, api_key: str, priority: set[str], get=finnhub_get, batch: int = BATCH, now: datetime | None = None, asx: Callable[[], dict[str, str]] = asx_listed, asx_fallback: bool | None = None) -> dict[str, int]:
     now = now or datetime.now(timezone.utc)
-    symbols = listed(api_key, get)
+    refused: dict[str, str] = {}
+    symbols = listed(api_key, get, refused, asx, asx_fallback)
+    # A name listed only by the ASX file (Finnhub refused the ASX) would be refused a profile too:
+    # it is stored by name and code alone, and no profile call is spent on it.
+    unprofilable = {s for s in symbols if s.endswith(".AX")} if "AU" in refused else set()
     profiled = {row["symbol"]: str(row["profiled_at"]) for row in stored_rows(client)}
     written = skipped = failed = 0
     for symbol in order(symbols, profiled, priority)[:batch]:
-        try:
-            profile = get("stock/profile2", {"symbol": symbol}, api_key)
-        except FinnhubError:
+        if symbol in unprofilable:
             profile = {}
-            failed += 1
+        else:
+            try:
+                profile = get("stock/profile2", {"symbol": symbol}, api_key)
+            except FinnhubError:
+                profile = {}
+                failed += 1
         row = row_from_profile(symbol, symbols[symbol], profile, now)
         if row is None and symbol in profiled:
             # A failed or empty call must never overwrite a name that was profiled before: its size and
@@ -144,7 +216,7 @@ def run(client: Any, api_key: str, priority: set[str], get=finnhub_get, batch: i
                 continue
         client.table("reference_stocks").upsert(row, on_conflict="symbol").execute()
         written += 1
-    return {"listed": len(symbols), "written": written, "skipped": skipped, "failed": failed}
+    return {"listed": len(symbols), "written": written, "skipped": skipped, "failed": failed, "refused": len(refused)}
 
 
 def known_symbols() -> set[str]:
@@ -162,9 +234,15 @@ def main() -> None:
     if table_missing(repo.client):
         print("::notice::reference_stocks does not exist yet (migration 089 not applied), so nothing was recorded.")
         return
-    counts = run(repo.client, api_key, known_symbols())
-    LOGGER.info("Reference stocks: listed=%s written=%s skipped=%s failed=%s", counts["listed"], counts["written"], counts["skipped"], counts["failed"])
-    if counts["written"] == 0 and counts["failed"] > 0:
+    try:
+        counts = run(repo.client, api_key, known_symbols())
+    except FinnhubKeyRefused as exc:
+        raise SystemExit(f"reference stocks: key refused, nothing written ({exc})") from None
+    LOGGER.info(
+        "Reference stocks: listed=%s written=%s skipped=%s failed=%s exchanges_refused=%s",
+        counts["listed"], counts["written"], counts["skipped"], counts["failed"], counts["refused"],
+    )
+    if counts["written"] == 0 and (counts["failed"] > 0 or counts["refused"] > 0):
         raise SystemExit("reference stocks: every profile call failed")
 
 

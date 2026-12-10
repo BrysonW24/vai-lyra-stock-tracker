@@ -5,7 +5,7 @@
  * book is read from this browser; only ticker symbols are asked about.
  */
 import { useEffect, useState } from 'react';
-import { relativeTime } from '@/lib/format';
+import { clockTime } from '@/lib/format';
 import { localDayIso } from '@/lib/local-day';
 import { holdingSplit, splitNote } from '@/lib/holding-splits';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
@@ -87,7 +87,7 @@ export function DividendsPanel({ data }: { data: Pick<DashboardData, 'mode' | 'p
       ) : (
         <>
           <p className="text-[11px] max-md:text-xs leading-relaxed text-ink-3">
-            Yahoo Finance price history{readAt ? `, read ${relativeTime(readAt)}` : ''}. Amounts are per share, in today&apos;s shares.
+            Yahoo Finance price history{readAt ? `, read ${clockTime(readAt)}` : ''}. Amounts are per share, in today&apos;s shares.
           </p>
           <p className="text-[11px] max-md:text-xs leading-relaxed text-ink-muted">
             {Object.values(loaded).some((entry) => entry?.dividends.some((d) => d.exDate > today))

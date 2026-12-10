@@ -1,5 +1,6 @@
 'use client';
 
+import { SourceLink } from '@/components/SourceLink';
 import { useEffect, useMemo, useState } from 'react';
 import { Bot, ChevronDown, ChevronUp, ExternalLink, Loader2, Radar } from 'lucide-react';
 import themesJson from '@/lib/generated/themes.json';
@@ -262,6 +263,7 @@ export function ScoutFeed() {
                           <> · <span className="text-blue-info">unmapped</span></>
                         ) : null}
                       </span>
+                      <span className="block"><SourceLink name={it.sourceName} href={it.url} /></span>
                     </span>
                   </li>
                 ))}

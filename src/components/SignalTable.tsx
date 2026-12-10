@@ -24,29 +24,58 @@ import {
 import { stateLabel } from '@/lib/portfolio-actions';
 import { useDirectCalls } from '@/components/DirectCalls';
 import { AllColumnsButton, FIT_BOX, LIST_UNTIL, TABLE_FROM, hiddenColumns, showFrom, useAllColumns, useBoxRem, type ShowFrom } from '@/components/tables/fit';
+import { isDailyRead } from '@/components/tickers/ScanDeltaPanel';
 
 // Per-column plain-English help + the academy module it deep-links to. Native title=
 // tooltips read this on hover; the header "?" drawer renders the same set so the two
 // can never drift. Definitions stay short - the module is the full explanation.
-const COLUMN_HELP: Array<HelpTerm & { tip: string }> = [
-  { term: 'Score', tip: '0-100 oversold-recovery score. Higher = a more beaten-down name showing an early turn.', what: '0-100 oversold-recovery score built from RSI, MACD, price location, trend and volume. Higher = a more beaten-down name showing an early turn - a dip catch, not buying strength.', moduleId: 'momentum-recovery' },
-  { term: 'Delta', tip: 'Change in score since the last scan. Positive = the setup is firming up.', what: 'How much the score moved since the previous scan. A rising delta means the composite picture is improving scan-over-scan.', moduleId: 'momentum-recovery' },
-  { term: 'Signal Status', tip: 'Lifecycle tag the engine assigns: strong / watchlist / weakening / overextended.', what: 'The setup tag the deterministic engine assigns - strong, watchlist, weakening, invalidated or overextended - based on where structure and momentum stand right now.', moduleId: 'momentum-recovery' },
-  { term: 'Action', tip: 'Suggested review state, e.g. weakening. Research only - never advice.', what: 'The review state the engine flags for a holding, e.g. weakening when a score has fallen. It is a prompt to look, never a buy or sell instruction.', moduleId: 'overextension' },
-  { term: 'RSI', tip: 'Relative Strength Index (0-100). Low and turning up can mean recovery; very high can mean overbought.', what: 'How hard the stock has been bought or sold lately, 0-100. Low and turning up can mean it is recovering; very high can mean it has run hot.', moduleId: 'rsi' },
-  { term: 'RSI Delta', tip: 'Change in RSI since the last scan. Up = momentum accelerating.', what: 'The change in RSI scan-over-scan. A rising RSI off a low reading is an early sign momentum is turning back up.', moduleId: 'rsi' },
-  { term: 'MACD Hist', tip: 'MACD histogram: recent momentum vs the longer trend. Negative-but-rising is an early turn.', what: 'The gap between the MACD line and its signal line. Shrinking toward zero or turning up means selling pressure is easing - an early turn signal.', moduleId: 'macd-histogram' },
-  { term: 'Hist Delta', tip: 'Change in the MACD histogram since the last scan. Up arrow = momentum recovering.', what: 'The slope of the MACD histogram scan-over-scan. A negative-but-rising histogram is a core trigger for a momentum-recovery setup.', moduleId: 'macd-histogram' },
-  { term: 'MACD State', tip: 'Trend regime: bullish/bearish, above/below the signal line.', what: 'The MACD regime the engine tracks - bullish_above, bullish_below, bearish_above, bearish_below - summarising trend direction and where momentum sits versus its signal line.', moduleId: 'macd' },
-  { term: 'Vol Ratio', tip: 'Volume vs its own average. Above 1x = heavier-than-usual participation confirming the move.', what: 'Recent volume against its own average. Above 1x means heavier-than-usual participation; above ~1.2x suggests real conviction behind the move.', moduleId: 'volume-confirmation' },
-  { term: 'vs 20MA', tip: 'Price distance from the 20-day moving average. Near it in an uptrend often marks support.', what: 'How far price sits from the 20-day simple moving average. Pulling back near the 20MA in an uptrend often finds support.', moduleId: 'moving-averages' },
-  { term: 'vs 50MA', tip: 'Price distance from the 50-day moving average - the medium-term trend filter.', what: 'How far price sits from the 50-day simple moving average, a medium-term trend reference.', moduleId: 'moving-averages' },
-  { term: 'vs 200MA', tip: 'Price distance from the 200-day moving average. Above it = long-term uptrend.', what: 'How far price sits from the 200-day simple moving average. Above it indicates a long-term uptrend.', moduleId: 'moving-averages' },
-  { term: '60D Low', tip: 'How far price has risen above its 60-period low. Near the low = early in a recovery.', what: 'How far the current price has risen from its recent low, as a percentage. Near the low is early in a recovery; far from it risks running into resistance.', moduleId: 'distance-from-low' },
-  { term: 'Lifecycle', tip: 'Where the signal sits in its life: new, confirmed, maturing, fading.', what: 'Where the signal sits across its life - the engine tracks whether a setup is freshly fired, confirmed, maturing or fading.', moduleId: 'momentum-recovery' },
-];
+//
+// The three Delta columns compare two reads, and which two depends on where the scores came
+// from: the previous trading day and the latest (scores recomputed on daily prices - Solo
+// always, an account normally), or the previous hourly scan and the latest (a row that kept
+// the worker's stored scan). The words follow the rows on screen, the same rule the ticker
+// page's panel uses (isDailyRead).
+export type ReadKind = 'daily' | 'scan' | 'mixed';
 
-const tip = (term: string): string => COLUMN_HELP.find((c) => c.term === term)?.tip ?? '';
+const SINCE: Record<ReadKind, { since: string; previous: string; over: string }> = {
+  daily: { since: 'since the previous trading day', previous: 'the previous trading day', over: 'day-over-day' },
+  scan: { since: 'since the last scan', previous: 'the previous scan', over: 'scan-over-scan' },
+  mixed: {
+    since: 'since the previous read - the previous trading day, or the last hourly scan for a name whose daily read failed',
+    previous: 'the previous read',
+    over: 'read-over-read',
+  },
+};
+
+/** Which two reads the Delta columns compare for the rows shown. Sample rows were not read at all, so they do not vote. */
+export function readKindOf(signals: SignalRow[], solo: boolean): ReadKind {
+  const read = signals.filter((s) => !s.sample);
+  if (read.length === 0) return solo ? 'daily' : 'mixed';
+  const daily = read.filter((s) => isDailyRead(s, solo)).length;
+  if (daily === read.length) return 'daily';
+  return daily === 0 ? 'scan' : 'mixed';
+}
+
+export function columnHelp(kind: ReadKind): Array<HelpTerm & { tip: string }> {
+  const { since, previous, over } = SINCE[kind];
+  return [
+    { term: 'Score', tip: '0-100 oversold-recovery score. Higher = a more beaten-down name showing an early turn.', what: '0-100 oversold-recovery score built from RSI, MACD, price location, trend and volume. Higher = a more beaten-down name showing an early turn - a dip catch, not buying strength.', moduleId: 'momentum-recovery' },
+    { term: 'Delta', tip: `Change in score ${since}. Positive = the setup is firming up.`, what: `How much the score moved since ${previous}. A rising delta means the composite picture is improving ${over}.`, moduleId: 'momentum-recovery' },
+    { term: 'Signal Status', tip: 'Lifecycle tag the engine assigns: strong / watchlist / weakening / overextended.', what: 'The setup tag the deterministic engine assigns - strong, watchlist, weakening, invalidated or overextended - based on where structure and momentum stand right now.', moduleId: 'momentum-recovery' },
+    { term: 'Action', tip: 'Suggested review state, e.g. weakening. Research only - never advice.', what: 'The review state the engine flags for a holding, e.g. weakening when a score has fallen. It is a prompt to look, never a buy or sell instruction.', moduleId: 'overextension' },
+    { term: 'RSI', tip: 'Relative Strength Index (0-100). Low and turning up can mean recovery; very high can mean overbought.', what: 'How hard the stock has been bought or sold lately, 0-100. Low and turning up can mean it is recovering; very high can mean it has run hot.', moduleId: 'rsi' },
+    { term: 'RSI Delta', tip: `Change in RSI ${since}. Up = momentum accelerating.`, what: `The change in RSI ${over}. A rising RSI off a low reading is an early sign momentum is turning back up.`, moduleId: 'rsi' },
+    { term: 'MACD Hist', tip: 'MACD histogram: recent momentum vs the longer trend. Negative-but-rising is an early turn.', what: 'The gap between the MACD line and its signal line. Shrinking toward zero or turning up means selling pressure is easing - an early turn signal.', moduleId: 'macd-histogram' },
+    { term: 'Hist Delta', tip: `Change in the MACD histogram ${since}. Up arrow = momentum recovering.`, what: `The slope of the MACD histogram ${over}. A negative-but-rising histogram is a core trigger for a momentum-recovery setup.`, moduleId: 'macd-histogram' },
+    { term: 'MACD State', tip: 'Trend regime: bullish/bearish, above/below the signal line.', what: 'The MACD regime the engine tracks - bullish_above, bullish_below, bearish_above, bearish_below - summarising trend direction and where momentum sits versus its signal line.', moduleId: 'macd' },
+    { term: 'Vol Ratio', tip: 'Volume vs its own average. Above 1x = heavier-than-usual participation confirming the move.', what: 'Recent volume against its own average. Above 1x means heavier-than-usual participation; above ~1.2x suggests real conviction behind the move.', moduleId: 'volume-confirmation' },
+    { term: 'vs 20MA', tip: 'Price distance from the 20-day moving average. Near it in an uptrend often marks support.', what: 'How far price sits from the 20-day simple moving average. Pulling back near the 20MA in an uptrend often finds support.', moduleId: 'moving-averages' },
+    { term: 'vs 50MA', tip: 'Price distance from the 50-day moving average - the medium-term trend filter.', what: 'How far price sits from the 50-day simple moving average, a medium-term trend reference.', moduleId: 'moving-averages' },
+    { term: 'vs 200MA', tip: 'Price distance from the 200-day moving average. Above it = long-term uptrend.', what: 'How far price sits from the 200-day simple moving average. Above it indicates a long-term uptrend.', moduleId: 'moving-averages' },
+    { term: '60D Low', tip: 'How far price has risen above its 60-period low. Near the low = early in a recovery.', what: 'How far the current price has risen from its recent low, as a percentage. Near the low is early in a recovery; far from it risks running into resistance.', moduleId: 'distance-from-low' },
+    { term: 'Lifecycle', tip: 'Where the signal sits in its life: new, confirmed, maturing, fading.', what: 'Where the signal sits across its life - the engine tracks whether a setup is freshly fired, confirmed, maturing or fading.', moduleId: 'momentum-recovery' },
+  ];
+}
 
 // Each column: its fixed width, and the box width (rem) from which it has room to show (0 = always).
 // The columns showing at any box width add up to no more than that width, so the table never runs
@@ -133,6 +162,9 @@ export function SignalTable({
   // Solo sends no alerts, and the seeded sample alerts are not ones Lyra sent: no column there.
   const showLastAlert = isSupabaseConfigured();
   const searchParams = useSearchParams();
+  // Solo has no scanner, so its rows are daily reads whether or not the page passed the Solo flag.
+  const help = useMemo(() => columnHelp(readKindOf(signals, soloPersonalize || !isSupabaseConfigured())), [signals, soloPersonalize]);
+  const tip = (term: string): string => help.find((c) => c.term === term)?.tip ?? '';
   const [search, setSearch] = useState(searchParams.get('search') ?? '');
   const [filter, setFilter] = useState<FilterMode>(compact ? 'all' : 'all');
   const [sort, setSort] = useState<SortMode>('score');
@@ -259,7 +291,7 @@ export function SignalTable({
               subtitle="Every column on the radar, in plain English"
               ariaLabel="What do these columns mean?"
               intro="The radar lists the deterministic signal fields the engine scores. Tap any term for the definition and a link into the academy."
-              terms={COLUMN_HELP}
+              terms={help}
             />
           </div>
           <p className="mt-1 font-mono text-xs text-ink-2">{pilotLine ? `${PILOT_OPENING} ` : ''}Showing {rows.length} of {signals.length} names</p>
@@ -383,7 +415,7 @@ export function SignalTable({
                 <td className={`${rowPadding} ${toneClass(signal.priceChange1d)}`}>{formatSignedPercent(signal.priceChange1d)}</td>
                 <td className={`${rowPadding} text-lg font-semibold text-ink`}>{signal.score}</td>
                 <td className={`${rowPadding} ${toneClass(signal.scoreDelta)}`}>{formatSignedNumber(signal.scoreDelta, 0)}</td>
-                <td className={rowPadding}><StatusBadge status={signal.status} /></td>
+                <td className={rowPadding}><StatusBadge status={signal.status} signal={signal} /></td>
                 <td className={rowPadding}>
                   <button
                     type="button"
@@ -432,7 +464,7 @@ export function SignalTable({
                 <div className="flex items-center gap-1.5">
                   <TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={16} />
                   <span className="font-mono text-sm font-semibold text-ink">{signal.symbol}</span>
-                  <StatusBadge status={signal.status} />
+                  <StatusBadge status={signal.status} signal={signal} />
                   <span className="ml-auto truncate text-[10px] text-accent">{stateLabel(signal.actionState, direct)}</span>
                 </div>
                 <p className="mt-0.5 truncate font-mono text-[10px] text-ink-2">
