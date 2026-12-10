@@ -56,8 +56,8 @@ describe('free pool tally', () => {
     await countPool('could_not_answer', NOW);
     const tally = await loadPoolTally(2, NOW);
     expect(tally?.days).toEqual([
-      { date: '2026-12-07', answered: 1, could_not_answer: 1, over_daily_ceiling: 0 },
-      { date: '2026-12-06', answered: 1, could_not_answer: 0, over_daily_ceiling: 0 },
+      { date: '2026-12-07', answered: 1, could_not_answer: 1, over_daily_ceiling: 0, house_fallback: 0 },
+      { date: '2026-12-06', answered: 1, could_not_answer: 0, over_daily_ceiling: 0, house_fallback: 0 },
     ]);
   });
 
@@ -77,6 +77,12 @@ describe('free pool tally', () => {
     telegramStatus = 200;
     await countPool('could_not_answer', NOW);
     expect(sent).toHaveLength(2);
+  });
+
+  it('counts a house-key fall-back without raising the operator alert', async () => {
+    await countPool('house_fallback', NOW);
+    expect(sent).toEqual([]);
+    expect((await loadPoolTally(1, NOW))?.days[0].house_fallback).toBe(1);
   });
 
   it('without an ops chat it counts and sends nothing', async () => {
