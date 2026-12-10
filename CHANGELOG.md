@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.188.162] - 2026-12-11
+
+The Solo badge says what Solo means when you tap it; the feedback form has labels and phone-sized fields.
+
+### Changed
+
+- Tapping the Solo badge in the top bar now says that everything is saved on this device and Solo sends no alerts, where before the explanation was a hover tip a phone never shows.
+- The feedback form labels its message and email fields, asks for an email address on the email keyboard, keeps both fields at a size a phone will not zoom into, and gives the trading-bot tick a full-height tap target.
+
 ## [0.188.0] - 2026-12-11
 
 Train 32: your own today, phone fixes, a shared Source link.
@@ -4127,7 +4136,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.162...HEAD
+[0.188.162]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.188.162
 [0.188.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.188.0
 [0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0
 [0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0

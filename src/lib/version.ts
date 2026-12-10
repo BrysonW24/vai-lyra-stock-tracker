@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.188.162',
+    date: '2026-12-11',
+    title: 'The Solo badge says what Solo means when you tap it; the feedback form has labels and phone-sized fields',
+    highlights: [
+      'Tapping the Solo badge in the top bar now says that everything is saved on this device and Solo sends no alerts, where before the explanation was a hover tip a phone never shows.',
+      'The feedback form labels its message and email fields, asks for an email address on the email keyboard, keeps both fields at a size a phone will not zoom into, and gives the trading-bot tick a full-height tap target.',
+    ],
+  },
+  {
     version: '0.188.0',
     date: '2026-12-11',
     title: 'Train 32: your own today, phone fixes, a shared Source link',
