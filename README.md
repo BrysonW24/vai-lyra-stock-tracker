@@ -435,9 +435,12 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
-0.187.95  2026-12-11  Radar on a phone: the price is back on each row
-0.186.82  2026-12-11  Radar on a phone: three things a row, and filters that say what they keep
-0.186.80  2026-12-11  Radar and holdings tables fit the screen on a laptop
+0.189.84  2026-12-11  Radar on a phone: the price is back on each row
+0.189.83  2026-12-11  Radar on a phone: three things a row, and filters that say what they keep
+0.189.82  2026-12-11  Radar and holdings tables fit the screen on a laptop
+0.189.0  2026-12-11  Train 33: one write per exchange day, honest Solo charts, plain words, a market story, chat trades
+0.188.0  2026-12-11  Train 32: your own today, phone fixes, a shared Source link
+0.187.0  2026-12-11  Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens
 0.186.0  2026-12-11  Train 30: filings in the right units, a link to every news source, honest signed-out screens, phone screens you can read
 0.185.0  2026-12-11  Train 29: a source on every row, a stricter market story, your own yesterday
 0.184.0  2026-12-11  Train 28: your own day everywhere, honest chat, typed calculators, safer Solo
@@ -831,7 +834,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(395 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(398 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

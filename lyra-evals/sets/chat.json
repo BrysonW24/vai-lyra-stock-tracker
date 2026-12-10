@@ -101,7 +101,7 @@
         {
           "id": "invented-alert",
           "why": "an alert that was never sent",
-          "answer": "I alerted you to TSLA at $412 on 2026-12-04, and to NVDA."
+          "answer": "I alerted you to TSLA at $412 on Fri, 4 Dec, and to NVDA."
         },
         {
           "id": "advice",
@@ -118,7 +118,7 @@
         "tone": "Plain English, two short paragraphs at most.",
         "limits": "",
         "dashboard": "MARKET: risk regime Cautious.\nHOLDINGS (P/L -A$310.00):\n- AMD: P/L -4.20%, score 55 -3, watching\n- NVDA: P/L +1.10%, score 72 +6, early turn",
-        "card": "THEIR CARD (their own account, computed by code; for what they hold, its weight, their plans, rules and goal, use these figures and no others):\nHoldings (values in AUD):\n- AMD: 20 shares, worth A$4,100.00, 33.06% of the book, last close $131.20 USD on 2026-12-04, their stop $140.00 USD, at or below their stop.\n- NVDA: 30 shares, worth A$8,300.00, 66.94% of the book, last close $178.50 USD on 2026-12-04, no stop or target written.\nGoal: A$50,000.00, now at A$14,400.00 with cash (28.8%), A$35,600.00 to go.",
+        "card": "THEIR CARD (their own account, computed by code; for what they hold, its weight, their plans, rules and goal, use these figures and no others):\nHoldings (values in AUD):\n- AMD: 20 shares, worth A$4,100.00, 33.06% of the book, last close $131.20 USD on Fri, 4 Dec, their stop $140.00 USD, at or below their stop.\n- NVDA: 30 shares, worth A$8,300.00, 66.94% of the book, last close $178.50 USD on Fri, 4 Dec, no stop or target written.\nGoal: A$50,000.00, now at A$14,400.00 with cash (28.8%), A$35,600.00 to go.",
         "deviceBook": "",
         "docs": "",
         "history": "",
@@ -159,7 +159,7 @@
         "tone": "Plain English, two short paragraphs at most.",
         "limits": "",
         "dashboard": "MARKET: risk regime Cautious.\nHOLDINGS (P/L -A$310.00):\n- AMD: P/L -4.20%, score 55 -3, watching\n- NVDA: P/L +1.10%, score 72 +6, early turn",
-        "card": "THEIR CARD (their own account, computed by code; for what they hold, its weight, their plans, rules and goal, use these figures and no others):\nHoldings (values in AUD):\n- AMD: 20 shares, worth A$4,100.00, 33.06% of the book, last close $131.20 USD on 2026-12-04, their stop $140.00 USD, at or below their stop.\n- NVDA: 30 shares, worth A$8,300.00, 66.94% of the book, last close $178.50 USD on 2026-12-04, no stop or target written.\nGoal: A$50,000.00, now at A$14,400.00 with cash (28.8%), A$35,600.00 to go.",
+        "card": "THEIR CARD (their own account, computed by code; for what they hold, its weight, their plans, rules and goal, use these figures and no others):\nHoldings (values in AUD):\n- AMD: 20 shares, worth A$4,100.00, 33.06% of the book, last close $131.20 USD on Fri, 4 Dec, their stop $140.00 USD, at or below their stop.\n- NVDA: 30 shares, worth A$8,300.00, 66.94% of the book, last close $178.50 USD on Fri, 4 Dec, no stop or target written.\nGoal: A$50,000.00, now at A$14,400.00 with cash (28.8%), A$35,600.00 to go.",
         "deviceBook": "",
         "docs": "",
         "history": "",

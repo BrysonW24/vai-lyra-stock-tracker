@@ -92,7 +92,8 @@ export function ActivationSequence({ mode = 'outro', onDone }: { mode?: 'intro' 
       showBack
       onContinue={handleAdvanceScene}
       showContinue={!isLastScene}
-      continueLabel={currentSceneIdx === SCENES.length - 2 ? 'Finish' : 'Continue'}
+      // The last scene carries its own finish button; the step before it only moves on to it.
+      continueLabel="Continue"
     >
       <SceneSlider sceneIndex={currentSceneIdx}>
         {/* Scene 1: Choose Market */}

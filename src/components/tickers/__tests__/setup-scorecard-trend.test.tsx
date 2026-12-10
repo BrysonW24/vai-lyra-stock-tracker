@@ -32,3 +32,16 @@ describe('trend word follows the trend score', () => {
     expect(container.textContent).not.toContain('constructive trend');
   });
 });
+
+describe('row 570: band words follow the reading', () => {
+  it('RSI 36.4 with 0.98x volume says in the band and confirms, never "wants" beside a met reading', () => {
+    const signal = { ...sig, rsi: 36.4, volumeRatio: 0.98, distanceFromLow: 4, macdHistogram: -0.1, macdState: 'Recovering', score: 60, status: 'watchlist_setup', scoreBreakdown: { rsiScore: 10, macdScore: 10, priceLocationScore: 10, trendScore: 5, volumeScore: 2 } } as unknown as SignalRow;
+    const text = render(<SetupScorecard signal={signal} />).container.textContent ?? '';
+    expect(text).toContain('RSI 36.4');
+    expect(text).toContain('in the band 35-50');
+    expect(text).toContain('0.98x volume');
+    expect(text).toContain('0.8x+ - confirms');
+    expect(text).not.toContain('wants 35-50');
+    expect(text).not.toContain('wants 0.8x+');
+  });
+});

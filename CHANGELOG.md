@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.187.95] - 2026-12-11
+## [0.189.84] - 2026-12-11
 
 Radar on a phone: the price is back on each row.
 
@@ -14,7 +14,7 @@ Radar on a phone: the price is back on each row.
 
 - On a phone each radar row shows the price again, beside the company name; only the name is shortened when space runs out.
 
-## [0.186.82] - 2026-12-11
+## [0.189.83] - 2026-12-11
 
 Radar on a phone: three things a row, and filters that say what they keep.
 
@@ -26,7 +26,7 @@ Radar on a phone: three things a row, and filters that say what they keep.
 - The Compact switch is shown only where the table is, since it did nothing to the phone list.
 - No text on the radar is under 12px on a phone, including the detail that opens from a row, its chart labels and the help panel. The close button on that detail is a full 44px target.
 
-## [0.186.80] - 2026-12-11
+## [0.189.82] - 2026-12-11
 
 Radar and holdings tables fit the screen on a laptop.
 
@@ -37,6 +37,48 @@ Radar and holdings tables fit the screen on a laptop.
 - Under the holdings table the Add holding and broker import forms sit side by side, with your plans and the signal overlay together beside or below them, so no card is left as an empty strip. While your plans load the card says so. An Add holding link in the table header goes to the form.
 - The button on both tables says how many columns are left out, for example "Show 9 more columns", so a missing column is never taken for missing data. It opens the full grid, which scrolls sideways, and then reads "Show fewer columns". The choice is remembered on this device.
 - A tablet keeps the table: it shows wherever its always-on columns fit (a 600px space or wider), and the short list only below that. Phone screens are unchanged.
+
+## [0.189.0] - 2026-12-11
+
+Train 33: one write per exchange day, honest Solo charts, plain words, a market story, chat trades.
+
+### Changed
+
+- The scanner writes a name's full price history once per exchange day, not twice: it compares against the newest stored signal at or before the bar and counts the day on the exchange's own calendar, so an ASX session that crosses UTC midnight is one day. On 10 December about 123,645 candle rows had been written twice.
+- Solo charts say what is true: the Economy tab points to the live ABS and RBA figures, Markets and Commodities say only what is not connected, the GDP tile says the headline is the change over the year, and the Saved page uses one name with an empty state that says how to save something.
+- Plain words on the demo: /trading and /small-caps give times in your own time zone and no internal ids, the home tiles say 4 holdings, 6 watched, hourly or daily and Lyra's bot, and the step before the end of the intro tour says Continue.
+- Ticker page: the setup scorecard says in the band 35-50 for an RSI of 36.4 and 0.8x+ confirms for 0.98x volume, and only says wants when the reading is outside the band; the still missing line says RSI is below 50 but not rising yet, and the Price as of tile wraps its words on a phone.
+- Today in the market: a card on the simple home screen and a full page tell the day as stored facts with sources, cut at the US close before the session described, with NYSE half-days and 2026 to 2028 holidays; a day whose headlines could not be read or hit the limit is said so under the story, in your own zone.
+- Ask Lyra: a trade typed in chat shows a card to confirm, the quote it uses says where it came from, and the Open trade log and Undo buttons are 44px tap targets on a phone.
+- The schema check that builds the database from nothing no longer fails from 11am to 9pm in Sydney: two test lots in its trade fee check now differ by price, so they can never collide. Nothing the check proves has changed.
+
+## [0.188.0] - 2026-12-11
+
+Train 32: your own today, phone fixes, a shared Source link.
+
+### Changed
+
+- The app decides today in your day, not the UTC day: before 11am in Sydney an IPO dated today no longer reads as past and the trade-journal, level, dividend and AI checks are no longer a day behind, because the web app uses your device zone in the browser and your saved zone on the server; a new account records your browser's zone at sign-up.
+- IPOs, the message schedule and Subscribe on a phone: the IPO tiles sit two across and grow to fit, the seven day buttons on the message schedule sit four across, Subscribe's labels are dark enough to read, and a long side-drawer title wraps with a full-size Close button.
+- A shared Source link component: the source's name, when it was read in your own zone, and a button that opens the original page; it only links real web addresses and says no link stored instead of pointing nowhere. Screens adopt it as each source's address is listed.
+
+## [0.187.0] - 2026-12-11
+
+Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens.
+
+### Changed
+
+- The top bar fits a phone and Change my setup works: the wand opens a short list where you pick one answer to change and each saves only that answer, the search hint reads Search ticker, switched-off alerts read Alerts off in plain grey, and the setup screens can no longer write blanks or defaults over a saved answer.
+- Lyra works from the keyboard: the first Tab press is Skip to content, the focused control has a 2px blue ring, the Explore menu and Quick tour keep Tab inside and close on Escape, and a screen reader no longer hears each company named twice.
+- The questions about you: a chosen answer is a solid blue button with a tick, there is one Continue button, the risk answer says what it changes, and opened on their own the questions no longer show a progress bar for a journey you are not on.
+- The Explore menu opens on six pages in Simple view, each with a line on what it is for, the first page is called Home everywhere, and the menu's buttons and tiles are at least 44px high on a phone.
+- Simple home lists the names you watch, each with its price, today's move, how Lyra reads it and how far the price is from your level, and What's new opens on the last five releases.
+- Simple home no longer flashes not priced while a price is still being read: the book says Reading the price, then either the price or Could not read it, and shows Not priced yet instead of $0.00.
+- Strategy Lab no longer slides sideways on a tablet: the wide matches table scrolls inside its own box.
+- Solo counts a flat day the same way as the written read, a move under 0.05% is flat, and no move is ever shown as -0.0%.
+- Add holding says which box is wrong in a plain sentence, saves nothing until the boxes are right, and its boxes are full-size tap targets with no text under 12px on a phone.
+- Score changes say which two reads they compare on the home board and the Charts page, since the previous trading day or since the last scan, and a name shown with sample figures says so.
+- Trade plan: your own names come first, stop, target, risk and max position each have a plain sentence, it says Add a stop to see this instead of a dash, and it no longer prints an expected return worked out from placeholder history.
 
 ## [0.186.0] - 2026-12-11
 
@@ -4131,10 +4173,13 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.95...HEAD
-[0.187.95]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.82...v0.187.95
-[0.186.82]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.80...v0.186.82
-[0.186.80]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.186.80
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.84...HEAD
+[0.189.84]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.83...v0.189.84
+[0.189.83]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.82...v0.189.83
+[0.189.82]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.189.82
+[0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
+[0.188.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.188.0
+[0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0
 [0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0
 [0.185.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.185.0
 [0.184.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.184.0

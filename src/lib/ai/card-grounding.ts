@@ -37,14 +37,21 @@ const PLAN_WORDS: Record<CardHolding['plan'], string> = {
   unpriced: 'plan not checked, no recent price',
 };
 
-function holdingLine(holding: CardHolding, currency: string, owns: boolean): string {
+/** A stored instant as the reader's calendar day, e.g. "Thu 10 Dec". Read in their zone, never cut from the UTC string. */
+export function dayInZone(iso: string, timeZone: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso).slice(0, 10);
+  return new Intl.DateTimeFormat('en-AU', { timeZone, weekday: 'short', day: 'numeric', month: 'short' }).format(d);
+}
+
+function holdingLine(holding: CardHolding, currency: string, owns: boolean, timeZone: string): string {
   if (holding.split === 'unchecked' || holding.split === 'unclear') {
     return `- ${holding.symbol}: ${holding.quantity} shares as recorded. Its value may not account for a share split, so give no value, weight, gain, stop or target for it.`;
   }
   const parts = [`${holding.quantity} shares`];
   if (owns) {
     parts.push(`worth ${formatCurrency(holding.value as number, currency)}`, `${holding.weightPct}% of the book`);
-    if (holding.price !== null) parts.push(`last close ${level(holding.symbol, holding.price)} on ${String(holding.priceAsOf).slice(0, 10)}`);
+    if (holding.price !== null) parts.push(`last close ${level(holding.symbol, holding.price)} on ${dayInZone(String(holding.priceAsOf), timeZone)}`);
   }
   if (holding.stop !== null) parts.push(`their stop ${level(holding.symbol, holding.stop)}`);
   if (holding.target !== null) parts.push(`their target ${level(holding.symbol, holding.target)}`);
@@ -86,14 +93,17 @@ export function withoutSplitDoubt(data: DashboardData, card: ContextCard | null)
   };
 }
 
+/** Where the reader is when the browser did not say. */
+export const DEFAULT_ZONE = 'Australia/Sydney';
+
 /** The block for the prompt, or '' when the card has nothing to say. */
-export function renderContextCard(card: ContextCard): string {
+export function renderContextCard(card: ContextCard, timeZone: string = DEFAULT_ZONE): string {
   const owns = cardOwnsBook(card);
   const lines: string[] = [];
 
   if (card.holdings === null) lines.push('Holdings: could not be read just now. Do not say they have none.');
   else if (card.holdings.length) {
-    lines.push(`Holdings (values in ${card.currency}):`, ...card.holdings.slice(0, MAX_LINES).map((holding) => holdingLine(holding, card.currency, owns)));
+    lines.push(`Holdings (values in ${card.currency}):`, ...card.holdings.slice(0, MAX_LINES).map((holding) => holdingLine(holding, card.currency, owns, timeZone)));
   }
 
   const rules = (card.openRules ?? []).map(ruleLine).filter((line): line is string => line !== null);

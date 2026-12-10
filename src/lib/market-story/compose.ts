@@ -1,14 +1,24 @@
-import { buildFacts, type StoryInputs } from './build-facts';
+import { buildFacts, type NewsNote, type StoryInputs } from './build-facts';
+import { formatSessionDay } from './zone';
 import { BEATS, type Beat, type Fact, type FactSource, type Story } from './types';
 
 const EMPTY_NOTES: Record<Beat, string> = {
   moved: 'No market snapshot to report from right now.',
   why: 'No clear reason in what Lyra reads.',
+  agree: 'No names or themes where several independent sources agree yet.',
   yours: 'Nothing on your names to report - add holdings or a watchlist to see them here.',
   next: 'Nothing dated in the next two weeks for your names.',
 };
 
 const sourceKey = (s: FactSource): string => `${s.name}|${s.url ?? ''}`;
+
+/** The sentence for a gap in the news, with its day in the reader's zone. */
+export function noteText(note: NewsNote, timeZone: string): string {
+  const day = note.at ? formatSessionDay(note.at, timeZone) : '';
+  if (note.kind === 'all') return 'News could not be read just now.';
+  if (note.kind === 'unread') return `News could not be read for ${day}.`;
+  return `Showing the latest ${note.limit} headlines of ${note.limit} or more for ${day}.`;
+}
 
 /** Assemble the story. Pure: same inputs, same story. */
 export function composeStory(input: StoryInputs): Story {
@@ -23,6 +33,7 @@ export function composeStory(input: StoryInputs): Story {
     beats,
     sources,
     sourceCount: sources.length,
+    notes: (input.newsNotes ?? []).map((n) => noteText(n, input.timeZone)),
     enough: beats.filter((b) => b.facts.length > 0).length >= 2,
   };
 }
