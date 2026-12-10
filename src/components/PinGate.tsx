@@ -62,6 +62,7 @@ export function PinGate() {
         <form
           onSubmit={(event) => {
             event.preventDefault();
+            if (entry.length < 4) return;
             void attempt();
           }}
           className="mt-4 space-y-3"
@@ -78,10 +79,16 @@ export function PinGate() {
             aria-label="PIN"
           />
           {error && <p className="text-xs text-negative">{error}</p>}
+          {entry.length < 4 && (
+            <p id="pin-unlock-why" className="text-xs text-ink-3">
+              Enter all four digits to unlock.
+            </p>
+          )}
           <button
             type="submit"
-            disabled={entry.length < 4}
-            className="w-full rounded-cell border border-accent-border bg-accent-tint px-4 py-2.5 text-sm font-semibold uppercase tracking-[0.12em] text-accent transition hover:brightness-110 disabled:opacity-40"
+            aria-disabled={entry.length < 4}
+            aria-describedby={entry.length < 4 ? 'pin-unlock-why' : undefined}
+            className="w-full rounded-cell border border-accent-border bg-accent-tint px-4 py-2.5 text-sm font-semibold uppercase tracking-[0.12em] text-accent transition hover:brightness-110 disabled:opacity-40 aria-disabled:opacity-40"
           >
             Unlock
           </button>

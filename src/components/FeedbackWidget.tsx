@@ -210,11 +210,21 @@ export function FeedbackWidget({ open: controlledOpen, onClose }: FeedbackWidget
                 {status === 'error' && <p className="text-[11px] text-negative">Something went wrong - please try again.</p>}
                 {status === 'notfiled' && <p className="text-[11px] text-negative">It was not filed on our board - please try again.</p>}
 
+                {/* Send waits for a message; it says so in words and stays reachable by keyboard. */}
+                {!message.trim() && (
+                  <p id="feedback-send-why" className="text-xs text-ink-3">
+                    Write your feedback above to send it.
+                  </p>
+                )}
                 <button
                   type="button"
-                  onClick={submit}
-                  disabled={!message.trim() || status === 'sending'}
-                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-cell border border-accent bg-accent-tint px-4 py-2.5 text-sm font-semibold uppercase tracking-[0.12em] text-accent transition hover:bg-accent-tint disabled:cursor-not-allowed disabled:opacity-50"
+                  onClick={() => {
+                    if (message.trim()) void submit();
+                  }}
+                  aria-disabled={!message.trim()}
+                  aria-describedby={!message.trim() ? 'feedback-send-why' : undefined}
+                  disabled={status === 'sending'}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-cell border border-accent bg-accent-tint px-4 py-2.5 text-sm font-semibold uppercase tracking-[0.12em] text-accent transition hover:bg-accent-tint disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
                 >
                   {status === 'sending' ? <Loader2 size={14} className="animate-spin" /> : 'Send feedback'}
                 </button>
