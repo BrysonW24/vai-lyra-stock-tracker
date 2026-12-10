@@ -45,6 +45,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 from workers.stock_scanner.config import Settings, load_settings
+from workers.stock_scanner.reader_day import reader_date
 from workers.stock_scanner.daily_read import (
     DEFAULT_TIMEZONE,
     GROUP_NAMES,
@@ -534,7 +535,7 @@ def load_holdings(client: Any, user_id: str, history: Any = None, today: date | 
             say = lambda held, level: unchecked_line(held, level, ask=False)  # noqa: E731 - a stop is not told what to place
             try:
                 with quiet_source():
-                    levels = position_levels(lot, history, today or datetime.now(timezone.utc).date())
+                    levels = position_levels(lot, history, today or reader_date())
             except Exception:  # noqa: BLE001 - not checked, and said so
                 levels, say = None, unread_line
             if levels is None:
@@ -566,7 +567,7 @@ def load_watchlist(client: Any, user_id: str, history: Any = None, today: date |
             )
     items = list(found.values())
     if history is not None:
-        items = adjust_watchlist_for_splits(items, history, today or datetime.now(timezone.utc).date())
+        items = adjust_watchlist_for_splits(items, history, today or reader_date())
     return sorted((WatchItem(i.symbol, i.target_price, i.reference_price, i.level_note, i.target_unchecked) for i in items), key=lambda w: w.symbol)
 
 
