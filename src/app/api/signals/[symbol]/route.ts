@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { buildLiveSignal } from '@/lib/live-signals';
-import { getOutcomeDistribution, formatOutcomeSummary } from '@/lib/outcomes';
+import { getOutcomeDistribution, formatOutcomeSummary, formatMeasuredOutcome } from '@/lib/outcomes';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { fetchAllRows } from '@/lib/supabase/paging';
 import { rateLimitShared } from '@/lib/ratelimit';
@@ -64,7 +64,8 @@ async function liveOutcomeSummary(status: string): Promise<{ summary: string; sa
     const caveat = rows.length < LOW_CONFIDENCE_BELOW ? ' Small sample - low confidence.' : '';
     const newest = newestSignalDate(rows);
     const age = newest ? ` Newest of them: ${dateWithAge(newest)}.` : '';
-    const summary = `${rows.length} past signal${rows.length !== 1 ? 's' : ''} returned ${med > 0 ? '+' : ''}${med.toFixed(1)}% over 20 days (${winRate}% win rate).${age}${caveat}`;
+    const mean = returns.reduce((a, b) => a + b, 0) / returns.length;
+    const summary = formatMeasuredOutcome({ count: rows.length, median: med, mean, winRatePct: winRate, newestNote: age, caveat });
     return { summary, sampleSize: rows.length };
   } catch {
     return null;
