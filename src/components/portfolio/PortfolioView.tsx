@@ -1,5 +1,7 @@
 'use client';
 
+import { localDayIso } from '@/lib/local-day';
+import { deviceTimezone } from '@/lib/timezone';
 import { bookTotals, totalsByCurrency, unpricedNote, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal } from '@/lib/portfolio-totals';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -54,7 +56,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
   // Client-side clock for CGT badges; set after mount to keep SSR/CSR markup identical.
   const [todayIso, setTodayIso] = useState('');
   useEffect(() => {
-    setTodayIso(new Date().toISOString().slice(0, 10));
+    setTodayIso(localDayIso(new Date(), deviceTimezone()));
   }, []);
 
   const [planRead, setPlanRead] = useState<PlanRead>({ state: 'loading', plans: new Map() });
