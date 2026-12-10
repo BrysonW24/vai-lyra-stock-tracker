@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.191.174] - 2026-12-11
+
+The money step is named Your money (optional), shows your currency and says Numbers only.
+
+### Changed
+
+- The money step was called "Set your operating context." It is now "Your money (optional)", each amount box shows your account currency code instead of a dollar sign, a letter typed into an amount is answered with "Numbers only.", and an amount is capped at a trillion instead of turning into exponent form.
+
 ## [0.191.0] - 2026-12-11
 
 Train 35: setup that never replaces what you saved, a truthful privacy page, readable examples, phone fixes.
@@ -4177,7 +4185,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.174...HEAD
+[0.191.174]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...v0.191.174
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0

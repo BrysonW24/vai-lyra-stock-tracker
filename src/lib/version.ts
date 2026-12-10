@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.191.174',
+    date: '2026-12-11',
+    title: 'The money step is named Your money (optional), shows your currency and says Numbers only',
+    highlights: [
+      'The money step was called "Set your operating context." It is now "Your money (optional)", each amount box shows your account currency code instead of a dollar sign, a letter typed into an amount is answered with "Numbers only.", and an amount is capped at a trillion instead of turning into exponent form.',
+    ],
+  },
+  {
     version: '0.191.0',
     date: '2026-12-11',
     title: 'Train 35: setup that never replaces what you saved, a truthful privacy page, readable examples, phone fixes',

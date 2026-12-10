@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { CapitalContext } from '@/lib/onboarding';
 import { Toggle } from '@/components/Toggle';
 
@@ -11,28 +11,38 @@ interface CapitalContextFormProps {
 }
 
 const fmtMoney = (n?: number) => (n == null ? '' : n.toLocaleString('en-US'));
-const parseMoney = (s: string): number | undefined => {
-  const digits = s.replace(/[^\d]/g, '');
-  return digits === '' ? undefined : Number(digits);
+/** The most an amount box takes: a trillion. Longer input is cut, never turned into 1e+21. */
+export const MAX_MONEY = 1_000_000_000_000;
+export const parseMoney = (s: string): number | undefined => {
+  const digits = s.replace(/[^\d]/g, '').slice(0, 13);
+  return digits === '' ? undefined : Math.min(Number(digits), MAX_MONEY);
 };
 
 const labelClass = 'text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3';
 const moneyInputClass =
   'h-8 w-full rounded-cell border border-line-strong bg-panel pl-6 pr-3 font-mono text-[13px] tabular-nums text-ink-title placeholder:text-ink-dim outline-none focus:border-accent/50';
 
-/** Money input with a $ prefix and live thousands-separator formatting. */
-function MoneyInput({ value, onChange, placeholder }: { value?: number; onChange: (v?: number) => void; placeholder: string }) {
+/** Money input with the account currency code beside it, live thousands separators, and a line when something was not a number. */
+function MoneyInput({ value, onChange, placeholder, currency }: { value?: number; onChange: (v?: number) => void; placeholder: string; currency: string }) {
+  const [notNumber, setNotNumber] = useState(false);
   return (
-    <div className="relative">
-      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-[13px] text-ink-dim">$</span>
-      <input
-        type="text"
-        inputMode="numeric"
-        className={moneyInputClass}
-        placeholder={placeholder}
-        value={fmtMoney(value)}
-        onChange={(e) => onChange(parseMoney(e.target.value))}
-      />
+    <div>
+      <div className="relative">
+        <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 font-mono text-[11px] text-ink-dim">{currency}</span>
+        <input
+          type="text"
+          inputMode="numeric"
+          aria-invalid={notNumber}
+          className={moneyInputClass.replace('pl-6', 'pl-10')}
+          placeholder={placeholder}
+          value={fmtMoney(value)}
+          onChange={(e) => {
+            setNotNumber(/[^\d,\s]/.test(e.target.value));
+            onChange(parseMoney(e.target.value));
+          }}
+        />
+      </div>
+      {notNumber && <p role="alert" className="mt-0.5 text-[11px] leading-snug text-negative">Numbers only.</p>}
     </div>
   );
 }
@@ -75,12 +85,12 @@ export function CapitalContextForm({ capital, onChange, onNext }: CapitalContext
 
         <label className="grid content-start gap-1">
           <span className={labelClass}>Cash available</span>
-          <MoneyInput value={capital.cashAvailable} onChange={(v) => handleChange('cashAvailable', v)} placeholder="50,000" />
+          <MoneyInput value={capital.cashAvailable} onChange={(v) => handleChange('cashAvailable', v)} placeholder="50,000" currency={capital.baseCurrency ?? 'AUD'} />
         </label>
 
         <label className="grid content-start gap-1">
           <span className={labelClass}>Monthly contribution</span>
-          <MoneyInput value={capital.monthlyContribution} onChange={(v) => handleChange('monthlyContribution', v)} placeholder="2,000" />
+          <MoneyInput value={capital.monthlyContribution} onChange={(v) => handleChange('monthlyContribution', v)} placeholder="2,000" currency={capital.baseCurrency ?? 'AUD'} />
         </label>
 
         <div className="grid content-start gap-1">
@@ -139,7 +149,7 @@ export function CapitalContextForm({ capital, onChange, onNext }: CapitalContext
         {capital.simulationEnabled && (
           <label className="grid gap-1 border-t border-line px-3 py-2">
             <span className={labelClass}>Default trade amount</span>
-            <MoneyInput value={capital.defaultTradeAmount} onChange={(v) => handleChange('defaultTradeAmount', v)} placeholder="2,000" />
+            <MoneyInput value={capital.defaultTradeAmount} onChange={(v) => handleChange('defaultTradeAmount', v)} placeholder="2,000" currency={capital.baseCurrency ?? 'AUD'} />
           </label>
         )}
       </div>
