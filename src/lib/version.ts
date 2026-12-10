@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.191.32',
+    date: '2026-12-11',
+    title: 'A Stored data page for the four tables that had no screen',
+    highlights: [
+      'Stored data shows market events, event risks, fundamentals snapshots and valuation figures, each with what it holds, where it came from and when it was last read.',
+      'An empty table says nothing is stored yet; a table that cannot be read says so instead of guessing.',
+    ],
+  },
+  {
     version: '0.191.31',
     date: '2026-12-11',
     title: 'The import says which currency and columns it reads',

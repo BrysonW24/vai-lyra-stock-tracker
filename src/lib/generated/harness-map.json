@@ -707,6 +707,8 @@
       "paths": [
         "src/app/account/",
         "src/app/awards/",
+        "src/app/data/",
+        "src/lib/stored-tables.ts",
         "src/app/story/",
         "src/app/briefing/",
         "src/app/calculators/",

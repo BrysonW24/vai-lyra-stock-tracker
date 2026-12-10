@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.191.32] - 2026-12-11
+
+A Stored data page for the four tables that had no screen.
+
+### Changed
+
+- Stored data shows market events, event risks, fundamentals snapshots and valuation figures, each with what it holds, where it came from and when it was last read.
+- An empty table says nothing is stored yet; a table that cannot be read says so instead of guessing.
+
 ## [0.191.31] - 2026-12-11
 
 The import says which currency and columns it reads.
@@ -4193,7 +4202,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.31...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.32...HEAD
+[0.191.32]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.31...v0.191.32
 [0.191.31]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.30...v0.191.31
 [0.191.30]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...v0.191.30
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
