@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.194.112',
+    date: '2026-12-11',
+    title: 'The nightly digest sends again with the send queue on',
+    highlights: [
+      'The daily digest, the weekly report and the monthly, quarterly and yearly reviews were refused by the send queue, which only accepts a morning or evening slot, so none of them went out once the queue was switched on. They now queue as an evening slot, and the queue refuses a wrong slot in tests.',
+    ],
+  },
+  {
     version: '0.194.0',
     date: '2026-12-11',
     title: 'Train 38: a true privacy line, honest provenance, stored-scan wording, open models first',
