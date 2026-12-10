@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.178.1] - 2026-12-10
+
+Opening a Telegram connect link no longer connects the chat by itself.
+
+### Changed
+
+- When you open a Connect Telegram link, Lyra now asks in the chat first and only connects when you tap Yes, so a link someone else sends you cannot attach your chat to their account.
+- A connect code whose expiry has been changed to a later time is refused.
+
 ## [0.176.0] - 2026-12-07
 
 Share splits counted in chat and marked where unchecked.
@@ -3895,7 +3904,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.1...HEAD
+[0.178.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.178.1
 [0.176.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.6...v0.176.0
 [0.175.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.5...v0.175.6
 [0.175.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.4...v0.175.5

@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.178.1',
+    date: '2026-12-10',
+    title: 'Opening a Telegram connect link no longer connects the chat by itself',
+    highlights: [
+      'When you open a Connect Telegram link, Lyra now asks in the chat first and only connects when you tap Yes, so a link someone else sends you cannot attach your chat to their account.',
+      'A connect code whose expiry has been changed to a later time is refused.',
+    ],
+  },
+  {
     version: '0.176.0',
     date: '2026-12-07',
     title: 'Share splits counted in chat and marked where unchecked',

@@ -63,7 +63,7 @@ import { record as recordInLedger, typeForGenerator, METRICS, type Metric } from
 import { readerForChat, recordFeedback, type FeedbackOutcome } from '@/lib/feedback/store';
 import { generationFromMarkup, nextStep, NOTE_REPLY, parseFeedbackData } from '@/lib/feedback/telegram-feedback';
 import { CONNECT_UNAVAILABLE, proofOwner } from '@/lib/notifications/chat-proof';
-import { completeTelegramPairing, disconnectChat, pairedAccountForChat } from '@/lib/notifications/telegram-pairing';
+import { checkTelegramPairing, completeTelegramPairing, disconnectChat, pairedAccountForChat, type PairingOutcome } from '@/lib/notifications/telegram-pairing';
 import { BRIEFING_NOT_YET, BRIEFING_WHEN, briefingIsOn } from '@/lib/briefing-schedule';
 import { linkIdentity, unlinkChat } from '@/lib/people/link';
 import { SUBSCRIBE_TOPICS, TELEGRAM_START_PREFIX } from '@/lib/subscribe';
@@ -182,6 +182,35 @@ interface ReplyContext {
   chatId: string;
   base: string;
   now: Date;
+  /** Buttons to put under the reply (set by a handler that needs a tap, not just a message). */
+  keyboard?: unknown;
+}
+
+/** A connect link only asks: the chat has to tap before it is connected (anyone can be sent a real link). */
+const CONNECT_CONFIRM_PREFIX = 'pc:';
+const CONNECT_CONFIRM_DATA = /^pc:[A-Za-z0-9]{1,48}$/;
+
+function connectConfirmReply(code: string): { text: string; keyboard: unknown } {
+  return {
+    text:
+      "Connect this chat to a Lyra account?\n\nOnly tap Yes if you just pressed Connect Telegram in your own Lyra account, on a screen you are looking at. If someone else sent you this link, do not tap it - ignore this message.",
+    keyboard: { inline_keyboard: [[{ text: 'Yes, connect this chat', callback_data: `${CONNECT_CONFIRM_PREFIX}${code}` }]] },
+  };
+}
+
+function pairingFailureReply(outcome: PairingOutcome | 'ready'): string {
+  switch (outcome) {
+    case 'unavailable':
+      return CONNECT_UNAVAILABLE;
+    case 'not_private':
+      return 'Connect Telegram from a private chat with this bot, not a group.';
+    case 'expired':
+      return 'That connect link has expired (they last 10 minutes). Open Lyra > Settings > Notifications and tap Connect Telegram again.';
+    case 'invalid':
+      return 'That connect link is not one Lyra recognises, or it was already used. Open Lyra > Settings > Notifications and tap Connect Telegram again.';
+    default:
+      return 'Something went wrong connecting this chat - tap the link again in a minute.';
+  }
 }
 
 async function startReply(args: string, ctx: ReplyContext): Promise<string> {
@@ -209,25 +238,26 @@ async function startReply(args: string, ctx: ReplyContext): Promise<string> {
     }
   }
   if (flow === TELEGRAM_START_PREFIX.pairing) {
-    const { outcome, userId } = await completeTelegramPairing(ctx.client, value, ctx.chatId, ctx.now);
-    if (outcome === 'paired' && userId) await linkIdentity('telegram', ctx.chatId, userId);
-    console.info(JSON.stringify({ at: 'telegram.webhook', event: 'pairing', outcome }));
-    switch (outcome) {
-      case 'paired':
-        return `If you did not just tap Connect Telegram in your own Lyra account, reply STOP now.\n\nConnected. Lyra alerts${briefingIsOn() ? ' and the evening briefing' : ''} for your account will arrive in this chat. ${briefingIsOn() ? '' : 'The evening briefing is not being sent yet. '}Manage them under Settings > Notifications; reply STOP to disconnect. That account can also download and delete what Lyra holds under this chat.`;
-      case 'unavailable':
-        return CONNECT_UNAVAILABLE;
-      case 'not_private':
-        return 'Connect Telegram from a private chat with this bot, not a group.';
-      case 'expired':
-        return 'That connect link has expired (they last 10 minutes). Open Lyra > Settings > Notifications and tap Connect Telegram again.';
-      case 'invalid':
-        return 'That connect link is not one Lyra recognises, or it was already used. Open Lyra > Settings > Notifications and tap Connect Telegram again.';
-      default:
-        return 'Something went wrong connecting this chat - tap the link again in a minute.';
-    }
+    // Opening the link connects nothing: the chat is asked first, and only its own tap connects.
+    const { outcome } = await checkTelegramPairing(ctx.client, value, ctx.chatId, ctx.now);
+    console.info(JSON.stringify({ at: 'telegram.webhook', event: 'pairing_check', outcome }));
+    if (outcome !== 'ready') return pairingFailureReply(outcome);
+    const confirm = connectConfirmReply(value);
+    ctx.keyboard = confirm.keyboard;
+    return confirm.text;
   }
   return `That link is not one Lyra recognises. Subscribe at ${ctx.base}/subscribe, or connect an account from Settings > Notifications.`;
+}
+
+/** The confirming tap: connect the chat to the code's owner and say what that means. */
+async function confirmConnect(code: string, chatId: string): Promise<string> {
+  const client = createSupabaseServiceClient();
+  if (!client) return NO_DATABASE;
+  const { outcome, userId } = await completeTelegramPairing(client, code, chatId, new Date());
+  if (outcome === 'paired' && userId) await linkIdentity('telegram', chatId, userId);
+  console.info(JSON.stringify({ at: 'telegram.webhook', event: 'pairing', outcome }));
+  if (outcome !== 'paired') return pairingFailureReply(outcome);
+  return `If you did not just tap Connect Telegram in your own Lyra account, reply STOP now.\n\nConnected. Lyra alerts${briefingIsOn() ? ' and the evening briefing' : ''} for your account will arrive in this chat. ${briefingIsOn() ? '' : 'The evening briefing is not being sent yet. '}Manage them under Settings > Notifications; reply STOP to disconnect. That account can also download and delete what Lyra holds under this chat.`;
 }
 
 function base(ctx: ReplyContext): string {
@@ -597,6 +627,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         );
         return NextResponse.json({ ok: true });
       }
+      // The connect confirmation. Only in the chat's own private conversation, and only its own tap.
+      if (query.data && CONNECT_CONFIRM_DATA.test(query.data)) {
+        const chatId = query.message ? String(query.message.chat.id) : String(query.from.id);
+        await answerCallbackQuery(query.id);
+        if (chatId !== String(query.from.id) || !allowMessage(chatId, Date.now())) return NextResponse.json({ ok: true });
+        const text = await confirmConnect(query.data.slice(CONNECT_CONFIRM_PREFIX.length), chatId);
+        await sendTelegramMessage(chatId, text, `connect:${query.id}`);
+        return NextResponse.json({ ok: true });
+      }
       // The buttons under a scheduled message. Only in the reader's own private chat.
       const action = parseActionData(query.data);
       if (action) {
@@ -682,6 +721,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   //    suppressed by the sender's idempotency dedupe instead of double-replying. A
   //    database error must never turn into a non-2xx (Telegram would retry it for ever).
   let reply: string;
+  let keyboard: unknown;
   try {
     const ctx: ReplyContext = { client: createSupabaseServiceClient(), chatId, base: appBaseUrl(request), now: new Date(nowMs) };
     // Free text sent as a reply to one of the bot's messages is feedback on that message. A command
@@ -691,11 +731,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // A circle member's STOP (their circle reads already paused): this route's stop, with the circle's line in it.
     if (circleStop !== null) reply = await stopReply(ctx, circleStop, circleMember);
     else reply = isFreeText && repliedTo?.from?.is_bot ? await noteReply(text, repliedTo, ctx) : await buildReply(parsed, ctx);
+    keyboard = ctx.keyboard;
   } catch (err) {
     console.warn(JSON.stringify({ at: 'telegram.webhook', event: 'reply_error', error: err instanceof Error ? err.name : 'unknown' }));
     reply = 'Something went wrong on our side - try again in a minute.';
   }
-  const delivery = await sendTelegramMessage(chatId, reply, `tg:webhook:${update.update_id}`);
+  const delivery = await sendTelegramMessage(chatId, reply, `tg:webhook:${update.update_id}`, keyboard ? { replyMarkup: keyboard } : undefined);
   if (delivery.status === 'failed') {
     console.warn(
       JSON.stringify({ at: 'telegram.webhook', event: 'reply_failed', chatId, error: delivery.errorMessage }),
