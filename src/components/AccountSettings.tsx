@@ -381,11 +381,11 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
                     ref={emojiInputRef}
                     value={profile.avatarEmoji}
                     onChange={(event) => pickEmoji(event.target.value)}
-                    aria-label="Tap to pick an emoji from your keyboard"
+                    aria-label="Pick an emoji from your keyboard"
                     className="absolute inset-0 h-full w-full cursor-pointer rounded-full bg-transparent text-transparent caret-transparent opacity-0"
                   />
                 </label>
-                <p className="text-[10px] leading-snug text-ink-3">Tap the circle to pick any emoji from your keyboard.</p>
+                <p className="text-[10px] leading-snug text-ink-3">Select the circle to pick any emoji from your keyboard.</p>
               </div>
             </div>
             <div>
@@ -394,7 +394,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
                 id="acct-name"
                 className={profileProblems.name ? `${profileInputClass} ${FIELD_INVALID_CLASS}` : profileInputClass}
                 value={profile.displayName}
-                placeholder="e.g. Bryson"
+                placeholder="e.g. Sam"
                 maxLength={NAME_MAX}
                 onChange={(event) => {
                   setProfile({ ...profile, displayName: event.target.value });
