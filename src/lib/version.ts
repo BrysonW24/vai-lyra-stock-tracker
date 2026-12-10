@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.185.133',
+    date: '2026-12-11',
+    title: 'A holding typed in setup with no price is kept, with no cost saved',
+    highlights: [
+      'In setup on an account, a holding with a share count and no price is now saved with no cost, the same as ticking "I don\'t know my cost" in Portfolio. Before, it was sent as a price of 0 and refused, or refused as incomplete.',
+      'A price of 0, or a word in the price box, is still refused and named: that is a free position or a typo, not a missing cost.',
+    ],
+  },
+  {
     version: '0.184.78',
     date: '2026-12-11',
     title: 'Setup boxes that say what they did, and a share count that is never made up',

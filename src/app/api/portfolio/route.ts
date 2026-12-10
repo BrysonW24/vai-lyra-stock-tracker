@@ -24,7 +24,8 @@ interface ReplacePortfolioRequest {
   holdings: Array<{
     symbol: string;
     quantity: number | string;
-    averageBuyPrice: number | string;
+    /** Null, empty or left out keeps the holding with no cost saved, as POST does. 0 is still refused. */
+    averageBuyPrice?: number | string | null;
     brokerageFee?: number | string;
     purchaseDate?: string;
     notes?: string;
@@ -206,8 +207,12 @@ export async function PUT(request: NextRequest) {
         const typed = String(h.symbol ?? '').toUpperCase().trim();
         const symbol = resolvedSymbols.get(typed);
         const quantity = parseFloat(String(h.quantity ?? 0));
-        const averageBuyPrice = parseFloat(String(h.averageBuyPrice ?? 0));
-        if (!symbol || !(quantity > 0) || !(averageBuyPrice > 0)) {
+        // No cost saved: a price that is null, empty or left out. The row is kept with no cost (shown
+        // as "No cost saved"), the same rule as POST. A typed price must still be a number above zero:
+        // 0 is a free position and a word is a typo, so those rows are skipped and named.
+        const noCost = h.averageBuyPrice === undefined || h.averageBuyPrice === null || String(h.averageBuyPrice).trim() === '';
+        const averageBuyPrice = noCost ? null : parseFloat(String(h.averageBuyPrice));
+        if (!symbol || !(quantity > 0) || (averageBuyPrice !== null && !(averageBuyPrice > 0))) {
           if (typed && !skipped.includes(typed)) skipped.push(typed);
           return null;
         }

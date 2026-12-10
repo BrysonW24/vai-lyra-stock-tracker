@@ -86,6 +86,36 @@ describe('portfolio route symbols', () => {
     expect(inserted.every((row) => row.average_buy_price === null && row.quantity === 3)).toBe(true);
   });
 
+  it('PUT keeps a holding with no cost when the price is null, empty or left out, and never stores 0', async () => {
+    const res = await PUT(
+      request('PUT', {
+        holdings: [
+          { symbol: 'aaa', quantity: 3, averageBuyPrice: null },
+          { symbol: 'bbb', quantity: 4, averageBuyPrice: '' },
+          { symbol: 'ccc', quantity: 5 },
+        ],
+      }),
+    );
+    expect(await res.json()).toMatchObject({ ok: true, inserted: 3, skipped: [] });
+    expect(inserted.map((row) => [row.quantity, row.average_buy_price])).toEqual([[3, null], [4, null], [5, null]]);
+  });
+
+  it('PUT still skips and names a price of 0 or a word, and saves the rest', async () => {
+    ensureTickerExists.mockImplementation(async (symbol: string) => ({ ok: true, symbol }));
+    const res = await PUT(
+      request('PUT', {
+        holdings: [
+          { symbol: 'FREE', quantity: 3, averageBuyPrice: 0 },
+          { symbol: 'TYPO', quantity: 3, averageBuyPrice: 'abc' },
+          { symbol: 'GOOD', quantity: 2, averageBuyPrice: 10 },
+        ],
+      }),
+    );
+    expect(await res.json()).toMatchObject({ ok: true, inserted: 1, skipped: ['FREE', 'TYPO'], added: ['GOOD'] });
+    expect(inserted).toHaveLength(1);
+    expect(inserted[0]).toMatchObject({ symbol: 'GOOD', average_buy_price: 10 });
+  });
+
   it('POST still refuses a price of 0 or a word: that is a free position or a typo, not "no cost"', async () => {
     expect((await POST(request('POST', { symbol: 'cba', quantity: 3, averageBuyPrice: 0 }))).status).toBe(400);
     expect((await POST(request('POST', { symbol: 'cba', quantity: 3, averageBuyPrice: 'abc' }))).status).toBe(400);

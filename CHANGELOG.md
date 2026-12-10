@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.185.133] - 2026-12-11
+
+A holding typed in setup with no price is kept, with no cost saved.
+
+### Changed
+
+- In setup on an account, a holding with a share count and no price is now saved with no cost, the same as ticking "I don't know my cost" in Portfolio. Before, it was sent as a price of 0 and refused, or refused as incomplete.
+- A price of 0, or a word in the price box, is still refused and named: that is a free position or a typo, not a missing cost.
+
 ## [0.184.78] - 2026-12-11
 
 Setup boxes that say what they did, and a share count that is never made up.
@@ -4093,7 +4102,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.78...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.133...HEAD
+[0.185.133]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.78...v0.185.133
 [0.184.78]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.76...v0.184.78
 [0.184.76]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.184.76
 [0.184.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.184.0
