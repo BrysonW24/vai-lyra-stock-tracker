@@ -61,11 +61,11 @@ const ACTION_VERBS: Record<string, ProposedAction['type']> = {
 /**
  * Where the follow-up chips start. Strict on purpose: ordinary prose such as "useful follow-ups: check
  * the RSI" or "you can ask follow-ups: anything" must pass through whole. The marker counts when it is
- * the literal FOLLOW_UPS: in capitals (anywhere, so a run-on after the answer is caught), bold, or at the
+ * the all-capitals FOLLOW_UPS: / FOLLOW-UPS: / FOLLOW UPS: (anywhere, so a run-on after the answer is caught), bold, or at the
  * start of a line (lower case, hyphenated or spaced).
  */
 const FOLLOW_UPS_MARKERS: RegExp[] = [
-  /[ \t]*FOLLOW_UPS\s*:\s*\**/,
+  /[ \t]*FOLLOW[\s_-]?UPS\s*:\s*\**/, // all capitals only (no i flag): FOLLOW_UPS, FOLLOW-UPS, FOLLOW UPS
   /[ \t]*\*\*\s*FOLLOW[\s_-]?UPS\s*:?\s*\*\*\s*:?\s*/i,
   /^[ \t]*(?:[-*>]\s*)*FOLLOW[\s_-]?UPS\s*:\s*/im,
 ];

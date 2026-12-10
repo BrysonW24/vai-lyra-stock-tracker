@@ -52,6 +52,17 @@ describe('follow-ups in a chat answer', () => {
     },
   );
 
+  it.each(['FOLLOW-UPS:', 'FOLLOW UPS:'])('catches the all-capitals run-on marker %s mid-line', (marker) => {
+    const out = parseChatReply(`The score is a 0-100 read. ${marker} How does the score work? || What does RSI mean?`, false);
+    expect(out.answer).toBe('The score is a 0-100 read.');
+    expect(out.suggestions).toEqual(['How does the score work?', 'What does RSI mean?']);
+  });
+
+  it.each(['Follow-ups', 'follow ups', 'Follow Ups'])('keeps mixed or lower case %s: mid-line as prose', (word) => {
+    const text = `Some ideas. ${word}: check the RSI first.`;
+    expect(parseChatReply(text, false).answer).toBe(text);
+  });
+
   it('drops a lower-case known ticker the reader never mentioned', () => {
     const visitor = readerSymbols({ conversation: [{ role: 'user', content: 'hello' }] });
     expect(parseChatReply('Ok.\nFOLLOW_UPS: what about amd? || What does RSI mean?', false, visitor).suggestions).toEqual(['What does RSI mean?']);
