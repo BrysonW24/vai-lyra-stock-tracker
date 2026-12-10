@@ -14,14 +14,6 @@ A stored hourly scan says its averages are hourly bars, not days.
 
 - When prices could not be re-read and a ticker shows the worker's last hourly scan, its averages read "200 bars (hourly)", "50 bars (hourly)" and "20 bars (hourly)" (about 31, 8 and 3 trading days) and RSI reads "RSI 14 (hourly bars)", on the radar table, the ticker page, the setup read and the model lab. A line says why it is shown. A recomputed row keeps the day wording.
 
-## [0.183.31] - 2026-12-10
-
-A stored hourly scan says its averages are hourly bars, not days.
-
-### Changed
-
-- When prices could not be re-read and a ticker shows the worker's last hourly scan, its averages read "200 bars (hourly)", "50 bars (hourly)" and "20 bars (hourly)" (about 31, 8 and 3 trading days) and RSI reads "RSI 14 (hourly bars)", on the radar table, the ticker page, the setup read and the model lab. A line says why it is shown. A recomputed row keeps the day wording.
-
 ## [0.183.0] - 2026-12-10
 
 Train 27: your own day, a reference stock list, marked samples, honest reads.
