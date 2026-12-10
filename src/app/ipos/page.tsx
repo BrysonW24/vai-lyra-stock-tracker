@@ -19,7 +19,7 @@ export default async function IposPage() {
         {ipoData.source === 'unavailable' ? (
           <DataUnavailable what="the IPO calendar" />
         ) : ipoData.ipos.length === 0 ? (
-          <NothingSyncedYet what="IPO listings" />
+          <NothingSyncedYet what="IPO listings" checkedAt={ipoData.updatedAt} next={{ href: '/calendar', label: 'Back to Calendar' }} />
         ) : (
           <IpoExplorer ipos={ipoData.ipos} source={ipoData.source} updatedAt={ipoData.updatedAt} />
         )}

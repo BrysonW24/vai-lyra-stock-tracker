@@ -134,6 +134,7 @@
         "src/lib/trade-snapshots.ts",
         "src/lib/universe.ts",
         "src/lib/watchlist-rule.ts",
+        "src/lib/day-change.ts",
         "src/lib/twin/",
         "src/lib/request-signal.ts"
       ],
@@ -789,7 +790,8 @@
         "public/",
         "src/lib/launcher-events.ts",
         "src/lib/solo-not-scored.ts",
-        "src/lib/today.ts"
+        "src/lib/today.ts",
+        "src/lib/nav-labels.ts"
       ],
       "chains": [
         "ux-surface"
