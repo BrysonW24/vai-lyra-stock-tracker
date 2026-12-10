@@ -118,7 +118,8 @@ export function SchedulePicker() {
                 {key === 'morningDays' && (
                   <p className="mb-1 text-sm text-ink-3">Saturday is on by default because Saturday morning in Sydney is when Friday&apos;s US session is reported.</p>
                 )}
-                <div className="grid grid-cols-7 gap-1">
+                {/* Four across on a phone: seven across made each day narrower than 44px. */}
+                <div className="grid grid-cols-4 gap-1 sm:grid-cols-7">
                   {WEEK.map((day) => {
                     const on = form[key].includes(day.id);
                     return (

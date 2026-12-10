@@ -37,15 +37,15 @@ export function IpoDrawer({ ipo, source = 'sample', onClose }: IpoDrawerProps) {
   return (
     <DetailDrawer open onClose={onClose} title={ipo.companyName} subtitle={`${ipo.symbol} · ${ipo.exchange}`}>
       {source === 'sample' && (
-        <div className="rounded-cell border border-accent-border/60 bg-accent-tint px-3 py-2 text-[11px] leading-snug text-accent">
+        <div className="rounded-cell border border-accent-border/60 bg-accent-tint px-3 py-2 text-[11px] max-md:text-xs leading-snug text-accent">
           Sample record - editorial research content, not a live listing. Dates, terms and figures are illustrative.
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
         <SourceFavicon domain={ipo.domain} sourceName={ipo.companyName} />
-        <span className={`rounded-full border px-2 py-1 font-mono text-[10px] uppercase tracking-[0.12em] ${ipoStatusClass(ipo.status)}`}>{ipo.status}</span>
-        <span className="rounded-full border border-line-strong bg-panel px-2 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-2">{ipoCategoryLabel(ipo.category)}</span>
-        <span className="rounded-full border border-line-strong bg-panel px-2 py-1 font-mono text-[10px] text-ink-2">IPO {ipo.ipoDate}</span>
+        <span className={`rounded-full border px-2 py-1 font-mono text-[10px] max-md:text-xs uppercase tracking-[0.12em] ${ipoStatusClass(ipo.status)}`}>{ipo.status}</span>
+        <span className="rounded-full border border-line-strong bg-panel px-2 py-1 font-mono text-[10px] max-md:text-xs uppercase tracking-[0.12em] text-ink-2">{ipoCategoryLabel(ipo.category)}</span>
+        <span className="rounded-full border border-line-strong bg-panel px-2 py-1 font-mono text-[10px] max-md:text-xs text-ink-2">IPO {ipo.ipoDate}</span>
       </div>
 
       <p className="text-xs leading-5 text-ink-2">{ipo.description}</p>
@@ -58,8 +58,8 @@ export function IpoDrawer({ ipo, source = 'sample', onClose }: IpoDrawerProps) {
           [ipo.currentPrice ? 'Current' : 'Est. ref', formatCurrency(ref)],
         ].map(([k, v]) => (
           <div className="bg-panel-deep p-2" key={k}>
-            <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{k}</p>
-            <p className="mt-0.5 truncate font-mono text-sm text-ink md:text-base">{v}</p>
+            <p className="md:truncate text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">{k}</p>
+            <p className="mt-0.5 md:truncate font-mono text-sm text-ink md:text-base">{v}</p>
           </div>
         ))}
       </div>
@@ -72,7 +72,7 @@ export function IpoDrawer({ ipo, source = 'sample', onClose }: IpoDrawerProps) {
       )}
 
       <div>
-        <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Financials (TTM)</p>
+        <p className="mb-2 text-[10px] max-md:text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Financials (TTM)</p>
         <div className="grid grid-cols-2 gap-x-3 gap-y-1 font-mono text-xs">
           <span className="text-ink-3">Revenue</span>
           <span className="text-right text-ink-title">{ipo.revenueTtmUsdM ? billions(ipo.revenueTtmUsdM) : 'n/a'}</span>
@@ -91,23 +91,23 @@ export function IpoDrawer({ ipo, source = 'sample', onClose }: IpoDrawerProps) {
 
       <div className="grid grid-cols-1 gap-3">
         <div>
-          <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Products</p>
+          <p className="mb-1 text-[10px] max-md:text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Products</p>
           <div className="flex flex-wrap gap-1">
             {ipo.products.map((p) => (
-              <span key={p} className="rounded-full border border-line-strong bg-panel px-2 py-0.5 font-mono text-[11px] text-ink-title">{p}</span>
+              <span key={p} className="rounded-full border border-line-strong bg-panel px-2 py-0.5 font-mono text-[11px] max-md:text-xs text-ink-title">{p}</span>
             ))}
           </div>
         </div>
         <div>
-          <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Notable projects</p>
+          <p className="mb-1 text-[10px] max-md:text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Notable projects</p>
           <div className="flex flex-wrap gap-1">
             {ipo.notableProjects.map((p) => (
-              <span key={p} className="rounded-full border border-line-strong bg-panel px-2 py-0.5 font-mono text-[11px] text-ink-2">{p}</span>
+              <span key={p} className="rounded-full border border-line-strong bg-panel px-2 py-0.5 font-mono text-[11px] max-md:text-xs text-ink-2">{p}</span>
             ))}
           </div>
         </div>
         <div>
-          <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Key people</p>
+          <p className="mb-1 text-[10px] max-md:text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Key people</p>
           <div className="space-y-0.5 font-mono text-xs text-ink-title">
             {ipo.keyPeople.map((kp) => (
               <div key={kp.name} className="flex justify-between"><span>{kp.name}</span><span className="text-ink-3">{kp.role}</span></div>
@@ -121,18 +121,18 @@ export function IpoDrawer({ ipo, source = 'sample', onClose }: IpoDrawerProps) {
       {est ? (
         <div className="rounded-cell border border-pending/40 bg-pending/10 p-3">
           <div className="flex items-center justify-between">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-pending">Model scenario · 12m</p>
-            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-3">confidence: {est.confidence}</span>
+            <p className="text-[10px] max-md:text-xs font-semibold uppercase tracking-[0.14em] text-pending">Model scenario · 12m</p>
+            <span className="font-mono text-[10px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">confidence: {est.confidence}</span>
           </div>
           <div className="mt-2 grid grid-cols-3 gap-2 text-center font-mono text-xs">
-            <div><p className="text-[10px] uppercase text-ink-3">Bear</p><p className="text-negative">{formatCurrency(est.bearPrice)}</p></div>
-            <div><p className="text-[10px] uppercase text-ink-3">Base</p><p className="text-ink-title">{formatCurrency(est.basePrice)}</p></div>
-            <div><p className="text-[10px] uppercase text-ink-3">Bull</p><p className="text-positive">{formatCurrency(est.bullPrice)}</p></div>
+            <div><p className="text-[10px] max-md:text-xs uppercase text-ink-3">Bear</p><p className="text-negative">{formatCurrency(est.bearPrice)}</p></div>
+            <div><p className="text-[10px] max-md:text-xs uppercase text-ink-3">Base</p><p className="text-ink-title">{formatCurrency(est.basePrice)}</p></div>
+            <div><p className="text-[10px] max-md:text-xs uppercase text-ink-3">Bull</p><p className="text-positive">{formatCurrency(est.bullPrice)}</p></div>
           </div>
-          <p className="mt-2 text-[10px] leading-4 text-ink-3">Research scenario only - a deterministic range, not a forecast, price target, or recommendation. Not financial advice.</p>
+          <p className="mt-2 text-[10px] max-md:text-xs leading-4 text-ink-3">Research scenario only - a deterministic range, not a forecast, price target, or recommendation. Not financial advice.</p>
         </div>
       ) : (
-        <p className="rounded-cell border border-line-strong bg-panel px-3 py-2 text-[11px] text-ink-dim">
+        <p className="rounded-cell border border-line-strong bg-panel px-3 py-2 text-[11px] max-md:text-xs text-ink-dim">
           No model scenario - this listing has no tracked reference price yet, so no range is modelled.
         </p>
       )}

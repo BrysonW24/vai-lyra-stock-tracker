@@ -23,13 +23,23 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.187.101',
+    version: '0.188.101',
     date: '2026-12-11',
     title: 'First-run settings: what the score means, the schedule time zone, a quieter AI screen',
     highlights: [
       'The alert settings say what the score means next to the Minimum signal score slider: 60 and above is a setup that is forming, 75 and above is a strong one.',
       'The message schedule names its time zone right under the morning and evening times, not further down the page.',
       'The AI screen opens on one plain line - Lyra explains in plain English - and keeps the choice of AI, the key box and the paper trading bot tick box inside an Advanced fold.',
+    ],
+  },
+  {
+    version: '0.188.0',
+    date: '2026-12-11',
+    title: 'Train 32: your own today, phone fixes, a shared Source link',
+    highlights: [
+      'The app decides today in your day, not the UTC day: before 11am in Sydney an IPO dated today no longer reads as past and the trade-journal, level, dividend and AI checks are no longer a day behind, because the web app uses your device zone in the browser and your saved zone on the server; a new account records your browser\'s zone at sign-up.',
+      'IPOs, the message schedule and Subscribe on a phone: the IPO tiles sit two across and grow to fit, the seven day buttons on the message schedule sit four across, Subscribe\'s labels are dark enough to read, and a long side-drawer title wraps with a full-size Close button.',
+      'A shared Source link component: the source\'s name, when it was read in your own zone, and a button that opens the original page; it only links real web addresses and says no link stored instead of pointing nowhere. Screens adopt it as each source\'s address is listed.',
     ],
   },
   {

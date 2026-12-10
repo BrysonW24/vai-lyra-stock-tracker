@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.187.101] - 2026-12-11
+## [0.188.101] - 2026-12-11
 
 First-run settings: what the score means, the schedule time zone, a quieter AI screen.
 
@@ -15,6 +15,16 @@ First-run settings: what the score means, the schedule time zone, a quieter AI s
 - The alert settings say what the score means next to the Minimum signal score slider: 60 and above is a setup that is forming, 75 and above is a strong one.
 - The message schedule names its time zone right under the morning and evening times, not further down the page.
 - The AI screen opens on one plain line - Lyra explains in plain English - and keeps the choice of AI, the key box and the paper trading bot tick box inside an Advanced fold.
+
+## [0.188.0] - 2026-12-11
+
+Train 32: your own today, phone fixes, a shared Source link.
+
+### Changed
+
+- The app decides today in your day, not the UTC day: before 11am in Sydney an IPO dated today no longer reads as past and the trade-journal, level, dividend and AI checks are no longer a day behind, because the web app uses your device zone in the browser and your saved zone on the server; a new account records your browser's zone at sign-up.
+- IPOs, the message schedule and Subscribe on a phone: the IPO tiles sit two across and grow to fit, the seven day buttons on the message schedule sit four across, Subscribe's labels are dark enough to read, and a long side-drawer title wraps with a full-size Close button.
+- A shared Source link component: the source's name, when it was read in your own zone, and a button that opens the original page; it only links real web addresses and says no link stored instead of pointing nowhere. Screens adopt it as each source's address is listed.
 
 ## [0.187.0] - 2026-12-11
 
@@ -4127,8 +4137,9 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.101...HEAD
-[0.187.101]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.187.101
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.101...HEAD
+[0.188.101]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.188.101
+[0.188.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.188.0
 [0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0
 [0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0
 [0.185.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.185.0
