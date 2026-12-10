@@ -23,12 +23,27 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.194.122',
+    version: '0.195.122',
     date: '2026-12-11',
     title: 'The home capital card waits for your prices and names its currency',
     highlights: [
       'On Solo the Your capital card shows a placeholder until your book and its first prices have been read, so it never flashes A$0.00 first.',
       'When your holdings are in another currency than your account, the card says US$ on every figure and that the total is not converted.',
+    ],
+  },
+  {
+    version: '0.195.0',
+    date: '2026-12-11',
+    title: 'Train 39: all seven Change my setup rows, watchlist and nav fixes, honest wording, three-item Home lists',
+    highlights: [
+      'Investor changes say when a quarter is missing: When the filing a manager\'s changes are compared with is more than a quarter older, the card says so.',
+      'Change my setup rows open their question: Each of the seven rows in Change my setup (What you own, Names to watch, Markets and company sizes, Goal and risk, How you pick a name, Money to invest, Alerts) now opens its own question when tapped; before, the address changed but the list stayed on screen and nothing could be changed without reloading.',
+      'Honest track record and simulation wording: The track record shows 12,688 with a comma, says when Strong has not beaten Watchlist, and explains that counts overlap.',
+      'Home lists show three each on a phone: Home shows three items in each list (news, contract awards, government-backed small caps and themes) instead of five or all of them, so the page stays short on a phone. Each list keeps its link to the full page.',
+      'Watchlist rows show the day\'s change',
+      'An empty IPO page points back to Calendar: When no IPO listings have synced, the IPO page now offers a Back to Calendar button instead of ending there, and says when the feed was last checked if that time is known. It never shows a time it does not have.',
+      'A page for a stock you hold, even when Lyra does not score it: Opening a stock you hold that Lyra does not scan no longer says only that it is not in the current scan. The page now says you hold it, with your shares, your average cost, its live price and your gain, and still says plainly that it has no score.',
+      'AI Briefing is marked paused in the menu: The menu entry for the AI Briefing now says it is paused. The page and its past briefings are still there to read.',
     ],
   },
   {
