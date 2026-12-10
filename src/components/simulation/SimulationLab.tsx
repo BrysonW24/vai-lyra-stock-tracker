@@ -27,6 +27,9 @@ interface SimulationLabProps {
   soloMode?: boolean;
 }
 
+/** Where Lyra's own resolved signals sit; an assumption above it is flagged on the page (row 433, V4-063). */
+export const MEASURED_WIN_RATE_PCT = 50;
+
 export function SimulationLab({ portfolio, signals, soloMode = false }: SimulationLabProps) {
   const [activePortfolio, setActivePortfolio] = useState(portfolio);
   const [activeCurrency, setActiveCurrency] = useState('USD');
@@ -185,6 +188,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
           {/* Trade Setup */}
           <div className="terminal-panel rounded-panel p-3">
             <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Trade setup</h2>
+            <p className="mt-1 text-xs leading-snug text-ink-3">The numbers below start as an example, not a plan for you. Change them to your own.</p>
             <div className="mt-3 grid gap-2">
               <label className="grid gap-1">
                 <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Available cash</span>
@@ -318,6 +322,11 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
                 />
               </label>
             </div>
+            {winRateAssumption > MEASURED_WIN_RATE_PCT && (
+              <p role="note" className="mt-2 text-xs leading-snug text-accent">
+                {winRateAssumption}% is your assumption. Lyra&apos;s signals have resolved near {MEASURED_WIN_RATE_PCT}% (see Track record), so a higher figure makes the projection look better than anything measured.
+              </p>
+            )}
           </div>
         </aside>
 
