@@ -21,7 +21,7 @@ describe('the column names (V4-023)', () => {
   it('are plain words with their unit, each explained', () => {
     installMemoryStorage();
     const { watchlist, signals } = demoDashboardData;
-    render(<WatchTriggers rows={watchlist} signals={signals} />);
+    render(<WatchTriggers rows={watchlist} signals={signals} soloMode={false} />);
     const names = headers().map(([name]) => name);
     expect(names).toEqual(expect.arrayContaining(['Your level', 'Alert', 'RSI (0-100)', 'MACD trend', 'Volume vs normal, x']));
     for (const gone of ['Target Zone', 'Trigger', 'Hist', 'Vol']) expect(names).not.toContain(gone);
