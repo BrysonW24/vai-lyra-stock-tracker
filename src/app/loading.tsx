@@ -1,4 +1,5 @@
 import { BrandLogo } from '@/components/BrandLogo';
+import { LoadingWatchdog } from '@/components/LoadingWatchdog';
 
 /**
  * Global streaming fallback. Next renders this instantly (it is a tiny separate chunk)
@@ -19,6 +20,7 @@ export default function Loading() {
           <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-info [animation-delay:-0.15s]" />
           <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-deep" />
         </div>
+        <LoadingWatchdog />
       </div>
     </div>
   );

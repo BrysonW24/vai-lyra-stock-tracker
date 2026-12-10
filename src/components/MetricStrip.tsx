@@ -8,6 +8,7 @@ import { RotatingFaces } from '@/components/RotatingFaces';
 import { PILOT_OPENING } from '@/lib/pilot';
 import { useAlertPrefs, ALERT_MODES } from '@/lib/alert-prefs';
 import { formatCurrency, formatNumber, formatSignedNumber, formatSignedPercent, scanTimeframe } from '@/lib/format';
+import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { useRelativeTime } from '@/lib/use-relative-time';
 import { stateLabel } from '@/lib/portfolio-actions';
 import { useDirectCalls } from '@/components/DirectCalls';
@@ -72,6 +73,14 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
   const ago = useRelativeTime();
   const direct = useDirectCalls();
   const { activeMode, statusLabel } = useAlertPrefs();
+  const [signedOut, setSignedOut] = useState(false);
+  useEffect(() => {
+    const client = soloMode || !isSupabaseConfigured() ? null : createSupabaseBrowserClient();
+    if (!client) return;
+    let live = true;
+    void client.auth.getSession().then(({ data: s }) => live && setSignedOut(!s.session)).catch(() => undefined);
+    return () => { live = false; };
+  }, [soloMode]);
   const modeMeta = ALERT_MODES.find((m) => m.value === activeMode) ?? ALERT_MODES[0];
 
   const strong = data.signals.filter((s) => s.status === 'strong_setup').length;
@@ -191,7 +200,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
           ]
         : [
             { label: scanStale ? (runFailed ? 'Scan failed' : 'Scan stale') : 'Scan', value: ago(data.latestRun.finishedAt), detail: scanDetail, tone: scanTone, detailTone: scanStale ? scanTone : undefined },
-            { label: 'Cadence', value: scanTimeframe(data), detail: 'Scans about twice an hour · scores daily', tone: 'text-blue-info' },
+            { label: 'Cadence', value: 'Every 30 min', detail: 'Hourly bars for alerts · daily bars for scores', tone: 'text-blue-info' },
             { label: 'Coverage', value: formatNumber(data.latestRun.tickersScanned, 0), detail: coverage, tone: 'text-ink-title', detailTone: coverage.length > 14 ? 'text-ink-3 max-sm:tracking-tighter' : undefined },
           ],
     },
@@ -206,7 +215,10 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
           ]
         : [
             { label: 'Alerts', value: formatNumber(data.latestRun.alertsSent, 0), detail: `Overlay ${data.latestRun.portfolioOverlaysCreated}/${data.latestRun.watchlistOverlaysCreated}`, tone: 'text-blue-focus' },
-            { label: 'Mode', value: statusLabel, detail: 'Tap avatar', tone: modeMeta.tone.split(' ').find((c) => c.startsWith('text-')) ?? 'text-ink-2' },
+            // A visitor with no account has no alert mode: say so, never the device default (Live).
+            signedOut
+              ? { label: 'Mode', value: 'No account', detail: 'Sign in for alerts', tone: 'text-ink-2' }
+              : { label: 'Mode', value: statusLabel, detail: 'Tap avatar', tone: modeMeta.tone.split(' ').find((c) => c.startsWith('text-')) ?? 'text-ink-2' },
             { label: 'Delivery', value: 'Telegram', detail: 'Backend bot', tone: 'text-ink-2' },
           ],
     },
