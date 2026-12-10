@@ -6,6 +6,22 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.190.0] - 2026-12-11
+
+Train 34: tables that fit, a simpler Radar and Portfolio on a phone, split-day levels, honest Ask Lyra.
+
+### Changed
+
+- Radar and holdings tables fit the screen on a laptop: the radar shows the columns there is room for with Explain right after Signal status, the holdings table takes the full width with Avg price and time held, a button says how many columns are left out and opens the full grid (remembered on this device), and a tablet keeps the table from 600px wide.
+- Radar on a phone is three things a row: name, status, and the score with its change in points; the filter chips are big enough to tap and say in plain words what they keep, the Compact switch shows only where the table is, and no text on the radar is under 12px.
+- Portfolio on a phone: an empty book is one card with an Add your first holding button, Solo says Reading prices until the first read ends, figures are one to a row and never cut short, the plan editor works from the keyboard and says what is wrong under the box, Review due opens that holding's plan, and nothing is under 12px.
+- Your capital says gain or loss, not invested, with the amount you put in on the line below, and the idle Setup and Intel tabs on the Home chart panels are readable in light mode.
+- A level you typed is read across a share split on the exchange's own day, not the UTC day: an ASX name on the Sydney session, a level typed before the open on a split day read as set before the split, and the alerts, digest and morning guide use the same exchange day.
+- Typed trades: a fee and a day come in either order and the confirm card says the date once in words; a lower-case name needs to be on the Lyra list or in your book (so 10 eggs at $5 offers no trade); Ask Lyra is given the full list of scanned names.
+- Solo: a name you add that Lyra does not scan is marked priced, not scored in your watch rules and in the message when you add it, with one note under the list.
+- Ask Lyra stops calling sample or scanned data live: it no longer quotes the sample market strip, knows how old the last scan is and that scores use daily bars, replaces a real-time claim with the true basis, and knows which screen you opened it from.
+- Adding a watched name again says what happened: on an account it says nothing was changed and your earlier rule is kept, and a half-typed price such as 1e is refused with the same sentence as any other bad level.
+
 ## [0.189.0] - 2026-12-11
 
 Train 33: one write per exchange day, honest Solo charts, plain words, a market story, chat trades.
@@ -4141,7 +4157,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...HEAD
+[0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
 [0.188.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.188.0
 [0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0

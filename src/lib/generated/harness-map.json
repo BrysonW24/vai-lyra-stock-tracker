@@ -440,7 +440,8 @@
         "src/lib/mark-price.ts",
         "src/lib/score-bands.ts",
         "src/lib/watch-rule-reason.ts",
-        "src/lib/reading-words.ts"
+        "src/lib/reading-words.ts",
+        "src/lib/solo-prices-reading.ts"
       ],
       "chains": [
         "data-integrity"
@@ -779,7 +780,8 @@
         "src/lib/usage-store.ts",
         "src/lib/native/",
         "public/",
-        "src/lib/launcher-events.ts"
+        "src/lib/launcher-events.ts",
+        "src/lib/solo-not-scored.ts"
       ],
       "chains": [
         "ux-surface"

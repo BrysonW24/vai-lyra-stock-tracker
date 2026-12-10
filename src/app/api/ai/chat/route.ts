@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { type AiProvider } from '@/lib/ai/gateway';
+import { cleanScreen, removeRealTimeClaims, scanBasisSentence } from '@/lib/ai/scan-basis';
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
 import { askModel } from '@/lib/ai/model';
 import { finishChatReply } from '@/lib/ai/chat-reply';
@@ -37,6 +38,8 @@ interface ChatRequest {
   profile?: ChatProfile;
   agentActions?: boolean;
   soloContext?: unknown;
+  /** The page the chat was opened from (a path); checked by cleanScreen before use. */
+  screen?: unknown;
   /** The reader's IANA zone, so "yesterday" in a typed trade is their yesterday. */
   timezone?: string;
 }
@@ -160,6 +163,7 @@ export async function POST(request: NextRequest) {
     const { messages, ai, profile, agentActions } = body;
     const soloContext = sanitiseSoloContext(body.soloContext);
     const readerZone = validZone(body.timezone) ?? DEFAULT_ZONE;
+    const screen = cleanScreen(body.screen);
 
     if (!ai) return NextResponse.json({ ok: false, reason: 'disabled' });
     if (!Array.isArray(messages) || messages.length === 0) return NextResponse.json({ ok: false, reason: 'empty' });
@@ -177,7 +181,7 @@ export async function POST(request: NextRequest) {
     // Screen EVERY turn that will enter the prompt, not just the final message - an attacker
     // can otherwise bury injected instructions in an earlier or forged 'assistant' turn (only
     // the user's own text is trusted; assistant turns are model output being replayed).
-    const screenedTurns = (tradesShared ? messages : withoutTradeTurns(messages, body.timezone)).slice(-HISTORY_TURNS);
+    const screenedTurns = (tradesShared ? messages : withoutTradeTurns(messages, body.timezone, (soloContext?.holdings ?? []).map((holding) => holding.symbol))).slice(-HISTORY_TURNS);
     const injectionInHistory = screenedTurns.some((m) => detectInjectionAttempt(m.content));
     if (injectionInHistory || (last?.role === 'user' && detectInjectionAttempt(last.content))) {
       await recordAiRun({
@@ -203,7 +207,7 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const explicitTrade = last?.role === 'user' ? parseTradeLogIntent(last.content, new Date(), body.timezone) : null;
+    const explicitTrade = last?.role === 'user' ? parseTradeLogIntent(last.content, { readerZone: body.timezone, held: (soloContext?.holdings ?? []).map((holding) => holding.symbol) }) : null;
 
     // A request to LOG a sell is not supported yet - reply honestly instead of letting it fall
     // through to a generic LLM answer (research questions like "should I sell NVDA?" are NOT caught
@@ -271,7 +275,7 @@ export async function POST(request: NextRequest) {
       const estCashAfter = typeof cash === 'number' ? Math.round((cash - explicitTrade.notional) * 100) / 100 : undefined;
       const overCash = typeof cash === 'number' && explicitTrade.notional > cash;
       const proposal = typed
-        ? `I can log ${typed.typedShares} shares of ${explicitTrade.symbol} at ${money(typed.typedPrice, tradeCurrency, 4)}, your price, for ${money(explicitTrade.notional, baseCurrency)} in all${typed.typedFee ? `, plus a ${money(typed.typedFee, tradeCurrency)} fee` : ''}${typed.typedDate ? `, dated ${typed.typedDate}` : ''}.${estCashAfter !== undefined ? ` That leaves ${money(estCashAfter, baseCurrency)} cash.` : ''} Confirm and that count and price are recorded.`
+        ? `I can log ${typed.typedShares} shares of ${explicitTrade.symbol} at ${money(typed.typedPrice, tradeCurrency, 4)}, your price, for ${money(explicitTrade.notional, baseCurrency)} in all${typed.typedFee ? `, plus a ${money(typed.typedFee, tradeCurrency)} fee` : ''}.${estCashAfter !== undefined ? ` That leaves ${money(estCashAfter, baseCurrency)} cash.` : ''} Confirm and that count and price are recorded.`
         : null;
       const detail = price
         ? ` That is about ${estShares} shares at ${money(price, tradeCurrency)}${estCashAfter !== undefined ? `, leaving ${money(estCashAfter, baseCurrency)} cash` : ''}.`
@@ -349,7 +353,7 @@ export async function POST(request: NextRequest) {
         actionsEnabled: Boolean(agentActions),
         tone: toneFor(profileForTone),
         limits: constraintsBlock,
-        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card) }),
+        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen }),
         card: card ? renderContextCard(card, readerZone) : '',
         deviceBook: soloGrounding,
         history,
@@ -404,7 +408,8 @@ export async function POST(request: NextRequest) {
     // Last line of defence on every provider path: if a follow-up marker is still in the text, it is
     // moved into the chips and never shown. Chips never name a ticker the reader did not mention or hold.
     const finished = finishChatReply(completion.value.text, completion.value.suggestions, readerSymbols({ conversation: messages, deviceBook: soloGrounding, card: card ? renderContextCard(card, readerZone) : '' }));
-    const finalText = finished.text;
+    // The data is an hourly scan on daily bars, never real-time: a sentence that says otherwise is replaced by the true basis.
+    const finalText = removeRealTimeClaims(finished.text, scanBasisSentence(data.latestRun?.finishedAt, new Date())).text;
     const suggestions = finished.suggestions;
 
     // The Listening layer captures the question on purpose; the run itself is already on record.
