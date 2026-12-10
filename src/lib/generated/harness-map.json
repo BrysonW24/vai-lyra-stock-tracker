@@ -758,6 +758,7 @@
       "paths": [
         "src/components/",
         "src/lib/brand.ts",
+        "src/lib/price-as-of.ts",
         "src/lib/chunk-reload.ts",
         "src/lib/calculators.ts",
         "src/lib/chart-pack.ts",

@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.192.101',
+    date: '2026-12-11',
+    title: 'The watchlist says when each price is from',
+    highlights: [
+      'Each watchlist price now says what session it is from: a time in the exchange\'s own zone while the market is open (15:42 New York), the close and its day otherwise (close, Wed 9 Dec), and the word stale when it is more than one trading day old. No stamp, no mark.',
+    ],
+  },
+  {
     version: '0.192.0',
     date: '2026-12-11',
     title: 'Train 36: setup that only adds, labelled sign-in, honest figures, GMT days, phone and theme fixes',

@@ -194,6 +194,8 @@ export interface WatchlistRow {
    *  must render "not scanned" instead of measured-looking zeros (2026-08-14 audit).
    *  Absent = scanned. */
   scanned?: boolean;
+  /** Stamp of the newest bar or quote behind currentPrice (row 517); absent when there is none. */
+  priceAsOf?: string | null;
   rsi: number;
   macdHistogram: number;
   volumeRatio: number;

@@ -499,6 +499,7 @@ function mapWatchlist(
         // never set (2026-08-14 audit).
         targetSignalScore: item.target_signal_score ?? DEFAULT_TARGET_SIGNAL_SCORE,
         scanned,
+        priceAsOf: signal?.lastUpdated ?? null,
         rsi: signal?.rsi ?? readings?.rsi ?? Number.NaN,
         macdHistogram: signal?.macdHistogram ?? readings?.macdHistogram ?? Number.NaN,
         volumeRatio: signal?.volumeRatio ?? readings?.volumeRatio ?? Number.NaN,

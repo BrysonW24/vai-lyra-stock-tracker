@@ -16,7 +16,7 @@ import { APPROACHING_WITHIN_PCT, DEFAULT_TARGET_SIGNAL_SCORE } from '@/lib/watch
 import type { LocalWatchItem } from '@/lib/local-watchlist';
 
 /** Live prices for names outside the scan, by symbol, and what a share split means for a holding. */
-export type LocalQuotes = Record<string, { price?: number; currency: string | null; split?: HoldingSplit; retired?: boolean; splitsRead?: 'ok' | 'failed' }>;
+export type LocalQuotes = Record<string, { price?: number; currency: string | null; asOf?: string | null; split?: HoldingSplit; retired?: boolean; splitsRead?: 'ok' | 'failed' }>;
 
 /**
  * Keep the shared market scan while removing every private-looking sample field.
@@ -247,6 +247,7 @@ export function buildLocalWatchlistRows(
         triggerState,
         targetSignalScore,
         scanned,
+        priceAsOf: scanned ? signal.lastUpdated : (quotes[item.symbol]?.asOf ?? null),
         rsi: signal?.rsi ?? Number.NaN,
         macdHistogram: signal?.macdHistogram ?? Number.NaN,
         volumeRatio: signal?.volumeRatio ?? Number.NaN,

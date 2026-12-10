@@ -4,6 +4,7 @@ import { TapTip } from '@/components/TapTip';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
+import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { StatusBadge } from '@/components/StatusBadge';
 import { TickerLogo } from '@/components/TickerLogo';
 import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, toneClass } from '@/lib/format';
@@ -98,7 +99,10 @@ export function WatchTriggers(props: Props) {
                     : formatCurrency(item.targetBuyZone, currencyForSymbol(item.symbol))}
                   {item.levelNote && <p className="mt-1 w-64 whitespace-normal font-sans text-[11px] leading-4 text-accent">{item.levelNote}</p>}
                 </td>
-                <td className="px-3 py-2">{formatCurrency(item.currentPrice, currencyForSymbol(item.symbol))}</td>
+                <td className="px-3 py-2">
+                  {formatCurrency(item.currentPrice, currencyForSymbol(item.symbol))}
+                  {Number.isFinite(item.currentPrice) && <PriceAsOf stamp={item.priceAsOf} symbol={item.symbol} className="block" />}
+                </td>
                 <td className="px-3 py-2">{formatPercent(item.distanceToTarget)}</td>
                 <td className="px-3 py-2">
                   {item.scanned === false ? '-' : <>{item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span></>}
@@ -131,6 +135,7 @@ export function WatchTriggers(props: Props) {
                       ? `score ≥${item.targetSignalScore}`
                       : formatCurrency(item.targetBuyZone, currencyForSymbol(item.symbol))}
                   </p>
+                  {Number.isFinite(item.currentPrice) && <PriceAsOf stamp={item.priceAsOf} symbol={item.symbol} />}
                 </div>
               </div>
               <div className="text-right font-mono">
