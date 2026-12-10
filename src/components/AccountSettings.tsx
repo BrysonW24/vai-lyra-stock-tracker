@@ -95,7 +95,7 @@ export type SettingsSection = 'account' | 'ai' | 'notifications';
 const SECTION_HEADERS: Record<SettingsSection, { title: string; subtitle: string }> = {
   account: {
     title: 'Account',
-    subtitle: 'Your profile, a local device lock, and your data - stored in this browser. Lyra is research software, not a broker, and never holds your money or trades.',
+    subtitle: 'Your profile, a device lock, and your data. Saved on this device, and synced to your account when you sign in. Lyra is research software, not a broker, and never holds your money or trades.',
   },
   ai: {
     title: 'AI Settings',
@@ -460,7 +460,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
         )}
 
         {section === 'account' && (
-        <Panel icon={Lock} title="Security · local PIN" subtitle="A light lock for this browser. Not account-level security.">
+        <Panel icon={Lock} title="Device lock" subtitle="A light lock for this browser, separate from your sign-in PIN. Not account-level security.">
           <div className="space-y-3">
             <div className="flex items-center gap-2 rounded-cell border border-line-strong bg-panel px-3 py-2 text-xs">
               <ShieldCheck size={14} className={lock.enabled ? 'text-positive' : 'text-ink-3'} />

@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.187.39] - 2026-12-11
+
+Sign-up and sign-in say what they want, and the account page stops contradicting itself.
+
+### Changed
+
+- Every box on sign-up and sign-in has a visible label, the PIN rule is in the label, the PIN can be shown, and mistakes are named in Lyra's own words under the box instead of the browser's bubble.
+- The pages say Create your Lyra account and Sign in to Lyra, and sign-in says plainly that a forgotten PIN cannot be reset by email yet.
+- The account page calls its PIN the Device lock, separate from the sign-in PIN, and says one thing about where your data lives: saved on this device, synced when you sign in.
+
 ## [0.187.0] - 2026-12-11
 
 Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens.
@@ -4117,7 +4127,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.39...HEAD
+[0.187.39]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.187.39
 [0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0
 [0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0
 [0.185.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.185.0

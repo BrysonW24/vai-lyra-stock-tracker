@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.187.39',
+    date: '2026-12-11',
+    title: 'Sign-up and sign-in say what they want, and the account page stops contradicting itself',
+    highlights: [
+      'Every box on sign-up and sign-in has a visible label, the PIN rule is in the label, the PIN can be shown, and mistakes are named in Lyra\'s own words under the box instead of the browser\'s bubble.',
+      'The pages say Create your Lyra account and Sign in to Lyra, and sign-in says plainly that a forgotten PIN cannot be reset by email yet.',
+      'The account page calls its PIN the Device lock, separate from the sign-in PIN, and says one thing about where your data lives: saved on this device, synced when you sign in.',
+    ],
+  },
+  {
     version: '0.187.0',
     date: '2026-12-11',
     title: 'Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens',
