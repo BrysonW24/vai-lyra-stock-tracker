@@ -123,7 +123,7 @@ export function SoloWatchlistMetrics({ signals }: { signals: SignalRow[] }) {
   ];
 
   return (
-    <section className="grid grid-cols-3 gap-1.5 md:grid-cols-4 xl:grid-cols-6">
+    <section className="grid grid-cols-2 gap-1.5 min-[400px]:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
       {metrics.map(([label, value, tone]) => (
         <RuleTile key={label} label={label} value={value} tone={tone} rule={label === 'Approaching' ? APPROACHING_RULE : undefined} />
       ))}

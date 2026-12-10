@@ -9,6 +9,54 @@ import type { UniverseTicker } from '@/lib/universe';
 
 afterEach(cleanup);
 
+describe('closing a tap explanation', () => {
+  it('Escape closes the tile note from the button and from the note, and focus returns to the button', () => {
+    render(<RuleTile label="Approaching" value="2" tone="text-accent" rule={APPROACHING_RULE} />);
+    const button = screen.getByRole('button');
+    fireEvent.click(button);
+    fireEvent.keyDown(screen.getByRole('note'), { key: 'Escape' });
+    expect(screen.queryByRole('note')).toBeNull();
+    expect(document.activeElement).toBe(button);
+    fireEvent.click(button);
+    fireEvent.keyDown(button, { key: 'Escape' });
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+
+  it('a press outside closes the tile note, a press inside does not', () => {
+    render(
+      <div>
+        <RuleTile label="Approaching" value="2" tone="text-accent" rule={APPROACHING_RULE} />
+        <p>elsewhere</p>
+      </div>,
+    );
+    fireEvent.click(screen.getByRole('button'));
+    fireEvent.pointerDown(screen.getByRole('note'));
+    expect(screen.getByRole('note')).toBeTruthy();
+    fireEvent.pointerDown(screen.getByText('elsewhere'));
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+
+  it('TapTip closes on Escape and on an outside press too, and an overlay note is laid over the page, not in the flow', () => {
+    render(
+      <div>
+        <TapTip label="Setup" overlay>
+          Setup rule
+        </TapTip>
+        <p>elsewhere</p>
+      </div>,
+    );
+    const button = screen.getByRole('button', { name: 'Setup' });
+    fireEvent.click(button);
+    expect(screen.getByRole('note').className).toContain('absolute');
+    fireEvent.keyDown(button, { key: 'Escape' });
+    expect(screen.queryByRole('note')).toBeNull();
+    expect(document.activeElement).toBe(button);
+    fireEvent.click(button);
+    fireEvent.pointerDown(screen.getByText('elsewhere'));
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+});
+
 describe('tap explanations', () => {
   it('the Approaching tile shows its rule on a tap, closes on a second tap, and the label is whole (not cut)', () => {
     const { container } = render(<RuleTile label="Approaching" value="2" tone="text-accent" rule={APPROACHING_RULE} />);

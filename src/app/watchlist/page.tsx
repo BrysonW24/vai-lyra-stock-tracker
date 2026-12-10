@@ -34,7 +34,7 @@ export default async function WatchlistPage() {
         {soloMode ? (
           <SoloWatchlistMetrics signals={data.signals} />
         ) : (
-        <section className="grid grid-cols-3 gap-1.5 md:grid-cols-4 xl:grid-cols-6">
+        <section className="grid grid-cols-2 gap-1.5 min-[400px]:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
           {[
             ['Watching', watchlist.length.toString(), 'text-ink'],
             ['Approaching', approaching.toString(), 'text-accent'],
