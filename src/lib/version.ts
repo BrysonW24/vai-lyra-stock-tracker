@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.29',
+    date: '2026-12-10',
+    title: 'Company fundamentals are now read from Finnhub every night',
+    highlights: [
+      'The nightly fundamentals worker was switched off in code because its Finnhub call named a page, not an endpoint. It now reads the company profile and the TTM ratios (market cap, P/E, price to sales, margins, revenue and EPS growth) and leaves anything Finnhub does not give as not available.',
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-12-10',
     title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',
