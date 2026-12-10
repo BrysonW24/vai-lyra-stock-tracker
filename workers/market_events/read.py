@@ -9,7 +9,9 @@ from typing import Any
 def load_events(client: Any, since: date) -> list[dict[str, Any]]:
     """Events from `since`, oldest first. No table yet (migration 080 not applied) is no events."""
     try:
-        return client.table("market_events").select("*").gte("session_date", since.isoformat()).order("session_date").execute().data or []
+        from workers.stock_scanner.supabase_repo import every_row
+
+        return every_row(lambda: client.table("market_events").select("*").gte("session_date", since.isoformat()).order("session_date").order("id"))
     except Exception as exc:  # noqa: BLE001 - only "no such table" means "not applied yet"
         if getattr(exc, "code", "") == "PGRST205":
             return []

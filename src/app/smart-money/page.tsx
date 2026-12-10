@@ -20,16 +20,16 @@ export default async function SmartMoneyPage() {
           <h1 className={pageTitleClass}>Smart Money · Small Caps</h1>
           <p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-ink-2">
             Follow government, big-tech and big-AI money into small caps - a news-driven edge that sits outside the price
-            engine. Tap any name for the backing detail. {live ? 'Live from Finnhub news + AI extraction.' : 'Sample shape; live Finnhub + AI newsflow wires in when keys are set.'}
+            engine. Tap any name for the backing detail. {live ? 'Live from Finnhub news + AI extraction.' : 'The rows below are examples with made-up catalysts, not live news.'}
           </p>
-          <div className="mt-2 grid grid-cols-3 gap-1.5">
+          <div className="mt-2 grid grid-cols-1 gap-1.5 min-[420px]:grid-cols-3">
             {([
               ['Government', gov, 'text-pending'],
               ['Big tech', bigTech, 'text-pending'],
               ['Big AI', bigAi, 'text-positive'],
             ] as const).map(([label, count, tone]) => (
               <div className="rounded-cell border border-line-strong bg-panel p-2" key={label}>
-                <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{label}</p>
+                <p className="text-xs uppercase tracking-[0.04em] text-ink-3">{label}{live ? '' : <span className="block normal-case tracking-normal text-accent">example</span>}</p>
                 <p className={`numeric mt-0.5 truncate font-mono text-sm font-semibold md:text-base ${tone}`}>{count}</p>
               </div>
             ))}

@@ -390,6 +390,8 @@ export async function buildLiveSignal(symbol: string): Promise<Partial<SignalRow
     // (2026-08-14 audit). Not "now": the price answer is cached for ten minutes.
     lastUpdated: ohlcv.readAt,
     scoredOn: 'daily',
+    // Whether the newest bar is a finished session: until the close (plus settling) the price is still moving.
+    priceFinal: lastBarIsFinal(ohlcv, Date.now()),
     explanation: explanationFor(snap, action),
     summary: summaryFor(snap),
   };
@@ -425,7 +427,7 @@ export interface LiveSession {
  * from it, so until its close has passed (plus a few minutes for the print to settle) the session
  * is the bar before.
  */
-function lastBarIsFinal(ohlcv: Ohlcv, nowMs: number): boolean {
+export function lastBarIsFinal(ohlcv: Pick<Ohlcv, 'time' | 'period'>, nowMs: number): boolean {
   const last = ohlcv.time[ohlcv.time.length - 1];
   if (!Number.isFinite(last)) return false;
   const now = nowMs / 1000;
