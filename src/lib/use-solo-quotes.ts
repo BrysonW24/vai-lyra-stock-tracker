@@ -12,7 +12,7 @@ import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfoli
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
 import { holdingsKey, requestHoldingActions } from '@/lib/request-holding-actions';
 import type { SignalRow } from '@/types/scanner';
-import { todayHere } from '@/lib/today-here';
+import { sessionDay } from '@/lib/saved-price-since';
 
 type Quote = LocalQuotes[string];
 
@@ -60,14 +60,15 @@ export function useSoloQuotes(signals: SignalRow[], enabled = true): LocalQuotes
       const next: LocalQuotes = Object.fromEntries(found.filter((entry): entry is readonly [string, Quote] => entry[1] !== null));
       const held = loadLocalHoldings();
       const actions = held.length ? await requestHoldingActions(holdingsKey(held)) : null;
-      const today = todayHere();
+      // A split takes effect on its EXCHANGE's session day (New York, Sydney for .AX), never the reader's day.
+      const nowStamp = new Date().toISOString();
       for (const holding of held) {
         const known = actions?.[holding.symbol];
         const entry = next[holding.symbol] ?? { currency: known?.currency ?? null };
         next[holding.symbol] = { ...entry, splitsRead: known ? 'ok' : 'failed' };
         if (!known) continue;
         const price = signals.find((signal) => signal.symbol === holding.symbol)?.close ?? next[holding.symbol]?.price;
-        const split = holdingSplit({ purchaseDate: holding.purchaseDate, averagePrice: holding.averageBuyPrice }, known, today, price);
+        const split = holdingSplit({ purchaseDate: holding.purchaseDate, averagePrice: holding.averageBuyPrice }, known, sessionDay(nowStamp, holding.symbol) ?? nowStamp.slice(0, 10), price);
         if (split && split.state !== 'after') next[holding.symbol] = { ...next[holding.symbol]!, split };
       }
       if (live && Object.keys(next).length > 0) setQuotes(next);

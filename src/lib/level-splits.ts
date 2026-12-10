@@ -9,7 +9,6 @@
 import { formatCurrency } from '@/lib/format';
 import type { Split } from '@/lib/holding-splits';
 import { currencyForSymbol } from '@/lib/symbols';
-import { todayHere } from '@/lib/today-here';
 
 export interface LevelReading {
   state: 'as_set' | 'converted' | 'unchecked' | 'loading';
@@ -42,7 +41,7 @@ export function readLevel(
   level: number,
   setAt: string | null | undefined,
   history: SplitHistory,
-  today: string = todayHere(),
+  today: string = new Date().toISOString().slice(0, 10),
 ): LevelReading {
   if (history === undefined) return { state: 'loading', level: null, note: 'Checking for share splits before reading your level.' };
   const typed = formatCurrency(level, currencyForSymbol(symbol));

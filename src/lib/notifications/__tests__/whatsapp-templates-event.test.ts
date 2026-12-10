@@ -73,6 +73,15 @@ describe('buildWhatsAppMessageForEvent', () => {
     expect(message.body).toContain('Approval required');
   });
 
+  it("dates a summary on the reader's own calendar, not UTC (row 529)", () => {
+    // 23:30 UTC on 10 Dec is 10:30 on 11 Dec in Sydney.
+    const event = baseEvent({ type: 'daily_digest', createdAt: '2026-12-10T23:30:00.000Z' });
+    const dated = (message: ReturnType<typeof buildWhatsAppMessageForEvent>) => JSON.stringify(message);
+    expect(dated(buildWhatsAppMessageForEvent(event, 'Australia/Sydney'))).toContain('2026-12-11');
+    expect(dated(buildWhatsAppMessageForEvent(event, 'UTC'))).toContain('2026-12-10');
+    expect(dated(buildWhatsAppMessageForEvent(event))).toContain('2026-12-11');
+  });
+
   it('never throws and degrades to text on an unparseable timestamp', () => {
     const message = buildWhatsAppMessageForEvent(baseEvent({ type: 'daily_digest', createdAt: 'not-a-date' }));
     // Digest mapping must still produce a valid template via the today fallback date.

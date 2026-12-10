@@ -152,8 +152,8 @@ export function withEffectiveStatus(ipos: IpoCompany[], now: Date): IpoCompany[]
  * top - the ones you can still act on), then past IPOs newest-first. A plain
  * descending string sort buried the next listing under the farthest-future one.
  */
-export function compareIpoDates(a: Pick<IpoCompany, 'ipoDate'>, b: Pick<IpoCompany, 'ipoDate'>, now: Date): number {
-  const today = todayHere(now);
+export function compareIpoDates(a: Pick<IpoCompany, 'ipoDate'>, b: Pick<IpoCompany, 'ipoDate'>, now: Date, zone?: string): number {
+  const today = todayHere(now, zone);
   const aFuture = a.ipoDate >= today;
   const bFuture = b.ipoDate >= today;
   if (aFuture !== bFuture) return aFuture ? -1 : 1;

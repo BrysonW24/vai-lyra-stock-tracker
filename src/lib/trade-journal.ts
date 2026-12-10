@@ -6,7 +6,7 @@
  * browsers and a database without that table keep them in this browser, under a key per account.
  */
 
-import { todayHere } from '@/lib/today-here';
+import { setDay } from '@/lib/level-splits';
 
 export interface TradeReason {
   tradeLogId: string;
@@ -49,9 +49,10 @@ const addDays = (day: string, days: number): string => new Date(Date.parse(`${da
  * day. Close to close from one series, so a later share split cannot invent a gain or a loss.
  */
 export function outcomeAfter(series: PriceSeries | null, tradeAt: string, days: number, today: Date = new Date()): Outcome {
-  const tradeDay = tradeAt.slice(0, 10);
+  // One basis for every day here: the exchange (New York) day, which is also what the price series is dated in. A UTC trade day beside another zone's today put an outcome a day out.
+  const tradeDay = setDay(tradeAt) ?? tradeAt.slice(0, 10);
   const target = addDays(tradeDay, days);
-  if (target >= todayHere(today)) return { days, state: 'not-yet' };
+  if (target >= (setDay(today.toISOString()) ?? today.toISOString().slice(0, 10))) return { days, state: 'not-yet' };
   if (!series) return { days, state: 'no-price' };
   let start = -1;
   for (let i = 0; i < series.dates.length && series.dates[i] <= tradeDay; i += 1) start = i;
