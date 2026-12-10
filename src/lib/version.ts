@@ -29,6 +29,10 @@ export const RELEASES: Release[] = [
     highlights: [
       'Signed out, the notifications page used to show working-looking switches and a Send test button, with "Sign in to set up notifications" as its last line. The notice is now at the top with a Sign in button.',
       'While you are signed out every switch, box and button on that page is switched off and greyed, so nothing looks as if it will be saved or sent.',
+      'The notice now says what an account is for: you can turn on alerts by push, Telegram, WhatsApp or Slack, and each one stays off until you do.',
+      'The switches start off and come on only once your settings have loaded, so a tap on a slow connection no longer shows a raw error. If the settings cannot be loaded the page says so at the top and keeps the switches off, so nothing is saved over them.',
+      'The "Telegram off" and "WhatsApp off" labels no longer show while you are signed out or before your settings have loaded, since they read as your own settings.',
+      'Solo, which has no accounts, is unchanged: it never shows "Sign in" on this page.',
     ],
   },
   {

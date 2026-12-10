@@ -6,7 +6,7 @@
  */
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PushNotificationSetup } from '@/components/notifications/PushNotificationSetup';
+import { ACCOUNT_GETS_YOU, PushNotificationSetup } from '@/components/notifications/PushNotificationSetup';
 import { DEFAULT_NOTIFICATION_PREFERENCES } from '@/lib/notifications/types';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
@@ -44,6 +44,72 @@ describe('notification settings, signed out', () => {
     const controls = controlsIn(settings);
     expect(controls.length).toBeGreaterThan(10);
     expect(controls.filter((control) => !control.matches(':disabled')).map((control) => control.textContent || control.getAttribute('aria-label'))).toEqual([]);
+  });
+});
+
+describe('notification settings, signed out, what the notice says', () => {
+  it('says in one true sentence what an account is for, naming the four channels and that each starts off', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: false, error: 'Sign in to set up notifications.' }), { status: 401 }));
+    render(<PushNotificationSetup />);
+    const notice = await screen.findByRole('status');
+    expect(ACCOUNT_GETS_YOU).toBe('With an account you can turn on alerts by push, Telegram, WhatsApp or Slack; each one stays off until you do.');
+    expect(notice.textContent).toContain(ACCOUNT_GETS_YOU);
+    // Every channel it names is off by default, so the sentence promises nothing that is already on.
+    expect([DEFAULT_NOTIFICATION_PREFERENCES.pushEnabled, DEFAULT_NOTIFICATION_PREFERENCES.telegramEnabled, DEFAULT_NOTIFICATION_PREFERENCES.whatsappEnabled, DEFAULT_NOTIFICATION_PREFERENCES.slackEnabled]).toEqual([false, false, false, false]);
+  });
+
+  it('shows no "Telegram off" or "WhatsApp off" pills, which read as the reader\'s own state', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: false, error: 'Sign in to set up notifications.' }), { status: 401 }));
+    const { container } = render(<PushNotificationSetup />);
+    await screen.findByRole('status');
+    expect(container.querySelector('[data-pills]')).toBeNull();
+    for (const pill of ['Push off', 'Telegram off', 'WhatsApp off', 'Slack off']) expect(screen.queryByText(pill), pill).toBeNull();
+  });
+});
+
+describe('notification settings, before the first load has answered', () => {
+  it('keeps every control off and shows no pills, then switches them on when the settings arrive', async () => {
+    let answer: (response: Response) => void = () => {};
+    vi.stubGlobal('fetch', () => new Promise<Response>((resolve) => (answer = resolve)));
+    const { container } = render(<PushNotificationSetup />);
+
+    const settings = screen.getByRole('group', { name: 'Notification settings' }) as HTMLFieldSetElement;
+    expect(settings.disabled).toBe(true);
+    expect(controlsIn(settings).filter((control) => !control.matches(':disabled'))).toEqual([]);
+    expect(container.querySelector('[data-pills]')).toBeNull();
+    // Loading is not dimmed: only a screen that cannot be used is.
+    expect(settings.className).not.toContain('opacity-60');
+
+    answer(new Response(JSON.stringify({ ok: true, preferences: DEFAULT_NOTIFICATION_PREFERENCES, channels: [] })));
+    await waitFor(() => expect(settings.disabled).toBe(false));
+    expect(container.querySelector('[data-pills]')?.textContent).toContain('Telegram off');
+  });
+
+  it('keeps the controls off when the settings cannot be loaded, and says so at the top', async () => {
+    vi.stubGlobal('fetch', async () => {
+      throw new Error('offline');
+    });
+    render(<PushNotificationSetup />);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('could not be loaded');
+    expect(alert.textContent).toContain('Reload the page to try again.');
+    const settings = screen.getByRole('group', { name: 'Notification settings' }) as HTMLFieldSetElement;
+    expect(settings.disabled).toBe(true);
+    expect(alert.compareDocumentPosition(settings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
+  });
+});
+
+describe('notification settings on Solo, where there are no accounts', () => {
+  it('never shows "Sign in": the answer there is "demo", not "signed out", and the controls come on', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: false, demo: true, error: 'Supabase not configured - running in demo mode.' }), { status: 200 }));
+    render(<PushNotificationSetup />);
+    const settings = screen.getByRole('group', { name: 'Notification settings' }) as HTMLFieldSetElement;
+    await waitFor(() => expect(settings.disabled).toBe(false));
+    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
+    expect(screen.queryByText(/Sign in to set up notifications/)).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 
