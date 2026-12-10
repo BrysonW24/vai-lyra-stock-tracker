@@ -16,7 +16,7 @@ afterEach(cleanup);
 
 const base = {
   companyName: 'Co', close: 100, rsi: 50, rsiDelta: 0, macdHistogram: 0.1, histDelta: 0, score: 40, scoreDelta: 0,
-  priceChange1d: 0, volumeRatio: 0.5, status: 'no_signal', lastUpdated: '2026-12-10T09:00:00.000Z',
+  priceChange1d: 0, volumeRatio: 0.5, status: 'no_signal', actionState: 'hold', lastUpdated: '2026-12-10T09:00:00.000Z',
 };
 const row = (o: Partial<SignalRow>) => ({ ...base, ...o }) as unknown as SignalRow;
 // A: oversold turn with status no_signal (the engine's early-turn rule). B: rising mid score. C: a watchlist-status row that is NOT gaining.
