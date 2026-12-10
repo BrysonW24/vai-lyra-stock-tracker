@@ -68,7 +68,9 @@ const open = (beat: string) => {
   window.history.replaceState(null, '', `/onboarding?beat=${beat}&only=1`);
   return render(<OnboardingPage />);
 };
-const cashBox = () => screen.findByPlaceholderText('50,000') as Promise<HTMLInputElement>;
+// Found by its label: since V5-022 (#419) both money boxes share the hint "e.g. 5000", so the old
+// placeholder "50,000" no longer names this one.
+const cashBox = () => screen.findByLabelText(/^Cash available/) as Promise<HTMLInputElement>;
 const pressContinue = async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
   await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));

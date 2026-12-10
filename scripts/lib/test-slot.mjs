@@ -228,11 +228,33 @@ export function release(lockDir = DEFAULT_LOCK_DIR) {
  * What a slot run executes. Flags before --cmd belong to the slot (--max-minutes <n>); after --cmd everything is
  * the command's own. The default path is vitest capped at 2 workers with TZ=UTC set here, so a lane cannot forget
  * it (the suite's timezone tests expect the CI runner's UTC). --cmd runs its command as typed.
- * Returns { file, args, env, maxMs } (maxMs null = no limit; the default vitest path is capped at 30 min,
- * --max-minutes overrides, --max-minutes 0 means none when typed).
+ * Returns { file, args, env, maxMs } (maxMs null = no limit, only by typing --max-minutes 0; defaults: 5 min
+ * when the arguments name only test files, 15 min for a directory or the whole suite, 30 min for --cmd; a typed --max-minutes overrides all).
  */
-/** The default vitest path ends itself after this long (a full suite takes about 3-5 minutes). */
-export const DEFAULT_VITEST_MAX_MS = 30 * 60_000;
+/**
+ * Default caps. A hung vitest keeps the heartbeat alive, so the cap is the only thing that ends it. Tests of named
+ * files take seconds; a directory or the whole suite takes minutes; --cmd (tsc, pytest, build) gets the ceiling.
+ */
+export const FILE_CAP_MS = 5 * 60_000;
+export const SUITE_CAP_MS = 15 * 60_000;
+export const CMD_CAP_MS = 30 * 60_000;
+
+/** vitest flags that take a value, so the value is not mistaken for a file or directory. */
+const VALUE_FLAGS = new Set(['-t', '--testNamePattern', '-c', '--config', '--reporter', '--project', '--root', '-r', '--shard', '--outputFile', '--environment']);
+const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
+
+/** True when every positional argument names one test file (so the run is short); none or any directory/filter = false. */
+export function namesOnlyTestFiles(args) {
+  const positional = [];
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i].startsWith('-')) {
+      if (VALUE_FLAGS.has(args[i])) i += 1;
+      continue;
+    }
+    positional.push(args[i]);
+  }
+  return positional.length > 0 && positional.every((arg) => TEST_FILE.test(arg));
+}
 
 export function commandFor(args) {
   const at = args.indexOf('--cmd');
@@ -254,8 +276,45 @@ export function commandFor(args) {
   if (at >= 0) {
     const command = args.slice(at + 1);
     if (command.length === 0) throw new Error('--cmd needs a command, e.g. npm run test:slot -- --cmd npx tsc --noEmit');
-    return { file: command[0], args: command.slice(1), env: {}, maxMs };
+    return { file: command[0], args: command.slice(1), env: {}, maxMs: typed ? maxMs : CMD_CAP_MS };
   }
   // The default suite run is capped (a hung or orphaned run must not hold the CPU for ever); --max-minutes 0 lifts it.
-  return { file: 'npx', args: ['vitest', 'run', '--maxWorkers=2', ...rest], env: { TZ: 'UTC' }, maxMs: typed ? maxMs : DEFAULT_VITEST_MAX_MS };
+  return { file: 'npx', args: ['vitest', 'run', '--maxWorkers=2', ...rest], env: { TZ: 'UTC' }, maxMs: typed ? maxMs : namesOnlyTestFiles(rest) ? FILE_CAP_MS : SUITE_CAP_MS };
+}
+
+/**
+ * Waiters write a small file into a queue folder beside the lock so each can say where it stands. Information only:
+ * the slot is still taken by whoever finds it free first. Entries of dead processes are ignored and cleaned.
+ */
+export function enqueue(lockDir, meta = {}) {
+  const dir = `${lockDir}.queue`;
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `${String(Date.now()).padStart(15, '0')}-${process.pid}.json`);
+  fs.writeFileSync(file, JSON.stringify({ pid: process.pid, ...meta }));
+  return file;
+}
+export function dequeue(file) {
+  try {
+    fs.rmSync(file, { force: true });
+  } catch {
+    /* gone */
+  }
+}
+/** { position, total } of this waiter among live waiters (1 = next). */
+export function queuePosition(file, alive = pidAlive) {
+  const dir = path.dirname(file);
+  let names = [];
+  try {
+    names = fs.readdirSync(dir).sort();
+  } catch {
+    return { position: 1, total: 1 };
+  }
+  const live = [];
+  for (const name of names) {
+    const pid = Number(name.split('-')[1]?.replace('.json', ''));
+    if (alive(pid)) live.push(name);
+    else fs.rmSync(path.join(dir, name), { force: true });
+  }
+  const at = live.indexOf(path.basename(file));
+  return { position: at < 0 ? live.length + 1 : at + 1, total: Math.max(live.length, 1) };
 }

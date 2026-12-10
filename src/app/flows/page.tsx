@@ -1,4 +1,5 @@
 import { AppShell } from '@/components/AppShell';
+import { PageHeading } from '@/components/PageHeading';
 import { CapitalFlowsView } from '@/components/flows/CapitalFlowsView';
 import { getDashboardData } from '@/lib/data';
 
@@ -9,6 +10,7 @@ export default async function FlowsPage() {
 
   return (
     <AppShell data={data}>
+      <PageHeading>Capital Flows</PageHeading>
       <div className="space-y-3 pb-28 xl:pb-6">
         <CapitalFlowsView />
       </div>

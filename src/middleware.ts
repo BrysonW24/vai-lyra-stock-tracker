@@ -147,6 +147,17 @@ export async function middleware(request: NextRequest) {
     return rememberDestination(request, NextResponse.redirect(new URL('/onboarding', request.url)));
   }
 
+  // An account that has finished setup does not get the whole questionnaire again from a plain
+  // /onboarding link (board row 494): it starts from blanks, not from what they saved. Single
+  // questions (?beat=...) and an explicit ?replay=1 still open, as they do on Solo above.
+  const explicitSetup = request.nextUrl.searchParams.has('beat') || request.nextUrl.searchParams.get('replay') === '1';
+  if (user && onboarded && pathname.startsWith('/onboarding') && !explicitSetup) {
+    const home = NextResponse.redirect(new URL('/', request.url));
+    // Carry over anything set on the way here (a refreshed session, the cleared demo cookie).
+    for (const cookie of response.cookies.getAll()) home.cookies.set(cookie);
+    return home;
+  }
+
   return user && !isPublic && !pathname.startsWith('/onboarding') ? resumeDestination(request, response) : response;
 }
 

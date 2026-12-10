@@ -31,7 +31,7 @@ const POLL_LIMIT_MS = 15 * 60_000;
 
 const labelClass = 'text-[11px] max-md:text-xs font-semibold uppercase tracking-[0.14em] text-[#5A6B82]';
 const inputClass =
-  'w-full rounded-xl border border-[#0E1E3A]/15 bg-white/80 px-4 py-3 text-sm text-[#0E1E3A] placeholder:text-[#9AA6B6] outline-none transition focus:border-[#1E63FF] focus:ring-2 focus:ring-[#1E63FF]/20';
+  'w-full rounded-xl border border-[#0E1E3A]/15 bg-white/80 px-4 py-3 text-sm text-[#0E1E3A] placeholder:text-[#5A6B82] outline-none transition focus:border-[#1E63FF] focus:ring-2 focus:ring-[#1E63FF]/20';
 const chipBase = 'rounded-full border px-3 py-1.5 text-xs font-medium transition';
 const chipOn = `${chipBase} border-[#1E63FF] bg-[#1E63FF] text-white shadow-[0_6px_16px_-8px_rgba(30,99,255,0.8)]`;
 const chipOff = `${chipBase} border-[#0E1E3A]/15 bg-white/70 text-[#0E1E3A] hover:border-[#1E63FF]/50`;

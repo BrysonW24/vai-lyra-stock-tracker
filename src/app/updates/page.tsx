@@ -35,7 +35,7 @@ export default async function UpdatesPage() {
   const read = !solo && available ? await loadLatestRead().catch(() => null as PublishedRead | null) : null;
 
   return (
-    <AppShell data={data}>
+    <AppShell data={data} publicPage>
       <div className="space-y-6 pb-28 xl:pb-6">
         {solo ? (
           <Suspense fallback={<SoloMarketReadView read={undefined} />}>

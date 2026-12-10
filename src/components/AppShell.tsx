@@ -17,16 +17,19 @@ import { getSessionUser } from '@/lib/supabase/server';
  * call on every request. Only pages that actually draw the shell need the cookie, so only they pay
  * for it. `npm run check:static-routes` (CI) fails the build if a public page stops being static.
  */
-export async function AppShell({ viewMode, ...props }: AppShellProps) {
+export async function AppShell({ viewMode, publicPage = false, ...props }: AppShellProps & { publicPage?: boolean }) {
   const jar = await cookies();
   const resolved = viewMode ?? parseViewMode(jar.get(VIEW_MODE_COOKIE)?.value);
   const shortNav = props.shortNav ?? parseShortNav(jar.get(SHORT_NAV_COOKIE)?.value);
   // The user is read only where an operator is named, so other deployments pay nothing for it.
   const solo = !(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
   const user = process.env.FOUNDER_EMAILS && !solo ? await getSessionUser().catch(() => null) : null;
+  // A public page (/updates, /whats-new) is read by people with no account: draw the shell without the
+  // signed-in controls for them. The session is read only there, so other pages pay nothing for it.
+  const signedOut = publicPage && !solo && !(await getSessionUser().catch(() => null));
   return (
     <DirectCallsProvider value={directCallsAllowed({ email: user?.email, solo })}>
-      <AppShellClient {...props} viewMode={resolved} shortNav={shortNav} />
+      <AppShellClient {...props} viewMode={resolved} shortNav={shortNav} signedOut={signedOut} />
     </DirectCallsProvider>
   );
 }

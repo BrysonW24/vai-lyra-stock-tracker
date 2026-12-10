@@ -37,7 +37,7 @@ export default function DisclaimerPage() {
         <h1 className="mt-8 text-2xl font-semibold tracking-tight text-ink-title">Disclaimer: research, not advice</h1>
         <p className="mt-4 text-sm leading-relaxed text-ink-2">
           {BRAND_NAME} is research and educational software. It is not financial, investment, trading, tax or legal advice, and nothing it
-          produces is a recommendation to buy, sell or hold any security. Read this before you act on anything you see in the app.
+          produces tells you what to do with any security. Read this before you act on anything you see in the app.
         </p>
 
         <Section title="What Lyra is">

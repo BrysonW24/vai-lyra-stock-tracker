@@ -21,11 +21,11 @@ export default async function CommoditiesPage() {
           </p>
           <div className="mt-2 grid grid-cols-2 gap-1.5">
             <div className="rounded-cell border border-line-strong bg-panel p-2">
-              <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">Tracked</p>
+              <p className="text-[9px] uppercase tracking-[0.12em] text-ink-3 max-md:text-xs md:truncate">Tracked</p>
               <p className="numeric mt-0.5 truncate font-mono text-sm font-semibold text-ink md:text-base">{COMMODITIES.length}</p>
             </div>
             <div className="rounded-cell border border-positive/40 bg-positive-tint p-2">
-              <p className="truncate text-[9px] uppercase tracking-[0.12em] text-positive">AI-buildout linked</p>
+              <p className="text-[9px] uppercase tracking-[0.12em] text-positive max-md:text-xs md:truncate">AI-buildout linked</p>
               <p className="numeric mt-0.5 truncate font-mono text-sm font-semibold text-positive md:text-base">{aiCount}</p>
             </div>
           </div>

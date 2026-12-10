@@ -64,7 +64,7 @@ export function ChainExplorer({ chains, verticals, followTheme, focusSymbol }: C
           <Network size={14} className="text-blue-info" />
           <h3 className="text-[12px] font-semibold text-ink">End-to-end value chains - every vertical</h3>
         </div>
-        <p className="mt-1 text-[10px] leading-snug text-ink-3">
+        <p className="mt-1 text-[10px] max-md:text-xs leading-snug text-ink-3">
           Pick a vertical to walk its whole chain - end demand at the top, down through every tier to the raw
           materials that feed it, with the capital flowing in at each layer. Selecting a shortlist name above
           jumps here with that name highlighted where it sits.
@@ -80,7 +80,7 @@ export function ChainExplorer({ chains, verticals, followTheme, focusSymbol }: C
                   setSelected(v.slug);
                   captureInteraction({ eventType: 'drawer_open', entityType: 'theme', entityId: v.slug });
                 }}
-                className={`inline-flex items-center gap-1 max-sm:min-h-8 rounded-full border px-2 py-0.5 font-mono text-[9px] transition ${
+                className={`inline-flex items-center gap-1 max-md:min-h-11 rounded-full border px-2 py-0.5 font-mono text-[9px] max-md:text-xs transition ${
                   isSel
                     ? 'border-positive bg-positive-tint text-positive'
                     : 'border-line-strong bg-panel text-ink-2 hover:border-line-hair hover:text-ink-title'
@@ -99,7 +99,7 @@ export function ChainExplorer({ chains, verticals, followTheme, focusSymbol }: C
         <ValueChainMap chain={focused} />
       ) : (
         <section className="terminal-panel rounded-panel p-3">
-          <p className="text-[11px] text-ink-2">No chain is mapped for this vertical yet.</p>
+          <p className="text-[11px] max-md:text-xs text-ink-2">No chain is mapped for this vertical yet.</p>
         </section>
       )}
     </section>

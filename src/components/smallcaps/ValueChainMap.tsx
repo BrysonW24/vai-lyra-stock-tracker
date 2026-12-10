@@ -17,7 +17,7 @@ const money = (m?: number) => (m ? (m >= 1000 ? `$${(m / 1000).toFixed(1)}B` : `
 function RawMaterialPill({ rm }: { rm: RawMaterial }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[9px] ${
+      className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs ${
         rm.aiLinked
           ? 'border-accent-border bg-accent-tint text-accent'
           : 'border-line-strong bg-panel text-ink-3'
@@ -38,8 +38,8 @@ function NodeCard({ node, focusSymbol }: { node: ChainNode; focusSymbol?: string
       }`}
     >
       <div className="flex items-start justify-between gap-1">
-        <span className="truncate text-[11px] font-semibold text-ink">{node.node.name}</span>
-        <span className="shrink-0 font-mono text-[8px] uppercase tracking-[0.1em] text-accent" title="Bottleneck score">
+        <span className="md:truncate text-[11px] max-md:text-xs font-semibold text-ink">{node.node.name}</span>
+        <span className="shrink-0 font-mono text-[8px] max-md:text-xs uppercase tracking-[0.1em] text-accent" title="Bottleneck score">
           btl {node.node.bottleneck}
         </span>
       </div>
@@ -51,7 +51,7 @@ function NodeCard({ node, focusSymbol }: { node: ChainNode; focusSymbol?: string
             return (
               <span
                 key={c.symbol}
-                className={`inline-flex items-center gap-1 rounded border px-1 py-0.5 font-mono text-[9px] ${
+                className={`inline-flex items-center gap-1 rounded border px-1 py-0.5 font-mono text-[9px] max-md:text-xs ${
                   isFocus
                     ? 'border-positive bg-positive-tint text-positive'
                     : c.sizeBucket === 'small' || c.sizeBucket === 'micro'
@@ -72,7 +72,7 @@ function NodeCard({ node, focusSymbol }: { node: ChainNode; focusSymbol?: string
           {node.capital.slice(0, 2).map((ev) => (
             <span
               key={ev.id}
-              className="inline-flex items-center gap-1 rounded border border-blue-info/40 bg-blue-tint px-1 py-0.5 font-mono text-[8px] text-pending"
+              className="inline-flex items-center gap-1 rounded border border-blue-info/40 bg-blue-tint px-1 py-0.5 font-mono text-[8px] max-md:text-xs text-pending"
               title={ev.summary}
             >
               <Building2 size={8} /> {ev.actor}
@@ -101,14 +101,14 @@ export function ValueChainMap({ chain }: { chain: ValueChain }) {
           <p className="text-[13px] font-semibold text-ink">
             {chain.themeEmoji} {chain.themeName} - end-to-end value chain
           </p>
-          <p className="mt-0.5 text-[11px] leading-snug text-ink-2">{chain.thesis}</p>
+          <p className="mt-0.5 text-[11px] max-md:text-xs leading-snug text-ink-2">{chain.thesis}</p>
         </div>
       </div>
 
       {chain.focusSymbol && (
         <div className="flex items-center gap-1.5 rounded border border-positive/40 bg-positive-tint px-2 py-1">
           <span className="h-2 w-2 rounded-full bg-positive" />
-          <span className="font-mono text-[10px] text-positive">
+          <span className="font-mono text-[10px] max-md:text-xs text-positive">
             Tracing {chain.focusSymbol} - highlighted where it sits in the chain
           </span>
         </div>
@@ -117,7 +117,7 @@ export function ValueChainMap({ chain }: { chain: ValueChain }) {
       <div className="space-y-1">
         {chain.tiers.map((tier, i) => (
           <div key={tier.layer}>
-            <p className="mb-1 font-mono text-[9px] uppercase tracking-[0.14em] text-ink-dim">{tier.label}</p>
+            <p className="mb-1 font-mono text-[9px] max-md:text-xs uppercase tracking-[0.14em] text-ink-dim">{tier.label}</p>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {tier.nodes.map((node) => (
                 <NodeCard key={node.node.id} node={node} focusSymbol={chain.focusSymbol} />
@@ -139,19 +139,19 @@ export function ValueChainMap({ chain }: { chain: ValueChain }) {
       <div className="rounded-cell border border-accent-tint bg-accent-tint/50 p-2">
         <div className="flex items-center gap-1.5">
           <Gem size={12} className="text-accent" />
-          <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-accent">Raw materials the chain depends on</p>
+          <p className="font-mono text-[9px] max-md:text-xs uppercase tracking-[0.14em] text-accent">Raw materials the chain depends on</p>
         </div>
         <div className="mt-1.5 flex flex-wrap gap-1">
           {chain.rawMaterials.map((rm) => (
             <RawMaterialPill key={rm.name} rm={rm} />
           ))}
         </div>
-        <p className="mt-1.5 text-[9px] leading-snug text-ink-3">
+        <p className="mt-1.5 text-[9px] max-md:text-xs leading-snug text-ink-3">
           Amber = a tradeable, AI/electrification-linked commodity. Hover a material for its source countries.
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-2 font-mono text-[9px] text-ink-dim">
+      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-2 font-mono text-[9px] max-md:text-xs text-ink-dim">
         <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-positive" /> traced name</span>
         <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-blue-info" /> small / micro cap</span>
         <span className="inline-flex items-center gap-1"><Landmark size={9} className="text-pending" /> capital in</span>

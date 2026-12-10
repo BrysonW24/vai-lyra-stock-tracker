@@ -77,14 +77,21 @@ def test_the_alert_dedupe_day_is_the_readers_day(monkeypatch):
 SYDNEY_MORNING = datetime(2026, 7, 29, 21, 30, tzinfo=timezone.utc)
 
 
-def test_the_split_date_in_main_is_the_readers_day(monkeypatch):
+def test_main_hands_splits_the_instant_not_the_readers_day(monkeypatch):
+    # A split takes effect when the name's own exchange opens on its date, so main passes the instant
+    # and each name reads it on its exchange session (splits.session_today). Handing over the
+    # reader's date put a New York split into effect at 00:30 in Sydney, a day before the web app.
     from workers.stock_scanner import main
+    from workers.stock_scanner.splits import session_today
 
     seen = []
     monkeypatch.setattr(main, "adjust_positions_for_splits", lambda positions, prices, history, today: seen.append(("positions", today)) or positions)
     monkeypatch.setattr(main, "adjust_watchlist_for_splits", lambda items, history, today, prices=None: seen.append(("items", today)) or items)
     main.split_adjusted([], [], {}, object(), "sydney-reader", now=SYDNEY_MORNING)
-    assert [day.isoformat() for _, day in seen] == ["2026-07-30", "2026-07-30"], "Sydney 07:30 is the 30th even though UTC is still the 29th"
+    assert [when for _, when in seen] == [SYDNEY_MORNING, SYDNEY_MORNING]
+    # Sydney 07:30 on the 30th: the ASX has not opened, and New York is on its session of the 29th.
+    assert session_today("BHP.AX", SYDNEY_MORNING).isoformat() == "2026-07-29"
+    assert session_today("NVDA", SYDNEY_MORNING).isoformat() == "2026-07-29"
 
 
 def test_the_digest_dedupe_key_and_reason_carry_the_readers_day(monkeypatch):

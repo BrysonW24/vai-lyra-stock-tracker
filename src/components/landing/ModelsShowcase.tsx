@@ -1,4 +1,3 @@
-import Link from 'next/link';
 
 /**
  * Landing section: the modelling stack. Light Vivacity brand surface (cream/navy/electric blue)
@@ -73,12 +72,6 @@ export function ModelsShowcase() {
       </div>
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
-        <Link
-          href="/models"
-          className="inline-flex min-h-[44px] items-center rounded-full bg-[#0E1E3A] px-5 text-sm font-semibold text-white transition hover:bg-[#1E63FF]"
-        >
-          Explore the models
-        </Link>
         <p className="text-[11px] text-[#5A6B82]">
           Research, not advice - the engine never says what to trade, and the risks are always on the card.
         </p>

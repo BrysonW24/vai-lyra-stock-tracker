@@ -15,7 +15,7 @@ export default defineConfig({
     environment: 'node',
     globals: true,
     // Refuses to start when the environment points at a database that is not on this machine.
-    setupFiles: ['./tests/setup/local-database-only.ts'],
+    setupFiles: ['./tests/setup/local-database-only.ts', './tests/setup/web-storage.ts'],
     // The content/AI module graph is heavy to cold-import; under parallel workers a test's first
     // await can exceed the 5s default while imports resolve (the tests themselves run in <5s in
     // isolation). Give headroom so import contention does not flake the suite.

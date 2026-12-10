@@ -15,7 +15,7 @@ import { loadTwinReflection } from '@/lib/twin/repo';
 import { getUserConstraints } from '@/lib/ai/user-context';
 import { getOutcomeDistribution, expectancyFromOutcome } from '@/lib/outcomes';
 import { backingFor, stageFor } from '@/lib/small-cap-lifecycle';
-import { buildTradePlan, renderTradePlanText } from '@/lib/edge/trade-plan';
+import { buildTradePlan, renderTradePlanText, withMeasuredExpectancyOnly } from '@/lib/edge/trade-plan';
 import { fxRate, tradingCurrency, type FxRate } from '@/lib/fx';
 
 /** Matches the agent registry's evidenceItemSchema: { id, text }. */
@@ -257,7 +257,8 @@ export async function readTradePlan(args: {
 
   return {
     hasPlan: true,
-    plan,
+    // The text below already says "not enough history yet"; the object must not carry the number.
+    plan: withMeasuredExpectancyOnly(plan),
     currency: baseCurrency,
     fx,
     text: fx

@@ -6,7 +6,6 @@ import { loadAi } from '@/lib/account';
 import { DEFAULT_PAPER_STARTING_CASH } from '@/lib/edge/costs';
 import { SaaSTooltip } from './SaaSTooltip';
 import { PaperTickerInput } from './PaperTickerInput';
-import { PaperBotQuotes } from './PaperBotQuotes';
 import { Insight } from '@/components/Insight';
 import { pageTitleClass } from '@/lib/ui';
 import { HowItWorksPanel } from './HowItWorksPanel';
@@ -45,7 +44,7 @@ export function PaperBotView({ isTour }: { isTour?: boolean }) {
   const [token, setToken] = useState<string | null>(null);
   const [busy, setBusy] = useState<Action | null>(null);
   const [account, setAccount] = useState<Account | null>(null);
-  const [showHow, setShowHow] = useState(true);
+  const [showHow, setShowHow] = useState(false);
   const [flags, setFlags] = useState<Flag[]>([]);
   const [channels, setChannels] = useState<string[]>([]);
   const [showCli, setShowCli] = useState(false);
@@ -244,37 +243,8 @@ export function PaperBotView({ isTour }: { isTour?: boolean }) {
         </div>
       </div>
 
-      {/* What is this + why (visual lifecycle) */}
-      <HowItWorksPanel open={showHow} onToggle={() => setShowHow((s) => !s)} />
-
-      {/* Paper account analytics */}
-      <PaperAccountPanel
-        account={account}
-        tourStep={tourStep}
-        closing={closing}
-        onClosePosition={closePosition}
-        onTourDismiss={() => {
-          localStorage.setItem('lyra.paperTourDismissed', 'true');
-          setTourStep(-1);
-        }}
-        onTourReplay={() => setTourStep(0)}
-      />
-
-      {/* Notifications / flags feed */}
-      <FlagsPanel flags={flags} channels={channels} alertsOn={alertsOn} onToggleAlerts={() => setAlertsOn((a) => !a)} />
-
-      {/* Command line (CLI) - same paper-only engine as the buttons */}
-      <CliPanel
-        open={showCli}
-        onToggle={() => setShowCli((s) => !s)}
-        log={cliLog}
-        input={cliInput}
-        onInputChange={setCliInput}
-        busy={cliBusy}
-        onRun={runCli}
-        endRef={cliEndRef}
-      />
-
+      {/* Audit V4-045: the one action this page is for comes first; the explainer, account,
+      alerts and command line follow, and the quotes and chat teaser are gone. */}
       {/* Propose form */}
       <div className={`terminal-panel rounded-panel p-4 relative ${tourStep === 0 ? 'z-50' : ''}`}>
         {/* Section header */}
@@ -472,11 +442,39 @@ export function PaperBotView({ isTour }: { isTour?: boolean }) {
         </div>
       )}
 
+      {/* What is this + why (visual lifecycle) */}
+      <HowItWorksPanel open={showHow} onToggle={() => setShowHow((s) => !s)} />
+
+      {/* Paper account analytics */}
+      <PaperAccountPanel
+        account={account}
+        tourStep={tourStep}
+        closing={closing}
+        onClosePosition={closePosition}
+        onTourDismiss={() => {
+          localStorage.setItem('lyra.paperTourDismissed', 'true');
+          setTourStep(-1);
+        }}
+        onTourReplay={() => setTourStep(0)}
+      />
+
+      {/* Notifications / flags feed */}
+      <FlagsPanel flags={flags} channels={channels} alertsOn={alertsOn} onToggleAlerts={() => setAlertsOn((a) => !a)} />
+
+      {/* Command line (CLI) - same paper-only engine as the buttons */}
+      <CliPanel
+        open={showCli}
+        onToggle={() => setShowCli((s) => !s)}
+        log={cliLog}
+        input={cliInput}
+        onInputChange={setCliInput}
+        busy={cliBusy}
+        onRun={runCli}
+        endRef={cliEndRef}
+      />
+
       {/* Insight panel - same as command centre */}
       <Insight />
-
-      {/* Rotating quotes from investing greats */}
-      <PaperBotQuotes />
     </div>
   );
 }
