@@ -8,9 +8,9 @@ SQL = (ROOT / "scripts" / "prune-old-rows.sql").read_text()
 WORKFLOW = (ROOT / ".github" / "workflows" / "nightly-maintenance.yml").read_text()
 
 
-def test_it_deletes_only_from_the_five_audited_tables() -> None:
+def test_it_deletes_only_from_the_six_audited_tables() -> None:
     assert sorted(re.findall(r"delete from public\.(\w+)", SQL)) == [
-        "market_context_snapshots", "stock_alerts", "stock_candles", "stock_indicators", "stock_signals",
+        "market_context_snapshots", "market_events", "stock_alerts", "stock_candles", "stock_indicators", "stock_signals",
     ]
 
 
@@ -43,3 +43,11 @@ def test_a_setup_that_can_never_be_measured_does_not_block_every_delete() -> Non
     assert "create temp view unmeasurable_setups" in SQL
     # reported, but the block is still decided by unmeasured_setups alone
     assert "select count(*) as unmeasured, count(*) > 0 as blocked from unmeasured_setups" in SQL
+
+
+def test_market_events_is_pruned_at_90_days_and_only_once_its_table_exists() -> None:
+    # Migration 080 is applied by hand: a view over a missing table would fail the other five deletes.
+    assert "to_regclass('public.market_events') is not null as has_events" in SQL
+    assert "session_date < (now() - interval '90 days')::date" in SQL
+    delete = SQL.index("delete from public.market_events")
+    assert SQL.rindex("\\if :has_events", 0, delete) > SQL.index("\\if :apply\n")

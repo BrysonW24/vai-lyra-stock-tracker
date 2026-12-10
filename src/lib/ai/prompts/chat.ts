@@ -1,4 +1,5 @@
 /** Chat answer: the reader's question over the deterministic dashboard. */
+import { UNIVERSE_TICKERS } from '@/lib/universe';
 import { guardProse } from '@/lib/ai/guardrails/prose';
 import type { PromptSpec } from '@/lib/ai/model';
 import { LYRA_IDENTITY, LYRA_GUARDRAILS, LYRA_CHAT_FORMAT, composeSystem } from '@/lib/ai/system-prompt';
@@ -57,22 +58,50 @@ const ACTION_VERBS: Record<string, ProposedAction['type']> = {
 };
 
 
-const FOLLOW_UPS_MARKER = /[ \t]*(?:[-*>]\s*)*\**\s*FOLLOW[\s_-]?UPS\s*\**\s*:\s*\**/i;
+/**
+ * Where the follow-up chips start. Strict on purpose: ordinary prose such as "useful follow-ups: check
+ * the RSI" or "you can ask follow-ups: anything" must pass through whole. The marker counts when it is
+ * the literal FOLLOW_UPS: in capitals (anywhere, so a run-on after the answer is caught), bold, or at the
+ * start of a line (lower case, hyphenated or spaced).
+ */
+const FOLLOW_UPS_MARKERS: RegExp[] = [
+  /[ \t]*FOLLOW_UPS\s*:\s*\**/,
+  /[ \t]*\*\*\s*FOLLOW[\s_-]?UPS\s*:?\s*\*\*\s*:?\s*/i,
+  /^[ \t]*(?:[-*>]\s*)*FOLLOW[\s_-]?UPS\s*:\s*/im,
+];
 
-/** Capitalised words that are not tickers: a chip may use them freely. */
-const NOT_TICKERS = new Set(['I', 'AI', 'US', 'USD', 'AUD', 'ETF', 'ETFS', 'RSI', 'MACD', 'EPS', 'PE', 'IPO', 'CPI', 'GDP', 'CAGR', 'FAQ', 'OK', 'ASX', 'NYSE', 'SEC', 'FX', 'UK', 'EU']);
-
-/** Ticker-looking words in a text (2-5 capitals, not an everyday acronym). */
-function tickerWords(text: string): string[] {
-  return (text.match(/\b[A-Z]{2,5}\b/g) ?? []).filter((word) => !NOT_TICKERS.has(word));
+function findFollowUpsMarker(text: string): { index: number; length: number } | null {
+  let best: { index: number; length: number } | null = null;
+  for (const re of FOLLOW_UPS_MARKERS) {
+    const m = text.match(re);
+    if (m && m.index !== undefined && (!best || m.index < best.index)) best = { index: m.index, length: m[0].length };
+  }
+  return best;
 }
 
-/** True when every ticker a follow-up names is one the reader has mentioned or holds. */
+/** Tickers that are also everyday words: only counted when written in capitals. */
+const WORD_TICKERS = new Set(['ARM', 'BILL', 'COIN', 'META', 'NET', 'NOW', 'SHOP', 'SNOW']);
+
+const KNOWN_TICKERS: ReadonlySet<string> = new Set(UNIVERSE_TICKERS.flatMap((t) => [t.symbol, t.symbol.split('.')[0]]));
+
+/** Known tickers a text names (the scored universe only), as capitals. Lower case counts unless the ticker is an everyday word. */
+function tickerWords(text: string): string[] {
+  const found: string[] = [];
+  for (const word of text.match(/\b[A-Za-z]{2,5}\b/g) ?? []) {
+    const upper = word.toUpperCase();
+    if (!KNOWN_TICKERS.has(upper)) continue;
+    if (word !== upper && (word.length < 3 || WORD_TICKERS.has(upper))) continue;
+    found.push(upper);
+  }
+  return found;
+}
+
+/** True when every known ticker a follow-up names is one the reader has mentioned or holds. */
 function namesOnlyAllowedTickers(question: string, allowed: ReadonlySet<string>): boolean {
   return tickerWords(question).every((word) => allowed.has(word));
 }
 
-/** The tickers the reader wrote, or holds on this device or in their account: the only ones a chip may name. */
+/** The tickers the reader wrote, or holds on this device or in their account: the only known ones a chip may name. */
 export function readerSymbols(input: { conversation: Array<{ role: string; content: string }>; deviceBook?: string; card?: string }): Set<string> {
   const mine = [...input.conversation.map((m) => m.content), input.deviceBook ?? '', input.card ?? ''].join('\n');
   return new Set(tickerWords(mine));
@@ -107,11 +136,11 @@ export function parseChatReply(text: string, actionsEnabled: boolean, allowedSym
   let suggestions: string[] = [];
   // The marker may sit on its own line, run on after the answer, be bold ("**FOLLOW_UPS:**"), hyphenated
   // or spaced, in any case. Whatever follows it is the chips; the marker itself is never shown.
-  const m = cleaned.match(FOLLOW_UPS_MARKER);
-  if (m && m.index !== undefined) {
+  const m = findFollowUpsMarker(cleaned);
+  if (m) {
     answer = cleaned.slice(0, m.index).trim();
     suggestions = cleaned
-      .slice(m.index + m[0].length)
+      .slice(m.index + m.length)
       .split(/\s*\|\|\s*|\n+/)
       .map((q) => q.replace(/^[-*\d.)\s]+/, '').replace(/\*+$/, '').trim())
       .filter(Boolean);

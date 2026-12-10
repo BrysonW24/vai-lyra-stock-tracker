@@ -49,3 +49,21 @@ export function paragraphs(prose: string | null): string[] {
     .map((part) => part.replace(/\s+/g, ' ').trim())
     .filter(Boolean);
 }
+
+/** The New York day of the latest US session that has closed by `now` (weekdays, 4pm; holidays are not known here). */
+export function latestClosedSession(now: Date): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(now).map((part) => [part.type, part.value]),
+  );
+  const day = new Date(`${parts.year}-${parts.month}-${parts.day}T12:00:00Z`);
+  if (Number(parts.hour) < 16) day.setUTCDate(day.getUTCDate() - 1);
+  while (day.getUTCDay() === 0 || day.getUTCDay() === 6) day.setUTCDate(day.getUTCDate() - 1);
+  return day.toISOString().slice(0, 10);
+}
+
+/** True when a newer US session has closed than the one the read is about, so the page can say its read is not the latest. */
+export function readMayBeStale(session: string, now: Date): boolean {
+  return latestClosedSession(now) > session;
+}
+
+export const STALE_READ_NOTE = 'A newer US session may have closed since this one. Its read is written after the close and appears here once it has been checked.';

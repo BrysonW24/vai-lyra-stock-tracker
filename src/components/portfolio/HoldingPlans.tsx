@@ -95,9 +95,10 @@ export function HoldingPlans({
       setPlans((current) => {
         const updated = new Map(current);
         if (isBlank(plan)) updated.delete(plan.symbol);
-        // The account stamps every save; the device keeps the date of an unchanged level.
+        // The account has no day for a level (nothing records when it changed), so it stays undated;
+        // the device keeps the date of an unchanged level.
         else {
-          const dated = account ? { ...plan, levelSetAt: new Date().toISOString() } : datedLevel(plan, current.get(plan.symbol));
+          const dated = account ? { ...plan, levelSetAt: undefined } : datedLevel(plan, current.get(plan.symbol));
           updated.set(plan.symbol, { ...dated, onDevice: !account });
         }
         return updated;

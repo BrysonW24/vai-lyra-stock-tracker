@@ -24,7 +24,7 @@ describe('follow-ups in a chat answer', () => {
   });
 
   it('drops chips that name a ticker a visitor with no book never mentioned', () => {
-    const text = 'Lyra scans for oversold names.\nFOLLOW_UPS: What drives MSFT? || Is NVDA cheap? || How is POWL placed? || What does RSI mean?';
+    const text = 'Lyra scans for oversold names.\nFOLLOW_UPS: What drives MSFT? || Is NVDA cheap? || How is AMD placed? || What does RSI mean?';
     const visitor = readerSymbols({ conversation: [{ role: 'user', content: 'What does Lyra do?' }] });
     const out = parseChatReply(text, false, visitor);
     expect(out.suggestions).toEqual(['What does RSI mean?']);
@@ -35,6 +35,26 @@ describe('follow-ups in a chat answer', () => {
     const text = 'Noted.\nFOLLOW_UPS: How is NVDA placed? || What about MSFT?';
     const reader = readerSymbols({ conversation: [{ role: 'user', content: 'Tell me about NVDA' }], deviceBook: '- NVDA, 10 shares' });
     expect(parseChatReply(text, false, reader).suggestions).toEqual(['How is NVDA placed?']);
+  });
+
+  it.each([
+    'Here are some useful follow-ups: check the RSI and the MACD, then size the position. NVDA is volatile.',
+    'You can ask follow-ups: anything about NVDA.',
+  ])('does not cut ordinary prose that contains the word follow-ups: %s', (text) => {
+    expect(parseChatReply(text, false)).toEqual({ answer: text, suggestions: [], action: null });
+  });
+
+  it.each(['What is DCA?', 'Explain the VIX', 'What is the RBA doing?', 'What is ESG?', 'Show YTD returns', 'How does ROI work?', 'What did the FOMC say?', 'EMA or SMA?'])(
+    'keeps the chip "%s" - an acronym is not a ticker',
+    (chip) => {
+      const visitor = readerSymbols({ conversation: [{ role: 'user', content: 'hello' }] });
+      expect(parseChatReply(`Ok.\nFOLLOW_UPS: ${chip} || What does RSI mean?`, false, visitor).suggestions).toEqual([chip, 'What does RSI mean?']);
+    },
+  );
+
+  it('drops a lower-case known ticker the reader never mentioned', () => {
+    const visitor = readerSymbols({ conversation: [{ role: 'user', content: 'hello' }] });
+    expect(parseChatReply('Ok.\nFOLLOW_UPS: what about amd? || What does RSI mean?', false, visitor).suggestions).toEqual(['What does RSI mean?']);
   });
 
   it('leaves an answer with no marker untouched', () => {

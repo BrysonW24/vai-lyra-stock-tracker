@@ -799,7 +799,7 @@ export function CalculatorsView() {
                     <p className="text-xs text-ink-3">Risk:Reward</p>
                     {/* Tinted by a stated threshold (>= 1 favourable) - hardcoded green
                         painted a 1:0.01 setup as favourable (2026-08-14 audit). */}
-                    <p className={`mt-1 text-lg font-semibold ${profitResult.riskRewardRatio >= 1 ? 'text-positive' : 'text-ink-title'}`}>1:{profitResult.riskRewardRatio.toFixed(2)}</p>
+                    <p className={`mt-1 text-lg font-semibold ${profitResult.riskRewardRatio !== null && profitResult.riskRewardRatio >= 1 ? 'text-positive' : 'text-ink-title'}`}>{profitResult.riskRewardRatio === null ? 'No stop set' : `1:${profitResult.riskRewardRatio.toFixed(2)}`}</p>
                   </div>
                 </div>
                 <div>
@@ -808,12 +808,14 @@ export function CalculatorsView() {
                 </div>
                 <div>
                   <p className="text-xs text-ink-3">Win Rate Required (breakeven)</p>
-                  <p className="mt-1 font-semibold text-ink-title">{profitResult.winRateRequired.toFixed(1)}%</p>
+                  <p className="mt-1 font-semibold text-ink-title">{profitResult.winRateRequired === null ? 'No stop set' : `${profitResult.winRateRequired.toFixed(1)}%`}</p>
                 </div>
                 <div className="border-t border-line pt-3">
                   <p className="text-xs text-ink-3">Breakeven Analysis</p>
                   <p className="mt-2 text-xs leading-relaxed text-ink-title">
-                    If you win {profitResult.winRateRequired.toFixed(1)}% of trades at this risk-reward ratio, you will break even. The higher your win rate, the more profitable.
+                    {profitResult.winRateRequired === null
+                      ? 'Set a stop loss above 0% to see the win rate you need to break even.'
+                      : `If you win ${profitResult.winRateRequired.toFixed(1)}% of trades at this risk-reward ratio, you will break even. The higher your win rate, the more profitable.`}
                   </p>
                 </div>
               </div>

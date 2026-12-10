@@ -107,6 +107,17 @@ describe('STOP from a circle member', () => {
     expect(reply).toContain(STAYS);
   });
 
+  it('records the STOP against the reader\'s latest logged Telegram message', async () => {
+    const writes: Call[] = [];
+    hoisted.answer = (call) => {
+      writes.push(call as Call);
+      return table(call) === 'message_log' ? { data: { id: 'm1' } } : connected(call);
+    };
+    await stop(false);
+    const event = writes.find((call) => call.table === 'message_events' && call.op === 'insert');
+    expect(event?.payload).toMatchObject({ message_id: 'm1', user_id: 'u1', kind: 'stopped' });
+  });
+
   it('adds nothing for a chat no account confirmed, or for someone not in the circle', async () => {
     hoisted.answer = () => ({ data: null });
     expect(await stop(true)).not.toContain(STAYS);
