@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.31',
+    date: '2026-12-10',
+    title: 'Nightly jobs now read every row, not the first thousand',
+    highlights: [
+      'The database answers at most 1,000 rows per request, so jobs that asked for more were quietly reading a slice: the Emerging Winner outcome check (it would never have reached the old rows it exists to mature), the signal efficacy rebuild, the briefing subscriber list, the profile list and the scout stoplists. They now page through everything.',
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-12-10',
     title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',

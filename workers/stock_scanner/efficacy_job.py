@@ -102,18 +102,20 @@ def rebuild_component_efficacy(repo: SupabaseRepository) -> int:
     """Fetch, rebuild, upsert. Returns rows written; 0 on any failure (logged, non-fatal
     for the nightly - a lost rebuild self-heals tomorrow because it is a full rebuild)."""
     try:
-        outcomes = (
-            repo.client.table("signal_outcomes")
+        from .supabase_repo import every_row
+
+        outcomes = every_row(
+            lambda: repo.client.table("signal_outcomes")
             .select("symbol, signal_candle_time, return_5d, return_20d")
-            .limit(MAX_ROWS)
-            .execute()
-        ).data or []
-        scores = (
-            repo.client.table("stock_signal_scores")
+            .order("symbol").order("signal_candle_time"),
+            MAX_ROWS,
+        )
+        scores = every_row(
+            lambda: repo.client.table("stock_signal_scores")
             .select("symbol, candle_time, strategy_code, rsi_score, macd_score, price_location_score, trend_score, volume_score")
-            .limit(MAX_ROWS)
-            .execute()
-        ).data or []
+            .order("symbol").order("candle_time").order("strategy_code"),
+            MAX_ROWS,
+        )
         if len(outcomes) >= MAX_ROWS or len(scores) >= MAX_ROWS:
             logger.error(
                 "efficacy rebuild SATURATED a read cap (%d) - aggregates now under-count; raise MAX_ROWS",
