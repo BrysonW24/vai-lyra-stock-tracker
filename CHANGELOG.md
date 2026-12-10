@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.178.22] - 2026-12-10
+
+A repeated briefing run is recorded as already delivered.
+
+### Changed
+
+- When the evening briefing had already reached every account, a second run is now recorded as a success with the day closed, instead of a failure that left it open.
+
 ## [0.178.16] - 2026-12-10
 
 A repeated evening briefing run no longer reads as a failure.
@@ -3932,7 +3940,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.16...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.22...HEAD
+[0.178.22]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.16...v0.178.22
 [0.178.16]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.8...v0.178.16
 [0.177.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.7...v0.177.8
 [0.177.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.6...v0.177.7

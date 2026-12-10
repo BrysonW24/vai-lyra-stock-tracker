@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.178.22',
+    date: '2026-12-10',
+    title: 'A repeated briefing run is recorded as already delivered',
+    highlights: [
+      'When the evening briefing had already reached every account, a second run is now recorded as a success with the day closed, instead of a failure that left it open.',
+    ],
+  },
+  {
     version: '0.178.16',
     date: '2026-12-10',
     title: 'A repeated evening briefing run no longer reads as a failure',
