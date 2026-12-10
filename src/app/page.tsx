@@ -302,6 +302,7 @@ export default async function OverviewPage() {
             portfolioSymbols={data.portfolio.map((holding) => holding.symbol)}
             watchlistSymbols={data.watchlist.map((item) => item.symbol)}
             title="Compact ticker feed"
+            pilotLine={false}
           />
         </Suspense>
       ),

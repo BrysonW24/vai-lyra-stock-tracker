@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.179.31] - 2026-12-10
+
+Alerts say Not set until you pick a mode, and the scan is described as it runs.
+
+### Changed
+
+- If your account has never been given an alert mode, the header badge and account menu now say Not set instead of Live, because no single-stock alerts are sent until you pick one.
+- The badge shows a neutral Alerts label until your account has been read, so it never flashes Live for a moment and then changes.
+- Your device timezone is now stored when the app loads, so quiet hours follow where you are, not the Sydney default.
+- The home screen says Lyra is in pilot once, not twice. Setup says the scan runs about twice an hour, and that the sample scores used when prices cannot be read are written by hand.
+
 ## [0.178.49] - 2026-12-10
 
 Setup steps show one idea at a readable size on a phone.
@@ -3936,7 +3947,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.31...HEAD
+[0.179.31]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.31
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49
 [0.178.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.0
 [0.177.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.177.0

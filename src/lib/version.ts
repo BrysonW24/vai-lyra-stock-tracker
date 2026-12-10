@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.31',
+    date: '2026-12-10',
+    title: 'Alerts say Not set until you pick a mode, and the scan is described as it runs',
+    highlights: [
+      'If your account has never been given an alert mode, the header badge and account menu now say Not set instead of Live, because no single-stock alerts are sent until you pick one.',
+      'The badge shows a neutral Alerts label until your account has been read, so it never flashes Live for a moment and then changes.',
+      'Your device timezone is now stored when the app loads, so quiet hours follow where you are, not the Sydney default.',
+      'The home screen says Lyra is in pilot once, not twice. Setup says the scan runs about twice an hour, and that the sample scores used when prices cannot be read are written by hand.',
+    ],
+  },
+  {
     version: '0.178.49',
     date: '2026-12-10',
     title: 'Setup steps show one idea at a readable size on a phone',
