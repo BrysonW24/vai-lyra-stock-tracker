@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.185.34] - 2026-12-11
+
+Solo charts say what is true, the GDP tile matches its figure, Saved has one name.
+
+### Changed
+
+- On Solo, the Economy charts tab points to the live ABS and RBA figures on the Economy page instead of saying the feeds are not connected; Markets and Commodities say only what is not connected.
+- The GDP tile no longer says "change on the previous quarter" above a yearly figure: it says the headline is the change over the year, with the quarter underneath.
+- The Saved page uses one name, "Saved", and its empty state says how to save something (open a ticker, tap Save) with a link to the Radar.
+
 ## [0.185.0] - 2026-12-11
 
 Train 29: a source on every row, a stricter market story, your own yesterday.
@@ -4082,7 +4092,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.34...HEAD
+[0.185.34]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.185.34
 [0.185.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.185.0
 [0.184.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.184.0
 [0.183.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.183.0

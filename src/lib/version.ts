@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.185.34',
+    date: '2026-12-11',
+    title: 'Solo charts say what is true, the GDP tile matches its figure, Saved has one name',
+    highlights: [
+      'On Solo, the Economy charts tab points to the live ABS and RBA figures on the Economy page instead of saying the feeds are not connected; Markets and Commodities say only what is not connected.',
+      'The GDP tile no longer says "change on the previous quarter" above a yearly figure: it says the headline is the change over the year, with the quarter underneath.',
+      'The Saved page uses one name, "Saved", and its empty state says how to save something (open a ticker, tap Save) with a link to the Radar.',
+    ],
+  },
+  {
     version: '0.185.0',
     date: '2026-12-11',
     title: 'Train 29: a source on every row, a stricter market story, your own yesterday',
