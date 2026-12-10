@@ -30,13 +30,13 @@ describe('inline chunk guard', () => {
     expect(document.getElementById('lyra-updated')).toBeNull();
   });
 
-  it('shows the visible "just updated" bar instead of reloading again, and the button reloads', () => {
+  it('shows the visible "could not load" bar instead of reloading again, and the button reloads', () => {
     failScript('https://x.test/_next/static/chunks/a.js');
     reload.mockClear();
     failScript('https://x.test/_next/static/chunks/b.js');
     expect(reload).not.toHaveBeenCalled();
     const bar = document.getElementById('lyra-updated');
-    expect(bar?.textContent).toContain('Lyra was just updated');
+    expect(bar?.textContent).toContain('Lyra could not load part of this page');
     bar?.querySelector('button')?.click();
     expect(reload).toHaveBeenCalledTimes(1);
   });

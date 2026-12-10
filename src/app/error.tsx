@@ -31,7 +31,7 @@ export default function ErrorBoundary({ error, reset }: { error: Error & { diges
           <div className="mt-5 flex justify-center">
             <button
               onClick={() => window.location.reload()}
-              className="rounded-cell border border-accent-border bg-accent-tint px-4 py-2 text-sm text-accent transition hover:brightness-110"
+              className="min-h-[44px] rounded-cell border border-accent-border bg-accent-tint px-4 py-2 text-sm text-accent transition hover:brightness-110"
             >
               {UPDATED_BUTTON}
             </button>

@@ -19,7 +19,7 @@ export function LoadingWatchdog() {
       <button
         type="button"
         onClick={() => window.location.reload()}
-        className="mt-3 rounded-cell border border-accent-border bg-accent-tint px-4 py-2 text-sm text-accent transition hover:brightness-110"
+        className="mt-3 min-h-[44px] rounded-cell border border-accent-border bg-accent-tint px-4 py-2 text-sm text-accent transition hover:brightness-110"
       >
         Reload
       </button>
