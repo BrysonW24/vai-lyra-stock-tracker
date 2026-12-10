@@ -1,7 +1,3 @@
-'use client';
-
-import { useState } from 'react';
-import { faviconUrl } from '@/lib/ticker-logos';
 
 interface SourceFaviconProps {
   domain: string;
@@ -10,11 +6,9 @@ interface SourceFaviconProps {
 
 /**
  * SourceFavicon - logo-first fallback to deterministic coloured letter badge.
- * Tries Google favicons API first, falls back to hue-hashed coloured letter.
+ * Always the local hue-hashed letter: no favicon service is called from the reader's browser.
  */
 export function SourceFavicon({ domain, sourceName }: SourceFaviconProps) {
-  const [imageError, setImageError] = useState(false);
-
   // Extract first letter from source name for badge
   const letter = sourceName.charAt(0).toUpperCase();
 
@@ -34,28 +28,13 @@ export function SourceFavicon({ domain, sourceName }: SourceFaviconProps) {
   const bgColor = `hsl(${hue}, 65%, 35%)`;
   const textColor = '#ffffff';
 
-  if (imageError) {
-    return (
-      <div
-        className="grid h-8 w-8 shrink-0 place-items-center rounded border border-line-strong text-xs font-semibold"
-        style={{ backgroundColor: bgColor, color: textColor }}
-        title={sourceName}
-      >
-        {letter}
-      </div>
-    );
-  }
-
   return (
-    // Favicons load from arbitrary third-party hosts (Google s2 + any entity domain); next/image
-    // would need every host allow-listed. Plain img is intended.
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={faviconUrl(domain, 32)}
-      alt={sourceName}
-      className="h-8 w-8 shrink-0 rounded border border-line-strong"
-      onError={() => setImageError(true)}
+    <div
+      className="grid h-8 w-8 shrink-0 place-items-center rounded border border-line-strong text-xs font-semibold"
+      style={{ backgroundColor: bgColor, color: textColor }}
       title={sourceName}
-    />
+    >
+      {letter}
+    </div>
   );
 }

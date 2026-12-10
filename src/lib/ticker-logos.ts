@@ -59,18 +59,6 @@ const TICKER_DOMAINS: Record<string, string> = {
  */
 const LOGO_OVERRIDES: Record<string, string> = {};
 
-/** Snap a requested pixel size to a favicon resolution the service actually serves. */
-function faviconSize(size: number): number {
-  if (size <= 16) return 32;
-  if (size <= 32) return 64;
-  return 128;
-}
-
-/** Favicon URL for any domain at a given on-screen size. Shared by channel/exchange marks too. */
-export function faviconUrl(domain: string, size = 32): string {
-  return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=${faviconSize(size)}`;
-}
-
 /** Resolve a ticker to its company domain, or null if unknown. */
 export function tickerDomain(symbol: string): string | null {
   return TICKER_DOMAINS[symbol.toUpperCase()] ?? null;

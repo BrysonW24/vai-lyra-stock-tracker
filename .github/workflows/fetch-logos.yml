@@ -1,0 +1,47 @@
+name: Fetch ticker logos
+
+# Manual only. Fetches each ticker's company logo once from Finnhub with the repository secret,
+# self-hosts it under public/logos and opens a pull request with the files and the manifest.
+# Nobody handles the key: it never leaves the runner. Re-run to add new tickers or pass force.
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Re-download logos that are already stored'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Fetch logos
+        env:
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+        run: node scripts/fetch-ticker-logos.mjs ${{ inputs.force && '--force' || '' }}
+      - name: Open a pull request with the result
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet && [ -z "$(git ls-files --others --exclude-standard public/logos src/lib/generated)" ]; then
+            echo "No new logos."; exit 0
+          fi
+          branch="chore/ticker-logos-${GITHUB_RUN_ID}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add public/logos src/lib/generated/ticker-logo-manifest.json
+          git commit -m "chore(logos): self-host company logos fetched by the workflow"
+          git push origin "$branch"
+          gh pr create --base "${GITHUB_REF_NAME}" --head "$branch" \
+            --title "chore(logos): self-hosted company logos" \
+            --body "Fetched by the Fetch ticker logos workflow with the repository secret. Adds public/logos and the manifest; a name with no logo keeps its letter badge."

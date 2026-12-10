@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { allTickerSymbols, faviconUrl, tickerDomain, tickerLogoSources, tickerLogoUrl } from '@/lib/ticker-logos';
+import { allTickerSymbols, tickerDomain, tickerLogoSources, tickerLogoUrl } from '@/lib/ticker-logos';
 
 describe('ticker-logos routing', () => {
   it('maps known tickers to domains, case-insensitively', () => {
@@ -10,13 +10,6 @@ describe('ticker-logos routing', () => {
 
   it('returns null for unknown tickers', () => {
     expect(tickerDomain('ZZZZ')).toBeNull();
-  });
-
-  it('snaps the favicon size to a served resolution', () => {
-    expect(faviconUrl('amd.com', 12)).toContain('sz=32'); // <=16
-    expect(faviconUrl('amd.com', 18)).toContain('sz=64'); // <=32
-    expect(faviconUrl('amd.com', 64)).toContain('sz=128'); // larger
-    expect(faviconUrl('amd.com')).toContain('domain=amd.com');
   });
 
   it('never builds a third-party favicon URL for a ticker', () => {

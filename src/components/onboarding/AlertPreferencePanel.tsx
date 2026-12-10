@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AlertPreferences } from '@/lib/onboarding';
 import { Toggle } from '@/components/Toggle';
 import { BellRing, Smartphone } from 'lucide-react';
-import { faviconUrl } from '@/lib/ticker-logos';
+import { LetterMark } from '@/components/LetterMark';
 import { getPushSupportStatus, subscribeToPush } from '@/lib/push/client';
 import { useIsNativeShell } from '@/lib/native/platform';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
@@ -188,16 +188,14 @@ export function AlertPreferencePanel({ alerts, onChange, onNext }: AlertPreferen
             name="Telegram"
             status="Settings"
             logo={
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={faviconUrl('telegram.org', 16)} alt="Telegram" width={16} height={16} className="rounded" />
+              <LetterMark name="Telegram" size={16} />
             }
           />
           <ChannelCard
             name="WhatsApp"
             status="Settings"
             logo={
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={faviconUrl('whatsapp.com', 16)} alt="WhatsApp" width={16} height={16} className="rounded" />
+              <LetterMark name="WhatsApp" size={16} />
             }
           />
         </div>
