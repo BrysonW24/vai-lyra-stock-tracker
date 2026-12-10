@@ -20,9 +20,13 @@ export interface GuardResult {
 }
 
 const CAUSE_WORDS = /\b(because|due to|driven by|as a result|thanks to|owing to|on the back of|after|following|amid|triggered by|caused by|sparked by)\b/i;
-/** An upper-case word that looks like a ticker or acronym: it must come from the facts. */
-const TICKER_TOKEN = /\b[A-Z]{2,5}\b/g;
 const SAFE_WORDS = new Set(['AM', 'PM', 'US', 'UK', 'AI']);
+/** Plain words that carry no fact: the join may use them to connect facts. */
+const CONNECTIVES = new Set([
+  'that', 'this', 'with', 'were', 'was', 'have', 'has', 'had', 'been', 'from', 'also', 'while', 'then', 'which', 'said', 'reported',
+  'than', 'they', 'their', 'there', 'where', 'when', 'both', 'each', 'into', 'over', 'under', 'more', 'less', 'most', 'some', 'only',
+  'still', 'next', 'today', 'meanwhile', 'separately', 'elsewhere', 'overall', 'and', 'but', 'the', 'for', 'are', 'its', 'on', 'day', 'held', 'watch', 'names',
+]);
 
 export function guardJoinedSentences(sentences: JoinedSentence[], facts: Fact[]): GuardResult {
   const byId = new Map(facts.map((f) => [f.id, f]));
@@ -46,14 +50,26 @@ export function guardJoinedSentences(sentences: JoinedSentence[], facts: Fact[])
     if (guarded.strippedFigures.length > 0 || guarded.text !== text) { reject(sentence, 'new_number'); continue; }
 
     const groundText = grounding.join(' ') + ' ' + usedFacts.flatMap((f) => f.symbols).join(' ');
-    const lowerGround = groundText.toLowerCase();
-    const newName = (text.match(TICKER_TOKEN) ?? []).some((tok) => !SAFE_WORDS.has(tok) && !lowerGround.includes(tok.toLowerCase()));
+    // A cause may only be the outlet's own quoted words. Take every quote out of the sentence: if a
+    // cause word is left, the cause is the model's own and the sentence is dropped.
+    if (CAUSE_WORDS.test(text)) {
+      const quotes = usedFacts.filter((f) => (f.kind === 'headline' || f.kind === 'macro_release') && f.quote).map((f) => f.quote as string);
+      if (!quotes.some((q) => text.includes(q))) { reject(sentence, 'cause_without_source'); continue; }
+      const outside = quotes.reduce((rest, q) => rest.split(q).join(' '), text);
+      if (CAUSE_WORDS.test(outside)) { reject(sentence, 'cause_without_source'); continue; }
+    }
+    const groundWords = new Set((groundText.toLowerCase().match(/[a-z][a-z'-]*/g) ?? []));
+    // The join may reorder and connect. Every word of four letters or more must come from the facts
+    // or be a plain connective; a new name ("Tesla"), a new noun ("rate fears") or a new claim fails.
+    const words = text.match(/[A-Za-z][A-Za-z'-]*/g) ?? [];
+    const newName = words.some((w) => {
+      const lower = w.toLowerCase();
+      if (SAFE_WORDS.has(w) || CONNECTIVES.has(lower) || groundWords.has(lower)) return false;
+      if (w.length >= 4) return true;
+      return /^[A-Z]{2,5}$/.test(w); // a short upper-case token is a ticker or acronym: it must be in the facts
+    });
     if (newName) { reject(sentence, 'new_name'); continue; }
 
-    if (CAUSE_WORDS.test(text) && !usedFacts.some((f) => (f.kind === 'headline' || f.kind === 'macro_release') && f.quote && text.includes(f.quote))) {
-      reject(sentence, 'cause_without_source');
-      continue;
-    }
     accepted.push(sentence);
   }
   return { accepted, rejected };

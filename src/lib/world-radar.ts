@@ -114,13 +114,16 @@ export interface CapitalEvent {
 }
 
 /** `listed` is a position from a filing with no earlier filing read to compare against: no change is claimed. */
-export type InvestorAction = 'new' | 'increase' | 'reduce' | 'exit' | 'hold' | 'listed';
+/** 'sold_options': no shares left in the filing, but options on the same issuer are still reported. */
+export type InvestorAction = 'new' | 'increase' | 'reduce' | 'exit' | 'sold_options' | 'hold' | 'listed';
 
 export interface InvestorMove {
   /** Empty when the filing's security has no US ticker we could find: it is then shown by name only. */
   symbol: string;
   name: string;
   action: InvestorAction;
+  /** For 'sold_options': what is still held, in words ("calls", "puts", "calls and puts"). */
+  optionsHeld?: string;
   weightPct?: number;
   note?: string;
 }

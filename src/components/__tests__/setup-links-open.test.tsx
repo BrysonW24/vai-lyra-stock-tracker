@@ -41,14 +41,14 @@ const setupLinks = () => Array.from(document.querySelectorAll('a[href^="/onboard
 const opensForAFinishedAccount = (href: string) => /[?&](replay=1|beat=)/.test(href);
 
 describe('links into setup that a finished account can reach', () => {
-  it('the top bar\'s "Guided setup" button', () => {
+  it('the top bar\'s "Change my setup" button (the label #351 gave it)', () => {
     const data = { generatedFrom: 'supabase', latestRun: { finishedAt: null, status: 'success', timeframe: '1h' } } as unknown as DashboardData;
     render(
       <AppShellClient data={data} viewMode="full" shortNav={false}>
         <p>page</p>
       </AppShellClient>,
     );
-    const wand = document.querySelector('a[aria-label="Guided setup"]');
+    const wand = document.querySelector('a[aria-label="Change my setup"]');
     expect(wand?.getAttribute('href')).toBe('/onboarding?replay=1');
     expect(setupLinks().every(opensForAFinishedAccount)).toBe(true);
   });

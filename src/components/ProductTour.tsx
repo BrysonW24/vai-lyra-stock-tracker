@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -18,6 +18,7 @@ import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { shouldAutoOpenProductTour } from '@/lib/product-tour';
 import { SOLO_SCORED } from '@/lib/onboarding';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
+import { useModalDialog } from '@/components/useModalDialog';
 
 /**
  * First-run product tour - a sequence of modern glass flashcards that walk a new user
@@ -76,6 +77,12 @@ export function ProductTour() {
     }
   }
 
+  // Keyboard (audit V4-159): focus starts on the tour's main button and stays inside the card,
+  // Escape skips the tour like every other panel, and focus goes back to where it was.
+  const cardRef = useRef<HTMLDivElement>(null);
+  const forwardRef = useRef<HTMLButtonElement>(null);
+  useModalDialog({ open, container: cardRef, initialFocus: forwardRef, onEscape: close });
+
   if (!open) return null;
 
   const shown = STEPS[index];
@@ -88,7 +95,13 @@ export function ProductTour() {
 
   return (
     <div className="fixed inset-0 z-[90] grid place-items-end justify-center bg-ground/70 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:place-items-center sm:pb-0">
-      <div className="w-full max-w-md overflow-hidden rounded-panel border border-line-strong bg-panel-deep/95 shadow-2xl backdrop-blur">
+      <div
+        ref={cardRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tour-step-title"
+        className="w-full max-w-md overflow-hidden rounded-panel border border-line-strong bg-panel-deep/95 shadow-2xl backdrop-blur"
+      >
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
           <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">
             <Sparkles size={13} className="text-accent" /> Quick tour
@@ -102,7 +115,7 @@ export function ProductTour() {
           <span className="grid h-11 w-11 place-items-center rounded-cell border border-accent-border/50 bg-accent-tint/80 text-accent">
             <Icon size={20} />
           </span>
-          <h2 className="mt-4 text-lg font-semibold text-ink">{step.title}</h2>
+          <h2 id="tour-step-title" className="mt-4 text-lg font-semibold text-ink">{step.title}</h2>
           <p className="mt-2 text-sm leading-relaxed text-ink-2">{step.body}</p>
 
           {step.href && (
@@ -128,11 +141,11 @@ export function ProductTour() {
               </button>
             )}
             {isLast ? (
-              <button type="button" onClick={close} className="rounded-cell border border-accent bg-accent-tint/80 px-4 py-1.5 text-xs font-semibold text-accent transition hover:bg-accent-tint">
+              <button ref={forwardRef} type="button" onClick={close} className="rounded-cell border border-accent bg-accent-tint/80 px-4 py-1.5 text-xs font-semibold text-accent transition hover:bg-accent-tint">
                 Finish
               </button>
             ) : (
-              <button type="button" onClick={() => setIndex((i) => i + 1)} className="inline-flex items-center gap-1 rounded-cell border border-accent bg-accent-tint/80 px-4 py-1.5 text-xs font-semibold text-accent transition hover:bg-accent-tint">
+              <button ref={forwardRef} type="button" onClick={() => setIndex((i) => i + 1)} className="inline-flex items-center gap-1 rounded-cell border border-accent bg-accent-tint/80 px-4 py-1.5 text-xs font-semibold text-accent transition hover:bg-accent-tint">
                 Next <ArrowRight size={13} />
               </button>
             )}
