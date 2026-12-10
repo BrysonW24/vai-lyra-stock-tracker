@@ -187,9 +187,9 @@
         <div class="apaths"><code>src/lib/pine/</code> <code>src/lib/ml/</code> <code>src/lib/trading/</code> <code>src/lib/edge/</code></div>
         <div class="aowners"><button class="badge" data-chain="signal-quality" type="button">/signal-quality</button></div>
       </div>
-      <div class="area" data-chains="notification-health signal-quality" data-text="worker dispatch seam workers/stock_scanner/notification_dispatch.py workers/stock_scanner/digest_job.py workers/stock_scanner/goal_standing.py notification-health signal-quality">
+      <div class="area" data-chains="notification-health signal-quality" data-text="worker dispatch seam workers/stock_scanner/notification_dispatch.py workers/stock_scanner/reader_day.py workers/stock_scanner/digest_job.py workers/stock_scanner/goal_standing.py notification-health signal-quality">
         <div class="aname">Worker dispatch seam</div>
-        <div class="apaths"><code>workers/stock_scanner/notification_dispatch.py</code> <code>workers/stock_scanner/digest_job.py</code> <code>workers/stock_scanner/goal_standing.py</code></div>
+        <div class="apaths"><code>workers/stock_scanner/notification_dispatch.py</code> <code>workers/stock_scanner/reader_day.py</code> <code>workers/stock_scanner/digest_job.py</code> <code>workers/stock_scanner/goal_standing.py</code></div>
         <div class="aowners"><button class="badge" data-chain="notification-health" type="button">/notification-health</button> <button class="badge" data-chain="signal-quality" type="button">/signal-quality</button></div>
       </div>
       <div class="area" data-chains="ai-quality notification-health" data-text="daily read (engine facts, claude prose, guard, budget) and the morning guide (engine only) workers/stock_scanner/daily_read.py workers/stock_scanner/ai_read_guard.py workers/stock_scanner/read_meaning.py workers/stock_scanner/summary_columns.json workers/stock_scanner/morning_guide.py .github/workflows/morning-guide.yml workers/stock_scanner/reader_guide.py .github/workflows/reader-guide.yml workers/stock_scanner/trading_facts.py content/trading-facts.jsonl workers/stock_scanner/delivery_canary.py .github/workflows/delivery-canary.yml workers/stock_scanner/send_queue.py supabase/migrations/077_send_queue.sql ai-quality notification-health">
