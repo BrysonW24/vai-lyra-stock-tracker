@@ -72,7 +72,7 @@ from workers.stock_scanner.daily_read import (
     quiet_now,
     watchlist_facts,
 )
-from workers.stock_scanner.feedback import buttons_live, vote_keyboard
+from workers.stock_scanner.feedback import buttons_live, message_keyboard
 from workers.stock_scanner.generation_record import PRODUCTION, REHEARSAL, Generation, prompt_version, record_generation
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.market_context import YAHOO_HEADERS, YAHOO_URL, _session_change
@@ -710,7 +710,7 @@ def run(now: datetime | None = None, *, quote_fn: Callable[[str, datetime], Quot
         chat_id=chat_id,
         silent=silent,
         parse_mode="HTML",
-        reply_markup=vote_keyboard(generation.id, settings.app_base_url) if recorded and buttons_live(bot_token, settings.telegram_bot_token) else None,
+        reply_markup=message_keyboard(generation.id, settings.app_base_url, live=recorded and buttons_live(bot_token, settings.telegram_bot_token)),
     )
     delivered = delivery.sent_status == "sent"
     count_send("morning_guide", "telegram", delivery.sent_status)
