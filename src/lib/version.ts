@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.41',
+    date: '2026-12-10',
+    title: 'Solo can add a holding with no known cost',
+    highlights: [
+      'On Solo, Add a holding has an I do not know my cost box: the price is no longer required and the holding is kept as No cost saved, never as a free position.',
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-12-10',
     title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',
