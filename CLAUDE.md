@@ -55,6 +55,7 @@ Founder-facing operating work has a permanent **home** per domain, using the `ly
 - `npm run build` - build the Next.js frontend.
 - `npm run type-check` - run TypeScript checks.
 - `npm run test` - run frontend unit tests (Vitest).
+- `npm run test:slot` - the ONLY way to run a local suite or other heavy command on the shared Mac (`-- <vitest args>`, or `-- --cmd <command>` for tsc/pytest/build): one machine-wide slot, others queue, vitest capped at 2 workers, a dead run cannot hold it. CI on the pull request is the evidence for the full suite.
 - `npm run doctor` - report which mode you're in and what's configured.
 - `npm run lint` - run ESLint (CI fails on lint errors, so run it before pushing).
 - `npm run worker:scan` - run the scanner worker locally.

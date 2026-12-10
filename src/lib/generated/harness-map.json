@@ -156,6 +156,7 @@
       "section": "Worker dispatch seam",
       "paths": [
         "workers/stock_scanner/notification_dispatch.py",
+        "workers/stock_scanner/reader_day.py",
         "workers/stock_scanner/digest_job.py",
         "workers/stock_scanner/goal_standing.py"
       ],
@@ -762,6 +763,7 @@
         "src/lib/gradient.ts",
         "src/lib/nav-prefs.ts",
         "src/lib/research-queue.ts",
+        "src/lib/saved-price-since.ts",
         "src/lib/scan-freshness.ts",
         "src/lib/surfaces.ts",
         "src/lib/theme.ts",
@@ -902,6 +904,7 @@
       "title": "Layer 3 - The test harness",
       "items": [
         "Frontend/unit: Vitest - npm run test (tests/*.test.ts + colocated src/**/__tests__/). Route handlers get direct-invocation tests; Supabase is faked with thenable query fakes (see dispatch-sweep.test.ts for the pattern).",
+        "Local runs share one slot: lanes share one Mac, and several full suites at once pushed its load to 40. npm run test:slot (scripts/test-slot.mjs) takes a machine-wide slot at ~/.cache/lyra/test-slot (a fixed path under the home folder, NOT the temp dir, so sandboxed lanes with their own TMPDIR still share it; LYRA_SLOT_DIR overrides), queues if another lane has it, caps vitest at 2 workers, and the holder beats every 20 s, a dead holder is cleared at once, and a silent (5 min) one only after two looks a few seconds apart (a Mac waking from sleep cannot make a live run look dead), while a long legitimate run keeps its slot. Clearing a dead holder is serialised, so two waiters can never both take the slot. Who holds it: cat ~/.cache/lyra/test-slot/info.json (pid, folder, command). Known limit: if the wrapper itself is SIGKILLed, its vitest child keeps running after the slot clears. Before starting a suite on a loaded machine, check ps aux | grep -E 'vitest|tsc|pytest' | grep -v grep. Use -- --cmd <command> for tsc, pytest or a build. CI on the pull request remains the evidence for the full suite.",
         "Worker: pytest - npm run worker:test (via scripts/py.mjs, venv-aware). Engine logic is tested against fixed candle fixtures; repos are faked (FakeRepo pattern in test_outcome_job.py).",
         "Evals as tests: AI groundedness/quality gates and knowledge retrieval evals run inside the Vitest suite - eval regressions fail CI like any other red test.",
         "Contracts as tests: contracts/notifications/ is pinned by a test, so a template or type added without its counterparts fails immediately.",
