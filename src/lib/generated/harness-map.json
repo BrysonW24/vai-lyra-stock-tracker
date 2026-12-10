@@ -416,6 +416,7 @@
       "section": "Supabase access layers",
       "paths": [
         "src/lib/supabase/",
+        "src/lib/merge-lots.ts",
         "src/lib/cache.ts",
         "src/lib/today-here.ts",
         "src/lib/data.ts",
@@ -564,7 +565,9 @@
         "workers/fundamentals_worker/",
         "workers/intelligence_worker/",
         "workers/dividends/",
-        "supabase/migrations/094_dividends.sql"
+        "supabase/migrations/094_dividends.sql",
+        "workers/crossover/",
+        "supabase/migrations/101_crossover_signals.sql"
       ],
       "chains": [
         "data-integrity"
@@ -747,7 +750,8 @@
         "src/app/twin/",
         "src/app/usage/",
         "src/app/watchlist/",
-        "src/app/wire/"
+        "src/app/wire/",
+        "src/app/today/"
       ],
       "chains": [
         "ux-surface"
@@ -782,7 +786,8 @@
         "src/lib/native/",
         "public/",
         "src/lib/launcher-events.ts",
-        "src/lib/solo-not-scored.ts"
+        "src/lib/solo-not-scored.ts",
+        "src/lib/today.ts"
       ],
       "chains": [
         "ux-surface"
