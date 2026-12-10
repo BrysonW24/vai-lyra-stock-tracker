@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { formatCurrency } from '@/lib/format';
+import { LogTradeForm } from '@/components/trades/LogTradeForm';
 import { TradeJournal } from '@/components/trades/TradeJournal';
 import { SOLO_TRADE_SENT } from '@/lib/solo-trade-words';
 import {
@@ -112,6 +113,8 @@ export function TradeLogView() {
           Solo mode - your trade log is saved on this device; there is no account. {SOLO_TRADE_SENT}
         </div>
       )}
+
+      {demo && <LogTradeForm onLogged={() => setLogs(loadLocalTradeLogs())} />}
 
       {logs.length === 0 && !error && (
         <p className="text-[11px] text-ink-3">
