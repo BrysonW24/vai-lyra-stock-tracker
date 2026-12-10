@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.193.123',
+    date: '2026-12-11',
+    title: 'The home screen drops its empty strips and reads each figure once',
+    highlights: [
+      'Big moments with nothing loaded says "No dates loaded yet. This is not a sign the calendar is clear." instead of a note about when the list was last curated.',
+      'The news strip is left out when there is no news to show, instead of a strip saying it is empty.',
+      'On a phone, the moving markets, Australian figures and news strips repeat themselves to loop; a screen reader and the Tab key now meet each figure once.',
+    ],
+  },
+  {
     version: '0.193.0',
     date: '2026-12-11',
     title: 'Train 37: one total across currencies, a Today page, readable buttons and tips, data honesty',

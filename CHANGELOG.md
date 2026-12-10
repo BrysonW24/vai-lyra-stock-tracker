@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.193.123] - 2026-12-11
+
+The home screen drops its empty strips and reads each figure once.
+
+### Changed
+
+- Big moments with nothing loaded says "No dates loaded yet. This is not a sign the calendar is clear." instead of a note about when the list was last curated.
+- The news strip is left out when there is no news to show, instead of a strip saying it is empty.
+- On a phone, the moving markets, Australian figures and news strips repeat themselves to loop; a screen reader and the Tab key now meet each figure once.
+
 ## [0.193.0] - 2026-12-11
 
 Train 37.
@@ -4236,7 +4246,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.193.123...HEAD
+[0.193.123]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.193.0...v0.193.123
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
