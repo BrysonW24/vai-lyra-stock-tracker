@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.44',
+    date: '2026-12-10',
+    title: 'The privacy page says what the app actually sends and keeps',
+    highlights: [
+      'Usage analytics are described as they are: the page, time on it and the label of each tap, which can name a ticker.',
+      'Opening the link in an alert is now disclosed, as are all the ticker requests Solo makes, and what /forget deletes with an ended sign-up.',
+      'Demo mode no longer claims to collect nothing at all.',
+    ],
+  },
+  {
     version: '0.178.49',
     date: '2026-12-10',
     title: 'Setup steps show one idea at a readable size on a phone',
