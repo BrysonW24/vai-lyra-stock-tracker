@@ -32,15 +32,6 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '0.191.35',
-    date: '2026-12-11',
-    title: 'Company logos are served from Lyra, not a third-party favicon service',
-    highlights: [
-      'A ticker with a stored logo shows it from Lyra; one without shows its letter badge. No logo request leaves your browser for a third party.',
-      'The landing page tiles use the same logo component, so an empty image can never show.',
-    ],
-  },
-  {
     version: '0.192.0',
     date: '2026-12-11',
     title: 'Train 36: setup that only adds, labelled sign-in, honest figures, GMT days, phone and theme fixes',

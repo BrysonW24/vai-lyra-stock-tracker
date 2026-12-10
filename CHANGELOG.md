@@ -15,14 +15,6 @@ Company logos are served from Lyra, not a third-party favicon service.
 - A ticker with a stored logo shows it from Lyra; one without shows its letter badge. No logo request leaves your browser for a third party.
 - The landing page tiles use the same logo component, so an empty image can never show.
 
-## [0.191.35] - 2026-12-11
-
-Company logos are served from Lyra, not a third-party favicon service.
-
-### Changed
-
-- A ticker with a stored logo shows it from Lyra; one without shows its letter badge. No logo request leaves your browser for a third party.
-- The landing page tiles use the same logo component, so an empty image can never show.
 
 ## [0.192.0] - 2026-12-11
 
@@ -4231,7 +4223,7 @@ technology stocks. Runs on built-in demo data with zero setup.
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.30...HEAD
-[0.192.30]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.35...v0.192.30
+[0.192.30]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.0...v0.192.30
 [0.191.35]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.0...v0.191.35
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
