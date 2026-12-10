@@ -26,7 +26,7 @@
 --
 -- The web app calls it and falls back to its old read-then-insert, with a logged warning, when the
 -- function is not installed, so the code may ship before or after this is applied.
--- NOT APPLIED. Safe to re-run: create or replace, and the grants are idempotent.
+-- Applied to the live database on 11 Dec 2026. Safe to re-run: create or replace, and the grants are idempotent.
 
 create or replace function public.add_holdings_if_absent(p_holdings jsonb)
 returns jsonb
