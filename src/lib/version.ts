@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.192.32',
+    date: '2026-12-11',
+    title: 'Export and delete appear only when there is an account to act on',
+    highlights: [
+      'A reader with no session is no longer offered Export my data or Delete my account data; signed in, both are 44px tall.',
+    ],
+  },
+  {
     version: '0.192.0',
     date: '2026-12-11',
     title: 'Train 36: setup that only adds, labelled sign-in, honest figures, GMT days, phone and theme fixes',
