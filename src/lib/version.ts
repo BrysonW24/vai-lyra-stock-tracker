@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.182.86',
+    date: '2026-12-10',
+    title: 'Radar on a phone: three things a row, and filters that say what they keep',
+    highlights: [
+      'On a phone each radar row now shows the name, its status, the score and the change in points. The line of price, RSI, histogram and volume that was cut off with dots is gone from the row; tap the name to see them.',
+      'A line above the rows says what the two numbers are: the score out of 100 and its change since the last scan.',
+      'The filter chips are big enough to tap, and a line under them says in plain words what the chosen filter keeps.',
+      'The Compact switch is shown only where the table is, since it did nothing to the phone list.',
+    ],
+  },
+  {
     version: '0.182.84',
     date: '2026-12-10',
     title: 'Radar and holdings tables fit the screen on a laptop',

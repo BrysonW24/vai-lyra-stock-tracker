@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.182.86] - 2026-12-10
+
+Radar on a phone: three things a row, and filters that say what they keep.
+
+### Changed
+
+- On a phone each radar row now shows the name, its status, the score and the change in points. The line of price, RSI, histogram and volume that was cut off with dots is gone from the row; tap the name to see them.
+- A line above the rows says what the two numbers are: the score out of 100 and its change since the last scan.
+- The filter chips are big enough to tap, and a line under them says in plain words what the chosen filter keeps.
+- The Compact switch is shown only where the table is, since it did nothing to the phone list.
+
 ## [0.182.84] - 2026-12-10
 
 Radar and holdings tables fit the screen on a laptop.
@@ -4027,7 +4038,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.84...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.86...HEAD
+[0.182.86]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.84...v0.182.86
 [0.182.84]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.182.84
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
 [0.181.27]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.27
