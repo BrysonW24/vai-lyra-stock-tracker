@@ -6,6 +6,11 @@ import { listAwards, type GovAward } from '@/lib/gov-awards';
 import type { GovAwardsProvenance } from '@/lib/ingestion/usaspending';
 import { relativeTime } from '@/lib/format';
 
+/** A live USAspending row carries the `usa-` id the ingest gives it; every other row is a curated example. */
+export function isLiveAward(award: Pick<GovAward, 'id'>): boolean {
+  return award.id.startsWith('usa-');
+}
+
 const KIND_ICON: Record<GovAward['kind'], LucideIcon> = { contract: FileText, grant: Award };
 
 /** A live award is a USAspending row (its id is built as `usa-...`); every other award is a curated example. */
@@ -36,6 +41,11 @@ function AwardCard({ award }: { award: GovAward }) {
             <span className="text-[12px] font-semibold leading-snug text-ink">{award.agency}</span>
             <span className="rounded border border-line-strong bg-chrome px-1 py-0.5 font-mono text-[8px] uppercase tracking-[0.1em] text-ink-2">{award.kind}</span>
             <span className="font-mono text-[9px] text-ink-dim">{award.date}</span>
+            {!isLiveAward(award) && (
+              <span data-example-mark className="rounded border border-accent-border/60 bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] font-medium uppercase tracking-[0.1em] text-accent">
+                Example, made-up figures
+              </span>
+            )}
           </div>
           <p className="mt-0.5 text-[11px] leading-snug text-ink-2">{award.summary}</p>
         </div>
