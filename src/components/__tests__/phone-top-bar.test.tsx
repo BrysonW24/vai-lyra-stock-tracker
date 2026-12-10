@@ -15,7 +15,9 @@ import type { DashboardData } from '@/types/scanner';
 
 let configured = true;
 vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
-vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => configured, createSupabaseBrowserClient: () => null }));
+/** The browser client; null for most tests. The alert pill waits on its session read before it names a mode. */
+let client: { auth: { getSession: () => Promise<{ data: { session: null } }> } } | null = null;
+vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => configured, createSupabaseBrowserClient: () => client }));
 vi.mock('@/components/DualLauncher', () => ({ DualLauncher: () => null }));
 vi.mock('@/components/RatingPrompt', () => ({ RatingPrompt: () => null }));
 vi.mock('@/components/AiTrialSplash', () => ({ AiTrialSplash: () => null }));
@@ -35,6 +37,7 @@ function viewport(width: number) {
 
 beforeEach(() => {
   configured = true;
+  client = null;
   Element.prototype.scrollIntoView = vi.fn();
   const store = new Map<string, string>();
   Object.defineProperty(window, 'localStorage', {
@@ -111,10 +114,14 @@ describe('the unseen-release dot on a phone', () => {
 });
 
 describe('the alert pill', () => {
-  it('says "Alerts off" in neutral grey, with no red, when alerts are muted', () => {
+  // Signed out on an account build: the pill settles on this device's own mode.
+  const signedOut = { auth: { getSession: async () => ({ data: { session: null } }) } };
+
+  it('says "Alerts off" in neutral grey, with no red, when alerts are muted', async () => {
+    client = signedOut;
     saveAlertPrefsOnDevice({ mode: 'muted' });
     render(<AlertStatusBadge />);
-    const pill = screen.getByRole('button', { name: 'Alerts off' });
+    const pill = await screen.findByRole('button', { name: 'Alerts off' });
     expect(pill.className).toContain('text-ink-2');
     expect(pill.className).not.toMatch(/#f0758a|#7a2630|#260f12/);
     expect(pill.innerHTML).not.toContain('rgb(240, 117, 138)');
@@ -123,10 +130,16 @@ describe('the alert pill', () => {
     expect(screen.queryByText('Muted')).toBeNull();
   });
 
-  it('still shows a live mode in its own colour', () => {
+  it('still shows a live mode in its own colour', async () => {
+    client = signedOut;
     saveAlertPrefsOnDevice({ mode: 'live' });
     render(<AlertStatusBadge />);
-    expect(screen.getByRole('button', { name: 'Live' }).className).toContain('#43d18b');
+    expect((await screen.findByRole('button', { name: 'Live' })).className).toContain('#43d18b');
+  });
+
+  it('is a 44px target on a phone while the account is still being read', () => {
+    render(<AlertStatusBadge />);
+    expect(screen.getByRole('button', { name: 'Alerts' }).className).toContain('max-sm:min-h-11');
   });
 });
 

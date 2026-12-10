@@ -1,0 +1,76 @@
+// @vitest-environment jsdom
+/** The header badge reads the account on load: no account menu has to be opened first. */
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const session = vi.hoisted(() => ({ current: { user: 'u1' } as { user: string } | null }));
+vi.mock('@/lib/supabase/client', () => ({
+  isSupabaseConfigured: () => true,
+  createSupabaseBrowserClient: () => ({ auth: { getSession: async () => ({ data: { session: session.current } }) } }),
+}));
+
+import { AlertStatusBadge } from '@/components/AlertStatusBadge';
+
+const calls: { url: string; method?: string; body?: string }[] = [];
+let account = { perStockPings: false, alertMode: 'live', timezone: 'Australia/Sydney' };
+
+beforeEach(() => {
+  calls.length = 0;
+  session.current = { user: 'u1' };
+  account = { perStockPings: false, alertMode: 'live', timezone: 'Australia/Sydney' };
+  const store = new Map<string, string>();
+  Object.defineProperty(window, 'localStorage', {
+    value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) },
+    configurable: true,
+  });
+  vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ timeZone: 'America/New_York' } as Intl.ResolvedDateTimeFormatOptions);
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    calls.push({ url, method: init?.method, body: init?.body as string | undefined });
+    return { json: async () => ({ snoozedUntil: null, preferences: account }) };
+  }));
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('alert badge on a fresh load', () => {
+  it('shows a neutral placeholder, never Live, before the account read returns', async () => {
+    render(<AlertStatusBadge />);
+    expect(screen.getByText('Alerts')).toBeTruthy();
+    expect(screen.queryByText('Live')).toBeNull();
+    await waitFor(() => expect(screen.queryByText('Alerts')).toBeNull());
+  });
+
+  it('says Not set, not Live, for an account with no chosen mode, without the menu being opened', async () => {
+    render(<AlertStatusBadge />);
+    await waitFor(() => expect(screen.getByText('Not set')).toBeTruthy());
+    expect(screen.queryByText('Live')).toBeNull();
+  });
+
+  it('stores the device timezone on load', async () => {
+    render(<AlertStatusBadge />);
+    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
+    expect(JSON.parse(calls.find((c) => c.method === 'PATCH')!.body!)).toEqual({ preferences: { timezone: 'America/New_York' } });
+  });
+
+  it.each([
+    // Board row 465: alerts switched off read "Alerts off", not a red "Muted".
+    ['muted', 'Alerts off', false],
+    ['quiet', 'Quiet', true],
+    ['custom', 'Custom', true],
+  ])('shows the account\'s %s mode, not the device default Live, without the menu', async (alertMode, label, perStockPings) => {
+    account = { perStockPings, alertMode, timezone: 'America/New_York' };
+    render(<AlertStatusBadge />);
+    await waitFor(() => expect(screen.getByText(label)).toBeTruthy());
+    expect(screen.queryByText('Live')).toBeNull();
+    expect(screen.queryByText('Not set')).toBeNull();
+  });
+
+  it('asks the server nothing for a signed-out visitor', async () => {
+    session.current = null;
+    render(<AlertStatusBadge />);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(calls).toHaveLength(0);
+  });
+});

@@ -20,16 +20,46 @@ The top bar fits a phone, and "Change my setup" works.
 - On a phone the dot for release notes you have not opened is on the account button and beside "What's new" in its menu, since the megaphone is not in the bar there.
 - The sign-up nudge while you look around says "You are looking around", matching the welcome screen, with full-size buttons on a phone.
 
-## [0.180.70] - 2026-12-10
+## [0.182.0] - 2026-12-10
 
-Simple home leads with setups, reads at a comfortable size, and never shows a figure before it is known.
+Train 26: SEC 13F filings, stock-only regime, level alert switch, one-a-day reads.
 
 ### Changed
 
-- Simple home now opens with up to three names that are setting up (status, score, RSI and today's move, never cut short on a narrow phone), then your book. Finishing setup is one line you can open, not a card in the way.
-- On Solo, your book and the setup count wait for this device to be read and prices to arrive, instead of flashing "No holdings yet", "0 of 3 done" or "$0.00" first.
-- Government awards read as sentences, not capitals, with a date and "US$" on US amounts; "Part sample" now says "Some of this is example data".
-- An empty news block says what happens next and links to Live Wire. Text on the page is 12px or larger and every link is a full-size tap target. This applies on desktop too: Simple home is one column at every width.
+- The Investor Radar page reads each manager's real 13F filing from the SEC: the true filing date and quarter, share positions and what changed since the quarter before. Share lines are kept apart from option lines, which are listed beside the positions and never counted in a weight. Until the filings are loaded a manager keeps the old hand-typed list, labelled as typed by hand. Needs migration 091.
+- The market regime (risk on, neutral, risk off) is worked out from stock measures only, the VIX and how many of the three US indexes are down, not the Fear and Greed figure, which is a crypto index; that figure is still shown, labelled Crypto Fear and Greed and linked to its source.
+- Alert settings have a switch for the your-level alert, on by default; switching it off stops only that alert. Needs migration 090 (adds the level_alerts column); until it is applied the alert stays on and the switch does not save.
+- A watchlist name is approaching when its price is above the level you set and within 5% of it, on Solo and on an account and in every message that says so; the Approaching tile says the rule when you hover it.
+- The morning guide, evening read and operator briefing go through one counted path, at most one of each a day, outside the alert limit; a repeat on the same day is not sent, a forced re-run still goes out, and a no-read-tonight note does not use up the day's read.
+- Solo Updates says A newer US session may have closed since this one when the session it worked out is older than the last US close.
+- Ask Lyra's follow-up questions always become tappable chips, the raw FOLLOW_UPS line is never shown, and chips no longer name a stock you have not mentioned or hold.
+- Simple home opens with up to three names that are setting up, then your book; on Solo your book and the setup count wait for this device and prices instead of flashing No holdings yet or $0.00; government awards read as sentences with US$ on US amounts, and text is 12px or larger with full-size tap targets.
+- Solo no longer shows a Last Alert column; Home and Prime setups call the engine tag closing in and keep Watch for your own list; signal events carry the time of the bar they happened on; the AU macro strip tags seeded figures sample and every change states its unit and period.
+- On Solo, the Trades page has a Log a trade form (bought or sold, ticker, shares, price) that writes the same device log, holdings and cash with the same Undo, and refuses a sale bigger than what you hold, with the reason beside the field.
+- The calendar footer says Newest event added instead of Last synced, since the date was when the newest row was first written. Migration 092 takes the public and anon execute grant off the two trade functions so only a signed-in account can call them; nothing was exposed.
+
+## [0.181.27] - 2026-12-10
+
+Investor Radar now reads the SEC filings.
+
+### Changed
+
+- s real 13F filing from the SEC: the true filing date and quarter, share positions and what changed since the quarter before. It was a hand-typed list that was two quarters out of date.",
+      
+- ,
+      
+
+## [0.181.0] - 2026-12-10
+
+Train 25: ticker pages lead with the score, honest alert and scan wording.
+
+### Changed
+
+- A ticker page opens with the price, the score and a plain sentence on what the score means, before the chart; the sentence names the score band and missing confirmation and risk notes stay in front. RSI, MACD, moving averages and the change since yesterday sit under More detail, and the chart indicator buttons and Pine export under Chart tools, each with an arrow.
+- On a ticker page the time shown is labelled Price read when the score was read from daily prices and Last scan when it shows the stored scan; the panel comparing two reads says which they are, Past similar setups links to the measured Track Record, and the past-signals sentence names the median and the average.
+- If your account has never been given an alert mode, the header badge and account menu say Not set instead of Live, and show a neutral Alerts label until your account has been read; your device timezone is stored when the app loads so quiet hours follow where you are.
+- The home screen says Lyra is in pilot once, not twice. Setup says the scan runs about twice an hour and that the sample scores used when prices cannot be read are written by hand; the Cadence tile now reads Scans about twice an hour, scores daily instead of Alerts hourly (the scan runs at 17 and 47 past each hour).
+- Adding to a holding you already own no longer resets its purchase date to today, so the 12-month mark is counted from your first buy. Migration 088; it takes effect once applied.
 
 ## [0.180.0] - 2026-12-10
 
@@ -4002,10 +4032,10 @@ technology stocks. Runs on built-in demo data with zero setup.
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.71...HEAD
-[0.182.71]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.70...v0.182.71
-[0.181.71]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.70...v0.181.71
-[0.180.71]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.70...v0.180.71
-[0.180.70]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.180.70
+[0.182.71]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.182.71
+[0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
+[0.181.27]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.27
+[0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49

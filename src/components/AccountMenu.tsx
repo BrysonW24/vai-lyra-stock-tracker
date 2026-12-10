@@ -138,7 +138,7 @@ export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean
             <div className="mt-1.5 grid grid-cols-2 gap-1">
               {ALERT_MODES.map((m) => {
                 // The chosen mode, also during a snooze: the line below says the snooze is running.
-                const active = prefs.mode === m.value;
+                const active = prefs.modeChosen && prefs.mode === m.value;
                 return (
                   <button
                     key={m.value}

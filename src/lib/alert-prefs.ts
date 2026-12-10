@@ -49,6 +49,11 @@ export interface AlertPrefs {
   quietStart: string;
   quietEnd: string;
   mutedUntil: number | null;
+  /**
+   * False when the account has never been given a mode by the reader: it gets no single-stock
+   * pings, so the badge must not say "Live" from the device default. Set from the account read.
+   */
+  modeChosen: boolean;
 }
 
 export const ALERT_DEFAULTS: AlertPrefs = {
@@ -57,6 +62,7 @@ export const ALERT_DEFAULTS: AlertPrefs = {
   quietStart: '22:00',
   quietEnd: '07:00',
   mutedUntil: null,
+  modeChosen: true,
 };
 
 /** Each mode carries its own colour - Live green, Quiet blue, Muted red, Custom purple. */
@@ -96,7 +102,7 @@ export function hasStoredAlertPrefs(): boolean {
  * storage so other listeners see the committed value; returns the committed prefs.
  */
 function commitAlertPrefs(patch: Partial<AlertPrefs>, sync = true): { prefs: AlertPrefs; storageOk: boolean } {
-  const next = { ...loadAlertPrefs(), ...patch };
+  const next = { ...loadAlertPrefs(), ...patch, ...('mode' in patch ? { modeChosen: true } : {}) };
   let storageOk = false;
   try {
     window.localStorage.setItem(KEY, JSON.stringify(next));
@@ -159,13 +165,45 @@ export function snoozeEndLabel(until: number | string): string {
   return new Date(until).toLocaleString('en-AU', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 }
 
+/** Stores the device zone so quiet hours follow the reader, not the Sydney default. */
+export async function syncTimezone(zone: string): Promise<void> {
+  try {
+    await fetch('/api/notifications', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ preferences: { timezone: zone } }),
+    });
+  } catch {
+    /* tried again the next time the menu opens */
+  }
+}
+
 /** The account decides what is sent, so this device follows its snooze, whether another one set or ended it. */
 export async function readAccountSnooze(): Promise<void> {
   const before = loadAlertPrefs().mutedUntil;
+  const modeBefore = loadAlertPrefs().mode;
   try {
-    const state = (await (await fetch('/api/notifications', { cache: 'no-store' })).json()) as { snoozedUntil?: string | null };
+    const state = (await (await fetch('/api/notifications', { cache: 'no-store' })).json()) as {
+      snoozedUntil?: string | null;
+      preferences?: { perStockPings?: boolean; alertMode?: string; timezone?: string };
+    };
     // A refusal or a demo reply says nothing about a snooze.
     if (state.snoozedUntil === undefined) return;
+    const account = state.preferences;
+    if (account) {
+      // The account's own test: a mode counts once chosen, and Muted is a choice.
+      const chosen = account.perStockPings === true || account.alertMode === 'muted';
+      if (loadAlertPrefs().modeChosen !== chosen) saveAlertPrefsOnDevice({ modeChosen: chosen });
+      // A chosen mode is the account's: this device shows it, so the badge never says Live for an
+      // account that is muted, quiet or custom. Left alone if the reader changed it here meanwhile.
+      const accountMode = ALERT_MODES.find((m) => m.value === account.alertMode)?.value;
+      if (chosen && accountMode && loadAlertPrefs().mode !== accountMode && loadAlertPrefs().mode === modeBefore) {
+        saveAlertPrefsOnDevice({ mode: accountMode });
+      }
+      // Quiet hours run on the stored zone, which only a save used to write.
+      const zone = deviceTimezone();
+      if (zone && account.timezone !== zone) await syncTimezone(zone);
+    }
     const until = state.snoozedUntil ? Date.parse(state.snoozedUntil) : null;
     // Left alone if the reader changed it here while the account was being read.
     if (until !== before && loadAlertPrefs().mutedUntil === before) saveAlertPrefsOnDevice({ mutedUntil: until });
@@ -217,7 +255,9 @@ export function useAlertPrefs() {
     ? tempMuted
       ? `Muted ${Math.max(1, Math.round((prefs.mutedUntil! - now) / 60000))}m`
       : 'Muted'
-    : prefs.mode.charAt(0).toUpperCase() + prefs.mode.slice(1);
+    : !prefs.modeChosen
+      ? 'Not set'
+      : prefs.mode.charAt(0).toUpperCase() + prefs.mode.slice(1);
 
   return { prefs, update, now, tempMuted, isMuted, activeMode, muteFor, statusLabel };
 }

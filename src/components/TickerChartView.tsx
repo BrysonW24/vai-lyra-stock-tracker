@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ChevronDown } from 'lucide-react';
 import { TradingViewChart, DEFAULT_CHART_INDICATORS, type ChartIndicators } from '@/components/TradingViewChart';
 import { PineExportButton } from '@/components/PineExportButton';
 
@@ -76,40 +76,48 @@ export function TickerChartView({
         >
           <ArrowLeft size={12} /> Back
         </button>
+        <details className="group">
+          <summary className="inline-flex min-h-[44px] cursor-pointer list-none items-center gap-1 rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-[10px] text-ink-2 transition hover:text-ink sm:min-h-0 [&::-webkit-details-marker]:hidden">
+            Chart tools
+            <ChevronDown size={12} aria-hidden="true" className="shrink-0 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
         <span className="mx-0.5 h-3.5 w-px bg-line-strong" />
-        <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-ink-3">Indicators</span>
-        {([
-          ['bb', 'BB'],
-          ['rsi', 'RSI'],
-          ['macd', 'MACD'],
-        ] as [keyof ChartIndicators, string][]).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => toggle(key)}
-            aria-pressed={indicators[key]}
-            className={[
-              'min-h-[44px] rounded-cell border px-1.5 py-1 font-mono text-[10px] transition sm:min-h-0',
-              indicators[key]
-                ? 'border-accent bg-accent-tint/80 text-accent'
-                : 'border-line-strong bg-panel text-ink-3 hover:text-ink-title',
-            ].join(' ')}
-          >
-            {label}
-          </button>
-        ))}
-        <button
-          type="button"
-          onClick={() => setIndicators(ALL_ON)}
-          className={[
-            'min-h-[44px] rounded-cell border px-1.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] transition sm:min-h-0',
-            allOn ? 'border-blue-deep bg-blue-tint text-pending' : 'border-line-strong bg-panel text-ink-3 hover:text-ink-title',
-          ].join(' ')}
-        >
-          Full setup
-        </button>
-        <span className="mx-0.5 h-3.5 w-px bg-line-strong" />
-        <PineExportButton symbol={symbol} />
+            <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-ink-3">Indicators</span>
+            {([
+              ['bb', 'BB'],
+              ['rsi', 'RSI'],
+              ['macd', 'MACD'],
+            ] as [keyof ChartIndicators, string][]).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => toggle(key)}
+                aria-pressed={indicators[key]}
+                className={[
+                  'min-h-[44px] rounded-cell border px-1.5 py-1 font-mono text-[10px] transition sm:min-h-0',
+                  indicators[key]
+                    ? 'border-accent bg-accent-tint/80 text-accent'
+                    : 'border-line-strong bg-panel text-ink-3 hover:text-ink-title',
+                ].join(' ')}
+              >
+                {label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setIndicators(ALL_ON)}
+              className={[
+                'min-h-[44px] rounded-cell border px-1.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] transition sm:min-h-0',
+                allOn ? 'border-blue-deep bg-blue-tint text-pending' : 'border-line-strong bg-panel text-ink-3 hover:text-ink-title',
+              ].join(' ')}
+            >
+              Full setup
+            </button>
+            <span className="mx-0.5 h-3.5 w-px bg-line-strong" />
+            <PineExportButton symbol={symbol} />
+          </div>
+        </details>
       </div>
       <TradingViewChart symbol={symbol} exchange={exchange} companyName={companyName} indicators={indicators} />
     </div>
