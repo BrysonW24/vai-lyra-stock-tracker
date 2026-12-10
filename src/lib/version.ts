@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.184.88',
+    date: '2026-12-11',
+    title: 'One product name in every tab, and a main heading on every screen',
+    highlights: [
+      'Every browser tab now follows one pattern, the page then Lyra. The old names Market Momentum Console and Stock Momentum Radar are gone from tab titles and share cards, and Privacy, Support and Terms no longer say Lyra twice.',
+      'Create account, AI Ops, Subscribe, each stock page (for example NVDA), each theme and each IPO page now have a tab title of their own.',
+      'Sign in and Create account have a main heading. Saved, Education, Calculators, Charts, Comparison Lab, Filings, Capital Flows, Supply Chain, Simulation Lab, Live Wire and How Lyra Works each have one for screen readers that takes no space on the page.',
+    ],
+  },
+  {
     version: '0.184.0',
     date: '2026-12-11',
     title: 'Train 28: your own day everywhere, honest chat, typed calculators, safer Solo',

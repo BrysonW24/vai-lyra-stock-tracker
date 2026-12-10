@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.184.88] - 2026-12-11
+
+One product name in every tab, and a main heading on every screen.
+
+### Changed
+
+- Every browser tab now follows one pattern, the page then Lyra. The old names Market Momentum Console and Stock Momentum Radar are gone from tab titles and share cards, and Privacy, Support and Terms no longer say Lyra twice.
+- Create account, AI Ops, Subscribe, each stock page (for example NVDA), each theme and each IPO page now have a tab title of their own.
+- Sign in and Create account have a main heading. Saved, Education, Calculators, Charts, Comparison Lab, Filings, Capital Flows, Supply Chain, Simulation Lab, Live Wire and How Lyra Works each have one for screen readers that takes no space on the page.
+
 ## [0.184.0] - 2026-12-11
 
 Train 28: your own day everywhere, honest chat, typed calculators, safer Solo.
@@ -4067,7 +4077,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.88...HEAD
+[0.184.88]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.184.88
 [0.184.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.184.0
 [0.183.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.183.0
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
