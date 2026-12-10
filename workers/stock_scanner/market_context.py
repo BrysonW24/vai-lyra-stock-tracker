@@ -205,9 +205,13 @@ def _classify_regime(
     Deterministic regime classification.
 
     Rules:
-    - risk_off: VIX > 25 OR Fear & Greed < 30 OR 2+ indices down
-    - risk_on: VIX < 15 AND Fear & Greed > 70 AND all indices green
+    - risk_off: VIX > 25 OR 2+ indices down
+    - risk_on: VIX < 15 AND no index down
     - neutral: otherwise
+
+    The Fear & Greed figure is the CRYPTO index (alternative.me), so it plays no part here: a stock
+    regime is read from stock measures only (board row 412). It is still recorded and shown as its own
+    figure. `fear_greed` is accepted and ignored so existing callers keep working.
     """
     indices = [sp500_change, nasdaq_change, dow_change]
     indices_valid = [c for c in indices if c is not None]
@@ -218,14 +222,11 @@ def _classify_regime(
     # Risk-off signals
     if vix_price is not None and vix_price > 25:
         return "risk_off"
-    if fear_greed is not None and fear_greed < 30:
-        return "risk_off"
     if len(indices_valid) >= 2 and down_count >= 2:
         return "risk_off"
 
     # Risk-on signals
     if (vix_price is not None and vix_price < 15 and
-        fear_greed is not None and fear_greed > 70 and
         down_count == 0):
         return "risk_on"
 

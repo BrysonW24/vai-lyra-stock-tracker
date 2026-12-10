@@ -27,7 +27,7 @@ interface ThemeDossierProps {
 }
 
 /** What a manager's filing shows they did - past tense, so it never reads as a step for the reader. */
-const MOVE_WORD: Record<InvestorAction, string> = { new: 'new', increase: 'added', hold: 'held', reduce: 'trimmed', exit: 'exited' };
+const MOVE_WORD: Record<InvestorAction, string> = { new: 'new', increase: 'added', hold: 'held', reduce: 'trimmed', exit: 'exited', listed: 'listed' };
 
 const MOVE_TONE: Record<InvestorAction, string> = {
   new: 'border-positive/40 bg-positive-tint text-positive',
@@ -35,6 +35,7 @@ const MOVE_TONE: Record<InvestorAction, string> = {
   reduce: 'border-accent-border bg-accent-tint text-accent',
   exit: 'border-negative/40 bg-negative/10 text-negative-soft',
   hold: 'border-line-hair bg-panel text-ink-2',
+  listed: 'border-line-hair bg-panel text-ink-2',
 };
 
 function formatUsdM(amount?: number): string | null {

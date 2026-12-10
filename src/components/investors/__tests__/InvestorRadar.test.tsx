@@ -45,3 +45,19 @@ describe('InvestorRadar', () => {
     expect(screen.getByText(/No symbol overlap/)).toBeTruthy();
   });
 });
+
+describe('InvestorRadar - read from the filing', () => {
+  it('drops the typed-by-hand warning when every manager comes from the SEC filing, and shows options apart', () => {
+    const sec: Investor = {
+      ...manager('s', [{ symbol: '', name: 'Iren Limited', action: 'reduce', weightPct: 4.05 }]),
+      source: 'sec',
+      options: [{ symbol: 'BE', name: 'Bloom Energy', kind: 'call', pctOfSharesBook: 73.1 }],
+    };
+    render(<InvestorRadar investors={[sec]} themesBySlug={{}} smallCapSymbols={[]} />);
+    expect(screen.queryByRole('note')).toBeNull();
+    expect(screen.getByText(/read from the SEC filing/)).toBeTruthy();
+    expect(screen.getByText(/Option lines - not counted in any weight/)).toBeTruthy();
+    expect(screen.getByText(/BE calls: underlying worth 73\.1%/)).toBeTruthy();
+    expect(screen.getByText('Iren Limited')).toBeTruthy();
+  });
+});
