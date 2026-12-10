@@ -98,18 +98,37 @@ export function newsDayWindows(since: string, now: Date, maxDays = 10): Array<{ 
 /**
  * Headlines for the story, a day at a time. One query for the whole window and a limit would cut a
  * busy table at its newest rows and drop the session day that explains the move; each UTC day gets
- * its own newest-first limit instead. Expected volume is a few dozen outlet headlines a day, so
- * PER_DAY_LIMIT is generous; the story itself uses only a handful.
+ * its own newest-first limit instead. Expected volume is tens to low hundreds of outlet headlines a
+ * day, so the limit is 200. A day that returns exactly the limit is said so (never silently cut), and
+ * a day that cannot be read is logged (day and error text, no rows) and named in the notes, so the
+ * story never presents a day it could not read as a quiet one.
  */
-export const NEWS_PER_DAY_LIMIT = 60;
+export const NEWS_PER_DAY_LIMIT = 200;
 export async function fetchNewsByDay(
   query: (from: string, to: string, limit: number) => Promise<NewsRow[]>,
   since: string,
   now: Date,
-): Promise<NewsRow[]> {
-  const days = await Promise.all(newsDayWindows(since, now).map((w) => query(w.from, w.to, NEWS_PER_DAY_LIMIT).catch(() => [] as NewsRow[])));
+  log: (message: string) => void = (m) => console.error(m),
+): Promise<{ rows: NewsRow[]; notes: string[] }> {
+  const windows = newsDayWindows(since, now);
+  const notes: string[] = [];
+  const days = await Promise.all(
+    windows.map(async (w) => {
+      const day = w.from.slice(0, 10);
+      try {
+        const found = await query(w.from, w.to, NEWS_PER_DAY_LIMIT);
+        if (found.length >= NEWS_PER_DAY_LIMIT) notes.push(`Showing the latest ${NEWS_PER_DAY_LIMIT} headlines of ${NEWS_PER_DAY_LIMIT} or more for ${day} (UTC).`);
+        return found;
+      } catch (error) {
+        log(`market-story: news query failed for ${day}: ${error instanceof Error ? error.message : 'unknown error'}`);
+        notes.push(`News could not be read for ${day} (UTC).`);
+        return [] as NewsRow[];
+      }
+    }),
+  );
   const seen = new Set<string>();
-  return days.flat().filter((row) => (row.url && !seen.has(row.url) ? (seen.add(row.url), true) : false));
+  const rows = days.flat().filter((row) => (row.url && !seen.has(row.url) ? (seen.add(row.url), true) : false));
+  return { rows, notes: notes.sort() };
 }
 
 export function snapshotForStory(snapshot: MarketContextSnapshot): StorySnapshot {
@@ -177,8 +196,9 @@ export function payloadForStory(input: {
   snapshot: MarketContextSnapshot | null;
   calendar: CalendarDataset | null;
   news: StoryHeadline[];
+  newsNotes?: string[];
 }): StoryPayload {
-  const { now, data, snapshot, calendar, news } = input;
+  const { now, data, snapshot, calendar, news, newsNotes } = input;
   const signedIn = data.mode === 'supabase' && !data.unavailable;
   return {
     now: now.toISOString(),
@@ -191,6 +211,7 @@ export function payloadForStory(input: {
     headlines: news,
     official: [],
     crossovers: [],
+    newsNotes: newsNotes ?? [],
     previousCloseAt: previousUsClose(now),
   };
 }

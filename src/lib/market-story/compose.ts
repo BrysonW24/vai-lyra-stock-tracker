@@ -24,6 +24,7 @@ export function composeStory(input: StoryInputs): Story {
     beats,
     sources,
     sourceCount: sources.length,
+    notes: input.newsNotes ?? [],
     enough: beats.filter((b) => b.facts.length > 0).length >= 2,
   };
 }

@@ -21,13 +21,14 @@ export async function GET() {
   ]);
 
   let news: ReturnType<typeof headlinesForStory> = [];
+  let newsNotes: string[] = [];
   try {
     const supabase = await createSupabaseServerClient();
     if (supabase) {
       // From the close before the session described - after a holiday weekend that is 96 hours back or more -
       // fetched a UTC day at a time so a busy table cannot crowd the session day out.
       const since = newsSince(now);
-      const rows = await fetchNewsByDay(async (from, to, limit) => {
+      const fetched = await fetchNewsByDay(async (from, to, limit) => {
         const { data: found } = await supabase
           .from('news_items')
           .select('title, source, url, published_at')
@@ -37,11 +38,13 @@ export async function GET() {
           .limit(limit);
         return (found ?? []) as NewsRow[];
       }, since, now);
-      news = headlinesForStory(rows);
+      news = headlinesForStory(fetched.rows);
+      newsNotes = fetched.notes;
     }
   } catch {
     news = [];
+    newsNotes = ['News could not be read just now.'];
   }
 
-  return NextResponse.json(payloadForStory({ now, data, snapshot, calendar, news }), { headers: { 'Cache-Control': 'no-store' } });
+  return NextResponse.json(payloadForStory({ now, data, snapshot, calendar, news, newsNotes }), { headers: { 'Cache-Control': 'no-store' } });
 }

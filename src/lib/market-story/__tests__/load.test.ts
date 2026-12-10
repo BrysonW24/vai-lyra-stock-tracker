@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fetchNewsByDay, headlinesForStory, newsDayWindows, newsSince, payloadForStory, previousUsClose, US_MARKET_CALENDAR_END } from '@/lib/market-story/load';
+import { NEWS_PER_DAY_LIMIT, fetchNewsByDay, headlinesForStory, newsDayWindows, newsSince, payloadForStory, previousUsClose, US_MARKET_CALENDAR_END } from '@/lib/market-story/load';
 
 describe('previousUsClose: the close BEFORE the session being described', () => {
   const cut = (iso: string) => previousUsClose(new Date(iso));
@@ -58,15 +58,16 @@ describe('news is fetched a day at a time', () => {
   });
   it('a busy table cannot crowd the session day out: more rows than the limit on each later day', async () => {
     const rows = [
-      ...Array.from({ length: 200 }, (_, i) => ({ title: `Monday ${i}`, source: 'R', url: `https://e.com/mon${i}`, published_at: new Date(Date.parse('2027-01-18T20:00:00Z') - i * 60_000).toISOString() })),
-      ...Array.from({ length: 200 }, (_, i) => ({ title: `Sunday ${i}`, source: 'R', url: `https://e.com/sun${i}`, published_at: new Date(Date.parse('2027-01-17T20:00:00Z') - i * 60_000).toISOString() })),
+      ...Array.from({ length: 250 }, (_, i) => ({ title: `Monday ${i}`, source: 'R', url: `https://e.com/mon${i}`, published_at: new Date(Date.parse('2027-01-18T20:00:00Z') - i * 60_000).toISOString() })),
+      ...Array.from({ length: 250 }, (_, i) => ({ title: `Sunday ${i}`, source: 'R', url: `https://e.com/sun${i}`, published_at: new Date(Date.parse('2027-01-17T20:00:00Z') - i * 60_000).toISOString() })),
       { title: 'Friday session', source: 'R', url: 'https://e.com/fri', published_at: '2027-01-15T20:00:00Z' },
     ];
     // A table query: filter to the window, newest first, then the limit. One query with limit 150 would have returned Monday only.
     const query = async (from: string, to: string, limit: number) => rows.filter((r) => r.published_at >= from && r.published_at < to).sort((a, b) => b.published_at.localeCompare(a.published_at)).slice(0, limit);
-    const got = await fetchNewsByDay(query, '2027-01-14T19:00:00.000Z', new Date('2027-01-18T21:00:00Z'));
+    const { rows: got, notes } = await fetchNewsByDay(query, '2027-01-14T19:00:00.000Z', new Date('2027-01-18T21:00:00Z'));
+    expect(notes.filter((n) => n.startsWith('Showing')).length).toBe(2); // Monday and Sunday both hit the limit and say so
     expect(got.some((r) => r.url === 'https://e.com/fri')).toBe(true);
-    expect(got.length).toBeLessThanOrEqual(5 * 60);
+    expect(got.length).toBeLessThanOrEqual(5 * NEWS_PER_DAY_LIMIT);
   });
 });
 
@@ -86,5 +87,23 @@ describe('payloadForStory always sets the previous close', () => {
     const p = payloadForStory({ now: new Date(iso), data, snapshot: null, calendar: null, news: [] });
     expect(typeof p.previousCloseAt).toBe('string');
     expect(Number.isNaN(Date.parse(p.previousCloseAt as string))).toBe(false);
+  });
+  it('an early-session row survives a 150-row day, and nothing is claimed cut', async () => {
+    const day = Array.from({ length: 150 }, (_, i) => ({ title: `H${i}`, source: 'R', url: `https://e.com/h${i}`, published_at: new Date(Date.parse('2027-01-18T20:00:00Z') - i * 3_600_00).toISOString() }));
+    const query = async (from: string, to: string, limit: number) => day.filter((r) => r.published_at >= from && r.published_at < to).sort((a, b) => b.published_at.localeCompare(a.published_at)).slice(0, limit);
+    const out = await fetchNewsByDay(query, '2027-01-18T00:00:00.000Z', new Date('2027-01-18T21:00:00Z'));
+    expect(out.rows.some((r) => r.url === 'https://e.com/h149')).toBe(true);
+    expect(out.notes).toEqual([]);
+  });
+  it('a failing day is logged without rows and named, not passed off as a quiet day', async () => {
+    const logged: string[] = [];
+    const query = async (from: string) => {
+      if (from.startsWith('2027-01-17')) throw new Error('timeout');
+      return [{ title: 'Fine', source: 'R', url: 'https://e.com/ok', published_at: from }];
+    };
+    const out = await fetchNewsByDay(query, '2027-01-16T10:00:00.000Z', new Date('2027-01-18T21:00:00Z'), (m) => logged.push(m));
+    expect(out.notes).toEqual(['News could not be read for 2027-01-17 (UTC).']);
+    expect(logged).toEqual(['market-story: news query failed for 2027-01-17: timeout']);
+    expect(out.rows.length).toBeGreaterThan(0);
   });
 });

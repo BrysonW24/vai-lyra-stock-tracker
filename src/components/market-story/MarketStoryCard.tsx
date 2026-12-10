@@ -136,6 +136,9 @@ export function MarketStoryCard({ full = false }: { full?: boolean }) {
           {story.beats.map((beat) => (
             <BeatBlock key={beat.beat} beat={beat} story={story} />
           ))}
+          {story.notes.map((note) => (
+            <p key={note} className="text-xs text-ink-2">{note}</p>
+          ))}
           {story.sourceCount > 0 && <p className="text-xs text-ink-3">{sourcesLine(story)}</p>}
           <p className="text-xs text-ink-3">Times are in your time zone ({story.timeZone}).</p>
         </div>

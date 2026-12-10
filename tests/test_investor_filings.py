@@ -65,11 +65,11 @@ def test_values_before_2023_are_in_thousands():
     assert book["000000AA0"]["value_usd"] == 5_000
 
 
-def test_names_are_tidied_and_the_two_newest_originals_are_chosen():
+def test_names_are_tidied_and_the_newest_filing_of_each_of_the_two_newest_quarters_is_chosen():
     assert tidy_name("NVIDIA CORP") == "Nvidia"
     subs = {"filings": {"recent": {"form": ["13F-HR/A", "13F-HR", "10-K", "13F-HR"], "accessionNumber": ["a", "b", "c", "d"],
                                     "filingDate": ["2026-12-01", "2026-11-16", "2026-11-01", "2026-08-14"], "reportDate": ["2026-09-30", "2026-09-30", "", "2026-06-30"]}}}
-    assert [f["accession"] for f in latest_13f(subs)] == ["b", "d"]
+    assert [f["accession"] for f in latest_13f(subs)] == ["a", "d"]  # the amendment replaces its quarter
 
 
 def test_a_symbol_comes_from_openfigi_and_an_unlisted_cusip_stays_unlabelled():
@@ -117,6 +117,13 @@ def test_a_new_filing_is_stored_with_its_real_dates_and_a_stored_quarter_is_not_
     assert run(client, fake_get, post)["written"] == 1
     row = client.written[0]
     assert (row["filing_date"], row["period_end"], row["form"]) == ("2026-11-16", "2026-09-30", "13F-HR")
-    again = Client(stored=[{"manager_id": "m1", "period_end": "2026-09-30", "accession": "x", "positions": []}])
+    again = Client(stored=[{"manager_id": "m1", "period_end": "2026-09-30", "accession": row["accession"], "positions": []}])
     counts = run(again, fake_get, post)
     assert counts["written"] == 0 and counts["current"] == 1
+
+
+def test_an_amended_quarter_is_read_again_when_its_accession_changed(monkeypatch):
+    monkeypatch.setattr("workers.investor_filings.main.roster", lambda: [{"id": "m1", "cik": 1}])
+    monkeypatch.setattr("workers.investor_filings.main.figi_symbols", lambda c, p=None: {x: "T" for x in c})
+    again = Client(stored=[{"manager_id": "m1", "period_end": "2026-09-30", "accession": "an-older-accession", "positions": []}])
+    assert run(again, fake_get, None)["written"] == 1

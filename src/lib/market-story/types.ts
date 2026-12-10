@@ -49,6 +49,8 @@ export interface Story {
   /** Distinct sources the facts drew on, each with its link. */
   sources: FactSource[];
   sourceCount: number;
+  /** Gaps in what was read (a day of news that failed, a day cut at the limit). Empty when nothing is missing. */
+  notes: string[];
   /** True when at least two beats have facts; otherwise the story says what is missing and tells nothing. */
   enough: boolean;
 }

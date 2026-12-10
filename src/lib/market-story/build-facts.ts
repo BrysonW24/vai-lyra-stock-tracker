@@ -100,6 +100,8 @@ export interface StoryInputs {
   headlines: StoryHeadline[];
   official: StoryOfficialItem[];
   crossovers: StoryCrossover[];
+  /** What could not be read or was cut when the news was fetched; shown with the story, never hidden. */
+  newsNotes?: string[];
   /**
    * ISO instant of the previous market close. A headline published before it cannot explain today's move.
    * null means NO such filter: headlines are then limited only by their age, so it fails open. The API
