@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.178.7',
+    date: '2026-12-10',
+    title: 'Ask Lyra no longer reads a price per share as an amount',
+    highlights: [
+      'A buy typed as "I bought NVDA $180 a pop", "per unit" or "$180/ea" now asks how much you bought, instead of logging a $180 trade.',
+    ],
+  },
+  {
     version: '0.176.0',
     date: '2026-12-07',
     title: 'Share splits counted in chat and marked where unchecked',
