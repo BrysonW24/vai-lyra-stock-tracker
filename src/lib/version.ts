@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.113',
+    date: '2026-12-11',
+    title: 'Undo a removed holding',
+    highlights: [
+      'Removing a holding on the Portfolio page no longer deletes it at once. It leaves the list and a message offers Undo for 8 seconds; after that it is deleted. Removing a second one settles the first, and leaving the page settles a removal that is waiting.',
+    ],
+  },
+  {
     version: '0.195.0',
     date: '2026-12-11',
     title: 'Train 39: all seven Change my setup rows, watchlist and nav fixes, honest wording, three-item Home lists',

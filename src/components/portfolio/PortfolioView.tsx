@@ -4,7 +4,7 @@ import { localDayIso } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
 import { costBasisText } from '@/lib/cost-basis';
 import { bookTotals, isPriced, totalsByCurrency, unpricedNote, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal } from '@/lib/portfolio-totals';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowUpRight, Briefcase, Plus, Trash2 } from 'lucide-react';
@@ -72,6 +72,10 @@ function formatQuantity(value: number): string {
  * (from onboarding / Add-holding) on top of the static demo book so what they entered
  * actually shows up. In Supabase mode it just renders the server-provided holdings.
  */
+/** How long a removal can be undone. */
+export const UNDO_MS = 8000;
+const sameHolding = (a: PortfolioHolding, b: PortfolioHolding) => (a.id && b.id ? a.id === b.id : a.symbol === b.symbol);
+
 export function PortfolioView({ data }: { data: DashboardData }) {
   const router = useRouter();
   const demo = data.generatedFrom !== 'supabase';
@@ -80,7 +84,11 @@ export function PortfolioView({ data }: { data: DashboardData }) {
   // deploy) still consults isSupabaseConfigured(), preserving existing behavior for that case.
   const soloMode =
     data.mode === 'solo' ? true : data.mode === 'supabase' ? false : !isSupabaseConfigured();
-  const [holdings, setHoldings] = useState<PortfolioHolding[]>(data.portfolio);
+  const [book, setHoldings] = useState<PortfolioHolding[]>(data.portfolio);
+  // A tapped Remove hides the holding for UNDO_MS and only then deletes it (row 617): one tap cannot empty the book.
+  const [pending, setPending] = useState<PortfolioHolding | null>(null);
+  const pendingRef = useRef<{ holding: PortfolioHolding; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const holdings = useMemo(() => (pending ? book.filter((h) => !sameHolding(h, pending)) : book), [book, pending]);
   // Solo's book lives in this browser, so there is nothing to show until it has been read.
   const [bookRead, setBookRead] = useState(!soloMode);
   const [planRequest, setPlanRequest] = useState<{ symbol: string; n: number } | null>(null);
@@ -129,7 +137,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
   // user who fat-fingered a holding could not correct it here). A row with a DB id is an
   // account-backed holding -> DELETE /api/portfolio by id; otherwise it is a browser-local Solo/demo
   // row -> removeLocalHolding(symbol), which fires PORTFOLIO_CHANGED_EVENT and the sync effect re-reads.
-  async function handleRemove(holding: PortfolioHolding) {
+  async function deleteHolding(holding: PortfolioHolding) {
     setRemoveError(null);
     setRemoving(holding.symbol);
     try {
@@ -161,6 +169,43 @@ export function PortfolioView({ data }: { data: DashboardData }) {
       setRemoving(null);
     }
   }
+
+  const deleteRef = useRef(deleteHolding);
+  deleteRef.current = deleteHolding;
+
+  async function commitRemove(holding: PortfolioHolding) {
+    if (pendingRef.current && sameHolding(pendingRef.current.holding, holding)) pendingRef.current = null;
+    await deleteRef.current(holding);
+    setPending((p) => (p && sameHolding(p, holding) ? null : p));
+  }
+
+  function handleRemove(holding: PortfolioHolding) {
+    const earlier = pendingRef.current;
+    if (earlier) {
+      clearTimeout(earlier.timer);
+      void commitRemove(earlier.holding); // a second Remove settles the first one now
+    }
+    setRemoveError(null);
+    pendingRef.current = { holding, timer: setTimeout(() => void commitRemove(holding), UNDO_MS) };
+    setPending(holding);
+  }
+
+  function undoRemove() {
+    if (pendingRef.current) clearTimeout(pendingRef.current.timer);
+    pendingRef.current = null;
+    setPending(null);
+  }
+
+  // Leaving the page settles a removal that is still waiting, so it is not lost.
+  useEffect(
+    () => () => {
+      const waiting = pendingRef.current;
+      if (!waiting) return;
+      clearTimeout(waiting.timer);
+      void deleteRef.current(waiting.holding);
+    },
+    [],
+  );
 
   // Unpriced rows are left out of the totals, and currencies are shown side by side.
   const totals = totalsByCurrency(holdings);
@@ -211,6 +256,22 @@ export function PortfolioView({ data }: { data: DashboardData }) {
 
   return (
     <div className="space-y-3 pb-28 xl:pb-6">
+    {pending && (
+      <div
+        role="status"
+        className="fixed inset-x-3 bottom-20 z-50 flex items-center justify-between gap-3 rounded-cell border border-line-strong bg-panel px-3 py-1 text-sm text-ink-title shadow-lg md:inset-x-auto md:bottom-4 md:right-4 md:min-w-72"
+      >
+        <span>Removed {pending.symbol}.</span>
+        <button
+          type="button"
+          onClick={undoRemove}
+          className="min-h-11 min-w-11 rounded-cell px-3 text-sm font-semibold text-accent hover:bg-blue-tint"
+        >
+          Undo
+        </button>
+      </div>
+    )}
+
       {!bookRead && (
         <section className="terminal-panel rounded-cell p-3" aria-busy aria-label="Portfolio total">
           <span data-skeleton className={`block h-4 w-24 ${SKELETON}`} />
