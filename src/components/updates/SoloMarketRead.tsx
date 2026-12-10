@@ -26,7 +26,7 @@ export function SoloMarketReadView({ read, now = new Date() }: { read: Published
         <>
           <h2 className="text-sm font-semibold text-ink">US session of {sessionLabel(read.session)}</h2>
           {readMayBeStale(read.session, now) && <p className={`${panelSoftClass} p-3 text-xs text-ink-muted`}>{STALE_READ_NOTE}</p>}
-          <p className="text-[11px] text-ink-3">Yahoo Finance daily prices, worked out <LocalTime iso={read.publishedAt} />.</p>
+          <p className="text-[11px] text-ink-3">Yahoo Finance daily prices. Prices worked out <LocalTime iso={read.publishedAt} />.</p>
           <FigureGrid figures={read.figures} />
         </>
       )}

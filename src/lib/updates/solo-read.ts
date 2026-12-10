@@ -7,6 +7,7 @@
  *
  * Worked out once per session and kept in this copy's own cache (`lyra:demo:` - see storePrefix).
  */
+import { isStrongSetup, strongSetups } from '@/lib/strong-setups';
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { computeSessionFacts, currentSession, type SessionFacts, type SessionRow } from '@/lib/updates/facts';
 import type { FigureBlock, PublishedRead } from '@/lib/updates/store';
@@ -36,7 +37,7 @@ export function soloFigures(facts: SessionFacts): FigureBlock[] {
   const down = moves.filter((item) => item.move < 0).reverse();
   const line = (item: { row: SessionRow; move: number }) => `${item.row.symbol} ${signed(item.move)}`;
   const status = (row: SessionRow, bar: 0 | 1) => row.stock_signals[bar]!.signal_status;
-  const strong = facts.rows.filter((row) => status(row, 0) === 'strong_setup');
+  const strong = strongSetups(facts.rows, (row) => status(row, 0));
   return [
     {
       title: 'The session',
@@ -50,8 +51,8 @@ export function soloFigures(facts: SessionFacts): FigureBlock[] {
       title: 'Setups at the close',
       lines: [
         counted('Strong setups', strong),
-        counted('New this session', strong.filter((row) => status(row, 1) !== 'strong_setup')),
-        counted('No longer strong', facts.rows.filter((row) => status(row, 1) === 'strong_setup' && status(row, 0) !== 'strong_setup')),
+        counted('New this session', strong.filter((row) => !isStrongSetup(status(row, 1)))),
+        counted('No longer strong', facts.rows.filter((row) => isStrongSetup(status(row, 1)) && !isStrongSetup(status(row, 0)))),
         counted('Watch setups', facts.rows.filter((row) => status(row, 0) === 'watchlist_setup')),
       ],
     },
