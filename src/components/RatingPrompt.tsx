@@ -145,7 +145,9 @@ export function RatingPrompt() {
               type="button"
               onClick={submit}
               disabled={stars === 0}
-              className={`${ctaGradientClass} disabled:opacity-40`}
+              // Before a star is picked: a flat grey button with readable grey words. Fading the
+              // gradient left white on pale teal, about 2 to 1, which read as a broken button.
+              className={`${ctaGradientClass} disabled:cursor-not-allowed disabled:border disabled:border-line disabled:bg-panel-deep disabled:bg-none disabled:text-ink-dim disabled:hover:brightness-100`}
             >
               Send
             </button>
