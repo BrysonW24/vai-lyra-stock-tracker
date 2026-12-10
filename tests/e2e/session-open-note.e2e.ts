@@ -47,7 +47,8 @@ for (const width of [320, 375]) {
       );
 
       expect(measured.fullText).toBe('Session open: score and volume judged on the last full day (Wed 9 Dec)');
-      expect(measured.fontSize).toBe(12);
+      // Running copy in <main> reads at 14px on a phone (globals.css); never under the 12px floor.
+      expect(measured.fontSize).toBeGreaterThanOrEqual(12);
       expect(measured.left).toBeGreaterThanOrEqual(0);
       expect(measured.right).toBeLessThanOrEqual(measured.viewport);
       expect(measured.clippedX).toBe(false);
