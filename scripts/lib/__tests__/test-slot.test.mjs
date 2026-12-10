@@ -129,4 +129,3 @@ describe('test-slot', () => {
     expect(() => commandFor(['--max-minutes', '--cmd', 'x'])).toThrow();
   });
 });
-});
