@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.180.3',
+    date: '2026-12-10',
+    title: 'The cost basis tile says No holdings yet, not $0.00',
+    highlights: [
+      'With no holdings at all the Cost basis tile now reads No holdings yet instead of a measured-looking $0.00.',
+    ],
+  },
+  {
     version: '0.180.0',
     date: '2026-12-10',
     title: 'Train 24: honest simulation, split and price figures, readable chips',

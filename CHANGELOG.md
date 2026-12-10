@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.180.3] - 2026-12-10
+
+The cost basis tile says No holdings yet, not $0.00.
+
+### Changed
+
+- With no holdings at all the Cost basis tile now reads No holdings yet instead of a measured-looking $0.00.
+
 ## [0.180.0] - 2026-12-10
 
 Train 24: honest simulation, split and price figures, readable chips.
@@ -3976,7 +3984,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.3...HEAD
+[0.180.3]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.180.3
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49

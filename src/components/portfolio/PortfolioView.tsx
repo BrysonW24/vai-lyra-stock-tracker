@@ -147,7 +147,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
     ['Holdings', formatNumber(holdings.length, 0), 'text-ink'],
     ['Strong', formatNumber(strongInHoldings, 0), 'text-positive'],
     ['Risky', formatNumber(dailyRisk, 0), dailyRisk > 0 ? 'text-negative' : 'text-ink-3'],
-    ['Cost basis', totals.length > 0 && totals.every((t) => !Number.isFinite(t.pnl)) ? noGainWords(holdings) : costBasisText(totals, formatCurrency) || formatCurrency(0), 'text-ink-2'],
+    ['Cost basis', totals.length > 0 && totals.every((t) => !Number.isFinite(t.pnl)) ? noGainWords(holdings) : costBasisText(totals, formatCurrency), 'text-ink-2'],
     ['Last trade', lastTrade, 'text-ink-2'],
     // Labelled by what it IS: the scan timeframe constant. The old 'Last scan' label
     // read as permanent freshness even with a dead scanner (2026-08-14 audit).
