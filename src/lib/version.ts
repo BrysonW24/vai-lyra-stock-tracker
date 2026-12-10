@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.182.88',
+    date: '2026-12-10',
+    title: 'Calendar on a phone: every control is big enough to tap and has a name',
+    highlights: [
+      'On a phone the My Events switch was a bare eye icon. It now says My Events at every width and tells a screen reader whether it is on.',
+      'The view switch, the event type list, My Events, each agenda row and the month arrows are now full-size tap targets on a phone.',
+      'The event type list opens at a size that does not make an iPhone zoom the page.',
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-12-10',
     title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',

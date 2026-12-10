@@ -123,8 +123,9 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-wrap gap-2">
             <button
+              type="button"
               onClick={() => setViewMode(viewMode === 'agenda' ? 'month' : 'agenda')}
-              className="inline-flex items-center gap-2 rounded-cell border border-line-strong bg-panel px-3 py-1 font-mono text-xs text-ink-2 transition hover:border-accent hover:text-accent"
+              className="inline-flex items-center gap-2 rounded-cell border border-line-strong bg-panel px-3 py-1 font-mono text-xs text-ink-2 transition hover:border-accent hover:text-accent max-md:min-h-11"
             >
               {viewMode === 'agenda' ? 'Month View' : 'Agenda View'}
             </button>
@@ -132,7 +133,8 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
             <select
               value={filterType || ''}
               onChange={(e) => setFilterType(e.target.value || null)}
-              className="rounded-cell border border-line-strong bg-panel px-3 py-1 font-mono text-xs text-ink-2 transition hover:border-accent hover:text-accent"
+              aria-label="Show event type"
+              className="rounded-cell border border-line-strong bg-panel px-3 py-1 font-mono text-xs text-ink-2 transition hover:border-accent hover:text-accent max-md:min-h-11 max-md:text-base"
             >
               <option value="">All event types</option>
               <option value="earnings">Earnings</option>
@@ -145,15 +147,17 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
             </select>
 
             <button
+              type="button"
+              aria-pressed={showPortfolioOnly}
               onClick={() => setShowPortfolioOnly(!showPortfolioOnly)}
-              className={`inline-flex items-center gap-2 rounded-cell border px-3 py-1 font-mono text-xs transition ${
+              className={`inline-flex items-center gap-2 rounded-cell border px-3 py-1 font-mono text-xs transition max-md:min-h-11 ${
                 showPortfolioOnly
                   ? 'border-accent-border bg-accent-tint text-accent'
                   : 'border-line-strong bg-panel text-ink-2 hover:border-accent hover:text-accent'
               }`}
             >
-              {showPortfolioOnly ? <Eye size={14} /> : <EyeOff size={14} />}
-              <span className="hidden sm:inline">My Events</span>
+              {showPortfolioOnly ? <Eye size={14} aria-hidden /> : <EyeOff size={14} aria-hidden />}
+              <span>My Events</span>
             </button>
           </div>
 
@@ -211,7 +215,7 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
                           key={event.id}
                           type="button"
                           onClick={() => setSelectedEvent(event)}
-                          className={`flex w-full flex-col gap-1.5 border-l-2 px-3 py-2 text-left transition hover:bg-line/30 sm:flex-row sm:items-start sm:justify-between ${eventTypeClass(event.type).split(' ')[0]}`}
+                          className={`flex min-h-11 w-full flex-col gap-1.5 border-l-2 px-3 py-2 text-left transition hover:bg-line/30 sm:flex-row sm:items-start sm:justify-between ${eventTypeClass(event.type).split(' ')[0]}`}
                         >
                           <div className="min-w-0 flex-1">
                             <div className="flex items-start gap-2">
@@ -332,7 +336,7 @@ function MonthCalendar({
             onClick={() => setMonthOffset((o) => Math.max(MIN_OFFSET, o - 1))}
             disabled={monthOffset <= MIN_OFFSET}
             aria-label="Previous month"
-            className="grid h-7 w-7 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink disabled:opacity-30"
+            className="grid h-11 w-11 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink disabled:opacity-30 md:h-7 md:w-7"
           >
             <ChevronLeft size={15} />
           </button>
@@ -341,7 +345,7 @@ function MonthCalendar({
             onClick={() => setMonthOffset((o) => Math.min(MAX_OFFSET, o + 1))}
             disabled={monthOffset >= MAX_OFFSET}
             aria-label="Next month"
-            className="grid h-7 w-7 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink disabled:opacity-30"
+            className="grid h-11 w-11 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink disabled:opacity-30 md:h-7 md:w-7"
           >
             <ChevronRight size={15} />
           </button>
