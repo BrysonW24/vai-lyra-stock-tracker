@@ -60,9 +60,13 @@ export async function middleware(request: NextRequest) {
     const { pathname } = request.nextUrl;
     const isPublic = isPublicPath(pathname);
     const onboarded = request.cookies.get('lyra_onboarded')?.value === '1';
+    // ?resume=1 is the home card's "Set up my console" (row 595): a device can carry the
+    // onboarded cookie from one answered question while its setup is not done, and the button
+    // must open the questions, not bounce home.
     const explicitReplay =
       request.nextUrl.searchParams.has('beat') ||
-      request.nextUrl.searchParams.get('replay') === '1';
+      request.nextUrl.searchParams.get('replay') === '1' ||
+      request.nextUrl.searchParams.get('resume') === '1';
     if (
       onboarded &&
       pathname.startsWith('/onboarding') &&
