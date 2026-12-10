@@ -80,9 +80,7 @@ from workers.stock_scanner.market_context import YAHOO_HEADERS, YAHOO_URL, _sess
 from workers.stock_scanner.models import PortfolioPosition, WatchlistItem
 from workers.stock_scanner.splits import YahooSplits, adjust_watchlist_for_splits, position_levels, quiet_source, split_note, unchecked_line, unread_line
 from workers.stock_scanner.supabase_repo import SupabaseRepository
-from workers.stock_scanner.message_ledger import count_send
-from workers.stock_scanner.message_log import log_send
-from workers.stock_scanner.telegram import send_telegram_message
+from workers.stock_scanner.scheduled_send import CAPPED, send_counted
 
 LOGGER = get_logger("stock_scanner.morning_guide")
 # yfinance logs a failed lookup at ERROR with Yahoo's response body, which names the symbol - and
@@ -744,17 +742,22 @@ def run(now: datetime | None = None, *, quote_fn: Callable[[str, datetime], Quot
         _record(client, run_id, "success", {**ledger, "silent": silent}, delivered=False)
         LOGGER.info("morning guide REHEARSAL (not sent): recorded=%s holdings=%d quotes=%d", recorded, len(holdings), len(quotes))
         return 0
-    delivery = send_telegram_message(
-        message,
+    markup = message_keyboard(generation.id, settings.app_base_url, live=recorded and buttons_live(bot_token, settings.telegram_bot_token))
+    delivery = send_counted(
+        client,
         replace(settings, telegram_bot_token=bot_token, telegram_chat_id=chat_id),
+        user_id=settings.default_user_id,
+        message_type="morning_guide",
+        messages=[message],
         chat_id=chat_id,
         silent=silent,
-        parse_mode="HTML",
-        reply_markup=message_keyboard(generation.id, settings.app_base_url, live=recorded and buttons_live(bot_token, settings.telegram_bot_token)),
+        markup_for=lambda _i, _n: markup,
+        force=force,
     )
+    if delivery.sent_status == CAPPED:
+        LOGGER.info("morning guide not sent: today's one has already gone")
+        return 0
     delivered = delivery.sent_status == "sent"
-    count_send("morning_guide", "telegram", delivery.sent_status)
-    log_send(client, settings.default_user_id, "morning_guide", "telegram", delivery.sent_status)
     _record(
         client,
         run_id,

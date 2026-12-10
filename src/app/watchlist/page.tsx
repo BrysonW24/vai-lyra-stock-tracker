@@ -1,4 +1,5 @@
 import { BellPlus } from 'lucide-react';
+import { APPROACHING_RULE } from '@/lib/watchlist-rule';
 import { AppShell } from '@/components/AppShell';
 import { AddWatchRuleForm } from '@/components/watchlist/AddWatchRuleForm';
 import {
@@ -42,7 +43,7 @@ export default async function WatchlistPage() {
             // simply false for anyone with alerts configured.
             ['Alerts sent', data.latestRun.alertsSent.toString(), data.latestRun.alertsSent > 0 ? 'text-positive' : 'text-ink-3'],
           ].map(([label, value, tone]) => (
-            <div className="terminal-panel rounded-cell p-2" key={label}>
+            <div className="terminal-panel rounded-cell p-2" key={label} title={label === 'Approaching' ? APPROACHING_RULE : undefined}>
               <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{label}</p>
               <p className={`numeric mt-0.5 truncate font-mono text-sm font-semibold md:text-base ${tone}`}>{value}</p>
             </div>
