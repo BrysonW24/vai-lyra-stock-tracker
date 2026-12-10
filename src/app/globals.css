@@ -225,12 +225,8 @@ textarea {
 :root[data-theme='light'] .text-\[\#a8b5c2\] { color: rgb(var(--lyra-ink-2-rgb) / 1); }
 :root[data-theme='light'] .text-\[\#6f7d8a\],
 :root[data-theme='light'] .text-\[\#8190a0\] { color: rgb(var(--lyra-ink-3-rgb) / 1); }
-:root[data-theme='light'] .text-\[\#43d18b\],
 :root[data-theme='light'] .text-\[\#5fd08a\] { color: rgb(var(--lyra-positive-rgb) / 1); }
-:root[data-theme='light'] .text-\[\#ff6b6b\] { color: rgb(var(--lyra-negative-rgb) / 1); }
 :root[data-theme='light'] .text-\[\#f0758a\] { color: rgb(var(--lyra-negative-soft-rgb) / 1); }
-:root[data-theme='light'] .text-\[\#f3a33a\],
-:root[data-theme='light'] .text-\[\#f8c46b\] { color: rgb(var(--lyra-accent-rgb) / 1); }
 :root[data-theme='light'] .text-\[\#7fb0ff\],
 :root[data-theme='light'] .text-\[\#8aa2ff\] { color: rgb(var(--lyra-blue-info-rgb) / 1); }
 :root[data-theme='light'] .bg-\[\#0b1016\],
@@ -248,6 +244,27 @@ textarea {
 :root[data-theme='light'] .bg-\[\#0d1530\],
 :root[data-theme='light'] .bg-\[\#0f1a2c\] { background-color: rgb(var(--lyra-blue-tint-rgb) / 1); }
 :root[data-theme='light'] .border-\[\#263241\] { border-color: rgb(var(--lyra-line-rgb) / 1); }
+
+/* Status text on pale chips. The light red, amber and green pass 4.5 to 1 on white but not on their
+ * own 10% tint or on a grey well (red measured 3.86). In light, coloured status text is the same
+ * token mixed one step toward the ink token, which holds 4.5 to 1 on every surface and tint.
+ * The first declaration is the fallback for a browser without color-mix. */
+:root[data-theme='light'] .text-negative,
+:root[data-theme='light'] .text-\[\#ff6b6b\] {
+  color: rgb(var(--lyra-negative-rgb) / 1);
+  color: color-mix(in srgb, rgb(var(--lyra-negative-rgb)) 75%, rgb(var(--lyra-ink-rgb)));
+}
+:root[data-theme='light'] .text-accent,
+:root[data-theme='light'] .text-\[\#f3a33a\],
+:root[data-theme='light'] .text-\[\#f8c46b\] {
+  color: rgb(var(--lyra-accent-rgb) / 1);
+  color: color-mix(in srgb, rgb(var(--lyra-accent-rgb)) 75%, rgb(var(--lyra-ink-rgb)));
+}
+:root[data-theme='light'] .text-positive,
+:root[data-theme='light'] .text-\[\#43d18b\] {
+  color: rgb(var(--lyra-positive-rgb) / 1);
+  color: color-mix(in srgb, rgb(var(--lyra-positive-rgb)) 75%, rgb(var(--lyra-ink-rgb)));
+}
 
 /* ===================== LIGHT THEME surface overrides (data-theme="light") =====================
  * Tokens (lyra-tokens.css) re-theme every Tailwind utility and var() consumer automatically.

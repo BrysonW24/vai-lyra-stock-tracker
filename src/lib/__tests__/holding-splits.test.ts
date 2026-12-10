@@ -42,6 +42,14 @@ describe('holdingSplit', () => {
     expect(holdingSplit(record(95, null), recent, TODAY, 101)).toBeNull();
   });
 
+  it('an undated holding is checked against a split of any age', () => {
+    const old: SplitActions = { splits: [{ date: '2024-07-15', factor: 10, label: '10-for-1' }], closes: {} };
+    // Price paid 1400 against 350 today: neither near one nor near the ratio, so it cannot be told.
+    expect(holdingSplit(record(1400, null), old, TODAY, 350)).toMatchObject({ state: 'unknown' });
+    expect(holdingSplit(record(1400, null), old, TODAY)).toMatchObject({ state: 'unknown' });
+    expect(holdingSplit(record(340, null), old, TODAY, 350)).toBeNull();
+  });
+
   it('tells the reader what was counted', () => {
     expect(splitNote('NVDA', 10, holdingSplit(record(405), NVDA, TODAY))).toContain('Your 10 shares are counted as 100');
     expect(splitNote('NVDA', 10, holdingSplit(record(130), NVDA, TODAY))).toContain('no value or gain is shown');
@@ -119,5 +127,15 @@ describe('a split never reads as a loss', () => {
       readHoldingActions.mockRejectedValue(new Error('down'));
       expect(await withSplits([holding], new Set(), NOW)).toMatchObject([{ ...holding, splitCheck: 'failed' }]);
     });
+  });
+});
+
+describe('a weight waits for the split check', () => {
+  it('says so instead of showing a percentage from a pre-split value', async () => {
+    const { weightText } = await import('@/lib/portfolio-totals');
+    const base = { portfolioWeight: 40, currencyWeight: undefined, currency: 'USD' };
+    expect(weightText({ ...base, splitCheck: 'pending' })).toBe('Checking splits');
+    expect(weightText({ ...base, splitCheck: 'failed' })).toBe('split unchecked');
+    expect(weightText(base)).toBe('40.0%');
   });
 });

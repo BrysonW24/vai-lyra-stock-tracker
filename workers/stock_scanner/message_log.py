@@ -28,7 +28,11 @@ def log_send(client: Any, user_id: str | None, message_type: str, channel: str, 
     """Log one account's copy. A send with no account, or one not accepted, is not logged."""
     if client is None or not user_id or status != "sent":
         return False
-    schedule = _SCHEDULES.get(message_type)
+    # The first parts of a read whose later part failed: on the record, so a retry that resends them is no secret.
+    partial = message_type.endswith("_part")
+    schedule = _SCHEDULES.get(message_type.removesuffix("_part"))
+    if schedule and partial:
+        schedule = f"{schedule} (the first part only; a later part did not go)"
     reason = schedule or _RULES.get(message_type, "a scanner rule matched your alert settings")
     message_id = str(uuid.uuid4())
     try:

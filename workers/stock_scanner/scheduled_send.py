@@ -87,6 +87,7 @@ def send_counted(
             LOGGER.info("%s not sent: %d already sent today (cap %d)", message_type, done, cap)
             return TelegramResult(sent_status=CAPPED, error_message=f"one {message_type} a day: already sent")
     result = TelegramResult(sent_status="skipped", error_message="nothing to send")
+    accepted = 0
     for index, text in enumerate(messages):
         result = send_telegram_message(
             text, settings, chat_id=chat_id, silent=silent, parse_mode=parse_mode,
@@ -94,7 +95,12 @@ def send_counted(
         )
         if result.sent_status != "sent":
             break
+        accepted += 1
     # count_send and log_send each ignore a status that is not a send (skipped), so the result goes in as it is.
+    if accepted and result.sent_status != "sent":
+        # A multi-part read that failed part-way: the parts that went are logged (not under the capped type, so the
+        # retry can still send the whole read) rather than left as a retry that resends them unrecorded.
+        log_send(client, user_id, f"{message_type}_part", "telegram", "sent")
     count_send(count_as or message_type, "telegram", result.sent_status)
     log_send(client, user_id, message_type, "telegram", result.sent_status)
     return result

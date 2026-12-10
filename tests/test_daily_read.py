@@ -684,3 +684,11 @@ def test_buttons_stay_off_when_the_read_goes_out_through_another_bot(harness, mo
     assert len(harness.sent) == 1 and harness.sent[0]["reply_markup"] is None
     assert harness.db["ai_runs"], "the read is still on the record"
 
+
+
+def test_open_in_lyra_stays_when_the_vote_buttons_are_off(harness, monkeypatch):
+    """Voting off (another bot sent it) keeps the link: the one button a tap does not need the webhook for."""
+    monkeypatch.setattr(dr, "load_settings", lambda: _settings(telegram_bot_token="the-app-bot", app_base_url="https://lyra.example"))
+    assert dr.run(now=EVENING) == 0
+    rows = harness.sent[0]["reply_markup"]["inline_keyboard"]
+    assert rows == [[{"text": "Open in Lyra", "url": "https://lyra.example/updates"}]]

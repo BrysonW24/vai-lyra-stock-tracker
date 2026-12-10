@@ -90,3 +90,15 @@ def test_a_forced_run_and_a_note_skip_the_cap(monkeypatch) -> None:
     forced = ss.send_counted(client, _settings(), user_id="u1", message_type="daily_read", messages=["x"], chat_id="c", force=True, now=NOW)
     note = ss.send_counted(client, _settings(), user_id="u1", message_type="daily_read_note", messages=["n"], chat_id="c", now=NOW)
     assert forced.sent_status == note.sent_status == "sent" and sent == ["x", "n"]
+
+
+def test_a_read_that_fails_on_part_two_logs_the_part_that_went_and_stays_retryable(monkeypatch) -> None:
+    results = iter([TelegramResult(sent_status="sent"), TelegramResult(sent_status="failed", error_message="HTTP 502")])
+    monkeypatch.setattr(ss, "send_telegram_message", lambda *_a, **_k: next(results))
+    counts, logs = [], []
+    monkeypatch.setattr(ss, "count_send", lambda *a: counts.append(a))
+    monkeypatch.setattr(ss, "log_send", lambda *a: logs.append(a))
+    client = _Client([])
+    out = ss.send_counted(client, _settings(), user_id="u1", message_type="ai_briefing", messages=["1", "2"], chat_id="c", now=NOW)
+    assert out.sent_status == "failed"
+    assert logs == [(client, "u1", "ai_briefing_part", "telegram", "sent")], "the part that went is on the record, under a type the cap does not count"
