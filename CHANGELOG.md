@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.192.34] - 2026-12-10
+
+Migration headers say what is live (097, 098).
+
+### Changed
+
+- The headers of migrations 097 and 098 now say they are applied to the live database. Words only; the SQL is unchanged.
+
 ## [0.192.0] - 2026-12-11
 
 Train 36.
@@ -4212,7 +4220,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.34...HEAD
+[0.192.34]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.0...v0.192.34
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
