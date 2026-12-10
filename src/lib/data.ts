@@ -1,6 +1,6 @@
 import { demoDashboardData } from '@/lib/demo-data';
 import { applyLiveSignals } from '@/lib/live-signals';
-import { DEFAULT_TARGET_SIGNAL_SCORE } from '@/lib/watchlist-rule';
+import { APPROACHING_WITHIN_PCT, DEFAULT_TARGET_SIGNAL_SCORE } from '@/lib/watchlist-rule';
 import { buildSoloMarketDashboard } from '@/lib/local-dashboard';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { directCallsAllowed } from '@/lib/ai/recommend/levels';
@@ -463,7 +463,7 @@ function mapWatchlist(
       let triggerState = scanState;
       if (unchecked) triggerState = scanState === 'invalidated' ? scanState : 'not_ready';
       else if (reading?.state === 'converted') {
-        if (scanState === 'triggered' && !(currentPrice <= (level as number))) triggerState = 'approaching';
+        if (scanState === 'triggered' && !(currentPrice <= (level as number))) triggerState = distance > 0 && distance <= APPROACHING_WITHIN_PCT ? 'approaching' : 'not_ready';
         if (scanState === 'missed' && !(currentPrice > (level as number) * 1.15)) triggerState = 'not_ready';
       }
       return {
