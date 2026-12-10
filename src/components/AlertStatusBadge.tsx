@@ -26,6 +26,8 @@ export function AlertStatusBadge() {
   const [state, setState] = useState<'checking' | 'signed-out' | 'failed' | 'ok'>(soloMode ? 'ok' : 'checking');
   const [reason, setReason] = useState(false);
   const lastRead = useRef(0);
+  // The account the badge last read. A different one, or none, drops whatever the last account showed.
+  const userRef = useRef<string | null>(null);
   const stateRef = useRef(state);
   stateRef.current = state;
   const check = useCallback(async (force = false) => {
@@ -40,7 +42,16 @@ export function AlertStatusBadge() {
     const failed = () => setState((current) => (current === 'ok' ? 'ok' : 'failed'));
     try {
       const { data } = await client.auth.getSession();
-      if (!data.session) return setState('signed-out');
+      if (!data.session) {
+        userRef.current = null;
+        return setState('signed-out');
+      }
+      const id = data.session.user?.id ?? null;
+      if (id !== userRef.current) {
+        // Another account on this browser: the device's saved mode is the last one's, so show nothing until this one answers.
+        userRef.current = id;
+        setState('checking');
+      }
       // A failed, offline or demo reply is not an answer: stay neutral rather than settle on Live.
       if (await readAccountSnooze()) setState('ok');
       else failed();
@@ -56,7 +67,22 @@ export function AlertStatusBadge() {
     window.addEventListener('online', again);
     const client = createSupabaseBrowserClient();
     // Signing in must show at once, so an auth change is not throttled while the badge is not yet settled.
-    const sub = client?.auth.onAuthStateChange?.(() => void check(stateRef.current !== 'ok'));
+    const sub = client?.auth.onAuthStateChange?.((event, session) => {
+      if (event === 'SIGNED_OUT' || !session) {
+        // At once, with no throttle and no read: the last account's mode must not stay on screen.
+        userRef.current = null;
+        setState('signed-out');
+        return;
+      }
+      const id = session.user?.id ?? null;
+      if (id !== userRef.current) {
+        // A different account: neutral until it answers, and read now whatever the throttle says.
+        setState('checking');
+        void check(true);
+        return;
+      }
+      void check(stateRef.current !== 'ok');
+    });
     return () => {
       window.removeEventListener('focus', again);
       window.removeEventListener('online', again);

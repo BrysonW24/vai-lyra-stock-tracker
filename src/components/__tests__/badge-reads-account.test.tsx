@@ -3,13 +3,13 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const session = vi.hoisted(() => ({ current: { user: 'u1' } as { user: string } | null, authListener: null as null | (() => void) }));
+const session = vi.hoisted(() => ({ current: { user: { id: 'u1' } } as { user: { id: string } } | null, authListener: null as null | ((event: string, session: { user: { id: string } } | null) => void) }));
 vi.mock('@/lib/supabase/client', () => ({
   isSupabaseConfigured: () => true,
   createSupabaseBrowserClient: () => ({
     auth: {
       getSession: async () => ({ data: { session: session.current } }),
-      onAuthStateChange: (cb: () => void) => {
+      onAuthStateChange: (cb: (event: string, session: { user: { id: string } } | null) => void) => {
         session.authListener = cb;
         return { data: { subscription: { unsubscribe: () => { session.authListener = null; } } } };
       },
@@ -25,7 +25,7 @@ let account = { perStockPings: false, alertMode: 'live', timezone: 'Australia/Sy
 
 beforeEach(() => {
   calls.length = 0;
-  session.current = { user: 'u1' };
+  session.current = { user: { id: 'u1' } };
   account = { perStockPings: false, alertMode: 'live', timezone: 'Australia/Sydney' };
   const store = new Map<string, string>();
   Object.defineProperty(window, 'localStorage', {
@@ -157,8 +157,8 @@ describe('a neutral badge recovers and explains itself', () => {
     render(<AlertStatusBadge />);
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.getByText('Alerts')).toBeTruthy();
-    session.current = { user: 'u1' };
-    act(() => session.authListener?.());
+    session.current = { user: { id: 'u1' } };
+    act(() => session.authListener?.('SIGNED_IN', session.current));
     await waitFor(() => expect(screen.getByText('Not set')).toBeTruthy());
   });
 
@@ -178,5 +178,25 @@ describe('a neutral badge recovers and explains itself', () => {
     fireEvent.click(screen.getByRole('button'));
     expect(screen.getByRole('status').textContent).toBe('Could not read your alert settings. Tap to retry.');
     await waitFor(() => expect((fetch as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBeGreaterThan(before));
+  });
+});
+
+describe('an account change never shows the last account\'s mode', () => {
+  it('SIGNED_OUT inside the throttle window goes neutral at once; then a failing read for account B stays neutral', async () => {
+    account = { perStockPings: true, alertMode: 'live', timezone: 'America/New_York' };
+    render(<AlertStatusBadge />);
+    await waitFor(() => expect(screen.getByText('Live')).toBeTruthy());
+    // Signed out within 30 seconds of the last read: not throttled, no read, neutral Alerts and no Live.
+    session.current = null;
+    act(() => session.authListener?.('SIGNED_OUT', null));
+    await waitFor(() => expect(screen.getByText('Alerts')).toBeTruthy());
+    expect(screen.queryByText('Live')).toBeNull();
+    // Account B signs in, and its read fails: neutral, never account A's label from this device's saved prefs.
+    vi.stubGlobal('fetch', vi.fn(async () => ({ json: async () => ({}) })));
+    session.current = { user: { id: 'u2' } };
+    act(() => session.authListener?.('SIGNED_IN', session.current));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.getByText('Alerts')).toBeTruthy();
+    expect(screen.queryByText('Live')).toBeNull();
   });
 });
