@@ -37,18 +37,16 @@ function DeltaRow({
   );
 }
 
-/** `solo`: no scanner, so the two reads are daily bars rather than two scans. */
-export function ScanDeltaPanel({ signal, solo = false }: { signal: SignalRow; solo?: boolean }) {
+/** The two reads are always daily bars (the screen recomputes on daily bars), never two scans. */
+export function ScanDeltaPanel({ signal }: { signal: SignalRow; solo?: boolean }) {
   return (
     <section className="terminal-panel flex flex-col gap-3 rounded-panel p-4">
       <div>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">{solo ? 'Since the previous day' : 'Since last scan'}</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Since the previous day</p>
         <p className="mt-1 text-[11px] leading-snug text-ink-2">
-          {!solo
-            ? `Two measured reads - the previous scan and now, ${relativeTime(signal.lastUpdated)}.`
-            : signal.sample
-              ? 'Sample figures - no price could be read for this name.'
-              : `Two daily reads - the previous trading day and the latest, read ${relativeTime(signal.lastUpdated)}.`}
+          {signal.sample
+            ? 'Sample figures - no price could be read for this name.'
+            : `Two daily reads - the previous trading day and the latest, read ${relativeTime(signal.lastUpdated)}.`}
         </p>
       </div>
 
@@ -59,7 +57,7 @@ export function ScanDeltaPanel({ signal, solo = false }: { signal: SignalRow; so
       </div>
 
       <p className="mt-auto border-t border-line pt-2 text-[10px] leading-snug text-ink-dim">
-        Only these two {solo ? 'days' : 'scans'} are measured. Lyra shows no invented steps between them - if intraday history
+        Only these two days are measured. Lyra shows no invented steps between them - if intraday history
         is not recorded, it is not drawn.
       </p>
     </section>

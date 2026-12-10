@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.178.25',
+    date: '2026-12-10',
+    title: 'The ticker page says when the price was read, and points to the measured track record',
+    highlights: [
+      'On a ticker page, the time under Price read is when the price was read, not a scan time.',
+      'The panel that compared two reads now says it compares the previous trading day with the latest.',
+      'Past similar setups no longer says there is no backtest; it links to the measured results on Track Record.',
+      'The cadence tile and score help no longer call the scores hourly: they are recomputed from daily prices.',
+    ],
+  },
+  {
     version: '0.177.0',
     date: '2026-12-10',
     title: 'Share splits reach your price levels; no setup events without an account; tiles fit a phone',

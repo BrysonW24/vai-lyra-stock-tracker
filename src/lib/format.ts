@@ -135,7 +135,8 @@ export function displaySymbol(symbol: string): string {
   return symbol.replace(/\.AX$/i, '');
 }
 
-/** How often a setup score moves. Without a database nothing runs hourly - scores come from daily bars. */
+/** How often a setup score moves. Every score on screen is recomputed from daily bars, with or without a database. */
 export function scoreCadence(noDatabase: boolean): string {
-  return noDatabase ? 'Recomputed from daily prices.' : 'Recomputed hourly.';
+  void noDatabase;
+  return 'Recomputed from daily prices.';
 }

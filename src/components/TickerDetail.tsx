@@ -93,7 +93,7 @@ export function TickerDetail({ signal, intel }: TickerDetailProps) {
               <p className="truncate text-sm font-semibold md:text-base">{signal.score}/100 <span className={toneClass(signal.scoreDelta)}>{formatSignedNumber(signal.scoreDelta, 0)}</span></p>
             </div>
             <div className="rounded-cell border border-line-strong bg-panel p-2">
-              <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{solo ? 'Price read' : 'Last scan'}</p>
+              <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">Price read</p>
               <p className="truncate text-sm font-semibold md:text-base">
                 {solo && signal.sample ? 'Sample, not read' : relativeTime(signal.lastUpdated)}
               </p>

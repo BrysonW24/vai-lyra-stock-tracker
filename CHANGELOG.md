@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.178.25] - 2026-12-10
+
+The ticker page says when the price was read, and points to the measured track record.
+
+### Changed
+
+- On a ticker page, the time under Price read is when the price was read, not a scan time.
+- The panel that compared two reads now says it compares the previous trading day with the latest.
+- Past similar setups no longer says there is no backtest; it links to the measured results on Track Record.
+- The cadence tile and score help no longer call the scores hourly: they are recomputed from daily prices.
+
 ## [0.177.0] - 2026-12-10
 
 Share splits reach your price levels; no setup events without an account; tiles fit a phone.
@@ -3909,7 +3920,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.25...HEAD
+[0.178.25]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.25
 [0.177.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.177.0
 [0.176.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.6...v0.176.0
 [0.175.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.5...v0.175.6
