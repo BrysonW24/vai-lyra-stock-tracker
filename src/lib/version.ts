@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.193.236',
+    date: '2026-12-11',
+    title: 'Checks that generated release files and test fixtures stay true',
+    highlights: [
+      'Two of these checks deliberately compare generated files and test inputs with their sources, so they are listed as structural guards in tests/source-text-tests.json.',
+      'A test now fails when package.json, the newest CHANGELOG section, the README build history, the compiled content JSON or the served Setup Companion no longer match what the generators write from their sources. The generators and the test share one set of functions, so they cannot disagree.',
+      'Investor-filing tests now check their hand-built 13F tables against the real SEC filings in tests/fixtures: no invented elements, and the real elements they leave out are listed. Each real filing must be read line for line.',
+      'Every broker CSV header the import tests feed the parser must be declared with whether it was checked against a real export. None has been yet, and the list says so.',
+    ],
+  },
+  {
     version: '0.193.0',
     date: '2026-12-11',
     title: 'Train 37: one total across currencies, a Today page, readable buttons and tips, data honesty',

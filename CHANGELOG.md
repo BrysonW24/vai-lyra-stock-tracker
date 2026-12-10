@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.193.236] - 2026-12-11
+
+Checks that generated release files and test fixtures stay true.
+
+### Changed
+
+- Two of these checks deliberately compare generated files and test inputs with their sources, so they are listed as structural guards in tests/source-text-tests.json.
+- A test now fails when package.json, the newest CHANGELOG section, the README build history, the compiled content JSON or the served Setup Companion no longer match what the generators write from their sources. The generators and the test share one set of functions, so they cannot disagree.
+- Investor-filing tests now check their hand-built 13F tables against the real SEC filings in tests/fixtures: no invented elements, and the real elements they leave out are listed. Each real filing must be read line for line.
+- Every broker CSV header the import tests feed the parser must be declared with whether it was checked against a real export. None has been yet, and the list says so.
+
 ## [0.193.0] - 2026-12-11
 
 Train 37.
@@ -4236,7 +4247,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.193.236...HEAD
+[0.193.236]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.193.0...v0.193.236
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
