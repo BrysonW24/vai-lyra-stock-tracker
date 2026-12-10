@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.191.0] - 2026-12-11
+
+Train 35: setup that never replaces what you saved, phone text and tick boxes that fit.
+
+### Changed
+
+- Running setup again never replaces what you saved: a second run adds to your portfolio and watchlist and writes only the questions you answer in it; an account that has finished setup is taken home from a plain setup link, and Complete your profile and Answer again open the one question on your saved answers.
+- On an account setup only adds holdings: a ticker you already hold is left exactly as it is, every lot of it, and its row says You already hold NVDA, change it in Portfolio. The same holds with no account for a ticker saved on this device. A second run where only the Push switch changes is saved on a browser that has granted Push.
+- No text under 11px or tick box under 28px on a phone: a small fallback logo badge is drawn as the coloured tile alone with the ticker beside it, the investigation graph labels paint at 11px and its phone view is a list of every name with what it links to, and tick boxes and radio buttons are 28px on a touch screen.
+
 ## [0.190.0] - 2026-12-11
 
 Train 34: tables that fit, a simpler Radar and Portfolio on a phone, split-day levels, honest Ask Lyra.
@@ -4157,7 +4167,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
 [0.188.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.188.0

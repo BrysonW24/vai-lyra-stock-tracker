@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.191.0',
+    date: '2026-12-11',
+    title: 'Train 35: setup that never replaces what you saved, phone text and tick boxes that fit',
+    highlights: [
+      'Running setup again never replaces what you saved: a second run adds to your portfolio and watchlist and writes only the questions you answer in it; an account that has finished setup is taken home from a plain setup link, and Complete your profile and Answer again open the one question on your saved answers.',
+      'On an account setup only adds holdings: a ticker you already hold is left exactly as it is, every lot of it, and its row says You already hold NVDA, change it in Portfolio. The same holds with no account for a ticker saved on this device. A second run where only the Push switch changes is saved on a browser that has granted Push.',
+      'No text under 11px or tick box under 28px on a phone: a small fallback logo badge is drawn as the coloured tile alone with the ticker beside it, the investigation graph labels paint at 11px and its phone view is a list of every name with what it links to, and tick boxes and radio buttons are 28px on a touch screen.',
+    ],
+  },
+  {
     version: '0.190.0',
     date: '2026-12-11',
     title: 'Train 34: tables that fit, a simpler Radar and Portfolio on a phone, split-day levels, honest Ask Lyra',
