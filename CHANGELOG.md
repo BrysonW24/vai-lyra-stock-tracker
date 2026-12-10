@@ -29,6 +29,8 @@ Train 23: honest messages, send results, phone sizes and paper figures.
 - A missing 1H change shows a dash instead of +0.0%, the past-signals sentence gives the median and the average, and the radar chip reads Your list.
 - The six-scene intro before setup reads Tour 1 of 6 instead of Step 1 of 6.
 - The goal card writes full amounts in your currency and says No positions yet with no holdings; the trade plan starts an Australian-dollar account with a blank entry price, and the trade log writes Australian-listed trades in Australian dollars.
+- On a phone, the Switch insight view button, the two How it works help buttons, the Previous and Next panel buttons and the holding Collapse button are at least 28px wide as well as tall.
+- New shared building blocks for phone screens: one Example, Sample or Stale label that stays on one line, an empty-state card, a stat tile that is never more than two across, and a 44px list row. Nothing on screen changes yet.
 
 ## [0.178.49] - 2026-12-10
 
