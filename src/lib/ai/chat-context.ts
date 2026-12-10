@@ -162,6 +162,14 @@ function priceReadAt(stored: string | undefined): string {
   return `read ${part('day')} ${part('month')} ${part('year')}, ${part('hour')}:${part('minute')} Sydney time`;
 }
 
+export type WatchLevel = 'adjusted' | 'before_split' | 'unavailable';
+
+const LEVEL_WORDS: Record<WatchLevel, string> = {
+  adjusted: ' (their level, adjusted for a share split)',
+  before_split: ', their price target was set before a share split and is not checked: say it needs setting again, and give no figure or distance for it',
+  unavailable: ', share split history is unavailable so their price target is not checked: give no figure or distance for it',
+};
+
 export interface SoloDeviceContext {
   /**
    * The reader chose NOT to send their book with this question (the default when a free model
@@ -171,7 +179,8 @@ export interface SoloDeviceContext {
   withheld?: boolean;
   /** `split` marks a record that could not be read across a share split: it is given no value. */
   holdings: Array<{ symbol: string; quantity: number; averageBuyPrice: number; split?: 'unchecked' | 'unclear' }>;
-  watchlist: Array<{ symbol: string; targetBuyPrice?: number }>;
+  /** `level` says what a share split did to the target; an unchecked one is sent with no price. */
+  watchlist: Array<{ symbol: string; targetBuyPrice?: number; level?: WatchLevel }>;
   capital?: {
     baseCurrency?: string;
     cashAvailable?: number;
@@ -259,7 +268,7 @@ export function buildSoloDeviceGrounding(context: SoloDeviceContext, data: Dashb
           ? `, target ${inListingCurrency(item.symbol, item.targetBuyPrice)}`
           : '';
       lines.push(
-        `- ${item.symbol}${target}${signal ? `, score ${signal.score} ${formatSignedNumber(signal.scoreDelta, 0)}, RSI ${Math.round(signal.rsi)}, ${signal.status}` : ', no scan signal available'}.`,
+        `- ${item.symbol}${target}${item.level ? LEVEL_WORDS[item.level] : ''}${signal ? `, score ${signal.score} ${formatSignedNumber(signal.scoreDelta, 0)}, RSI ${Math.round(signal.rsi)}, ${signal.status}` : ', no scan signal available'}.`,
       );
     }
   }
@@ -342,7 +351,9 @@ export function buildGrounding(
   if (data.watchlist.length > 0) {
     lines.push('WATCHLIST:');
     for (const w of data.watchlist.slice(0, 12)) {
-      lines.push(`- ${w.symbol}: score ${w.signalScore} ${formatSignedNumber(w.scoreDelta, 0)}, ${w.triggerState}, ${Math.abs(w.distanceToTarget).toFixed(1)}% from target`);
+      // No distance for a score-only rule or a level that could not be checked.
+      const distance = Number.isFinite(w.distanceToTarget) ? `, ${Math.abs(w.distanceToTarget).toFixed(1)}% from target` : '';
+      lines.push(`- ${w.symbol}: score ${w.signalScore} ${formatSignedNumber(w.scoreDelta, 0)}, ${w.triggerState}${distance}`);
     }
   }
 

@@ -22,7 +22,7 @@ import {
 } from '@/lib/ai/failures';
 import { loadShareBook, saveShareBook } from '@/lib/ai/share-book';
 import { whoAnswers } from '@/lib/ai/who-answers';
-import { soloHoldingsForModel } from '@/lib/ai/solo-book';
+import { soloHoldingsForModel, soloWatchForModel } from '@/lib/ai/solo-book';
 import { withoutTradeTurns } from '@/lib/ai/trade-turns';
 
 interface ProposedAction {
@@ -364,10 +364,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
           ? { withheld: true as const, holdings: [], watchlist: [] }
           : {
               holdings: await soloHoldingsForModel(loadLocalHoldings()),
-              watchlist: loadLocalWatchlist().map(({ symbol, targetBuyPrice }) => ({
-                symbol,
-                targetBuyPrice,
-              })),
+              watchlist: await soloWatchForModel(loadLocalWatchlist()),
               capital: summary?.capital,
             }
         : undefined;

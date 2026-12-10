@@ -6,6 +6,9 @@ import { requestHoldingActions, holdingsKey, type ActionsBySymbol } from '@/lib/
 import { requestTickerLookup } from '@/lib/request-quote';
 import { readAcrossSplits, type SplitDoubt } from '@/lib/ai/split-reading';
 import type { LocalHolding } from '@/lib/local-portfolio';
+import type { LocalWatchItem } from '@/lib/local-watchlist';
+import { readLevel } from '@/lib/level-splits';
+import type { SoloDeviceContext } from '@/lib/ai/chat-context';
 
 const BUDGET_MS = 3_000;
 /** A saved scan price this close to a split may still be an old-share price. */
@@ -30,13 +33,33 @@ async function priceOf(symbol: string): Promise<number | null> {
   }
 }
 
-export async function soloHoldingsForModel(held: LocalHolding[], nowMs: number = Date.now()): Promise<SentHolding[]> {
-  if (!held.length) return [];
+/** Split history within the budget, or null. */
+async function actionsFor(items: ReadonlyArray<{ symbol: string }>): Promise<ActionsBySymbol | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), BUDGET_MS);
   });
-  const actions: ActionsBySymbol | null = await Promise.race([requestHoldingActions(holdingsKey(held)).catch(() => null), late]).finally(() => clearTimeout(timer));
+  return Promise.race([requestHoldingActions(holdingsKey(items)).catch(() => null), late]).finally(() => clearTimeout(timer));
+}
+
+/** Watch targets in today's shares. The day a level was set stays on the device. */
+export async function soloWatchForModel(watched: LocalWatchItem[], nowMs: number = Date.now()): Promise<SoloDeviceContext['watchlist']> {
+  const sent = watched.slice(0, 30);
+  const levelled = sent.filter((item) => item.targetBuyPrice);
+  const actions = levelled.length ? await actionsFor(levelled) : null;
+  const today = new Date(nowMs).toISOString().slice(0, 10);
+  return sent.map(({ symbol, targetBuyPrice, levelSetAt }) => {
+    // As holdings: a name the split read was not asked about (a retired one) stays as typed.
+    if (!targetBuyPrice || (actions && !(symbol in actions))) return { symbol, targetBuyPrice };
+    const reading = readLevel(symbol, targetBuyPrice, levelSetAt, actions?.[symbol] ?? null, today);
+    if (reading.level === null) return { symbol, level: actions?.[symbol] ? 'before_split' : 'unavailable' };
+    return { symbol, targetBuyPrice: reading.level, ...(reading.state === 'converted' ? { level: 'adjusted' as const } : {}) };
+  });
+}
+
+export async function soloHoldingsForModel(held: LocalHolding[], nowMs: number = Date.now()): Promise<SentHolding[]> {
+  if (!held.length) return [];
+  const actions = await actionsFor(held);
   const today = new Date(nowMs).toISOString().slice(0, 10);
 
   return Promise.all(

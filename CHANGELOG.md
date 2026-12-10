@@ -18,6 +18,7 @@ Share splits reach your price levels; no setup events without an account; tiles 
 - When share splits could not be read, the Largest tile names no holding.
 - A watch or plan price level set before a share split is now read in the new shares, and the screen says so. Your saved number is not changed.
 - Where Lyra cannot tell when a level was set, or cannot read the split history, it does not check the level: no trigger and no distance, and it asks you to set the level again.
+- A watch price set before a share split now reaches Ask Lyra in the new shares. Where it cannot be checked, Lyra says so and gives no distance from it.
 
 ## [0.176.0] - 2026-12-07
 
