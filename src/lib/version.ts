@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.192.30',
+    date: '2026-12-10',
+    title: 'Signal Radar: company sizes order the list and label each name',
+    highlights: [
+      'Each name on the Signal Radar now shows its size band (micro to mega) beside the company name, and the sort menu offers Company size, largest first, and My company sizes first (the sizes you ticked at setup). Sizes come from the weekly reference list, with Australian-dollar caps converted to US dollars first; a name with no cap or no rate has no band and is never guessed.',
+    ],
+  },
+  {
     version: '0.192.0',
     date: '2026-12-11',
     title: 'Train 36: setup that only adds, labelled sign-in, honest figures, GMT days, phone and theme fixes',
