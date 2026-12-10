@@ -57,7 +57,7 @@ describe('InvestorRadar - read from the filing', () => {
     expect(screen.queryByRole('note')).toBeNull();
     expect(screen.getByText(/read from the SEC filing/)).toBeTruthy();
     expect(screen.getByText(/Option lines - not counted in any weight/)).toBeTruthy();
-    expect(screen.getByText(/BE calls: underlying worth 73\.1%/)).toBeTruthy();
+    expect(screen.getByText(/BE calls over shares worth 73\.1% of the share book/)).toBeTruthy();
     expect(screen.getByText('Iren Limited')).toBeTruthy();
   });
 });

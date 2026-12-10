@@ -140,7 +140,7 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
               >
                 <div className="flex items-center gap-1.5">
                   <span
-                    className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] tracking-[0.08em] ${ACTION_CHIP[move.action]}`}
+                    className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[12px] tracking-[0.08em] ${ACTION_CHIP[move.action]}`}
                   >
                     {move.action === 'sold_options' && move.optionsHeld ? `SHARES SOLD; ${move.optionsHeld.toUpperCase()} STILL HELD` : ACTION_LABEL[move.action]}
                   </span>
@@ -158,20 +158,20 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
                     </span>
                   )}
                 </div>
-                {move.note && <p className="mt-1 text-[10px] leading-4 text-ink-3">{move.note}</p>}
+                {move.note && <p className="mt-1 text-[12px] leading-5 text-ink-3">{move.note}</p>}
               </div>
             ))}
           </div>
 
           {inv.options && inv.options.length > 0 && (
             <div className="mt-2 rounded-cell border border-line bg-panel p-2">
-              <p className="text-[9px] uppercase tracking-[0.12em] text-ink-3">Option lines - not counted in any weight above</p>
-              <p className="mt-1 text-[10px] leading-4 text-ink-3">
+              <p className="text-[12px] uppercase tracking-[0.12em] text-ink-3">Option lines - not counted in any weight above</p>
+              <p className="mt-1 text-[12px] leading-5 text-ink-3">
                 {inv.options
                   .slice(0, 5)
-                  .map((o) => `${o.symbol || o.name} ${o.kind}s: underlying worth ${o.pctOfSharesBook.toFixed(1)}% of the shares book`)
+                  .map((o) => `${o.symbol || o.name} ${o.kind}s over shares worth ${o.pctOfSharesBook.toFixed(1)}% of the share book`)
                   .join('; ')}
-                . A 13F shows the value of what the option points at, not what was paid, and not whether it hedges a share position.
+                . A 13F lists the value of the shares the options cover, not what the options cost, and not whether they hedge shares held.
               </p>
             </div>
           )}
