@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.30',
+    date: '2026-12-10',
+    title: 'Solo no longer shows a sample price, a zero cost or a false gain as real',
+    highlights: [
+      'When Lyra could not read a live price for a name in Solo, it no longer shows a made-up sample price as the current price and value; it shows a dash.',
+      'The cost basis tile says no cost saved for a currency where none was entered, not A$0.00.',
+      'A buy logged in chat now keeps the lot\'s fee and purchase date, and a lot with no cost stays without one instead of showing a false gain.',
+    ],
+  },
+  {
     version: '0.178.49',
     date: '2026-12-10',
     title: 'Setup steps show one idea at a readable size on a phone',

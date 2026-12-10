@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.179.30] - 2026-12-10
+
+Solo no longer shows a sample price, a zero cost or a false gain as real.
+
+### Changed
+
+- When Lyra could not read a live price for a name in Solo, it no longer shows a made-up sample price as the current price and value; it shows a dash.
+- The cost basis tile says no cost saved for a currency where none was entered, not A$0.00.
+- A buy logged in chat now keeps the lot's fee and purchase date, and a lot with no cost stays without one instead of showing a false gain.
+
 ## [0.178.49] - 2026-12-10
 
 Setup steps show one idea at a readable size on a phone.
@@ -3936,7 +3946,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.30...HEAD
+[0.179.30]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.30
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49
 [0.178.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.0
 [0.177.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.177.0
