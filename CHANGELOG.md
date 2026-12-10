@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.193.39] - 2026-12-10
+
+Score band wording comes from one place.
+
+### Changed
+
+- The 60 (worth watching) and 75 (strong setup) lines are now read from the same constants by the scoring engine, the notification settings text, the watchlist tooltip, the default alert floor and the next-best-action list, so the words and the engine cannot drift apart.
+
 ## [0.193.0] - 2026-12-11
 
 Train 37.
@@ -4236,7 +4244,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.193.39...HEAD
+[0.193.39]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.193.0...v0.193.39
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0

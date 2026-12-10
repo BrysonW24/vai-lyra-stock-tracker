@@ -25,6 +25,7 @@ import { SlackLogo } from '@/components/SlackLogo';
 import { TelegramLogo } from '@/components/TelegramLogo';
 import { CONNECT_UNAVAILABLE } from '@/lib/notifications/chat-proof';
 import { WhatsAppLogo } from '@/components/WhatsAppLogo';
+import { SCORE_BANDS_SENTENCE } from '@/lib/score-bands';
 
 type Channel = 'telegram' | 'whatsapp' | 'slack';
 /** The channels a person types an address for. Telegram connects by link only. */
@@ -774,7 +775,7 @@ export function PushNotificationSetup() {
               aria-describedby="score-floor-help"
             />
             <p id="score-floor-help" className="mt-1 text-[11px] leading-snug text-ink-3">
-              What the score means: 60 and above is a setup that is forming, 75 and above is a strong one. Lower this to hear about more, raise it to hear about fewer.
+              What the score means: {SCORE_BANDS_SENTENCE} Lower this to hear about more, raise it to hear about fewer.
             </p>
           </div>
           <input

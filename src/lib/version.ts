@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.193.39',
+    date: '2026-12-10',
+    title: 'Score band wording comes from one place',
+    highlights: [
+      'The 60 (worth watching) and 75 (strong setup) lines are now read from the same constants by the scoring engine, the notification settings text, the watchlist tooltip, the default alert floor and the next-best-action list, so the words and the engine cannot drift apart.',
+    ],
+  },
+  {
     version: '0.193.0',
     date: '2026-12-11',
     title: 'Train 37: one total across currencies, a Today page, readable buttons and tips, data honesty',
