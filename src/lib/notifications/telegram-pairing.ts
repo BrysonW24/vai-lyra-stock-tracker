@@ -13,7 +13,7 @@
  * small fake, the same convention as subscribe-store.ts and notifications/dispatch.ts.
  */
 import { proofOwner } from './chat-proof';
-import { buildPairingCode, hashPairingCode } from './telegram';
+import { PAIRING_CODE_TTL_MINUTES, buildPairingCode, hashPairingCode } from './telegram';
 import type { SupabaseLike } from '@/lib/subscribe-store';
 
 /** Long enough that the link, not the clock, is the security: 31^20 possibilities, never typed. */
@@ -44,13 +44,12 @@ interface PairingRow {
   used_at: string | null;
 }
 
-/** `/start p<code>` arrived from `chatId`: link the chat to the code's owner as a verified channel. */
-export async function completeTelegramPairing(
-  client: SupabaseLike,
-  code: string,
-  chatId: string,
-  now: Date = new Date(),
-): Promise<{ outcome: PairingOutcome; userId?: string }> {
+/** A minute of clock slack on top of the ten the code is minted with. */
+const MAX_FUTURE_EXPIRY_MS = (PAIRING_CODE_TTL_MINUTES + 1) * 60_000;
+
+type CodeLookup = { outcome: 'ok'; row: PairingRow } | { outcome: Exclude<PairingOutcome, 'paired' | 'unavailable' | 'not_private'> };
+
+async function lookUpCode(client: SupabaseLike, code: string, now: Date): Promise<CodeLookup> {
   if (!code.trim()) return { outcome: 'invalid' };
   const { data, error: unread } = await client
     .from('channel_pairing_codes')
@@ -64,7 +63,34 @@ export async function completeTelegramPairing(
   if (unread) return { outcome: 'error' };
   const row = data as PairingRow | null;
   if (!row) return { outcome: 'invalid' };
-  if (new Date(row.expires_at).getTime() < now.getTime()) return { outcome: 'expired' };
+  const expires = new Date(row.expires_at).getTime();
+  if (expires < now.getTime()) return { outcome: 'expired' };
+  // The account may write its own code rows, so the stored expiry is not proof of age: a code is only
+  // ever minted ten minutes ahead, and one that expires later than that has been edited.
+  if (!(expires <= now.getTime() + MAX_FUTURE_EXPIRY_MS)) return { outcome: 'invalid' };
+  return { outcome: 'ok', row };
+}
+
+/**
+ * `/start p<code>` arrived from `chatId`: is it a live code for a private chat? Writes nothing. The
+ * webhook asks the chat to confirm before it connects, because anyone can be sent a real link.
+ */
+export async function checkTelegramPairing(client: SupabaseLike, code: string, chatId: string, now: Date = new Date()): Promise<{ outcome: 'ready' | 'invalid' | 'expired' | 'error' | 'not_private' }> {
+  const found = await lookUpCode(client, code, now);
+  if (found.outcome !== 'ok') return { outcome: found.outcome };
+  return { outcome: /^\d+$/.test(chatId) ? 'ready' : 'not_private' };
+}
+
+/** The confirmed code: link the chat to the code's owner as a verified channel. */
+export async function completeTelegramPairing(
+  client: SupabaseLike,
+  code: string,
+  chatId: string,
+  now: Date = new Date(),
+): Promise<{ outcome: PairingOutcome; userId?: string }> {
+  const found = await lookUpCode(client, code, now);
+  if (found.outcome !== 'ok') return { outcome: found.outcome };
+  const row = found.row;
 
   // Only a private chat can be confirmed as one person's.
   if (!/^\d+$/.test(chatId)) return { outcome: 'not_private' };

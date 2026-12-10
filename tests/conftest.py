@@ -20,3 +20,11 @@ def _never_write_the_real_attempt_ledger(tmp_path, monkeypatch):
     from workers.emerging_winner import backtest
 
     monkeypatch.setattr(backtest, "ATTEMPT_LOG", str(tmp_path / "model-attempt-log.jsonl"))
+
+
+@pytest.fixture(autouse=True)
+def _never_ask_yahoo_for_splits(monkeypatch):
+    """No split history unless a test brings its own: the jobs build one themselves."""
+    from workers.stock_scanner.splits import YahooSplits
+
+    monkeypatch.setattr(YahooSplits, "splits", lambda self, symbol: [])

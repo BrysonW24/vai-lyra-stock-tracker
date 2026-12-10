@@ -101,7 +101,7 @@ export const SIGNAL_TABLE_ROWS = [
     ticker: 'AMD',
     score: 82,
     delta: 9,
-    status: 'Buy Review',
+    status: 'Strengthening',
     rsi: 62,
     macdHist: 0.08,
   },

@@ -3,6 +3,7 @@ import type { AiProvider } from '@/lib/ai/gateway';
 import { proposeBotRun, executeBotRun } from '@/lib/trading/paper-bot';
 import type { OrderIntent } from '@/lib/trading/types';
 import { resolveAiCredentials } from '@/lib/ai/credentials';
+import { chargeHostedBudgetShared } from '@/lib/ai/budget-tracker';
 import { guardAiRoute } from '@/lib/api/ai-guard';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { dispatchNotificationEvent } from '@/lib/notifications/dispatch';
@@ -140,6 +141,11 @@ export async function POST(request: NextRequest) {
       if (!ai || !symbol) return NextResponse.json({ ok: false, reason: 'bad_request' });
       const creds = resolveAiCredentials(ai, { authenticated: guard.authenticated, aiIncluded: guard.aiIncluded });
       if (!creds.apiKey) return NextResponse.json({ ok: false, reason: 'no_key' });
+      // The hosted/shared key rides the house budget, like the paper-bot command route; a reader's own key spends their own quota.
+      if (creds.source !== 'user') {
+        const budget = await chargeHostedBudgetShared(creds.source, 800);
+        if (budget.decision === 'block') return NextResponse.json({ ok: false, reason: 'budget' });
+      }
       const run = await proposeBotRun({ symbol, quantity: quantity && quantity > 0 ? quantity : 10, creds: { provider: creds.provider, apiKey: creds.apiKey, model: creds.model }, owner: flagOwner });
       await dispatchPaperBotNotification({ action: 'propose', symbol, run });
       // Only a genuine, risk-gate-passed proposal gets a capability; nothing else can be approved.
