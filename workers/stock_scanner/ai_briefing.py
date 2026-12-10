@@ -650,8 +650,9 @@ def load_user_ids(client: Any, repository: SupabaseRepository, default_user_id: 
     a position on file. Falls back to the digest's active-user list if profiles cannot be read."""
     ids: list[str] = []
     try:
-        result = client.table("profiles").select("id").execute()
-        ids = [str(row.get("id")) for row in (result.data or []) if row.get("id")]
+        from .supabase_repo import every_row
+
+        ids = [str(row.get("id")) for row in every_row(lambda: client.table("profiles").select("id").order("id")) if row.get("id")]
     except Exception as exc:  # noqa: BLE001 - a profiles read failure must not stop the briefing
         LOGGER.warning("could not list profiles (%s) - using the active-user list", type(exc).__name__)
     if not ids:
