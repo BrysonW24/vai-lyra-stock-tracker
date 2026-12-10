@@ -336,6 +336,7 @@ export function SoloCommandLayout({
         currentTarget={null}
         canSetTarget={false}
         isEmptyState={holdings.length === 0 && cashAvailable <= 0}
+        noHoldings={holdings.length === 0}
       />,
     ],
     ['runners', <ExecutiveStrip key="solo-runners" panels={stripPanels} />],

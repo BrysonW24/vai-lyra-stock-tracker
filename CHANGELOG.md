@@ -6,6 +6,18 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.180.4] - 2026-12-10
+
+Signed-out visitors: no dead doors and no signed-in controls.
+
+### Changed
+
+- The landing page no longer shows an Explore the models button that sent a visitor back to the top, because that page needs an account.
+- Look around first is drawn only where it works: on a site with accounts the one door is Explore the demo first.
+- The public Updates and What's new pages show a Sign in link instead of the Live chip, alert badge, bell and avatar a signed-out visitor cannot use.
+- The AI transparency page has a Back to Lyra link.
+- A book with cash and no holdings is no longer graded: no On track badge and no red 0 urgent chip.
+
 ## [0.180.0] - 2026-12-10
 
 Train 24: honest simulation, split and price figures, readable chips.
@@ -3976,7 +3988,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.4...HEAD
+[0.180.4]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.180.4
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49

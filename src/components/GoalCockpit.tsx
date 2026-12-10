@@ -66,13 +66,16 @@ interface Props {
   canSetTarget?: boolean;
   /** True when there is no capital/holdings yet - shows a start-here nudge instead of empty stats. */
   isEmptyState?: boolean;
+  /** No positions at all (cash may be entered): nothing to grade, so no pace verdict is drawn. */
+  noHoldings?: boolean;
 }
 
-export function GoalCockpit({ goal, actions, orientation, orientationSample = false, baseCurrency = 'USD', totalsNote = null, currentTarget = null, canSetTarget, isEmptyState }: Props) {
+export function GoalCockpit({ goal, actions, orientation, orientationSample = false, baseCurrency = 'USD', totalsNote = null, currentTarget = null, canSetTarget, isEmptyState, noHoldings = false }: Props) {
   const cur = (n: number) => formatCurrency(n, baseCurrency);
   const pace = PACE_META[goal.pace];
   const returnPositive = goal.totalReturnDollars >= 0;
   const lead = actions[0];
+  const urgentCount = actions.filter((a) => a.urgency === 'exit' || a.urgency === 'urgent').length;
 
   return (
     <section className="terminal-panel glass-hero overflow-hidden rounded-panel">
@@ -83,7 +86,9 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
           <h2 className="text-sm font-semibold text-ink">
             {goal.targetIsMilestone ? 'Your capital' : 'Your goal'}
           </h2>
-          <span className={`ml-auto rounded border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] ${pace.cls}`}>{pace.label}</span>
+          {!noHoldings && (
+            <span className={`ml-auto rounded border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] ${pace.cls}`}>{pace.label}</span>
+          )}
         </div>
 
         <div className="mt-2 flex flex-wrap items-end justify-between gap-2">
@@ -127,9 +132,9 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
       <div className="px-3 py-2.5">
         <div className="mb-1.5 flex items-center gap-1.5">
           <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-3">Flagged on your book</p>
-          {lead && lead.kind !== 'all_clear' && (
+          {lead && lead.kind !== 'all_clear' && urgentCount > 0 && (
             <span className="rounded-full bg-negative-soft/15 px-1.5 py-0.5 font-mono text-[9px] text-negative-soft">
-              {actions.filter((a) => a.urgency === 'exit' || a.urgency === 'urgent').length} urgent
+              {urgentCount} urgent
             </span>
           )}
         </div>

@@ -11,7 +11,7 @@ export default async function WhatsNewPage() {
   const data = await getDashboardData();
 
   return (
-    <AppShell data={data}>
+    <AppShell data={data} publicPage>
       <div className="pb-28 xl:pb-6">
         <Suspense fallback={null}>
           <WhatsNewClient />

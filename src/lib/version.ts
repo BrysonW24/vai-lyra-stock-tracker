@@ -23,6 +23,18 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.180.4',
+    date: '2026-12-10',
+    title: 'Signed-out visitors: no dead doors and no signed-in controls',
+    highlights: [
+      'The landing page no longer shows an Explore the models button that sent a visitor back to the top, because that page needs an account.',
+      'Look around first is drawn only where it works: on a site with accounts the one door is Explore the demo first.',
+      'The public Updates and What\'s new pages show a Sign in link instead of the Live chip, alert badge, bell and avatar a signed-out visitor cannot use.',
+      'The AI transparency page has a Back to Lyra link.',
+      'A book with cash and no holdings is no longer graded: no On track badge and no red 0 urgent chip.',
+    ],
+  },
+  {
     version: '0.180.0',
     date: '2026-12-10',
     title: 'Train 24: honest simulation, split and price figures, readable chips',
