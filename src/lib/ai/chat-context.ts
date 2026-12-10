@@ -314,7 +314,7 @@ export function buildGrounding(
     const macroBits = [
       `regime ${market.regime.replace('_', ' ')}`,
       market.vixPrice !== null ? `VIX ${market.vixPrice.toFixed(1)}${pct(market.vixChangePct) ? ` (${pct(market.vixChangePct)})` : ''}` : null,
-      market.fearGreedIndex !== null ? `Fear&Greed ${market.fearGreedIndex}${market.fearGreedLabel ? ` (${market.fearGreedLabel})` : ''}` : null,
+      market.fearGreedIndex !== null ? `Crypto Fear&Greed ${market.fearGreedIndex}${market.fearGreedLabel ? ` (${market.fearGreedLabel})` : ''}` : null,
       market.yield10y !== null ? `10Y ${market.yield10y.toFixed(2)}%` : null,
       market.sp500ChangePct !== null ? `S&P500 ${pct(market.sp500ChangePct)}` : null,
       market.nasdaqChangePct !== null ? `Nasdaq ${pct(market.nasdaqChangePct)}` : null,

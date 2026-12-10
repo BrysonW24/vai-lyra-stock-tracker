@@ -17,6 +17,7 @@ const ACTION_CHIP: Record<InvestorAction, string> = {
   hold: 'border-line-hair bg-panel text-ink-2',
   reduce: 'border-accent-border bg-accent-tint text-accent',
   exit: 'border-negative/40 bg-negative/10 text-negative-soft',
+  listed: 'border-line-hair bg-panel text-ink-2',
 };
 
 const ACTION_LABEL: Record<InvestorAction, string> = {
@@ -25,6 +26,7 @@ const ACTION_LABEL: Record<InvestorAction, string> = {
   hold: 'HELD',
   reduce: 'TRIMMED',
   exit: 'EXITED',
+  listed: 'HOLDS',
 };
 
 const NOT_SHOWN: string[] = [
@@ -43,6 +45,8 @@ const NOT_SHOWN: string[] = [
  */
 export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: InvestorRadarProps) {
   const smallCapSet = new Set(smallCapSymbols);
+  // Hand-typed managers keep the "entered by hand" warning; a manager read from the SEC filing does not need it.
+  const handTyped = investors.some((inv) => inv.source !== 'sec');
 
   const newPositions = investors.reduce(
     (acc, inv) => acc + inv.moves.filter((m) => m.action === 'new').length,
@@ -56,6 +60,7 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
   const holdersBySymbol = new Map<string, Set<string>>();
   for (const inv of investors) {
     for (const move of inv.moves) {
+      if (!move.symbol) continue;
       const holders = holdersBySymbol.get(move.symbol) ?? new Set<string>();
       holders.add(inv.id);
       holdersBySymbol.set(move.symbol, holders);
@@ -68,10 +73,13 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
 
   return (
     <div className="space-y-3">
-      <SampleNote label="Written summaries, not a live feed">
-        Positions, weights and notes were entered by hand for the quarter to 31 March 2026. Check the filing itself before
-        relying on any of them.
-      </SampleNote>
+      {handTyped && (
+        <SampleNote label="Written summaries, not a live feed">
+          {investors.some((inv) => inv.source === 'sec')
+            ? 'Managers tagged "typed by hand" below have positions, weights and notes entered by hand for the quarter to 31 March 2026. Check the filing itself before relying on any of them.'
+            : 'Positions, weights and notes were entered by hand for the quarter to 31 March 2026. Check the filing itself before relying on any of them.'}
+        </SampleNote>
+      )}
 
       <section className="rounded-cell border border-accent-border bg-accent-tint p-2.5">
         <p className="text-[9px] font-semibold uppercase tracking-[0.12em] text-accent">Delayed filing data</p>
@@ -98,7 +106,8 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
             <span className="text-[10px] text-ink-3">{inv.firm}</span>
           </div>
           <p className="mt-0.5 font-mono text-[10px] text-ink-3">
-            {inv.filingType} - period ended {inv.periodEnd} - filed {inv.filingDate}
+            {inv.filingType} - period ended {inv.periodEnd} - filed {inv.filingDate} -{' '}
+            {inv.source === 'sec' ? 'read from the SEC filing' : 'typed by hand'}
           </p>
           <p className="mt-1 text-[11px] leading-snug text-ink-2">{inv.strategy}</p>
 
@@ -130,8 +139,8 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
                   >
                     {ACTION_LABEL[move.action]}
                   </span>
-                  <TickerLogo symbol={move.symbol} companyName={move.name} size={13} />
-                  <span className="shrink-0 font-mono text-[11px] font-semibold text-ink">{move.symbol}</span>
+                  {move.symbol && <TickerLogo symbol={move.symbol} companyName={move.name} size={13} />}
+                  {move.symbol && <span className="shrink-0 font-mono text-[11px] font-semibold text-ink">{move.symbol}</span>}
                   <span className="min-w-0 flex-1 sm:truncate text-[10px] text-ink-3">{move.name}</span>
                   {smallCapSet.has(move.symbol) && (
                     <span className="shrink-0 rounded border border-pending/40 bg-pending/10 px-1 py-px font-mono text-[8px] tracking-[0.08em] text-pending">
@@ -140,7 +149,7 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
                   )}
                   {typeof move.weightPct === 'number' && (
                     <span className="shrink-0 font-mono text-[10px] text-ink-2">
-                      {move.weightPct.toFixed(1)}% of book
+                      {move.weightPct < 0.1 && move.weightPct > 0 ? '<0.1' : move.weightPct.toFixed(1)}% {inv.source === 'sec' ? 'of shares reported' : 'of book'}
                     </span>
                   )}
                 </div>
@@ -148,6 +157,19 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
               </div>
             ))}
           </div>
+
+          {inv.options && inv.options.length > 0 && (
+            <div className="mt-2 rounded-cell border border-line bg-panel p-2">
+              <p className="text-[9px] uppercase tracking-[0.12em] text-ink-3">Option lines - not counted in any weight above</p>
+              <p className="mt-1 text-[10px] leading-4 text-ink-3">
+                {inv.options
+                  .slice(0, 5)
+                  .map((o) => `${o.symbol || o.name} ${o.kind}s: underlying worth ${o.pctOfSharesBook.toFixed(1)}% of the shares book`)
+                  .join('; ')}
+                . A 13F shows the value of what the option points at, not what was paid, and not whether it hedges a share position.
+              </p>
+            </div>
+          )}
         </section>
       ))}
 
