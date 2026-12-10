@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import { TickerLogo } from '@/components/TickerLogo';
-import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, toneClass } from '@/lib/format';
+import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass } from '@/lib/format';
+import { NO_DAY_CHANGE } from '@/lib/day-change';
 import { buildLocalWatchlistRows } from '@/lib/local-dashboard';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT, type LocalWatchItem } from '@/lib/local-watchlist';
 import { currencyForSymbol } from '@/lib/symbols';
@@ -67,6 +68,7 @@ export function WatchTriggers(props: Props) {
               <th className="px-3 py-2">Category</th>
               <th className="px-3 py-2" title="The price, or failing that the setup score, you asked to be told about">Your level</th>
               <th className="px-3 py-2">Current</th>
+              <th className="px-3 py-2">Day</th>
               <th className="px-3 py-2">Distance</th>
               <th className="px-3 py-2">
                 <TapTip label="Setup" overlay>
@@ -99,6 +101,7 @@ export function WatchTriggers(props: Props) {
                   {item.levelNote && <p className="mt-1 w-64 whitespace-normal font-sans text-[11px] leading-4 text-accent">{item.levelNote}</p>}
                 </td>
                 <td className="px-3 py-2">{formatCurrency(item.currentPrice, currencyForSymbol(item.symbol))}</td>
+                <td className="px-3 py-2">{item.dayChangePct == null ? <span className="font-sans text-ink-3">{NO_DAY_CHANGE}</span> : <span className={toneClass(item.dayChangePct)}>{formatSignedPercent(item.dayChangePct)}</span>}</td>
                 <td className="px-3 py-2">{formatPercent(item.distanceToTarget)}</td>
                 <td className="px-3 py-2">
                   {item.scanned === false ? '-' : <>{item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span></>}
