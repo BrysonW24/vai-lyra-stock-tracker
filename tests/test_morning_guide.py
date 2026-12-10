@@ -175,7 +175,7 @@ def harness(monkeypatch):
         sent.append({"message": message, "chat_id": chat_id, "silent": silent, "parse_mode": parse_mode, "reply_markup": reply_markup, "token": settings.telegram_bot_token})
         return TelegramResult(sent_status="sent", message_id=77)
 
-    monkeypatch.setattr(mg, "send_telegram_message", fake_send)
+    monkeypatch.setattr("workers.stock_scanner.scheduled_send.send_telegram_message", fake_send)
     import workers.stock_scanner.feedback as feedback
 
     monkeypatch.setattr(feedback, "webhook_takes_taps", lambda token: True)  # the live probe has its own tests

@@ -47,6 +47,18 @@ describe('Solo local dashboard projection', () => {
     expect(row.triggerState).toBe('approaching');
   });
 
+  it('is not approaching once the price is more than 5% above the level (the account rule, row 413)', () => {
+    const target = signal.close / 1.052;
+    const [row] = buildLocalWatchlistRows(
+      [{ symbol: signal.symbol, targetBuyPrice: target }],
+      [signal],
+      {},
+      () => ({ splits: [] }),
+    );
+
+    expect(row.triggerState).not.toBe('approaching');
+  });
+
   it('never exposes seeded personal data as a Solo user book', () => {
     const solo = buildSoloMarketDashboard(
       demoDashboardData,
