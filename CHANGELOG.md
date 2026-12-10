@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.180.24] - 2026-12-10
+
+One portfolio total across currencies.
+
+### Changed
+
+- A book held in two currencies (say US shares in an Australian dollar account) now shows one total in your account currency, with the exchange rate and its date written beside it, instead of listing the other currency apart.
+
 ## [0.180.0] - 2026-12-10
 
 Train 24: honest simulation, split and price figures, readable chips.
@@ -3976,7 +3984,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.24...HEAD
+[0.180.24]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.180.24
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49

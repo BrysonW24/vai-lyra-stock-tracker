@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.180.24',
+    date: '2026-12-10',
+    title: 'One portfolio total across currencies',
+    highlights: [
+      'A book held in two currencies (say US shares in an Australian dollar account) now shows one total in your account currency, with the exchange rate and its date written beside it, instead of listing the other currency apart.',
+      "The rate is the day's AUD/USD from the hourly market snapshot. If there is no rate, or a currency it has no rate for, that part is still listed beside the total and never guessed.",
+    ],
+  },
+  {
     version: '0.180.0',
     date: '2026-12-10',
     title: 'Train 24: honest simulation, split and price figures, readable chips',

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { computeGoalProgress } from '@/lib/goal';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
-import { bookTotals, totalsByCurrency } from '@/lib/portfolio-totals';
+import { bookTotals, fxFromAudUsd, totalsByCurrency } from '@/lib/portfolio-totals';
 import type { SignalRow } from '@/types/scanner';
 
 const signal = (symbol: string, close: number) => ({ symbol, close, score: 50, scoreDelta: 0, status: 'no_signal' }) as SignalRow;
@@ -81,5 +81,43 @@ describe('an unscanned winner', () => {
     expect(action.kind).toBe('take_profit');
     expect(`${action.title} ${action.detail}`).not.toMatch(/extended/);
     expect(action.detail).toContain('does not score');
+  });
+});
+
+describe('a book in two currencies with the day\'s exchange rate', () => {
+  const holdings = buildLocalPortfolioHoldings(local, signals, { 'BHP.AX': { price: 45, currency: 'AUD' } });
+  const fx = fxFromAudUsd(0.65, '10 Dec');
+
+  it('is one total in the account currency, and says the rate and the day', () => {
+    const book = bookTotals(holdings, 'AUD', 0, fx);
+    expect(book.currency).toBe('AUD');
+    // 1,388.10 USD / 0.65 = 2,135.54 AUD, plus the 4,500 AUD holding.
+    expect(book.value).toBeCloseTo(4500 + 1388.1 / 0.65, 2);
+    expect(book.cost).toBeCloseTo(4000 + 1000 / 0.65, 2);
+    expect(book.pnl).toBeCloseTo(book.value - book.cost, 2);
+    expect(book.note).toContain('Includes $1,388.10 converted at 1.5385 AUD per USD (10 Dec)');
+    expect(book.note).toContain('10 Dec');
+    expect(book.note).not.toContain('Not in this total');
+  });
+
+  it('works the other way, into US dollars', () => {
+    const book = bookTotals(holdings, 'USD', 0, fx);
+    expect(book.value).toBeCloseTo(1388.1 + 4500 * 0.65, 2);
+    expect(book.note).toContain('0.6500 USD per AUD');
+  });
+
+  it('keeps the old behaviour with no rate: the other currency sits beside the total', () => {
+    const book = bookTotals(holdings, 'AUD', 0, null);
+    expect(book.value).toBe(4500);
+    expect(book.note).toContain('no exchange rate applied');
+    expect(fxFromAudUsd(null, 'x')).toBeNull();
+    expect(fxFromAudUsd(0, 'x')).toBeNull();
+  });
+
+  it('names a currency it has no rate for instead of guessing one', () => {
+    const eur = holdings.map((h) => (h.symbol === 'NVDA' ? { ...h, currency: 'EUR' } : h));
+    const book = bookTotals(eur, 'AUD', 0, fx);
+    expect(book.value).toBe(4500);
+    expect(book.note).toContain('in EUR (no exchange rate applied)');
   });
 });

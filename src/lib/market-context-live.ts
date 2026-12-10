@@ -9,6 +9,7 @@
  * table or any error is 'unavailable' with no figures. Never a throw to the page.
  */
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { fxFromAudUsd, type FxRates } from '@/lib/portfolio-totals';
 import {
   demoMarketContext,
   type MarketContextSnapshot,
@@ -255,6 +256,20 @@ async function readMarketSnapshotRow(): Promise<SnapshotRow | null> {
   } catch {
     return null;
   }
+}
+
+/**
+ * The day's exchange rate for the book's total (board row 297): AUD/USD from the latest hourly market
+ * snapshot, dated by when that snapshot was taken. Null when there is no snapshot or no AUD/USD in it,
+ * in which case the book keeps showing other currencies beside the total rather than guessing a rate.
+ */
+export async function getFxRatesLive(): Promise<FxRates | null> {
+  const row = await readMarketSnapshotRow();
+  if (!row?.payload) return null;
+  const captured = row.captured_at ? new Date(row.captured_at) : null;
+  if (!captured || Number.isNaN(captured.getTime())) return null;
+  const asOf = captured.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'Australia/Sydney' });
+  return fxFromAudUsd(num(row.payload, 'audusd_price'), asOf);
 }
 
 /**
