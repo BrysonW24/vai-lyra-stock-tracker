@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.179.41] - 2026-12-10
+
+Your level alert has its own switch.
+
+### Changed
+
+- Alert settings now have a switch for the "your level" alert, the one that tells you when a price crosses a level you set. It is on by default.
+- Switching it off stops only that alert; the watchlist, quiet and per-stock settings do not affect it.
+- Needs migration 088 (adds the level_alerts column); until it is applied the alert stays on and the switch does not save.
+
 ## [0.178.49] - 2026-12-10
 
 Setup steps show one idea at a readable size on a phone.
@@ -3936,7 +3946,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.41...HEAD
+[0.179.41]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.41
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49
 [0.178.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.0
 [0.177.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.177.0

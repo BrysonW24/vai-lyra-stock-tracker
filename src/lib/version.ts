@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.41',
+    date: '2026-12-10',
+    title: 'Your level alert has its own switch',
+    highlights: [
+      'Alert settings now have a switch for the "your level" alert, the one that tells you when a price crosses a level you set. It is on by default.',
+      'Switching it off stops only that alert; the watchlist, quiet and per-stock settings do not affect it.',
+      'Needs migration 088 (adds the level_alerts column); until it is applied the alert stays on and the switch does not save.',
+    ],
+  },
+  {
     version: '0.178.49',
     date: '2026-12-10',
     title: 'Setup steps show one idea at a readable size on a phone',
