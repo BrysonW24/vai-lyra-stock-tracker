@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { buildWorldSnapshot, type DailyBars } from '@/lib/world/compute';
 import { WORLD_INSTRUMENTS } from '@/lib/world/instruments';
 import { sessionLabel } from '@/lib/world/text';
 import { WorldBoardLoader, WorldBoardView } from '../WorldBoardView';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 // Absolute instants only - the repo rule.
 const NOW = Date.parse('2026-11-17T22:00:00Z');
@@ -49,12 +52,15 @@ describe('WorldBoardView', () => {
     }
   });
 
-  it('prints each name\'s country as text, not only as a hover tip (row 552), and the read time carries no Sydney or UTC label (row 547)', () => {
+  it('prints each name\'s country as text, not only as a hover tip (row 552), and the read time names its place, never UTC (row 547)', () => {
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ timeZone: 'Australia/Sydney' } as Intl.ResolvedDateTimeFormatOptions);
     const instruments = WORLD_INSTRUMENTS.filter((instrument) => ['005930.KS', '^SOX'].includes(instrument.symbol));
     const snapshot = buildWorldSnapshot(new Map(instruments.map((i) => [i.symbol, bars(series([100, 101]), 'Asia/Seoul')])), NOW);
     const { container } = render(<WorldBoardView snapshot={snapshot} />);
     for (const { market } of instruments) expect(container.textContent).toContain(market);
-    expect(container.textContent).not.toMatch(/Sydney time|UTC/);
+    // The read time names its place (Sydney first, from the pinned zone) and never says UTC.
+    expect(container.textContent).toMatch(/Board read at .*Sydney time/);
+    expect(container.textContent).not.toMatch(/UTC/);
   });
 
   it('renders nothing when the board could not be read', () => {
