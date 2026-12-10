@@ -86,7 +86,7 @@ multiple owning chains per row are allowed; a parent path claims everything unde
 | Signal engine route | `src/app/api/signals/` | signal-quality |
 | Track record (measured outcomes) | `src/app/track-record/` `src/app/api/track-record/` | signal-quality |
 | World markets (the shared instrument list, the recorded sessions job and the store-first board read) | `workers/world_sessions/` `contracts/world/` `.github/workflows/world-sessions.yml` `supabase/migrations/063_world_sessions.sql` `workers/market_events/` `contracts/market-events.json` `supabase/migrations/080_market_events.sql` | data-integrity |
-| Ingest workers (horizon 2) | `workers/events_worker/` `workers/fundamentals_worker/` `workers/intelligence_worker/` `workers/dividends/` `supabase/migrations/094_dividends.sql` | data-integrity |
+| Ingest workers (horizon 2) | `workers/events_worker/` `workers/fundamentals_worker/` `workers/intelligence_worker/` `workers/dividends/` `supabase/migrations/094_dividends.sql` `workers/crossover/` `supabase/migrations/101_crossover_signals.sql` | data-integrity |
 | Investor filings (SEC 13F into the Investor Radar) | `workers/investor_filings/` `.github/workflows/investor-filings.yml` `supabase/migrations/091_investor_filings.sql` `src/lib/investor-filings.ts` | data-integrity |
 | Reference stock list (weekly Finnhub list for type-ahead, logos, company size) | `workers/reference_stocks/` `.github/workflows/reference-stocks.yml` `supabase/migrations/089_reference_stocks.sql` `src/app/api/reference/` `src/lib/use-universe-search.ts` | data-integrity |
 | Scout worker (broad signal -> ideas board) | `workers/scout/` | scout-intel |

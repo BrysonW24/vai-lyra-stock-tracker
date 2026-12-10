@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.190.29',
+    date: '2026-12-10',
+    title: 'Crossover: families of source unusually active on one name',
+    highlights: [
+      "A nightly job now finds names (and themes) that two or more independent families of source (federal awards, market moves, news, Lyra's own scan) are unusually active on, each measured against the name's own history, and keeps each with its sources and links. It describes attention, never direction or a forecast. No screen ranks by it yet. Needs migration 101.",
+    ],
+  },
+  {
     version: '0.190.0',
     date: '2026-12-11',
     title: 'Train 34: tables that fit, a simpler Radar and Portfolio on a phone, split-day levels, honest Ask Lyra',
