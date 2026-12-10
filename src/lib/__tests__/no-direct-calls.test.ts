@@ -18,7 +18,7 @@ const JUDGED = /\bdo not add\b|paper-test .{0,60}before risking|trimming into st
 const HOLD = /^[`'">]\s*Hold\s*[`'"<]$/;
 /** A bare label: 'Trim', 'SELL', >Exit review<. Lower-case enum values are not labels. */
 const BARE = /^[`'">]\s*(?:Trim|Sell|Exit|TRIM|SELL|EXIT)(?: (?:·\s*)?[Rr]eview)?\s*[`'"<]$/;
-const STRINGS = /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`|>[^<>{}=;()]+</g;
+const STRINGS = /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`|>(?:[^<>{}=;()]|\{[^{}]*\})+</g;
 
 /**
  * Not read here: the gated direct forms (tested by what they return, in facts-only-actions), general
@@ -126,6 +126,13 @@ describe('no direct calls outside the gate', () => {
     for (const bad of ["'Consider trimming'", "'Risk rising - tighten or trim'", "'Trim · review'", "'TRIM'", "'bank some?'", '>Exit review<', "'Sell NVDA'", '`Trim ${symbol} now`', "'Time to sell'", "'Bank the gain'", "'Take the profit'", '"NVDA: sell"']) {
       expect(directStrings('x.ts', bad), bad).toHaveLength(1);
     }
+  });
+
+  it('sees an order split around a name in page markup', () => {
+    for (const bad of ['<button>Sell {symbol} now</button>', '<p>Trim {holding.symbol}</p>', '<span>Exit {row.name} today</span>']) {
+      expect(directStrings('x.tsx', bad), bad).toHaveLength(1);
+    }
+    expect(directStrings('x.tsx', '<span>{symbol} sells chips</span>')).toEqual([]);
   });
 
   it('catches each of the four judged lines', () => {
