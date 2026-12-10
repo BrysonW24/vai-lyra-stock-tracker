@@ -144,7 +144,9 @@ export async function POST(request: NextRequest) {
             portfolio_risk_enabled: body.alerts.portfolioRiskAlerts,
             watchlist_trigger_enabled: body.alerts.watchlistTriggerAlerts,
             invalidation_enabled: body.alerts.signalInvalidationAlerts,
-            push_enabled: body.alerts.pushEnabled,
+            // Left out when not sent: a second run on a browser that has not granted Push shows the
+            // switch off by itself, and that must not be written over a saved "on".
+            ...(typeof body.alerts.pushEnabled === 'boolean' ? { push_enabled: body.alerts.pushEnabled } : {}),
             min_signal_score: body.alerts.minSignalScore ?? 75,
             paper_bot_alerts: body.alerts.paperBotAlerts,
             order_approval_alerts: body.alerts.orderApprovalAlerts,

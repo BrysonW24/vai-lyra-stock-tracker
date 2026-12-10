@@ -77,16 +77,48 @@ export function strategyAnswered(strategy: StrategySelection | undefined): boole
 }
 
 /**
- * Whether this run changed the alert choices from the ones the step opens on. Push is left out: the
- * step switches it off by itself on a browser that has not granted it.
+ * Whether this run changed the alert choices from the ones the step opens on. Push counts only where
+ * this browser has granted it: elsewhere the step switches it off by itself, which is not an answer.
+ * `changed` is the reader moving the Push switch on this visit (turning it on is what grants it, so
+ * the switch then matches the default and would otherwise read as untouched).
  */
-export function alertsAnswered(alerts: AlertPreferences | undefined): boolean {
+export function alertsAnswered(alerts: AlertPreferences | undefined, push: { granted: boolean; changed?: boolean } = { granted: false }): boolean {
   if (!alerts) return false;
+  if (push.changed) return true;
   const comparable = (value: AlertPreferences) =>
     JSON.stringify(
-      Object.entries({ ...value, pushEnabled: false })
+      Object.entries({ ...value, pushEnabled: push.granted ? value.pushEnabled : false })
         .filter(([, field]) => field !== undefined)
         .sort(([a], [b]) => a.localeCompare(b)),
     );
   return comparable(alerts) !== comparable(DEFAULT_ALERTS);
+}
+
+const upperSymbol = (symbol: string) => symbol.toUpperCase().trim();
+
+/**
+ * The tickers the account holds now. Setup only adds to a book: a ticker already held is left alone,
+ * every lot of it, and is changed in Portfolio. Null when the book could not be read; the save
+ * endpoint applies the same rule, so an unread book still loses nothing.
+ */
+export async function loadHeldTickers(): Promise<Set<string> | null> {
+  try {
+    const res = await fetch('/api/portfolio', { cache: 'no-store' });
+    const body = await res.json();
+    if (!res.ok || !body?.ok || !Array.isArray(body.held)) return null;
+    return new Set((body.held as unknown[]).map((symbol) => upperSymbol(String(symbol))));
+  } catch {
+    return null;
+  }
+}
+
+/** The typed holdings setup may send: not a ticker already held, and not one an earlier try of this run added. */
+export function holdingsToAdd<T extends { symbol: string }>(typed: T[], held: Set<string> | null, added: Set<string>): T[] {
+  return typed.filter((holding) => !held?.has(upperSymbol(holding.symbol)) && !added.has(upperSymbol(holding.symbol)));
+}
+
+/** "You already hold NVDA, so it was left as it is. Change it in Portfolio." for one ticker or several. */
+export function alreadyHeldNotice(symbols: string[]): string {
+  const one = symbols.length === 1;
+  return `You already hold ${symbols.join(', ')}, so ${one ? 'it was left as it is' : 'they were left as they are'}. Change ${one ? 'it' : 'them'} in Portfolio.`;
 }

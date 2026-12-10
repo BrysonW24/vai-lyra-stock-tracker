@@ -483,7 +483,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             </Link>
 
             <Link
-              href="/onboarding"
+              href="/onboarding?replay=1"
               title="Guided setup"
               aria-label="Guided setup"
               className="hidden h-9 w-9 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink sm:grid"

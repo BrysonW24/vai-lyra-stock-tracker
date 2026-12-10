@@ -30,6 +30,9 @@ export const RELEASES: Release[] = [
       'Running the setup questions a second time adds to your portfolio and watchlist. It used to replace them: finishing with nothing typed emptied a book saved on the device, and on an account one typed holding switched off every other holding.',
       'A second run writes only the questions you answer in it. Your saved answers, money figures, strategy and alert mode stay as they are unless you change them.',
       'An account that has finished setup is taken home from a plain setup link instead of being walked through the whole questionnaire from blanks. "Complete your profile" and "Answer again" now open the one question, on your saved answers.',
+      'On an account, setup now only adds holdings. A ticker you already hold is left exactly as it is, every lot of it: its row in setup reads "You already hold NVDA. Change it in Portfolio." and asks for no figures. Before, typing a held ticker replaced all its lots with one, which lost the cost of a second lot.',
+      'The "Guided setup" button in the top bar and the setup links on Learn, the goal panel and the trade plan now open setup for an account that has finished it, instead of bouncing home.',
+      'A second run where the only change is the Push switch is now saved, on a browser that has granted Push. On a browser that has not, changing another alert no longer writes Push as off over your saved choice.',
     ],
   },
   {

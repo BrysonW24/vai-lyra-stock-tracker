@@ -49,6 +49,16 @@ describe('POST /api/onboarding', () => {
     expect(columns('operator_profiles')).toEqual(['cash_available', 'updated_at', 'user_id']);
   });
 
+  it('alert choices sent without Push leave the saved Push choice alone', async () => {
+    await send({ alerts: { strongSetupAlerts: false, macroAlerts: true } });
+    expect(columns('user_alert_preferences')).toContain('macro_alerts');
+    expect(columns('user_alert_preferences')).not.toContain('push_enabled');
+
+    writes = [];
+    await send({ alerts: { strongSetupAlerts: false, pushEnabled: false } });
+    expect(writes[0].row.push_enabled).toBe(false);
+  });
+
   it('refuses an empty body', async () => {
     expect((await send({})).ok).toBe(false);
     expect(writes).toEqual([]);
