@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.187.101',
+    date: '2026-12-11',
+    title: 'First-run settings: what the score means, the schedule time zone, a quieter AI screen',
+    highlights: [
+      'The alert settings say what the score means next to the Minimum signal score slider: 60 and above is a setup that is forming, 75 and above is a strong one.',
+      'The message schedule names its time zone right under the morning and evening times, not further down the page.',
+      'The AI screen opens on one plain line - Lyra explains in plain English - and keeps the choice of AI, the key box and the paper trading bot tick box inside an Advanced fold.',
+    ],
+  },
+  {
     version: '0.187.0',
     date: '2026-12-11',
     title: 'Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens',

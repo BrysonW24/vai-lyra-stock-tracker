@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.187.101] - 2026-12-11
+
+First-run settings: what the score means, the schedule time zone, a quieter AI screen.
+
+### Changed
+
+- The alert settings say what the score means next to the Minimum signal score slider: 60 and above is a setup that is forming, 75 and above is a strong one.
+- The message schedule names its time zone right under the morning and evening times, not further down the page.
+- The AI screen opens on one plain line - Lyra explains in plain English - and keeps the choice of AI, the key box and the paper trading bot tick box inside an Advanced fold.
+
 ## [0.187.0] - 2026-12-11
 
 Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens.
@@ -4117,7 +4127,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.101...HEAD
+[0.187.101]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.187.101
 [0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0
 [0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0
 [0.185.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.185.0

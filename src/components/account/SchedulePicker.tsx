@@ -82,6 +82,7 @@ export function SchedulePicker() {
           <section className={panel}>
             <h2 className={heading}>Morning and evening</h2>
             <p className={note}>Lyra does not send at these times yet. Your choice is kept for when it does.</p>
+            <p className={note} data-testid="schedule-zone">Times are in {zone.replaceAll('_', ' ')}, this device&apos;s time zone.</p>
             <div className="grid gap-3 sm:grid-cols-2">
               {(['morning', 'evening'] as const).map((slot) => (
                 <div key={slot}>
@@ -184,7 +185,6 @@ export function SchedulePicker() {
 
           <section className={panel}>
             <p className={note}>
-              Times are in {zone.replaceAll('_', ' ')}, this device&apos;s time zone.
               {loaded.storedZone && loaded.storedZone !== zone && ` Saving moves your times from ${loaded.storedZone.replaceAll('_', ' ')}.`}
             </p>
             <p className={note}>
