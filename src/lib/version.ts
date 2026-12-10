@@ -23,6 +23,18 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.182.182',
+    date: '2026-12-11',
+    title: 'Light theme: the education Next button and other dark fills read clearly',
+    highlights: [
+      'In the light theme the Next button on the Learn the basics walkthrough has a pale amber fill, at rest and under the pointer; it read 2.49 to 1 as dark amber letters on a near-black box.',
+      'Five more fills that stayed dark in light now have a light value: the candle lesson card in the Academy, three hover fills on education rows and buttons, and the icon tile on What\'s New.',
+      'On the home panels the unselected Chart, Setup and Intel tabs show their colour at full strength in both themes (they were faded to 2.3 to 1 in light and 3.4 in dark); the selected tab is marked by its fill and border.',
+      'The Beta label on the research queue slide of the tour reads at 4.5 to 1 or better in light.',
+      'The Dismiss buttons on the AI offer card and the rating prompt are 28px square, and 44px on a phone.',
+    ],
+  },
+  {
     version: '0.182.0',
     date: '2026-12-10',
     title: 'Train 26: SEC 13F filings, stock-only regime, level alert switch, one-a-day reads',

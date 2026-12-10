@@ -6,6 +6,18 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.182.182] - 2026-12-11
+
+Light theme: the education Next button and other dark fills read clearly.
+
+### Changed
+
+- In the light theme the Next button on the Learn the basics walkthrough has a pale amber fill, at rest and under the pointer; it read 2.49 to 1 as dark amber letters on a near-black box.
+- Five more fills that stayed dark in light now have a light value: the candle lesson card in the Academy, three hover fills on education rows and buttons, and the icon tile on What's New.
+- On the home panels the unselected Chart, Setup and Intel tabs show their colour at full strength in both themes (they were faded to 2.3 to 1 in light and 3.4 in dark); the selected tab is marked by its fill and border.
+- The Beta label on the research queue slide of the tour reads at 4.5 to 1 or better in light.
+- The Dismiss buttons on the AI offer card and the rating prompt are 28px square, and 44px on a phone.
+
 ## [0.182.0] - 2026-12-10
 
 Train 26: SEC 13F filings, stock-only regime, level alert switch, one-a-day reads.
@@ -4017,7 +4029,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.182...HEAD
+[0.182.182]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.182.182
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
 [0.181.27]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.27
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
