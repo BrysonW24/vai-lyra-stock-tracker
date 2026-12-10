@@ -56,7 +56,8 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
   });
 
   // Find tickers with elevated event risk
-  const elevatedRiskTickers = signals
+  // Never from the sample set: its dates are made up, so a risk alert built on them would be invented.
+  const elevatedRiskTickers = (source === 'sample' ? [] : signals)
     .filter((signal) => {
       const risk = eventRiskForTicker(signal.symbol, signals, allEvents, today);
       return risk === 'elevated' || risk === 'moderate';
