@@ -442,7 +442,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
-0.193.235  2026-12-11  Theme cards say what their scores mean
+0.194.235  2026-12-11  Theme cards say what their scores mean
 0.193.0  2026-12-11  Train 37: one total across currencies, a Today page, readable buttons and tips, data honesty
 0.192.0  2026-12-11  Train 36: setup that only adds, labelled sign-in, honest figures, GMT days, phone and theme fixes
 0.191.0  2026-12-11  Train 35: setup that never replaces what you saved, a truthful privacy page, readable examples, phone fixes

@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.194.235] - 2026-12-11
+
+Theme cards say what their scores mean.
+
+### Changed
+
+- Each theme card now says its six scores run 0 to 100 and were written up to June 2026, so they are not read as live figures beside prices. The theme dossier says the same, and the date comes from one place.
+
 ## [0.193.235] - 2026-12-11
 
 Theme cards say what their scores mean.
@@ -4244,7 +4252,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.193.235...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.194.235...HEAD
+[0.194.235]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.193.0...v0.194.235
 [0.193.235]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.193.0...v0.193.235
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
