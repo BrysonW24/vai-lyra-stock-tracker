@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.188.81',
+    date: '2026-12-11',
+    title: 'Lyra follows your device\'s light or dark setting until you choose',
+    highlights: [
+      'A new visitor now sees Lyra in the light or dark their device is set to; choosing a theme in Settings still wins and is remembered.',
+      'The setup button on the welcome page now reads clearly at its blue end.',
+    ],
+  },
+  {
     version: '0.188.0',
     date: '2026-12-11',
     title: 'Train 32: your own today, phone fixes, a shared Source link',
