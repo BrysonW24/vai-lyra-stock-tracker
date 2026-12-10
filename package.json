@@ -10,6 +10,7 @@
     "start": "next start",
     "lint": "eslint .",
     "type-check": "tsc --noEmit",
+    "type-check:app": "tsc --noEmit -p tsconfig.app.json",
     "doctor": "node scripts/doctor.mjs",
     "test": "TZ=UTC vitest run",
     "worker:scan": "node scripts/py.mjs -m workers.stock_scanner.main",

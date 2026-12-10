@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.cache/tsconfig.app.tsbuildinfo"
+  },
+  "exclude": [
+    "node_modules",
+    "vitest.config.ts",
+    "tests/e2e",
+    "playwright.config.ts"
+  ]
+}
