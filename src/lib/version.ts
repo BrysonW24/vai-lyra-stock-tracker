@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.51',
+    date: '2026-12-10',
+    title: 'Two lots of one company are valued and weighed separately',
+    highlights: [
+      'If you hold two lots of the same company, each lot now shows its own value, gain and share of your book, instead of both showing the first lot\'s.',
+      'The shares of your book now add up to 100% when a company is held in more than one lot.',
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-12-10',
     title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',
