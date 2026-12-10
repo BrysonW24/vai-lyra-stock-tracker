@@ -109,6 +109,9 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
             {inv.filingType} - period ended {inv.periodEnd} - filed {inv.filingDate} -{' '}
             {inv.source === 'sec' ? 'read from the SEC filing' : 'typed by hand'}
           </p>
+          {inv.source === 'sec' && Date.now() - new Date(`${inv.filingDate}T00:00:00Z`).getTime() > 150 * 86_400_000 && (
+            <p className="mt-0.5 text-[10px] text-accent">Last filed {inv.filingDate}. No newer 13F has been filed, so this is the latest the SEC has, not a current picture.</p>
+          )}
           <p className="mt-1 text-[11px] leading-snug text-ink-2">{inv.strategy}</p>
 
           {inv.themes.length > 0 && (

@@ -52,6 +52,23 @@ def parse_info_table(xml_text: str, period_end: str) -> list[dict[str, Any]]:
         except ValueError:
             continue
         lines.append({"cusip": cusip, "name": _text(node, "nameOfIssuer"), "kind": kind, "shares": shares, "value_usd": value})
+    return fix_units(lines)
+
+
+def fix_units(lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Rescale a filing whose values are in thousands although the rules say dollars.
+
+    Some filers (Duquesne Family Office, 2026-09-30, accession 0001536411-26-000011) still report in
+    thousands. The share lines' median implied price (value / shares) tells: listed stocks do not
+    trade near a cent, so a median under $1 that becomes a price of $2 or more when multiplied by 1000
+    is a book in thousands. Weights are unaffected either way; only the dollar figures are.
+    """
+    prices = sorted(l["value_usd"] / l["shares"] for l in lines if l["kind"] == "shares" and l["shares"] > 0 and l["value_usd"] > 0)
+    if not prices:
+        return lines
+    median = prices[len(prices) // 2]
+    if median < 1.0 and 2.0 <= median * 1000 <= 5000:
+        return [{**l, "value_usd": l["value_usd"] * 1000} for l in lines]
     return lines
 
 

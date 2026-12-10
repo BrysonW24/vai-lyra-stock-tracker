@@ -105,14 +105,40 @@ def figi_symbols(cusips: list[str], post: Callable[[list[dict[str, str]]], list[
     return out
 
 
-def build_row(manager: dict[str, Any], filing: dict[str, str], current: str, previous: str | None, known: dict[str, str], post=None) -> dict[str, Any]:
+SEC_TICKERS = "https://www.sec.gov/files/company_tickers.json"
+_NAME_NOISE = {"INC", "CORP", "CORPORATION", "CO", "LTD", "LIMITED", "PLC", "NV", "N V", "SA", "AG", "LP", "HOLDINGS", "HOLDING", "GROUP", "THE", "COM", "NEW", "CLASS", "CL", "A", "B", "C"}
+
+
+def _name_key(name: str) -> str:
+    words = "".join(ch if ch.isalnum() else " " for ch in name.upper()).split()
+    return " ".join(w for w in words if w not in _NAME_NOISE)
+
+
+def name_symbols(get: Callable[[str], bytes] = http_get) -> dict[str, str]:
+    """Normalised company name -> ticker from the SEC's own list, only where the name is unambiguous.
+
+    OpenFIGI has no listing for many foreign-incorporated issuers (CINS CUSIPs: IREN, Seagate, Nebius,
+    Bitdeer), so those showed no ticker. An exact normalised-name match to one SEC filer is safe; two
+    filers with one name key is dropped, never guessed. Any failure gives {} (names stay unlabelled).
+    """
+    try:
+        data = json.loads(get(SEC_TICKERS))
+    except Exception:  # noqa: BLE001
+        return {}
+    seen: dict[str, set[str]] = {}
+    for row in data.values():
+        seen.setdefault(_name_key(row["title"]), set()).add(row["ticker"])
+    return {k: next(iter(v)) for k, v in seen.items() if k and len(v) == 1}
+
+
+def build_row(manager: dict[str, Any], filing: dict[str, str], current: str, previous: str | None, known: dict[str, str], post=None, by_name: dict[str, str] | None = None) -> dict[str, Any]:
     cur = aggregate(parse_info_table(current, filing["period_end"]))
     prev = aggregate(parse_info_table(previous, "2023-01-01")) if previous else None
     built = build_positions(cur, prev)
     wanted = sorted({p["cusip"] for p in built["positions"] + built["options"]} - set(known))
     symbols = {**known, **figi_symbols(wanted, post)}
     for item in built["positions"] + built["options"]:
-        item["symbol"] = symbols.get(item["cusip"])
+        item["symbol"] = symbols.get(item["cusip"]) or (by_name or {}).get(_name_key(item["name"]))
         item["name"] = tidy_name(item["name"])
     return {
         "manager_id": manager["id"], "period_end": filing["period_end"], "cik": str(manager["cik"]), "accession": filing["accession"],
@@ -126,6 +152,7 @@ def run(client: Any, get: Callable[[str], bytes] = http_get, post=None) -> dict[
     have = {(r["manager_id"], r["period_end"]) for r in stored}
     known = {p["cusip"]: p["symbol"] for r in stored for p in (r.get("positions") or []) if p.get("symbol")}
     counts = {"managers": 0, "written": 0, "current": 0, "failed": 0}
+    by_name: dict[str, str] | None = None
     for manager in roster():
         counts["managers"] += 1
         try:
@@ -139,7 +166,9 @@ def run(client: Any, get: Callable[[str], bytes] = http_get, post=None) -> dict[
                 continue
             current = info_table_xml(int(manager["cik"]), newest["accession"], get)
             previous = info_table_xml(int(manager["cik"]), filings[1]["accession"], get) if len(filings) > 1 else None
-            row = build_row(manager, newest, current, previous, known, post)
+            if by_name is None:
+                by_name = name_symbols(get)
+            row = build_row(manager, newest, current, previous, known, post, by_name)
             client.table("investor_filings").upsert(row, on_conflict="manager_id,period_end").execute()
             known.update({p["cusip"]: p["symbol"] for p in row["positions"] if p.get("symbol")})
             counts["written"] += 1

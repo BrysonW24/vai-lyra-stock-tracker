@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.182.23] - 2026-12-10
+
+Investor Radar: filings in thousands fixed, foreign issuers get tickers, old filings say so.
+
+### Changed
+
+- s own list when the name matches exactly one filer. A manager
+
 ## [0.182.0] - 2026-12-10
 
 Train 26: SEC 13F filings, stock-only regime, level alert switch, one-a-day reads.
@@ -4017,7 +4025,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.23...HEAD
+[0.182.23]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.182.23
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
 [0.181.27]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.27
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0

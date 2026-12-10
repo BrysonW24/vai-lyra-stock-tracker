@@ -120,3 +120,41 @@ def test_a_new_filing_is_stored_with_its_real_dates_and_a_stored_quarter_is_not_
     again = Client(stored=[{"manager_id": "m1", "period_end": "2026-09-30", "accession": "x", "positions": []}])
     counts = run(again, fake_get, post)
     assert counts["written"] == 0 and counts["current"] == 1
+
+
+def _table(rows):
+    body = "".join(
+        f"<infoTable><nameOfIssuer>{n}</nameOfIssuer><cusip>{c}</cusip><value>{v}</value>"
+        f"<shrsOrPrnAmt><sshPrnamt>{s}</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt></infoTable>"
+        for n, c, v, s in rows
+    )
+    return f'<informationTable xmlns="http://www.sec.gov/edgar/document/thirteenf/informationtable">{body}</informationTable>'
+
+
+def test_a_filing_in_thousands_is_rescaled_to_dollars():
+    from workers.investor_filings.parse import parse_info_table
+
+    # Duquesne Family Office, 30 Sep 2026, accession 0001536411-26-000011: values are in thousands.
+    xml = _table([("Amazon Com Inc", "023135106", 192493, 772600), ("Agnico Eagle Mines Ltd", "008474108", 42345, 231050), ("Applovin Corp", "03831W108", 31790, 109460)])
+    lines = parse_info_table(xml, "2026-09-30")
+    assert round(lines[0]["value_usd"] / lines[0]["shares"]) == 249  # $249 a share, not 25 cents
+    assert lines[0]["value_usd"] == 192_493_000
+
+
+def test_a_filing_in_dollars_is_left_alone():
+    from workers.investor_filings.parse import parse_info_table
+
+    xml = _table([("Apple Inc", "037833100", 75_900_000_000, 227_900_000), ("Coca Cola Co", "191216100", 28_000_000_000, 400_000_000)])
+    assert parse_info_table(xml, "2026-09-30")[0]["value_usd"] == 75_900_000_000
+
+
+def test_a_foreign_issuer_openfigi_misses_gets_its_ticker_from_the_sec_list_by_exact_name():
+    import json
+    from workers.investor_filings.main import name_symbols, _name_key
+
+    sec = {"0": {"ticker": "IREN", "title": "IREN Ltd"}, "1": {"ticker": "STX", "title": "Seagate Technology Holdings plc"},
+           "2": {"ticker": "DUP1", "title": "Same Name Inc"}, "3": {"ticker": "DUP2", "title": "Same Name Corp"}}
+    by_name = name_symbols(lambda url: json.dumps(sec).encode())
+    assert by_name[_name_key("IREN LIMITED")] == "IREN" and by_name[_name_key("SEAGATE TECHNOLOGY HOLDINGS PLC")] == "STX"
+    assert _name_key("Same Name Inc") not in by_name  # two filers with one name: never guessed
+    assert name_symbols(lambda url: (_ for _ in ()).throw(OSError("down"))) == {}

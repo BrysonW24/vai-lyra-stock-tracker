@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.182.23',
+    date: '2026-12-10',
+    title: 'Investor Radar: filings in thousands fixed, foreign issuers get tickers, old filings say so',
+    highlights: [
+      "A manager whose 13F reports values in thousands (Duquesne) is rescaled to dollars by checking the implied price per share. Foreign-incorporated issuers that OpenFIGI does not list (IREN, Seagate, Nebius, Bitdeer) now get their ticker from the SEC's own list when the name matches exactly one filer. A manager's last filing older than about five months is labelled Last filed, not current.",
+    ],
+  },
+  {
     version: '0.182.0',
     date: '2026-12-10',
     title: 'Train 26: SEC 13F filings, stock-only regime, level alert switch, one-a-day reads',
