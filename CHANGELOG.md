@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.181.21] - 2026-12-10
+
+Calendar label no longer claims a sync date; trade functions closed to anonymous callers.
+
+### Changed
+
+- The calendar footer said Last synced with a date that was really when the newest row was first written, five months old on production. It now says Newest event added, so it cannot be read as a freshness claim.
+- Migration 092 takes the default public and anon execute grant off the two trade functions, so only a signed-in account can call them. They already refused inside; nothing was exposed.
+
 ## [0.181.0] - 2026-12-10
 
 Train 25: ticker pages lead with the score, honest alert and scan wording.
@@ -3988,7 +3997,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.21...HEAD
+[0.181.21]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.21
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0

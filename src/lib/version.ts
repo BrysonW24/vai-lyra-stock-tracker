@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.21',
+    date: '2026-12-10',
+    title: 'Calendar label no longer claims a sync date; trade functions closed to anonymous callers',
+    highlights: [
+      'The calendar footer said Last synced with a date that was really when the newest row was first written, five months old on production. It now says Newest event added, so it cannot be read as a freshness claim.',
+      'Migration 092 takes the default public and anon execute grant off the two trade functions, so only a signed-in account can call them. They already refused inside; nothing was exposed.',
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-12-10',
     title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',
