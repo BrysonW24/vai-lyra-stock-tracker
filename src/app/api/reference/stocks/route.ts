@@ -26,7 +26,28 @@ function clean(raw: string): string {
  * match, biggest company first. Where the table is not applied, empty or unreadable, the bundled
  * starter list answers instead and says so in `source`.
  */
+/** `?symbols=A,B` answers each symbol's market value in US$ millions, for ordering a read by size. */
+async function sizesFor(raw: string): Promise<NextResponse> {
+  const symbols = [...new Set(raw.split(',').map((symbol) => clean(symbol).toUpperCase()).filter(Boolean))].slice(0, 40);
+  const sizes: Record<string, number | null> = {};
+  for (const ticker of [...UNIVERSE_TICKERS, ...SEED_ASX_TICKERS]) if (symbols.includes(ticker.symbol.toUpperCase())) sizes[ticker.symbol.toUpperCase()] = ticker.marketCapM ?? null;
+  const url = env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (url && key && symbols.length > 0) {
+    try {
+      const supabase = createClient(url, key, { auth: { persistSession: false } });
+      const { data, error } = await supabase.from('reference_stocks').select('symbol,market_cap_m').in('symbol', symbols);
+      if (!error && data) for (const row of data as Array<{ symbol: string; market_cap_m: number | null }>) if (row.market_cap_m !== null) sizes[row.symbol.toUpperCase()] = row.market_cap_m;
+    } catch {
+      /* the starter list already answered what it could */
+    }
+  }
+  return NextResponse.json({ sizes }, { headers: { 'cache-control': 'public, s-maxage=3600, stale-while-revalidate=86400' } });
+}
+
 export async function GET(request: NextRequest) {
+  const symbolsParam = request.nextUrl.searchParams.get('symbols');
+  if (symbolsParam !== null) return sizesFor(symbolsParam);
   const q = clean(request.nextUrl.searchParams.get('q') ?? '');
   if (!q) return NextResponse.json({ stocks: [], source: 'none' });
   const seed = (): UniverseTicker[] => rankTickers([...UNIVERSE_TICKERS, ...SEED_ASX_TICKERS], q, LIMIT);

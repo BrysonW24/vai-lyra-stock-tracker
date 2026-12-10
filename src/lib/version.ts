@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.187.103',
+    date: '2026-12-11',
+    title: 'The company sizes you chose now order your briefing',
+    highlights: [
+      'The sizes you ticked when you set up (penny, small, mid, large, mega) now decide the order inside the briefing on the Updates page: items about a company of a size you chose come first in their group, your own holdings still lead, and the note above says how many matched. Nothing is added or left out, and a company with no size on file is not guessed into one.',
+    ],
+  },
+  {
     version: '0.187.0',
     date: '2026-12-11',
     title: 'Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens',

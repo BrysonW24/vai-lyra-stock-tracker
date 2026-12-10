@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.187.103] - 2026-12-11
+
+The company sizes you chose now order your briefing.
+
+### Changed
+
+- The sizes you ticked when you set up (penny, small, mid, large, mega) now decide the order inside the briefing on the Updates page: items about a company of a size you chose come first in their group, your own holdings still lead, and the note above says how many matched. Nothing is added or left out, and a company with no size on file is not guessed into one.
+
 ## [0.187.0] - 2026-12-11
 
 Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens.
@@ -4117,7 +4125,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.103...HEAD
+[0.187.103]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.187.103
 [0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0
 [0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0
 [0.185.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.185.0
