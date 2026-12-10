@@ -125,6 +125,7 @@ export function buildLocalPortfolioHoldings(
       unrealisedPnl,
       unrealisedPnlPercent,
       currency: currencyForSymbol(holding.symbol, quote?.currency),
+      priceAsOf: scanned ? signal.lastUpdated : (quote?.asOf ?? null),
       retired: quote?.retired === true,
       splitCheck,
     };

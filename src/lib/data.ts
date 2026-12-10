@@ -430,6 +430,7 @@ function mapPortfolio(
         suggestedAction: scanned ? suggestion : 'Price only',
         scanned,
         currency: currencyForSymbol(position.symbol, quote?.currency),
+        priceAsOf: signal?.lastUpdated ?? null,
         explanation: explanationFromPayload(overlay?.explanation ?? null, action),
         purchaseDate: position.purchase_date,
         notes: position.notes,
