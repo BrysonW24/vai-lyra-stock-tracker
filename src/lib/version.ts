@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.183.26',
+    date: '2026-12-10',
+    title: 'Reference stock list no longer stops when one exchange is refused',
+    highlights: [
+      'The weekly reference list now names an exchange the data provider refuses, carries on with the others, and fails only if none answers, so US names fill even when the ASX list is refused.',
+      "When the ASX list is refused, Australian names come from the ASX's own public listed-companies file (name and code only, no sizes), so searching any ASX company still works.",
+    ],
+  },
+  {
     version: '0.183.0',
     date: '2026-12-10',
     title: 'Train 27: your own day, a reference stock list, marked samples, honest reads',
