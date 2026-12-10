@@ -151,7 +151,9 @@ def test_a_refused_answer_is_not_asked_for_twice():
     """A strict-schema endpoint answers 400 when the MODEL's JSON did not validate. That is not a
     reasoning field it refused: asking again would spend the free allowance twice for one failure."""
     post = Recorder(FakeResponse(status=400, text='{"error":{"code":"json_validate_failed","message":"..."}}'))
-    assert _call("groq:openai/gpt-oss-120b", post).reason == "api_400" and len(post.calls) == 1
+    refused = _call("groq:openai/gpt-oss-120b", post)
+    # Nothing recoverable in the body: an unparsable ANSWER (the model's fault), not an api_400.
+    assert refused.reason == "unparsable" and len(post.calls) == 1
     # A body that cannot even be read is not evidence of anything: the plain retry still happens.
     class Unreadable(FakeResponse):
         @property
@@ -315,3 +317,17 @@ def test_a_refused_request_names_the_kind_of_refusal_and_never_the_content():
     assert _call("cloudflare:@cf/google/gemma-4-26b-a4b-it", Recorder(FakeResponse(status=400, payload=odd))).note.endswith("(400)")
     # No JSON body: the old note.
     assert _call("cloudflare:@cf/google/gemma-4-26b-a4b-it", Recorder(FakeResponse(status=400))).note.endswith("(400)")
+
+
+def test_an_answer_refused_as_invalid_json_is_recovered_when_the_body_holds_json_and_unparsable_when_it_does_not():
+    """The bake-off's weekly-roundup api_400 (2026-12-11, both gpt-oss models on Groq) was
+    json_validate_failed: the model's JSON was refused by the endpoint. Its own words come back in
+    the error body; JSON inside a fence is used (the caller's guards still decide), prose is not."""
+    body = {"error": {"code": "json_validate_failed", "failed_generation": 'Not an item.\n```json\n{"skip": true}\n```'}}
+    post = Recorder(FakeResponse(status=400, payload=body, text='{"error":{"code":"json_validate_failed"}}'))
+    outcome = _call("groq:openai/gpt-oss-120b", post)
+    assert outcome.ok and om.parse_json_object(outcome.text) == {"skip": True} and len(post.calls) == 1
+    prose = {"error": {"code": "json_validate_failed", "failed_generation": "This page is a roundup, so I will skip it."}}
+    post = Recorder(FakeResponse(status=400, payload=prose, text='{"error":{"code":"json_validate_failed"}}'))
+    outcome = _call("groq:openai/gpt-oss-120b", post)
+    assert not outcome.ok and outcome.reason == "unparsable" and "roundup" not in (outcome.note or "")

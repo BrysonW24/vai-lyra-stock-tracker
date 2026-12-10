@@ -219,6 +219,17 @@ def _error_code(response: Any) -> str:
     return code if len(code) <= 40 and re.fullmatch(r"[a-z]+(?:[_.-][a-z]+){0,5}", code) else ""
 
 
+def _failed_generation(response: Any) -> str:
+    """What the model wrote when the endpoint refused it as invalid JSON (Groq's `failed_generation`),
+    capped. Read for parsing only: it is never logged, stored in a note or shown."""
+    try:
+        error = response.json().get("error")
+        raw = error.get("failed_generation") if isinstance(error, dict) else None
+    except Exception:  # noqa: BLE001 - a body that is not JSON has nothing to recover
+        return ""
+    return raw[:20000] if isinstance(raw, str) else ""
+
+
 def _retry_after(response: Any) -> float | None:
     try:
         return float(response.headers.get("retry-after", ""))
@@ -321,6 +332,18 @@ def complete(
         break
 
     seconds = time.monotonic() - started
+    if status == 400 and _rejected_the_answer(response):
+        # json_validate_failed: the endpoint checked the MODEL's JSON and refused it (the 2026-12-11
+        # bake-off found this on the weekly-roundup page, both gpt-oss models). It is a model-side
+        # outcome, not a request fault. What the model wrote is in the error body: if it is JSON that
+        # only needed a fence or a stray sentence taken off, use it (the caller's own guards still
+        # decide); otherwise it is an unparsable answer, not an "api_400".
+        written = strip_thinking(_failed_generation(response))
+        if written and parse_json_object(written) is not None:
+            LOGGER.info("open model %s: ok (recovered an answer the endpoint refused as invalid JSON) in %.1fs", provider.name, seconds)
+            return Completion(written, target, seconds=seconds, served_model=target.model, note="recovered from a refused answer")
+        LOGGER.warning("open model %s: unparsable (json_validate_failed) after %.1fs", provider.name, seconds)
+        return Completion(None, target, reason="unparsable", note="the model's answer was not valid JSON", seconds=seconds)
     if status != 200:
         reason, note = _status_reason(status)
         code = _error_code(response) if status not in (401, 403, 429) else ""
