@@ -112,10 +112,14 @@ function applyTradeToLocalHoldings(log: LocalTradeLog, direction: 1 | -1): boole
     quantity: q1,
     averageBuyPrice: a1,
     notes: existing?.notes,
-    // The lot keeps its fee and the day it was first bought; a typed fee adds to it, a typed day sets
-    // it for a new lot (an older lot keeps its own).
+    // The lot keeps its fee and the day it was first bought; a typed fee adds to the lot's fees.
     ...(direction === 1 && log.fee ? { brokerageFee: (existing?.brokerageFee ?? 0) + log.fee } : existing?.brokerageFee ? { brokerageFee: existing.brokerageFee } : {}),
-    ...(existing?.purchaseDate ? { purchaseDate: existing.purchaseDate } : direction === 1 && log.traded_on ? { purchaseDate: log.traded_on } : {}),
+    // The same rule as the account (migration 093): the purchase day only moves EARLIER. More shares never make a held lot newer.
+    ...(existing?.purchaseDate
+      ? { purchaseDate: direction === 1 && log.traded_on && log.traded_on < existing.purchaseDate ? log.traded_on : existing.purchaseDate }
+      : direction === 1 && log.traded_on
+        ? { purchaseDate: log.traded_on }
+        : {}),
   });
 }
 

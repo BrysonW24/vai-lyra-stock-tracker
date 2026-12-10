@@ -8,6 +8,7 @@ interface Position {
   name: string;
   weight_pct: number | null;
   action: string;
+  share_class?: string | null;
 }
 interface OptionLine {
   cusip: string;
@@ -21,8 +22,16 @@ export interface FilingRow {
   period_end: string;
   filing_date: string;
   form: string;
+  cik?: string | null;
+  accession?: string | null;
   positions: Position[] | null;
   options: OptionLine[] | null;
+}
+
+/** The filing's EDGAR index page. Only built from a CIK and an accession number in their exact shapes, so a bad stored value gives no link rather than a wrong one. */
+export function edgarFilingUrl(cik: string | null | undefined, accession: string | null | undefined): string | null {
+  if (!cik || !accession || !/^\d{1,10}$/.test(cik) || !/^\d{10}-\d{2}-\d{6}$/.test(accession)) return null;
+  return `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${accession.replace(/-/g, '')}/${accession}-index.htm`;
 }
 
 const ACTIONS: Record<string, InvestorAction> = { new: 'new', increase: 'increase', reduce: 'reduce', exit: 'exit', options_only: 'sold_options', hold: 'hold', unknown: 'listed' };
@@ -43,6 +52,7 @@ export function investorFromFiling(roster: Investor, filing: FilingRow): Investo
       name: p.name,
       action: soldButOptions ? 'sold_options' : (ACTIONS[p.action] ?? 'listed'),
       ...(soldButOptions && kinds.length ? { optionsHeld: kinds.map((k) => `${k}s`).join(' and ') } : {}),
+      ...(p.share_class ? { shareClass: p.share_class } : {}),
       ...(p.weight_pct != null ? { weightPct: Math.round(p.weight_pct * 1000) / 1000 } : {}),
       ...(beside.length ? { note: `Also reports ${beside.join(' and ')}. That is the value of the shares the options cover, not what the options cost, and it is not counted in the weight.` } : {}),
     };
@@ -50,7 +60,7 @@ export function investorFromFiling(roster: Investor, filing: FilingRow): Investo
   const shown: InvestorOption[] = options
     .filter((o) => o.pct_of_shares_book != null)
     .map((o) => ({ symbol: o.symbol ?? '', name: o.name, kind: o.kind, pctOfSharesBook: o.pct_of_shares_book! }));
-  return { ...roster, filingType: filing.form, filingDate: filing.filing_date, periodEnd: filing.period_end, moves, options: shown, source: 'sec' };
+  return { ...roster, filingType: filing.form, filingDate: filing.filing_date, periodEnd: filing.period_end, moves, options: shown, source: 'sec', ...(edgarFilingUrl(filing.cik, filing.accession) ? { filingUrl: edgarFilingUrl(filing.cik, filing.accession)! } : {}) };
 }
 
 /** The roster with each manager's newest stored filing; a manager with none keeps the hand-typed list, marked as such. */
@@ -75,7 +85,7 @@ export async function getInvestorsLive(): Promise<Investor[]> {
     const supabase = createClient(url, key, { auth: { persistSession: false } });
     const { data, error } = await supabase
       .from('investor_filings')
-      .select('manager_id,period_end,filing_date,form,positions,options')
+      .select('manager_id,period_end,filing_date,form,cik,accession,positions,options')
       .order('period_end', { ascending: false })
       .limit(100);
     if (error || !data) return mergeFilings(roster, []);

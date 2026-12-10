@@ -4,6 +4,7 @@
  * demo-mode only (Supabase users get the server-backed SetupChecklist).
  */
 import type { CapitalContext, OperatorProfile } from '@/lib/onboarding';
+import type { Beat } from '@/lib/onboarding-beat';
 
 export interface OnboardingSummary {
   onboarded: boolean;
@@ -17,6 +18,11 @@ export interface OnboardingSummary {
   profile?: OperatorProfile;
   /** Solo-only operating constraints sent transiently with BYOK requests; never server-persisted. */
   capital?: CapitalContext;
+  /**
+   * The setup questions passed with "Skip for now" and not answered since (rows 514, 523, 451).
+   * Home lists them under "Make Lyra yours". Absent on a setup finished before skipping existed.
+   */
+  skipped?: Beat[];
 }
 
 const KEY = 'lyra.onboarding.summary';
@@ -53,3 +59,11 @@ export function saveOnboardingSummary(summary: OnboardingSummary): boolean {
     return false;
   }
 }
+
+/** A question skipped on the first run has now been answered: it leaves the "Make Lyra yours" list. */
+export function markSetupAnswered(beat: Beat): void {
+  const summary = loadOnboardingSummary();
+  if (!summary?.skipped?.includes(beat)) return;
+  saveOnboardingSummary({ ...summary, skipped: summary.skipped.filter((b) => b !== beat) });
+}
+
