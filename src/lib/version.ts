@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.192.232',
+    date: '2026-12-11',
+    title: 'Home lists show three each on a phone',
+    highlights: [
+      'Home shows three items in each list (news, contract awards, government-backed small caps and themes) instead of five or all of them, so the page stays short on a phone. Each list keeps its link to the full page.',
+    ],
+  },
+  {
     version: '0.192.0',
     date: '2026-12-11',
     title: 'Train 36: setup that only adds, labelled sign-in, honest figures, GMT days, phone and theme fixes',
