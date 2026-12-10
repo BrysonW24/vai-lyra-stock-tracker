@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.188.135] - 2026-12-11
+
+Practice pages put the one action first; awards name their currency and keep examples apart.
+
+### Changed
+
+- Paper Bot opens on the form to propose a paper trade; the explainer is folded until you open it, then the paper account, alerts and command line follow, and the rotating quotes and the chat teaser are gone.
+- Signed out, the trade log says what it holds and links to Sign in, instead of a red error; the page calls itself your own record.
+- Your trading twin, while it is still learning, has one button: Add a name to watch.
+- Government awards list live USAspending awards first and the examples apart under their own note, and every amount reads US$ or A$.
+
 ## [0.188.0] - 2026-12-11
 
 Train 32: your own today, phone fixes, a shared Source link.
@@ -4127,7 +4138,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.135...HEAD
+[0.188.135]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.188.135
 [0.188.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.188.0
 [0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0
 [0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0
