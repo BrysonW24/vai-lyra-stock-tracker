@@ -1,0 +1,50 @@
+name: Reference Stocks
+
+# The weekly reference stock list (board row 442): US and ASX common stocks with name, exchange,
+# currency, market cap and website domain, from Finnhub. A run profiles a bounded batch (about 45
+# minutes at the free tier's rate), so the list fills in over a few weeks and then stays fresh.
+# Off until migration 089 is applied: with no table it notes that and stops.
+
+on:
+  schedule:
+    - cron: '20 18 * * 0'   # Sunday evening UTC, Monday morning in Sydney
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reference-stocks
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    environment: Production
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-worker
+
+      - name: Refresh the reference list
+        run: python -m workers.reference_stocks.main
+
+  notify:
+    needs: [refresh]
+    if: ${{ failure() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/notify-failure
+        with:
+          title: Lyra reference stocks FAILED
+          detail: refresh=${{ needs.refresh.result }} - every Finnhub profile call failed or the write did not land.
+          telegram-bot-token: ${{ secrets.OPS_TELEGRAM_BOT_TOKEN }}
+          telegram-chat-id: ${{ secrets.OPS_TELEGRAM_CHAT_ID }}
+          slack-webhook: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}

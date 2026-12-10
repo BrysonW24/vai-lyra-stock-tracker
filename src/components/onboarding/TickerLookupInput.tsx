@@ -1,9 +1,10 @@
 'use client';
 
 import { requestTickerLookup } from '@/lib/request-quote';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Search, Loader2, X } from 'lucide-react';
-import { searchUniverse } from '@/lib/universe';
+import { SuggestionNote } from '@/components/SuggestionNote';
+import { useUniverseSearch } from '@/lib/use-universe-search';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { TickerLogo } from '@/components/TickerLogo';
 
@@ -62,7 +63,7 @@ export function TickerLookupInput({
   }, [account]);
 
   const query = input.trim();
-  const suggestions = useMemo(() => searchUniverse(query), [query]);
+  const suggestions = useUniverseSearch(query);
   const showSuggestions = focused && query.length > 0 && suggestions.length > 0;
   const showFetchHint = focused && query.length >= 1 && suggestions.length === 0;
 
@@ -151,6 +152,7 @@ export function TickerLookupInput({
                   <TickerLogo symbol={s.symbol} companyName={s.name} size={20} />
                   <span className="font-mono text-[13px] font-semibold text-ink">{s.symbol}</span>
                   <span className="truncate text-[11px] text-ink-3">{s.name}</span>
+                  <SuggestionNote stock={s} />
                   {scanned?.has(s.symbol) && <span className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-positive" title="Scanned about twice an hour" />}
                 </button>
               ))}

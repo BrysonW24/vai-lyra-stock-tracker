@@ -75,6 +75,8 @@ $PSQL -f scripts/unjoined-person.sql
 
 echo "migrate-from-zero: asserting the trade functions are callable by signed-in accounts only (scripts/trade-function-grants.sql)"
 $PSQL -f scripts/trade-function-grants.sql
+echo "migrate-from-zero: asserting a chat buy keeps its fee and day, and undo restores them (scripts/trade-fee-day.sql)"
+$PSQL -f scripts/trade-fee-day.sql
 
 tables=$($PSQL -t -A -c "select count(*) from information_schema.tables where table_schema = 'public'")
 echo ""

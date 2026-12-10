@@ -1,0 +1,32 @@
+"""The Finnhub fundamentals mapping: documented fields only, units converted, gaps left as None."""
+from workers.fundamentals_worker.fundamentals_provider import fundamentals_from_finnhub
+
+
+def test_maps_documented_fields_and_converts_market_cap_to_billions() -> None:
+    row = fundamentals_from_finnhub(
+        "AAPL",
+        {"name": "Apple Inc", "finnhubIndustry": "Technology", "marketCapitalization": 3_000_000.0},
+        {"peTTM": 31.5, "psTTM": 8.2, "grossMarginTTM": 46.0, "operatingMarginTTM": 31.0,
+         "revenueGrowthTTMYoy": 4.9, "epsGrowthTTMYoy": 9.1},
+    )
+    assert row is not None
+    assert row.market_cap == 3000.0
+    assert (row.pe, row.price_to_sales, row.gross_margin, row.operating_margin) == (31.5, 8.2, 46.0, 31.0)
+    assert (row.revenue_growth_yoy, row.eps_growth) == (4.9, 9.1)
+    assert row.company_name == "Apple Inc" and row.industry == "Technology"
+
+
+def test_unmapped_fields_stay_none_not_guessed() -> None:
+    row = fundamentals_from_finnhub("AAPL", {"marketCapitalization": 10.0}, {"peTTM": 12.0})
+    assert row is not None
+    assert row.forward_pe is None and row.enterprise_value is None and row.revenue is None and row.debt is None
+
+
+def test_a_name_finnhub_does_not_cover_is_no_data() -> None:
+    assert fundamentals_from_finnhub("ZZZZ", {}, {}) is None
+    assert fundamentals_from_finnhub("ZZZZ", {"name": "Z"}, {"peTTM": None, "psTTM": "n/a"}) is None
+
+
+def test_nulls_and_non_numbers_do_not_become_zeros() -> None:
+    row = fundamentals_from_finnhub("X", {"marketCapitalization": 5.0}, {"peTTM": None, "grossMarginTTM": True})
+    assert row is not None and row.pe is None and row.gross_margin is None

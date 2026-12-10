@@ -9,6 +9,7 @@ import { ChunkReloadReset } from '@/components/ChunkReloadReset';
 import { NotificationEngagementBeacon } from '@/components/NotificationEngagementBeacon';
 import ExternalLinkBoundary from '@/components/native/ExternalLinkBoundary';
 import { THEME_INIT_SCRIPT, THEME_COLOR } from '@/lib/theme';
+import { CHUNK_GUARD_SCRIPT } from '@/lib/chunk-reload';
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://lyra.vivacityai.com.au'),
@@ -65,6 +66,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         {/* No-FOUC theme: light is served; this takes it off before paint for someone who chose
             dark. Runs synchronously in <head>. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        {/* A deploy while a tab is open (or loading) removes that page's script files: reload once, or say so. */}
+        <script dangerouslySetInnerHTML={{ __html: CHUNK_GUARD_SCRIPT }} />
       </head>
       <body>
         <PinGate />
