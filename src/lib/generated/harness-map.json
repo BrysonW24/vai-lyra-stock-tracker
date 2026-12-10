@@ -434,10 +434,12 @@
         "src/lib/trade-journal.ts",
         "src/lib/people/",
         "src/lib/pilot.ts",
-        "src/lib/mark-price.ts"
+        "src/lib/mark-price.ts",
+        "src/lib/score-bands.ts",
+        "src/lib/watch-rule-reason.ts"
       ],
       "chains": [
-        "data-integrity `src/lib/score-bands.ts` `src/lib/watch-rule-reason.ts`"
+        "data-integrity"
       ]
     },
     {
