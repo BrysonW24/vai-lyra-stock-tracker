@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.15',
+    date: '2026-12-10',
+    title: 'The market story, groundwork: facts with their sources',
+    highlights: [
+      'Lyra can now assemble one short account of the day from stored facts - what moved, why, how it touches your names, what is next - each sentence tied to its source, with the count of sources it drew on. Nothing shows on screen yet; the Today card follows.',
+      'A reason for a move is only ever a dated, linked headline or official release, quoted in the outlet\'s own words. With none, the story says there is no clear reason in what Lyra reads.',
+      'Every time in the story is in your own time zone.',
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-12-10',
     title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',

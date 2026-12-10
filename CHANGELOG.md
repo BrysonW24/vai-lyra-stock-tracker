@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.181.15] - 2026-12-10
+
+The market story, groundwork: facts with their sources.
+
+### Changed
+
+- Lyra can now assemble one short account of the day from stored facts - what moved, why, how it touches your names, what is next - each sentence tied to its source, with the count of sources it drew on. Nothing shows on screen yet; the Today card follows.
+- A reason for a move is only ever a dated, linked headline or official release, quoted in the outlet's own words. With none, the story says there is no clear reason in what Lyra reads.
+- Every time in the story is in your own time zone.
+
 ## [0.181.0] - 2026-12-10
 
 Train 25: ticker pages lead with the score, honest alert and scan wording.
@@ -3988,7 +3998,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.15...HEAD
+[0.181.15]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.15
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0
