@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { CapitalContext } from '@/lib/onboarding';
 import { Toggle } from '@/components/Toggle';
 
@@ -10,29 +10,90 @@ interface CapitalContextFormProps {
   onNext: () => void;
 }
 
-const fmtMoney = (n?: number) => (n == null ? '' : n.toLocaleString('en-US'));
-const parseMoney = (s: string): number | undefined => {
-  const digits = s.replace(/[^\d]/g, '');
-  return digits === '' ? undefined : Number(digits);
-};
+/** The most a money box takes. Past this a figure is a slip of the hand, not a balance. */
+export const MONEY_CEILING = 1_000_000_000;
+
+const grouped = (n?: number) => (n == null ? '' : n.toLocaleString('en-US', { maximumFractionDigits: 2 }));
+const plain = (n?: number) => (n == null ? '' : String(n));
+
+/**
+ * What one edit of a money box means. The box keeps exactly what is typed, so nothing changes under
+ * the reader's hands: it used to strip everything but digits, which turned 12.345 into 12,345, 1,5
+ * into 15 and -100 into 100 without a word (audit V5-022). An edit that cannot be an amount is
+ * refused, and the reason is said beside the box.
+ */
+export function readMoney(typed: string): { ok: true; text: string; value: number | undefined } | { ok: false; why: string } {
+  let text = typed.replace(/[\s$£€]/g, '');
+  if (text === '') return { ok: true, text: '', value: undefined };
+  // A whole grouped figure, as pasted: 12,345 or 1,234,567.50.
+  if (/^\d{1,3}(,\d{3})+(\.\d{0,2})?$/.test(text)) text = text.replace(/,/g, '');
+  if (text.includes('-')) return { ok: false, why: 'An amount cannot be negative.' };
+  if (text.includes(',')) return { ok: false, why: 'Leave out commas: they are added for you. Use a full stop for cents.' };
+  if (!/^[\d.]*$/.test(text)) return { ok: false, why: 'Numbers only.' };
+  if (!/^\d*\.?\d{0,2}$/.test(text)) return { ok: false, why: 'Amounts go to two decimal places.' };
+  const value = text === '.' ? undefined : Number(text);
+  if (value !== undefined && value > MONEY_CEILING) return { ok: false, why: `The most this box takes is ${grouped(MONEY_CEILING)}.` };
+  return { ok: true, text, value };
+}
+
+const CURRENCY_SIGN: Record<string, string> = { GBP: '£', EUR: '€' };
 
 const labelClass = 'text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3';
 const moneyInputClass =
   'h-8 w-full rounded-cell border border-line-strong bg-panel pl-6 pr-3 font-mono text-[13px] tabular-nums text-ink-title placeholder:text-ink-dim outline-none focus:border-accent/50';
 
-/** Money input with a $ prefix and live thousands-separator formatting. */
-function MoneyInput({ value, onChange, placeholder }: { value?: number; onChange: (v?: number) => void; placeholder: string }) {
+/**
+ * Money input. While it has focus it shows what was typed; on leaving it the figure is grouped in
+ * thousands. The sign in front follows the account currency.
+ */
+function MoneyInput({ value, onChange, currency }: { value?: number; onChange: (v?: number) => void; currency?: string }) {
+  const noteId = useId();
+  const [focused, setFocused] = useState(false);
+  const [text, setText] = useState(plain(value));
+  const [why, setWhy] = useState<string | null>(null);
+
+  // A figure set from outside (a saved answer arriving) shows as soon as the box is not being typed in.
+  useEffect(() => {
+    if (!focused) setText(plain(value));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+
   return (
-    <div className="relative">
-      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-[13px] text-ink-dim">$</span>
-      <input
-        type="text"
-        inputMode="numeric"
-        className={moneyInputClass}
-        placeholder={placeholder}
-        value={fmtMoney(value)}
-        onChange={(e) => onChange(parseMoney(e.target.value))}
-      />
+    <div>
+      <div className="relative">
+        <span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-[13px] text-ink-dim">
+          {CURRENCY_SIGN[currency ?? ''] ?? '$'}
+        </span>
+        <input
+          type="text"
+          inputMode="decimal"
+          className={moneyInputClass}
+          placeholder="e.g. 5000"
+          aria-invalid={why ? true : undefined}
+          aria-describedby={why ? noteId : undefined}
+          value={focused ? text : grouped(value)}
+          onFocus={() => {
+            setText(plain(value));
+            setFocused(true);
+          }}
+          onBlur={() => {
+            setFocused(false);
+            setWhy(null);
+          }}
+          onChange={(e) => {
+            const read = readMoney(e.target.value);
+            if (!read.ok) return setWhy(read.why);
+            setText(read.text);
+            if (read.text === '') setWhy(null);
+            onChange(read.value);
+          }}
+        />
+      </div>
+      {why && (
+        <p id={noteId} role="alert" className="mt-1 text-xs leading-snug text-negative">
+          {why}
+        </p>
+      )}
     </div>
   );
 }
@@ -75,12 +136,12 @@ export function CapitalContextForm({ capital, onChange, onNext }: CapitalContext
 
         <label className="grid content-start gap-1">
           <span className={labelClass}>Cash available</span>
-          <MoneyInput value={capital.cashAvailable} onChange={(v) => handleChange('cashAvailable', v)} placeholder="50,000" />
+          <MoneyInput value={capital.cashAvailable} onChange={(v) => handleChange('cashAvailable', v)} currency={capital.baseCurrency} />
         </label>
 
         <label className="grid content-start gap-1">
           <span className={labelClass}>Monthly contribution</span>
-          <MoneyInput value={capital.monthlyContribution} onChange={(v) => handleChange('monthlyContribution', v)} placeholder="2,000" />
+          <MoneyInput value={capital.monthlyContribution} onChange={(v) => handleChange('monthlyContribution', v)} currency={capital.baseCurrency} />
         </label>
 
         <div className="grid content-start gap-1">
@@ -139,7 +200,7 @@ export function CapitalContextForm({ capital, onChange, onNext }: CapitalContext
         {capital.simulationEnabled && (
           <label className="grid gap-1 border-t border-line px-3 py-2">
             <span className={labelClass}>Default trade amount</span>
-            <MoneyInput value={capital.defaultTradeAmount} onChange={(v) => handleChange('defaultTradeAmount', v)} placeholder="2,000" />
+            <MoneyInput value={capital.defaultTradeAmount} onChange={(v) => handleChange('defaultTradeAmount', v)} currency={capital.baseCurrency} />
           </label>
         )}
       </div>

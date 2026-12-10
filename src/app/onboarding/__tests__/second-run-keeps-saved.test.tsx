@@ -337,8 +337,8 @@ describe('a second run of setup on an account', () => {
     expect(push.getAttribute('aria-checked')).toBe('true');
     fireEvent.click(push);
     await waitFor(() => expect(push.getAttribute('aria-checked')).toBe('false'));
+    // Alerts is the last question, so Continue saves and goes home (rows 514, 523, 451: no summary screen).
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    fireEvent.click(await screen.findByText('Open command centre'));
 
     await finishedOnAccount();
     expect((to('/api/onboarding')[0].body.alerts as Record<string, unknown>).pushEnabled).toBe(false);

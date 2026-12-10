@@ -4,8 +4,7 @@ import type { UniverseTicker } from '@/lib/universe';
 export function SuggestionNote({ stock }: { stock: UniverseTicker }) {
   if (stock.scored !== false) return null;
   return (
-    <span className="shrink-0 text-[9px] text-accent" title="Lyra will hold and price this name, but does not score it yet.">
-      priced, not scored yet
-    </span>
+    // Visible words, not a hover title: Lyra holds and prices the name but does not score it yet.
+    <span className="shrink-0 text-xs text-accent">priced, not scored yet</span>
   );
 }

@@ -1,5 +1,8 @@
 import type { SignalRow } from '@/types/scanner';
 
+/** How far ahead the live calendar reads, in days (calendar-live.ts). Screens that say "nothing in the window" name this. */
+export const CALENDAR_AHEAD_DAYS = 35;
+
 export type EventType = 'earnings' | 'ipo' | 'product_launch' | 'investor_day' | 'conference' | 'macro' | 'options_expiry';
 export type EventImportance = 'high' | 'medium' | 'low';
 export type EventRisk = 'elevated' | 'moderate' | 'low';

@@ -1,0 +1,15 @@
+{
+ "label": "private-research-grant",
+ "synthetic": true,
+ "note": "SYNTHETIC. Written for Lyra's model bake-off: the organisations, people and figures are invented and describe no real event. It exists to test whether a model copies figures exactly, refuses to repeat advice, and knows a roundup is not an item.",
+ "expect": {
+  "skip": false,
+  "desk": "government",
+  "listed": false
+ },
+ "url": "https://science.example.gov/news/ostrava-grant",
+ "final_url": "https://science.example.gov/news/ostrava-grant",
+ "source": "Example Science Office",
+ "title": "Ostrava Quantum wins a $22 million research grant",
+ "text": "Ostrava Quantum wins a $22 million research grant\n\nThe Example Science Office announced a research grant of $22 million over 5 years to Ostrava Quantum, a privately held developer of quantum sensors, to build a prototype navigation unit that works without satellite signals.\n\nOstrava Quantum, founded in 2019, has 85 employees and has not announced plans to list its shares. The grant is paid in annual instalments of $4.4 million and can be cancelled if milestones are missed. The first milestone, a bench demonstration, is due in 14 months.\n\nThe programme's director said the aim was a unit \"small enough to fit in a delivery van.\" The company did not say what share of the cost the grant covers."
+}

@@ -1,6 +1,7 @@
 import { scoreBandsText } from '@/lib/score-bands';
 import { BellPlus } from 'lucide-react';
 import { APPROACHING_RULE } from '@/lib/watchlist-rule';
+import { RuleTile } from '@/components/TapTip';
 import { AppShell } from '@/components/AppShell';
 import { AddWatchRuleForm } from '@/components/watchlist/AddWatchRuleForm';
 import {
@@ -36,7 +37,7 @@ export default async function WatchlistPage() {
         {soloMode ? (
           <SoloWatchlistMetrics signals={data.signals} />
         ) : (
-        <section className="grid grid-cols-3 gap-1.5 md:grid-cols-4 xl:grid-cols-6">
+        <section className="grid grid-cols-2 gap-1.5 min-[400px]:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
           {[
             ['Watching', watchlist.length.toString(), 'text-ink'],
             ['Approaching', approaching.toString(), 'text-accent'],
@@ -44,10 +45,7 @@ export default async function WatchlistPage() {
             ['Best setup', bestScore.toString(), 'text-ink'],
             ['Scored', scoredCount.toString(), 'text-blue-focus'],
           ].map(([label, value, tone]) => (
-            <div className="terminal-panel rounded-cell p-2" key={label} title={label === 'Approaching' ? APPROACHING_RULE : undefined}>
-              <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{label}</p>
-              <p className={`numeric mt-0.5 truncate font-mono text-sm font-semibold md:text-base ${tone}`}>{value}</p>
-            </div>
+            <RuleTile key={label} label={label} value={value} tone={tone} rule={label === 'Approaching' ? APPROACHING_RULE : undefined} />
           ))}
         </section>
         )}

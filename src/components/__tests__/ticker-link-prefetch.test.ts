@@ -40,6 +40,8 @@ const OWN: Record<string, number> = {
 const PUBLIC: Record<string, number> = {
   'app/page.tsx': 2,
   'components/FullSetupLink.tsx': 1,
+  // The wire's rows are the universe's score changes and the news, the same for everyone.
+  'components/LiveWire.tsx': 1,
   'components/SmartMoneyCard.tsx': 1,
   'components/TickerNotScanned.tsx': 1,
   'components/calendar/CalendarEventDrawer.tsx': 1,
