@@ -1,16 +1,18 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { type Figure, FigureText, SKELETON } from './Figure';
+import { type Figure, FigureText, SKELETON, type Tone } from './Figure';
 
 /**
  * Phone list row (phone standard section 5): logo or icon, a name over one line of support, and at
  * most three typed figures on the right (enforced by the tuple type). The whole row is the 44px tap
- * target. Figures are formatted here, never truncated; the name and support line may truncate.
+ * target. Figures are formatted here, never truncated; the name may truncate, and so may the support line unless `supportWraps` is set.
  */
 export interface RowFigure {
   figure: Figure;
   missing: string;
   label?: string;
+  /** Overrides the colour the sign would give, for a figure that cannot be trusted yet. */
+  tone?: Tone;
 }
 export type RowFigures = readonly [RowFigure] | readonly [RowFigure, RowFigure] | readonly [RowFigure, RowFigure, RowFigure];
 
@@ -18,6 +20,8 @@ interface Common {
   leading?: ReactNode;
   title: ReactNode;
   support?: ReactNode;
+  /** The support line carries facts the reader needs (a score behind a status word): wrap it, never cut it. */
+  supportWraps?: boolean;
   href?: string;
   loading?: boolean;
 }
@@ -26,7 +30,7 @@ type RowProps =
   | (Common & { /** Escape hatch for something that is not a figure. */ rawTrailing: ReactNode; figures?: never });
 
 export function ListRow(props: RowProps) {
-  const { leading, title, support, href, loading = false } = props;
+  const { leading, title, support, supportWraps = false, href, loading = false } = props;
   const row = 'flex min-h-11 w-full items-center gap-3 px-3 py-2';
   if (loading) {
     return (
@@ -48,14 +52,14 @@ export function ListRow(props: RowProps) {
       {leading != null && <span className="shrink-0">{leading}</span>}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-base text-ink">{title}</span>
-        {support != null && <span className="block truncate text-xs text-ink-3">{support}</span>}
+        {support != null && <span className={`block text-xs text-ink-3 ${supportWraps ? 'leading-snug' : 'truncate'}`}>{support}</span>}
       </span>
       {props.figures ? (
         <span className="flex max-w-[55%] shrink-0 flex-col items-end text-right">
           {props.figures.map((item, i) => (
             <span key={i} className="block">
               {item.label && <span className="sr-only">{item.label}: </span>}
-              <FigureText figure={item.figure} missing={item.missing} />
+              <FigureText figure={item.figure} missing={item.missing} tone={item.tone} />
             </span>
           ))}
         </span>

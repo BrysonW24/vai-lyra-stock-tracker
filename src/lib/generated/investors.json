@@ -54,7 +54,8 @@
         "weightPct": 3.9,
         "note": "Starter position in contracted neocloud capacity."
       }
-    ]
+    ],
+    "cik": 2045724
   },
   {
     "id": "coatue-management",
@@ -103,7 +104,8 @@
         "weightPct": 1.9,
         "note": "Trimmed after a strong run; remains in the book."
       }
-    ]
+    ],
+    "cik": 1135730
   },
   {
     "id": "ark-invest",
@@ -154,7 +156,8 @@
         "weightPct": 1.6,
         "note": "Initial quantum hardware exposure across several funds."
       }
-    ]
+    ],
+    "cik": 1697748
   },
   {
     "id": "berkshire-hathaway",
@@ -194,7 +197,8 @@
         "action": "hold",
         "weightPct": 3.4
       }
-    ]
+    ],
+    "cik": 1067983
   },
   {
     "id": "scion-asset-management",
@@ -234,7 +238,8 @@
         "action": "exit",
         "note": "Closed the long China position held in prior quarters."
       }
-    ]
+    ],
+    "cik": 1649339
   },
   {
     "id": "renaissance-technologies",
@@ -281,7 +286,8 @@
         "action": "exit",
         "note": "Exited; typical holding periods run weeks to months."
       }
-    ]
+    ],
+    "cik": 1037389
   },
   {
     "id": "duquesne-family-office",
@@ -331,7 +337,8 @@
         "action": "reduce",
         "weightPct": 2.1
       }
-    ]
+    ],
+    "cik": 1536411
   },
   {
     "id": "baillie-gifford",
@@ -374,6 +381,7 @@
         "weightPct": 2.9,
         "note": "Continued reduction of a legacy growth position."
       }
-    ]
+    ],
+    "cik": 1088875
   }
 ]

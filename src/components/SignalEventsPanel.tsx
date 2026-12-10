@@ -136,11 +136,16 @@ export function SignalEventsPanel({ signals }: { signals: SignalRow[] }) {
                 >
                   <p className="text-[11px] leading-snug text-ink-2">{story.meta.behaviour}</p>
                   <p className="mt-0.5 font-mono text-[10px] text-ink-3">
-                    Since the event:{' '}
-                    <span className={story.priceMovePct >= 0 ? 'text-positive' : 'text-negative'}>
-                      {formatSignedPercent(story.priceMovePct)}
-                    </span>{' '}
-                    price · score {formatSignedNumber(story.scoreMove, 0)} · {ageLabel(story.ageHours)} · {Math.ceil(story.hoursRemaining)}h left
+                    {story.priceMovePct === 0 && story.scoreMove === 0 ? null : (
+                      <>
+                        Since the event:{' '}
+                        <span className={story.priceMovePct >= 0 ? 'text-positive' : 'text-negative'}>
+                          {formatSignedPercent(story.priceMovePct)}
+                        </span>{' '}
+                        price · score {formatSignedNumber(story.scoreMove, 0)} ·{' '}
+                      </>
+                    )}
+                    {ageLabel(story.ageHours)} · {Math.ceil(story.hoursRemaining)}h left
                   </p>
                 </button>
               </div>
