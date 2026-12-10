@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.192.181',
+    date: '2026-12-11',
+    title: 'Change my setup rows open their question',
+    highlights: [
+      'Each of the seven rows in Change my setup (What you own, Names to watch, Markets and company sizes, Goal and risk, How you pick a name, Money to invest, Alerts) now opens its own question when tapped; before, the address changed but the list stayed on screen and nothing could be changed without reloading.',
+    ],
+  },
+  {
     version: '0.192.0',
     date: '2026-12-11',
     title: 'Train 36: setup that only adds, labelled sign-in, honest figures, GMT days, phone and theme fixes',
