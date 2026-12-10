@@ -3,6 +3,6 @@
  * when the policy text changes - the page's test fails until the fingerprint matches the words.
  */
 export const POLICY = {
-  updated: '7 December 2026',
-  fingerprint: 'ddc29428b9e40ee2',
+  updated: '10 December 2026',
+  fingerprint: '7d87682e591c52f5',
 };

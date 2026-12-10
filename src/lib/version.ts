@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.177.0',
+    date: '2026-12-10',
+    title: 'Without an account, no setup or opening events are sent',
+    highlights: [
+      'Without an account, setup no longer sends the app setup-step events',
+      'Without an account, opening a ticker, theme or candidate no longer sends the app opening event',
+    ],
+  },
+  {
     version: '0.176.0',
     date: '2026-12-07',
     title: 'Share splits counted in chat and marked where unchecked',

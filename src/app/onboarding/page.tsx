@@ -46,7 +46,7 @@ import { AddToHomeScreenStep } from '@/components/onboarding/AddToHomeScreenStep
 import { DemoCarryoverConfirm } from '@/components/onboarding/DemoCarryoverConfirm';
 import { saveDemoCarryover, loadDemoCarryover, clearDemoCarryover } from '@/lib/demo-carryover';
 
-/** Fire-and-forget activation beacon (closed slug set; server no-ops in demo/anon). */
+/** Fire-and-forget activation beacon (closed slug set; not sent without an account, server no-ops anon). */
 /**
  * Deep-linkable beats, by the name the Simple-view checklist uses. Step numbers are the
  * questionnaire's own case labels (2 Operator Profile, 4 Watchlist, 5 Holdings, 7 Capital,
@@ -65,7 +65,7 @@ const NEXT_BEAT: Partial<Record<Beat, Beat>> = { holdings: 'watchlist', watchlis
 
 function logActivation(event: string, detail: { step?: number; path?: string } = {}): void {
   try {
-    void fetch('/api/activation', {
+    void accountSave('/api/activation', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ event, ...detail }),

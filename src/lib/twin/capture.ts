@@ -1,8 +1,10 @@
 /**
  * Client-side attention capture for the trading twin. Fire-and-forget POST to /api/interaction,
- * deduped per page load so a re-render does not double-count. The server enforces auth + the
- * opt-in consent gate; this helper never blocks or surfaces errors. No-op during SSR.
+ * deduped per page load so a re-render does not double-count. Without an account nothing is sent.
+ * The server enforces auth + the opt-in consent gate; this helper never blocks or surfaces errors. No-op during SSR.
  */
+import { accountSave } from '@/lib/account-save';
+
 export interface InteractionEvent {
   eventType:
     | 'ticker_open'
@@ -29,7 +31,7 @@ export function captureInteraction(ev: InteractionEvent): void {
   try {
     const body = JSON.stringify({ ...ev, path: window.location?.pathname });
     // keepalive lets the beacon survive an immediate navigation. Errors are intentionally swallowed.
-    void fetch('/api/interaction', {
+    void accountSave('/api/interaction', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body,

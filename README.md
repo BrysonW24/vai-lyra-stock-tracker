@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.177.0  2026-12-10  Without an account, no setup or opening events are sent
 0.176.0  2026-12-07  Share splits counted in chat and marked where unchecked
 0.175.6  2026-12-07  Without an account, a save stays on your device
 0.175.5  2026-12-07  No position size notice from an unchecked share count
@@ -816,7 +817,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(380 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(381 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
