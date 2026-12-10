@@ -7,8 +7,12 @@ import type { GovAward } from '@/lib/gov-awards';
 import type { LifecycleCandidate } from '@/lib/small-cap-lifecycle';
 import type { Theme } from '@/lib/world-radar';
 import type { SetupStatus } from '@/lib/setup-status';
-import { relativeTime } from '@/lib/format';
-import { SimpleSection, SimpleEmpty, SimpleChip } from '@/components/simple/SimpleSection';
+import { formatNumber, relativeTime, statusLabel } from '@/lib/format';
+import { SimpleSection, SimpleEmpty } from '@/components/simple/SimpleSection';
+import { DataLabel } from '@/components/phone/DataLabel';
+import { ListRow } from '@/components/phone/ListRow';
+import { TickerLogo } from '@/components/TickerLogo';
+import { awardAmount, awardDate, nameCase, sentenceCase } from '@/components/simple/award-text';
 import { SimpleBook } from '@/components/simple/SimpleBook';
 import { SimpleSetup } from '@/components/simple/SimpleSetup';
 import { AlertsMutedNotice } from '@/components/simple/AlertsMutedNotice';
@@ -23,9 +27,23 @@ import { SourceFavicon } from '@/components/SourceFavicon';
  *
  * So: no chart primitives, no carousels, no auto-rotating faces, no countdown timers,
  * one link per block. Every block obeys the standing sample-data rule - live rows render
- * as data, sample rows only on the demo tour under a chip, and a live surface with no
+ * as data, sample rows only on the demo tour under a label, and a live surface with no
  * feed says so instead of inventing one.
+ *
+ * Order (audit V4-013): what Lyra is for comes first - the names turning up - then the reader's own
+ * book. Setup is one line until opened. Type and tap targets follow the phone standard.
  */
+
+/** The names setting up now, strong setups first, then by score. A name with no signal is not one. */
+function topSetups(data: DashboardData) {
+  const rank = (status: string) => (status === 'strong_setup' ? 0 : 1);
+  return data.signals
+    .filter((signal) => (signal.status === 'strong_setup' || signal.status === 'watchlist_setup') && Number.isFinite(signal.score))
+    .sort((a, b) => rank(a.status) - rank(b.status) || b.score - a.score)
+    .slice(0, 3);
+}
+
+const LINK = 'inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-accent underline-offset-2 hover:underline';
 
 export interface SimpleHomeProps {
   data: DashboardData;
@@ -64,10 +82,44 @@ export function SimpleHome({
   const showNews = newsSource === 'live' || isDemo;
   const shownNews = showNews ? news.slice(0, 5) : [];
 
+  const setups = topSetups(data);
+
   return (
     <div className="mx-auto max-w-2xl space-y-3 pb-28 xl:pb-6">
       <AlertsMutedNotice alerts={setupStatus.alerts} />
       <SimpleSetup status={setupStatus} />
+
+      <SimpleSection
+        title="Setups turning up"
+        hint="Beaten-down names showing an early turn, strongest first."
+        href="/radar"
+        linkLabel="Open radar"
+        label={setups.some((signal) => signal.sample) ? <DataLabel kind="sample" phrase="Some scores are examples, not today's" /> : null}
+      >
+        {data.unavailable ? (
+          <SimpleEmpty>Scores are unavailable just now. Lyra shows nothing here rather than old ones.</SimpleEmpty>
+        ) : setups.length === 0 ? (
+          <SimpleEmpty>No name is setting up right now. The radar shows every name Lyra scores and how close each one is.</SimpleEmpty>
+        ) : (
+          <ul className="-mx-3 divide-y divide-line/70">
+            {setups.map((signal) => (
+              <ListRow
+                key={signal.symbol}
+                href={`/tickers/${signal.symbol}`}
+                leading={<TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={24} />}
+                title={
+                  <>
+                    <span className="font-mono font-semibold">{signal.symbol}</span> <span className="text-sm text-ink-2">{signal.companyName}</span>
+                  </>
+                }
+                supportWraps
+                support={`${statusLabel(signal.status)} - score ${formatNumber(signal.score, 0)}, RSI ${formatNumber(signal.rsi, 0)}`}
+                figures={[{ figure: { kind: 'percent', value: signal.priceChange1d }, missing: 'No price today', label: 'Today' }]}
+              />
+            ))}
+          </ul>
+        )}
+      </SimpleSection>
 
       <SimpleSection title="Your book" hint="What you own and how it is doing." href="/portfolio" linkLabel="Open portfolio">
         <SimpleBook data={data} />
@@ -80,16 +132,21 @@ export function SimpleHome({
         hint="Headlines on the names and themes Lyra tracks."
         href="/intelligence"
         linkLabel="All news"
-        chip={showNews && newsSource === 'sample' ? <SimpleChip>Sample</SimpleChip> : null}
+        label={showNews && newsSource === 'sample' ? <DataLabel kind="sample" phrase="Example headlines" /> : null}
       >
         {shownNews.length === 0 ? (
-          <SimpleEmpty>
-            {newsSource === 'unavailable'
-              ? 'News unavailable just now. Lyra shows nothing here rather than sample headlines.'
-              : newsSource === 'live'
-                ? 'No news synced yet.'
-                : 'Live news feed not connected. Lyra shows nothing here rather than sample headlines.'}
-          </SimpleEmpty>
+          <>
+            <SimpleEmpty>
+              {newsSource === 'unavailable'
+                ? 'News is unavailable just now. Lyra shows nothing here rather than sample headlines.'
+                : newsSource === 'live'
+                  ? 'No headlines yet. New ones land here through the day as they are published.'
+                  : 'The live news feed is not connected here, so Lyra shows no headlines rather than sample ones.'}
+            </SimpleEmpty>
+            <Link href="/wire" className={LINK}>
+              Open Live Wire <ArrowRight size={14} aria-hidden />
+            </Link>
+          </>
         ) : (
           <ul className="divide-y divide-line/70">
             {shownNews.map((item) => (
@@ -98,8 +155,8 @@ export function SimpleHome({
                   <SourceFavicon domain={item.sourceDomain} sourceName={item.sourceName} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] leading-snug text-ink-title">{item.headline}</span>
-                  <span className="mt-0.5 block text-[11px] text-ink-3">
+                  <span className="block text-base leading-snug text-ink-title">{item.headline}</span>
+                  <span className="mt-0.5 block text-xs text-ink-2">
                     {item.tickers.length > 0 && (
                       <span className="font-mono font-semibold text-ink-2">{item.tickers.join(' ')} · </span>
                     )}
@@ -117,9 +174,9 @@ export function SimpleHome({
         hint="Awarded contracts and grants - public record, straight from the source."
         href="/awards"
         linkLabel="All awards"
-        chip={
+        label={
           awardsSource === 'live' ? null : (
-            <SimpleChip>{awardsSource === 'mixed' ? 'Part sample' : 'Sample'}</SimpleChip>
+            <DataLabel kind="sample" phrase={awardsSource === 'mixed' ? 'Some of this is example data' : 'Example data'} />
           )
         }
       >
@@ -130,21 +187,22 @@ export function SimpleHome({
             {awards.slice(0, 5).map((award) => (
               <li key={award.id} className="py-2.5">
                 <div className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 text-[13px] font-medium leading-snug text-ink-title">
-                    {award.recipient}
+                  <span className="min-w-0 text-base font-medium leading-snug text-ink-title">
+                    {nameCase(award.recipient)}
                   </span>
-                  <span className="shrink-0 font-mono text-[13px] font-semibold tabular-nums text-accent">
-                    {award.amount}
+                  <span className="shrink-0 whitespace-nowrap font-mono text-base font-semibold tabular-nums text-accent">
+                    {awardAmount(award)}
                   </span>
                 </div>
                 {/* The award's OWN description - what the money is actually for. The `why`
                     field is a templated sentence that reads identically on every row, so
                     five of them stacked up is noise, not information. */}
-                <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-ink-2">{award.summary}</p>
-                <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-3">
+                <p className="mt-0.5 line-clamp-2 text-sm leading-snug text-ink-2">{sentenceCase(award.summary)}</p>
+                <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-2">
                   <span>{award.agency}</span>
+                  {awardDate(award.date) && <span>{awardDate(award.date)}</span>}
                   {award.tickers.length > 0 && (
-                    <span className="font-mono font-semibold text-ink-2">{award.tickers.join(' ')}</span>
+                    <span className="font-mono font-semibold text-ink">{award.tickers.join(' ')}</span>
                   )}
                 </p>
               </li>
@@ -172,12 +230,12 @@ export function SimpleHome({
                 <li key={cap.symbol}>
                   <Link
                     href={`/tickers/${cap.symbol}`}
-                    className="-mx-1 block rounded px-1 py-2.5 transition hover:bg-panel/60"
+                    className="-mx-1 block min-h-11 rounded px-1 py-2.5 transition hover:bg-panel/60"
                   >
-                    <div className="flex items-baseline gap-2">
-                      <span className="font-mono text-[13px] font-semibold text-ink">{cap.symbol}</span>
-                      <span className="min-w-0 truncate text-[12px] text-ink-2">{cap.name}</span>
-                      <span className="ml-auto shrink-0 text-[11px] text-ink-3">
+                    <div className="flex flex-wrap items-baseline gap-x-2">
+                      <span className="font-mono text-base font-semibold text-ink">{cap.symbol}</span>
+                      <span className="min-w-0 truncate text-sm text-ink-2">{cap.name}</span>
+                      <span className="ml-auto shrink-0 text-xs text-ink-2">
                         {cap.themeEmoji} {cap.themeName}
                       </span>
                     </div>
@@ -185,12 +243,12 @@ export function SimpleHome({
                         The lifecycle engine's whyNow line is templated and reads the same
                         on every row, so it is left to the /small-caps page. */}
                     {backer ? (
-                      <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-ink-3">
-                        <span className="text-ink-2">{backer.name}</span>
+                      <p className="mt-1 line-clamp-2 text-sm leading-snug text-ink-2">
+                        <span className="font-medium text-ink">{backer.name}</span>
                         {backer.detail ? ` - ${backer.detail}` : ''}
                       </p>
                     ) : (
-                      <p className="mt-1 text-[11px] leading-snug text-ink-3">{cap.whyNow}</p>
+                      <p className="mt-1 text-sm leading-snug text-ink-2">{cap.whyNow}</p>
                     )}
                   </Link>
                 </li>
@@ -214,17 +272,17 @@ export function SimpleHome({
               <li key={theme.slug}>
                 <Link
                   href={`/themes/${theme.slug}`}
-                  className="-mx-1 flex items-start gap-2.5 rounded px-1 py-2.5 transition hover:bg-panel/60"
+                  className="-mx-1 flex min-h-11 items-start gap-2.5 rounded px-1 py-2.5 transition hover:bg-panel/60"
                 >
-                  <span className="mt-0.5 shrink-0 text-[15px] leading-none" aria-hidden>
+                  <span className="mt-0.5 shrink-0 text-base leading-none" aria-hidden>
                     {theme.emoji}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-baseline gap-x-2">
-                      <span className="text-[13px] font-medium text-ink-title">{theme.name}</span>
-                      <span className="text-[11px] uppercase tracking-[0.1em] text-ink-dim">{theme.maturity}</span>
+                      <span className="text-base font-medium text-ink-title">{theme.name}</span>
+                      <span className="whitespace-nowrap text-xs uppercase tracking-[0.1em] text-ink-2">{theme.maturity}</span>
                     </span>
-                    <span className="mt-0.5 block text-[11px] leading-snug text-ink-3">{theme.thesis}</span>
+                    <span className="mt-0.5 block text-sm leading-snug text-ink-2">{theme.thesis}</span>
                   </span>
                 </Link>
               </li>
@@ -236,9 +294,9 @@ export function SimpleHome({
       <div className="px-1 pt-1">
         <Link
           href="/radar"
-          className="inline-flex items-center gap-1.5 text-[12px] font-medium text-ink-3 transition hover:text-accent"
+          className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-ink-2 transition hover:text-accent"
         >
-          Explore everything Lyra tracks <ArrowRight size={13} />
+          Explore everything Lyra tracks <ArrowRight size={14} aria-hidden />
         </Link>
       </div>
     </div>

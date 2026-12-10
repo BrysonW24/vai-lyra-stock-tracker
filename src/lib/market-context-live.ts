@@ -114,10 +114,13 @@ const signedFixed = (v: number, dp: number) => {
   const r = Number(v.toFixed(dp));
   return `${r > 0 ? '+' : r < 0 ? '-' : ''}${Math.abs(r).toFixed(dp)}`;
 };
+/** Every change figure names its unit and period: a bare "+0.23" is a finding in itself. */
+const POINTS_SINCE = ' percentage points since the previous reading';
+const PERCENT_SINCE_CLOSE = '% since the previous close';
 /** The change text, or nothing when it rounds to zero - "4.7% - 0.0 -" reads like a range. */
 const changeOrNone = (diff: number, dp: number): string | undefined => {
   if (!Number.isFinite(diff) || Number(diff.toFixed(dp)) === 0) return undefined;
-  return signedFixed(diff, dp);
+  return `${signedFixed(diff, dp)}${POINTS_SINCE}`;
 };
 const liveValue = (i: EconomyIndicator | undefined): i is EconomyIndicator =>
   !!i && i.provenance === 'live' && Number.isFinite(i.value);
@@ -195,7 +198,7 @@ export function macroRowsFromEconomy(indicators: EconomyIndicator[]): {
   if (liveValue(gdp) && Number.isFinite(gdp.annual)) {
     rows['GDP (YoY)'] = {
       value: `${gdp.annual.toFixed(1)}%`,
-      change: `${signedFixed(gdp.value, 1)}% qtr`,
+      change: `${signedFixed(gdp.value, 1)}% on the previous quarter`,
       direction: gdp.direction,
       source: 'ABS',
       sourceUrl: gdp.sourceUrl,
@@ -292,7 +295,7 @@ export async function getMacroContextLive(
         return {
           ...indicator,
           value: price.toFixed(4),
-          change: change !== null ? `${change >= 0 ? '+' : ''}${change.toFixed(2)}%` : undefined,
+          change: change !== null ? `${change >= 0 ? '+' : ''}${change.toFixed(2)}${PERCENT_SINCE_CLOSE}` : undefined,
           direction: change === null ? undefined : change > 0 ? ('up' as const) : change < 0 ? ('down' as const) : ('flat' as const),
         };
       }
@@ -305,7 +308,7 @@ export async function getMacroContextLive(
         return {
           ...indicator,
           value: price.toLocaleString('en-AU', { maximumFractionDigits: 1 }),
-          change: change !== null ? `${change >= 0 ? '+' : ''}${change.toFixed(2)}%` : undefined,
+          change: change !== null ? `${change >= 0 ? '+' : ''}${change.toFixed(2)}${PERCENT_SINCE_CLOSE}` : undefined,
           direction: change === null ? undefined : change > 0 ? ('up' as const) : change < 0 ? ('down' as const) : ('flat' as const),
         };
       }

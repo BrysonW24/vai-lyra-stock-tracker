@@ -30,10 +30,10 @@ export function SimpleEconomy({ read }: { read: EconomyRead }) {
       linkLabel="See what is behind it"
       chip={<SimpleChip tone="live">Live</SimpleChip>}
     >
-      <p className="text-[14px] leading-relaxed text-ink-title">{read.headline}</p>
-      <div className="mt-3 flex flex-wrap gap-1.5">
+      <p className="text-base leading-relaxed text-ink-title">{read.headline}</p>
+      <div className="mt-1 flex flex-wrap gap-x-2">
         {read.questions.map((q) => (
-          <Link key={q.id} href={`/economy#${q.id}`} className="rounded-full transition hover:opacity-80">
+          <Link key={q.id} href={`/economy#${q.id}`} className="inline-flex min-h-11 items-center rounded-full transition hover:opacity-80">
             <VerdictChip verdict={q.verdict} prefix={QUESTION_SHORT[q.id] ?? q.id} />
           </Link>
         ))}
