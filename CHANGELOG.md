@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.186.132] - 2026-12-11
+## [0.187.132] - 2026-12-11
 
 A level you typed is read across a share split on the exchange's own day.
 
@@ -16,6 +16,24 @@ A level you typed is read across a share split on the exchange's own day.
 - An ASX name is read on the Sydney session. It used to be read on the New York day, so a level typed after the ASX opened on a split day could be divided as if it were set before the split.
 - A level typed before the exchange opens on a split day is read as set before the split, in the app and in the scanner's alerts alike.
 - The alerts, the digest and the morning guide now decide whether a split has happened on that same exchange day. They used to go by your own date, so for about a day around a split they could divide a level the app had not divided yet.
+
+## [0.187.0] - 2026-12-11
+
+Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens.
+
+### Changed
+
+- The top bar fits a phone and Change my setup works: the wand opens a short list where you pick one answer to change and each saves only that answer, the search hint reads Search ticker, switched-off alerts read Alerts off in plain grey, and the setup screens can no longer write blanks or defaults over a saved answer.
+- Lyra works from the keyboard: the first Tab press is Skip to content, the focused control has a 2px blue ring, the Explore menu and Quick tour keep Tab inside and close on Escape, and a screen reader no longer hears each company named twice.
+- The questions about you: a chosen answer is a solid blue button with a tick, there is one Continue button, the risk answer says what it changes, and opened on their own the questions no longer show a progress bar for a journey you are not on.
+- The Explore menu opens on six pages in Simple view, each with a line on what it is for, the first page is called Home everywhere, and the menu's buttons and tiles are at least 44px high on a phone.
+- Simple home lists the names you watch, each with its price, today's move, how Lyra reads it and how far the price is from your level, and What's new opens on the last five releases.
+- Simple home no longer flashes not priced while a price is still being read: the book says Reading the price, then either the price or Could not read it, and shows Not priced yet instead of $0.00.
+- Strategy Lab no longer slides sideways on a tablet: the wide matches table scrolls inside its own box.
+- Solo counts a flat day the same way as the written read, a move under 0.05% is flat, and no move is ever shown as -0.0%.
+- Add holding says which box is wrong in a plain sentence, saves nothing until the boxes are right, and its boxes are full-size tap targets with no text under 12px on a phone.
+- Score changes say which two reads they compare on the home board and the Charts page, since the previous trading day or since the last scan, and a name shown with sample figures says so.
+- Trade plan: your own names come first, stop, target, risk and max position each have a plain sentence, it says Add a stop to see this instead of a dash, and it no longer prints an expected return worked out from placeholder history.
 
 ## [0.186.0] - 2026-12-11
 
@@ -4110,8 +4128,9 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.132...HEAD
-[0.186.132]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.186.132
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.132...HEAD
+[0.187.132]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.187.132
+[0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0
 [0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0
 [0.185.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.185.0
 [0.184.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.184.0

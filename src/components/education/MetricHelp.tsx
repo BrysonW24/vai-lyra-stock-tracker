@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, HelpCircle } from 'lucide-react';
 import { getModule, getModuleHref } from '@/lib/education';
 
@@ -24,6 +24,20 @@ interface MetricHelpProps {
  */
 export function MetricHelp({ moduleId, text, label, size = 12 }: MetricHelpProps) {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  // Escape closes the tip and puts focus back on its "?" (audit V4-117, V4-158). The tip is not a
+  // dialog - it covers nothing and Tab walks through it - so it does not trap focus.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      triggerRef.current?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
   const moduleEntry = getModule(moduleId);
   const body = text ?? moduleEntry?.definition;
   const linkLabel = label ?? moduleEntry?.title ?? 'Learn more';
@@ -33,6 +47,7 @@ export function MetricHelp({ moduleId, text, label, size = 12 }: MetricHelpProps
   return (
     <span className="relative inline-flex">
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-label={`What is ${linkLabel}`}
