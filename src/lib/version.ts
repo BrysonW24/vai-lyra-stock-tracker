@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.183.73',
+    date: '2026-12-11',
+    title: 'No text under 11px or tick box under 28px on a phone',
+    highlights: [
+      'A fallback logo badge too small to hold a letter at 11px is drawn as the coloured tile alone; the ticker is printed beside it.',
+      'Labels on the investigation graph are drawn at 11px, up from 9px.',
+      'On a touch screen tick boxes and radio buttons are 28px, up from 24px, and the "All catalysts" and "Updates" text links have a taller tap area on a phone.',
+    ],
+  },
+  {
     version: '0.183.0',
     date: '2026-12-10',
     title: 'Train 27: your own day, a reference stock list, marked samples, honest reads',

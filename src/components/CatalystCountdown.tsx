@@ -184,7 +184,7 @@ export function CatalystCountdown({
           <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-3">
             <Timer size={13} className="text-ink-dim" /> Big moments
           </p>
-          <a href="#catalyst-radar" className="shrink-0 font-mono text-[10px] text-ink-3 transition hover:text-ink-title">
+          <a href="#catalyst-radar" className="inline-flex shrink-0 items-center font-mono text-[10px] text-ink-3 transition hover:text-ink-title max-sm:min-h-[28px]">
             All catalysts →
           </a>
         </div>
@@ -213,7 +213,7 @@ export function CatalystCountdown({
             </span>
           ) : null}
         </p>
-        <a href="#catalyst-radar" className="shrink-0 font-mono text-[10px] text-ink-3 transition hover:text-ink-title">
+        <a href="#catalyst-radar" className="inline-flex shrink-0 items-center font-mono text-[10px] text-ink-3 transition hover:text-ink-title max-sm:min-h-[28px]">
           All catalysts →
         </a>
       </div>

@@ -111,7 +111,7 @@ export function InvestigationGraph({ findings }: { findings?: Finding[] }) {
                   strokeOpacity={active && !act ? 0.25 : 1}
                 />
                 {act && (
-                  <text x={mx} y={my - 3} textAnchor="middle" className="fill-ink-3" style={{ fontSize: 9 }}>
+                  <text x={mx} y={my - 3} textAnchor="middle" className="fill-ink-3" style={{ fontSize: 11 }}>
                     {e.relationshipType.replace(/_/g, ' ')}
                   </text>
                 )}
@@ -137,7 +137,7 @@ export function InvestigationGraph({ findings }: { findings?: Finding[] }) {
                 <text textAnchor="middle" dy="0.32em" style={{ fill: color, fontSize: 11, fontWeight: 600 }}>
                   {n.ref ?? n.name.slice(0, 6)}
                 </text>
-                <text textAnchor="middle" y={r + 12} className="fill-ink-2" style={{ fontSize: 9 }}>
+                <text textAnchor="middle" y={r + 12} className="fill-ink-2" style={{ fontSize: 11 }}>
                   {n.name.length > 22 ? `${n.name.slice(0, 21)}…` : n.name}
                 </text>
               </g>

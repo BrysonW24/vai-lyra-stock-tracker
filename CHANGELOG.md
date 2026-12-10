@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.183.73] - 2026-12-11
+
+No text under 11px or tick box under 28px on a phone.
+
+### Changed
+
+- A fallback logo badge too small to hold a letter at 11px is drawn as the coloured tile alone; the ticker is printed beside it.
+- Labels on the investigation graph are drawn at 11px, up from 9px.
+- On a touch screen tick boxes and radio buttons are 28px, up from 24px, and the "All catalysts" and "Updates" text links have a taller tap area on a phone.
+
 ## [0.183.0] - 2026-12-10
 
 Train 27: your own day, a reference stock list, marked samples, honest reads.
@@ -4045,7 +4055,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.73...HEAD
+[0.183.73]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.183.73
 [0.183.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.183.0
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
 [0.181.27]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.27

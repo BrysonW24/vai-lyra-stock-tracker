@@ -38,15 +38,19 @@ export function TickerLogo({ symbol, companyName, size = 18 }: TickerLogoProps) 
   const exhausted = idx >= sources.length;
 
   if (exhausted) {
+    // The letter is decoration (the ticker is printed beside the badge), and a badge under 22px
+    // cannot hold a letter at the 11px minimum. So a small badge is the coloured tile alone.
+    const letterPx = Math.round(size * 0.5);
+    const showLetter = letterPx >= 11;
     return (
       <span
         className="grid shrink-0 place-items-center rounded border border-line-strong font-mono font-semibold text-white"
-        style={{ width: dim, height: dim, backgroundColor: `hsl(${hueFromString(symbol)}, 55%, 32%)`, fontSize: `${Math.round(size * 0.5)}px` }}
+        style={{ width: dim, height: dim, backgroundColor: `hsl(${hueFromString(symbol)}, 55%, 32%)`, fontSize: showLetter ? `${letterPx}px` : undefined }}
         title={companyName ?? symbol}
         aria-label={companyName ?? symbol}
       >
         {/* The mark is a picture of a logo; the ticker is printed beside it. */}
-        <span aria-hidden="true">{symbol.charAt(0)}</span>
+        {showLetter ? <span aria-hidden="true">{symbol.charAt(0)}</span> : null}
       </span>
     );
   }

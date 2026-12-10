@@ -222,7 +222,7 @@ export function BriefingView({ briefings, source, book }: BriefingViewProps) {
         instead={
           <>
             Instead,{' '}
-            <a href="/updates" className="text-blue-info hover:underline">
+            <a href="/updates" className="text-blue-info hover:underline max-sm:inline-block max-sm:py-1">
               Updates
             </a>{' '}
             has the market read and how markets stand.
