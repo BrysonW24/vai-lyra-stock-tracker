@@ -2,7 +2,8 @@
  * The setup answers already saved for this person, for re-opening the profile question: the account's
  * row when signed in, this device's record otherwise. Null when there is nothing to show.
  */
-import type { OperatorProfile } from '@/lib/onboarding';
+import { loadDemoCarryover } from '@/lib/demo-carryover';
+import type { AlertPreferences, CapitalContext, OperatorProfile } from '@/lib/onboarding';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 
@@ -26,5 +27,48 @@ export async function loadSavedProfile(): Promise<OperatorProfile | null> {
     return res.ok && body?.ok ? (body.profile ?? null) : null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * One setup answer as it was last saved. `none`: never answered, so whatever the question shows is a
+ * first answer. `unknown`: it could not be read, so nothing may be written unless the reader changes it.
+ */
+export type SavedAnswer<T> = { state: 'saved'; value: T } | { state: 'none' } | { state: 'unknown' };
+
+export interface SavedSetup {
+  capital: SavedAnswer<CapitalContext>;
+  alerts: SavedAnswer<AlertPreferences>;
+}
+
+const UNKNOWN = { state: 'unknown' } as const;
+const NONE = { state: 'none' } as const;
+
+function answer<T extends object>(value: T | null | undefined): SavedAnswer<T> {
+  if (value === undefined) return UNKNOWN;
+  const answered = value !== null && Object.values(value).some((field) => field !== undefined && field !== null && field !== '');
+  return answered ? { state: 'saved', value: value as T } : NONE;
+}
+
+/**
+ * The saved Money and Alerts answers, for re-opening those questions on what the reader chose.
+ * `demoTour` is the signed-out tour of an account build, whose answers live on this device.
+ */
+export async function loadSavedSetup(demoTour: boolean): Promise<SavedSetup> {
+  if (!isSupabaseConfigured() || demoTour) {
+    const carried = demoTour ? loadDemoCarryover() : null;
+    return {
+      capital: answer(carried?.capital ?? loadOnboardingSummary()?.capital ?? null),
+      // A device keeps no alert choices of its own; only a tour's carried setup holds them.
+      alerts: answer(carried?.alerts ?? null),
+    };
+  }
+  try {
+    const res = await fetch('/api/onboarding', { cache: 'no-store' });
+    const body = await res.json();
+    if (!res.ok || !body?.ok) return { capital: UNKNOWN, alerts: UNKNOWN };
+    return { capital: answer<CapitalContext>(body.capital), alerts: answer<AlertPreferences>(body.alerts) };
+  } catch {
+    return { capital: UNKNOWN, alerts: UNKNOWN };
   }
 }

@@ -470,7 +470,8 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
 
             {/* Megaphone -> in-product changelog (Wiz pattern). Amber dot = an UNSEEN release.
                 Not on a phone: the bar has no room for it there (it cut the search box to
-                "Search a"), and the account menu already carries "What's new". */}
+                "Search a"), and the account menu already carries "What's new" - with this dot on
+                its button there, so an unseen release is still signalled. */}
             <Link
               href="/whats-new"
               title="What's new"
@@ -494,7 +495,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               <Wand2 size={16} />
             </Link>
 
-            <AccountMenu />
+            <AccountMenu unseenRelease={hasUnseenRelease} />
           </div>
         </header>
 

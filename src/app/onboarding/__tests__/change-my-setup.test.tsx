@@ -56,10 +56,10 @@ describe('/onboarding?replay=1', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Change my setup' })).toBeTruthy();
     const rows = within(screen.getByRole('list')).getAllByRole('link');
     expect(rows.map((row) => row.getAttribute('href'))).toEqual([
-      '/onboarding?beat=holdings',
-      '/onboarding?beat=watchlist',
-      '/onboarding?beat=profile',
-      '/onboarding?beat=capital',
+      '/onboarding?beat=holdings&only=1',
+      '/onboarding?beat=watchlist&only=1',
+      '/onboarding?beat=profile&only=1',
+      '/onboarding?beat=capital&only=1',
     ]);
     for (const row of rows) expect(row.className).toContain('min-h-11');
     expect(screen.getByRole('link', { name: /Back to Lyra/ }).className).toContain('min-h-11');
@@ -80,6 +80,6 @@ describe('/onboarding?replay=1', () => {
     configured = true;
     render(<OnboardingPage />);
     await screen.findByRole('heading', { level: 1, name: 'Change my setup' });
-    expect(screen.getByRole('link', { name: /Alerts/ }).getAttribute('href')).toBe('/onboarding?beat=alerts');
+    expect(screen.getByRole('link', { name: /Alerts/ }).getAttribute('href')).toBe('/onboarding?beat=alerts&only=1');
   });
 });

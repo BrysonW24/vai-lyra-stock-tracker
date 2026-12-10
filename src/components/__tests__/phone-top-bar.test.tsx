@@ -88,6 +88,28 @@ describe('the top bar on a phone', () => {
   });
 });
 
+describe('the unseen-release dot on a phone', () => {
+  it('moves to the account button, since the megaphone is hidden there', async () => {
+    window.localStorage.setItem('lyra.seenVersion', '0.0.1');
+    render(
+      <AppShellClient data={data} viewMode="simple" shortNav={false}>
+        <p>page</p>
+      </AppShellClient>,
+    );
+    const dot = await screen.findByTestId('unseen-release-dot');
+    expect(byLabel('Account menu').contains(dot)).toBe(true);
+    // Phone only: from 640px the megaphone carries its own dot.
+    expect(dot.className).toContain('sm:hidden');
+    fireEvent.click(byLabel('Account menu'));
+    expect(screen.getByRole('menuitem', { name: /What's new/ }).querySelector('[data-testid="unseen-release-row-dot"]')).toBeTruthy();
+  });
+
+  it('shows no dot once this version has been seen', () => {
+    render(<AccountMenu />);
+    expect(screen.queryByTestId('unseen-release-dot')).toBeNull();
+  });
+});
+
 describe('the alert pill', () => {
   it('says "Alerts off" in neutral grey, with no red, when alerts are muted', () => {
     saveAlertPrefsOnDevice({ mode: 'muted' });

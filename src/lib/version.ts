@@ -23,13 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.180.71',
+    version: '0.182.71',
     date: '2026-12-10',
     title: 'The top bar fits a phone, and "Change my setup" works',
     highlights: [
       'The wand button ("Guided setup") did nothing once setup was finished. It is now "Change my setup", it is also in the account menu so a phone has it, and it opens a short list: pick the one answer you want to change. Each one saves only that answer and adds to your book instead of replacing it.',
       'On a phone the search box no longer cuts its hint to "Search a": it reads "Search ticker", and "What\'s new" moved into the account menu to make room. The logo, the Solo pill and the account button are full-size tap targets.',
       'Alerts that are switched off read "Alerts off" in plain grey in both themes, not a red-dotted "Muted" pill that looked like a fault.',
+      'The "Money to invest" and "Alerts" questions opened from "Change my setup" now open on what you saved, and Continue writes nothing unless you changed something. Before, they opened blank, and Continue could replace your saved figures or alert mode with blanks and defaults.',
+      'Picking one thing from "Change my setup" ends after that one question. It no longer walks on to the next two. On Solo the holdings question says that adding a ticker you already hold replaces its shares and price.',
+      'On a phone the dot for release notes you have not opened is on the account button and beside "What\'s new" in its menu, since the megaphone is not in the bar there.',
       'The sign-up nudge while you look around says "You are looking around", matching the welcome screen, with full-size buttons on a phone.',
     ],
   },

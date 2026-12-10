@@ -6,13 +6,17 @@ import {
   createInitialOnboardingState,
   SETUP_PATHS,
   OnboardingState,
+  DEFAULT_ALERTS,
+  type AlertPreferences,
+  type CapitalContext,
   SetupPath,
   WatchlistItem,
   calculateSetupCompleteness,
   effectiveStepsFor,
 } from '@/lib/onboarding';
 import { accountSave } from '@/lib/account-save';
-import { loadSavedProfile } from '@/lib/saved-profile';
+import { loadSavedProfile, loadSavedSetup } from '@/lib/saved-profile';
+import { getPushSupportStatus } from '@/lib/push/client';
 import { syncOperatorProfile } from '@/lib/sync-onboarding';
 import { saveLocalHoldings, loadLocalHoldings } from '@/lib/local-portfolio';
 import { saveLocalWatchlist, loadLocalWatchlist } from '@/lib/local-watchlist';
@@ -64,6 +68,43 @@ const BEAT_STEPS: Record<Beat, number> = {
 /** The question after each one, in the order the setup checklist lists them. None means home. */
 const NEXT_BEAT: Partial<Record<Beat, Beat>> = { holdings: 'watchlist', watchlist: 'profile' };
 
+const onDemoTourNow = () => typeof document !== 'undefined' && /(?:^|;\s*)lyra_demo=1(?:;|$)/.test(document.cookie);
+
+/** One answer as text that ignores key order and unset fields, to tell "left as it opened" from "changed". */
+const fingerprint = (answer: object | undefined) =>
+  JSON.stringify(
+    Object.entries(answer ?? {})
+      .filter(([, value]) => value !== undefined)
+      .sort(([a], [b]) => a.localeCompare(b)),
+  );
+
+/** What the Money or Alerts question opened on. `firstAnswer`: nothing was saved, so Continue saves what is shown. */
+interface OpenedAnswer {
+  beat: Beat;
+  firstAnswer: boolean;
+  shown: string;
+  alerts?: AlertPreferences;
+}
+
+// The Money and Alerts questions open on the saved answer, never on blank defaults, and remember
+// what they opened on so an untouched Continue writes nothing over it.
+async function openOnSaved(beat: Beat, base: OnboardingState, opened: { current: OpenedAnswer | null }): Promise<OnboardingState> {
+  if (beat !== 'capital' && beat !== 'alerts') return base;
+  const saved = await loadSavedSetup(onDemoTourNow());
+  if (beat === 'capital') {
+    const capital: CapitalContext = { ...(saved.capital.state === 'saved' ? saved.capital.value : (base.capital ?? {})) };
+    // The form commits AUD when no currency is set. Doing it here keeps that out of "did they change it".
+    if (!capital.baseCurrency) capital.baseCurrency = 'AUD';
+    opened.current = { beat, firstAnswer: saved.capital.state === 'none', shown: fingerprint(capital) };
+    return { ...base, capital };
+  }
+  const alerts: AlertPreferences = { ...(saved.alerts.state === 'saved' ? saved.alerts.value : (base.alerts ?? DEFAULT_ALERTS)) };
+  // The panel turns Push off when this browser has not granted it; same reason.
+  if (alerts.pushEnabled && getPushSupportStatus().permission !== 'granted') alerts.pushEnabled = false;
+  opened.current = { beat, firstAnswer: saved.alerts.state === 'none', shown: fingerprint(alerts), alerts };
+  return { ...base, alerts };
+}
+
 function logActivation(event: string, detail: { step?: number; path?: string } = {}): void {
   try {
     void accountSave('/api/activation', {
@@ -94,6 +135,10 @@ export default function OnboardingPage() {
   const [singleBeat, setSingleBeat] = useState<Beat | null>(null);
   /** `?replay=1` ("Change my setup"): pick one answer to change, never the whole flow from blanks. */
   const [changing, setChanging] = useState(false);
+  /** Opened from "Change my setup": the visit ends after this one question instead of moving on to the next. */
+  const onlyThisBeat = useRef(false);
+  const opened = useRef<OpenedAnswer | null>(null);
+
   const addedHoldings = useRef(new Set<string>());
 
   // Mount: resume from a saved checkpoint if one exists (so a returning user picks up where they
@@ -138,11 +183,12 @@ export default function OnboardingPage() {
         setSingleBeat(beat as Beat);
         setHydrated(true);
       };
+      onlyThisBeat.current = params?.get('only') === '1';
       // The profile question opens on the saved answers, so Next cannot replace them unseen.
       if (beat === 'profile') {
         void loadSavedProfile().then((saved) => show(saved ? { ...base, profile: saved } : base));
       } else {
-        show(base);
+        void openOnSaved(beat as Beat, base, opened).then(show);
       }
       return;
     }
@@ -307,7 +353,15 @@ export default function OnboardingPage() {
   // One deferred question: save that answer only, then on to the next question, or home after the
   // last one - no Add-to-Home-Screen lesson, no success interstitial.
   const finishBeat = async (beat: Beat, demoTour: boolean, localMode: boolean) => {
-    const failed = await saveOnboardingBeat(beat, state, { localMode, demoTour, added: addedHoldings.current });
+    const was = opened.current?.beat === beat ? opened.current : null;
+    const shownNow = beat === 'capital' ? fingerprint(state.capital) : beat === 'alerts' ? fingerprint(state.alerts) : '';
+    const failed = await saveOnboardingBeat(beat, state, {
+      localMode,
+      demoTour,
+      added: addedHoldings.current,
+      untouched: Boolean(was && !was.firstAnswer && was.shown === shownNow),
+      openedAlerts: was?.alerts,
+    });
     if (shouldBlockCompletion(failed)) {
       setSaveError(`We could not save ${failed.join(', ')}. Your entries are kept - check your connection and tap Continue to retry.`);
       return;
@@ -316,7 +370,7 @@ export default function OnboardingPage() {
     if (localMode) stampDeviceOnboarded();
     clearOnboardingProgress();
     logActivation('beat_completed', { step: currentStep });
-    const next = NEXT_BEAT[beat];
+    const next = onlyThisBeat.current ? undefined : NEXT_BEAT[beat];
     if (!next) {
       router.replace('/');
       return;
@@ -341,7 +395,7 @@ export default function OnboardingPage() {
     // demo tour skips cloud writes entirely (the local persistence below is the demo's truth)
     // and completes like the unconfigured demo does. A signed-in user never carries this cookie
     // through onboarding, so live saves are unaffected.
-    const demoTour = typeof document !== 'undefined' && /(?:^|;\s*)lyra_demo=1(?:;|$)/.test(document.cookie);
+    const demoTour = onDemoTourNow();
     const localMode = !isSupabaseConfigured() || demoTour;
 
     if (singleBeat) {
@@ -731,6 +785,9 @@ export default function OnboardingPage() {
       mobileVisual={currentStep === 1 || currentStep === 3 /* Welcome + Market Universe have headroom for a compact strip */}
     >
       <SceneSlider sceneIndex={stepIndex}>
+        {singleBeat === 'holdings' && !isSupabaseConfigured() && (
+          <p className="mb-3 text-sm leading-snug text-ink-2">Adding a ticker you already hold replaces its shares and price.</p>
+        )}
         {renderStep()}
         {singleBeat && saveError && (
           <p role="alert" className="mt-3 rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-[12px] leading-snug text-negative-soft">

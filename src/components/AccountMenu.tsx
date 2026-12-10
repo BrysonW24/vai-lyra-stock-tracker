@@ -16,7 +16,11 @@ import { APP_VERSION, APP_VERSION_DATE, formatVersionDate } from '@/lib/version'
  * sign out). Alert mode lives here - colour-coded - so it is actually discovered, instead
  * of competing with the Live Wire bell in the top bar.
  */
-export function AccountMenu() {
+/**
+ * `unseenRelease`: this version's notes have not been opened. A phone has no megaphone in the bar
+ * (no room), so its dot sits on this button there, and on the "What's new" row at every width.
+ */
+export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean } = {}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
@@ -105,9 +109,14 @@ export function AccountMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Account menu"
-        className="grid h-11 w-11 place-items-center rounded-full border border-line-strong bg-panel text-lg leading-none transition hover:border-accent/60 sm:h-9 sm:w-9"
+        className="relative grid h-11 w-11 place-items-center rounded-full border border-line-strong bg-panel text-lg leading-none transition hover:border-accent/60 sm:h-9 sm:w-9"
       >
         <span aria-hidden>{avatar}</span>
+        {unseenRelease && (
+          <span data-testid="unseen-release-dot" className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-accent ring-2 ring-panel sm:hidden">
+            <span className="sr-only">New release notes</span>
+          </span>
+        )}
       </button>
 
       {open && (
@@ -259,7 +268,10 @@ export function AccountMenu() {
             onClick={() => setOpen(false)}
             className="flex items-center justify-between gap-2 border-t border-line px-3 py-2.5 text-[11px] text-ink-dim transition hover:bg-panel hover:text-ink-2 max-sm:min-h-11 max-sm:text-xs max-sm:text-ink-2"
           >
-            <span className="shrink-0 whitespace-nowrap">What&apos;s new</span>
+            <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+              What&apos;s new
+              {unseenRelease && <span data-testid="unseen-release-row-dot" className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />}
+            </span>
             <span className="text-right font-mono">
               v{APP_VERSION} <span className="opacity-60">· {formatVersionDate(APP_VERSION_DATE)}</span>
             </span>

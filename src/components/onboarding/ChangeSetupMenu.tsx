@@ -12,8 +12,9 @@ interface Choice {
 
 /**
  * "Change my setup" (board row 465, audit V4-147). Someone who has finished setup picks the ONE
- * answer they want to change. Each row opens that question on its own, which saves only that
- * answer and adds to a book instead of replacing it.
+ * answer they want to change. Each row opens that question on its own (`only=1`: the visit ends
+ * after it, with no walk on to the next question), which saves only that answer and adds to a book
+ * instead of replacing it.
  *
  * It is deliberately not the whole questionnaire again: that one starts from blank defaults and
  * example names, and finishing it would write those blanks over what the reader already saved.
@@ -22,8 +23,8 @@ const CHOICES: Choice[] = [
   { beat: 'holdings', icon: Briefcase, title: 'What you own', support: 'Add a holding. The ones you saved stay.' },
   { beat: 'watchlist', icon: Star, title: 'Names to watch', support: 'Add a name. Your saved list stays.' },
   { beat: 'profile', icon: Target, title: 'Goal and risk', support: 'Opens on the answers you gave.' },
-  { beat: 'capital', icon: Wallet, title: 'Money to invest', support: 'Answer again. Only this answer changes.' },
-  { beat: 'alerts', icon: BellRing, title: 'Alerts', support: 'Choose again which alerts you get.' },
+  { beat: 'capital', icon: Wallet, title: 'Money to invest', support: 'Opens on what you saved. Only this answer changes.' },
+  { beat: 'alerts', icon: BellRing, title: 'Alerts', support: 'Opens on the alerts you chose.' },
 ];
 
 export function ChangeSetupMenu({ soloMode }: { soloMode: boolean }) {
@@ -42,7 +43,7 @@ export function ChangeSetupMenu({ soloMode }: { soloMode: boolean }) {
         {choices.map(({ beat, icon: Icon, title, support }) => (
           <ListRow
             key={beat}
-            href={`/onboarding?beat=${beat}`}
+            href={`/onboarding?beat=${beat}&only=1`}
             leading={<Icon size={20} className="text-ink-3" aria-hidden />}
             title={title}
             support={support}
