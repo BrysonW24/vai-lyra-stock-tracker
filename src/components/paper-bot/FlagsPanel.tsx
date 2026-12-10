@@ -58,7 +58,7 @@ export function FlagsPanel({ flags, channels, alertsOn, onToggleAlerts }: FlagsP
       {alertsOn && (
         <div className="mb-2 flex items-center gap-2 rounded-cell border border-accent-border/30 bg-accent-tint/60 px-2.5 py-1.5">
           <BadgePercent size={11} className="shrink-0 text-accent" />
-          <p className="text-[10px] text-accent/70">Notified when any position moves <span className="font-semibold">±5%</span> - fills, approvals and risk blocks also flagged</p>
+          <p className="text-[10px] text-accent max-md:text-xs">Notified when any position moves <span className="font-semibold">±5%</span> - fills, approvals and risk blocks also flagged</p>
         </div>
       )}
 
