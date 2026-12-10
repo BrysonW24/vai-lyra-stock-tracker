@@ -25,12 +25,6 @@ interface Common {
   /** The support line carries facts the reader needs (a score behind a status word): wrap it, never cut it. */
   supportWraps?: boolean;
   href?: string;
-  /**
-   * Open `href` as a full page load (a plain link), not a client-side move. For a page that reads
-   * its address once when it loads: a client-side move to the same page with a new query leaves it
-   * mounted, so it never sees the new address (V5B-122: Change my setup rows did nothing on tap).
-   */
-  reload?: boolean;
   loading?: boolean;
 }
 type RowProps =
@@ -38,7 +32,7 @@ type RowProps =
   | (Common & { /** Escape hatch for something that is not a figure. */ rawTrailing: ReactNode; figures?: never });
 
 export function ListRow(props: RowProps) {
-  const { leading, title, support, supportWraps = false, href, reload = false, loading = false } = props;
+  const { leading, title, support, supportWraps = false, href, loading = false } = props;
   const row = 'flex min-h-11 w-full items-center gap-3 px-3 py-2';
   if (loading) {
     return (
@@ -78,11 +72,7 @@ export function ListRow(props: RowProps) {
   );
   return (
     <li className="list-none">
-      {href && reload ? (
-        <a href={href} className={row}>
-          {body}
-        </a>
-      ) : href ? (
+      {href ? (
         <Link prefetch={false} href={href} className={row}>
           {body}
         </Link>
