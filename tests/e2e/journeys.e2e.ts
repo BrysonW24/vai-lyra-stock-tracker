@@ -128,7 +128,7 @@ test.describe('someone already set up', () => {
     await page.getByTestId('ticker-more').locator('summary').click();
     await expect(page.getByText(/current metrics/i)).toBeVisible();
     await page.goto('/tickers/ZZZZQQ');
-    await expect(page.getByText('ZZZZQQ is not in the current scan')).toBeVisible();
+    await expect(page.getByText('We don't cover ZZZZQQ yet')).toBeVisible();
     await expectNoCrash(page);
   });
 
