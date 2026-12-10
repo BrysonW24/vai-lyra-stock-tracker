@@ -28,7 +28,7 @@ export const RELEASES: Release[] = [
     title: 'The graph reads in the light theme, and the radar filter chips are full-size on a tablet',
     highlights: [
       'The /graph page uses a darker colour set in the light theme: tickers in the rings and every ring and line read at 4.5:1 or better instead of 1.8:1.',
-      'The Signal Radar filter chips are 44px tall on a tablet as well as a phone.',
+      'The Signal Radar filter chips, the alerts pill and the Sign in and Create account banner links are 44px tall on a tablet as well as a phone.',
       'A name Lyra does not cover now says We don\'t cover it yet, with a search box, instead of the pilot and universe wording.',
       'The radar column help says what the MACD state means in plain words, with no engine names like bullish_above and no scan-over-scan.',
     ],
