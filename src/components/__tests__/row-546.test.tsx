@@ -4,6 +4,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ListRow } from '@/components/phone/ListRow';
 import { FindingCard } from '@/components/findings/FindingCard';
+import { DEMO_FINDINGS } from '@/lib/findings/demo-findings';
 import type { Finding } from '@/lib/findings/types';
 
 afterEach(cleanup);
@@ -31,7 +32,8 @@ describe('row 546', () => {
 
   it('a finding title and summary wrap in full, never truncate or clamp', () => {
     const long = 'A very long finding title that used to be cut off at the end of the card on a phone screen';
-    const finding = { id: 'f1', symbol: 'ABC', state: 'new', title: long, summary: long + ' and its summary', scores: { total: 0 } } as unknown as Finding;
+    // A real finding shape, from the demo list the feed renders, with the long words swapped in.
+    const finding: Finding = { ...DEMO_FINDINGS[0], title: long, summary: long + ' and its summary' };
     const { container } = render(<FindingCard finding={finding} onOpen={() => undefined} />);
     expect(container.textContent).toContain(long);
     expect(container.querySelector('.truncate')).toBeNull();
