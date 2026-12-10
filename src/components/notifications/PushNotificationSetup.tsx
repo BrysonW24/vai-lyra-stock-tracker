@@ -509,6 +509,15 @@ export function PushNotificationSetup() {
     }
   }
 
+  // Buttons that wait on something say what, in words tied to them (row 583).
+  const enableWhy = !support.supported
+    ? 'This browser cannot receive push notifications.'
+    : !vapidPublicKey
+      ? 'Push is not set up on this server yet, so it cannot be turned on here.'
+      : null;
+  const testWhy = pushEnabled ? null : 'Turn on push on this device first, then send a test.';
+  const telegramWhy = settingsLoaded && !telegramConnect;
+
   return (
     <div className="space-y-4">
       {signedOut && (
@@ -579,9 +588,13 @@ export function PushNotificationSetup() {
           {support.permission !== 'granted' ? (
             <button
               type="button"
-              onClick={enablePush}
-              disabled={!support.supported || !vapidPublicKey || busy !== null}
-              className={successButton}
+              onClick={() => {
+                if (!enableWhy) void enablePush();
+              }}
+              disabled={busy !== null}
+              aria-disabled={enableWhy !== null}
+              aria-describedby={enableWhy ? 'push-enable-why' : undefined}
+              className={`${successButton} aria-disabled:opacity-40`}
             >
               <BellRing size={13} /> {busy === 'push-enable' ? 'Enabling...' : activePushCount > 0 ? 'Enable on this device' : 'Enable push'}
             </button>
@@ -590,10 +603,29 @@ export function PushNotificationSetup() {
               <X size={13} /> {busy === 'push-disable' ? 'Disabling...' : 'Disable push'}
             </button>
           )}
-          <button type="button" onClick={sendTest} disabled={!pushEnabled || busy !== null} className={secondaryButton}>
+          <button
+            type="button"
+            onClick={() => {
+              if (!testWhy) void sendTest();
+            }}
+            disabled={busy !== null}
+            aria-disabled={testWhy !== null}
+            aria-describedby={testWhy ? 'push-test-why' : undefined}
+            className={`${secondaryButton} aria-disabled:opacity-40`}
+          >
             <BellRing size={13} /> {busy === 'test' ? 'Sending...' : 'Send test'}
           </button>
         </div>
+        {support.permission !== 'granted' && enableWhy && (
+          <p id="push-enable-why" className="text-xs leading-snug text-ink-3">
+            {enableWhy}
+          </p>
+        )}
+        {testWhy && (
+          <p id="push-test-why" className="text-xs leading-snug text-ink-3">
+            {testWhy}
+          </p>
+        )}
 
         {testResult && (
           <div className="mt-2 rounded-md border border-line-strong bg-panel p-3 text-[12px]">
@@ -643,10 +675,19 @@ export function PushNotificationSetup() {
           </p>
           {/* One tap, no chat ID: the pair API mints a deep link, Telegram sends /start from the
               person's own chat and the webhook writes the channel. */}
-          <button type="button" onClick={connectTelegram} disabled={busy !== null || !telegramConnect} className={`${secondaryButton} w-full justify-center gap-1.5`}>
+          <button
+            type="button"
+            onClick={() => {
+              if (telegramConnect) void connectTelegram();
+            }}
+            disabled={busy !== null || !settingsLoaded}
+            aria-disabled={!telegramConnect}
+            aria-describedby={telegramWhy ? 'telegram-connect-why' : undefined}
+            className={`${secondaryButton} w-full justify-center gap-1.5 aria-disabled:opacity-40`}
+          >
             <TelegramLogo size={14} /> {telegramVerified ? 'Reconnect Telegram' : 'Connect Telegram'}
           </button>
-          {settingsLoaded && !telegramConnect && <p className="mt-1.5 text-[11px] leading-snug text-accent">{CONNECT_UNAVAILABLE}</p>}
+          {telegramWhy && <p id="telegram-connect-why" className="mt-1.5 text-[11px] leading-snug text-accent max-md:text-xs">{CONNECT_UNAVAILABLE}</p>}
           {connectUrl && !telegramVerified && (
             <a
               href={connectUrl}
