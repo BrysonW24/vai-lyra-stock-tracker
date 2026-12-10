@@ -31,6 +31,7 @@ export const RELEASES: Release[] = [
       'A line above the rows says what the two numbers are: the score out of 100 and its change since the last scan.',
       'The filter chips are big enough to tap, and a line under them says in plain words what the chosen filter keeps.',
       'The Compact switch is shown only where the table is, since it did nothing to the phone list.',
+      'No text on the radar is under 12px on a phone, including the detail that opens from a row, its chart labels and the help panel. The close button on that detail is a full 44px target.',
     ],
   },
   {
@@ -39,8 +40,10 @@ export const RELEASES: Release[] = [
     title: 'Radar and holdings tables fit the screen on a laptop',
     highlights: [
       'On a laptop the radar table no longer runs off the right edge. It shows the columns there is room for, and Explain now sits straight after Signal status with its own heading, so it is always on screen.',
-      'The holdings table takes the full width of the page, with Unrealised P/L beside Market value and the remove button always in view. The add, plan and import panels sit in a row underneath, and an Add holding link in the table header goes to the form.',
-      'Both tables have a Show all columns button for the full grid, which scrolls sideways. The choice is remembered on this device. Phone screens are unchanged.',
+      'The holdings table takes the full width of the page, with Unrealised P/L beside Market value and the remove button always in view. On a laptop it also shows what you paid (Avg price) and how long you have held each name; when room runs out RSI and MACD go first, then Risk.',
+      'Under the holdings table the Add holding and broker import forms sit side by side, with your plans and the signal overlay together beside or below them, so no card is left as an empty strip. While your plans load the card says so. An Add holding link in the table header goes to the form.',
+      'The button on both tables says how many columns are left out, for example "Show 9 more columns", so a missing column is never taken for missing data. It opens the full grid, which scrolls sideways, and then reads "Show fewer columns". The choice is remembered on this device.',
+      'A tablet keeps the table: it shows wherever its always-on columns fit (a 600px space or wider), and the short list only below that. Phone screens are unchanged.',
     ],
   },
   {

@@ -36,11 +36,24 @@ beforeEach(() => {
   mode.account = true;
   installMemoryStorage();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  document.documentElement.style.fontSize = '';
+});
 
 /** The page font is 15px, so the 1161px box of a 1280 screen is 77.4rem. */
 const ROOT_PX = 15;
 const BOX_AT_1280 = 1161 / ROOT_PX;
+/** The same box on a 1440 screen, and the narrowest a 768 tablet gives a table inside a padded card. */
+const BOX_PX_AT_1440 = 1321;
+const BOX_PX_AT_768 = 768 - 40 - 2 - 24;
+
+/** Lay the page out as a browser would: jsdom has no layout, so the box width is given. */
+function measureBoxAs(px: number) {
+  document.documentElement.style.fontSize = `${ROOT_PX}px`;
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: px, height: 0, top: 0, left: 0, right: px, bottom: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect);
+}
 
 const classesOf = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
 
@@ -162,6 +175,42 @@ describe('the radar table', () => {
     expect(fixedRem(table, 'min-w')).toBe(neededRem(table, 0));
   });
 
+  it('says how many columns are left out: 9 at 1280 with an account, 8 on Solo, and "Show fewer columns" once all show', () => {
+    measureBoxAs(1161);
+    const account = render(<SignalTable signals={signals} />);
+    const button = screen.getByRole('button', { name: 'Show 9 more columns' });
+    // The count is the columns with no room at this width.
+    expect(headers(screen.getByRole('table')).filter((th) => showsFromRem(th) > BOX_AT_1280)).toHaveLength(9);
+    fireEvent.click(button);
+    expect(screen.getByRole('button', { name: 'Show fewer columns' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show fewer columns' }));
+    account.unmount();
+
+    mode.account = false;
+    render(<SignalTable signals={signals} />);
+    expect(screen.getByRole('button', { name: 'Show 8 more columns' })).toBeTruthy();
+  });
+
+  it('counts fewer left out on a wider screen, and offers nothing when every column fits', () => {
+    measureBoxAs(BOX_PX_AT_1440);
+    const wide = render(<SignalTable signals={signals} />);
+    expect(screen.getByRole('button', { name: 'Show 8 more columns' })).toBeTruthy();
+    wide.unmount();
+
+    measureBoxAs(136 * ROOT_PX);
+    render(<SignalTable signals={signals} />);
+    expect(screen.queryByRole('button', { name: /more column|all columns|fewer columns/ })).toBeNull();
+  });
+
+  it('is a table, not the short list, on a 768 tablet, and wherever its always-on columns fit', () => {
+    render(<SignalTable signals={signals} />);
+    const table = screen.getByRole('table');
+    const tableFrom = showsFromRem(table.parentElement as HTMLElement);
+    expect(tableFrom * ROOT_PX).toBeLessThanOrEqual(BOX_PX_AT_768);
+    // The switch is at the narrowest box the always-on columns fit, so the list never shows where the table could.
+    expect(tableFrom).toBe(neededRem(table, tableFrom));
+  });
+
   it('swaps the table for the short list at one box width, so one of them always shows', () => {
     const { container } = render(<SignalTable signals={signals} />);
     const tableBox = screen.getByRole('table').parentElement as HTMLElement;
@@ -195,6 +244,58 @@ describe('the holdings table', () => {
     expect(cells[cols.indexOf('Unrealised P/L')].textContent).toBe('$200.00 / 20.0%');
     expect(showsFromRem(cells[cols.indexOf('Unrealised P/L')])).toBe(0);
     expect(within(cells[cols.indexOf('Remove')]).getByRole('button', { name: 'Remove NVDA' })).toBeTruthy();
+  });
+
+  it('shows what was paid and how long it has been held at 1280, and drops RSI and MACD first, then Risk', () => {
+    render(<PortfolioView data={bookData} />);
+    const table = screen.getByRole('table');
+    const from = Object.fromEntries(headers(table).map((th) => [th.textContent?.trim(), showsFromRem(th)]));
+    for (const name of ['Avg Price', 'Held', 'Signal', 'Action']) expect(from[name], name).toBeLessThanOrEqual(BOX_AT_1280);
+    // The later a column shows, the sooner it is dropped as the box narrows.
+    expect(from.RSI).toBeGreaterThan(from.Risk);
+    expect(from.MACD).toBeGreaterThan(from.Risk);
+    expect(from.Risk).toBeGreaterThan(Math.max(from['Avg Price'], from.Held));
+    // The body cells follow their headers, so a figure never shows under the wrong heading.
+    const row = within(table).getAllByRole('row')[1];
+    const cells = Array.from(row.querySelectorAll('td'));
+    expect(cells.map(showsFromRem)).toEqual(headers(table).map(showsFromRem));
+  });
+
+  it('says how many columns are left out: 5 at 1280 and at 1440', () => {
+    measureBoxAs(1161);
+    const narrow = render(<PortfolioView data={bookData} />);
+    expect(headers(screen.getByRole('table')).filter((th) => showsFromRem(th) > BOX_AT_1280).map((th) => th.textContent)).toEqual(['Qty', 'Current', 'RSI', 'MACD', 'Risk']);
+    fireEvent.click(screen.getByRole('button', { name: 'Show 5 more columns' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show fewer columns' }));
+    narrow.unmount();
+
+    measureBoxAs(BOX_PX_AT_1440);
+    render(<PortfolioView data={bookData} />);
+    expect(screen.getByRole('button', { name: 'Show 5 more columns' })).toBeTruthy();
+  });
+
+  it('is a table, not the short list, on a 768 tablet, with the gain or loss in it', () => {
+    render(<PortfolioView data={bookData} />);
+    const table = screen.getByRole('table');
+    const tableFrom = showsFromRem(table.parentElement as Element);
+    expect(tableFrom * ROOT_PX).toBeLessThanOrEqual(BOX_PX_AT_768);
+    const showing = headers(table).filter((th) => showsFromRem(th) <= BOX_PX_AT_768 / ROOT_PX).map((th) => th.textContent?.trim());
+    expect(showing).toEqual(['Ticker', 'Your plan', 'Avg Price', 'Market Value', 'Unrealised P/L', 'Remove']);
+  });
+
+  it('keeps the two short per-holding cards together under the table, beside the two forms', () => {
+    const { container } = render(<PortfolioView data={bookData} />);
+    const card = (name: string) => classesOf(container.querySelector(`[data-card="${name}"]`) as Element);
+    const add = classesOf(document.getElementById('add-holding') as Element);
+    // Desktop: each form runs the full height of its column, and the two cards stack in the third.
+    for (const form of [add, card('import')]) expect(form).toContain('xl:row-span-2');
+    expect(card('plans')).toEqual(expect.arrayContaining(['xl:col-start-3', 'xl:row-start-1']));
+    expect(card('overlay')).toEqual(expect.arrayContaining(['xl:col-start-3', 'xl:row-start-2']));
+    // Tablet: the forms share the first row and the cards the second.
+    expect(add).toEqual(expect.arrayContaining(['md:col-start-1', 'md:row-start-1']));
+    expect(card('import')).toEqual(expect.arrayContaining(['md:col-start-2', 'md:row-start-1']));
+    expect(card('plans')).toEqual(expect.arrayContaining(['md:col-start-1', 'md:row-start-2']));
+    expect(card('overlay')).toEqual(expect.arrayContaining(['md:col-start-2', 'md:row-start-2']));
   });
 
   it('shows every column behind "Show all columns"', () => {

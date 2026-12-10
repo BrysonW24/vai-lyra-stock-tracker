@@ -23,7 +23,7 @@ import {
 } from '@/lib/local-watchlist';
 import { stateLabel } from '@/lib/portfolio-actions';
 import { useDirectCalls } from '@/components/DirectCalls';
-import { AllColumnsButton, FIT_BOX, LIST_UNTIL, TABLE_FROM, showFrom, useAllColumns, type ShowFrom } from '@/components/tables/fit';
+import { AllColumnsButton, FIT_BOX, LIST_UNTIL, TABLE_FROM, hiddenColumns, showFrom, useAllColumns, useBoxRem, type ShowFrom } from '@/components/tables/fit';
 
 // Per-column plain-English help + the academy module it deep-links to. Native title=
 // tooltips read this on hover; the header "?" drawer renders the same set so the two
@@ -152,6 +152,9 @@ export function SignalTable({
   const [sort, setSort] = useState<SortMode>('score');
   const [dense, setDense] = useState(true);
   const [allColumns, setAllColumns] = useAllColumns('radar');
+  const [tableBox, tableBoxRem] = useBoxRem<HTMLDivElement>();
+  // Solo has no Last Alert column, so it is not counted among the ones left out.
+  const columnFroms = (Object.keys(COLUMNS) as ColumnName[]).filter((name) => showLastAlert || name !== 'lastAlert').map((name) => COLUMNS[name][1]);
   /** Header cell: width plus when it shows. Body cell: when it shows. */
   const head = (name: ColumnName) => `${COLUMNS[name][0]} ${showFrom(COLUMNS[name][1], allColumns)}`;
   const cell = (name: ColumnName) => showFrom(COLUMNS[name][1], allColumns);
@@ -264,7 +267,7 @@ export function SignalTable({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-3 py-3">
         <div>
           <div className="flex items-center gap-1.5">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">{title}</p>
+            <p className="text-[11px] max-md:text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">{title}</p>
             <HelpDrawer
               title="What do these columns mean?"
               subtitle="Every column on the radar, in plain English"
@@ -278,7 +281,7 @@ export function SignalTable({
         </div>
         {!compact && (
           <div className="flex flex-wrap items-center gap-2">
-            <label className="flex h-[44px] items-center gap-2 rounded-cell border border-line-strong bg-panel px-2 text-[11px] text-ink-3 sm:h-8">
+            <label className="flex h-[44px] items-center gap-2 rounded-cell border border-line-strong bg-panel px-2 text-[11px] max-md:text-xs text-ink-3 sm:h-8">
               <Search size={14} />
               <input
                 className="w-32 bg-transparent font-mono text-base text-ink-title outline-none placeholder:text-ink-dim sm:text-xs"
@@ -288,7 +291,7 @@ export function SignalTable({
                 onChange={(event) => setSearch(event.target.value)}
               />
             </label>
-            <label className="flex h-[44px] items-center gap-2 rounded-cell border border-line-strong bg-panel px-2 text-[11px] text-ink-3 sm:h-8">
+            <label className="flex h-[44px] items-center gap-2 rounded-cell border border-line-strong bg-panel px-2 text-[11px] max-md:text-xs text-ink-3 sm:h-8">
               <ListFilter size={14} />
               <select aria-label="Sort signals by" className="bg-transparent font-mono text-base text-ink-title outline-none sm:text-xs" value={sort} onChange={(event) => setSort(event.target.value as SortMode)}>
                 <option value="score">Score</option>
@@ -299,10 +302,10 @@ export function SignalTable({
                 <option value="volume">Volume</option>
               </select>
             </label>
-            <AllColumnsButton all={allColumns} onChange={setAllColumns} />
+            <AllColumnsButton all={allColumns} onChange={setAllColumns} hidden={hiddenColumns(columnFroms, tableBoxRem)} />
             <button
               type="button"
-              className="hidden h-8 items-center gap-2 rounded-cell border border-line-strong bg-panel px-2 text-[11px] text-ink-2 transition hover:text-ink md:flex"
+              className="hidden h-8 items-center gap-2 rounded-cell border border-line-strong bg-panel px-2 text-[11px] max-md:text-xs text-ink-2 transition hover:text-ink md:flex"
               onClick={() => setDense((value) => !value)}
             >
               <Rows3 size={14} />
@@ -319,7 +322,7 @@ export function SignalTable({
               type="button"
               aria-pressed={filter === item.value}
               className={[
-                'shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] transition max-md:min-h-11 max-md:min-w-11 max-md:px-3 max-md:text-xs',
+                'shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] max-md:text-xs transition max-md:min-h-11 max-md:min-w-11 max-md:px-3 max-md:text-xs',
                 filter === item.value
                   ? 'border-accent bg-accent-tint/80 text-accent'
                   : 'border-line-strong bg-panel text-ink-3 hover:text-ink-title',
@@ -338,7 +341,7 @@ export function SignalTable({
         </p>
       )}
 
-      <div className={FIT_BOX}>
+      <div ref={tableBox} className={FIT_BOX}>
       <div data-view="table" className={`${TABLE_FROM} overflow-x-auto`}>
         <table className={`w-full table-fixed text-left text-xs ${allColumns ? (showLastAlert ? 'min-w-[136rem]' : 'min-w-[128rem]') : ''}`}>
           <thead className="sticky top-0 z-10 bg-chrome font-mono uppercase text-ink-3">

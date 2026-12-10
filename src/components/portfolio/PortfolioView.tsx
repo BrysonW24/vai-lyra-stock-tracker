@@ -21,28 +21,32 @@ import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useSplitHistory } from '@/lib/use-split-history';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
-import { AllColumnsButton, FIT_BOX, LIST_UNTIL, TABLE_FROM, showFrom, useAllColumns, type ShowFrom } from '@/components/tables/fit';
+import { AllColumnsButton, FIT_BOX, LIST_UNTIL, TABLE_FROM, hiddenColumns, showFrom, useAllColumns, useBoxRem, type ShowFrom } from '@/components/tables/fit';
 
 // Each holdings column: its fixed width, and the box width (rem) from which it has room to show
-// (0 = always). The columns showing at any box width add up to no more than that width: 39.5rem
-// always, 50.5 from 52, 58.5 from 60, 63.5 from 64, 75 from 76, 88.5 from 90 and all 107.5 from 110.
+// (0 = always). What a holder looks for first stays longest: the name, the plan, what it is worth
+// and the gain or loss always show; then what they paid, how long they have held it, the signal and
+// the action. Risk goes before those, and RSI and MACD go first of all. The columns showing at any
+// box width add up to no more than that width (the table shows from a 40rem box): 39.5rem always, 46 from 46, 53 from 54, 64 from 64,
+// 72 from 72, 77 from 77, 88.5 from 90, 95.5 from 96 and all 107.5 from 110.
 const COLUMNS = {
   ticker: ['w-28', 0],
   plan: ['w-48', 0],
-  weight: ['w-20', 64],
-  qty: ['w-20', 76],
-  avg: ['w-[6.5rem]', 90],
-  current: ['w-[6.5rem]', 76],
+  weight: ['w-20', 77],
+  qty: ['w-20', 90],
+  avg: ['w-[6.5rem]', 46],
+  current: ['w-[6.5rem]', 90],
   value: ['w-28', 0],
   pnl: ['w-40', 0],
-  held: ['w-28', 110],
-  signal: ['w-44', 52],
+  held: ['w-28', 54],
+  signal: ['w-44', 64],
   rsi: ['w-16', 110],
   macd: ['w-32', 110],
-  risk: ['w-28', 90],
-  action: ['w-32', 60],
+  risk: ['w-28', 96],
+  action: ['w-32', 72],
   remove: ['w-14', 0],
 } as const satisfies Record<string, readonly [string, ShowFrom]>;
+const COLUMN_FROMS = Object.values(COLUMNS).map(([, from]) => from);
 type ColumnName = keyof typeof COLUMNS;
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -76,6 +80,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
   const [removing, setRemoving] = useState<string | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
   const [allColumns, setAllColumns] = useAllColumns('holdings');
+  const [tableBox, tableBoxRem] = useBoxRem<HTMLDivElement>();
   /** Header cell: width plus when it shows. Body cell: when it shows. */
   const head = (name: ColumnName) => `px-3 py-2 ${COLUMNS[name][0]} ${showFrom(COLUMNS[name][1], allColumns)}`;
   const cell = (name: ColumnName) => `px-3 py-2 ${showFrom(COLUMNS[name][1], allColumns)}`;
@@ -224,7 +229,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
             </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
-              {holdings.length > 0 && <AllColumnsButton all={allColumns} onChange={setAllColumns} />}
+              {holdings.length > 0 && <AllColumnsButton all={allColumns} onChange={setAllColumns} hidden={hiddenColumns(COLUMN_FROMS, tableBoxRem)} />}
               {/* From a tablet up the form is below the whole table; on a phone it already follows the list. */}
               <a
                 href="#add-holding"
@@ -249,7 +254,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
           ) : (
             <>
               {/* relative: keeps the header's screen-reader label inside this scroll box, not past the page edge */}
-              <div className={FIT_BOX}>
+              <div ref={tableBox} className={FIT_BOX}>
               <div data-view="table" className={`relative ${TABLE_FROM} overflow-x-auto`}>
                 <table className={`w-full table-fixed text-left text-xs ${allColumns ? 'min-w-[108rem]' : ''}`}>
                   <thead className="bg-chrome font-mono uppercase text-ink-3">
@@ -391,8 +396,14 @@ export function PortfolioView({ data }: { data: DashboardData }) {
           )}
         </div>
 
-        <aside className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3 [&>*]:min-w-0">
-          <section id="add-holding" className="terminal-panel scroll-mt-24 rounded-panel p-3">
+        {/*
+          Under the table: the two forms side by side, and the two short per-holding cards (your plans,
+          the signal overlay) together, so a short card never sits as a strip between two tall forms.
+          Tablet: forms on the first row, the two cards on the second. Desktop: the forms in two
+          columns and the two cards stacked in the third. A phone keeps the order they are written in.
+        */}
+        <aside className={`grid items-start gap-3 md:grid-cols-2 ${holdings.length > 0 ? 'xl:grid-cols-3 xl:grid-rows-[auto_1fr]' : ''} [&>*]:min-w-0`}>
+          <section id="add-holding" className="terminal-panel scroll-mt-24 rounded-panel p-3 md:col-start-1 md:row-start-1 xl:row-span-2">
             <div className="flex items-center gap-2">
               <Plus className="text-accent" size={16} />
               <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Add holding</h2>
@@ -402,9 +413,13 @@ export function PortfolioView({ data }: { data: DashboardData }) {
             </div>
           </section>
 
-          {holdings.length > 0 && <HoldingPlans splitHistory={splitHistory} holdings={holdings} solo={soloMode} todayIso={todayIso} onRead={setPlanRead} />}
+          {holdings.length > 0 && (
+            <div data-card="plans" className="md:col-start-1 md:row-start-2 xl:col-start-3 xl:row-start-1">
+              <HoldingPlans splitHistory={splitHistory} holdings={holdings} solo={soloMode} todayIso={todayIso} onRead={setPlanRead} />
+            </div>
+          )}
 
-          <section className="terminal-panel rounded-panel p-3">
+          <section data-card="import" className="terminal-panel rounded-panel p-3 md:col-start-2 md:row-start-1 xl:row-span-2">
             <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Import from your broker</h2>
             <div className="mt-3">
               <ImportHoldings heldSymbols={holdings.map((holding) => holding.symbol)} />
@@ -412,7 +427,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
           </section>
 
           {holdings.length > 0 && (
-            <section className="terminal-panel rounded-panel p-3">
+            <section data-card="overlay" className="terminal-panel rounded-panel p-3 md:col-start-2 md:row-start-2 xl:col-start-3 xl:row-start-2">
               <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Portfolio signal overlay</h2>
               <div className="mt-3 space-y-3">
                 {holdings.map((holding) => (

@@ -29,7 +29,7 @@ const HELP = {
 function Bar({ label, value, max, pct }: { label: string; value: number; max: number; pct: number }) {
   return (
     <div>
-      <div className="flex items-center justify-between font-mono text-[10px] text-ink-3">
+      <div className="flex items-center justify-between font-mono text-[10px] max-md:text-xs text-ink-3">
         <span>{label}</span>
         <span className="text-ink-title">{value}/{max}</span>
       </div>
@@ -108,26 +108,26 @@ function SignalAiNarration({ symbol }: { symbol: string }) {
     return (
       <div className="rounded-cell border border-accent-border/60 bg-accent-tint/60 p-2.5">
         <AiGeneratedLabel size={11} />
-        <p className="mt-1 text-[11px] leading-snug text-ink-title">{text}</p>
+        <p className="mt-1 text-[11px] max-md:text-xs leading-snug text-ink-title">{text}</p>
       </div>
     );
   }
   if (phase === 'loading') {
-    return <p className="rounded-cell border border-line p-2.5 text-[11px] text-ink-3">Writing a plain-English read of this setup…</p>;
+    return <p className="rounded-cell border border-line p-2.5 text-[11px] max-md:text-xs text-ink-3">Writing a plain-English read of this setup…</p>;
   }
   if (phase === 'offer') {
     return (
       <button
         type="button"
         onClick={() => request(true)}
-        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-cell border border-pending/40 bg-blue-tint px-3 text-[11px] font-semibold text-pending transition hover:bg-blue-deep/25"
+        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-cell border border-pending/40 bg-blue-tint px-3 text-[11px] max-md:text-xs font-semibold text-pending transition hover:bg-blue-deep/25"
       >
         <Sparkles size={12} /> Explain this setup in plain English
       </button>
     );
   }
   if (phase === 'unavailable') {
-    return <p className="rounded-cell border border-line p-2.5 text-[11px] text-ink-3">No free answer is available right now - the figures here are the read.</p>;
+    return <p className="rounded-cell border border-line p-2.5 text-[11px] max-md:text-xs text-ink-3">No free answer is available right now - the figures here are the read.</p>;
   }
   return null;
 }
@@ -200,13 +200,13 @@ export function SignalDrawer({ signal: snapshot, onClose }: { signal: SignalRow 
         <span className="mb-1 inline-flex items-center gap-1.5">
           <TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={16} />
           <StatusBadge status={signal.status} />
-          <span className={`font-mono text-[11px] ${toneClass(signal.scoreDelta)}`}>{formatSignedNumber(signal.scoreDelta, 0)}</span>
+          <span className={`font-mono text-[11px] max-md:text-xs ${toneClass(signal.scoreDelta)}`}>{formatSignedNumber(signal.scoreDelta, 0)}</span>
         </span>
       }
     >
-      <p className="text-[11px] leading-snug text-ink-2">{HELP.score}</p>
+      <p className="text-[11px] max-md:text-xs leading-snug text-ink-2">{HELP.score}</p>
 
-      <p className="font-mono text-[10px] text-ink-dim">
+      <p className="font-mono text-[10px] max-md:text-xs text-ink-dim">
         {fresh
           ? `Refreshed ${new Date(fresh.asOf).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} - live engine numbers`
           : 'As of last page load - refreshing live numbers…'}
@@ -219,8 +219,8 @@ export function SignalDrawer({ signal: snapshot, onClose }: { signal: SignalRow 
           shared with the ticker page via buildScoreBreakdown so they never drift.
           NOT the raw indicator readings - those are in the section below. */}
       <div className="space-y-2 rounded-cell border border-line-strong bg-panel p-3">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">What makes the score</p>
-        <p className="-mt-1 text-[10px] leading-snug text-ink-dim">
+        <p className="text-[10px] max-md:text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">What makes the score</p>
+        <p className="-mt-1 text-[10px] max-md:text-xs leading-snug text-ink-dim">
           Points each factor added, out of its max - they sum to the {signal.score} score. Your live RSI / MACD / volume are below.
         </p>
         {buildScoreBreakdown(b).map((c) => (
@@ -240,15 +240,15 @@ export function SignalDrawer({ signal: snapshot, onClose }: { signal: SignalRow 
               <span className="text-ink-3">{m.k}</span>
               <span className="text-ink">{m.v}</span>
             </div>
-            <p className="mt-1 text-[11px] leading-snug text-ink-2">{m.help}</p>
+            <p className="mt-1 text-[11px] max-md:text-xs leading-snug text-ink-2">{m.help}</p>
           </div>
         ))}
       </div>
 
       {/* Plain-English read */}
       <div>
-        <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">The read</p>
-        <div className="space-y-1.5 text-[11px] leading-snug text-ink-title">
+        <p className="mb-1 text-[10px] max-md:text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">The read</p>
+        <div className="space-y-1.5 text-[11px] max-md:text-xs leading-snug text-ink-title">
           <p>{signal.summary.rsi}</p>
           <p>{signal.summary.macd}</p>
           <p>{signal.summary.volume}</p>
@@ -261,8 +261,8 @@ export function SignalDrawer({ signal: snapshot, onClose }: { signal: SignalRow 
       {/* Why it fired / what's missing / risks */}
       {signal.explanation.triggeredBecause.length > 0 && (
         <div>
-          <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-positive">Why this setup</p>
-          <ul className="space-y-1 text-[11px] leading-snug text-ink-title">
+          <p className="mb-1 text-[10px] max-md:text-xs font-semibold uppercase tracking-[0.14em] text-positive">Why this setup</p>
+          <ul className="space-y-1 text-[11px] max-md:text-xs leading-snug text-ink-title">
             {signal.explanation.triggeredBecause.map((t) => (
               <li key={t} className="flex gap-1.5"><span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-positive" />{t}</li>
             ))}
@@ -271,8 +271,8 @@ export function SignalDrawer({ signal: snapshot, onClose }: { signal: SignalRow 
       )}
       {signal.explanation.missingConfirmation.length > 0 && (
         <div>
-          <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">Still missing</p>
-          <ul className="space-y-1 text-[11px] leading-snug text-ink-title">
+          <p className="mb-1 text-[10px] max-md:text-xs font-semibold uppercase tracking-[0.14em] text-accent">Still missing</p>
+          <ul className="space-y-1 text-[11px] max-md:text-xs leading-snug text-ink-title">
             {signal.explanation.missingConfirmation.map((t) => (
               <li key={t} className="flex gap-1.5"><span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-accent" />{t}</li>
             ))}
@@ -289,13 +289,13 @@ export function SignalDrawer({ signal: snapshot, onClose }: { signal: SignalRow 
       {fresh?.outcome && (
         <div className="rounded-cell border border-line-strong bg-panel p-2.5">
           <div className="flex items-center justify-between">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">How setups like this resolved</p>
-            <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-ink-dim">
+            <p className="text-[10px] max-md:text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">How setups like this resolved</p>
+            <span className="font-mono text-[9px] max-md:text-xs uppercase tracking-[0.1em] text-ink-dim">
               {fresh.outcome.source === 'live' ? 'measured history' : 'sample data'}
             </span>
           </div>
-          <p className="mt-1 text-[11px] leading-snug text-ink-title">{fresh.outcome.summary}</p>
-          <p className="mt-1 text-[10px] leading-snug text-ink-dim">Past resolution is not a prediction. Research, not advice.</p>
+          <p className="mt-1 text-[11px] max-md:text-xs leading-snug text-ink-title">{fresh.outcome.summary}</p>
+          <p className="mt-1 text-[10px] max-md:text-xs leading-snug text-ink-dim">Past resolution is not a prediction. Research, not advice.</p>
         </div>
       )}
 
@@ -306,7 +306,7 @@ export function SignalDrawer({ signal: snapshot, onClose }: { signal: SignalRow 
           full-setup studies the ?view=setup page opens with. So you can inspect the setup
           without leaving the drawer; the links open the full interactive version. */}
       <div>
-        <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Setup chart</p>
+        <p className="mb-1 text-[10px] max-md:text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Setup chart</p>
         <div className="overflow-hidden rounded-cell border border-line-strong">
           <TradingViewChart
             symbol={signal.symbol}

@@ -93,3 +93,60 @@ describe('the radar filters on a phone', () => {
     expect(classesOf(compact)).toContain('md:flex');
   });
 });
+
+/** Font size in px on a phone, from the size classes an element carries. The page font is 15px. */
+const SIZES: Record<string, number> = { xs: 12, sm: 13.125, base: 15, lg: 16.875, xl: 18.75, '2xl': 22.5 };
+function phoneSize(el: Element): number | null {
+  const classes = classesOf(el);
+  const phone = classes.map((cls) => cls.match(/^max-md:text-(xs|sm|base|lg|xl|2xl)$/)).find(Boolean);
+  if (phone) return SIZES[phone[1]];
+  for (const cls of classes) {
+    const px = cls.match(/^text-\[(\d+(?:\.\d+)?)px\]$/);
+    if (px) return Number(px[1]);
+    const named = cls.match(/^text-(xs|sm|base|lg|xl|2xl)$/);
+    if (named) return SIZES[named[1]];
+  }
+  return null;
+}
+/** Not drawn on a phone: `hidden`, with nothing that shows it again below 768px. */
+function hiddenOnPhone(el: Element): boolean {
+  for (let at: Element | null = el; at; at = at.parentElement) {
+    const classes = classesOf(at);
+    if (classes.includes('hidden') && !classes.some((cls) => /^sm:(block|flex|grid|inline|inline-flex|inline-block|table-cell)$/.test(cls))) return true;
+  }
+  return false;
+}
+/** Every piece of text under `root` that would paint under 12px on a phone, as "words (size)". */
+function textUnder12(root: Element): string[] {
+  const small: string[] = [];
+  for (const el of root.querySelectorAll('*')) {
+    const words = [...el.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent?.trim() ?? '').join(' ').trim();
+    if (!words || hiddenOnPhone(el)) continue;
+    let size: number | null = null;
+    for (let at: Element | null = el; at && size === null; at = at.parentElement) size = phoneSize(at);
+    if (size !== null && size < 12) small.push(`${words} (${size}px)`);
+  }
+  return small;
+}
+
+describe('radar text on a phone', () => {
+  it('has no text under 12px in the list, the filters or the header', () => {
+    const { container } = render(<SignalTable signals={signals} />);
+    expect(textUnder12(container)).toEqual([]);
+    // The radar does carry the small labels this is about, so an empty list is not an empty page.
+    expect(container.querySelectorAll('[class*="max-md:text-xs"]').length).toBeGreaterThan(0);
+  });
+
+  it('has no text under 12px in the detail that opens from a row', () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: false })));
+    const { container } = render(<SignalTable signals={signals} />);
+    const top = [...signals].sort((a, b) => b.score - a.score)[0];
+    fireEvent.click(phoneRows(container)[0]);
+    // The drawer is open: its title is the name that was tapped.
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(top.symbol);
+    expect(textUnder12(document.body)).toEqual([]);
+    expect(document.querySelectorAll('[role="dialog"] [class*="max-md:text-xs"]').length).toBeGreaterThan(5);
+    vi.unstubAllGlobals();
+  });
+});
+
