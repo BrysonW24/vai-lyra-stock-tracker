@@ -9,6 +9,7 @@ import { X, Send, Loader2, Sparkles, ShieldCheck, KeyRound, SquarePen, ArrowUpRi
 import { loadAi, loadProfile, loadAgent, type AiSettings } from '@/lib/account';
 import { addLocalWatchItem, loadLocalWatchlist, removeLocalWatchItem } from '@/lib/local-watchlist';
 import { addLocalHolding, loadLocalHoldings, removeLocalHolding } from '@/lib/local-portfolio';
+import { dayLabel } from '@/lib/local-day';
 import { addLocalTradeLog, undoLocalTradeLog, LOCAL_TRADE_ID_PREFIX } from '@/lib/local-trades';
 import { NOT_COVERED } from '@/lib/request-quote';
 import { containFocus, registerDialog } from '@/lib/focus-trap';
@@ -42,11 +43,15 @@ interface ProposedAction {
 const figure = (n: number, digits = 4) => n.toLocaleString('en-US', { maximumFractionDigits: digits });
 
 /** What Confirm will write to the trade log, said before it is pressed. */
-function willRecord(action: ProposedAction): string {
+export function willRecord(action: ProposedAction, held?: { purchaseDate?: string; fee?: number } | null): string {
   if (action.typedShares && action.typedPrice) {
     const base = `Records ${figure(action.typedShares, 4)} shares at $${figure(action.typedPrice)}`;
-    const day = action.typedDate ? `dated ${action.typedDate}` : "with today's date";
-    return `${base}${action.typedFee ? `, plus a $${figure(action.typedFee, 2)} fee` : ''}, ${day}.`;
+    // A name already held keeps the EARLIER of its own day and the typed one (the account's rule, migration 093).
+    const keepsHeld = Boolean(held?.purchaseDate && action.typedDate && action.typedDate > held.purchaseDate);
+    const day = keepsHeld ? "with today's date" : action.typedDate ? `dated ${dayLabel(action.typedDate)}` : "with today's date";
+    const fee = action.typedFee ? `, plus a $${figure(action.typedFee, 2)} fee${held ? ' (added to the fees on this holding)' : ''}` : '';
+    const note = keepsHeld ? ` You already hold ${action.symbol} from ${dayLabel(held!.purchaseDate!)}; this top-up keeps that date.` : '';
+    return `${base}${fee}, ${day}.${note}`;
   }
   const amount = `Records $${figure(action.notional ?? 0, 2)} with today's date`;
   return action.estShares && action.estPrice
@@ -695,7 +700,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                               <span className="text-[11.5px] font-semibold text-ink-title">
                                 {ACTION_LABEL[m.action.type]}: {m.action.symbol}
                                 {m.action.type === 'log_trade' && m.action.typedShares && m.action.typedPrice
-                                  ? ` - ${figure(m.action.typedShares, 4)} shares at $${figure(m.action.typedPrice)}${m.action.typedFee ? `, $${figure(m.action.typedFee, 2)} fee` : ''}${m.action.typedDate ? `, ${m.action.typedDate}` : ''}`
+                                  ? ` - ${figure(m.action.typedShares, 4)} shares at $${figure(m.action.typedPrice)}${m.action.typedFee ? `, $${figure(m.action.typedFee, 2)} fee` : ''}${m.action.typedDate ? `, ${dayLabel(m.action.typedDate)}` : ''}`
                                   : m.action.type === 'log_trade' && m.action.notional ? ` - $${m.action.notional.toLocaleString()}` : ''}
                               </span>
                             </div>
@@ -707,7 +712,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                                 <input type="number" min={0} step="0.01" placeholder="price" onChange={(e) => { const v = Number(e.target.value) || 0; setMessages((mm) => mm.map((x, j) => (j === i ? { ...x, price: v } : x))); }} className="min-h-[44px] w-20 rounded-cell border border-line-strong bg-panel px-1.5 py-2 font-mono text-[11px] text-ink-title outline-none" />
                               </div>
                             )}
-                            {m.action.type === 'log_trade' && <p className="mt-1 text-xs leading-snug text-ink-title">{willRecord(m.action)}</p>}
+                            {m.action.type === 'log_trade' && <p className="mt-1 text-xs leading-snug text-ink-title">{willRecord(m.action, soloMode ? (loadLocalHoldings().find((h) => h.symbol === m.action!.symbol) ?? null) : null)}</p>}
                             <p className="mt-1 text-[9px] leading-snug text-ink-dim">You confirm; Lyra never acts on its own. Reversible - you can undo it.</p>
                             <button type="button" onClick={() => runAction(i)} disabled={m.actionStatus === 'running'} className="mt-1.5 inline-flex items-center gap-1.5 rounded-cell border border-pending/40 bg-blue-tint px-2.5 py-1 text-[11px] font-semibold text-pending transition hover:bg-blue-deep/25 disabled:opacity-50">
                               {m.actionStatus === 'running' ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Confirm

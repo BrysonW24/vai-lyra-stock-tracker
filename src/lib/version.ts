@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.185.35',
+    date: '2026-12-11',
+    title: 'A typed day on a top-up follows the account rule',
+    highlights: [
+      'On Solo, a typed earlier day now moves a held lot\u2019s purchase date back, and a later one leaves it, the same rule as an account. The day was silently dropped before.',
+      'The confirm card says it in a reader\u2019s date ("Wed 9 Dec", not 2026-12-09), says "You already hold AMD from Tue 3 Nov; this top-up keeps that date." when the held date wins, and says a typed fee is added to the fees on the holding.',
+    ],
+  },
+  {
     version: '0.185.0',
     date: '2026-12-11',
     title: 'Train 29: a source on every row, a stricter market story, your own yesterday',
