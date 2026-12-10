@@ -70,7 +70,7 @@ describe('the touch sizes (row 597)', () => {
 describe('help buttons are 44px boxes', () => {
   it('NVDA: What is RSI / MACD Histogram / Volume Confirmation', () => {
     for (const label of ['RSI', 'MACD Histogram', 'Volume Confirmation']) {
-      render(<MetricHelp text="A definition." label={label} />);
+      render(<MetricHelp moduleId="rsi" text="A definition." label={label} />);
       const button = screen.getByRole('button', { name: `What is ${label}` });
       hasAll(button, 'h-11 w-11 -m-[14.5px]');
       expect(classesOf(button)).not.toContain('p-3.5');
