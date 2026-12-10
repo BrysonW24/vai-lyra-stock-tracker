@@ -91,6 +91,7 @@ interface NewsRow {
   summary?: string | null;
   source?: string | null;
   source_domain?: string | null;
+  url?: string | null;
   category?: string | null;
   published_at?: string | null;
   sentiment?: string | null;
@@ -166,6 +167,8 @@ export async function getIntelligenceLive(): Promise<IntelligenceDataset> {
         tickers,
         sourceType: sourceTypeFor(category),
         sourceName: row.source,
+        ...(row.url ? { sourceUrl: row.url } : {}),
+        ...(row.updated_at ? { sourceReadAt: row.updated_at } : {}),
         sourceDomain: row.source_domain || `${row.source.toLowerCase().replace(/[^a-z0-9]+/g, '')}.com`,
         category,
         headline: row.headline,

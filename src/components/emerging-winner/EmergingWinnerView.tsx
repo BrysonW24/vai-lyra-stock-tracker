@@ -181,7 +181,7 @@ function GateRow({ gate }: { gate: EWGate }) {
     <div className="py-1.5">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[12px] text-ink-2">{gate.label}</span>
-        <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${RISK_STYLE[gate.verdict] ?? ''}`}>
+        <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-medium ${RISK_STYLE[gate.verdict] ?? ''}`}>
           {gate.verdict}
         </span>
       </div>
@@ -235,7 +235,7 @@ function Card({ result, rank, demo }: { result: EmergingWinnerResult; rank: numb
       <button type="button" onClick={() => setOpen((o) => !o)} className="w-full px-4 py-3 text-left">
         <div className="mb-1.5 flex items-center gap-2">
           <span
-            className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+            className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-medium ${
               demo ? 'bg-accent-tint text-accent' : 'bg-blue-tint text-blue-info'
             }`}
           >
@@ -249,7 +249,7 @@ function Card({ result, rank, demo }: { result: EmergingWinnerResult; rank: numb
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-lg font-semibold text-ink">{d.symbol}</span>
-                <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${STAGE_STYLE[d.ordinal_stage] ?? ''}`}>
+                <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${STAGE_STYLE[d.ordinal_stage] ?? ''}`}>
                   {d.stage_label}
                 </span>
               </div>
@@ -494,7 +494,7 @@ export function EmergingWinnerView({ queue }: { queue: EmergingWinnerQueue }) {
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-xl font-semibold text-ink">Emerging Winners</h1>
           <span
-            className={`rounded-full px-2 py-0.5 text-[11px] ${
+            className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] ${
               queue.demo ? 'bg-accent-tint text-accent' : 'bg-blue-tint text-blue-info'
             }`}
           >

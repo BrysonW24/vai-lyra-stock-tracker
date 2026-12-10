@@ -120,7 +120,7 @@ export function TradeLogView() {
 
       {logs.length === 0 && !error && (
         <p className="text-[11px] text-ink-3">
-          No trades logged yet. Tell Lyra in chat, e.g. &ldquo;I bought $5,000 of NVDA&rdquo;, and it appears here with an undo.
+          No trades logged yet. {demo ? 'Use the form above, or tell' : 'Tell'} Lyra in chat, e.g. &ldquo;I bought $5,000 of NVDA&rdquo;, and it appears here with an undo.
         </p>
       )}
 
