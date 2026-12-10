@@ -6,12 +6,13 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.188.201] - 2026-12-11
+## [0.188.202] - 2026-12-11
 
-Fundamentals rows carry their source.
+Fundamentals, calendar events and IPOs carry their source.
 
 ### Changed
 
+- A calendar event and an IPO opened from the live board now show the stored Source line: who it came from, the day it was read in your zone, and a button to the original page.
 - Every row on Fundamentals now has the Source line: SEC EDGAR, the day it was read in your zone, and a button that opens the company's filings at SEC.
 
 ## [0.188.0] - 2026-12-11
@@ -4135,7 +4136,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.201...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.202...HEAD
+[0.188.202]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.188.202
 [0.188.201]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.188.201
 [0.188.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.188.0
 [0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0

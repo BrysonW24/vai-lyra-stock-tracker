@@ -15,6 +15,8 @@ export interface CalendarEvent {
    * silently dropped at mapEventRow until v0.45.0, which left macro events rendering
    * as four bare facts with no explanation. */
   description?: string | null;
+  /** Where the stored row was read from and when (migration 095); absent on rows kept before it. */
+  source?: { name: string; url: string | null; readAt: string | null };
 }
 
 /**
