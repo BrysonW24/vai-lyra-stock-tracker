@@ -87,6 +87,18 @@ def buttons_live(sending_token: str, app_bot_token: str) -> bool:
     return taps_reach_the_webhook(sending_token, app_bot_token) and webhook_takes_taps(app_bot_token)
 
 
+def open_keyboard(app_url: str = "") -> dict[str, Any] | None:
+    """Open in Lyra alone, for a message that has no buttons a tap can reach. A link needs no webhook."""
+    if not app_url.startswith("https://"):  # Telegram takes no other link on a button
+        return None
+    return {"inline_keyboard": [[{"text": CONTRACT["actions"]["open"], "url": f"{app_url.rstrip('/')}/updates"}]]}
+
+
+def message_keyboard(generation_id: str | None, app_url: str = "", live: bool = True) -> dict[str, Any] | None:
+    """The buttons under a scheduled message: all of them when a tap will reach Lyra, else the link alone."""
+    return (vote_keyboard(generation_id, app_url) if live else None) or open_keyboard(app_url)
+
+
 def last_part_markup(index: int, total: int, generation_id: str | None, app_url: str = "") -> dict[str, Any] | None:
     """Buttons go under the last part of a split message only, where the reader finishes."""
     return vote_keyboard(generation_id, app_url) if index == total - 1 else None

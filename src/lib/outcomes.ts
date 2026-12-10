@@ -184,3 +184,13 @@ export function expectancyFromOutcome(dist: OutcomeDistribution | null): Expecta
     avgLossPct: Math.abs(dist.worstDrawdownMin),
   };
 }
+
+/**
+ * The measured-outcome sentence for the drawer. It names the median AND the average: a median
+ * alone, worded "returned", is read as the typical result and can differ in sign from the mean.
+ */
+export function formatMeasuredOutcome(input: { count: number; median: number; mean: number; winRatePct: number; newestNote?: string; caveat?: string }): string {
+  const signed = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(1)}%`;
+  const plural = input.count !== 1 ? 's' : '';
+  return `${input.count} past signal${plural}: median 20-day return ${signed(input.median)}, average ${signed(input.mean)} (${input.winRatePct}% win rate).${input.newestNote ?? ''}${input.caveat ?? ''}`;
+}

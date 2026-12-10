@@ -151,7 +151,7 @@ export function recordPaperFill(fill: RecordedFill): void {
 }
 
 export interface PaperAccountSummary {
-  positions: Array<PaperPosition & { currentPrice: number; marketValue: number; unrealisedPnl: number; unrealisedPnlPct: number }>;
+  positions: Array<PaperPosition & { currentPrice: number; marketValue: number; unrealisedPnl: number; unrealisedPnlPct: number; priceMissing?: boolean }>;
   totalInvested: number;
   marketValue: number;
   unrealisedPnl: number;
@@ -199,6 +199,8 @@ export async function getPaperAccountSummary(): Promise<PaperAccountSummary> {
       marketValue: round2(mv),
       unrealisedPnl,
       unrealisedPnlPct,
+      // No scan price: the mark above is the entry price, so the P/L is fees only and not a measurement.
+      ...(priceOf(p.symbol) ? {} : { priceMissing: true }),
     };
   });
 

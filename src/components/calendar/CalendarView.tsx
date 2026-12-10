@@ -88,7 +88,7 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
           </h2>
           <p className="mt-2 text-xs text-ink-2">
             {elevatedRiskTickers.length} ticker
-            {elevatedRiskTickers.length !== 1 ? 's have' : ' has'} active signals with upcoming high-importance
+            {elevatedRiskTickers.length !== 1 ? 's have' : ' has'} active signals with upcoming high or medium importance
             events within 7 days.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
