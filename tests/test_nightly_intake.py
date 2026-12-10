@@ -53,15 +53,17 @@ def test_a_scheduled_run_without_a_key_skips_cleanly(module, runner, monkeypatch
     assert "FINNHUB_API_KEY is not set" in capsys.readouterr().out
 
 
-def test_unbuilt_live_fundamentals_say_so_instead_of_failing_the_night(monkeypatch, capsys) -> None:
+def test_live_fundamentals_now_run_when_the_key_is_set(monkeypatch) -> None:
+    """The mapping is built (Finnhub profile2 + metric), so the worker runs instead of saying it is unbuilt."""
     monkeypatch.setenv("FINNHUB_API_KEY", "k")
     monkeypatch.setattr(config, "load_settings", lambda: None)
     monkeypatch.setattr(fundamentals_main, "SupabaseRepository", _Repo)
-    monkeypatch.setattr(fundamentals_main, "run_fundamentals_worker", lambda *_: pytest.fail("it ran"))
+    ran = []
+    monkeypatch.setattr(fundamentals_main, "run_fundamentals_worker", lambda *_: ran.append(True))
 
     fundamentals_main.main()
 
-    assert "mapping is not built" in capsys.readouterr().out
+    assert ran == [True]
 
 
 @pytest.mark.parametrize(
