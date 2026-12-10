@@ -60,4 +60,14 @@ describe('InvestorRadar - read from the filing', () => {
     expect(screen.getByText(/BE calls: underlying worth 73\.1%/)).toBeTruthy();
     expect(screen.getByText('Iren Limited')).toBeTruthy();
   });
+
+  it('links an SEC-read manager to its own filing and notes a skipped quarter', () => {
+    const sec = { ...manager('s', []), source: 'sec' as const, filingUrl: 'https://www.sec.gov/Archives/edgar/data/1/000000000026000001/', comparedWithPeriod: '2026-03-31' };
+    const hand = { ...manager('h', []), source: 'hand-typed' as const };
+    render(<InvestorRadar investors={[sec, hand]} themesBySlug={{}} smallCapSymbols={[]} />);
+    const links = [...document.querySelectorAll('a[data-source-link="link"]')];
+    expect(links).toHaveLength(1);
+    expect(links[0].getAttribute('href')).toBe('https://www.sec.gov/Archives/edgar/data/1/000000000026000001/');
+    expect(screen.getByText(/A quarter is missing from our records/)).toBeTruthy();
+  });
 });

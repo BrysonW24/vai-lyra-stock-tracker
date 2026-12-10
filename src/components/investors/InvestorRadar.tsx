@@ -1,6 +1,7 @@
 'use client';
 
 import { SampleNote } from '@/components/SampleNote';
+import { SourceLink } from '@/components/SourceLink';
 import { TickerLogo } from '@/components/TickerLogo';
 import { FILING_CAVEAT, type Investor, type InvestorAction } from '@/lib/world-radar';
 
@@ -109,6 +110,12 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
             {inv.filingType} - period ended {inv.periodEnd} - filed {inv.filingDate} -{' '}
             {inv.source === 'sec' ? 'read from the SEC filing' : 'typed by hand'}
           </p>
+          {inv.source === 'sec' && <SourceLink name="SEC filing" href={inv.filingUrl} />}
+          {inv.comparedWithPeriod && (
+            <p className="mt-0.5 text-[10px] text-ink-3">
+              A quarter is missing from our records: the changes shown are against the filing for the period ended {inv.comparedWithPeriod}, not the quarter before.
+            </p>
+          )}
           <p className="mt-1 text-[11px] leading-snug text-ink-2">{inv.strategy}</p>
 
           {inv.themes.length > 0 && (

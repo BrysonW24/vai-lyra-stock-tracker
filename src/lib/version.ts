@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.182.1',
+    date: '2026-12-10',
+    title: 'Each 13F manager links to its own SEC filing',
+    highlights: [
+      'On the Investors page, a manager read from the SEC now has a Source line that opens that exact filing on sec.gov in a new tab.',
+      'When the filing a manager\'s changes are compared with is more than a quarter older, the card says a quarter is missing from our records.',
+    ],
+  },
+  {
     version: '0.182.0',
     date: '2026-12-10',
     title: 'Train 26: SEC 13F filings, stock-only regime, level alert switch, one-a-day reads',

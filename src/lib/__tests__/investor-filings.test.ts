@@ -51,3 +51,20 @@ describe('investor filings', () => {
     expect(merged[1].moves[0].weightPct).toBe(16.4);
   });
 });
+
+describe('filing address and skipped quarter', () => {
+  it('links a filing to its own sec.gov page by cik and accession', () => {
+    const [inv] = mergeFilings([roster('a')], [filing({ cik: '0002045724', accession: '0001234567-26-000123' })]);
+    expect(inv.filingUrl).toBe('https://www.sec.gov/Archives/edgar/data/2045724/000123456726000123/');
+  });
+  it('has no link when the accession is missing or not an accession', () => {
+    expect(mergeFilings([roster('a')], [filing({ cik: '1', accession: null })])[0].filingUrl).toBeUndefined();
+    expect(mergeFilings([roster('a')], [filing({ cik: '1', accession: '../x' })])[0].filingUrl).toBeUndefined();
+  });
+  it('says so when the filing it compares with is more than a quarter back', () => {
+    const rows = [filing({ period_end: '2026-09-30' }), filing({ period_end: '2026-03-31' })];
+    expect(mergeFilings([roster('a')], rows)[0].comparedWithPeriod).toBe('2026-03-31');
+    const adjacent = [filing({ period_end: '2026-09-30' }), filing({ period_end: '2026-06-30' })];
+    expect(mergeFilings([roster('a')], adjacent)[0].comparedWithPeriod).toBeUndefined();
+  });
+});

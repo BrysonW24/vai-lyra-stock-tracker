@@ -21,6 +21,8 @@ export interface FilingRow {
   period_end: string;
   filing_date: string;
   form: string;
+  cik?: string | number | null;
+  accession?: string | null;
   positions: Position[] | null;
   options: OptionLine[] | null;
 }
@@ -28,6 +30,13 @@ export interface FilingRow {
 const ACTIONS: Record<string, InvestorAction> = { new: 'new', increase: 'increase', reduce: 'reduce', exit: 'exit', hold: 'hold', unknown: 'listed' };
 
 /** One manager's newest filing as the page's Investor shape. The roster supplies the words; the filing supplies every number and date. */
+/** The filing's own page on sec.gov: .../edgar/data/<cik>/<accession without dashes>/. Null when either is missing or not plain digits. */
+export function filingUrl(cik: unknown, accession: unknown): string | null {
+  const c = String(cik ?? '').replace(/^0+/, '');
+  const a = String(accession ?? '').replace(/-/g, '');
+  return /^\d+$/.test(c) && /^\d{18}$/.test(a) ? `https://www.sec.gov/Archives/edgar/data/${c}/${a}/` : null;
+}
+
 export function investorFromFiling(roster: Investor, filing: FilingRow): Investor {
   const options = filing.options ?? [];
   const optionFor = (cusip: string) => options.filter((o) => o.cusip === cusip);
@@ -46,7 +55,8 @@ export function investorFromFiling(roster: Investor, filing: FilingRow): Investo
   const shown: InvestorOption[] = options
     .filter((o) => o.pct_of_shares_book != null)
     .map((o) => ({ symbol: o.symbol ?? '', name: o.name, kind: o.kind, pctOfSharesBook: o.pct_of_shares_book! }));
-  return { ...roster, filingType: filing.form, filingDate: filing.filing_date, periodEnd: filing.period_end, moves, options: shown, source: 'sec' };
+  const url = filingUrl(filing.cik ?? roster.cik, filing.accession);
+  return { ...roster, filingType: filing.form, filingDate: filing.filing_date, periodEnd: filing.period_end, moves, options: shown, source: 'sec', ...(url ? { filingUrl: url } : {}) };
 }
 
 /** The roster with each manager's newest stored filing; a manager with none keeps the hand-typed list, marked as such. */
@@ -58,7 +68,12 @@ export function mergeFilings(roster: Investor[], rows: FilingRow[]): Investor[] 
   }
   return roster.map((inv) => {
     const filing = newest.get(inv.id);
-    return filing ? investorFromFiling(inv, filing) : { ...inv, source: 'hand-typed' as const };
+    if (!filing) return { ...inv, source: 'hand-typed' as const };
+    const read = investorFromFiling(inv, filing);
+    // The changes are against the filing stored before this one. If that is more than a quarter back, say so.
+    const before = rows.filter((r) => r.manager_id === inv.id && r.period_end < filing.period_end).sort((a, b) => b.period_end.localeCompare(a.period_end))[0];
+    const gapDays = before ? (Date.parse(filing.period_end) - Date.parse(before.period_end)) / 86_400_000 : 0;
+    return gapDays > 120 ? { ...read, comparedWithPeriod: before!.period_end } : read;
   });
 }
 
@@ -71,7 +86,7 @@ export async function getInvestorsLive(): Promise<Investor[]> {
     const supabase = createClient(url, key, { auth: { persistSession: false } });
     const { data, error } = await supabase
       .from('investor_filings')
-      .select('manager_id,period_end,filing_date,form,positions,options')
+      .select('manager_id,period_end,filing_date,form,cik,accession,positions,options')
       .order('period_end', { ascending: false })
       .limit(100);
     if (error || !data) return mergeFilings(roster, []);

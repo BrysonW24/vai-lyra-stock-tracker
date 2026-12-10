@@ -140,6 +140,10 @@ export interface Investor {
   source?: 'sec' | 'hand-typed';
   /** SEC CIK, used by the filings job to find the manager. */
   cik?: number;
+  /** The filing's own page on sec.gov (by accession), when it was read from the SEC. */
+  filingUrl?: string;
+  /** Set when a quarter between this filing and the one its changes are compared with is not in our records. */
+  comparedWithPeriod?: string;
   /** Option lines from the filing. Never part of any weight. */
   options?: InvestorOption[];
 }
