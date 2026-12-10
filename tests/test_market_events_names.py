@@ -117,6 +117,7 @@ class Query:
     def select(self, *_): return self
     def eq(self, *a): self.store.setdefault("filters", []).append(a); self.filters.append(a); return self
     def neq(self, *a): self.store.setdefault("neq", []).append(a); return self
+    def in_(self, *_): return self
     def gte(self, *_): return self
     def lte(self, *_): return self
     def order(self, *_): return self
@@ -178,3 +179,21 @@ def test_a_name_only_a_reader_added_never_enters_market_events() -> None:
 def test_no_scheduled_row_goes_out_without_a_source_name_and_link() -> None:
     rows = scheduled_events(date(2026, 12, 9), "t", 1, [EARN], [{**DIV, "source_name": None, "source_url": None}], {"NVDA", "KO"})
     assert rows and all(row["source_name"] and row["source_url"] and row["read_at"] for row in rows)
+
+
+def test_one_kind_failing_never_loses_another_and_is_named() -> None:
+    from unittest import mock
+
+    now = datetime(2026, 12, 9, 22, 0, tzinfo=timezone.utc)
+    client = Client({"stock_tickers": [], "company_events": [], "dividends": [], "market_events": [], "world_sessions": []})
+
+    def refused(*_a, **_k):
+        raise RuntimeError("new row for relation market_events violates check constraint")
+
+    with mock.patch.object(job, "record_names", refused):
+        done, failed = job.run_kinds(client, CONTRACT, now)
+    assert set(failed) == {"name_move_and_drawdown"} and "violates check constraint" in failed["name_move_and_drawdown"]
+    assert "index_and_theme" in done and done["scheduled"] >= 1  # the Fed decision on the 9th was still written
+    with mock.patch.object(job, "write_scheduled", refused), mock.patch.object(job, "record", refused):
+        done, failed = job.run_kinds(client, CONTRACT, now)
+    assert set(failed) == {"index_and_theme", "scheduled"} and done == {"name_move_and_drawdown": 0}

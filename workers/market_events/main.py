@@ -66,16 +66,34 @@ def record(client: Any, contract: dict[str, Any], today: date) -> tuple[int, lis
     return len(events), sorted(set(symbols) - {row["symbol"] for row in stored})
 
 
-def record_names_and_schedule(client: Any, contract: dict[str, Any], now: datetime) -> tuple[int, int]:
-    """Name moves and drawdowns (threaded, then written) and the scheduled events. Returns (names, scheduled)."""
+def record_names(client: Any, contract: dict[str, Any], now: datetime) -> int:
+    """One-day moves and drawdowns, threaded and written."""
     events = name_events(client, contract, now)
     if events:
         history = load_events(client, now.date() - timedelta(days=_HISTORY_DAYS))
         for event in thread(contract, events, history):
             event.update(provenance_of(event))
             upsert_with_provenance(client, "market_events", event, "id")
-    return len(events), write_scheduled(client, contract, now)
+    return len(events)
 
+
+def run_kinds(client: Any, contract: dict[str, Any], now: datetime) -> tuple[dict[str, Any], dict[str, str]]:
+    """Each kind of event is read and written on its own: one failing (say a database check refusing it)
+    never loses another. Returns (what each wrote, what each failed with)."""
+    done: dict[str, Any] = {}
+    failed: dict[str, str] = {}
+    steps = {
+        "index_and_theme": lambda: record(client, contract, now.date()),
+        "name_move_and_drawdown": lambda: record_names(client, contract, now),
+        "scheduled": lambda: write_scheduled(client, contract, now),
+    }
+    for kind, step in steps.items():
+        try:
+            done[kind] = step()
+        except Exception as exc:  # noqa: BLE001 - the others must still run; the failure is named and fails the job after
+            failed[kind] = describe_error(exc)
+            LOGGER.error("Market events: the %s step failed: %s", kind, failed[kind])
+    return done, failed
 
 def universe_symbols(client: Any) -> set[str]:
     """The shared scanned universe only: never a name a reader added by hand (those must not enter a shared table)."""
@@ -145,19 +163,21 @@ def main() -> None:
         return
     contract = load_contract()
     run_id = repo.create_run("market_events", "1d")
-    try:
-        written, unread = record(repo.client, contract, datetime.now(timezone.utc).date())
-        names, scheduled = record_names_and_schedule(repo.client, contract, datetime.now(timezone.utc))
-        LOGGER.info("market events: name_moves_and_drawdowns=%s scheduled=%s", names, scheduled)
-        total = len(symbols_read(contract))
-        failed = len(unread) == total
-        LOGGER.info("market events: written=%s symbols_without_a_session=%s", written, len(unread))
-        repo.finish_run(run_id, status="failed" if failed else "success", tickers_scanned=total - len(unread), payload={"events": written, "not_read": unread})
-    except Exception as exc:
-        repo.finish_run(run_id, status="failed", error_message=describe_error(exc))
-        LOGGER.error("Market events failed: %s", describe_error(exc))
-        raise SystemExit(1) from None
-    if failed:
+    done, failures = run_kinds(repo.client, contract, datetime.now(timezone.utc))
+    total = len(symbols_read(contract))
+    written, unread = done.get("index_and_theme", (0, symbols_read(contract)))
+    nothing_read = "index_and_theme" in done and len(unread) == total
+    LOGGER.info(
+        "market events: index_and_theme=%s symbols_without_a_session=%s name_move_and_drawdown=%s scheduled=%s failed_steps=%s",
+        written, len(unread), done.get("name_move_and_drawdown"), done.get("scheduled"), sorted(failures),
+    )
+    bad = bool(failures) or nothing_read
+    repo.finish_run(
+        run_id, status="failed" if bad else "success", tickers_scanned=total - len(unread),
+        payload={"events": written, "not_read": unread, "failed_steps": failures},
+        **({"error_message": "; ".join(f"{k}: {v}" for k, v in failures.items())} if failures else {}),
+    )
+    if bad:
         raise SystemExit(1)
 
 
