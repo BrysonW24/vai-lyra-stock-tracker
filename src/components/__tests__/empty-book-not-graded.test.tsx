@@ -13,7 +13,7 @@ import type { PortfolioAction } from '@/lib/portfolio-actions';
 afterEach(cleanup);
 
 const goal = computeGoalProgress({ equity: 500, investedBasis: 0, cashAvailable: 500, monthlyContribution: 20 });
-const deployCash: PortfolioAction = { id: 'cash', kind: 'deploy_cash', urgency: 'watch', priority: 1, title: 'All of your account is cash', detail: '100% of your account is cash.' } as PortfolioAction;
+const deployCash: PortfolioAction = { id: 'cash', kind: 'deploy_cash', urgency: 'opportunity', priority: 1, title: 'All of your account is cash', detail: '100% of your account is cash.' };
 
 const draw = (noHoldings: boolean) => render(<GoalCockpit goal={goal} actions={[deployCash]} noHoldings={noHoldings} />).container.textContent ?? '';
 
