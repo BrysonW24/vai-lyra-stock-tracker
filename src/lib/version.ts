@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.194.82',
+    date: '2026-12-11',
+    title: 'Setup Back and the bar editor say why they wait',
+    highlights: [
+      'On the first setup step, Back says there is nothing to go back to yet.',
+      'In the menu bar editor, Reset and Remove say what they wait for, and can still be reached with the keyboard.',
+    ],
+  },
+  {
     version: '0.194.0',
     date: '2026-12-11',
     title: 'Train 38: a true privacy line, honest provenance, stored-scan wording, open models first',
