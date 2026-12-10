@@ -20,8 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 20
       - name: Fetch logos
@@ -42,6 +42,8 @@ jobs:
           git add public/logos src/lib/generated/ticker-logo-manifest.json
           git commit -m "chore(logos): self-host company logos fetched by the workflow"
           git push origin "$branch"
+          # Actions cannot open pull requests unless the repo setting allows it; the branch is pushed either way.
           gh pr create --base "${GITHUB_REF_NAME}" --head "$branch" \
             --title "chore(logos): self-hosted company logos" \
-            --body "Fetched by the Fetch ticker logos workflow with the repository secret. Adds public/logos and the manifest; a name with no logo keeps its letter badge."
+            --body "Fetched by the Fetch ticker logos workflow with the repository secret. Adds public/logos and the manifest; a name with no logo keeps its letter badge. Needs a RELEASES entry pushed by a person (which also starts CI)." \
+            || echo "::warning::Could not open the pull request. Branch $branch is pushed: open it by hand."

@@ -7,11 +7,14 @@
  * a third-party favicon service per render for any ticker listed there.
  *
  * Needs FINNHUB_API_KEY (free tier is enough; ~60 calls/min, the script paces itself).
+ * Safety: the logo URL must be https on the provider's logo host, no redirects; the bytes must be a png, jpeg
+ * or webp of at most 200 KB whose content-type and magic bytes agree (SVG is never saved); tickers are validated.
  * Usage: FINNHUB_API_KEY=... node scripts/fetch-ticker-logos.mjs [--tickers=NVDA,AMD] [--force]
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { allowedLogoUrl, judgeLogo, validTicker } from './lib/logo-checks.mjs';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const manifestPath = path.join(root, 'src/lib/generated/ticker-logo-manifest.json');
@@ -21,7 +24,15 @@ const force = process.argv.includes('--force');
 const only = (process.argv.find((a) => a.startsWith('--tickers=')) ?? '').slice(10).split(',').filter(Boolean);
 
 async function tickerList() {
-  if (only.length) return only.map((t) => t.toUpperCase());
+  if (only.length) {
+    const upper = only.map((t) => t.toUpperCase());
+    const bad = upper.filter((t) => !validTicker(t));
+    if (bad.length) {
+      console.error(`Invalid --tickers: ${bad.join(', ')}`);
+      process.exit(1);
+    }
+    return upper;
+  }
   const src = await readFile(path.join(root, 'src/lib/ticker-logos.ts'), 'utf8');
   const block = src.slice(src.indexOf('TICKER_DOMAINS'), src.indexOf('};', src.indexOf('TICKER_DOMAINS')));
   return [...block.matchAll(/\b([A-Z]{1,5}):\s*'[a-z0-9.-]+'/g)].map((m) => m[1]);
@@ -38,18 +49,30 @@ async function main() {
   for (const symbol of await tickerList()) {
     if (manifest[symbol] && !force) continue;
     try {
-      const prof = await (await fetch(`https://finnhub.io/api/v1/stock/profile2?symbol=${symbol}&token=${key}`)).json();
+      const profRes = await fetch(`https://finnhub.io/api/v1/stock/profile2?symbol=${encodeURIComponent(symbol)}`, { headers: { 'X-Finnhub-Token': key }, redirect: 'error' });
+      const prof = await profRes.json();
       if (!prof?.logo) {
         console.log(`${symbol}: no logo on the profile`);
         continue;
       }
-      const img = await fetch(prof.logo);
+      const url = allowedLogoUrl(prof.logo);
+      if (!url) {
+        console.log(`${symbol}: logo address not on the provider's host, skipped`);
+        continue;
+      }
+      const img = await fetch(url, { redirect: 'error' });
       if (!img.ok) {
         console.log(`${symbol}: logo download ${img.status}`);
         continue;
       }
-      const ext = path.extname(new URL(prof.logo).pathname).toLowerCase() === '.svg' ? 'svg' : 'png';
-      await writeFile(path.join(outDir, `${symbol}.${ext}`), Buffer.from(await img.arrayBuffer()));
+      const bytes = Buffer.from(await img.arrayBuffer());
+      const verdict = judgeLogo(img.headers.get('content-type'), bytes);
+      if (!verdict.ok) {
+        console.log(`${symbol}: skipped, ${verdict.why}`);
+        continue;
+      }
+      const ext = verdict.ext;
+      await writeFile(path.join(outDir, `${symbol}.${ext}`), bytes);
       manifest[symbol] = `/logos/${symbol}.${ext}`;
       fetched += 1;
       console.log(`${symbol}: saved`);
