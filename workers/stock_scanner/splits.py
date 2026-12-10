@@ -223,7 +223,8 @@ def adjust_positions_for_splits(
             adjusted.append(position)
             continue
         uncosted = not (position.average_buy_price and position.average_buy_price > 0)
-        if uncosted and (position.stop_loss_price or position.take_profit_price):
+        # A lot with a buy date goes through split_state below, which converts it on that date alone.
+        if uncosted and (position.stop_loss_price or position.take_profit_price) and not position.purchase_date:
             try:
                 with quiet_source():
                     levels = position_levels(position, history, today)

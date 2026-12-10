@@ -1,4 +1,5 @@
 import logging
+from dataclasses import replace
 import sys
 from datetime import date
 
@@ -85,4 +86,13 @@ def test_a_lot_with_no_price_and_no_date_is_left_unchecked():
         def splits(self, symbol):
             return [("2026-06-10", 10.0)]
 
-    assert adjust(position(None, bought=None), Recent()) == []
+    # With a stop, the holding is kept and only its stop is unchecked (#267's rule); with none, it is withheld.
+    (kept,) = adjust(position(None, bought=None), Recent())
+    assert (kept.quantity, kept.stop_loss_price) == (10, None)
+    no_stop = replace(position(None, bought=None), stop_loss_price=None)
+    assert adjust(no_stop, Recent()) == []
+
+
+def test_a_lot_with_a_buy_date_and_a_stop_is_converted_not_skipped():
+    (counted,) = adjust(position(None))
+    assert (counted.quantity, counted.stop_loss_price) == (100, 30)
