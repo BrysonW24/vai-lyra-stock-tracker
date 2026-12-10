@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.178.20',
+    date: '2026-12-10',
+    title: 'A saved plan level is checked against share splits, not dated by a later edit',
+    highlights: [
+      'Editing the reason or review date of a holding plan on your account no longer makes its level look newly set, which could show a level from before a share split as if it were in new shares.',
+      'A level saved to your account now has no set day, so after a share split it is checked rather than compared with the price until you set it again.',
+    ],
+  },
+  {
     version: '0.177.0',
     date: '2026-12-10',
     title: 'Share splits reach your price levels; no setup events without an account; tiles fit a phone',

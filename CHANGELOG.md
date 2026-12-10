@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.178.20] - 2026-12-10
+
+A saved plan level is checked against share splits, not dated by a later edit.
+
+### Changed
+
+- Editing the reason or review date of a holding plan on your account no longer makes its level look newly set, which could show a level from before a share split as if it were in new shares.
+- A level saved to your account now has no set day, so after a share split it is checked rather than compared with the price until you set it again.
+
 ## [0.177.0] - 2026-12-10
 
 Share splits reach your price levels; no setup events without an account; tiles fit a phone.
@@ -3909,7 +3918,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.20...HEAD
+[0.178.20]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.20
 [0.177.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.177.0
 [0.176.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.6...v0.176.0
 [0.175.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.5...v0.175.6
