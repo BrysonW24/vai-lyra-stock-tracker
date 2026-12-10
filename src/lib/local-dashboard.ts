@@ -103,7 +103,8 @@ export function buildLocalPortfolioHoldings(
     // the user's own buy price as 'Current', so cost rendered as market value and P/L
     // as a measured $0.00 (2026-08-14 audit). NaN renders '-' via the formatters and
     // is excluded from the totals below.
-    const scanned = signal != null && signal.close > 0;
+    // A close the read failed to refresh is an authored sample, not a price (signal.sample).
+    const scanned = signal != null && signal.close > 0 && !signal.sample;
     const quote = quotes[holding.symbol];
     const currentPrice = scanned ? signal.close : (quote?.price ?? Number.NaN);
     const priced = Number.isFinite(currentPrice);
@@ -163,7 +164,7 @@ export function buildLocalPortfolioHoldings(
         rsi,
         // Outside the scanned universe there is no engine read at all - the zeros above
         // are structural placeholders and PortfolioView renders "not scanned" instead.
-        scanned: signal != null,
+        scanned: signal != null && !signal.sample,
         macdState: signal?.macdState ?? 'Not scanned',
         riskState,
         ...(retired ? { retired } : {}),
@@ -210,7 +211,7 @@ export function buildLocalWatchlistRows(
     // Never substitute the user's TARGET as the live price - an unscanned symbol used
     // to render its target as 'Current' with distance 0.0% and a full 'price into
     // zone' bar (2026-08-14 audit).
-    const scanned = signal != null && signal.close > 0;
+    const scanned = signal != null && signal.close > 0 && !signal.sample;
     const currentPrice = scanned ? signal.close : (quotes[item.symbol]?.price ?? Number.NaN);
     const priced = Number.isFinite(currentPrice);
     const reading = readLevel(item.symbol, item.targetBuyPrice, item.levelSetAt, splitHistory(item.symbol));

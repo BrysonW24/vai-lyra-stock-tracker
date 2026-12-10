@@ -422,6 +422,7 @@
         "src/lib/fx.ts",
         "src/lib/retired-symbols.ts",
         "src/lib/portfolio-totals.ts",
+        "src/lib/cost-basis.ts",
         "src/lib/solo-trade-words.ts",
         "src/lib/portfolio-import/",
         "src/lib/ipos-demo-rows.ts",

@@ -23,7 +23,7 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.179.43',
+    version: '0.180.5',
     date: '2026-12-10',
     title: 'Dividends split upcoming from recent by the New York day',
     highlights: [
@@ -32,20 +32,26 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '0.179.43',
-    date: '2026-12-10',
-    title: 'Dividends split upcoming from recent by the New York day',
-    highlights: [
-      'The dividends panel now decides whether an ex-dividend date is upcoming or recent by the New York day, since ex-dates are New York dates.',
-      'Before, it used the UTC day, so for part of every day a dividend whose ex-date had not yet arrived in New York was shown as already paid.',
-    ],
-  },
-  {
-    version: '0.179.39',
+    version: '0.180.2',
     date: '2026-12-10',
     title: 'Today is your day on the calendar and the CGT badge',
     highlights: [
       'The calendar, review dates and the 12-month CGT badge now count today in your own time zone, not UTC, so a Sydney morning is no longer a day behind.',
+    ],
+  },
+  {
+    version: '0.180.0',
+    date: '2026-12-10',
+    title: 'Train 24: honest simulation, split and price figures, readable chips',
+    highlights: [
+      'Simulation: with 5,000 cash and a 2,000 buy, the position is 40.0% of your cash, not 28.6%, and the label says it is a share of your cash; a trade larger than your cash shows a warning; exposure after the buy is measured against your total, so 10,000 of holdings plus a 2,000 buy is 80.0%, not 171.4%.',
+      'The Simulation lab starts from the live AMD price instead of a frozen one and leaves it blank when there is none, and the strategy picker no longer shows a hand-written win rate, average return or drawdown; it says not measured yet.',
+      'A holding saved with no price paid follows the share split from its buy date alone, and with no price paid and no buy date the scanner leaves the share count unchecked instead of assuming it is current.',
+      'A holding saved with no purchase date is checked against share splits of any age, not only the last year, so an old split no longer shows as a false loss; where Lyra cannot tell, it says the split is unchecked, and a holding\'s weight and the portfolio total say so while splits load or cannot be read.',
+      'Solo\'s calendar no longer shows made-up sample events, and the Event Risk Alert and the risk line in an event\'s drawer are never built from sample dates.',
+      'When Lyra could not read a live price for a name in Solo, it shows a dash instead of a sample price as current; the cost basis tile says no cost saved where none was entered, and a buy logged in chat keeps the lot\'s fee and purchase date without showing a false gain.',
+      'The 5, 20 and 60 day columns of the track record stay blank until the days have passed, and nightly labelling fills them in.',
+      'Calendar tags and alert chips are a pale tinted chip with dark text at 4.5 to 1 or better in both themes, and in the light theme red, amber and green status text is one step darker.',
     ],
   },
   {
