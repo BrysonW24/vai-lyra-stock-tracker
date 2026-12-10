@@ -11,9 +11,21 @@ import { loadLocalWatchlist, saveLocalWatchlist } from '@/lib/local-watchlist';
 import type { AlertPreferences, OnboardingState } from '@/lib/onboarding';
 import { classifySaveResponse, heldOnDevice, holdingsToSave, noCountFailure } from '@/lib/onboarding-save';
 import { loadOnboardingSummary, saveOnboardingSummary } from '@/lib/onboarding-summary';
+import { saveDeviceProfile } from '@/lib/preferences/device';
 import { syncOperatorProfile } from '@/lib/sync-onboarding';
 
-export type Beat = 'profile' | 'watchlist' | 'holdings' | 'capital' | 'alerts';
+/**
+ * One setup question that can be answered on its own. Every question in setup is one (rows 514,
+ * 523, 451): each can be skipped on the first run and answered later from home or Change my setup.
+ */
+export type Beat = 'profile' | 'markets' | 'watchlist' | 'holdings' | 'strategy' | 'capital' | 'alerts';
+
+/** Tickers typed in the markets question, upper-cased, without ones already on the watchlist. */
+export function typedMarketTickers(state: OnboardingState): string[] {
+  const watched = new Set(state.watchlist.map((w) => w.symbol.toUpperCase().trim()));
+  const typed = (state.marketUniverse?.customTickers ?? []).map((t) => t.toUpperCase().trim()).filter(Boolean);
+  return Array.from(new Set(typed.filter((t) => !watched.has(t))));
+}
 
 interface SaveBeatOptions {
   /** No account to write to: Solo, or the signed-out demo tour. */
@@ -43,12 +55,36 @@ async function post(url: string, body: unknown, duplicatePattern?: RegExp): Prom
 }
 
 async function saveToAccount(beat: Beat, state: OnboardingState, added: Set<string>): Promise<string[]> {
-  if (beat === 'profile' || beat === 'capital' || beat === 'alerts') {
+  if (beat === 'profile' || beat === 'capital' || beat === 'alerts' || beat === 'strategy') {
     const result = await syncOperatorProfile(beat === 'profile' ? state.profile : undefined, undefined, {
       capital: beat === 'capital' ? (state.capital ?? {}) : undefined,
       alerts: beat === 'alerts' ? state.alerts : undefined,
+      strategy: beat === 'strategy' ? state.strategy : undefined,
     });
-    return result.ok || result.demo ? [] : [`your ${beat === 'alerts' ? 'alert preferences' : beat}`];
+    const named = beat === 'alerts' ? 'alert preferences' : beat === 'strategy' ? 'strategy' : beat;
+    return result.ok || result.demo ? [] : [`your ${named}`];
+  }
+
+  if (beat === 'markets') {
+    // Company sizes go with the account; tickers typed here join the watchlist, as on the first run.
+    const failed: string[] = [];
+    if (state.capTiers) {
+      try {
+        const res = await accountSave('/api/preferences', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ capTiers: state.capTiers }),
+        });
+        if (!res.ok) failed.push('your company sizes');
+      } catch {
+        failed.push('your company sizes');
+      }
+    }
+    const missed: string[] = [];
+    for (const symbol of typedMarketTickers(state)) {
+      if (!(await post('/api/watchlist', { symbol }, /already in your watchlist/i))) missed.push(symbol);
+    }
+    return missed.length ? [...failed, `${missed.join(', ')} on your watchlist`] : failed;
   }
 
   const failed: string[] = [];
@@ -119,6 +155,11 @@ function saveToDevice(beat: Beat, state: OnboardingState, demoTour: boolean): st
     }));
     if (entered.length > 0 && !saveLocalHoldings(merged(book, entered))) return ['your portfolio on this device'];
   }
+  if (beat === 'markets') {
+    if (state.capTiers) saveDeviceProfile({ capTiers: state.capTiers });
+    const typed = typedMarketTickers(state).map((symbol) => ({ symbol }));
+    if (typed.length > 0 && !saveLocalWatchlist(merged(loadLocalWatchlist(), typed))) return ['your watchlist on this device'];
+  }
   if (beat === 'watchlist' && state.watchlist.length > 0) {
     const entered = state.watchlist.map((w) => ({ symbol: w.symbol, targetBuyPrice: w.targetBuyPrice, notes: w.notes }));
     if (!saveLocalWatchlist(merged(loadLocalWatchlist(), entered))) return ['your watchlist on this device'];
@@ -143,8 +184,18 @@ function saveToDevice(beat: Beat, state: OnboardingState, demoTour: boolean): st
   // A demo visitor's full setup, if they built one, takes this answer with it to sign-up.
   const carried = demoTour ? loadDemoCarryover() : null;
   if (carried) {
-    const field = ({ profile: 'profile', watchlist: 'watchlist', holdings: 'portfolio', capital: 'capital', alerts: 'alerts' } as const)[beat];
-    saveDemoCarryover({ ...carried, [field]: state[field] }, new Date().toISOString());
+    const fields = ({
+      profile: ['profile'],
+      markets: ['marketUniverse', 'capTiers'],
+      watchlist: ['watchlist'],
+      holdings: ['portfolio'],
+      strategy: ['strategy'],
+      capital: ['capital'],
+      alerts: ['alerts'],
+    } as const)[beat];
+    const update: Partial<OnboardingState> = {};
+    for (const field of fields) Object.assign(update, { [field]: state[field] });
+    saveDemoCarryover({ ...carried, ...update }, new Date().toISOString());
   }
   return saved ? refused : [...refused, 'your setup summary on this device'];
 }

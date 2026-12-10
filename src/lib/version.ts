@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.190.137',
+    date: '2026-12-11',
+    title: 'Setup is the questions and nothing else, each one skippable',
+    highlights: [
+      'A first visit opens on the first setup question. The opening splash, the six-slide tour (with the trading bot and the model engine it sold), the path picker, the trade-snapshot explainer, the summary and the install lesson are gone: seven screens, every one a question, where there were up to nineteen.',
+      'Every question has Skip for now. A skipped question saves nothing - no blanks, no defaults, no example names - and the last question takes you home.',
+      'Home lists what you skipped under Make Lyra yours, with how many are done and what each answer unlocks. Each one opens on its own, and Change my setup now also offers markets and strategy.',
+      'The AI knows which answers you have not given and asks for one only when a reply needs it, one at a time. It now also reads the strategy you chose.',
+    ],
+  },
+  {
     version: '0.188.133',
     date: '2026-12-11',
     title: 'Setup cannot add the same holding twice, and a holding with no price is kept',

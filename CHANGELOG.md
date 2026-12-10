@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.190.137] - 2026-12-11
+
+Setup is the questions and nothing else, each one skippable.
+
+### Changed
+
+- A first visit opens on the first setup question. The opening splash, the six-slide tour (with the trading bot and the model engine it sold), the path picker, the trade-snapshot explainer, the summary and the install lesson are gone: seven screens, every one a question, where there were up to nineteen.
+- Every question has Skip for now. A skipped question saves nothing - no blanks, no defaults, no example names - and the last question takes you home.
+- Home lists what you skipped under Make Lyra yours, with how many are done and what each answer unlocks. Each one opens on its own, and Change my setup now also offers markets and strategy.
+- The AI knows which answers you have not given and asks for one only when a reply needs it, one at a time. It now also reads the strategy you chose.
+
 ## [0.188.133] - 2026-12-11
 
 Setup cannot add the same holding twice, and a holding with no price is kept.
@@ -4154,7 +4165,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.133...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.137...HEAD
+[0.190.137]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.133...v0.190.137
 [0.188.133]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.78...v0.188.133
 [0.188.78]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.76...v0.188.78
 [0.187.76]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.187.76
