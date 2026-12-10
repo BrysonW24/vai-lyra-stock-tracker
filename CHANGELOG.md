@@ -6,6 +6,18 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.178.37] - 2026-12-10
+
+Paper account figures: cash, losses, closes and win rate.
+
+### Changed
+
+- Cash Free on the paper account no longer counts unrealised gains as cash: start 5,000, buy 10 at 100 with a 1 fee, price 120 now shows 3,999, not 4,199.
+- A paper position with no price yet says so, instead of showing a fees-only loss as if it were measured.
+- Losses read -$12.34, not $-12.34, throughout the paper account.
+- Closing a signed-in paper position now takes the exit fee off the realised figure, so it matches the message.
+- Win rate counts each close as one trade, not each buy.
+
 ## [0.177.0] - 2026-12-10
 
 Share splits reach your price levels; no setup events without an account; tiles fit a phone.
@@ -3909,7 +3921,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.37...HEAD
+[0.178.37]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.37
 [0.177.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.177.0
 [0.176.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.6...v0.176.0
 [0.175.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.5...v0.175.6

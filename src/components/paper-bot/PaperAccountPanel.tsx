@@ -17,6 +17,12 @@ interface PaperAccountPanelProps {
 }
 
 /** Paper Account analytics - equity stats, curve, capital bar, positions, closed-trade stats. */
+/** "+$1,234", "-$12.34": the sign goes before the dollar sign. */
+export function signedMoney(value: number, digits = 0): string {
+  const text = Math.abs(value).toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return `${value < 0 ? '-' : value > 0 ? '+' : ''}$${text}`;
+}
+
 export function PaperAccountPanel({
   account,
   tourStep,
@@ -78,13 +84,13 @@ export function PaperAccountPanel({
             <div className="rounded-cell border border-line bg-well p-2.5 text-center">
               <p className="text-[8px] uppercase tracking-[0.1em] text-ink-dim mb-0.5">Unrealised P/L</p>
               <p className={`font-mono text-[14px] font-bold ${pnlUp ? 'text-positive' : 'text-negative'}`}>
-                {pnlUp ? '+' : ''}${account.unrealisedPnl.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                {signedMoney(account.unrealisedPnl)}
               </p>
             </div>
             <div className="rounded-cell border border-blue-focus/40 bg-blue-tint/60 p-2.5 text-center">
               <p className="text-[8px] uppercase tracking-[0.1em] text-ink-dim mb-0.5">Cash Free</p>
               <p className="font-mono text-[14px] font-bold text-pending">
-                ${(account.equity - account.totalInvested).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                ${(account.equity - account.marketValue).toLocaleString(undefined, { maximumFractionDigits: 0 })}
               </p>
             </div>
           </div>
@@ -133,7 +139,7 @@ export function PaperAccountPanel({
             </div>
             <div className="mt-1 flex justify-between tabular-nums">
               <span className="text-[8px] text-ink-dim">Invested ${account.totalInvested.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
-              <span className="text-[8px] text-positive">Free ${(account.equity - account.totalInvested).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+              <span className="text-[8px] text-positive">Free ${(account.equity - account.marketValue).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
             </div>
           </div>
 
@@ -157,15 +163,15 @@ export function PaperAccountPanel({
                         </span>
                       </div>
                       <p className="mt-0.5 font-mono text-[9px] tabular-nums text-ink-dim">
-                        Avg ${p.avgEntryPrice} → ${p.currentPrice}
+                        Avg ${p.avgEntryPrice} → {p.priceMissing ? 'no price yet' : `$${p.currentPrice}`}
                       </p>
                     </div>
                     <div className="text-right tabular-nums">
                       <p className={`font-mono text-[14px] font-bold ${up ? 'text-positive' : 'text-negative'}`}>
-                        {up ? '+' : ''}${p.unrealisedPnl.toFixed(2)}
+                        {p.priceMissing ? 'No price yet' : signedMoney(p.unrealisedPnl, 2)}
                       </p>
                       <p className={`font-mono text-[10px] ${up ? 'text-positive/70' : 'text-negative/70'}`}>
-                        {up ? '+' : ''}{p.unrealisedPnlPct}%
+                        {p.priceMissing ? 'not measured' : `${up ? '+' : ''}${p.unrealisedPnlPct}%`}
                       </p>
                     </div>
                   </div>
@@ -219,13 +225,13 @@ export function PaperAccountPanel({
                 <div>
                   <p className="text-[8px] text-ink-dim">Realised</p>
                   <p className={`font-mono text-[13px] font-bold ${account.realisedPnl >= 0 ? 'text-positive' : 'text-negative'}`}>
-                    {account.realisedPnl >= 0 ? '+' : ''}${account.realisedPnl}
+                    {signedMoney(account.realisedPnl, 2)}
                   </p>
                 </div>
                 <div>
                   <p className="text-[8px] text-ink-dim">Expectancy</p>
                   <p className={`font-mono text-[13px] font-bold ${account.expectancy >= 0 ? 'text-positive' : 'text-negative'}`}>
-                    {account.expectancy >= 0 ? '+' : ''}${account.expectancy}
+                    {signedMoney(account.expectancy, 2)}
                   </p>
                 </div>
               </div>

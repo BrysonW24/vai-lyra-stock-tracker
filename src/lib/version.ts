@@ -23,6 +23,18 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.178.37',
+    date: '2026-12-10',
+    title: 'Paper account figures: cash, losses, closes and win rate',
+    highlights: [
+      'Cash Free on the paper account no longer counts unrealised gains as cash: start 5,000, buy 10 at 100 with a 1 fee, price 120 now shows 3,999, not 4,199.',
+      'A paper position with no price yet says so, instead of showing a fees-only loss as if it were measured.',
+      'Losses read -$12.34, not $-12.34, throughout the paper account.',
+      'Closing a signed-in paper position now takes the exit fee off the realised figure, so it matches the message.',
+      'Win rate counts each close as one trade, not each buy.',
+    ],
+  },
+  {
     version: '0.177.0',
     date: '2026-12-10',
     title: 'Share splits reach your price levels; no setup events without an account; tiles fit a phone',
