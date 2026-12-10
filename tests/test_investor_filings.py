@@ -127,3 +127,78 @@ def test_an_amended_quarter_is_read_again_when_its_accession_changed(monkeypatch
     monkeypatch.setattr("workers.investor_filings.main.figi_symbols", lambda c, p=None: {x: "T" for x in c})
     again = Client(stored=[{"manager_id": "m1", "period_end": "2026-09-30", "accession": "an-older-accession", "positions": []}])
     assert run(again, fake_get, None)["written"] == 1
+
+
+def _table(rows):
+    body = "".join(
+        f"<infoTable><nameOfIssuer>{n}</nameOfIssuer><cusip>{c}</cusip><value>{v}</value>"
+        f"<shrsOrPrnAmt><sshPrnamt>{s}</sshPrnamt><sshPrnamtType>SH</sshPrnamtType></shrsOrPrnAmt></infoTable>"
+        for n, c, v, s in rows
+    )
+    return f'<informationTable xmlns="http://www.sec.gov/edgar/document/thirteenf/informationtable">{body}</informationTable>'
+
+
+def test_a_filing_in_thousands_is_rescaled_to_dollars():
+    from workers.investor_filings.parse import parse_info_table
+
+    # Duquesne Family Office, 30 Sep 2026, accession 0001536411-26-000011: values are in thousands.
+    xml = _table([("Amazon Com Inc", "023135106", 192493, 772600), ("Agnico Eagle Mines Ltd", "008474108", 42345, 231050), ("Applovin Corp", "03831W108", 31790, 109460)])
+    lines = parse_info_table(xml, "2026-09-30")
+    assert round(lines[0]["value_usd"] / lines[0]["shares"]) == 249  # $249 a share, not 25 cents
+    assert lines[0]["value_usd"] == 192_493_000
+
+
+def test_a_filing_in_dollars_is_left_alone():
+    from workers.investor_filings.parse import parse_info_table
+
+    xml = _table([("Apple Inc", "037833100", 75_900_000_000, 227_900_000), ("Coca Cola Co", "191216100", 28_000_000_000, 400_000_000)])
+    assert parse_info_table(xml, "2026-09-30")[0]["value_usd"] == 75_900_000_000
+
+
+def test_a_foreign_issuer_openfigi_misses_gets_its_ticker_from_the_sec_list_by_exact_name():
+    import json
+    from workers.investor_filings.main import name_symbols, _name_key
+
+    sec = {"0": {"ticker": "IREN", "title": "IREN Ltd"}, "1": {"ticker": "STX", "title": "Seagate Technology Holdings plc"},
+           "2": {"ticker": "DUP1", "title": "Same Name Inc"}, "3": {"ticker": "DUP2", "title": "Same Name Corp"}}
+    by_name = name_symbols(lambda url: json.dumps(sec).encode())
+    assert by_name[_name_key("IREN LIMITED")] == "IREN" and by_name[_name_key("SEAGATE TECHNOLOGY HOLDINGS PLC")] == "STX"
+    assert _name_key("Same Name Inc") not in by_name  # two filers with one name: never guessed
+    assert name_symbols(lambda url: (_ for _ in ()).throw(OSError("down"))) == {}
+
+
+FIX = __import__("pathlib").Path(__file__).parent / "fixtures"
+
+
+def test_duquesne_whole_filing_is_rescaled_and_its_total_matches_the_filing_cover():
+    from workers.investor_filings.parse import aggregate, parse_info_table
+
+    lines = parse_info_table((FIX / "duquesne_13f_2026q3.xml").read_text(), "2026-09-30")
+    book = aggregate(lines)
+    total = sum(r["value_usd"] for r in book.values())
+    assert total == 4_148_873_000  # shares-only total in dollars; the cover's tableValueTotal 4,470,866 (thousands) includes options
+    natera = next(r for r in book.values() if r["name"].startswith("Natera"))
+    assert round(natera["value_usd"] / total * 100, 1) == 31.5
+
+
+def test_a_name_sold_down_to_options_is_options_only_not_exit():
+    from workers.investor_filings.parse import aggregate, build_positions, parse_info_table
+
+    cur = aggregate(parse_info_table((FIX / "situational_13f_2026q3.xml").read_text(), "2026-09-30"))
+    prev = aggregate(parse_info_table((FIX / "situational_13f_2026q2.xml").read_text(), "2026-06-30"))
+    out = build_positions(cur, prev)["positions"]
+    gone = {p["name"].upper(): p["action"] for p in out if p["shares"] == 0}
+    assert gone, "the fixture must contain names that left the shares book"
+    sandisk = [a for n, a in gone.items() if n.startswith("SANDISK")]
+    bloom = [a for n, a in gone.items() if n.startswith("BLOOM")]
+    assert sandisk == ["options_only"] and bloom == ["options_only"]
+    assert all(a != "exit" for n, a in gone.items() if n.startswith(("SANDISK", "BLOOM")))
+
+
+def test_name_key_keeps_holdings_and_group_significant_but_ignores_legal_form_and_the_forms_abbreviations():
+    from workers.investor_filings.main import _name_key
+
+    assert _name_key("Acme Holdings Inc") != _name_key("Acme Group Inc")
+    assert _name_key("IREN LIMITED") == _name_key("IREN Ltd") == "IREN"
+    assert _name_key("Seagate Technology Hldngs Pl") == _name_key("Seagate Technology Holdings plc")
+    assert _name_key("NEBIUS GROUP N.V.") == _name_key("Nebius Group N.V.")
