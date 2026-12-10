@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.179.81] - 2026-12-10
+
+Solo: see what "Clear local data" removes, and download a copy first.
+
+### Changed
+
+- "Clear local data" now opens a sheet that lists everything it removes from this browser: holdings, watchlist, plans, trade log, profile, PIN, AI key, preferences and saved notes. Nothing is removed until you choose "Clear everything"; Cancel and Escape keep it all.
+- New "Download a copy" beside the button in Solo and inside the sheet: one JSON file of what Lyra keeps in this browser. Your PIN, any AI key and any Slack link are left out of the file.
+
 ## [0.179.0] - 2026-12-10
 
 Train 23: honest messages, send results, phone sizes and paper figures.
@@ -3961,7 +3970,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.81...HEAD
+[0.179.81]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.179.81
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49
 [0.178.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.0

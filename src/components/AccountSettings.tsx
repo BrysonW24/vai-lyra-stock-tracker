@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BrainCircuit, Check, ClipboardPaste, KeyRound, Lock, Send, ShieldCheck, Trash2, UserRound } from 'lucide-react';
 import {
   CURRENCIES,
@@ -29,6 +29,7 @@ import { SOLO_TRADE_SENT } from '@/lib/solo-trade-words';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { syncAccountProfile } from '@/lib/sync-onboarding';
 import { loadInterest, saveInterest, registerInterest } from '@/lib/interest';
+import { ClearLocalDataSheet, DownloadCopyButton } from '@/components/account/ClearLocalDataSheet';
 import { NotificationsSetup } from '@/components/NotificationsSetup';
 import { SoloUpgradeCta } from '@/components/SoloUpgradeCta';
 import { communitySignupHref } from '@/lib/community';
@@ -152,6 +153,8 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
   const [agentActions, setAgentActions] = useState(false);
   const [serverDeleteBusy, setServerDeleteBusy] = useState(false);
   const [privacyNote, setPrivacyNote] = useState<string | null>(null);
+  const [clearOpen, setClearOpen] = useState(false);
+  const closeClear = useCallback(() => setClearOpen(false), []);
   const emojiInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -309,7 +312,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
   }
 
   function wipeEverything() {
-    if (!window.confirm('Clear all Lyra data stored in this browser (profile, PIN, AI key, preferences)? This cannot be undone.')) return;
+    setClearOpen(false);
     clearAllLocalData();
     setProfile(DEFAULT_PROFILE);
     setAi(DEFAULT_AI);
@@ -708,10 +711,11 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
                 : 'On this device, Lyra keeps your profile, preferences, board layout and any AI key in local storage. When you are signed in, your profile, settings, watchlist and paper-trade history are also saved to your private Lyra account so they follow you across devices - visible only to you, never sold. Behavioural “twin” capture stays off until you opt in.'}
             </p>
             <div className="flex flex-wrap gap-2">
+              {soloMode && <DownloadCopyButton />}
               <button
                 type="button"
-                onClick={wipeEverything}
-                className="inline-flex items-center gap-1.5 rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-xs font-medium text-negative transition hover:bg-negative/15"
+                onClick={() => setClearOpen(true)}
+                className="inline-flex min-h-11 items-center gap-1.5 self-start rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-xs font-medium text-negative transition hover:bg-negative/15"
               >
                 <Trash2 size={13} /> {CLEAR_LOCAL_LABEL}
               </button>
@@ -735,6 +739,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
               )}
             </div>
             {privacyNote && <p className="text-[11px] leading-snug text-accent">{privacyNote}</p>}
+            {clearOpen && <ClearLocalDataSheet onlyCopy={soloMode} onCancel={closeClear} onClear={wipeEverything} />}
           </div>
         </Panel>
         )}

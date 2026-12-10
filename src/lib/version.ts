@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.81',
+    date: '2026-12-10',
+    title: 'Solo: see what "Clear local data" removes, and download a copy first',
+    highlights: [
+      '"Clear local data" now opens a sheet that lists everything it removes from this browser: holdings, watchlist, plans, trade log, profile, PIN, AI key, preferences and saved notes. Nothing is removed until you choose "Clear everything"; Cancel and Escape keep it all.',
+      'New "Download a copy" beside the button in Solo and inside the sheet: one JSON file of what Lyra keeps in this browser. Your PIN, any AI key and any Slack link are left out of the file.',
+    ],
+  },
+  {
     version: '0.179.0',
     date: '2026-12-10',
     title: 'Train 23: honest messages, send results, phone sizes and paper figures',
