@@ -114,7 +114,7 @@ export function FutureStateAI({ soloMode = false }: { soloMode?: boolean }) {
             style={{ transform: 'translateZ(95px)' }}
           >
             <Sparkles size={12} className="text-[#1E63FF]" />
-            <span className="text-[11px] font-semibold text-[#0E1E3A]">Buy review</span>
+            <span className="text-[11px] font-semibold text-[#0E1E3A]">Worth a closer look</span>
           </div>
 
           {/* Example alert message - what a user actually receives (top-right, in line with "News in") */}

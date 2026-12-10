@@ -61,6 +61,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { DashboardData } from '@/types/scanner';
+import { LegalLinks } from '@/components/LegalLinks';
 import { useRelativeTime } from '@/lib/use-relative-time';
 import { scanFreshness, STALE_AFTER_HOURS } from '@/lib/scan-freshness';
 import { APP_VERSION } from '@/lib/version';
@@ -552,8 +553,9 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
           {data.unavailable && needsLiveData(pathname) ? <DataUnavailable what="your book and the latest scan" /> : children}
         </main>
 
-        <footer className="border-t border-line px-3 py-2 text-[10px] text-ink-dim md:px-5">
-          Research only - not financial advice. Lyra never trades for you.
+        <footer className="flex flex-wrap items-center gap-x-2 border-t border-line px-3 py-2 text-[10px] text-ink-dim md:px-5">
+          <span>Research only - not financial advice. Lyra never trades for you.</span>
+          <LegalLinks className="inline-flex min-h-11 items-center px-2 underline underline-offset-2 transition hover:text-ink" />
         </footer>
       </div>
 

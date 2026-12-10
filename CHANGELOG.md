@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.188.141] - 2026-12-11
+
+Landing page tells the truth about your book, drops the hosting list, and adds Disclaimer and Support.
+
+### Changed
+
+- The Solo line now reads Your book stays in this browser. It goes to our server only when you use the AI chat or the daily brief, matching the privacy page.
+- The hosting and costs list at the end of the landing page is gone.
+- The footer on the landing page and in the app has Disclaimer (a new public page) and Support (email), with no Terms link yet.
+- The sample Capital Flows page no longer shows invented insider buys by named companies, and the landing says Worth a closer look in place of Buy review.
+
 ## [0.188.0] - 2026-12-11
 
 Train 32: your own today, phone fixes, a shared Source link.
@@ -4127,7 +4138,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.141...HEAD
+[0.188.141]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.188.141
 [0.188.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.188.0
 [0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0
 [0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0

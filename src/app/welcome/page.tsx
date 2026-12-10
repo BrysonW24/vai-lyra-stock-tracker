@@ -12,8 +12,8 @@ import { PortfolioTile, BriefTile, AlertTile } from '@/components/FeatureTiles';
 import { FutureStateAI } from '@/components/FutureStateAI';
 import { ExchangeStrip } from '@/components/ExchangeStrip';
 import { UltimateGoals } from '@/components/landing/UltimateGoals';
-import { StackSection } from '@/components/landing/StackSection';
 import { ModelsShowcase } from '@/components/landing/ModelsShowcase';
+import { LegalLinks } from '@/components/LegalLinks';
 import { BRAND_NAME } from '@/lib/brand';
 import { getWelcomeEntry } from '@/lib/welcome-entry';
 
@@ -160,7 +160,7 @@ export default async function WelcomePage() {
                   <ShieldCheck size={12} /> Solo build - no sign-in. First visit starts guided setup; after that, you enter your console directly.
                 </p>
                 <p className="mt-1 flex items-center gap-1.5 text-[11px] text-[#5A6B82]">
-                  <ShieldCheck size={12} /> Your book and trade log stay in this browser. An AI model sees them only when you choose: with your own key, or by switching on Include my book.
+                  <ShieldCheck size={12} /> Your book stays in this browser. It goes to our server only when you use the AI chat or the daily brief.
                 </p>
                 <div className="mt-3 max-w-md rounded-xl border border-[#1E63FF]/15 bg-white/55 p-3 text-[11px] leading-relaxed text-[#5A6B82]">
                   <p>
@@ -224,15 +224,11 @@ export default async function WelcomePage() {
           <UltimateGoals soloMode={!supabaseConfigured} />
         </section>
 
-        {/* The stack - every technology with an honest cost badge */}
-        <section id="stack" className="scroll-mt-6 pb-12">
-          <StackSection soloMode={!supabaseConfigured} />
-        </section>
-
         {/* Footer */}
         <footer className="mt-auto flex flex-col items-center gap-3 border-t border-[#0E1E3A]/10 pt-5 text-center text-[11px] text-[#5A6B82]">
           <div className="flex items-center gap-2">
             <Link href="/privacy" className="inline-flex min-h-[44px] items-center px-3 transition hover:text-[#0E1E3A]">Privacy</Link>
+            <LegalLinks className="inline-flex min-h-[44px] items-center px-3 transition hover:text-[#0E1E3A]" />
             <Link href={setupHref} className="inline-flex min-h-[44px] items-center px-3 transition hover:text-[#0E1E3A]">{setupLabel}</Link>
           </div>
           <p>© {new Date().getFullYear()} {BRAND_NAME}. Research software, not a broker.</p>

@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.188.141',
+    date: '2026-12-11',
+    title: 'Landing page tells the truth about your book, drops the hosting list, and adds Disclaimer and Support',
+    highlights: [
+      'The Solo line now reads Your book stays in this browser. It goes to our server only when you use the AI chat or the daily brief, matching the privacy page.',
+      'The hosting and costs list at the end of the landing page is gone.',
+      'The footer on the landing page and in the app has Disclaimer (a new public page) and Support (email), with no Terms link yet.',
+      'The sample Capital Flows page no longer shows invented insider buys by named companies, and the landing says Worth a closer look in place of Buy review.',
+    ],
+  },
+  {
     version: '0.188.0',
     date: '2026-12-11',
     title: 'Train 32: your own today, phone fixes, a shared Source link',
