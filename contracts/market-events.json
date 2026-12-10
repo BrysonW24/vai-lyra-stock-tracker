@@ -3,6 +3,18 @@
   "min_theme_names": 3,
   "thread_weekdays": 3,
   "lookback_days": 4,
+  "names": {
+    "one_day_pct": 8.0,
+    "drawdown_pct": 15.0,
+    "drawdown_window_sessions": 20,
+    "min_bars_per_session": 3,
+    "lookback_days": 45,
+    "timeframe": "1h"
+  },
+  "scheduled": {
+    "notice_days": 1,
+    "earnings_event_type": "earnings"
+  },
   "indexes": [
     {"symbol": "^N225", "label": "Japan's Nikkei 225", "region": "asia", "threshold": 3.0},
     {"symbol": "^KS11", "label": "Korea's KOSPI", "region": "asia", "threshold": 5.0},

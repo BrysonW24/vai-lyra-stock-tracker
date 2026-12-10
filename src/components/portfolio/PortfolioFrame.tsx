@@ -19,7 +19,7 @@ function Shares({ title, rows, unchecked }: { title: string; rows: Share[]; unch
   return (
     <div>
       <p className="text-[12px] uppercase tracking-[0.12em] text-ink-3">{title}</p>
-      {unchecked && <p className="mt-0.5 text-[11px] text-accent">{unchecked === 'pending' ? 'Checking splits' : 'split unchecked'}</p>}
+      {unchecked && <p className="mt-0.5 text-[11px] max-md:text-xs text-accent">{unchecked === 'pending' ? 'Checking splits' : 'split unchecked'}</p>}
       <ul className="mt-1 space-y-0.5 font-mono text-xs text-ink-2">
         {(unchecked === 'pending' ? [] : rows.slice(0, TOP)).map((row) => (
           <li className="flex justify-between gap-3" key={row.name}>
@@ -81,7 +81,7 @@ export function PortfolioFrame({ holdings }: { holdings: PortfolioHolding[] }) {
         </p>
       ))}
       {compared.length > 0 && (
-        <p className="mt-1 text-[11px] leading-4 text-ink-3">
+        <p className="mt-1 text-[11px] max-md:text-xs leading-4 text-ink-3">
           US dollar holdings are set against the S&amp;P 500 and Australian dollar holdings against the ASX 200. Both are price only, with no
           dividends, so this is not a like-for-like return.
         </p>

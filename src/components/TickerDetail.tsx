@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { missingLine } from '@/lib/reading-words';
 import { ChevronDown } from 'lucide-react';
 import type { SignalRow, SignalStatus } from '@/types/scanner';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -9,6 +10,7 @@ import { ScanDeltaPanel, isDailyRead } from '@/components/tickers/ScanDeltaPanel
 import { SaveButton } from '@/components/research/SaveButton';
 import { ShareButton } from '@/components/native/ShareButton';
 import { MetricHelp } from '@/components/education/MetricHelp';
+import { SessionOpenNote } from '@/components/tickers/SessionOpenNote';
 import { PriceAsOfTile } from '@/components/PriceAsOfTile';
 import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
 import { stateLabel } from '@/lib/portfolio-actions';
@@ -115,6 +117,7 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
             </div>
             <PriceAsOfTile daily={isDailyRead(signal, solo)} sample={signal.sample === true} lastUpdated={signal.lastUpdated} final={signal.priceFinal === true} />
           </div>
+          <SessionOpenNote open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} />
         </div>
       </div>
 
@@ -126,7 +129,7 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
       <section className="terminal-panel rounded-panel p-4">
         <div className="grid gap-5 md:grid-cols-3">
           <ExplanationList title="Triggered because" items={signal.explanation.triggeredBecause} tone="text-positive" />
-          <ExplanationList title="Missing confirmation" items={signal.explanation.missingConfirmation} tone="text-accent" />
+          <ExplanationList title="Missing confirmation" items={signal.explanation.missingConfirmation.map((line) => missingLine(line, signal))} tone="text-accent" />
           <ExplanationList title="Risk notes" items={signal.explanation.riskNotes} tone="text-negative" />
         </div>
       </section>
@@ -148,7 +151,7 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Current metrics</p>
-                  <p className="mt-1 text-[10px] leading-snug text-ink-dim">Tap the ? on any metric for what it means and a link into the academy.</p>
+                  <p className="mt-1 text-[10px] leading-snug text-ink-dim">Select the ? on any metric for what it means and a link into the academy.</p>
                   <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 font-mono text-xs">
                     <span className="inline-flex items-center gap-1 text-ink-3">RSI <MetricHelp moduleId="rsi" /></span>
                     <span className="text-right text-ink-title">{formatNumber(signal.rsi)} {trendArrow(signal.rsiDelta)} {formatSignedNumber(signal.rsiDelta)}</span>

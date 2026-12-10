@@ -53,3 +53,13 @@ describe('a price with no amount still asks how much', () => {
     expect(detectPriceWithoutAmount('I bought NVDA $180 a pop')).toBe('NVDA');
   });
 });
+
+describe('a lower-case word that is not a known name makes no card', () => {
+  it('"I bought 10 eggs at $5" is not a trade, "I bought $500 of nvda" is', () => {
+    expect(parseTradeLogIntent('I bought 10 eggs at $5')).toBeNull();
+    expect(parseTradeLogIntent('bought $500 of nvda')).toMatchObject({ symbol: 'NVDA' });
+    expect(parseTradeLogIntent('bought $500 of zzzz')).toBeNull();
+    expect(parseTradeLogIntent('bought $500 of zzzz', { held: ['ZZZZ'] })).toMatchObject({ symbol: 'ZZZZ' });
+    expect(parseTradeLogIntent('bought $500 of ZZZZ')).toMatchObject({ symbol: 'ZZZZ' });
+  });
+});

@@ -192,13 +192,15 @@ export interface AppShellProps {
   viewMode?: ViewMode;
   /** The reader's "Short navigation" setting. Off unless they turned it on; Simple view only. */
   shortNav?: boolean;
+  /** A visitor with no account on a public page (/updates, /whats-new): no Live chip, alert badge, bell or avatar - a Sign in link instead. */
+  signedOut?: boolean;
 }
 
 /**
  * The interactive shell. Render it through `AppShell` (the server wrapper in ./AppShell), which
  * resolves the view mode; import this directly only where there is no request to read (tests).
  */
-export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, shortNav = false }: AppShellProps) {
+export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, shortNav = false, signedOut = false }: AppShellProps) {
   const ago = useRelativeTime();
   const pathname = usePathname();
   const isSimple = viewMode === 'simple';
@@ -408,7 +410,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                 live and fresh; amber static DEMO chip on sample data; amber/red "Stale" chip
                 when the last scan failed/skipped or is older than ~2x the scan cadence, so a
                 dead cron never keeps a confident green badge. */}
-            {data.generatedFrom === 'demo' ? (
+            {signedOut ? null : data.generatedFrom === 'demo' ? (
               <span
                 title={
                   soloMode
@@ -477,6 +479,8 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               <ViewModeToggle mode={viewMode} />
             </span>
 
+            {!signedOut && (
+              <>
             <AlertStatusBadge />
 
             {/* Live Wire shortcut - signals first; the live feed is one tap from anywhere.
@@ -493,6 +497,8 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-positive" />
               </span>
             </Link>
+              </>
+            )}
 
             {/* Megaphone -> in-product changelog (Wiz pattern). Amber dot = an UNSEEN release.
                 Not on a phone: the bar has no room for it there (it cut the search box to
@@ -510,6 +516,15 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               )}
             </Link>
 
+            {signedOut ? (
+              <Link
+                href="/auth/login"
+                className="inline-flex min-h-[44px] items-center rounded-cell border border-line-strong bg-panel px-3 text-sm font-medium text-ink transition hover:text-accent sm:min-h-9"
+              >
+                Sign in
+              </Link>
+            ) : (
+              <>
             {/* Plain /onboarding sends a visitor who has finished setup straight back home, so
                 this button did nothing. The replay address opens it on their own answers. */}
             <Link
@@ -522,6 +537,8 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             </Link>
 
             <AccountMenu unseenRelease={hasUnseenRelease} />
+              </>
+            )}
           </div>
         </header>
 

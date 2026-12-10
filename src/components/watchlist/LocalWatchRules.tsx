@@ -1,5 +1,6 @@
 'use client';
 
+import { RuleTile } from '@/components/TapTip';
 import { APPROACHING_RULE } from '@/lib/watchlist-rule';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -16,6 +17,7 @@ import { TickerLogo } from '@/components/TickerLogo';
 import { buildLocalWatchlistRows } from '@/lib/local-dashboard';
 import { currencyForSymbol } from '@/lib/symbols';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
+import { outsideScan, SOLO_NOT_SCORED_NOTE } from '@/lib/solo-not-scored';
 import { readLevel } from '@/lib/level-splits';
 import { useSplitHistory } from '@/lib/use-split-history';
 import type { SignalRow } from '@/types/scanner';
@@ -66,6 +68,7 @@ export function LocalWatchRules({ showEmpty = false }: { showEmpty?: boolean }) 
                 <span className="font-mono text-[10px] text-accent">target {formatCurrency(item.targetBuyPrice, currencyForSymbol(item.symbol))}</span>
               )}
               {item.notes && <span className="truncate text-[10px] text-ink-3">{item.notes}</span>}
+              {outsideScan(item.symbol) && <span className="text-xs text-ink-3">priced, not scored</span>}
               <ArrowUpRight size={10} className="shrink-0 text-ink-dim" />
             </Link>
             <button
@@ -81,6 +84,7 @@ export function LocalWatchRules({ showEmpty = false }: { showEmpty?: boolean }) 
         ))}
       </ul>
       )}
+      {items.some((item) => outsideScan(item.symbol)) && <p className="mt-2 text-xs leading-relaxed text-ink-3">{SOLO_NOT_SCORED_NOTE}</p>}
       <p className="mt-2 text-[10px] leading-relaxed text-ink-dim">
         Stored in this browser only. Target proximity is computed from the latest
         available market snapshot; Solo does not send background trigger alerts.
@@ -122,14 +126,7 @@ export function SoloWatchlistMetrics({ signals }: { signals: SignalRow[] }) {
   return (
     <section className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
       {metrics.map(([label, value, tone]) => (
-        <div className="terminal-panel rounded-cell p-2" key={label} title={label === 'Approaching' ? APPROACHING_RULE : undefined}>
-          <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">
-            {label}
-          </p>
-          <p className={`numeric mt-0.5 truncate font-mono text-sm font-semibold md:text-base ${tone}`}>
-            {value}
-          </p>
-        </div>
+        <RuleTile key={label} label={label} value={value} tone={tone} rule={label === 'Approaching' ? APPROACHING_RULE : undefined} />
       ))}
     </section>
   );

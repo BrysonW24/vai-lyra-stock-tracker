@@ -17,12 +17,13 @@ interface Turn {
 
 /**
  * The conversation without its trade turns: the reader's sentence and the reply to it. The last
- * message is the question being asked now, so it always stays.
+ * message is the question being asked now, so it always stays. `held` is the reader's own tickers: a
+ * lower-case name they hold makes a trade sentence too, so it is dropped like any other.
  */
-export function withoutTradeTurns<T extends Turn>(messages: readonly T[], zone?: string | null): T[] {
+export function withoutTradeTurns<T extends Turn>(messages: readonly T[], zone?: string | null, held: readonly string[] = []): T[] {
   const dropped = new Set<number>();
   messages.forEach((turn, i) => {
-    if (turn.role === 'user' && (parseTradeLogIntent(turn.content, new Date(), zone) || detectSellLogIntent(turn.content) || detectPriceWithoutAmount(turn.content))) {
+    if (turn.role === 'user' && (parseTradeLogIntent(turn.content, { readerZone: zone, held }) || detectSellLogIntent(turn.content) || detectPriceWithoutAmount(turn.content))) {
       dropped.add(i);
       if (messages[i + 1]?.role === 'assistant') dropped.add(i + 1);
     }

@@ -1,5 +1,6 @@
 'use client';
 
+import { TapTip } from '@/components/TapTip';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
@@ -11,6 +12,7 @@ import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT, type LocalWatchItem } from
 import { currencyForSymbol } from '@/lib/symbols';
 import { watchRuleReason } from '@/lib/watch-rule-reason';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
+import { SOLO_NOT_SCORED_NOTE } from '@/lib/solo-not-scored';
 import { useSplitHistory } from '@/lib/use-split-history';
 import type { SignalRow, WatchlistRow } from '@/types/scanner';
 
@@ -53,6 +55,9 @@ export function WatchTriggers(props: Props) {
 
   return (
     <>
+      {props.soloMode && watchlist.some((item) => item.scanned === false) && (
+        <p className="border-b border-line px-3 py-2 font-mono text-xs text-ink-3">{SOLO_NOT_SCORED_NOTE}</p>
+      )}
       <div className="hidden overflow-x-auto md:block">
         <table className="min-w-[1120px] text-left text-xs">
           <thead className="bg-chrome font-mono uppercase text-ink-3">
@@ -63,11 +68,10 @@ export function WatchTriggers(props: Props) {
               <th className="px-3 py-2">Target Zone</th>
               <th className="px-3 py-2">Current</th>
               <th className="px-3 py-2">Distance</th>
-              <th
-                className="px-3 py-2"
-                title="Setup score 0-100 (RSI reset + improving MACD histogram + price near 60-day low + trend + volume). 60 or more is worth watching, 75 or more is a strong setup. A high score = a beaten-down name showing an early turn, not buying strength."
-              >
-                Setup
+              <th className="px-3 py-2">
+                <TapTip label="Setup" overlay>
+                  Setup score 0-100 (RSI reset + improving MACD histogram + price near the 60-bar low + trend + volume). 60 or more is worth watching, 75 or more is a strong setup. A high score = a beaten-down name showing an early turn, not buying strength.
+                </TapTip>
               </th>
               <th className="px-3 py-2">Status</th>
               <th className="px-3 py-2">Trigger</th>

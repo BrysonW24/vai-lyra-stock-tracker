@@ -8,6 +8,7 @@ import {
   type CommandSectionNode,
 } from '@/components/CommandLayout';
 import { DailyBriefCard } from '@/components/DailyBriefCard';
+import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
 import { ExecutiveStrip, type StripPanel } from '@/components/ExecutiveStrip';
 import { GoalCockpit } from '@/components/GoalCockpit';
 import { HoldingsMomentumBoard } from '@/components/HoldingsMomentumBoard';
@@ -336,6 +337,7 @@ export function SoloCommandLayout({
         currentTarget={null}
         canSetTarget={false}
         isEmptyState={holdings.length === 0 && cashAvailable <= 0}
+        noHoldings={holdings.length === 0}
       />,
     ],
     ['runners', <ExecutiveStrip key="solo-runners" panels={stripPanels} />],
@@ -347,6 +349,7 @@ export function SoloCommandLayout({
       'daily-brief',
       <DailyBriefCard key="solo-brief" data={personalData} market={market} />,
     ],
+    ['market-story', <MarketStoryCard key="solo-story" />],
     [
       'next-best',
       <NextBestActions

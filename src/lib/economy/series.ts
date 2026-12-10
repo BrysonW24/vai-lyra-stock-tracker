@@ -95,7 +95,7 @@ export const ECONOMY_SERIES: EconomySeriesDef[] = [
     id: 'gdp',
     label: 'Total output (GDP)',
     unit: 'percentChange',
-    measures: 'Everything the country produced, change on the previous quarter, inflation-adjusted.',
+    measures: 'Everything the country produced, inflation-adjusted. The headline is the change over the year; the quarter\u2019s own move is underneath.',
     sourceUrl: ANA_RELEASE,
     source: ana('M2.GPM.20.AUS.Q'),
     levels: anaLevels('M1.GPM.20.AUS.Q'),
