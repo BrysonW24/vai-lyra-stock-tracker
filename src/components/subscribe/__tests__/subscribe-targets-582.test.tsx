@@ -17,14 +17,14 @@ const classesOf = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/)
 
 describe('/subscribe on a phone', () => {
   it('draws every topic chip at least 44px tall below md', () => {
-    render(<SubscribeForm />);
+    render(<SubscribeForm telegram email />);
     const chips = screen.getByRole('group', { name: 'Topics' }).querySelectorAll('button');
     expect(chips.length).toBeGreaterThan(0);
     for (const chip of chips) expect(classesOf(chip), chip.textContent ?? '').toContain('max-md:min-h-11');
   });
 
   it('gives the Themes and Desks labels a row of their own, not a narrow column', () => {
-    render(<SubscribeForm />);
+    render(<SubscribeForm telegram email />);
     for (const word of ['Themes', 'Desks']) {
       const label = screen.getByText(word, { exact: true });
       expect(classesOf(label)).toEqual(expect.arrayContaining(['max-md:basis-full', 'max-md:w-auto']));
