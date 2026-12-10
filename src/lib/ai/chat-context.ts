@@ -10,6 +10,7 @@ import type { DashboardData } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import { derivePrimeSetups } from '@/lib/prime-setups';
 import { deriveCatalystRadar } from '@/lib/catalysts';
+import { plainStatus } from '@/lib/ai/plain-signal-words';
 import { formatCurrency, formatSignedNumber, formatSignedPercent } from '@/lib/format';
 import { THEME_COMPANIES, getTheme, getNodesForTheme } from '@/lib/world-radar';
 import { buildEmergenceShortlist, LIFECYCLE_LABEL } from '@/lib/small-cap-lifecycle';
@@ -201,7 +202,7 @@ export function buildSoloDeviceGrounding(context: SoloDeviceContext, data: Dashb
   if (context.withheld) {
     return [
       "SOLO DEVICE DATA: this reader keeps their holdings, watchlist and cash on their own device and has NOT shared them with you. You cannot see their book. Any HOLDINGS, WATCHLIST or cash figures above are not theirs - ignore them.",
-      'If they ask about their own holdings, positions, profit or cash, say plainly that you cannot see their book in this chat, and that they can switch on "Include my book" under the message box, or add their own key in AI settings. Then answer from the scan what you can.',
+      'If they ask about their own holdings, positions, profit or cash, say plainly that you cannot see their book in this chat, and that they can switch on "Include my book" under the message box, or add their own key in AI settings. Then answer from the scan what you can. If they describe a trade they made, send them to the trade log (Trades page), which takes a fee and a date - never leave them at "I cannot see the details".',
     ].join('\n');
   }
   const sigBy = new Map(data.signals.map((signal) => [signal.symbol, signal]));
@@ -252,7 +253,7 @@ export function buildSoloDeviceGrounding(context: SoloDeviceContext, data: Dashb
       lines.push(
         `- ${holding.symbol}: ${holding.quantity.toLocaleString('en-US', { maximumFractionDigits: 4 })} shares, ` +
           `${holding.averageBuyPrice > 0 ? `average ${inListingCurrency(holding.symbol, holding.averageBuyPrice)}` : 'no cost saved (so no gain or return is known)'}, ${priced}` +
-          `${weight}${signal ? `score ${signal.score} ${formatSignedNumber(signal.scoreDelta, 0)}, ${signal.status}` : 'no scan signal available'}.`,
+          `${weight}${signal ? `score ${signal.score} ${formatSignedNumber(signal.scoreDelta, 0)}, ${plainStatus(signal.status)}` : 'no scan signal available'}.`,
       );
     }
   }
@@ -268,7 +269,7 @@ export function buildSoloDeviceGrounding(context: SoloDeviceContext, data: Dashb
           ? `, target ${inListingCurrency(item.symbol, item.targetBuyPrice)}`
           : '';
       lines.push(
-        `- ${item.symbol}${target}${item.level ? LEVEL_WORDS[item.level] : ''}${signal ? `, score ${signal.score} ${formatSignedNumber(signal.scoreDelta, 0)}, RSI ${Math.round(signal.rsi)}, ${signal.status}` : ', no scan signal available'}.`,
+        `- ${item.symbol}${target}${item.level ? LEVEL_WORDS[item.level] : ''}${signal ? `, score ${signal.score} ${formatSignedNumber(signal.scoreDelta, 0)}, RSI ${Math.round(signal.rsi)}, ${plainStatus(signal.status)}` : ', no scan signal available'}.`,
       );
     }
   }
@@ -342,7 +343,7 @@ export function buildGrounding(
       const unscanned = h.scanned === false ? ', not scanned (price only)' : '';
       const gain = hasCost(h) ? `${formatSignedPercent(h.unrealisedPnlPercent)}${splitCaveat(h)}` : NO_COST;
       const value = cardOwnsBook ? `P/L ${gain}` : `${formatCurrency(h.marketValue, h.currency)} (${gain})`;
-      lines.push(`- ${h.symbol}: ${value}${weight}${unscanned}${sig ? `, score ${sig.score} ${formatSignedNumber(sig.scoreDelta, 0)}, ${sig.status}` : ''}`);
+      lines.push(`- ${h.symbol}: ${value}${weight}${unscanned}${sig ? `, score ${sig.score} ${formatSignedNumber(sig.scoreDelta, 0)}, ${plainStatus(sig.status)}` : ''}`);
     }
   } else {
     lines.push('HOLDINGS: none added.');
@@ -360,7 +361,7 @@ export function buildGrounding(
   const topSignals = [...data.signals].sort((a, b) => b.score - a.score).slice(0, 8);
   lines.push('TOP SIGNALS:');
   for (const s of topSignals) {
-    lines.push(`- ${s.symbol}: score ${s.score} ${formatSignedNumber(s.scoreDelta, 0)}, RSI ${Math.round(s.rsi)}, MACD ${s.macdState}, vol ${s.volumeRatio.toFixed(1)}x, ${s.status}`);
+    lines.push(`- ${s.symbol}: score ${s.score} ${formatSignedNumber(s.scoreDelta, 0)}, RSI ${Math.round(s.rsi)}, MACD ${s.macdState}, vol ${s.volumeRatio.toFixed(1)}x, ${plainStatus(s.status)}`);
   }
 
   const prime = derivePrimeSetups(data.signals).prime;

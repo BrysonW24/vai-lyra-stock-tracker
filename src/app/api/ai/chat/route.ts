@@ -1,3 +1,4 @@
+import { plainSignalText } from '@/lib/ai/plain-signal-words';
 import { NextRequest, NextResponse } from 'next/server';
 import { type AiProvider } from '@/lib/ai/gateway';
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
@@ -259,7 +260,10 @@ export async function POST(request: NextRequest) {
         text: overCash
           ? `A ${money(explicitTrade.notional, baseCurrency)} buy in ${explicitTrade.symbol} is more than your ${money(cash as number, baseCurrency)} available cash. I'll re-check on confirm - only confirm if you've topped up.`
           : proposal ?? `I can log a ${money(explicitTrade.notional, baseCurrency)} buy in ${explicitTrade.symbol}.${detail} I'll re-price at the live quote and update your holding after you confirm.`,
-        suggestions: [`What does ${explicitTrade.symbol} do?`, 'Show my portfolio risk after this', 'How much cash will I have left?'],
+        // With the book kept on the device the model cannot see it, so no chip may lead to a question about it.
+        suggestions: soloContext?.withheld
+          ? [`What does ${explicitTrade.symbol} do?`, `How does the scan read ${explicitTrade.symbol}?`]
+          : [`What does ${explicitTrade.symbol} do?`, 'Show my portfolio risk after this', 'How much cash will I have left?'],
         action: {
           type: 'log_trade',
           symbol: explicitTrade.symbol,
@@ -373,7 +377,10 @@ export async function POST(request: NextRequest) {
         suggestions,
       });
     }
-    const { text: finalText, suggestions, action } = completion.value;
+    const { text: rawText, suggestions: rawSuggestions, action } = completion.value;
+    // No machine label (watchlist_setup) reaches a reader, in the answer or in a chip.
+    const finalText = plainSignalText(rawText);
+    const suggestions = rawSuggestions.map(plainSignalText);
 
     // The Listening layer captures the question on purpose; the run itself is already on record.
     if (authenticated && last?.role === 'user') recordQuestionSignal(last.content);

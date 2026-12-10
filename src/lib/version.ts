@@ -23,6 +23,18 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.14',
+    date: '2026-12-10',
+    title: 'Ask Lyra: first-run chat fixes',
+    highlights: [
+      'The chat never shows the scan\'s internal labels (watchlist_setup); they read as plain words in the answer and in the follow-up chips.',
+      'With your book kept on this device, the chat opens with two short lines instead of a long disclosure, starts you on questions the scan can answer, and a trade you log no longer offers follow-ups that need your book.',
+      'The chat header and footer now agree about where answers come from. Share counts show to four decimals.',
+      'The chat announces new answers to a screen reader, the message box has a name, and Close is a full-size target.',
+      'If you describe a trade with a fee or date while your book is off, Lyra points you to the trade log instead of saying it cannot see the details.',
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-12-10',
     title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',
