@@ -1,3 +1,5 @@
+import { UNIVERSE_TICKERS } from '@/lib/universe';
+
 export interface ParsedTradeIntent {
   side: 'buy';
   symbol: string;
@@ -137,7 +139,13 @@ function isPlainWord(word: string): boolean {
 /** "I also bought", "we then bought": a filler word between the subject and the verb. */
 const withoutSubjectFiller = (sentence: string): string => sentence.replace(/^((?:please\s+)?(?:i|we)(?:['’]ve|\s+have)?\s+)(?:also|then)\s+/i, '$1');
 
-export function parseTradeLogIntent(text: string): ParsedTradeIntent | null {
+const UNIVERSE_SYMBOLS = new Set(UNIVERSE_TICKERS.map((t) => t.symbol.toUpperCase()));
+
+/**
+ * `held`: the reader's own book. A ticker typed in lower case ("I bought 10 eggs at $5") makes a card
+ * only if it is a name Lyra knows or one the reader holds; an upper-case ticker is taken as typed.
+ */
+export function parseTradeLogIntent(text: string, held: readonly string[] = []): ParsedTradeIntent | null {
   const input = withoutSubjectFiller(withoutFiller(text.trim()));
   if (!input || isNotATrade(input) || /\b(sell|sold|short|option|call|put option|live|margin)\b/i.test(input)) return null;
 
@@ -154,6 +162,8 @@ export function parseTradeLogIntent(text: string): ParsedTradeIntent | null {
     const suffix = symbolFirst ? match[3] : match[2];
     const notional = parseAmount(amountRaw, suffix);
     if (symbol && notional > 0 && !isPlainWord(symbol)) {
+      const upper = symbol.toUpperCase();
+      if (symbol !== upper && !UNIVERSE_SYMBOLS.has(upper) && !held.some((h) => h.toUpperCase() === upper)) continue;
       return { side: 'buy', symbol: symbol.toUpperCase(), notional };
     }
   }

@@ -24,11 +24,14 @@ describe('trade intent parser', () => {
   });
 
   it('parses ticker-first buys', () => {
-    expect(parseTradeLogIntent('I bought spcx for $350')).toEqual({
+    expect(parseTradeLogIntent('I bought spcx for $350', ['SPCX'])).toEqual({
       side: 'buy',
       symbol: 'SPCX',
       notional: 350,
     });
+    // Lower case and neither a known name nor in the book: no card (it could be "eggs").
+    expect(parseTradeLogIntent('I bought spcx for $350')).toBeNull();
+    expect(parseTradeLogIntent('I bought SPCX for $350')).toMatchObject({ symbol: 'SPCX' });
   });
 
   it('refuses sells, shorts, options, live trading, and margin language', () => {

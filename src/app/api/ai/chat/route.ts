@@ -188,7 +188,7 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const explicitTrade = last?.role === 'user' ? parseTradeLogIntent(last.content) : null;
+    const explicitTrade = last?.role === 'user' ? parseTradeLogIntent(last.content, data.portfolio.map((holding) => holding.symbol)) : null;
 
     // A request to LOG a sell is not supported yet - reply honestly instead of letting it fall
     // through to a generic LLM answer (research questions like "should I sell NVDA?" are NOT caught
