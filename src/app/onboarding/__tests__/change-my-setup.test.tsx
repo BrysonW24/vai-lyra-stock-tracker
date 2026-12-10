@@ -58,7 +58,9 @@ describe('/onboarding?replay=1', () => {
     expect(rows.map((row) => row.getAttribute('href'))).toEqual([
       '/onboarding?beat=holdings&only=1',
       '/onboarding?beat=watchlist&only=1',
+      '/onboarding?beat=markets&only=1',
       '/onboarding?beat=profile&only=1',
+      '/onboarding?beat=strategy&only=1',
       '/onboarding?beat=capital&only=1',
     ]);
     for (const row of rows) expect(row.className).toContain('min-h-11');

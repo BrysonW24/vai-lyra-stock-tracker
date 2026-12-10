@@ -37,6 +37,7 @@ export function ImportHoldings({ heldSymbols }: { heldSymbols: string[] }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [dragging, setDragging] = useState(false);
 
   const reset = () => {
     setParsed(null);
@@ -119,9 +120,26 @@ export function ImportHoldings({ heldSymbols }: { heldSymbols: string[] }) {
       <p className="text-xs leading-5 text-ink-2">
         Upload a CSV export from CommSec, Stake or Interactive Brokers. You check the rows before anything is saved. Prices are read in each stock's own currency (A$ for an ASX name, US$ for a New York listing). The file needs a ticker, a quantity and an average price for each row; a purchase date and fees are optional.
       </p>
-      <label className="flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-cell border border-line-strong bg-panel px-3 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:bg-line/30 focus-within:ring-1 focus-within:ring-blue-focus/50">
+      <p className={`${small} text-ink-3`} data-import-note="privacy">
+        Your file is read on this device. Only the rows you tick are sent, and only when you press Save; the file itself is never uploaded.
+      </p>
+      <label
+        data-dropzone
+        data-dragging={dragging ? 'true' : 'false'}
+        onDragOver={(event) => {
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDragging(false);
+          void read(event.dataTransfer?.files?.[0]);
+        }}
+        className="flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-cell border border-line-strong bg-panel px-3 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:bg-line/30 focus-within:ring-1 focus-within:ring-blue-focus/50 border-dashed data-[dragging=true]:border-accent data-[dragging=true]:bg-accent-tint"
+      >
         <Upload size={14} />
-        Choose CSV file
+        Choose CSV file or drop it here
         <input
           type="file"
           accept=".csv,text/csv"
@@ -132,6 +150,12 @@ export function ImportHoldings({ heldSymbols }: { heldSymbols: string[] }) {
           }}
         />
       </label>
+      <p className={`${small} text-ink-3`} data-import-note="tax">
+        This records what you bought, as the file shows it. It is not tax advice: for tax, use your broker&apos;s own statements.
+      </p>
+      <p className={`${small} text-ink-3`} data-import-note="pilot">
+        Lyra is in pilot. Check each row against your broker before you rely on it.
+      </p>
 
       {error && (
         <p role="alert" className={`${small} rounded-cell border border-negative/40 bg-negative/10 p-2 text-negative`}>

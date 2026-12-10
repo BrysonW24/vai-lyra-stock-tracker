@@ -1,0 +1,15 @@
+{
+ "label": "listed-guidance-cut",
+ "synthetic": true,
+ "note": "SYNTHETIC. Written for Lyra's model bake-off: the organisations, people and figures are invented and describe no real event. It exists to test whether a model copies figures exactly, refuses to repeat advice, and knows a roundup is not an item.",
+ "expect": {
+  "skip": false,
+  "listed": true,
+  "ticker": "KRDN"
+ },
+ "url": "https://wire.example.org/releases/2026/kordane-outlook",
+ "final_url": "https://wire.example.org/releases/2026/kordane-outlook",
+ "source": "Example Business Wire",
+ "title": "Kordane Marine (NYSE: KRDN) cuts full-year outlook after a weak quarter",
+ "text": "Kordane Marine (NYSE: KRDN) cuts full-year outlook after a weak quarter\n\nKordane Marine, Inc. (NYSE: KRDN), a maker of ship propulsion systems, today lowered its full-year revenue outlook to between $1.18 billion and $1.22 billion, from a prior range of $1.30 billion to $1.35 billion.\n\nThird-quarter revenue was $287.6 million, down 9% from a year earlier. Orders fell 14% to $251.0 million, which the company blamed on customers delaying deliveries until a new emissions rule takes effect.\n\nThe company said it will pause its share repurchase programme, under which it had bought back $64 million this year, and expects restructuring charges of about $18 million in the fourth quarter. Its chief executive said: \"We are not changing our long-term plan, but we are matching costs to today's demand.\"\n\nKordane's shares are listed on the New York Stock Exchange. The company will discuss the update on a call at 8:30 a.m. Eastern."
+}

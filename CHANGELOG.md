@@ -6,30 +6,84 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.191.32] - 2026-12-11
+## [0.194.60] - 2026-12-11
 
-A Stored data page for the four tables that had no screen.
-
-### Changed
-
-- Stored data shows market events, event risks, fundamentals snapshots and valuation figures, each with what it holds, where it came from and when it was last read.
-- An empty table says nothing is stored yet; a table that cannot be read says so instead of guessing.
-
-## [0.191.31] - 2026-12-11
-
-The import says which currency and columns it reads.
+A Stored data page shows what Lyra keeps and how recent it is.
 
 ### Changed
 
-- The holdings import now says prices are read in each stock's own currency and which columns a row needs, before you upload.
+- A new Stored data page (/data) lists the market events, event risks, fundamentals and valuation tables, each with how many rows and how recent the newest read is.
 
-## [0.191.30] - 2026-12-11
+## [0.194.0] - 2026-12-11
 
-A setup link from Home opens one step and brings you back.
+Train 38.
 
 ### Changed
 
-- Add what you own, Add a name to watch and the setup checklist open that one step and return home when it is saved, instead of running on through every setup question again.
+- Landing page tells the truth about your book, drops the hosting list, and adds Disclaimer and Support: The Solo line now reads Your book stays in this browser. It goes to our server only when you use the AI chat or the daily brief, matching the privacy page.
+- Migration headers say what is live (097, 098): The headers of migrations 097 and 098 now say they are applied to the live database. Words only; the SQL is unchanged.
+- Open models answer first, the house key is a counted fall-back: Free open models now answer first; the house key only steps in when they cannot, and each use is counted.
+- Fundamentals, calendar events, IPOs and live awards carry their source: Every Fundamentals row, and each calendar event, IPO and live government award, now shows the Source line: who it came from, the day it was read in your zone, and a button to the original page. Rows kept before the source was stored show nothing rather than a guess.
+- A stored scan says which bars its averages count: When prices cannot be re-read and a stock page shows the last hourly scan, a line under Price vs moving averages says those averages count hourly bars, not days: the 200 covers about 31 trading days.
+
+## [0.193.0] - 2026-12-11
+
+Train 37.
+
+### Changed
+
+- One portfolio total across currencies: A book held in two currencies (say US shares in an Australian dollar account) now shows one total in your account currency, with the exchange rate and its date written beside it, instead of listing the other currency apart.
+- The crossover engine: when several independent sources are active on one name: A new engine counts independent source families (filings, insider buying, 13F, awards, price and volume, market events, news) that are unusually active on one name or theme in a 10-trading-day window. It lists the sources with links and never gives a direction. Nothing is shown on a screen yet.
+- Subscribe: topic buttons are easy to tap on a phone: On a phone the topic buttons on Subscribe and the Lyra link home are now 44px tall, and the Themes and Desks labels sit on their own line above their buttons, so Themes is no longer cut off.
+- Help tips stay on the screen and open the topic; the 404 page says Home and has a search: The small question-mark tips fit a phone: a tip that would run off the right edge opens to the left instead, it no longer inherits the capitals and spacing of the heading it sits in, and the question mark is a 44px tap target.
+- Data honesty fixes: dates, skipped scans, example awards, IPO unknowns, tax day: The smart money page now takes each event's date, outlet and link from the news feed's own headline, not from the model. A scan the market-hours guard skipped is no longer shown as the last scan. Example award rows are marked one by one, an IPO page with no valuation says so instead of showing $0.0B or an arbitrary top row, and a moved earnings date no longer leaves a duplicate on the calendar.
+- The broker import takes a dropped file and says what happens to it; the README model pictures say they are design art: The broker import screen takes a file dropped on it as well as one chosen, and says in plain lines that the file is read on your device and only the rows you tick are sent when you press Save, that it is a record and not tax advice, and that Lyra is in pilot so each row should be checked against your broker.
+- Filings, Your Activity and the paper bot read clearly in both themes: Filings now follows the light or dark theme; its labels and row lines were drawn in fixed dark colours and some were hard to read.
+- The Solo badge says what Solo means when you tap it; the feedback form has labels and phone-sized fields: Tapping the Solo badge in the top bar now says that everything is saved on this device and Solo sends no alerts, where before the explanation was a hover tip a phone never shows.
+- Buttons that are waiting on you say what they need: Send feedback, Unlock, adding a fact to memory, saving a trade reason and each step of adding a holding now say in words what they wait for, and can still be reached with the keyboard.
+- A Today page about your own holdings: A new page at /today, in three lines about your own holdings and watchlist: your book on the day, the events for those names today and tonight, and what needs you. It says nothing needs you only when every figure behind that is present and current. Home and the menu are unchanged.
+- Design note: any listed company can be opened: A design note (lyra-architecture/drafts/any-company.md) for finding and opening any listed company: sources per market, search, a three-tier page for names nobody follows, rate limits and what is shown when a market is not covered. No code yet.
+- Crossover: families of source unusually active on one name: A nightly job now finds names (and themes) that two or more independent families of source (federal awards, market moves, news, Lyra's own scan) are unusually active on, each measured against the name's own history, and keeps each with its sources and links. It describes attention, never direction or a forecast. No screen ranks by it yet. Needs migration 101.
+- Simple home uses two columns on a wide screen: On a screen 1100px wide or more, Simple home now shows two columns: the setups, your book, your watchlist and the economy on the left, and what moved, government awards, small caps and themes on the right. A phone still gets one column.
+- Add holding and plans never change a number you typed: A half-typed fee or plan level such as 1e is refused with a sentence, not saved as nothing.
+- The left rail names every icon: On a wide screen the left rail showed seven small pictures with no words, and the names only appeared on hover. Each icon now has its name under it: Home, Portfolio and the rest, with Explore at the bottom.
+- Migration headers say what is live: The headers of migrations 093, 094 and 095 now say they are applied to the live database instead of not applied. Words only; the SQL is unchanged.
+- Home: Expand all and Reset are readable and easy to tap on a phone: The Expand all / Collapse all and Reset buttons above your holdings on Home are 12px text, no longer 11px, and 44px tall on a phone so they are easy to tap.
+
+## [0.192.0] - 2026-12-11
+
+Train 36.
+
+### Changed
+
+- A typed day on a top-up follows the account rule: On Solo, a typed earlier day now moves a held lot’s purchase date back, and a later one leaves it, the same rule as an account. The day was silently dropped before.
+- A stock page says "Select the ?", not "Tap the ?": On a stock page the hint above the metrics says "Select the ?" in place of "Tap the ?", which only made sense on a phone.
+- Rules that were hover-only now open with a tap: On the Watchlist the Approaching tile is a 44px tap that shows its rule, and its label is no longer cut to "APPROAC...". The Setup column heading explains the score on a tap, and "priced, not scored yet" is visible 12px text instead of a hover note.
+- Setup boxes that say what they did, and a share count that is never made up: The strategy step reads its distance-from-the-low rule as the percent it is: the preset says within 12% of the low, not 1200%, and a number you type is saved as that percent.
+- Setup cannot add the same holding twice, and a holding with no price is kept: Two setup runs on one account at the same moment (two tabs, a double press) could both add the same ticker. The check and the save are now one step under a per-account lock, so the second run sees the first run's holdings as already held. Lots of one ticker are untouched. This needs migration 098; until it is applied, setup saves the old way and logs that it did.
+- Setup is the questions and nothing else, each one skippable: A first visit opens on the first setup question. The opening splash, the six-slide tour (with the trading bot and the model engine it sold), the path picker, the trade-snapshot explainer, the summary and the install lesson are gone: seven screens, every one a question, where there were up to nineteen.
+- Three more 13F positions get their ticker: STMicroelectronics, NewAmsterdam Pharma and Bruker showed by name only in the Investor Radar. A New York registered share (STM) is now accepted from the ticker lookup, the 13F's 'N V' and 'Company' spellings now match the SEC list's 'N.V.' and 'Co', and an issuer with several lines under one SEC name (common plus warrant or preferred) is read as one company and given its plainest ticker.
+- Each Investor Radar manager now links to the filing it was read from: The words 'read from the SEC filing' on each manager are now a link that opens that filing on SEC EDGAR, in a 44px tap target. The link is built from the filing's own accession number, which the page now reads with each stored filing; a filing without a usable accession keeps the plain words and no link.
+- The market record now notes single-name moves, drawdowns and scheduled events: The market event record now also notes when a scanned name moves 8% or more in one day, or first closes 15% below its highest close of the last 20 sessions, and lists the day before an RBA or Fed decision, a scanned name's earnings or its ex-dividend date. Each row keeps its source and the time it was read.
+- Settings on Solo opens with what this build scores, and Account says how to pick an emoji: On a Solo build, Settings now opens by saying how many names are scored daily and why, and lists those; the names this build cannot score sit behind "Show the names not scored in this build" instead of filling the page.
+- While a session is open the score is judged on the last full day, like the scanner: Solo's live recompute used to score the few minutes of trading in the newest daily bar: five minutes after the open MSFT fell from 80 to 65 on 'light volume'. Score, status, volume and every other reading now come from the last finished session while the exchange is open, exactly as the hourly scanner already does; only the price and the day's change stay live.
+- Sign-up and sign-in say what they want, and the account page stops contradicting itself: Every box on sign-up and sign-in has a visible label, the PIN rule is in the label, the PIN can be shown, and mistakes are named in Lyra's own words under the box instead of the browser's bubble.
+- First-run settings: what the score means, the schedule time zone, a quieter AI screen: The alert settings say what the score means next to the Minimum signal score slider: 60 and above is a setup that is forming, 75 and above is a strong one.
+- Your thumbs are kept in your message log: A thumbs up or down on a message from Lyra now shows in your message history: the message is listed with your rating, and tapping the other thumb replaces it.
+- The company sizes you chose now order your briefing: The sizes you ticked when you set up (penny, small, mid, large, mega) now decide the order inside the briefing on the Updates page: items about a company of a size you chose come first in their group, your own holdings still lead, and the note above says how many matched. Nothing is added or left out, and a company with no size on file is not guessed into one.
+- Copied trade plans give an expected return only from real history: Copy these numbers on the trade plan now says Expectancy: not enough history yet unless the figure comes from measured history, as the screen already did; it used to paste an illustrative per-trade return that looked precise.
+- Lyra follows your device's light or dark setting until you choose: A new visitor now sees Lyra in the light or dark their device is set to; choosing a theme in Settings still wins and is remembered.
+- A device on GMT keeps its own day: A saved or detected GMT zone is now accepted, so the day, the quiet hours and the reader-zone times follow it instead of quietly falling back to Sydney.
+- A signed-out browser sends nothing; a retyped level is shown as typed: A browser that is not signed in no longer sends any browsing events to Lyra, which now matches what the privacy page says.
+- Practice pages put the one action first; awards name their currency and keep examples apart: Paper Bot opens on the form to propose a paper trade; the explainer is folded until you open it, then the paper account, alerts and command line follow, and the rotating quotes and the chat teaser are gone.
+- Full home on a laptop is shorter and holds still: On a laptop the Markets and AU Macro figures stand still, each shown once and in full, instead of sliding past; phones keep the moving tape.
+- The wire, the daily brief and the ticker page say what their figures mean: Live Wire score rows say where the score went, over which interval and where that leaves the name - score rose to 55 since the previous trading day, not yet a setup - in place of score rising next to no signal, and each ticker opens its page.
+- Ask Lyra says what RSI band Lyra wants: Ask Lyra can now say what the score rewards - an RSI of 35 to 50, a falling but improving MACD, a price near its low, enough volume - and says whether each name's RSI is inside the band.
+- Research summary on the stock page: A stock page has a Summarise the evidence button that asks the research agent for a short, sourced read of what Lyra holds on that name.
+- Scores no longer count a placeholder as a measurement: A theme or small-cap score for a name the scanner does not cover now leaves momentum, technical and buyer-volume out of its total and rescales the rest, instead of counting a neutral 50 (or 45) as if measured. Sample award rows no longer add points to a small cap's government score. Each score now says which of its parts were measured.
+- Old setups always get measured; GlobalFoundries is a chip foundry: The nightly outcome job now looks back 125 days instead of 90, past the 120-day cut-off the retention script uses, so a setup can no longer reach pruning age without a measured outcome (which made the prune refuse to run). GlobalFoundries moves from the cybersecurity theme to semiconductors.
+- Typing a symbol listed in two places now asks which one: Typing bhp no longer adds the New York line in US dollars by default. When the typed symbol is listed on more than one exchange, Lyra names each (exchange and currency) and waits for you to pick. Each suggestion now shows its exchange and currency.
+- IPO offer ranges are shown as ranges: An IPO priced as a range (14.00-16.00) now shows both ends instead of only the low end as if it were the price. Needs migration 100 (ipos.offer_price_high).
 
 ## [0.191.0] - 2026-12-11
 
@@ -4202,10 +4256,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.32...HEAD
-[0.191.32]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.31...v0.191.32
-[0.191.31]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.30...v0.191.31
-[0.191.30]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...v0.191.30
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.194.60...HEAD
+[0.194.60]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.194.0...v0.194.60
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0

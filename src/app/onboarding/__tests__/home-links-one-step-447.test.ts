@@ -6,7 +6,7 @@ describe('row 447', () => {
   it.each(['src/components/SetupChecklist.tsx', 'src/components/simple/SimpleBook.tsx', 'src/components/simple/SimpleSetup.tsx', 'src/components/simple/SimpleWatching.tsx'])(
     '%s opens a single step',
     (file) => {
-      const links = readFileSync(file, 'utf8').match(/\/onboarding\?beat=[a-z]+[^'"`]*/g) ?? [];
+      const links = readFileSync(file, 'utf8').match(/\/onboarding\?beat=[^'"`]*/g) ?? [];
       expect(links.length).toBeGreaterThan(0);
       for (const link of links) expect(link).toContain('&only=1');
     },

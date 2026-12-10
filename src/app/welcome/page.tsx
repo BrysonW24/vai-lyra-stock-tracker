@@ -9,11 +9,10 @@ import { VersionBadge } from '@/components/VersionBadge';
 import { BrandHeroGlass } from '@/components/BrandHeroGlass';
 import { ArtisticTradingView } from '@/components/ArtisticTradingView';
 import { PortfolioTile, BriefTile, AlertTile } from '@/components/FeatureTiles';
-import { FutureStateAI } from '@/components/FutureStateAI';
 import { ExchangeStrip } from '@/components/ExchangeStrip';
 import { UltimateGoals } from '@/components/landing/UltimateGoals';
-import { StackSection } from '@/components/landing/StackSection';
 import { ModelsShowcase } from '@/components/landing/ModelsShowcase';
+import { LegalLinks } from '@/components/LegalLinks';
 import { BRAND_NAME } from '@/lib/brand';
 import { getWelcomeEntry } from '@/lib/welcome-entry';
 
@@ -94,7 +93,7 @@ export default async function WelcomePage() {
                 {[
                   { icon: Gauge, lead: <>The <span className="text-[#1E63FF]">maths</span> makes the call</>, body: 'every setup scored on RSI, MACD, trend & volume.' },
                   { icon: Wallet, lead: <>Your <span className="text-[#1E63FF]">book</span>, in context</>, body: 'your holdings and watchlist overlaid on every signal.' },
-                  { icon: Newspaper, lead: <><span className="text-[#1E63FF]">Clarity</span>, every morning</>, body: "what's setting up, why it matters, what to watch." },
+                  { icon: Newspaper, lead: <><span className="text-[#1E63FF]">Clarity</span>, whenever you open it</>, body: "what's setting up, why it matters, what to watch." },
                   {
                     icon: BellRing,
                     lead: <><span className="text-[#1E63FF]">{supabaseConfigured ? 'Alerts' : 'Changes'}</span> worth your attention</>,
@@ -117,7 +116,7 @@ export default async function WelcomePage() {
             </div>
 
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
-              <Link href={setupHref} className="inline-flex items-center gap-2 rounded-md bg-gradient-to-r from-[#3b5bdb] via-[#43d18b] to-[#f3a33a] px-5 py-3 text-sm font-semibold uppercase tracking-[0.12em] text-[#07090c] shadow-[0_12px_30px_-10px_rgba(67,209,139,0.6)] transition hover:brightness-110">
+              <Link href={setupHref} className="inline-flex items-center gap-2 rounded-md bg-gradient-to-r from-[#5b7cf0] via-[#43d18b] to-[#f3a33a] px-5 py-3 text-sm font-semibold uppercase tracking-[0.12em] text-[#07090c] shadow-[0_12px_30px_-10px_rgba(67,209,139,0.6)] transition hover:brightness-110">
                 {setupLabel} <ArrowRight size={16} />
               </Link>
               {/* Deferred onboarding: see the app first, answer the setup beats after -
@@ -126,17 +125,6 @@ export default async function WelcomePage() {
               {supabaseConfigured && (
                 <Link href="/auth/login" className="inline-flex items-center gap-2 rounded-md border border-[#0E1E3A]/10 bg-white/70 px-5 py-3 text-sm font-medium text-[#0E1E3A] backdrop-blur transition hover:border-[#1E63FF]/30">
                   Sign in
-                </Link>
-              )}
-              {supabaseConfigured && (
-                // See-before-signup doctrine: a cold visitor can walk the real console read-only
-                // (via the lyra_demo cookie the middleware honours) before creating an account.
-                <Link
-                  href="/api/demo"
-                  prefetch={false}
-                  className="inline-flex items-center gap-2 rounded-md border border-[#1E63FF]/25 bg-[#1E63FF]/5 px-5 py-3 text-sm font-medium text-[#1E63FF] backdrop-blur transition hover:border-[#1E63FF]/50"
-                >
-                  Explore the demo first
                 </Link>
               )}
             </div>
@@ -160,7 +148,7 @@ export default async function WelcomePage() {
                   <ShieldCheck size={12} /> Solo build - no sign-in. First visit starts guided setup; after that, you enter your console directly.
                 </p>
                 <p className="mt-1 flex items-center gap-1.5 text-[11px] text-[#5A6B82]">
-                  <ShieldCheck size={12} /> Your book and trade log stay in this browser. An AI model sees them only when you choose: with your own key, or by switching on Include my book.
+                  <ShieldCheck size={12} /> Your book stays in this browser. It goes to our server only when you use the AI chat or the daily brief.
                 </p>
                 <div className="mt-3 max-w-md rounded-xl border border-[#1E63FF]/15 bg-white/55 p-3 text-[11px] leading-relaxed text-[#5A6B82]">
                   <p>
@@ -209,11 +197,6 @@ export default async function WelcomePage() {
           </div>
         </section>
 
-        {/* Future state - AI / LLM intelligence layer */}
-        <section id="future" className="scroll-mt-6 pb-12">
-          <FutureStateAI soloMode={!supabaseConfigured} />
-        </section>
-
         {/* The modelling stack - six models, one honest research queue */}
         <section id="models" className="scroll-mt-6 pb-12">
           <ModelsShowcase />
@@ -224,15 +207,11 @@ export default async function WelcomePage() {
           <UltimateGoals soloMode={!supabaseConfigured} />
         </section>
 
-        {/* The stack - every technology with an honest cost badge */}
-        <section id="stack" className="scroll-mt-6 pb-12">
-          <StackSection soloMode={!supabaseConfigured} />
-        </section>
-
         {/* Footer */}
         <footer className="mt-auto flex flex-col items-center gap-3 border-t border-[#0E1E3A]/10 pt-5 text-center text-[11px] text-[#5A6B82]">
           <div className="flex items-center gap-2">
             <Link href="/privacy" className="inline-flex min-h-[44px] items-center px-3 transition hover:text-[#0E1E3A]">Privacy</Link>
+            <LegalLinks className="inline-flex min-h-[44px] items-center px-3 transition hover:text-[#0E1E3A]" />
             <Link href={setupHref} className="inline-flex min-h-[44px] items-center px-3 transition hover:text-[#0E1E3A]">{setupLabel}</Link>
           </div>
           <p>© {new Date().getFullYear()} {BRAND_NAME}. Research software, not a broker.</p>

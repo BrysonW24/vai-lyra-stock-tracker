@@ -11,6 +11,7 @@ import { splitHistories, withSplits } from '@/lib/holding-splits-server';
 import { laterDate, readLevel, type SplitHistory } from '@/lib/level-splits';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
 import dashboardColumns from '@/lib/dashboard-columns.json';
+import { signalChangeLabel } from '@/lib/updates/signal-change-words';
 import type {
   ActionState,
   AlertRow,
@@ -511,16 +512,14 @@ function mapWatchlist(
 /** Derive recent signal-change rows from the live signal set (largest moves first). */
 function deriveSignalChanges(signals: SignalRow[]): SignalChange[] {
   return signals
-    .filter((signal) => Math.abs(signal.scoreDelta) >= 1)
-    .sort((a, b) => Math.abs(b.scoreDelta) - Math.abs(a.scoreDelta))
+    .map((signal) => ({ signal, label: signalChangeLabel(signal) }))
+    .filter((row): row is { signal: SignalRow; label: string } => row.label !== null && Math.abs(row.signal.scoreDelta) >= 1)
+    .sort((a, b) => Math.abs(b.signal.scoreDelta) - Math.abs(a.signal.scoreDelta))
     .slice(0, 6)
-    .map((signal) => ({
+    .map(({ signal, label }) => ({
       symbol: signal.symbol,
       change: Math.round(signal.scoreDelta),
-      label:
-        signal.scoreDelta > 0
-          ? `score rising - now ${signal.status.replaceAll('_', ' ')}`
-          : `score easing - ${signal.status.replaceAll('_', ' ')}`,
+      label,
       status: signal.scoreDelta > 0 ? 'improving' : signal.scoreDelta < 0 ? 'weakening' : 'neutral',
       at: signal.lastUpdated,
     }));
@@ -705,7 +704,8 @@ export async function getDashboardData(): Promise<DashboardData> {
         .select(RUN_COLUMNS)
         .eq('job_name', SCANNER_JOB_NAME)
         .order('started_at', { ascending: false })
-        .limit(1),
+        // Several, not one: a run the market-hours guard skipped scanned nothing and is passed over below.
+        .limit(10),
       // The explicit owner filter changes nothing a signed-in user can see (RLS is owner-only) -
       // it lets the read use the (user_id, created_at) index instead of sorting the whole table.
       (userId ? alertsQuery.eq('user_id', userId) : alertsQuery).order('created_at', { ascending: false }).limit(20),
@@ -718,7 +718,8 @@ export async function getDashboardData(): Promise<DashboardData> {
     const retired = new Set(universe.retired ?? []);
     const tickers = mapTickers(universe.tickers);
     const signals = latestSignals(universe.signals, tickers);
-    const latestRun = mapRun(((runsResult.data ?? []) as unknown as RunRecord[])[0] ?? null);
+    // The last run that scanned: a skipped night ("Scan SKIPPED", Coverage 0) is not the last scan.
+    const latestRun = mapRun(((runsResult.data ?? []) as unknown as RunRecord[]).find((run) => run.status !== 'skipped') ?? null);
     const alerts = mapAlerts((alertsResult.data ?? []) as unknown as AlertRecord[]);
 
     // Recompute the signal brain from live prices ONCE, up front, and thread the SAME array into

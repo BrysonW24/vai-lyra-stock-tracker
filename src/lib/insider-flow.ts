@@ -27,6 +27,8 @@ export interface InsiderTx {
   sourceUrl: string;
 }
 
+// No invented insider BUYS on real tickers: a made-up purchase by a named company's executives reads as a
+// real signal (board row 421). Only non-buy examples remain, each labelled as a sample.
 export const INSIDER_FLOW_SAMPLE = true;
 
 const SEC = 'https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany';
@@ -41,36 +43,6 @@ export const TX_META: Record<InsiderTxType, { label: string; tone: 'pos' | 'neg'
 };
 
 export const INSIDER_FLOW: InsiderTx[] = [
-  {
-    id: 'ins-avgo-cluster',
-    symbol: 'AVGO',
-    companyName: 'Broadcom',
-    insider: 'Two directors + CFO',
-    role: 'Board + CFO',
-    txType: 'open_market_buy',
-    shares: 18500,
-    valueUsd: 24_600_000,
-    date: '2026-06-11',
-    clustered: true,
-    pattern: 'Cluster: 3 insiders bought within 6 days',
-    context: 'Open-market cluster buying is the highest-conviction insider signal - real cash, multiple insiders, no plan.',
-    sourceUrl: SEC,
-  },
-  {
-    id: 'ins-snow-ceo',
-    symbol: 'SNOW',
-    companyName: 'Snowflake',
-    insider: 'CEO',
-    role: 'Chief Executive',
-    txType: 'open_market_buy',
-    shares: 12000,
-    valueUsd: 2_790_000,
-    date: '2026-06-09',
-    clustered: false,
-    pattern: '1st open-market buy in 12 months',
-    context: 'A first open-market CEO buy after a long gap is notable - but one filing is a data point, not a thesis.',
-    sourceUrl: SEC,
-  },
   {
     id: 'ins-nvda-plan',
     symbol: 'NVDA',
@@ -99,21 +71,6 @@ export const INSIDER_FLOW: InsiderTx[] = [
     clustered: false,
     pattern: 'Isolated sell, < 10% of holdings',
     context: 'A small isolated sell is usually liquidity/diversification, not a signal - context and size matter.',
-    sourceUrl: SEC,
-  },
-  {
-    id: 'ins-amd-cluster',
-    symbol: 'AMD',
-    companyName: 'Advanced Micro Devices',
-    insider: 'CFO + director',
-    role: 'CFO + Board',
-    txType: 'open_market_buy',
-    shares: 9500,
-    valueUsd: 4_860_000,
-    date: '2026-06-02',
-    clustered: true,
-    pattern: '2nd cluster buy this quarter',
-    context: 'Repeated cluster buying compounds the signal - insiders adding again into the same name.',
     sourceUrl: SEC,
   },
   {

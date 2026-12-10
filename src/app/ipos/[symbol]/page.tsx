@@ -5,7 +5,7 @@ import { AppShell } from '@/components/AppShell';
 import { SourceFavicon } from '@/components/SourceFavicon';
 import { getDashboardData } from '@/lib/data';
 import { getIpoBySymbolLive } from '@/lib/ipos-live';
-import { ipoCategoryLabel, ipoStatusClass } from '@/lib/ipos';
+import { ipoCategoryLabel, ipoStatusClass, offerPriceLabel } from '@/lib/ipos';
 import { formatCurrency, formatPercent, formatSignedPercent, formatNumber, toneClass } from '@/lib/format';
 
 export const revalidate = 3600;
@@ -66,7 +66,7 @@ export default async function IpoDetailPage({ params }: { params: Promise<{ symb
           {[
             ['Valuation', billions(ipo.valuationUsdM)],
             ['Raised', billions(ipo.proceedsUsdM)],
-            ['Offer price', formatCurrency(ipo.offerPrice)],
+            ['Offer price', offerPriceLabel(ipo, formatCurrency)],
             [ipo.currentPrice ? 'Current price' : 'Est. reference', formatCurrency(ref)],
             ['Shares offered', `${formatNumber(ipo.sharesOfferedM, 1)}M`],
             // "not tracked" beats a bare dash: live-synced rows don't carry this column

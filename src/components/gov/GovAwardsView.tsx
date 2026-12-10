@@ -1,4 +1,5 @@
 import { SampleNote } from '@/components/SampleNote';
+import { SourceLink } from '@/components/SourceLink';
 import { Award, FileText, Landmark, type LucideIcon } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
 import { SourceFavicon } from '@/components/SourceFavicon';
@@ -6,9 +7,24 @@ import { listAwards, type GovAward } from '@/lib/gov-awards';
 import type { GovAwardsProvenance } from '@/lib/ingestion/usaspending';
 import { relativeTime } from '@/lib/format';
 
+/** A live USAspending row carries the `usa-` id the ingest gives it; every other row is a curated example. */
+export function isLiveAward(award: Pick<GovAward, 'id'>): boolean {
+  return award.id.startsWith('usa-');
+}
+
 const KIND_ICON: Record<GovAward['kind'], LucideIcon> = { contract: FileText, grant: Award };
 
-function AwardCard({ award }: { award: GovAward }) {
+/**
+ * Audit V4-065: every amount names its currency. Australian amounts already read "A$"; a US amount
+ * written "$3.1B" becomes "US$3.1B" so it is never read as Australian dollars beside them.
+ */
+export function amountWithCode(award: GovAward): string {
+  const a = award.amount.trim();
+  if (a.startsWith('$')) return `${award.region === 'AU' ? 'A' : 'US'}${a}`;
+  return a;
+}
+
+function AwardCard({ award, readAt = null }: { award: GovAward; readAt?: string | null }) {
   const Icon = KIND_ICON[award.kind];
   return (
     <div className="rounded-cell border border-line bg-panel p-2.5">
@@ -21,10 +37,15 @@ function AwardCard({ award }: { award: GovAward }) {
             <span className="text-[12px] font-semibold leading-snug text-ink">{award.agency}</span>
             <span className="rounded border border-line-strong bg-chrome px-1 py-0.5 font-mono text-[8px] uppercase tracking-[0.1em] text-ink-2">{award.kind}</span>
             <span className="font-mono text-[9px] text-ink-dim">{award.date}</span>
+            {!isLiveAward(award) && (
+              <span data-example-mark className="rounded border border-accent-border/60 bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] font-medium uppercase tracking-[0.1em] text-accent">
+                Example, made-up figures
+              </span>
+            )}
           </div>
           <p className="mt-0.5 text-[11px] leading-snug text-ink-2">{award.summary}</p>
         </div>
-        <span className="shrink-0 font-mono text-sm font-semibold text-positive">{award.amount}</span>
+        <span className="shrink-0 font-mono text-sm font-semibold text-positive">{amountWithCode(award)}</span>
       </div>
 
       <p className="mt-1.5 text-[10px] leading-snug text-ink-2">
@@ -38,20 +59,25 @@ function AwardCard({ award }: { award: GovAward }) {
             <TickerLogo symbol={t} size={12} /> {t}
           </span>
         ))}
-        <a
-          href={award.source.url}
-          target="_blank"
-          rel="noreferrer"
-          className="ml-auto inline-flex items-center gap-1 font-mono text-[9px] text-ink-3 transition hover:text-ink-title"
-        >
-          <SourceFavicon domain={award.source.domain} sourceName={award.source.name} /> {award.source.name}
-        </a>
+        {isLiveAward(award) ? (
+          // A live award is the record as read: its own source link and the time it was read (row 579).
+          <SourceLink name={award.source.name} href={award.source.url} readAt={readAt} className="ml-auto" />
+        ) : (
+          <a
+            href={award.source.url}
+            target="_blank"
+            rel="noreferrer"
+            className="ml-auto inline-flex items-center gap-1 font-mono text-[9px] text-ink-3 transition hover:text-ink-title"
+          >
+            <SourceFavicon domain={award.source.domain} sourceName={award.source.name} /> {award.source.name}
+          </a>
+        )}
       </div>
     </div>
   );
 }
 
-function RegionSection({ title, flag, awards }: { title: string; flag: string; awards: GovAward[] }) {
+function RegionSection({ title, flag, awards, readAt = null }: { title: string; flag: string; awards: GovAward[]; readAt?: string | null }) {
   return (
     <div>
       <p className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">
@@ -59,7 +85,7 @@ function RegionSection({ title, flag, awards }: { title: string; flag: string; a
       </p>
       <div className="grid gap-2 lg:grid-cols-2">
         {awards.map((a) => (
-          <AwardCard key={a.id} award={a} />
+          <AwardCard key={a.id} award={a} readAt={readAt} />
         ))}
       </div>
     </div>
@@ -112,8 +138,11 @@ export function GovAwardsView({
   // Degrade to the static sample if the page did not pass resolved awards (never throws upstream).
   const all = awards && awards.length > 0 ? awards : listAwards();
   const byDate = (a: GovAward, b: GovAward) => b.date.localeCompare(a.date);
-  const au = all.filter((a) => a.region === 'AU').sort(byDate);
-  const us = all.filter((a) => a.region === 'US').sort(byDate);
+  // Audit V4-065: live rows and examples are never mixed in one list.
+  const live = all.filter(isLiveAward).sort(byDate);
+  const examples = all.filter((a) => !isLiveAward(a)).sort(byDate);
+  const exampleAu = examples.filter((a) => a.region === 'AU');
+  const exampleUs = examples.filter((a) => a.region === 'US');
 
   return (
     <section className="terminal-panel space-y-3 rounded-panel p-3">
@@ -129,16 +158,19 @@ export function GovAwardsView({
         </div>
       </div>
 
-      {source !== 'live' && (
-        <SampleNote>
-          {source === 'mixed'
-            ? 'Australian awards below are examples dated May and June 2026. US awards include live USAspending rows.'
-            : 'The awards below are examples dated May and June 2026, not a live government feed.'}
-        </SampleNote>
-      )}
+      {live.length > 0 && <RegionSection title="Live: United States, from USAspending" flag="🇺🇸" awards={live} readAt={fetchedAt || null} />}
 
-      <RegionSection title="Australia" flag="🇦🇺" awards={au} />
-      <RegionSection title="United States" flag="🇺🇸" awards={us} />
+      {examples.length > 0 && (
+        <div className="space-y-3" aria-label="Example awards">
+          <SampleNote>
+            {live.length > 0
+              ? 'Examples, not a live feed: the awards below are dated May and June 2026. Only the live list above comes from USAspending.'
+              : 'Examples, not a live feed: the awards below are dated May and June 2026.'}
+          </SampleNote>
+          {exampleAu.length > 0 && <RegionSection title="Example: Australia" flag="🇦🇺" awards={exampleAu} />}
+          {exampleUs.length > 0 && <RegionSection title="Example: United States" flag="🇺🇸" awards={exampleUs} />}
+        </div>
+      )}
 
       <ProvenanceBadge source={source} fetchedAt={fetchedAt} liveAwardCount={liveAwardCount} />
     </section>
