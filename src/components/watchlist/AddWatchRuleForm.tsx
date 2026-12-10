@@ -1,7 +1,7 @@
 'use client';
 
 import { SCORE_BANDS_SENTENCE, WATCH_SCORE } from '@/lib/score-bands';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { accountSave } from '@/lib/account-save';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
