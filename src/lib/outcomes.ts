@@ -160,7 +160,7 @@ export function formatOutcomeSummary(dist: OutcomeDistribution | null): string {
     : "N/A";
   const winRateText = `${Math.round(dist.return20dWinRate)}% win rate`;
 
-  const core = `${sampleText} returned ${returnText} over 20 days (${winRateText}).`;
+  const core = `${sampleText}: median 20-day return ${returnText} (${winRateText}).`;
   const prefix = dist.provenance === 'measured' ? '' : 'Illustrative (no measured history yet): ';
 
   const exp = expectancyFromOutcome(dist);

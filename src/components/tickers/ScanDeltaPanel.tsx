@@ -37,16 +37,27 @@ function DeltaRow({
   );
 }
 
-/** The two reads are always daily bars (the screen recomputes on daily bars), never two scans. */
-export function ScanDeltaPanel({ signal }: { signal: SignalRow; solo?: boolean }) {
+/**
+ * The two reads are daily bars in Solo and whenever the score was recomputed on daily bars
+ * (`scoredOn: 'daily'`, the normal case on an account too). Only a row that kept the worker's stored
+ * scan (the recompute failed) compares the previous hourly scan with the latest.
+ */
+export function isDailyRead(signal: SignalRow, solo: boolean): boolean {
+  return solo || signal.scoredOn === 'daily';
+}
+
+export function ScanDeltaPanel({ signal, solo = false }: { signal: SignalRow; solo?: boolean }) {
+  const daily = isDailyRead(signal, solo);
   return (
     <section className="terminal-panel flex flex-col gap-3 rounded-panel p-4">
       <div>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Since the previous day</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">{daily ? 'Since the previous day' : 'Since last scan'}</p>
         <p className="mt-1 text-[11px] leading-snug text-ink-2">
           {signal.sample
             ? 'Sample figures - no price could be read for this name.'
-            : `Two daily reads - the previous trading day and the latest, read ${relativeTime(signal.lastUpdated)}.`}
+            : daily
+              ? `Two daily reads - the previous trading day and the latest, read ${relativeTime(signal.lastUpdated)}.`
+              : `Two measured reads - the previous hourly scan and now, ${relativeTime(signal.lastUpdated)}.`}
         </p>
       </div>
 
@@ -57,7 +68,7 @@ export function ScanDeltaPanel({ signal }: { signal: SignalRow; solo?: boolean }
       </div>
 
       <p className="mt-auto border-t border-line pt-2 text-[10px] leading-snug text-ink-dim">
-        Only these two days are measured. Lyra shows no invented steps between them - if intraday history
+        Only these two {daily ? 'days' : 'scans'} are measured. Lyra shows no invented steps between them - if intraday history
         is not recorded, it is not drawn.
       </p>
     </section>

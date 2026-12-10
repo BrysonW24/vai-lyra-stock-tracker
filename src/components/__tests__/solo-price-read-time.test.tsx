@@ -40,10 +40,20 @@ describe('Solo ticker page', () => {
     expect(html).not.toMatch(/months ago/);
   });
 
-  it('says price read, not scan, with a scanner too: the time shown is when the price was read', () => {
-    const html = renderToStaticMarkup(<TickerDetail signal={read} intel={{ ...intel, pageMode: 'supabase' }} />);
+  it('on an account, a score read from daily prices says price read and previous day, not scan', () => {
+    // The normal account row: data.ts overlays the daily recompute on every database row (scoredOn: 'daily').
+    const html = renderToStaticMarkup(<TickerDetail signal={{ ...read, scoredOn: 'daily' }} intel={{ ...intel, pageMode: 'supabase' }} />);
     expect(html).toContain('Price read');
-    expect(html).not.toMatch(/last scan|previous scan|two scans/i);
+    expect(html).toContain('Since the previous day');
+    expect(html).not.toMatch(/last scan|previous hourly scan|two scans/i);
+  });
+
+  it('on an account, a row that kept the hourly scan says last scan and previous hourly scan', () => {
+    // The recompute failed, so the row is the worker's stored 1h scan and its time is the scan time.
+    const html = renderToStaticMarkup(<TickerDetail signal={read} intel={{ ...intel, pageMode: 'supabase' }} />);
+    expect(html).toContain('Last scan');
+    expect(html).toContain('previous hourly scan');
+    expect(html).not.toMatch(/Price read|previous trading day/);
   });
 });
 
@@ -69,6 +79,15 @@ describe('the read time itself', () => {
     expect(row.sample).toBeUndefined();
   });
 
+  it('marks a recomputed row as read from daily bars, and leaves a database row that could not be recomputed as the hourly scan', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify(chart), { headers: { date: 'Mon, 07 Dec 2026 01:00:00 GMT' } }));
+    expect((await applyLiveSignals([sample], 'db'))[0].scoredOn).toBe('daily');
+    vi.stubGlobal('fetch', async () => new Response('', { status: 500 }));
+    const [kept] = await applyLiveSignals([sample], 'db');
+    expect(kept.scoredOn).toBeUndefined();
+    expect(kept.sample).toBeUndefined();
+  });
+
   it('marks a row the source never answered for as sample', async () => {
     vi.stubGlobal('fetch', async () => new Response('', { status: 500 }));
     const [row] = await applyLiveSignals([sample], 'demo');
@@ -77,11 +96,23 @@ describe('the read time itself', () => {
 });
 
 describe('source to screen: ticker freshness and outcome wording', () => {
-  it('the since panel says daily reads, never scans, with a scanner too', async () => {
+  it('the since panel says daily reads when the score was read from daily bars (account or Solo)', async () => {
     const { ScanDeltaPanel } = await import('@/components/tickers/ScanDeltaPanel');
-    const html = renderToStaticMarkup(<ScanDeltaPanel signal={read} />);
-    expect(html).toContain('Since the previous day');
-    expect(html).not.toMatch(/last scan|previous scan|two scans|these two scans/i);
+    for (const html of [
+      renderToStaticMarkup(<ScanDeltaPanel signal={{ ...read, scoredOn: 'daily' }} />),
+      renderToStaticMarkup(<ScanDeltaPanel signal={read} solo />),
+    ]) {
+      expect(html).toContain('Since the previous day');
+      expect(html).not.toMatch(/last scan|previous hourly scan|two scans/i);
+    }
+  });
+
+  it('the since panel says hourly scan for a row that kept the worker scan (recompute failed)', async () => {
+    const { ScanDeltaPanel } = await import('@/components/tickers/ScanDeltaPanel');
+    const html = renderToStaticMarkup(<ScanDeltaPanel signal={{ ...read, scoredOn: 'hourly' }} />);
+    expect(html).toContain('Since last scan');
+    expect(html).toContain('previous hourly scan');
+    expect(html).not.toMatch(/previous trading day/);
   });
 
   it('the past-similar-setups panel points to the measured track record, not "no live backtest"', async () => {
@@ -95,5 +126,14 @@ describe('source to screen: ticker freshness and outcome wording', () => {
     const data = { ...demoDashboardData, mode: 'supabase' as const };
     const html = renderToStaticMarkup(<MetricStrip data={data} />);
     expect(html).not.toMatch(/Hourly · market hrs/);
+  });
+});
+
+describe('measured-outcome wording on the illustrative path', () => {
+  it('names the median, never a bare "returned"', async () => {
+    const { getOutcomeDistribution, formatOutcomeSummary } = await import('@/lib/outcomes');
+    const text = formatOutcomeSummary(getOutcomeDistribution('momentum_recovery_v1', 'strong_setup'));
+    expect(text).toContain('median 20-day return');
+    expect(text).not.toMatch(/returned/);
   });
 });

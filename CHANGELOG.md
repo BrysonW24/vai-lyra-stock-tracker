@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.179.61] - 2026-12-10
+
+The ticker page says when the price was read, and points to the measured track record.
+
+### Changed
+
+- On a ticker page, the time shown is labelled Price read when the score was read from daily prices, and Last scan when the page is showing the stored hourly scan.
+- The panel that compares two reads says which they are: the previous trading day and the latest when the score is read from daily prices, the previous hourly scan otherwise.
+- Past similar setups no longer says there is no backtest; it links to the measured results on Track Record.
+- The past-signals sentence names the median and the average.
+
 ## [0.178.49] - 2026-12-10
 
 Setup steps show one idea at a readable size on a phone.
@@ -3936,7 +3947,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.61...HEAD
+[0.179.61]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.61
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49
 [0.178.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.0
 [0.177.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.177.0
