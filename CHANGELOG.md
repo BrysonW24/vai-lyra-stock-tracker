@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.195.184] - 2026-12-11
+
+The trade log opens at once on Solo, with one plain line about where it lives.
+
+### Changed
+
+- On Solo the Trades page sat on "Loading your trade log..." for several seconds waiting on a server that could only say there is no account. It now shows the log kept on the device straight away.
+- The 70-word Solo notice is one line - "Your trade log stays on this device. What you type in chat goes to Lyra's server." - and the full account of what is sent where is behind More.
+
 ## [0.195.0] - 2026-12-11
 
 Train 39.
@@ -4263,7 +4272,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.184...HEAD
+[0.195.184]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.0...v0.195.184
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0

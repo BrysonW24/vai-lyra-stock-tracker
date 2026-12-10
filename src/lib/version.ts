@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.184',
+    date: '2026-12-11',
+    title: 'The trade log opens at once on Solo, with one plain line about where it lives',
+    highlights: [
+      'On Solo the Trades page sat on "Loading your trade log..." for several seconds waiting on a server that could only say there is no account. It now shows the log kept on the device straight away.',
+      'The 70-word Solo notice is one line - "Your trade log stays on this device. What you type in chat goes to Lyra\'s server." - and the full account of what is sent where is behind More.',
+    ],
+  },
+  {
     version: '0.195.0',
     date: '2026-12-11',
     title: 'Train 39: all seven Change my setup rows, watchlist and nav fixes, honest wording, three-item Home lists',
