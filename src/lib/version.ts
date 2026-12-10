@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.106',
+    date: '2026-12-11',
+    title: 'The market story counts each source once',
+    highlights: [
+      'Home no longer says Drew on 5 sources when Yahoo Finance supplied two of them; each outlet is counted once. The latest-headlines note is shown once, not twice.',
+    ],
+  },
+  {
     version: '0.195.0',
     date: '2026-12-11',
     title: 'Train 39: all seven Change my setup rows, watchlist and nav fixes, honest wording, three-item Home lists',
