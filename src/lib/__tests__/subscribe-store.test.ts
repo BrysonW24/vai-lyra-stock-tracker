@@ -53,6 +53,12 @@ describe('subscriber store', () => {
     expect(await activateTelegramSubscriber(wrongChannel.client, 'tok', '777', NOW)).toBe('unknown');
   });
 
+  it('says a link could not be read, not that it is unrecognised, when the read fails', async () => {
+    const down = fakeSupabase(() => ({ error: { code: '57014', message: 'timeout' } }));
+    expect(await activateTelegramSubscriber(down.client, 'tok', '777', NOW)).toBe('error');
+    expect(writes(down.calls)).toEqual([]);
+  });
+
   it('confirms an email subscriber from the signed link', async () => {
     const db = fakeSupabase((call) => (call.op === 'select' ? { data: row({ channel: 'email', email: 'friend@example.com' }) } : { data: [] }));
     expect(await confirmEmailSubscriber(db.client, 'sub-1', NOW)).toBe('activated');
