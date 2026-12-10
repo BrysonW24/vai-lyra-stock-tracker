@@ -33,7 +33,7 @@ export function AddWatchRuleForm() {
   const [more, setMore] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
   // A level that would be thrown away is refused in words beside its box, never saved as no level.
-  const [errors, setErrors] = useState<{ targetPrice?: string; targetSignalScore?: string }>({});
+  const [errors, setErrors] = useState<{ symbol?: string; targetPrice?: string; targetSignalScore?: string }>({});
 
   const query = formData.symbol.trim().toUpperCase();
   const suggestions = useUniverseSearch(query);
@@ -57,6 +57,8 @@ export function AddWatchRuleForm() {
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const next: typeof errors = {};
+    // A ticker is letters, digits, dots and dashes, up to 10 (BRK.B, BHP.AX): anything else is a typo, not a name to watch.
+    if (!/^[A-Z0-9][A-Z0-9.\-]{0,9}$/.test(formData.symbol.trim().toUpperCase())) next.symbol = 'Type a ticker such as AMD or BHP.AX: letters and numbers only, up to 10 characters.';
     const price = formData.targetPrice.trim();
     if (price !== '' && !(Number.isFinite(Number(price)) && Number(price) > 0)) next.targetPrice = 'Buy under must be a price above 0. Leave it empty for no price level.';
     const score = formData.targetSignalScore.trim();
@@ -165,6 +167,7 @@ export function AddWatchRuleForm() {
               else if (e.key === 'Enter' && showSuggestions && activeIdx >= 0) { e.preventDefault(); pickSuggestion(suggestions[activeIdx].symbol); }
               else if (e.key === 'Escape') setFocused(false);
             }}
+            aria-invalid={Boolean(errors.symbol)}
             required
           />
           <div className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2">
@@ -196,6 +199,7 @@ export function AddWatchRuleForm() {
           </div>
         )}
       </label>
+      {errors.symbol && <p role="alert" className="text-[11px] leading-snug text-negative">{errors.symbol}</p>}
       
       {/* Trigger thresholds - what turns this rule from 'watching' into 'triggered'. Both
           optional: leave them and the rule fires when the score reaches 60 (worth watching; strong starts at 75). */}
