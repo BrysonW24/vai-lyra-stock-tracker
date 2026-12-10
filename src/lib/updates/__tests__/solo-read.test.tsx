@@ -98,6 +98,7 @@ describe('Solo market read', () => {
   });
 
   it('names its source and promises no writer', () => {
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ timeZone: 'Australia/Sydney' } as Intl.ResolvedDateTimeFormatOptions);
     render(<SoloMarketReadView read={composeSoloRead(session)} />);
     expect(document.body.textContent).toMatch(/Prices worked out 5 Dec/);
     expect(document.body.textContent).not.toMatch(/UTC/);
