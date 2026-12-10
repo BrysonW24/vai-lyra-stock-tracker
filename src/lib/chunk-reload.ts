@@ -20,9 +20,9 @@ type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 let failedThisLoad = false;
 
-/** The words every surface uses when a deploy took this page's files away. */
-export const UPDATED_TITLE = 'Lyra was just updated';
-export const UPDATED_HINT = 'This page is from before the update. Reload to get the new one.';
+/** The words every surface uses when a page's files could not be loaded (a deploy removed them, or the connection dropped - we cannot tell which, so the words are true for both). */
+export const UPDATED_TITLE = 'Lyra could not load part of this page';
+export const UPDATED_HINT = 'Lyra may have just been updated, or your connection dropped. Reload to try again.';
 export const UPDATED_BUTTON = 'Reload';
 
 export function isChunkLoadError(error: unknown): boolean {
@@ -65,7 +65,7 @@ export function resetChunkReloadForTests(): void {
  * The same guard as claimReload, as plain text for an inline <script> in the page head. It has to be
  * inline: when a deploy removed the page's own script files, nothing that lives in a chunk can run, and
  * React never starts, so no error boundary can catch it. It reloads once (same marker, same cap), and if
- * that is spent it puts a visible "Lyra was just updated - Reload" bar on the page instead of leaving it blank.
+ * that is spent it puts a visible "Lyra could not load part of this page - Reload" bar on the page instead of leaving it blank.
  */
 export const CHUNK_GUARD_SCRIPT = `(function(){
 var W=window,M=${JSON.stringify(MARKER)},C=${JSON.stringify(COUNT)},MAX=${MAX_RELOADS},RE=new RegExp(${JSON.stringify(CHUNK_MESSAGE.source)},'i');
@@ -73,7 +73,7 @@ function claim(){try{var s=W.sessionStorage,u=Number(s.getItem(C)||0);if(s.getIt
 function bar(){var d=W.document;if(!d||d.getElementById('lyra-updated'))return;var b=d.createElement('div');b.id='lyra-updated';b.setAttribute('role','alert');
 b.style.cssText='position:fixed;left:0;right:0;top:0;z-index:2147483647;display:flex;gap:12px;align-items:center;justify-content:center;padding:12px 16px;background:#2a1f0f;color:#eef3f8;border-bottom:1px solid #9a6a1f;font:14px -apple-system,BlinkMacSystemFont,system-ui,sans-serif';
 var t=d.createElement('span');t.textContent=${JSON.stringify(UPDATED_TITLE + ' - ' + UPDATED_HINT)};var k=d.createElement('button');k.type='button';k.textContent=${JSON.stringify(UPDATED_BUTTON)};
-k.style.cssText='padding:6px 14px;border-radius:8px;border:1px solid #9a6a1f;background:#f3a33a;color:#07090c;font:inherit;font-weight:600;cursor:pointer';k.onclick=function(){W.location.reload()};
+k.style.cssText='padding:0 18px;min-height:44px;min-width:44px;border-radius:8px;border:1px solid #9a6a1f;background:#f3a33a;color:#07090c;font:inherit;font-weight:600;cursor:pointer';k.onclick=function(){W.location.reload()};
 b.appendChild(t);b.appendChild(k);(d.body||d.documentElement).appendChild(b)}
 function hit(){W.__lyraChunkFailed=true;if(claim())W.location.reload();else bar()}
 W.addEventListener('error',function(e){var t=e&&e.target;if(t&&(t.tagName==='SCRIPT'||t.tagName==='LINK')){var u=String(t.src||t.href||'');if(u.indexOf('/_next/static/')>-1)hit();return}
