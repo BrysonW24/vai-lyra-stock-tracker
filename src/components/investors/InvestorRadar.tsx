@@ -128,6 +128,11 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
               read from the SEC filing (opens EDGAR)
             </a>
           )}
+          {inv.comparedWithPeriod && (
+            <p className="mt-0.5 text-[12px] text-ink-3">
+              A quarter is missing from our records: the changes shown are against the filing for the period ended {inv.comparedWithPeriod}, not the quarter before.
+            </p>
+          )}
           {inv.source === 'sec' && Date.now() - new Date(`${inv.periodEnd}T00:00:00Z`).getTime() > 135 * 86_400_000 && (
             <p className="mt-0.5 text-[12px] text-accent">Last filed {inv.filingDate}. This is the newest 13F we have, not a current picture.</p>
           )}

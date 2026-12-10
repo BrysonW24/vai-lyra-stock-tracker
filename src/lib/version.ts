@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.192.31',
+    date: '2026-12-11',
+    title: 'Investor changes say when a quarter is missing',
+    highlights: [
+      'When the filing a manager\'s changes are compared with is more than a quarter older, the card says so.',
+    ],
+  },
+  {
     version: '0.192.0',
     date: '2026-12-11',
     title: 'Train 36: setup that only adds, labelled sign-in, honest figures, GMT days, phone and theme fixes',
