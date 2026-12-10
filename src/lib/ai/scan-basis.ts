@@ -41,9 +41,9 @@ export const SAMPLE_MACRO_LINE =
   'MACRO: the market strip on screen is SAMPLE data. There are no live market figures (no regime, VIX or index moves). If asked about the market, say the strip is sample data and that live market figures are not available here; do not quote any.';
 
 /** The words that claim the data is live. "live" alone is NOT one ("live on TestFlight", "the decision is live at 2:30pm"). */
-const REAL_TIME_TERM = String.raw`(?:real[- ]?time|up[- ]to[- ]the[- ]minute|as it happens|live (?:market )?(?:data|prices?|quotes?|feeds?|market)|streaming (?:data|prices?|quotes?)|actual market at the moment)`;
+const REAL_TIME_TERM = String.raw`(?:real[- ]?time|up[- ]to[- ]the[- ]minute|as it happens|live (?:market )?(?:data|prices?|quotes?|feeds?|market)|stream(?:s|ing|ed)? (?:live )?(?:data|prices?|quotes?)|actual market at the moment)`;
 /** A negation sitting DIRECTLY before the term (at most two filler words between): that is a denial, not a claim. */
-const DENIAL = new RegExp(String.raw`(?:\bnot|n't|\bcannot|\bnever|\bwithout|\bno)\s+(?:(?:be|see|show|have|offer|provide|use|give|get|quite|really|truly|yet|a|any|the|fully|currently|actually|real|true)\s+){0,2}${REAL_TIME_TERM}`, 'gi');
+const DENIAL = new RegExp(String.raw`(?:\bnot|n't|\bcannot|\bnever|\bwithout|\bnor|\bnothing|\bno)\s+(?:(?:be|see|show|have|offer|provide|use|give|get|quite|really|truly|yet|a|any|the|fully|currently|actually|real|true|treat|regard|you|should|is|are|was|it|this|that|here|as|to)\s+){0,3}${REAL_TIME_TERM}`, 'gi');
 const CLAIM = new RegExp(REAL_TIME_TERM, 'i');
 
 /** Does the sentence claim real-time data? A phrase that denies it is set aside first, so a sentence with both still counts. */
@@ -51,9 +51,24 @@ export function claimsRealTime(sentence: string): boolean {
   return CLAIM.test(sentence.replace(DENIAL, ' '));
 }
 
-/** Sentences end at . ! or ? followed by whitespace or the end - never at a decimal point ("410.50", "+0.45%"). */
+/** Dotted initialisms ("U.S.", "p.m.", "e.g.") and common titles ("Dr.", "Mr.", "Inc."): a dot there is not a sentence end. */
+const ABBREVIATION = /(?:^|\s)(?:(?:[A-Za-z]\.){2,}|(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|Mt|vs|etc|Inc|Ltd|Co|Corp|No)\.)$/;
+
+/**
+ * Sentences end at . ! or ? followed by whitespace or the end - never at a decimal point ("410.50"),
+ * and never after an abbreviation of one to three letters ("U.S.", "Dr.", "p.m.").
+ */
 export function splitSentences(text: string): string[] {
-  return text.match(/[\s\S]+?(?:[.!?]+(?=\s|$)|$)\s*/g)?.filter((x) => x.trim()) ?? [];
+  const out: string[] = [];
+  let buffer = '';
+  for (const piece of text.match(/[\s\S]+?(?:[.!?]+(?=\s|$)|$)\s*/g) ?? []) {
+    buffer += piece;
+    if (ABBREVIATION.test(piece.trimEnd()) && !/\n/.test(piece)) continue;
+    out.push(buffer);
+    buffer = '';
+  }
+  if (buffer) out.push(buffer);
+  return out.filter((x) => x.trim());
 }
 
 /** The plain answer when most of a reply was a false claim. */

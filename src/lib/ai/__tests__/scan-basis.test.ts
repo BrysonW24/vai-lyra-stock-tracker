@@ -1,7 +1,6 @@
 /** What the chat knows about the scan's age and basis, the screen, and the real-time check (board row 561). */
 import { describe, expect, it } from 'vitest';
 import { buildGrounding } from '../chat-context';
-import { FACTOR_BANDS, scoringBandsLine } from '@/lib/score-bands';
 import { ageWords, claimsRealTime, cleanScreen, removeRealTimeClaims, scanBasisFallback, scanBasisLine, scanBasisSentence, screenLine, splitSentences } from '../scan-basis';
 import { demoDashboardData } from '@/lib/demo-data';
 import { demoMarketContext } from '@/lib/market-context';
@@ -44,6 +43,11 @@ describe('a real-time claim is replaced in place', () => {
     'A move of 2.15% on 17.3 VIX is typical.',
     'Version 0.184.17 went live yesterday.',
     'The score is not quite real-time.',
+    'The U.S. market data is from the last scan.',
+    'Dr. Smith said the figures are from the scan.',
+    'Nor is it real-time.',
+    'Nothing here is real-time.',
+    'You should not treat it as real-time.',
   ];
   const FALSE_SENTENCES = [
     'MSFT trades at 410.50 on live data.',
@@ -82,6 +86,12 @@ describe('a real-time claim is replaced in place', () => {
     expect(out.text.startsWith('I can only speak to the last scan.')).toBe(true);
     expect(removeRealTimeClaims('The figures are real-time market data.', truth).text).toBe(scanBasisFallback(truth));
   });
+  it('does not break after an abbreviation: the U.S. sentence is replaced whole', () => {
+    const out = removeRealTimeClaims('One. Two. Three. The U.S. market data is real-time. Four. Five.', truth);
+    expect(out.text).toBe(`One. Two. Three. ${truth} Four. Five.`);
+    expect(splitSentences('Dr. Smith said so. Next.')).toHaveLength(2);
+    expect(splitSentences('Closed at 4 p.m. Next.')).toHaveLength(1);
+  });
   it('splits on sentence ends only', () => {
     expect(splitSentences('MSFT is 410.50 (+0.45%). Next? Yes!')).toHaveLength(3);
   });
@@ -103,21 +113,5 @@ describe('the chat is given the screen it was opened from', () => {
     for (const bad of ['https://evil.example/x', '//evil', '/a b', '/<script>', 42, null, '/' + 'x'.repeat(80)]) expect(cleanScreen(bad)).toBeNull();
     expect(screenLine(null)).toBe('');
     expect(buildGrounding(demoDashboardData, NOW)).not.toContain('SCREEN:');
-  });
-});
-
-describe('the chat knows the scoring bands (row 569)', () => {
-  it('states the RSI band from the one source the scorecard reads, and decides inside/outside for the page name', () => {
-    const msft = { ...demoDashboardData.signals[0]!, symbol: 'MSFT', rsi: 36.4 };
-    const data = { ...demoDashboardData, signals: [msft, ...demoDashboardData.signals.slice(1)] };
-    const text = buildGrounding(data, NOW, undefined, { screen: '/tickers/MSFT' });
-    expect(text).toContain('RSI reset band 35-50');
-    expect(text).toContain('THIS PAGE: MSFT RSI 36.4 - inside the RSI reset band 35-50.');
-    const out = buildGrounding({ ...data, signals: [{ ...msft, rsi: 61.2 }] }, NOW, undefined, { screen: '/tickers/MSFT' });
-    expect(out).toContain('THIS PAGE: MSFT RSI 61.2 - outside the RSI reset band 35-50.');
-  });
-  it('is the same words the scorecard prints', () => {
-    expect(scoringBandsLine()).toContain(FACTOR_BANDS.rsi);
-    expect(FACTOR_BANDS.rsi).toBe('reset band 35-50');
   });
 });

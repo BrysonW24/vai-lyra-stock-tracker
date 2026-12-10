@@ -1,0 +1,149 @@
+// @vitest-environment jsdom
+/**
+ * The calendar on a phone: every control is a 44px target with a name. "My Events" used to be a
+ * bare eye icon under 640px, with nothing for a reader or a screen reader to go by.
+ */
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { CalendarView } from '@/components/calendar/CalendarView';
+import type { CalendarEvent } from '@/lib/calendar';
+import type { SignalRow } from '@/types/scanner';
+
+const events: CalendarEvent[] = [
+  { id: 'e1', date: '2026-12-11', type: 'earnings', ticker: 'NVDA', title: 'NVDA Earnings', importance: 'high' },
+  { id: 'e2', date: '2026-12-15', type: 'macro', ticker: null, title: 'FOMC Interest Rate Decision', importance: 'high' },
+  { id: 'e3', date: '2026-12-16', type: 'earnings', ticker: 'ZZZZ', title: 'ZZZZ Earnings', importance: 'medium' },
+];
+const signals = [{ symbol: 'NVDA', status: 'strong_setup' }] as unknown as SignalRow[];
+const classesOf = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
+const view = () => render(<CalendarView signals={signals} events={events} source="live" todayIso="2026-12-10" />);
+
+afterEach(cleanup);
+
+/** Font size in px on a phone, from the size classes an element carries. The page font is 15px. */
+const SIZES: Record<string, number> = { xs: 12, sm: 13.125, base: 15, lg: 16.875, xl: 18.75, '2xl': 22.5 };
+function phoneSize(el: Element): number | null {
+  const classes = classesOf(el);
+  const phone = classes.map((cls) => cls.match(/^max-md:text-(xs|sm|base|lg|xl|2xl)$/)).find(Boolean);
+  if (phone) return SIZES[phone[1]];
+  for (const cls of classes) {
+    const px = cls.match(/^text-\[(\d+(?:\.\d+)?)px\]$/);
+    if (px) return Number(px[1]);
+    const named = cls.match(/^text-(xs|sm|base|lg|xl|2xl)$/);
+    if (named) return SIZES[named[1]];
+  }
+  return null;
+}
+/** Every piece of text under `root` that would paint under 12px on a phone, as "words (size)". */
+function textUnder12(root: Element): string[] {
+  const small: string[] = [];
+  for (const el of root.querySelectorAll('*')) {
+    const words = [...el.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent?.trim() ?? '').join(' ').trim();
+    if (!words) continue;
+    // The size comes from the element itself or the nearest parent that sets one.
+    let size: number | null = null;
+    for (let at: Element | null = el; at && size === null; at = at.parentElement) size = phoneSize(at);
+    if (size !== null && size < 12) small.push(`${words} (${size}px)`);
+  }
+  return small;
+}
+
+/** A day with four events, so the month cell has two it shows and two behind "+2 more". */
+const busyDay: CalendarEvent[] = [
+  { id: 'b1', date: '2026-12-17', type: 'earnings', ticker: 'AAPL', title: 'AAPL Earnings', importance: 'high' },
+  { id: 'b2', date: '2026-12-17', type: 'earnings', ticker: 'MSFT', title: 'MSFT Earnings', importance: 'high' },
+  { id: 'b3', date: '2026-12-17', type: 'earnings', ticker: 'AMZN', title: 'AMZN Earnings', importance: 'medium' },
+  { id: 'b4', date: '2026-12-17', type: 'macro', ticker: null, title: 'CPI Release', importance: 'high' },
+];
+
+describe('calendar controls on a phone', () => {
+  it('names "My Events" at every width and reports whether it is on', () => {
+    view();
+    const mine = screen.getByRole('button', { name: 'My Events' });
+    // The words are not hidden under any width.
+    for (const node of mine.querySelectorAll('*')) expect(classesOf(node)).not.toContain('hidden');
+    expect(mine.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(mine);
+    expect(screen.getByRole('button', { name: 'My Events' }).getAttribute('aria-pressed')).toBe('true');
+    // It keeps the names Lyra scans and the market-wide events, and drops the rest.
+    expect(screen.queryByText('ZZZZ Earnings')).toBeNull();
+    expect(screen.getByText('NVDA Earnings')).toBeTruthy();
+    expect(screen.getByText('FOMC Interest Rate Decision')).toBeTruthy();
+  });
+
+  it('gives the view switch, the type filter and My Events a 44px target', () => {
+    view();
+    const controls = [screen.getByRole('button', { name: 'Month View' }), screen.getByRole('combobox', { name: 'Show event type' }), screen.getByRole('button', { name: 'My Events' })];
+    for (const control of controls) expect(classesOf(control)).toContain('max-md:min-h-11');
+    // 16px while typing or choosing, so iOS does not zoom the page.
+    expect(classesOf(controls[1])).toContain('max-md:text-base');
+  });
+
+  it('gives each agenda row and the month arrows a 44px target', () => {
+    view();
+    expect(classesOf(screen.getByText('NVDA Earnings').closest('button') as HTMLElement)).toContain('min-h-11');
+    fireEvent.click(screen.getByRole('button', { name: 'Month View' }));
+    for (const name of ['Previous month', 'Next month']) {
+      const arrow = screen.getByRole('button', { name });
+      expect(classesOf(arrow)).toEqual(expect.arrayContaining(['h-11', 'w-11', 'md:h-7', 'md:w-7']));
+    }
+  });
+});
+
+describe('calendar text on a phone', () => {
+  it('has no text under 12px in the agenda, on live or sample dates', () => {
+    const live = view();
+    expect(textUnder12(live.container)).toEqual([]);
+    // The agenda does carry the small labels this is about, so an empty list is not an empty page.
+    expect(live.container.querySelectorAll('[class*="max-md:text-xs"]').length).toBeGreaterThan(0);
+    live.unmount();
+
+    const sample = render(<CalendarView signals={signals} events={events} source="sample" todayIso="2026-12-10" />);
+    expect(screen.getAllByText(/sample/i).length).toBeGreaterThan(0);
+    expect(textUnder12(sample.container)).toEqual([]);
+  });
+
+  it('has no text under 12px in the month grid or in an open event', () => {
+    const { container } = render(<CalendarView signals={signals} events={[...events, ...busyDay]} source="sample" todayIso="2026-12-10" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Month View' }));
+    expect(screen.getByRole('button', { name: '+2 more' })).toBeTruthy();
+    expect(textUnder12(container)).toEqual([]);
+
+    // The drawer for an event opens over the page: its labels and tags count too.
+    fireEvent.click(within(screen.getByRole('table')).getByRole('button', { name: /NVDA/ }));
+    expect(screen.getAllByText('Importance').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Earnings detail').length).toBeGreaterThan(0);
+    expect(textUnder12(document.body)).toEqual([]);
+    // The drawer's own Close button is a 44px target on a phone.
+    // (Found by its label: a role lookup trips jsdom on the open drawer's styles.)
+    expect(classesOf(document.querySelector('button[aria-label="Close"]') as Element)).toEqual(expect.arrayContaining(['max-md:h-11', 'max-md:w-11']));
+  });
+});
+
+describe('a busy day in the month grid on a phone', () => {
+  it('gives each event and "+2 more" a 44px target', () => {
+    render(<CalendarView signals={signals} events={[...events, ...busyDay]} source="live" todayIso="2026-12-10" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Month View' }));
+    const grid = within(screen.getByRole('table'));
+    for (const button of grid.getAllByRole('button')) expect(classesOf(button), button.textContent ?? '').toContain('max-md:min-h-11');
+    expect(classesOf(grid.getByRole('button', { name: '+2 more' }))).toContain('max-md:text-xs');
+  });
+
+  it('opens the rest of the day from "+2 more" and closes it again', () => {
+    render(<CalendarView signals={signals} events={[...events, ...busyDay]} source="live" todayIso="2026-12-10" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Month View' }));
+    const grid = within(screen.getByRole('table'));
+    const shown = () => grid.getAllByRole('button').map((button) => button.textContent?.trim());
+    expect(shown()).toEqual(expect.arrayContaining(['AAPL', 'MSFT', '+2 more']));
+    expect(shown()).not.toContain('AMZN');
+
+    const more = grid.getByRole('button', { name: '+2 more' });
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(more);
+    expect(shown()).toEqual(expect.arrayContaining(['AAPL', 'MSFT', 'AMZN', 'MACRO', 'Show fewer']));
+    const fewer = grid.getByRole('button', { name: 'Show fewer' });
+    expect(fewer.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(fewer);
+    expect(shown()).not.toContain('AMZN');
+  });
+});

@@ -8,8 +8,8 @@ import { isPriced, totalsByCurrency, NO_COST, hasCost, splitCaveat, gainNotes } 
 import { tradingCurrency } from '@/lib/fx';
 import type { DashboardData } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
-import { rsiInBand, scoringBandsLine } from '@/lib/score-bands';
 import { SAMPLE_MACRO_LINE, scanBasisLine, screenLine } from '@/lib/ai/scan-basis';
+import { strongSetups } from '@/lib/strong-setups';
 import { derivePrimeSetups } from '@/lib/prime-setups';
 import { deriveCatalystRadar } from '@/lib/catalysts';
 import { plainStatus } from '@/lib/ai/plain-signal-words';
@@ -350,13 +350,6 @@ export function buildGrounding(
   lines.push(scanBasisLine(data.latestRun?.finishedAt, now));
   const where = screenLine(screen);
   if (where) lines.push(where);
-  lines.push(scoringBandsLine());
-  // On a ticker page the reader is looking at that name's scorecard: its reading against the band, decided here.
-  const onPage = /^\/tickers\/([A-Za-z0-9.-]{1,12})$/.exec(screen ?? '')?.[1]?.toUpperCase();
-  const pageSignal = onPage ? data.signals.find((s) => s.symbol === onPage) : undefined;
-  if (pageSignal) {
-    lines.push(`THIS PAGE: ${pageSignal.symbol} RSI ${pageSignal.rsi.toFixed(1)} - ${rsiInBand(pageSignal.rsi) ? 'inside' : 'outside'} the RSI reset band 35-50.`);
-  }
 
   if (data.portfolio.length > 0) {
     const book = totalsByCurrency(data.portfolio)
@@ -395,9 +388,17 @@ export function buildGrounding(
     lines.push(`- ${s.symbol}: score ${s.score} ${formatSignedNumber(s.scoreDelta, 0)}, RSI ${Math.round(s.rsi)}, MACD ${s.macdState}, vol ${s.volumeRatio.toFixed(1)}x, ${plainStatus(s.status)}`);
   }
 
+  // Every name the engine calls a strong setup - the same list and count the Updates page shows. The
+  // prime list below is a stricter subset; "which names are strong" is answered from THIS list.
+  const strong = strongSetups(data.signals, (s) => s.status).sort((a, b) => b.score - a.score);
+  lines.push(
+    strong.length > 0
+      ? `STRONG SETUPS (${strong.length}, every name the engine calls a strong setup - the same count Updates shows): ${strong.map((s) => `${s.symbol} score ${s.score}`).join(', ')}`
+      : 'STRONG SETUPS: none on the scan right now.',
+  );
   const prime = derivePrimeSetups(data.signals).prime;
   if (prime.length > 0) {
-    lines.push('PRIME SETUPS (strong + confirming now):');
+    lines.push('PRIME SETUPS (a stricter subset of the strong setups: strong + a score floor + momentum confirming now; not the full list of strong names):');
     for (const p of prime) lines.push(`- ${p.signal.symbol}: ${p.confirming}/4 confirming - ${p.reasons.join(', ') || 'structure forming'}`);
   }
 
