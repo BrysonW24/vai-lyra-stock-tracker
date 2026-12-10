@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.32',
+    date: '2026-12-10',
+    title: 'Every stored source row now keeps where it came from and when',
+    highlights: [
+      'Calendar events, IPOs, fundamentals and market moves keep a source name, a link and the time they were read. Government awards are now stored as read, each with a link to the award record on USAspending. Needs migration 095.',
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-12-10',
     title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',

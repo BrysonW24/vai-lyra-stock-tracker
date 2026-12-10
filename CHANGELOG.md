@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.181.32] - 2026-12-10
+
+Every stored source row now keeps where it came from and when.
+
+### Changed
+
+- Calendar events, IPOs, fundamentals and market moves keep a source name, a link and the time they were read. Government awards are now stored as read, each with a link to the award record on USAspending. Needs migration 095.
+
 ## [0.181.0] - 2026-12-10
 
 Train 25: ticker pages lead with the score, honest alert and scan wording.
@@ -3988,7 +3996,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.32...HEAD
+[0.181.32]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.32
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0

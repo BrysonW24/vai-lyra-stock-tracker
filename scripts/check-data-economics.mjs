@@ -62,6 +62,8 @@ const MONITORED = [
   { table: 'message_log', ageColumn: 'sent_at', horizonDays: 365, budgetMb: 20, prunedBy: 'none', awaitingApply: true, feeds: 'message centre, once it switches over' },
   { table: 'message_events', ageColumn: 'at', horizonDays: 365, budgetMb: 20, prunedBy: 'none', awaitingApply: true, feeds: 'message centre, once it switches over' },
   // Market moves worth a look, a few hundred rows a year. Migration 080 is applied by hand.
+  // Live government awards as read (migration 095, applied by hand): tens of rows, rewritten in place by award id.
+  { table: 'gov_awards', ageColumn: 'read_at', horizonDays: null, budgetMb: 5, prunedBy: 'keep', awaitingApply: true, feeds: 'the award record links, kept as read' },
   { table: 'market_events', ageColumn: 'session_date', horizonDays: 90, budgetMb: 5, prunedBy: 'nightly prune-old-rows.sql (off until PRUNE_OLD_ROWS is set; skipped while the table is absent)', awaitingApply: true, feeds: 'nothing yet - the message jobs, once built' },
   { table: 'world_sessions', ageColumn: 'session_date', horizonDays: 730, budgetMb: 40, prunedBy: 'none', awaitingApply: true, feeds: 'world board + circle reads (100d)' },
   // Binding reader: yearly portfolio review baseline (first_close_at_or_after Jan 1 + 5 grace

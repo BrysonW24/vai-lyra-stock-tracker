@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { resolveGovAwards } from '@/lib/ingestion/usaspending';
+import { storeLiveAwards } from '@/lib/ingestion/store-awards';
+import { createSupabaseServiceClient } from '@/lib/supabase/server';
 
 // Node runtime (uses the shared cache + resilience helpers); revalidated by the 6h cache inside
 // resolveGovAwards, so this route is cheap even under frequent polling.
@@ -17,6 +19,8 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET() {
   const resolved = await resolveGovAwards();
+  // Keep what was read, with its source link (migration 095; a no-op until it is applied).
+  const stored = await storeLiveAwards(createSupabaseServiceClient(), resolved.awards, resolved.fetchedAt);
   return NextResponse.json(
     {
       ok: true,
@@ -27,6 +31,7 @@ export async function GET() {
         live: resolved.liveAwardCount,
         recipientsQueried: resolved.recipientsQueried,
         recipientsWithAwards: resolved.recipientsWithAwards,
+        stored,
       },
       awards: resolved.awards,
     },

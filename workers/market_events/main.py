@@ -22,6 +22,20 @@ LOGGER = get_logger("market_events")
 _HISTORY_DAYS = 21
 
 
+def provenance_of(event: dict[str, Any]) -> dict[str, Any]:
+    """Source name, a link to the first instrument's quote page, and the time its session was read (row 525)."""
+    from urllib.parse import quote
+
+    names = (event.get("evidence") or {}).get("names") or []
+    first = names[0] if names else {}
+    symbol = first.get("symbol") or event["subject"]
+    return {
+        "source_name": "Yahoo Finance daily closes",
+        "source_url": f"https://finance.yahoo.com/quote/{quote(str(symbol), safe='')}/",
+        "read_at": first.get("read_at"),
+    }
+
+
 def record(client: Any, contract: dict[str, Any], today: date) -> tuple[int, list[str]]:
     """Returns (events written, symbols with no stored session in the window)."""
     since = today - timedelta(days=contract["lookback_days"])
@@ -38,6 +52,7 @@ def record(client: Any, contract: dict[str, Any], today: date) -> tuple[int, lis
         history = load_events(client, today - timedelta(days=_HISTORY_DAYS))
         # Oldest first, so the row an event follows is there before it.
         for event in thread(contract, events, history):
+            event.update(provenance_of(event))
             client.table("market_events").upsert(event, on_conflict="id").execute()
     return len(events), sorted(set(symbols) - {row["symbol"] for row in stored})
 

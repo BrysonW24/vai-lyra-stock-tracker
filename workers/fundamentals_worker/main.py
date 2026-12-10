@@ -187,6 +187,9 @@ def _persist_snapshot(
             "ev_to_revenue": fundamentals.ev_to_revenue,
             "eps_growth": fundamentals.eps_growth,
             "snapshot_date": snapshot_date.isoformat(),
+            "source_name": "Finnhub company profile and metrics",
+            "source_url": "https://finnhub.io/docs/api/company-basic-financials",
+            "read_at": datetime.now(timezone.utc).isoformat(),
         }
 
         repo.client.table("fundamental_snapshots").upsert(
