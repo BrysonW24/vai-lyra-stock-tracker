@@ -27,7 +27,7 @@ export const RELEASES: Release[] = [
     date: '2026-12-10',
     title: 'The app decides "today" in your day, not the UTC day',
     highlights: [
-      'Before 11am in Sydney the web app used the UTC date, which was still yesterday, so an IPO dated today read as past, a trade-journal check came a day early and the calendar, dividends and level checks were a day behind. They now use your own zone in the browser, and Sydney on the server.',
+      'Before 11am in Sydney the web app used the UTC date, which was still yesterday, so an IPO dated today read as past, a trade-journal check came a day early and the calendar, dividends and level checks were a day behind. They now use your own zone in the browser, and Sydney on the server. A new account also records your browser\'s zone at sign-up instead of assuming one.',
     ],
   },
   {
