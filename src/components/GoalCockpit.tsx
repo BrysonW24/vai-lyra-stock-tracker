@@ -68,6 +68,8 @@ interface Props {
   isEmptyState?: boolean;
   /** No positions at all (cash may be entered): nothing to grade, so no pace verdict is drawn. */
   noHoldings?: boolean;
+  /** Report-only headings, for the Today page: facts, never what to do. */
+  report?: boolean;
   /**
    * The account's own currency. When the book is shown in another one, every figure names its
    * currency (US$, never a bare $) and a line says the book is not converted (row 454, V4-128).
@@ -81,7 +83,7 @@ export function namedMoney(value: number, currency: string): string {
   return currency === 'USD' ? text.replace('$', 'US$') : text;
 }
 
-export function GoalCockpit({ goal, actions, orientation, orientationSample = false, baseCurrency = 'USD', totalsNote = null, currentTarget = null, canSetTarget, isEmptyState, noHoldings = false, accountCurrency = null }: Props) {
+export function GoalCockpit({ goal, actions, orientation, orientationSample = false, baseCurrency = 'USD', totalsNote = null, currentTarget = null, canSetTarget, isEmptyState, noHoldings = false, report = false, accountCurrency = null }: Props) {
   const otherCurrency = accountCurrency !== null && accountCurrency !== baseCurrency;
   const cur = (n: number) => (otherCurrency ? namedMoney(n, baseCurrency) : formatCurrency(n, baseCurrency));
   const pace = PACE_META[goal.pace];
@@ -163,10 +165,10 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
       {/* Flag feed - what the engine measured on your book */}
       <div className="px-3 py-2.5">
         <div className="mb-1.5 flex items-center gap-1.5">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-3">Flagged on your book</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-3">{report ? 'On your holdings' : 'Flagged on your book'}</p>
           {lead && lead.kind !== 'all_clear' && urgentCount > 0 && (
             <span className="rounded-full bg-negative-soft/15 px-1.5 py-0.5 font-mono text-[9px] text-negative-soft">
-              {urgentCount} urgent
+              {urgentCount} {report ? 'reached' : 'urgent'}
             </span>
           )}
         </div>

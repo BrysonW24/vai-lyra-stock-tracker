@@ -51,7 +51,7 @@ export default async function SubscribePage({ searchParams }: SubscribePageProps
         style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 1.5rem)', paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1.5rem)' }}
       >
         <header className="flex items-center justify-between">
-          <Link href="/welcome" className="flex items-center gap-2.5">
+          <Link href="/welcome" className="flex items-center gap-2.5 max-md:min-h-11">
             <BrandLogo size={34} />
             <span className="text-[17px] font-semibold tracking-tight text-[#0E1E3A]">{BRAND_NAME}</span>
           </Link>
@@ -102,7 +102,7 @@ export default async function SubscribePage({ searchParams }: SubscribePageProps
           </div>
 
           {/* Inline, not flex: a flex row would space the link and the full stop as separate items ("See the app ."). */}
-          <p className="mt-6 text-[11px] text-[#5A6B82]">
+          <p className="mt-6 text-[11px] text-[#5A6B82] max-md:text-xs">
             <ShieldCheck size={12} className="mr-1.5 inline-block align-[-2px]" />
             Research only - not financial advice. {BRAND_NAME} never trades for you. Want the full console?{' '}
             <Link href="/welcome" className="text-[#1E63FF] hover:underline">
