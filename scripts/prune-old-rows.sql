@@ -52,11 +52,22 @@ create temp view prune_stock_indicators as
 create temp view prune_market_context_snapshots as
   select id from public.market_context_snapshots where captured_at < now() - interval '372 days';
 
+-- 90 days: market_events (migration 080) is applied by hand, so it is only touched once it exists;
+-- a missing table must never fail the other five. The threads that name an older event just lose the link.
+select to_regclass('public.market_events') is not null as has_events \gset
+\if :has_events
+  create temp view prune_market_events as
+    select id from public.market_events where session_date < (now() - interval '90 days')::date;
+\else
+  create temp view prune_market_events as select null::text as id where false;
+\endif
+
 select 'stock_candles' as table_name, count(*) as rows_past_retention from prune_stock_candles
 union all select 'stock_alerts', count(*) from prune_stock_alerts
 union all select 'stock_signals', count(*) from prune_stock_signals
 union all select 'stock_indicators', count(*) from prune_stock_indicators
-union all select 'market_context_snapshots', count(*) from prune_market_context_snapshots;
+union all select 'market_context_snapshots', count(*) from prune_market_context_snapshots
+union all select 'market_events', count(*) from prune_market_events;
 
 select count(*) as unmeasured, count(*) > 0 as blocked from unmeasured_setups \gset
 \echo 'setups past the cut-off with no measured outcome:' :unmeasured
@@ -70,6 +81,9 @@ select count(*) as unmeasured, count(*) > 0 as blocked from unmeasured_setups \g
   delete from public.stock_signals where id in (select id from prune_stock_signals);
   delete from public.stock_indicators where id in (select id from prune_stock_indicators);
   delete from public.market_context_snapshots where id in (select id from prune_market_context_snapshots);
+  \if :has_events
+    delete from public.market_events where id in (select id from prune_market_events);
+  \endif
   \echo 'deleted'
 \else
   \echo 'count only - nothing deleted'

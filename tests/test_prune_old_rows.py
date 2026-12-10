@@ -8,9 +8,9 @@ SQL = (ROOT / "scripts" / "prune-old-rows.sql").read_text()
 WORKFLOW = (ROOT / ".github" / "workflows" / "nightly-maintenance.yml").read_text()
 
 
-def test_it_deletes_only_from_the_five_audited_tables() -> None:
+def test_it_deletes_only_from_the_six_audited_tables() -> None:
     assert sorted(re.findall(r"delete from public\.(\w+)", SQL)) == [
-        "market_context_snapshots", "stock_alerts", "stock_candles", "stock_indicators", "stock_signals",
+        "market_context_snapshots", "market_events", "stock_alerts", "stock_candles", "stock_indicators", "stock_signals",
     ]
 
 
@@ -31,3 +31,11 @@ def test_it_is_off_unless_switched_on_and_runs_only_after_a_successful_outcome_j
     assert "steps.outcomes.outcome == 'success'" in step
     assert "(vars.PRUNE_OLD_ROWS == 'dry-run' || vars.PRUNE_OLD_ROWS == 'on')" in step
     assert "vars.PRUNE_OLD_ROWS == 'on' && '1' || '0'" in step
+
+
+def test_market_events_is_pruned_at_90_days_and_only_once_its_table_exists() -> None:
+    # Migration 080 is applied by hand: a view over a missing table would fail the other five deletes.
+    assert "to_regclass('public.market_events') is not null as has_events" in SQL
+    assert "session_date < (now() - interval '90 days')::date" in SQL
+    delete = SQL.index("delete from public.market_events")
+    assert SQL.rindex("\\if :has_events", 0, delete) > SQL.index("\\if :apply\n")

@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.178.21] - 2026-12-10
+
+Market moves older than 90 days are cleared by the nightly prune.
+
+### Changed
+
+- The nightly retention step now also removes market-move records older than 90 days, once that table exists. It stays off until the prune switch is on.
+
 ## [0.176.0] - 2026-12-07
 
 Share splits counted in chat and marked where unchecked.
@@ -3895,7 +3903,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.21...HEAD
+[0.178.21]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.178.21
 [0.176.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.6...v0.176.0
 [0.175.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.5...v0.175.6
 [0.175.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.4...v0.175.5

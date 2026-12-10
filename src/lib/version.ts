@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.178.21',
+    date: '2026-12-10',
+    title: 'Market moves older than 90 days are cleared by the nightly prune',
+    highlights: [
+      'The nightly retention step now also removes market-move records older than 90 days, once that table exists. It stays off until the prune switch is on.',
+    ],
+  },
+  {
     version: '0.176.0',
     date: '2026-12-07',
     title: 'Share splits counted in chat and marked where unchecked',
