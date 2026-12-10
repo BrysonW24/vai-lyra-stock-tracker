@@ -94,6 +94,31 @@ describe('middleware fail-safe (never 500 the whole app)', () => {
     },
   );
 
+  // Board row 494: the whole questionnaire starts from blanks, so an account that has finished
+  // setup is not walked through it again from a plain link.
+  it('sends a signed-in account that has finished setup home from plain /onboarding', async () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = ENV.url;
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = ENV.key;
+    hoisted.getUser = async () => ({ data: { user: { user_metadata: { onboarded: true } } } });
+    const res = await middleware(req('/onboarding'));
+    expect(res.status).toBe(307);
+    expect(res.headers.get('location')).toBe('https://app.test/');
+  });
+
+  it.each(['/onboarding?beat=profile', '/onboarding?replay=1'])('still opens %s for that account', async (path) => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = ENV.url;
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = ENV.key;
+    hoisted.getUser = async () => ({ data: { user: { user_metadata: { onboarded: true } } } });
+    expect((await middleware(req(path))).status).toBe(200);
+  });
+
+  it('still opens /onboarding for a signed-in account that has not finished setup', async () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = ENV.url;
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = ENV.key;
+    hoisted.getUser = async () => ({ data: { user: { user_metadata: {} } } });
+    expect((await middleware(req('/onboarding'))).status).toBe(200);
+  });
+
   it('keeps a returning Solo user out of onboarding unless replay was explicit', async () => {
     delete process.env.NEXT_PUBLIC_SUPABASE_URL;
     delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;

@@ -6,15 +6,36 @@ const inserted: Array<Record<string, unknown>> = [];
 const updates: unknown[] = [];
 const ensureTickerExists = vi.fn();
 
+type Filter = [op: 'eq' | 'in', column: string, value: unknown];
+/** Every read and switch-off the route made, with the filters it used. */
+const queries: Array<{ kind: 'select' | 'update'; filters: Filter[] }> = [];
+/** The active rows the book holds for the listed tickers. */
+let activeRows: Array<{ id: string }> = [{ id: 'old' }];
+
+interface Query extends PromiseLike<{ data: Array<{ id: string }>; error: null }> {
+  eq(column: string, value: unknown): Query;
+  in(column: string, value: unknown): Query;
+}
+function query(kind: 'select' | 'update'): Query {
+  const filters: Filter[] = [];
+  queries.push({ kind, filters });
+  const self: Query = {
+    eq: (column, value) => (filters.push(['eq', column, value]), self),
+    in: (column, value) => (filters.push(['in', column, value]), self),
+    then: (resolve, reject) => Promise.resolve({ data: activeRows, error: null }).then(resolve, reject),
+  };
+  return self;
+}
+
 vi.mock('@/lib/supabase/ticker', () => ({ ensureTickerExists: (symbol: string) => ensureTickerExists(symbol) }));
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }) },
     from: () => ({
-      select: () => ({ eq: () => ({ eq: async () => ({ data: [{ id: 'old' }] }) }) }),
+      select: () => query('select'),
       update: (patch: unknown) => {
         updates.push(patch);
-        return { eq: () => ({ eq: async () => ({ error: null }) }) };
+        return query('update');
       },
       insert: (rows: Array<Record<string, unknown>>) => {
         inserted.push(...rows);
@@ -33,6 +54,8 @@ const request = (method: string, body: unknown) =>
 beforeEach(() => {
   inserted.length = 0;
   updates.length = 0;
+  queries.length = 0;
+  activeRows = [{ id: 'old' }];
   ensureTickerExists.mockReset().mockResolvedValue({ ok: true, symbol: 'CBA.AX' });
 });
 
@@ -56,3 +79,35 @@ describe('portfolio route symbols', () => {
     expect(updates).toEqual([]);
   });
 });
+
+// Board row 494: setup run a second time with one holding typed used to switch off every other holding.
+describe('PUT /api/portfolio adds and updates, and never clears the book', () => {
+  it('switches off only the rows for the tickers it was given', async () => {
+    const res = await PUT(request('PUT', { holdings: [{ symbol: 'cba', quantity: 5, averageBuyPrice: 100 }] }));
+    expect(await res.json()).toMatchObject({ ok: true, inserted: 1, updated: 1 });
+
+    const read = queries.find((q) => q.kind === 'select')!;
+    expect(read.filters).toContainEqual(['in', 'symbol', ['CBA.AX']]);
+    const switchedOff = queries.find((q) => q.kind === 'update')!;
+    expect(updates).toEqual([{ is_active: false }]);
+    // By the ids of those rows, never "every active row for this user".
+    expect(switchedOff.filters).toContainEqual(['in', 'id', ['old']]);
+    expect(switchedOff.filters).not.toContainEqual(['eq', 'is_active', true]);
+  });
+
+  it('switches nothing off when the ticker is new to the book', async () => {
+    activeRows = [];
+    const res = await PUT(request('PUT', { holdings: [{ symbol: 'cba', quantity: 5, averageBuyPrice: 100 }] }));
+    expect(await res.json()).toMatchObject({ ok: true, inserted: 1, updated: 0 });
+    expect(updates).toEqual([]);
+  });
+
+  it('an empty list changes nothing', async () => {
+    const res = await PUT(request('PUT', { holdings: [] }));
+    expect(await res.json()).toMatchObject({ ok: true, inserted: 0, updated: 0 });
+    expect(updates).toEqual([]);
+    expect(inserted).toEqual([]);
+    expect(queries).toEqual([]);
+  });
+});
+

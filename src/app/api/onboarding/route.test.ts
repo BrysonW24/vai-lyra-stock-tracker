@@ -39,6 +39,11 @@ describe('POST /api/onboarding', () => {
     expect(columns('onboarding_progress')).toEqual(['operator_profile_completed', 'updated_at', 'user_id']);
   });
 
+  it('writes only the profile questions that were answered, so a later run cannot blank a saved answer', async () => {
+    await send({ profile: { riskComfort: 'aggressive', experienceLevel: '' } });
+    expect(columns('operator_profiles')).toEqual(['risk_comfort', 'updated_at', 'user_id']);
+  });
+
   it('one capital field writes only that field', async () => {
     await send({ capital: { cashAvailable: 500 } });
     expect(columns('operator_profiles')).toEqual(['cash_available', 'updated_at', 'user_id']);

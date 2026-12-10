@@ -82,8 +82,8 @@ async function saveToAccount(beat: Beat, state: OnboardingState, added: Set<stri
   return failed.length ? [`holdings for ${failed.join(', ')}`] : [];
 }
 
-/** Entered rows replace the same ticker; every other row on the device stays. */
-function merged<T extends { symbol: string }>(kept: T[], entered: T[]): T[] {
+/** Entered rows replace the same ticker; every other row stays. Setup adds to a book, never replaces it. */
+export function merged<T extends { symbol: string }>(kept: T[], entered: T[]): T[] {
   const symbols = new Set(entered.map((row) => upper(row.symbol)));
   return [...kept.filter((row) => !symbols.has(upper(row.symbol))), ...entered];
 }

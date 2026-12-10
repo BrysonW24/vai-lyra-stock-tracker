@@ -17,9 +17,17 @@ import { syncOperatorProfile } from '@/lib/sync-onboarding';
 import { saveLocalHoldings, loadLocalHoldings } from '@/lib/local-portfolio';
 import { saveLocalWatchlist, loadLocalWatchlist } from '@/lib/local-watchlist';
 import { saveAlertPrefsWithStatus, resolveOnboardingAlertMode, type AlertMode } from '@/lib/alert-prefs';
-import { classifySaveResponse, shouldBlockCompletion } from '@/lib/onboarding-save';
-import { saveOnboardingBeat, type Beat } from '@/lib/onboarding-beat';
-import { saveOnboardingSummary } from '@/lib/onboarding-summary';
+import {
+  alertsAnswered,
+  answeredProfile,
+  capitalAnswered,
+  classifySaveResponse,
+  profileAnswered,
+  shouldBlockCompletion,
+  strategyAnswered,
+} from '@/lib/onboarding-save';
+import { merged, saveOnboardingBeat, type Beat } from '@/lib/onboarding-beat';
+import { loadOnboardingSummary, saveOnboardingSummary } from '@/lib/onboarding-summary';
 import { loadOnboardingProgress, saveOnboardingProgress, clearOnboardingProgress } from '@/lib/onboarding-progress';
 import { isSupabaseConfigured, createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { OnboardingShell } from '@/components/onboarding/OnboardingShell';
@@ -267,6 +275,22 @@ export default function OnboardingPage() {
     }
   };
 
+  /**
+   * Whether this person already has a saved setup, so this is a second run of the questionnaire.
+   * On a device: its setup snapshot. On an account: the "finished setup" mark, or saved answers. If
+   * neither can be read this is treated as a first run, which is what it nearly always is.
+   */
+  const alreadySetUp = async (localMode: boolean): Promise<boolean> => {
+    if (localMode) return Boolean(loadOnboardingSummary()?.onboarded);
+    try {
+      const session = await createSupabaseBrowserClient()?.auth.getSession?.();
+      if (session?.data.session?.user.user_metadata?.onboarded) return true;
+    } catch {
+      /* fall through to the saved answers */
+    }
+    return (await loadSavedProfile()) !== null;
+  };
+
   const markOnboarded = async (demoTour: boolean): Promise<boolean> => {
     if (!isSupabaseConfigured() || demoTour) return true;
     let markError: string | null = null;
@@ -374,13 +398,25 @@ export default function OnboardingPage() {
     };
 
     try {
+      // Running setup AGAIN (board row 494): someone who already has a saved setup keeps it. Only what
+      // they answered in this run is written, never this run's blank defaults, and a book is added to.
+      const returning = await alreadySetUp(localMode);
+      const keepProfile = returning && !profileAnswered(state.profile);
+      const keepCapital = returning && !capitalAnswered(state.capital);
+      const keepAlerts = returning && !alertsAnswered(state.alerts);
+      const profileToSave = returning ? (keepProfile ? undefined : answeredProfile(state.profile)) : state.profile;
+      const capitalToSave = keepCapital ? undefined : state.capital;
+      const alertsToSave = keepAlerts ? undefined : state.alerts;
+      const strategyToSave = returning && !strategyAnswered(state.strategy) ? undefined : state.strategy;
+
       // Sync operator profile + capital + strategy + alerts so AI can ground on user constraints.
-      if (isSupabaseConfigured() && !demoTour && state.profile) {
+      if (isSupabaseConfigured() && !demoTour && state.profile && (profileToSave || capitalToSave || alertsToSave || strategyToSave)) {
         const completeness = calculateSetupCompleteness(state);
-        const result = await syncOperatorProfile(state.profile, completeness.percentage, {
-          capital: state.capital,
-          alerts: state.alerts,
-          strategy: state.strategy,
+        // A second run starts from blanks, so its completeness figure would lower the saved one.
+        const result = await syncOperatorProfile(profileToSave, returning ? undefined : completeness.percentage, {
+          capital: capitalToSave,
+          alerts: alertsToSave,
+          strategy: strategyToSave,
         });
         if (!result.ok && !result.demo) {
           console.error('[onboarding] profile/capital/alerts did not save to the cloud:', result.error);
@@ -417,7 +453,8 @@ export default function OnboardingPage() {
         realFailures.push(`${customFailures} typed ${customFailures === 1 ? 'ticker' : 'tickers'}`);
       }
 
-      // Submit portfolio holdings using the atomic REPLACE endpoint, capturing the result.
+      // Submit the typed holdings. The endpoint adds them and updates a ticker already held; it
+      // never drops a holding that was not typed here. An empty list is not sent at all.
       // Skipped on the session-less demo tour (would 401); saveLocalHoldings below is its truth.
       if (state.portfolio.length > 0 && !demoTour) {
         try {
@@ -436,55 +473,54 @@ export default function OnboardingPage() {
           });
           const body = await res.json().catch(() => ({}));
           if (classifySaveResponse({ ok: res.ok, body }) === 'failed') {
-            console.error('Failed to replace portfolio:', body?.error || `HTTP ${res.status}`);
+            console.error('Failed to save holdings:', body?.error || `HTTP ${res.status}`);
             realFailures.push('your portfolio holdings');
           } else if (Array.isArray(body.skipped) && body.skipped.length > 0) {
             // The server saved the rest; these never landed, so say which.
             realFailures.push(`holdings for ${body.skipped.join(', ')} (check the ticker, quantity and price)`);
           }
         } catch (error) {
-          console.error('Failed to replace portfolio:', error);
+          console.error('Failed to save holdings:', error);
           realFailures.push('your portfolio holdings');
         }
       }
 
       // Demo mode has no DB, so /api/portfolio above no-ops. Persist the entered holdings
       // locally so the command centre surfaces the user's real book, not the demo one.
-      if (
-        localMode &&
-        !saveLocalHoldings(
-          state.portfolio.map((holding) => ({
-            symbol: holding.symbol,
-            quantity: holding.quantity || 1,
-            averageBuyPrice: holding.averageBuyPrice || 0,
-            purchaseDate: holding.purchaseDate,
-            notes: holding.notes,
-          })),
-        )
-      ) {
+      // They are ADDED to the book on this device (a typed ticker updates the same ticker); nothing
+      // typed means nothing written. This used to write the questionnaire's list as the whole book,
+      // so finishing with nothing typed emptied a saved book.
+      const typedHoldings = state.portfolio.map((holding) => ({
+        symbol: holding.symbol,
+        quantity: holding.quantity || 1,
+        averageBuyPrice: holding.averageBuyPrice || 0,
+        purchaseDate: holding.purchaseDate,
+        notes: holding.notes,
+      }));
+      if (localMode && typedHoldings.length > 0 && !saveLocalHoldings(merged(loadLocalHoldings(), typedHoldings))) {
         realFailures.push('your portfolio on this device');
       }
 
       // Same demo fallback for the watchlist (including typed universe tickers) - without
       // this, /api/watchlist answered {demo:true} and DROPPED every item while the banner
       // showed "Watchlist done". Live mode ignores it: the DB rows above are the truth.
-      if (
-        localMode &&
-        !saveLocalWatchlist([
-          ...state.watchlist.map((item) => ({
-            symbol: item.symbol,
-            targetBuyPrice: item.targetBuyPrice,
-            notes: item.notes,
-          })),
-          ...dedupedCustomTickers.map((symbol) => ({ symbol })),
-        ])
-      ) {
+      // Added to the saved list in the same way, for the same reason.
+      const typedWatchlist = [
+        ...state.watchlist.map((item) => ({
+          symbol: item.symbol,
+          targetBuyPrice: item.targetBuyPrice,
+          notes: item.notes,
+        })),
+        ...dedupedCustomTickers.map((symbol) => ({ symbol })),
+      ];
+      if (localMode && typedWatchlist.length > 0 && !saveLocalWatchlist(merged(loadLocalWatchlist(), typedWatchlist))) {
         realFailures.push('your watchlist on this device');
       }
 
       // Seed the in-app alert controls from the onboarding alert choices - previously the
       // panel choices went nowhere in demo mode and the alert badge ignored them entirely.
-      if (state.alerts) {
+      // A second run that left the alert choices as they opened keeps the saved alert mode.
+      if (state.alerts && !keepAlerts) {
         const mode: AlertMode = resolveOnboardingAlertMode({
           localMode,
           strongSetupAlerts: state.alerts.strongSetupAlerts,
@@ -527,18 +563,23 @@ export default function OnboardingPage() {
       if (!(await markOnboarded(demoTour))) return;
 
       // Snapshot the choices so the command centre personalises (no perpetual "New here?").
+      // On a second run the saved snapshot is the base, and this run's answers go over it.
+      const kept = returning ? loadOnboardingSummary() : null;
+      const profileNow = kept ? { ...kept.profile, ...answeredProfile(state.profile) } : state.profile;
+      const typedWatchCount = new Set([
+        ...state.watchlist.map((item) => item.symbol.toUpperCase().trim()),
+        ...dedupedCustomTickers,
+      ]).size;
       const summarySaved = saveOnboardingSummary({
         onboarded: true,
-        tradedBefore: state.profile?.tradedBefore === 'no' ? 'no' : 'yes',
-        portfolioCount: state.portfolio.length,
-        watchlistCount: new Set([
-          ...state.watchlist.map((item) => item.symbol.toUpperCase().trim()),
-          ...dedupedCustomTickers,
-        ]).size,
-        experienceLevel: state.profile?.experienceLevel,
-        riskComfort: state.profile?.riskComfort,
-        profile: state.profile,
-        capital: state.capital,
+        tradedBefore: profileNow?.tradedBefore ? (profileNow.tradedBefore === 'no' ? 'no' : 'yes') : (kept?.tradedBefore ?? 'yes'),
+        // The book is added to, so on this device the count is what is now saved.
+        portfolioCount: localMode ? loadLocalHoldings().length : Math.max(kept?.portfolioCount ?? 0, state.portfolio.length),
+        watchlistCount: localMode ? loadLocalWatchlist().length : Math.max(kept?.watchlistCount ?? 0, typedWatchCount),
+        experienceLevel: profileNow?.experienceLevel ?? kept?.experienceLevel,
+        riskComfort: profileNow?.riskComfort ?? kept?.riskComfort,
+        profile: profileNow,
+        capital: keepCapital && kept ? kept.capital : state.capital,
       });
       if (localMode && !summarySaved) {
         setSaveError(
@@ -555,7 +596,23 @@ export default function OnboardingPage() {
         // watchlist, portfolio, capital, alerts) so signing up later rehydrates everything in one
         // tap - not just holdings/watchlist - instead of replaying the whole questionnaire.
         if (demoTour && isSupabaseConfigured()) {
-          saveDemoCarryover(state, new Date().toISOString());
+          // A second run on the tour adds to the setup already carried, for the same reason.
+          const carried = returning ? loadDemoCarryover() : null;
+          saveDemoCarryover(
+            carried
+              ? {
+                  ...carried,
+                  ...state,
+                  profile: { ...carried.profile, ...answeredProfile(state.profile) },
+                  capital: keepCapital ? carried.capital : state.capital,
+                  alerts: keepAlerts ? carried.alerts : state.alerts,
+                  strategy: strategyAnswered(state.strategy) ? state.strategy : carried.strategy,
+                  portfolio: merged(carried.portfolio, state.portfolio),
+                  watchlist: merged(carried.watchlist, state.watchlist),
+                }
+              : state,
+            new Date().toISOString(),
+          );
         }
       }
 

@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.182.76',
+    date: '2026-12-11',
+    title: 'Running setup again never replaces what you saved',
+    highlights: [
+      'Running the setup questions a second time adds to your portfolio and watchlist. It used to replace them: finishing with nothing typed emptied a book saved on the device, and on an account one typed holding switched off every other holding.',
+      'A second run writes only the questions you answer in it. Your saved answers, money figures, strategy and alert mode stay as they are unless you change them.',
+      'An account that has finished setup is taken home from a plain setup link instead of being walked through the whole questionnaire from blanks. "Complete your profile" and "Answer again" now open the one question, on your saved answers.',
+    ],
+  },
+  {
     version: '0.182.0',
     date: '2026-12-10',
     title: 'Train 26: SEC 13F filings, stock-only regime, level alert switch, one-a-day reads',

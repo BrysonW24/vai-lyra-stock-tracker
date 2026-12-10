@@ -125,11 +125,14 @@ export async function POST(request: NextRequest) {
 }
 
 /**
- * PUT /api/portfolio — Replace the user's entire active portfolio in a single atomic operation.
- * Used by onboarding to ensure the submitted holdings fully replace any previously seeded or
- * entered holdings. Steps:
+ * PUT /api/portfolio - save a list of holdings into the user's book. Used by setup.
+ *
+ * It adds and updates; it never clears. A listed ticker replaces the active row(s) for that same
+ * ticker, and every holding that is not in the list stays exactly as it was. An empty list changes
+ * nothing. (Until v0.182.76 this replaced the whole book: running setup again with one holding typed
+ * switched every other holding off. Board row 494.)
  *   1. Resolve every symbol and build the new rows; if none can be saved, change nothing.
- *   2. Soft-delete all currently active rows for this user, then insert the new ones.
+ *   2. Switch off the active rows for the listed tickers only, then insert the new ones.
  * Holdings with quantity <= 0 or averageBuyPrice <= 0 are skipped (not rejected) so that
  * a partial save never silently drops the whole batch.
  */
@@ -200,39 +203,49 @@ export async function PUT(request: NextRequest) {
       );
     }
 
-    // Step 1: remember which rows are active NOW, so a failed re-insert can be rolled back rather
-    // than leaving the user with an empty book (audit V4 fix: the replace is not a real DB
-    // transaction, so we snapshot + best-effort restore instead).
-    const { data: activeRows } = await supabase
+    // Nothing to save: the book stays as it is.
+    if (rows.length === 0) {
+      return NextResponse.json({ ok: true, inserted: 0, skipped, updated: 0 });
+    }
+
+    // Step 1: find the active rows for the LISTED tickers only. Those are the ones this save
+    // updates; every other holding is left alone. Their ids are kept so a failed insert can be
+    // rolled back (the swap is not a real DB transaction).
+    const listed = Array.from(new Set(rows.map((row) => row.symbol)));
+    const { data: activeRows, error: readError } = await supabase
       .from('portfolio_positions')
       .select('id')
       .eq('user_id', user.id)
-      .eq('is_active', true);
-    const previouslyActiveIds = (activeRows ?? []).map((r) => r.id as string);
-
-    // Step 2: deactivate all existing active positions for this user.
-    const { error: deactivateError } = await supabase
-      .from('portfolio_positions')
-      .update({ is_active: false })
-      .eq('user_id', user.id)
-      .eq('is_active', true);
-
-    if (deactivateError) {
+      .eq('is_active', true)
+      .in('symbol', listed);
+    if (readError) {
       return NextResponse.json(
-        { ok: false, error: `Failed to clear existing portfolio: ${deactivateError.message}` },
+        { ok: false, error: `Could not read your portfolio, so nothing was changed (${readError.message}).` },
         { status: 400 },
       );
     }
+    const previouslyActiveIds = (activeRows ?? []).map((r) => r.id as string);
 
-    if (rows.length === 0) {
-      // The list was empty, so the book is now empty.
-      return NextResponse.json({ ok: true, inserted: 0, skipped, replaced: true });
+    // Step 2: switch off only those rows.
+    if (previouslyActiveIds.length > 0) {
+      const { error: deactivateError } = await supabase
+        .from('portfolio_positions')
+        .update({ is_active: false })
+        .eq('user_id', user.id)
+        .in('id', previouslyActiveIds);
+
+      if (deactivateError) {
+        return NextResponse.json(
+          { ok: false, error: `Failed to update your portfolio: ${deactivateError.message}` },
+          { status: 400 },
+        );
+      }
     }
 
     const { data, error: insertError } = await supabase.from('portfolio_positions').insert(rows).select();
 
     if (insertError) {
-      // Roll back the deactivation so a transient insert failure does not leave an empty book.
+      // Roll back the deactivation so a transient insert failure does not drop the listed tickers.
       // Best-effort: if the restore itself fails we say so, but we never silently drop the user's
       // holdings on a retryable error.
       let restored = false;
@@ -251,14 +264,14 @@ export async function PUT(request: NextRequest) {
           ok: false,
           restored,
           error: restored
-            ? `Could not save the new holdings (${insertError.message}). Your previous portfolio was restored - please try again.`
+            ? `Could not save the new holdings (${insertError.message}). Your portfolio is as it was - please try again.`
             : `Could not save the new holdings and the previous portfolio could not be restored (${insertError.message}). Reload and check your positions.`,
         },
         { status: restored ? 400 : 500 },
       );
     }
 
-    return NextResponse.json({ ok: true, inserted: data?.length ?? 0, skipped, replaced: true });
+    return NextResponse.json({ ok: true, inserted: data?.length ?? 0, skipped, updated: previouslyActiveIds.length });
   } catch (err) {
     return NextResponse.json({ ok: false, error: err instanceof Error ? err.message : 'Unknown error' }, { status: 500 });
   }

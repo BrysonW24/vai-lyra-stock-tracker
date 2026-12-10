@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.182.76] - 2026-12-11
+
+Running setup again never replaces what you saved.
+
+### Changed
+
+- Running the setup questions a second time adds to your portfolio and watchlist. It used to replace them: finishing with nothing typed emptied a book saved on the device, and on an account one typed holding switched off every other holding.
+- A second run writes only the questions you answer in it. Your saved answers, money figures, strategy and alert mode stay as they are unless you change them.
+- An account that has finished setup is taken home from a plain setup link instead of being walked through the whole questionnaire from blanks. "Complete your profile" and "Answer again" now open the one question, on your saved answers.
+
 ## [0.182.0] - 2026-12-10
 
 Train 26: SEC 13F filings, stock-only regime, level alert switch, one-a-day reads.
@@ -4017,7 +4027,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.76...HEAD
+[0.182.76]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.182.76
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
 [0.181.27]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.27
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0

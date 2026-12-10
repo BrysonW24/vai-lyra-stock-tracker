@@ -8,6 +8,7 @@
  * This is the exact classification handleFinish applies to every /api/watchlist and /api/portfolio
  * response - the highest-stakes branch in the vertical, previously inline and untested.
  */
+import { DEFAULT_ALERTS, DEFAULT_STRATEGY, type AlertPreferences, type CapitalContext, type OperatorProfile, type StrategySelection } from '@/lib/onboarding';
 
 export type SaveOutcome = 'ok' | 'demo' | 'failed';
 
@@ -40,4 +41,52 @@ export function classifySaveResponse(opts: {
 /** True when at least one REAL (non-demo) save failed - the flow must not advance to the success beat. */
 export function shouldBlockCompletion(realFailures: readonly string[]): boolean {
   return realFailures.length > 0;
+}
+
+/*
+ * Running setup again (board row 494). Someone who already has a saved setup must never have it
+ * replaced by a later run's blanks: only what they answered in THIS run is written. These decide
+ * what counts as answered, since the questionnaire starts every run from the same blank defaults.
+ */
+
+const given = (value: unknown) => value !== undefined && value !== null && value !== '';
+
+/** The profile questions answered in this run, and nothing else. */
+export function answeredProfile(profile: OperatorProfile | undefined): OperatorProfile {
+  return Object.fromEntries(Object.entries(profile ?? {}).filter(([, value]) => given(value))) as OperatorProfile;
+}
+
+export function profileAnswered(profile: OperatorProfile | undefined): boolean {
+  return Object.keys(answeredProfile(profile)).length > 0;
+}
+
+/**
+ * Whether this run gave a money answer. The form fills in AUD by itself and the simulations switch
+ * starts off, so neither of those alone is an answer.
+ */
+export function capitalAnswered(capital: CapitalContext | undefined): boolean {
+  if (!capital) return false;
+  const typed = [capital.cashAvailable, capital.monthlyContribution, capital.maxPositionSizePct, capital.defaultTradeAmount, capital.primaryOutcome];
+  return typed.some(given) || capital.simulationEnabled === true || (capital.baseCurrency ?? 'AUD') !== 'AUD';
+}
+
+/** Whether this run picked a strategy: another one than the step opens on, or a setting changed on it. */
+export function strategyAnswered(strategy: StrategySelection | undefined): boolean {
+  if (!strategy) return false;
+  return strategy.strategyId !== DEFAULT_STRATEGY.strategyId || Object.keys(strategy.overrides ?? {}).length > 0;
+}
+
+/**
+ * Whether this run changed the alert choices from the ones the step opens on. Push is left out: the
+ * step switches it off by itself on a browser that has not granted it.
+ */
+export function alertsAnswered(alerts: AlertPreferences | undefined): boolean {
+  if (!alerts) return false;
+  const comparable = (value: AlertPreferences) =>
+    JSON.stringify(
+      Object.entries({ ...value, pushEnabled: false })
+        .filter(([, field]) => field !== undefined)
+        .sort(([a], [b]) => a.localeCompare(b)),
+    );
+  return comparable(alerts) !== comparable(DEFAULT_ALERTS);
 }
