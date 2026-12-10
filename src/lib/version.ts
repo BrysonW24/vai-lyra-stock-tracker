@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.43',
+    date: '2026-12-10',
+    title: 'The delivery sweep reads every failed and held message, not the first 1,000',
+    highlights: [
+      'The nightly sweep that retries failed chat deliveries and releases held ones now pages through the whole log. In an outage with more than 1,000 failures, the rows past the cut were silently never retried.',
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-12-10',
     title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',
