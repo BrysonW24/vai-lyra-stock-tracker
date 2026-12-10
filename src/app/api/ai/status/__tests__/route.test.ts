@@ -19,6 +19,7 @@ vi.mock('@/lib/supabase/server', () => ({
 }));
 
 vi.mock('@/lib/ai/credentials', () => ({
+  openFirstEnabled: () => true,
   getAiRuntimeStatus: () => ({
     hostedOpenAi: true,
     hostedOpenAiModel: 'server-model',
@@ -90,6 +91,7 @@ describe('GET /api/ai/status', () => {
       ...RUNTIME,
       hostedAvailable: true,
       hostedKeyOnDeployment: true,
+      openFirst: true,
       aiIncluded: true,
       granted: true,
       trialDaysLeft: 0,
@@ -105,6 +107,7 @@ describe('GET /api/ai/status', () => {
       ...RUNTIME,
       hostedAvailable: false,
       hostedKeyOnDeployment: true,
+      openFirst: true,
       aiIncluded: false,
       granted: false,
       trialDaysLeft: 0,
