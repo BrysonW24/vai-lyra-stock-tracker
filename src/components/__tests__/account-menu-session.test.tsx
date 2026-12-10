@@ -42,3 +42,15 @@ describe('account menu', () => {
     expect(screen.getByText('Sign out')).toBeTruthy();
   });
 });
+
+describe('before the session read lands', () => {
+  it('states nothing either way and keeps the account controls', async () => {
+    session = { user: { id: 'u' } };
+    vi.resetModules();
+    render(<AccountMenu />);
+    fireEvent.click(screen.getByLabelText('Account menu'));
+    expect(screen.queryByText('Not signed in')).toBeNull();
+    expect(screen.queryByText('Demo tour')).toBeNull();
+    expect(screen.getByText('Sign out')).toBeTruthy();
+  });
+});

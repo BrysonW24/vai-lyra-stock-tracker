@@ -21,14 +21,16 @@ export function AccountMenu() {
   const [name, setName] = useState('');
   const [avatar, setAvatar] = useState('🦎');
   const ref = useRef<HTMLDivElement | null>(null);
-  // Whether a real session exists. The demo tour on a configured deploy has none, so nothing here
-  // may say "Signed in" or offer Sign out until this reads 'in'.
+  // Whether a real session exists. The demo tour on a configured deploy has none ('out'), so the
+  // menu then claims no sign-in and drops the account controls. 'unknown' (before the read lands, or
+  // with no client) keeps the account controls but states nothing, so a signed-in reader never sees
+  // them flicker and nobody is told "Not signed in" before it is known.
   const [session, setSession] = useState<'unknown' | 'in' | 'out'>('unknown');
 
   const { prefs, update, tempMuted, muteFor } = useAlertPrefs();
 
   useEffect(() => {
-    if (open && isSupabaseConfigured() && session === 'in') void readAccountSnooze();
+    if (open && isSupabaseConfigured() && session !== 'out') void readAccountSnooze();
   }, [open, session]);
 
   useEffect(() => {
@@ -120,7 +122,7 @@ export function AccountMenu() {
           </div>
 
           {/* Alert mode - colour-coded, lives here so it is actually discovered */}
-          {!soloMode && session === 'in' && (
+          {!soloMode && session !== 'out' && (
           <div className="border-b border-line px-3 py-2.5">
             <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Alert mode</p>
             <div className="mt-1.5 grid grid-cols-2 gap-1">
@@ -221,7 +223,7 @@ export function AccountMenu() {
           >
             <BrainCircuit size={15} className="text-ink-3" /> AI Settings
           </Link>
-          {isSupabaseConfigured() && session === 'in' && (
+          {isSupabaseConfigured() && session !== 'out' && (
             <button
               type="button"
               role="menuitem"
