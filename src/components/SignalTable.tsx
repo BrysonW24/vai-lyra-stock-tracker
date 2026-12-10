@@ -90,11 +90,15 @@ const filterLabels: Array<{ value: FilterMode; label: string }> = [
   { value: 'delta_gt_8', label: 'Delta > 8' },
 ];
 
+// Defaults must be one array for the life of the module: a fresh `[]` per render changes the effect
+// dependencies below on every render, and that effect sets state, so any second render looped forever.
+const NO_SYMBOLS: string[] = [];
+
 export function SignalTable({
   signals,
   compact = false,
-  portfolioSymbols = [],
-  watchlistSymbols = [],
+  portfolioSymbols = NO_SYMBOLS,
+  watchlistSymbols = NO_SYMBOLS,
   title = 'Signal Radar',
   soloPersonalize = false,
   pilotLine = true,
