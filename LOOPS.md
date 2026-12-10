@@ -917,6 +917,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `sync-solo-branch.yml` | 11 |  |
 | `model-eval-cadence.yml` | 13 | monthly; results are run artifacts |
 | `ops-alert-test.yml` | none | hand-started test of the failure pager |
+| `fetch-logos.yml` | none | hand-started (a manual run starts it); fetches each ticker's logo from the provider, then opens the logos pull request (images and manifest); it closes when that pull request is merged, and nothing reads it back after that |
 <!-- loops-jobs:end -->
 
 ### Tables

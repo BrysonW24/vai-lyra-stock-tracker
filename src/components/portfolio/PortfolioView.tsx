@@ -209,6 +209,12 @@ export function PortfolioView({ data }: { data: DashboardData }) {
             </p>
           ) : (
             <>
+              {soloMode && holdings.some((holding) => holding.scanned === false) && (
+                <p className="border-b border-line px-3 py-2 font-mono text-[11px] text-ink-3">
+                  Names outside Lyra&apos;s hourly scan are priced but not scored on Solo. With an account, Lyra scores names you add
+                  within about an hour, when it can read their price history.
+                </p>
+              )}
               {/* relative: keeps the header's screen-reader label inside this scroll box, not past the page edge */}
               <div className="relative hidden overflow-x-auto md:block">
                 <table className="min-w-[1180px] text-left text-xs">

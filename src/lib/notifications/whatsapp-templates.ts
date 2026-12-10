@@ -288,11 +288,15 @@ function eventEvidenceUrl(event: NotificationEvent): string {
   return event.url && event.url.trim().length > 0 ? event.url : '/';
 }
 
-/** YYYY-MM-DD date label from the event timestamp, falling back to today if it is unparseable. */
-function eventDateLabel(event: NotificationEvent): string {
+/** YYYY-MM-DD date label from the event timestamp on the reader's own calendar (never UTC), falling back to today if it is unparseable. */
+function eventDateLabel(event: NotificationEvent, timeZone: string = 'Australia/Sydney'): string {
   const parsed = new Date(event.createdAt);
   const safe = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
-  return safe.toISOString().slice(0, 10);
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(safe);
+  } catch {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit' }).format(safe);
+  }
 }
 
 /** Honest freeform text from the event's own fields - the no-template fallback. Never throws. */
@@ -303,7 +307,7 @@ function eventTextMessage(event: NotificationEvent): WhatsAppTextMessage {
   return { kind: 'text', body: lines.join('\n').slice(0, 1024) };
 }
 
-export function buildWhatsAppMessageForEvent(event: NotificationEvent): WhatsAppOutboundMessage {
+export function buildWhatsAppMessageForEvent(event: NotificationEvent, timeZone?: string): WhatsAppOutboundMessage {
   // Fail safe: a mapping error must never break the dispatch for other channels (push especially).
   // Any unexpected throw degrades to the honest text fallback rather than propagating.
   try {
@@ -313,7 +317,7 @@ export function buildWhatsAppMessageForEvent(event: NotificationEvent): WhatsApp
 
     const summaryName = SUMMARY_NAMES[event.type];
     if (summaryName) {
-      return buildSummaryReadyTemplate({ summaryName, dateLabel: eventDateLabel(event), url: eventEvidenceUrl(event) });
+      return buildSummaryReadyTemplate({ summaryName, dateLabel: eventDateLabel(event, timeZone), url: eventEvidenceUrl(event) });
     }
 
     // A price move or a crossed level has no score: the signal template would invent one.
