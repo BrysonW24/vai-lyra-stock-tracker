@@ -3,6 +3,8 @@
  * npm run test:slot -- [vitest args]            vitest run, capped at 2 workers
  * npm run test:slot -- --cmd <command> [args]   any other heavy local command (tsc, pytest, a build)
  * npm run test:slot -- --max-minutes 10 --cmd <command>   end the command after 10 min (a dev server) and free the slot
+ * The default vitest path is capped at 30 min (--max-minutes <n> overrides, --max-minutes 0 = none). A watcher process ends
+ * the command if this wrapper is SIGKILLed or crashes.
  * The default vitest path sets TZ=UTC itself. SIGINT/SIGTERM/SIGHUP end the child's whole process group too.
  *
  * Takes the machine-wide slot (one heavy local run at a time), queues if another lane has it, and frees it
@@ -12,6 +14,7 @@
  * up with exit 3. CI on the pull request is still the evidence for the full suite.
  */
 import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { DEFAULT_LOCK_DIR, HEARTBEAT_MS, commandFor, heartbeat, release, tryAcquire } from './lib/test-slot.mjs';
 
 const lockDir = process.env.LYRA_SLOT_DIR || DEFAULT_LOCK_DIR;
@@ -41,6 +44,9 @@ for (;;) {
 const beat = setInterval(() => heartbeat(lockDir), HEARTBEAT_MS);
 // detached = the child leads its own process group, so one kill reaches npm/node/vitest children too.
 const child = spawn(cmd.file, cmd.args, { stdio: 'inherit', detached: true, env: { ...process.env, ...cmd.env } });
+// A separate watcher ends the command's group (and frees the slot) if this wrapper is ever SIGKILLed or crashes.
+const watcher = spawn(process.execPath, [fileURLToPath(new URL('./lib/slot-watch.mjs', import.meta.url)), String(process.pid), String(child.pid), lockDir], { stdio: 'ignore', detached: true });
+watcher.unref();
 let ending = false;
 const killGroup = (signal) => {
   try {
@@ -55,6 +61,11 @@ const killGroup = (signal) => {
 };
 const free = () => {
   clearInterval(beat);
+  try {
+    watcher.kill('SIGTERM');
+  } catch {
+    /* already gone */
+  }
   release(lockDir);
 };
 /** End the child (TERM, then KILL after 5 s), free the slot, and leave. Used by signals and --max-minutes. */

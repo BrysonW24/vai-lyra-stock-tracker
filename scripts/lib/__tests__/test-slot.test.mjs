@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { judge, tryAcquire, release, commandFor, heartbeat, DEFAULT_LOCK_DIR, DEFAULT_STALE_MS, CONFIRM_MIN_MS, CONFIRM_MAX_MS } from '../test-slot.mjs';
+import { DEFAULT_VITEST_MAX_MS, judge, tryAcquire, release, commandFor, heartbeat, DEFAULT_LOCK_DIR, DEFAULT_STALE_MS, CONFIRM_MIN_MS, CONFIRM_MAX_MS } from '../test-slot.mjs';
 
 const dirs = [];
 const lockPath = () => {
@@ -110,16 +110,23 @@ describe('test-slot', () => {
   });
 
   it('runs vitest capped at 2 workers with TZ=UTC set, or any command after --cmd as typed', () => {
-    expect(commandFor(['src/lib'])).toEqual({ file: 'npx', args: ['vitest', 'run', '--maxWorkers=2', 'src/lib'], env: { TZ: 'UTC' }, maxMs: null });
+    expect(commandFor(['src/lib'])).toEqual({ file: 'npx', args: ['vitest', 'run', '--maxWorkers=2', 'src/lib'], env: { TZ: 'UTC' }, maxMs: DEFAULT_VITEST_MAX_MS });
     expect(commandFor(['--cmd', 'npx', 'tsc', '--noEmit'])).toEqual({ file: 'npx', args: ['tsc', '--noEmit'], env: {}, maxMs: null });
     expect(() => commandFor(['--cmd'])).toThrow();
+  });
+
+  it('the default vitest path is capped at 30 min; --max-minutes overrides it and 0 (typed) lifts it; --cmd has no cap', () => {
+    expect(DEFAULT_VITEST_MAX_MS).toBe(30 * 60_000);
+    expect(commandFor(['--max-minutes', '5', 'src/lib']).maxMs).toBe(300_000);
+    expect(commandFor(['--max-minutes', '0', 'src/lib']).maxMs).toBeNull();
+    expect(commandFor(['--cmd', 'npx', 'tsc']).maxMs).toBeNull();
   });
 
   it('--max-minutes belongs to the slot before --cmd and to the command after it', () => {
     expect(commandFor(['--max-minutes', '10', '--cmd', 'npm', 'run', 'dev']).maxMs).toBe(600_000);
     expect(commandFor(['--cmd', 'node', 'x.js', '--max-minutes', '10'])).toMatchObject({ args: ['x.js', '--max-minutes', '10'], maxMs: null });
     expect(() => commandFor(['--max-minutes', 'abc', '--cmd', 'x'])).toThrow();
-    expect(() => commandFor(['--max-minutes', '0', '--cmd', 'x'])).toThrow();
+    expect(() => commandFor(['--max-minutes', '--cmd', 'x'])).toThrow();
   });
 });
 });
