@@ -5,6 +5,7 @@ import { Suspense } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { DailyBriefCard } from '@/components/DailyBriefCard';
+import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
 import { NextBestActions } from '@/components/NextBestActions';
 import { AiOfferCard } from '@/components/AiOfferCard';
 import { ExecutiveStrip } from '@/components/ExecutiveStrip';
@@ -235,6 +236,7 @@ export default async function OverviewPage() {
       ),
     },
     { id: 'daily-brief', node: <DailyBriefCard data={data} market={marketContext} /> },
+    { id: 'market-story', node: <MarketStoryCard /> },
     { id: 'next-best', node: <NextBestActions signals={data.signals} portfolio={data.portfolio} watchlist={data.watchlist} /> },
     { id: 'prime', node: <PrimeSetupsBoard signals={data.signals} /> },
     { id: 'countdown', node: <CatalystCountdown events={calendar?.events ?? []} calendarSource={calendar?.source ?? 'sample'} pageMode={data.mode} /> },
@@ -314,9 +316,9 @@ export default async function OverviewPage() {
         <section className="terminal-panel overflow-hidden rounded-panel">
           <div className="flex items-center justify-between border-b border-line px-3 py-2">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Strongest setups</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">{hasStrong ? 'Strongest setups' : 'Highest scores'}</p>
               <p className="mt-0.5 font-mono text-[10px] text-ink-2">
-                {hasStrong ? 'Ranked backend signal outputs' : 'No strong setups right now - showing the top-scored radar names'}
+                {hasStrong ? 'Ranked backend signal outputs' : 'No strong setups right now. These are the highest-scored radar names, not strong setups'}
               </p>
             </div>
             <Link href="/radar" className="inline-flex items-center gap-1 rounded border border-line-strong bg-panel px-2 py-1 text-xs text-ink-2 transition hover:text-ink">

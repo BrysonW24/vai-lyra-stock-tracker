@@ -131,7 +131,10 @@ export function computeGoalProgress(input: GoalInput): GoalProgress {
 
   const goalLabel = input.primaryGoal ? input.primaryGoal.replace(/_/g, ' ') : null;
   const headline = `${fmt(equity)} of ${fmt(target)}${targetIsMilestone ? ' (next milestone)' : ' target'} - ${progressPct}% there`;
-  const returnBit = investedBasis > 0 ? `${investedReturnDollars >= 0 ? '+' : '-'}${fmt(Math.abs(investedReturnDollars))} (${totalReturnPct >= 0 ? '+' : ''}${totalReturnPct}%) on invested capital${input.returnDoubted ? ' (split unchecked)' : ''}` : uncosted > 0 ? `${input.noReturn ?? 'No cost saved'}, so no gain to show` : 'no positions open yet';
+  // The gain is said against the money put in, in words: "+$1,447.14 (+120.6%) on invested capital"
+  // read as if $1,447.14 were the amount invested (board row 566).
+  const direction = investedReturnDollars > 0 ? `Up ${Math.abs(totalReturnPct)}% on` : investedReturnDollars < 0 ? `Down ${Math.abs(totalReturnPct)}% on` : 'Level with';
+  const returnBit = investedBasis > 0 ? `${direction} the ${fmt(investedBasis)} you put in${input.returnDoubted ? ' (split unchecked)' : ''}` : uncosted > 0 ? `${input.noReturn ?? 'No cost saved'}, so no gain to show` : 'no positions open yet';
   const paceBit =
     monthsToTargetAtContribution !== null
       ? `${fmt(remaining)} to go - about ${monthsToTargetAtContribution} month${monthsToTargetAtContribution === 1 ? '' : 's'} on your top-ups alone.`
