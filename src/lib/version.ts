@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.22',
+    date: '2026-12-10',
+    title: 'No event-risk alert is ever raised from sample dates',
+    highlights: [
+      "Solo's calendar no longer shows made-up sample events: it says nothing has synced yet.",
+      "The Event Risk Alert and the risk line in an event's drawer are never built from sample dates, on any screen.",
+    ],
+  },
+  {
     version: '0.178.49',
     date: '2026-12-10',
     title: 'Setup steps show one idea at a readable size on a phone',
