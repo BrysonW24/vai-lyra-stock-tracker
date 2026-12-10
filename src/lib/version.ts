@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.188.161',
+    date: '2026-12-11',
+    title: 'The broker import takes a dropped file and says what happens to it; the README model pictures say they are design art',
+    highlights: [
+      'The broker import screen takes a file dropped on it as well as one chosen, and says in plain lines that the file is read on your device and only the rows you tick are sent when you press Save, that it is a record and not tax advice, and that Lyra is in pilot so each row should be checked against your broker.',
+      'The README says its model pictures are design art, that figures on them are examples and that a data source is live only if the in-app Models page says so, and names the trained classifier truthfully as a logistic regression, with CatBoost and LightGBM as the planned replacement.',
+    ],
+  },
+  {
     version: '0.188.0',
     date: '2026-12-11',
     title: 'Train 32: your own today, phone fixes, a shared Source link',

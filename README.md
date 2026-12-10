@@ -129,14 +129,21 @@ and the full design docs in [`lyra-modelling/`](./lyra-modelling/).
 
 ### The six-model deck
 
+> **Design art, not a screenshot of what runs.** These cards were drawn before the build. Where a card
+> shows a data source, that source is live only if the in-app catalogue at **/models** says so; every
+> figure printed on a card is an example, not a result (the prediction ledger is empty). The trained
+> classifier today is a **logistic regression** over the 10 domain scores, with a hand-designed
+> calibrated-logistic stand-in when no trained artifact is present. CatBoost and LightGBM, named on the
+> Model 2 card, are the planned replacement and are not built.
+
 <p align="center">
   <img src="lyra-modelling/architecture-today-and-next.svg" width="92%" alt="Lyra predictive modelling: what is built today and what comes next" />
 </p>
 
 <p align="center">
-  <img src="lyra-modelling/deck-1of7-emerging-winner-engine-overview.png" width="30%" alt="Emerging Winner Engine overview - data sources, 10-domain summary, core model stack, user output" />
+  <img src="lyra-modelling/deck-1of7-emerging-winner-engine-overview.png" width="30%" alt="Emerging Winner Engine overview design card - data sources shown are not all live, figures are examples" />
   <img src="lyra-modelling/deck-2of7-model-1-domain-score-engine.png" width="30%" alt="Model 1 - Domain Score Engine: 10 interpretable company scores from raw inputs" />
-  <img src="lyra-modelling/deck-3of7-model-2-emerging-winner-classifier.png" width="30%" alt="Model 2 - Emerging Winner Classifier: 4-stage conviction ladder with SHAP explainability" />
+  <img src="lyra-modelling/deck-3of7-model-2-emerging-winner-classifier.png" width="30%" alt="Model 2 design card - Emerging Winner Classifier: 4-stage conviction ladder (the card names CatBoost and LightGBM and SHAP; the trained model today is a logistic regression)" />
 </p>
 <p align="center">
   <img src="lyra-modelling/deck-4of7-model-3-historical-analogue-model.png" width="30%" alt="Model 3 - Historical Analogue Model: closest past winners and failures with similarity scores" />
@@ -147,7 +154,7 @@ and the full design docs in [`lyra-modelling/`](./lyra-modelling/).
   <img src="lyra-modelling/deck-7of7-model-6-timing-network-intelligence.png" width="30%" alt="Model 6 - Timing and Network Intelligence: temporal and graph challengers for when the market starts to recognise the thesis" />
 </p>
 
-### The event-model families (designed)
+### The event-model families (designed, none built)
 
 The candidate architectures for the fast-follow event model - "will this name move +20% within
 21 / 63 / 126 trading days?" Designed, not yet built; the in-app catalogue says so plainly.
