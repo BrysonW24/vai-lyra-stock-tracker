@@ -23,7 +23,7 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.194.185',
+    version: '0.195.185',
     date: '2026-12-11',
     title: 'More small controls are 44px on a touch screen',
     highlights: [
@@ -32,13 +32,28 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '0.194.184',
+    version: '0.195.184',
     date: '2026-12-11',
     title: 'Small controls are 44px on a touch screen',
     highlights: [
       'The "?" help buttons beside RSI, MACD Histogram, Volume Confirmation and the Model Lab ticker list are full 44px boxes; the old padding came to 41px.',
       'On a phone or tablet, the header\'s ticker search, Simple and Full, the Lyra logo and the account button reach 44px, and so do the links inside sentences: guided setup, See the app, Open Community and COSTS.md, without moving the line they sit in.',
       'The skip link is 44px when it shows, and the CSV import on Portfolio no longer hides a 1px control inside its button.',
+    ],
+  },
+  {
+    version: '0.195.0',
+    date: '2026-12-11',
+    title: 'Train 39: all seven Change my setup rows, watchlist and nav fixes, honest wording, three-item Home lists',
+    highlights: [
+      'Investor changes say when a quarter is missing: When the filing a manager\'s changes are compared with is more than a quarter older, the card says so.',
+      'Change my setup rows open their question: Each of the seven rows in Change my setup (What you own, Names to watch, Markets and company sizes, Goal and risk, How you pick a name, Money to invest, Alerts) now opens its own question when tapped; before, the address changed but the list stayed on screen and nothing could be changed without reloading.',
+      'Honest track record and simulation wording: The track record shows 12,688 with a comma, says when Strong has not beaten Watchlist, and explains that counts overlap.',
+      'Home lists show three each on a phone: Home shows three items in each list (news, contract awards, government-backed small caps and themes) instead of five or all of them, so the page stays short on a phone. Each list keeps its link to the full page.',
+      'Watchlist rows show the day\'s change',
+      'An empty IPO page points back to Calendar: When no IPO listings have synced, the IPO page now offers a Back to Calendar button instead of ending there, and says when the feed was last checked if that time is known. It never shows a time it does not have.',
+      'A page for a stock you hold, even when Lyra does not score it: Opening a stock you hold that Lyra does not scan no longer says only that it is not in the current scan. The page now says you hold it, with your shares, your average cost, its live price and your gain, and still says plainly that it has no score.',
+      'AI Briefing is marked paused in the menu: The menu entry for the AI Briefing now says it is paused. The page and its past briefings are still there to read.',
     ],
   },
   {

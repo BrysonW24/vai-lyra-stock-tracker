@@ -72,7 +72,12 @@ export function mergeFilings(roster: Investor[], rows: FilingRow[]): Investor[] 
   }
   return roster.map((inv) => {
     const filing = newest.get(inv.id);
-    return filing ? investorFromFiling(inv, filing) : { ...inv, source: 'hand-typed' as const };
+    if (!filing) return { ...inv, source: 'hand-typed' as const };
+    const read = investorFromFiling(inv, filing);
+    // The changes are against the filing stored before this one. If that is more than a quarter back, say so.
+    const before = rows.filter((r) => r.manager_id === inv.id && r.period_end < filing.period_end).sort((a, b) => b.period_end.localeCompare(a.period_end))[0];
+    const gapDays = before ? (Date.parse(filing.period_end) - Date.parse(before.period_end)) / 86_400_000 : 0;
+    return gapDays > 120 ? { ...read, comparedWithPeriod: before!.period_end } : read;
   });
 }
 
