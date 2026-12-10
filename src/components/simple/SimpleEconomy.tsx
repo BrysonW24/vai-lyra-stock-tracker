@@ -31,10 +31,10 @@ export function SimpleEconomy({ read }: { read: EconomyRead }) {
       // Monthly and quarterly national figures are never "live": say which period they are as of, and when some could not be read.
       chip={<SimpleChip tone="live">{read.missing.length > 0 ? `Partial - as of ${read.asOf}` : `As of ${read.asOf}`}</SimpleChip>}
     >
-      <p className="text-[14px] leading-relaxed text-ink-title">{read.headline}</p>
-      <div className="mt-3 flex flex-wrap gap-1.5">
+      <p className="text-base leading-relaxed text-ink-title">{read.headline}</p>
+      <div className="mt-1 flex flex-wrap gap-x-2">
         {read.questions.map((q) => (
-          <Link key={q.id} href={`/economy#${q.id}`} className="rounded-full transition hover:opacity-80">
+          <Link key={q.id} href={`/economy#${q.id}`} className="inline-flex min-h-11 items-center rounded-full transition hover:opacity-80">
             <VerdictChip verdict={q.verdict} prefix={QUESTION_SHORT[q.id] ?? q.id} />
           </Link>
         ))}
