@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.193.237',
+    date: '2026-12-11',
+    title: 'Awards shows only live rows, or says plainly that there are none',
+    highlights: [
+      'The awards page no longer shows example awards that named real companies with made-up figures. It lists only live federal awards from USAspending.gov.',
+      'With no live awards, it says what will appear there, where it comes from, when it last checked, and that Australian awards are not connected yet.',
+    ],
+  },
+  {
     version: '0.193.0',
     date: '2026-12-11',
     title: 'Train 37: one total across currencies, a Today page, readable buttons and tips, data honesty',

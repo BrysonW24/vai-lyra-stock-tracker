@@ -1,8 +1,7 @@
-import { SampleNote } from '@/components/SampleNote';
 import { Award, FileText, Landmark, type LucideIcon } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
 import { SourceFavicon } from '@/components/SourceFavicon';
-import { listAwards, type GovAward } from '@/lib/gov-awards';
+import type { GovAward } from '@/lib/gov-awards';
 import type { GovAwardsProvenance } from '@/lib/ingestion/usaspending';
 import { relativeTime } from '@/lib/format';
 
@@ -86,27 +85,35 @@ function RegionSection({ title, flag, awards }: { title: string; flag: string; a
   );
 }
 
-/** Provenance disclosure - live USAspending merged over the curated sample, or the sample alone. */
-function ProvenanceBadge({ source, fetchedAt, liveAwardCount }: { source: GovAwardsProvenance; fetchedAt: string; liveAwardCount: number }) {
-  if (source === 'sample') {
-    return (
-      <p className="border-t border-line pt-1.5 font-mono text-[10px] leading-snug text-ink-dim">
-        Illustrative sample - no live federal awards matched Lyra&apos;s watchlist in the latest USAspending pull. AusTender / GrantConnect wire in next. Research context, never advice.
-      </p>
-    );
-  }
-  const label = source === 'live' ? 'Live' : 'Live + sample';
+/** Provenance line under the live list. */
+function ProvenanceBadge({ fetchedAt, liveAwardCount }: { fetchedAt: string; liveAwardCount: number }) {
   return (
     <p className="flex flex-wrap items-center gap-1.5 border-t border-line pt-1.5 font-mono text-[10px] leading-snug text-ink-3">
       <span className="inline-flex items-center gap-1 rounded border border-positive/40 bg-positive-tint px-1.5 py-0.5 text-positive">
         <span className="inline-flex h-1.5 w-1.5 rounded-full bg-positive" />
-        {label} · USAspending
+        Live · USAspending
       </span>
       {/* The age is worked out on the server and again in the browser, so the two can differ. */}
       <span suppressHydrationWarning>{liveAwardCount} live federal award{liveAwardCount === 1 ? '' : 's'} · synced {relativeTime(fetchedAt)}.</span>
-      {source === 'mixed' && <span className="text-ink-dim">Australian awards remain curated until AusTender / GrantConnect wire in.</span>}
       <span className="text-ink-dim">Research context, never advice.</span>
     </p>
+  );
+}
+
+/** Audit V4-059: with no live awards the page says what will appear and where from, and shows no made-up rows. */
+function NoLiveAwards({ fetchedAt }: { fetchedAt: string }) {
+  return (
+    <div data-testid="awards-empty" className="space-y-1.5 rounded-cell border border-line bg-panel p-3 text-xs leading-relaxed text-ink-3">
+      <p className="font-semibold text-ink">No live awards yet</p>
+      <p>
+        This page will list federal contract awards to companies on Lyra&apos;s watchlist, pulled from USAspending.gov, the
+        US government&apos;s public spending record. Each row links to the award&apos;s own record there.
+      </p>
+      <p>Australian awards from AusTender and GrantConnect are not connected yet.</p>
+      {fetchedAt && (
+        <p suppressHydrationWarning className="font-mono text-[10px] text-ink-dim">Last checked {relativeTime(fetchedAt)}: nothing matched.</p>
+      )}
+    </div>
   );
 }
 
@@ -114,29 +121,22 @@ function ProvenanceBadge({ source, fetchedAt, liveAwardCount }: { source: GovAwa
  * Government awards - official contracts + grants tied to tickers and themes, Australian
  * sources first-class (AusTender / GrantConnect / ARENA / data.gov.au) alongside US
  * (USAspending / SAM.gov / Grants.gov). Official spend that can move the outlook before
- * consensus adjusts. The US section is now LIVE USAspending data merged over the curated sample
- * (2026-07-27 audit V10 fix - the cron-warmed live feed used to reach no user); provenance is
- * disclosed (live | mixed | sample). Research only.
+ * consensus adjusts. Only live USAspending rows are shown; with none, an honest empty state
+ * (audit V4-059). Research only.
  */
 export function GovAwardsView({
   awards,
-  source = 'sample',
   fetchedAt = '',
   liveAwardCount = 0,
 }: {
   awards?: GovAward[];
+  /** Kept for callers; only live rows are shown whatever it says. */
   source?: GovAwardsProvenance;
   fetchedAt?: string;
   liveAwardCount?: number;
 }) {
-  // Degrade to the static sample if the page did not pass resolved awards (never throws upstream).
-  const all = awards && awards.length > 0 ? awards : listAwards();
-  const byDate = (a: GovAward, b: GovAward) => b.date.localeCompare(a.date);
-  // Audit V4-065: live rows and examples are never mixed in one list.
-  const live = all.filter(isLiveAward).sort(byDate);
-  const examples = all.filter((a) => !isLiveAward(a)).sort(byDate);
-  const exampleAu = examples.filter((a) => a.region === 'AU');
-  const exampleUs = examples.filter((a) => a.region === 'US');
+  // Only live USAspending rows are shown. The curated examples named real companies with made-up figures (V4-059).
+  const live = (awards ?? []).filter(isLiveAward).sort((a, b) => b.date.localeCompare(a.date));
 
   return (
     <section className="terminal-panel space-y-3 rounded-panel p-3">
@@ -154,19 +154,11 @@ export function GovAwardsView({
 
       {live.length > 0 && <RegionSection title="Live: United States, from USAspending" flag="🇺🇸" awards={live} />}
 
-      {examples.length > 0 && (
-        <div className="space-y-3" aria-label="Example awards">
-          <SampleNote>
-            {live.length > 0
-              ? 'Examples, not a live feed: the awards below are dated May and June 2026. Only the live list above comes from USAspending.'
-              : 'Examples, not a live feed: the awards below are dated May and June 2026.'}
-          </SampleNote>
-          {exampleAu.length > 0 && <RegionSection title="Example: Australia" flag="🇦🇺" awards={exampleAu} />}
-          {exampleUs.length > 0 && <RegionSection title="Example: United States" flag="🇺🇸" awards={exampleUs} />}
-        </div>
+      {live.length > 0 ? (
+        <ProvenanceBadge fetchedAt={fetchedAt} liveAwardCount={liveAwardCount || live.length} />
+      ) : (
+        <NoLiveAwards fetchedAt={fetchedAt} />
       )}
-
-      <ProvenanceBadge source={source} fetchedAt={fetchedAt} liveAwardCount={liveAwardCount} />
     </section>
   );
 }
