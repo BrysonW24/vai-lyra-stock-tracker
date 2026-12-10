@@ -6,6 +6,7 @@ import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
 import { getDashboardData } from '@/lib/data';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
+import { foldHolding } from '@/components/tickers/YourPosition';
 import { isRetired } from '@/lib/retired-symbols';
 
 interface TickerPageProps {
@@ -13,6 +14,15 @@ interface TickerPageProps {
     symbol: string;
   }>;
   searchParams: Promise<{ view?: string }>;
+}
+
+function ruleFor(data: Awaited<ReturnType<typeof getDashboardData>>, symbol: string) {
+  const w = data.watchlist.find((x) => x.symbol.toUpperCase() === symbol.toUpperCase());
+  if (!w) return null;
+  return {
+    scoreAt: Number.isFinite(w.targetSignalScore) ? w.targetSignalScore : null,
+    priceAt: w.targetBuyZone !== null && Number.isFinite(w.targetBuyZone) ? w.targetBuyZone : null,
+  };
 }
 
 export default async function TickerPage({ params, searchParams }: TickerPageProps) {
@@ -52,6 +62,8 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
         <TwinCaptureBeacon eventType="ticker_open" entityType="ticker" entityId={signal.symbol} meta={{ stage: signal.status }} />
         <TickerDetail
           signal={signal}
+          held={foldHolding(data.portfolio, signal.symbol)}
+          rule={ruleFor(data, signal.symbol)}
           chart={
             <TickerChartView
             symbol={signal.symbol}

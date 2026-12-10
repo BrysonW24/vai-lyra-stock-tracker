@@ -58,6 +58,23 @@ const COLUMNS: ReadonlyArray<{ label: string; value: (row: Ok) => number | null;
 
 const filedLine = (row: Ok) => `Year to ${date(row.figures.periodEnd)} · ${row.figures.form} filed ${date(row.figures.filed)}`;
 
+/** Where the figures came from: the company's own filing list at SEC, found by ticker. */
+export const secFilingsUrl = (symbol: string) =>
+  `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${encodeURIComponent(symbol)}&type=10-K&dateb=&owner=include&count=10`;
+
+/** The source link and the day it was read, on the row where the figure appears (row 579). */
+function SourceLine({ row }: { row: Ok }) {
+  return (
+    <span className="block text-[10px] text-ink-3">
+      <a href={secFilingsUrl(row.symbol)} target="_blank" rel="noopener noreferrer" className="font-semibold text-accent underline underline-offset-2">
+        See the filings at SEC
+      </a>
+      {' · read '}
+      <LocalDay iso={row.readAt} />
+    </span>
+  );
+}
+
 const names = (rows: FundamentalsRow[], state: FundamentalsRow['state']) => rows.filter((row) => row.state === state).map((row) => row.symbol);
 
 export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
@@ -118,6 +135,7 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
                         {row.symbol}
                       </span>
                       <span className="block text-[10px] text-ink-3">{filedLine(row)}</span>
+                      <SourceLine row={row} />
                     </th>
                     {COLUMNS.map((column) => (
                       <td key={column.label} className="px-2 py-2 text-right tabular-nums text-ink-2">
@@ -139,6 +157,7 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
                   <span className="truncate text-xs font-normal text-ink-3">{row.name}</span>
                 </h2>
                 <p className="mt-1 text-xs text-ink-3">{filedLine(row)}</p>
+                <SourceLine row={row} />
                 <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
                   {COLUMNS.map((column) => (
                     <div key={column.label} className="flex justify-between gap-2">

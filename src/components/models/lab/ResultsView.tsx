@@ -632,7 +632,7 @@ function RadarDetail({ s }: { s: SignalRow }) {
 }
 
 /** Notable sub-signals to surface as "fundamentals inspected" - real values the engine actually read. */
-function inspectedSubsignals(domains: EWDomain[]): { label: string; value: string; score: number | null; text?: string }[] {
+export function inspectedSubsignals(domains: EWDomain[]): { label: string; value: string; score: number | null; text?: string }[] {
   const out: { label: string; value: string; score: number | null; text?: string }[] = [];
   for (const d of domains) {
     if (d.coverage === 'unavailable') continue;
@@ -652,7 +652,11 @@ function inspectedSubsignals(domains: EWDomain[]): { label: string; value: strin
       out.push({ label: s.name.replace(/_/g, ' '), value, score: s.score, ...(text ? { text } : {}) });
     }
   }
-  return out.slice(0, 10);
+  // The ten shown must keep the institutional line: it is the one that says whose positions it covers (row 579).
+  const top = out.slice(0, 10);
+  const inst = out.find((x) => x.text);
+  if (inst && !top.includes(inst)) top[top.length - 1] = inst;
+  return top;
 }
 
 function EwDetail({ r, focus }: { r: EmergingWinnerResult; focus: string[] }) {

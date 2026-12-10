@@ -9,6 +9,7 @@ import { ScanDeltaPanel, isDailyRead } from '@/components/tickers/ScanDeltaPanel
 import { SaveButton } from '@/components/research/SaveButton';
 import { ShareButton } from '@/components/native/ShareButton';
 import { MetricHelp } from '@/components/education/MetricHelp';
+import { YourPosition, type HeldFact, type RuleFact } from '@/components/tickers/YourPosition';
 import { PriceAsOfTile } from '@/components/PriceAsOfTile';
 import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
 import { stateLabel } from '@/lib/portfolio-actions';
@@ -19,6 +20,9 @@ interface TickerDetailProps {
   chart?: ReactNode;
   /** Live-or-sample news + calendar context, resolved server-side by the page. */
   intel: Omit<TickerIntelProps, 'signal'>;
+  /** Account mode: the reader's own holding and watch rule on this name, read by the page. */
+  held?: HeldFact | null;
+  rule?: RuleFact | null;
 }
 
 function MetricBar({ label, value }: { label: string; value: number }) {
@@ -72,7 +76,7 @@ const SCORE_BAND_CLAUSE: Record<SignalStatus, string> = {
   overextended: 'but the price has already run, so Lyra reads it as overextended',
 };
 
-export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
+export function TickerDetail({ signal, intel, chart, held = null, rule = null }: TickerDetailProps) {
   const solo = intel.pageMode === 'solo';
   return (
     <section className="space-y-3">
@@ -99,6 +103,7 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
             <p className="mt-2 max-w-xl text-[13px] leading-5 text-ink-2" data-testid="ticker-plain-read">
               Score {signal.score} out of 100, {SCORE_BAND_CLAUSE[signal.status]}. This is the oversold-recovery score: higher means a more beaten-down stock that has started to turn up. It is research, not a call to buy or sell.
             </p>
+            <YourPosition symbol={signal.symbol} score={signal.score} solo={solo} serverHeld={held} serverRule={rule} />
           </div>
           <div className="grid grid-cols-2 gap-1.5 text-right font-mono sm:grid-cols-4 lg:min-w-[520px]">
             <div className="rounded-cell border border-line-strong bg-panel p-2">

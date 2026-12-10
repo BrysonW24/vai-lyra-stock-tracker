@@ -230,7 +230,8 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
     }
 
     // 5. Concentration - one name too large for the book.
-    if (unchecked.length === 0 && h.portfolioWeight > t.maxPositionPct) {
+    // A one-name book is 100% of itself: that is a fact, not a warning (row 575).
+    if (unchecked.length === 0 && !(holdings.length === 1 && h.portfolioWeight >= 99.5) && h.portfolioWeight > t.maxPositionPct) {
       actions.push({
         id: `conc-${sym}`,
         kind: 'trim_concentration',

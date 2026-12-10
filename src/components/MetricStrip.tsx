@@ -106,7 +106,9 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
   const unchecked = splitsUnchecked(book.holdings);
   // An unpriced holding has no gain to rank: left in, it was named the winner. Nor has one saved with
   // no cost, which Solo carries as 0%.
-  const bestPerformer = data.portfolio.filter((h) => Number.isFinite(h.unrealisedPnlPercent) && h.averagePrice > 0 && !h.splitCheck).sort((a, b) => b.unrealisedPnlPercent - a.unrealisedPnlPercent)[0];
+  // One holding is not a "winner" of anything, and a loss is not a win (row 575): the tile waits for a second holding.
+  const rankable = data.portfolio.filter((h) => Number.isFinite(h.unrealisedPnlPercent) && h.averagePrice > 0 && !h.splitCheck);
+  const bestPerformer = data.portfolio.length === 1 ? undefined : [...rankable].sort((a, b) => b.unrealisedPnlPercent - a.unrealisedPnlPercent)[0];
 
   const doubted = book.holdings.some((h) => h.splitCheck === 'failed');
   const pnlTone = doubted || !Number.isFinite(book.pnl) ? 'text-ink-3' : book.pnl >= 0 ? 'text-positive' : 'text-negative';
@@ -121,6 +123,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
   const hoursAgo = scanHoursAgo(data.latestRun.finishedAt);
   const scanStale = data.generatedFrom !== 'demo' && (runFailed || hoursAgo > STALE_AFTER_HOURS);
   const scanTone = scanStale ? (runFailed ? 'text-negative' : 'text-accent') : 'text-ink-2';
+  const scanning = runStatus === 'running';
   const scanDetail = runFailed
     ? `Scan ${runStatus} · ${formatNumber(data.latestRun.tickersScanned, 0)} tickers`
     : scanStale
@@ -157,7 +160,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
           : { label: 'Largest', value: '-', detail: noName(false), tone: 'text-ink-3' },
         bestPerformer
           ? { label: 'Winner', value: bestPerformer.symbol, detail: `${formatSignedPercent(bestPerformer.unrealisedPnlPercent)} P/L`, tone: bestPerformer.unrealisedPnlPercent >= 0 ? 'text-positive' : 'text-negative' }
-          : { label: 'Winner', value: '-', detail: noName(data.portfolio.some(isPriced)), tone: 'text-ink-3' },
+          : { label: 'Winner', value: '-', detail: data.portfolio.length === 1 && rankable.length === 1 ? 'Needs a second holding' : noName(data.portfolio.some(isPriced)), tone: 'text-ink-3' },
       ],
     },
     {
@@ -203,9 +206,11 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
             },
           ]
         : [
-            { label: scanStale ? (runFailed ? 'Scan failed' : 'Scan stale') : 'Scan', value: ago(data.latestRun.finishedAt), detail: scanDetail, tone: scanTone, detailTone: scanStale ? scanTone : undefined },
+            scanning
+              ? { label: 'Scan', value: 'Scanning now', detail: 'Counts fill in when it ends', tone: 'text-positive' }
+              : { label: scanStale ? (runFailed ? 'Scan failed' : 'Scan stale') : 'Scan', value: ago(data.latestRun.finishedAt), detail: scanDetail, tone: scanTone, detailTone: scanStale ? scanTone : undefined },
             { label: 'Cadence', value: 'Every 30 min', detail: 'Hourly bars for alerts · daily bars for scores', tone: 'text-blue-info' },
-            { label: 'Coverage', value: formatNumber(data.latestRun.tickersScanned, 0), detail: coverage, tone: 'text-ink-title', detailTone: coverage.length > 14 ? 'text-ink-3 max-sm:tracking-tighter' : undefined },
+            { label: 'Coverage', value: scanning ? '-' : formatNumber(data.latestRun.tickersScanned, 0), detail: scanning ? 'Scanning now' : coverage, tone: 'text-ink-title', detailTone: coverage.length > 14 ? 'text-ink-3 max-sm:tracking-tighter' : undefined },
           ],
     },
     {
@@ -218,7 +223,9 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
             { label: 'Cloud', value: 'Off', detail: 'Solo accountless mode', tone: 'text-ink-3' },
           ]
         : [
-            { label: 'Alerts', value: formatNumber(data.latestRun.alertsSent, 0), detail: `Overlay ${data.latestRun.portfolioOverlaysCreated}/${data.latestRun.watchlistOverlaysCreated}`, tone: 'text-blue-focus' },
+            scanning
+              ? { label: 'Alerts', value: '-', detail: 'Scanning now', tone: 'text-ink-3' }
+              : { label: 'Alerts', value: formatNumber(data.latestRun.alertsSent, 0), detail: `Overlay ${data.latestRun.portfolioOverlaysCreated}/${data.latestRun.watchlistOverlaysCreated}`, tone: 'text-blue-focus' },
             // A visitor with no account has no alert mode: say so, never the device default (Live).
             signedOut
               ? { label: 'Mode', value: 'No account', detail: 'Sign in for alerts', tone: 'text-ink-2' }

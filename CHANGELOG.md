@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.188.200] - 2026-12-11
+
+Your own holding on its page, calm one-holding books, scans that say they are running.
+
+### Changed
+
+- A stock page now says when you hold the name (shares and average price) or have a watch rule on it, with a link to your portfolio and your watchlist; the rule says whether the score on the page already meets it.
+- A book with one holding no longer shows a red "100% of your book" alert or a Winner tile naming a loss; the Winner tile waits for a second holding.
+- While a scan is running Home says Scanning now and shows a dash for the counts instead of zeros and "Scanned 1 minute ago".
+- Each fundamentals row links to the company's filings at SEC and says the day it was read, and the institutional-ownership line is always kept among the ten Emerging Winner inputs shown.
+
 ## [0.188.0] - 2026-12-11
 
 Train 32: your own today, phone fixes, a shared Source link.
@@ -4127,7 +4138,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.200...HEAD
+[0.188.200]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.188.200
 [0.188.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.188.0
 [0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0
 [0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0

@@ -431,6 +431,21 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             ) : (() => {
               const runFailed = data.latestRun.status === 'failed' || data.latestRun.status === 'skipped';
               const { stale, hoursAgo } = scanFreshness(data.latestRun.finishedAt);
+              // A scan in flight has not finished, so no "Scanned 1 minute ago" (row 580).
+              if (data.latestRun.status === 'running') {
+                return (
+                  <span
+                    title="A scan is running now. Scores and counts fill in when it finishes."
+                    className="hidden items-center gap-1.5 rounded-cell border border-positive/40 bg-positive-tint px-2 py-1.5 text-[11px] font-medium text-positive sm:flex"
+                  >
+                    <span className="relative flex h-2 w-2">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-positive opacity-60" />
+                      <span className="relative inline-flex h-2 w-2 rounded-full bg-positive" />
+                    </span>
+                    Scanning now
+                  </span>
+                );
+              }
               if (runFailed || stale) {
                 const failed = runFailed;
                 return (

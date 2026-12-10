@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.188.200',
+    date: '2026-12-11',
+    title: 'Your own holding on its page, calm one-holding books, scans that say they are running',
+    highlights: [
+      'A stock page now says when you hold the name (shares and average price) or have a watch rule on it, with a link to your portfolio and your watchlist; the rule says whether the score on the page already meets it.',
+      'A book with one holding no longer shows a red "100% of your book" alert or a Winner tile naming a loss; the Winner tile waits for a second holding.',
+      'While a scan is running Home says Scanning now and shows a dash for the counts instead of zeros and "Scanned 1 minute ago".',
+      'Each fundamentals row links to the company\'s filings at SEC and says the day it was read, and the institutional-ownership line is always kept among the ten Emerging Winner inputs shown.',
+    ],
+  },
+  {
     version: '0.188.0',
     date: '2026-12-11',
     title: 'Train 32: your own today, phone fixes, a shared Source link',

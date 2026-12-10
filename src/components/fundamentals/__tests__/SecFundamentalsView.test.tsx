@@ -22,7 +22,9 @@ describe('SecFundamentalsView', () => {
     const text = container.textContent!;
     expect(text).toContain('SEC EDGAR');
     expect(text).toContain('Read from SEC 7 Dec 2026');
-    expect(container.querySelector('a')).toBeNull();
+    // Row 579: every figure row links to where it was read and says when.
+    expect(container.querySelector('a')?.getAttribute('href')).toContain('sec.gov/cgi-bin/browse-edgar');
+    expect(text).toContain('See the filings at SEC');
     expect(text).toContain('Year to 25 Jan 2026 · 10-K filed 25 Feb 2026');
     expect(text).toContain('no recent US-dollar annual figures at SEC for: TSM');
     expect(text).toContain('SEC did not answer for: ZS');
