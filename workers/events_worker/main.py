@@ -20,6 +20,8 @@ from workers.finnhub_http import skip_without_key
 from workers.stock_scanner.config import Settings
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
+from workers.stock_scanner.provenance_columns import upsert_with_provenance
+
 logger = logging.getLogger(__name__)
 
 # The provider's own page for each feed: the best origin link a calendar row has (Finnhub does not
@@ -155,7 +157,7 @@ def _persist_events_to_supabase(repo: SupabaseRepository, events: list) -> None:
         records.append(record)
 
     if records:
-        repo.client.table("company_events").upsert(records, on_conflict="event_id").execute()
+        upsert_with_provenance(repo.client, "company_events", records, "event_id")
         logger.info(f"Persisted {len(records)} calendar events to Supabase")
 
 
@@ -200,7 +202,7 @@ def _persist_ipos_to_supabase(repo: SupabaseRepository, ipos: list) -> None:
         records.append(record)
 
     if records:
-        repo.client.table("ipos").upsert(records, on_conflict="symbol").execute()
+        upsert_with_provenance(repo.client, "ipos", records, "symbol")
         logger.info(f"Persisted {len(records)} IPO records to Supabase")
 
 

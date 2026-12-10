@@ -16,6 +16,7 @@ from workers.market_events.read import load_events
 from workers.stock_scanner.config import load_settings
 from workers.stock_scanner.log_safety import describe_error
 from workers.stock_scanner.logger import get_logger
+from workers.stock_scanner.provenance_columns import upsert_with_provenance
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
 LOGGER = get_logger("market_events")
@@ -53,7 +54,7 @@ def record(client: Any, contract: dict[str, Any], today: date) -> tuple[int, lis
         # Oldest first, so the row an event follows is there before it.
         for event in thread(contract, events, history):
             event.update(provenance_of(event))
-            client.table("market_events").upsert(event, on_conflict="id").execute()
+            upsert_with_provenance(client, "market_events", event, "id")
     return len(events), sorted(set(symbols) - {row["symbol"] for row in stored})
 
 

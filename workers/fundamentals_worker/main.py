@@ -19,6 +19,8 @@ from workers.fundamentals_worker.valuation_engine import compute_valuation
 from workers.stock_scanner.config import Settings
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
+from workers.stock_scanner.provenance_columns import upsert_with_provenance
+
 logger = logging.getLogger(__name__)
 
 
@@ -192,10 +194,7 @@ def _persist_snapshot(
             "read_at": datetime.now(timezone.utc).isoformat(),
         }
 
-        repo.client.table("fundamental_snapshots").upsert(
-            record,
-            on_conflict="symbol,snapshot_date",
-        ).execute()
+        upsert_with_provenance(repo.client, "fundamental_snapshots", record, "symbol,snapshot_date")
 
         return 1
 
