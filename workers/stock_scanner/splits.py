@@ -5,7 +5,9 @@ Prices from Yahoo are restated for a split; a recorded quantity and average pric
 alone, a 10-for-1 split reads as a 90% loss and sends a loss alert for it. The record says which side
 of the split it was written on: the price paid beside that day's restated close is either about the
 split ratio (old shares: converted here, never written back) or about one (new shares). When it is
-neither, the holding gets no overlay rather than a wrong one.
+neither, the holding gets no overlay rather than a wrong one. A lot saved with no price paid has no
+price to compare, so it converts on its buy date alone, or is left unchecked (and counted as such)
+when the date is unknown too.
 
 A price the reader typed (a watch level, a stop, the price when a name was added) carries no such
 evidence, so it goes by date: divided by every split that took effect after it was set, never written
@@ -73,8 +75,12 @@ def split_state(
     for day, ratio in splits:
         if day <= today.isoformat() and (day > bought if bought else day >= year_ago):
             factor *= ratio
-    if abs(math.log(factor)) <= SMALL or position.average_buy_price is None or position.average_buy_price <= 0:
+    if abs(math.log(factor)) <= SMALL:
         return "none", 1.0
+    if position.average_buy_price is None or position.average_buy_price <= 0:
+        # No price paid to compare with a close: the buy date alone says which side of the split the
+        # shares were counted on. With no date either, the count cannot be checked.
+        return ("before" if bought else "unknown"), factor
     if bought is None:
         looks_old = bool(current_price and current_price > 0) and _near(position.average_buy_price / current_price, factor, factor)
         return ("unknown" if looks_old else "none"), factor
@@ -247,7 +253,7 @@ def adjust_positions_for_splits(
                 replace(
                     position,
                     quantity=position.quantity * factor,
-                    average_buy_price=position.average_buy_price / factor,
+                    average_buy_price=position.average_buy_price / factor if position.average_buy_price else position.average_buy_price,
                     stop_loss_price=position.stop_loss_price / factor if position.stop_loss_price else position.stop_loss_price,
                     take_profit_price=position.take_profit_price / factor if position.take_profit_price else position.take_profit_price,
                 )

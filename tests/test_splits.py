@@ -72,3 +72,15 @@ def test_a_source_error_naming_the_symbol_prints_nothing(capsys, caplog):
     assert "NVDA" not in printed.out + printed.err + caplog.text
     assert "history_unread=1" in caplog.text
     assert "heard again" in caplog.text
+
+
+def test_a_lot_with_no_price_paid_converts_on_its_buy_date_alone():
+    (counted,) = adjust(position(None))
+    assert (counted.quantity, counted.average_buy_price, counted.stop_loss_price) == (100, None, 30)
+    assert adjust(position(None, bought="2025-01-02"))[0].quantity == 10
+
+
+def test_a_lot_with_no_price_and_no_date_is_left_unchecked(caplog):
+    with caplog.at_level(logging.INFO):
+        assert adjust(position(None, bought=None)) == []
+    assert "withheld=1" in caplog.text
