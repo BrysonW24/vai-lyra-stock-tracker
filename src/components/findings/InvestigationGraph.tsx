@@ -86,8 +86,11 @@ export function InvestigationGraph({ findings }: { findings?: Finding[] }) {
       <div className="terminal-panel overflow-x-auto rounded-panel p-2">
         <svg
           viewBox={`0 0 ${graph.width} ${graph.height}`}
-          // Phones get a wider drawing inside the scroll box, so the labels stay readable.
-          className="mx-auto block h-auto w-full min-w-[1020px] max-w-[1020px] sm:min-w-[540px] sm:max-w-[720px]"
+          // The labels are 11 units tall in a box 760 units wide, so the drawing is never narrower
+          // than 760px: at 760px a label paints at 11px, and a phone's wider drawing paints it larger.
+          // A screen narrower than the drawing scrolls it inside this box. (From 640px up it used to
+          // be 540 to 720px wide, which painted the labels at about 7.8 to 10.4px.)
+          className="mx-auto block h-auto w-full min-w-[1020px] max-w-[1020px] sm:min-w-[760px] sm:max-w-[760px]"
           role="img"
           aria-label="Investigation relationship graph"
         >

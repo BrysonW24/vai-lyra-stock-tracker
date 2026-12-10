@@ -46,16 +46,33 @@ describe('sizes the floor cannot lift', () => {
     expect(sizes.every((size) => Number.isFinite(size))).toBe(true);
     expect(Math.min(...sizes)).toBeGreaterThanOrEqual(11);
   });
+
+  it('never draws the graph narrower than its own 760-unit box, so an 11-unit label paints at 11px or more', () => {
+    const { container } = render(<InvestigationGraph />);
+    const svg = container.querySelector('svg[aria-label="Investigation relationship graph"]')!;
+    const boxWidth = Number(svg.getAttribute('viewBox')!.split(' ')[2]);
+    // The narrowest the drawing may be, on a phone and from 640px up. jsdom lays nothing out; the
+    // painted size is measured in a real browser by tests/e2e/graph-labels.e2e.ts.
+    const narrowest = Array.from(svg.classList)
+      .map((name) => /^(?:sm:)?min-w-\[(\d+)px\]$/.exec(name)?.[1])
+      .filter((width): width is string => Boolean(width))
+      .map(Number);
+    expect(narrowest).toHaveLength(2);
+    for (const width of narrowest) expect((11 * width) / boxWidth).toBeGreaterThanOrEqual(11);
+    // Its box scrolls sideways when the screen is narrower than the drawing.
+    expect(svg.parentElement!.classList.contains('overflow-x-auto')).toBe(true);
+  });
 });
 
 describe('bare text links on a phone', () => {
   // jsdom lays nothing out, so what can be read from the drawn link is the phone-only height it
   // carries. Its measured height is the phone walk's job (phone.e2e.ts).
-  it('the "All catalysts" link carries a 28px phone height', () => {
+  it('the "All catalysts" link carries a 44px phone height', () => {
     const { container } = render(<CatalystCountdown />);
     const links = Array.from(container.querySelectorAll('a[href="#catalyst-radar"]'));
     expect(links.length).toBeGreaterThan(0);
-    for (const link of links) expect(link.classList.contains('max-sm:min-h-[28px]')).toBe(true);
+    // Train 28 made this link 44px tall with 12px text on a phone; that replaced the 28px it had here.
+    for (const link of links) expect(link.classList.contains('min-h-[44px]')).toBe(true);
   });
 
   it('the "Updates" link in the briefing notice is given height on a phone', () => {
