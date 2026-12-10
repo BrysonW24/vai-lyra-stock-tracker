@@ -344,7 +344,7 @@ async function deliverChat(
   event: NotificationEvent,
   channels: ChannelRow[],
   channelType: Extract<ChannelType, 'telegram' | 'whatsapp' | 'slack'>,
-  voiceOpts: { voice: NotificationPreferences['voice']; name?: string } = { voice: 'analyst' },
+  voiceOpts: { voice: NotificationPreferences['voice']; name?: string; timezone?: string } = { voice: 'analyst' },
   // Distinguishes a sweep retry from the original attempt so the adapters' in-memory
   // idempotency dedupe does not swallow it and the delivery log shows attempt lineage.
   idempotencySuffix = '',
@@ -371,7 +371,7 @@ async function deliverChat(
   // template, not freeform text, or Meta rejects them. Map the event's structured fields into a
   // typed WhatsAppTemplateMessage via the existing builders. Freeform text is reserved for genuine
   // in-window webhook replies, which do not flow through this dispatch path. Telegram keeps text.
-  const whatsAppMessage = channelType === 'whatsapp' ? buildWhatsAppMessageForEvent(taggedEvent) : null;
+  const whatsAppMessage = channelType === 'whatsapp' ? buildWhatsAppMessageForEvent(taggedEvent, voiceOpts.timezone) : null;
   const delivered: string[] = [];
   const suppressed: string[] = [];
   const errors: string[] = [];
@@ -529,7 +529,7 @@ export async function releaseHeldEvents(supabase: SupabaseLike, userId: string, 
     };
     for (const channel of decision.channels) {
       if (channel === 'push') await deliverPush(supabase, event, releaseInput);
-      else await deliverChat(supabase, event, channels, channel, { voice: prefs.voice, name: displayName });
+      else await deliverChat(supabase, event, channels, channel, { voice: prefs.voice, name: displayName, timezone: prefs.timezone });
     }
     await supabase.from('notification_deliveries').update({ status: 'released' }).eq('event_id', eventId).eq('channel', 'held');
     released += 1;
@@ -594,6 +594,29 @@ export interface SweepResult {
   errors: string[];
 }
 
+/** PostgREST silently cuts any read at this many rows unless it is paged. */
+const READ_PAGE = 1000;
+const MAX_PAGES = 200;
+
+/**
+ * Every row a query matches, not just the first 1,000 (row 532). `build` returns a fresh query for
+ * each page; the order is stable (created_at, then id) so no row is skipped or read twice.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function readAllRows<T>(build: () => any): Promise<T[]> {
+  const rows: T[] = [];
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const { data } = await build()
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(page * READ_PAGE, page * READ_PAGE + READ_PAGE - 1);
+    const batch = (data as T[] | null) || [];
+    rows.push(...batch);
+    if (batch.length < READ_PAGE) break;
+  }
+  return rows;
+}
+
 /**
  * Scheduled maintenance pass over the delivery log - the drainer that makes deferral and
  * failure recoverable instead of terminal. Called by the nightly workflow (and on demand
@@ -623,14 +646,11 @@ export async function sweepNotifications(supabase: SupabaseLike, now: Date = new
   }
 
   // 1. Held-event release across all users.
-  const { data: heldRows } = await supabase
-    .from('notification_deliveries')
-    .select('user_id')
-    .eq('channel', 'held')
-    .eq('status', 'held');
-  const heldUsers = Array.from(
-    new Set(((heldRows as { user_id: string }[] | null) || []).map((row) => row.user_id)),
-  ).filter(Boolean);
+  // Read in full BEFORE releasing anything: releasing changes the set being paged.
+  const heldRows = await readAllRows<{ user_id: string }>(() =>
+    supabase.from('notification_deliveries').select('user_id').eq('channel', 'held').eq('status', 'held'),
+  );
+  const heldUsers = Array.from(new Set(heldRows.map((row) => row.user_id))).filter(Boolean);
   let released = 0;
   for (const userId of heldUsers) {
     try {
@@ -642,14 +662,16 @@ export async function sweepNotifications(supabase: SupabaseLike, now: Date = new
 
   // 2. Retry-once for failed chat deliveries inside the retry window.
   const since = new Date(now.getTime() - RETRY_WINDOW_MS).toISOString();
-  const { data: failedRows } = await supabase
-    .from('notification_deliveries')
-    .select('event_id, user_id, channel, idempotency_key')
-    .eq('status', 'failed')
-    .in('channel', [...RETRYABLE_CHAT_CHANNELS])
-    .gte('created_at', since);
   type FailedRow = { event_id: string; user_id: string; channel: string; idempotency_key: string | null };
-  const failures = ((failedRows as FailedRow[] | null) || []).filter(
+  const failedRows = await readAllRows<FailedRow>(() =>
+    supabase
+      .from('notification_deliveries')
+      .select('event_id, user_id, channel, idempotency_key')
+      .eq('status', 'failed')
+      .in('channel', [...RETRYABLE_CHAT_CHANNELS])
+      .gte('created_at', since),
+  );
+  const failures = failedRows.filter(
     // A failed row whose key carries the retry suffix IS the retry - never retry a retry.
     (row) => row.event_id && !(row.idempotency_key || '').endsWith(RETRY_SUFFIX),
   );
@@ -659,12 +681,17 @@ export async function sweepNotifications(supabase: SupabaseLike, now: Date = new
   let retried = 0;
   if (candidates.size > 0) {
     const eventIds = Array.from(new Set(Array.from(candidates.values()).map((row) => row.event_id)));
-    const { data: historyRows } = await supabase
-      .from('notification_deliveries')
-      .select('event_id, channel, status, idempotency_key')
-      .in('event_id', eventIds);
     type HistoryRow = { event_id: string; channel: string; status: string; idempotency_key: string | null };
-    const history = (historyRows as HistoryRow[] | null) || [];
+    const history: HistoryRow[] = [];
+    // In chunks, so the request address stays short however many events failed.
+    for (let at = 0; at < eventIds.length; at += 100) {
+      const chunk = eventIds.slice(at, at + 100);
+      history.push(
+        ...(await readAllRows<HistoryRow>(() =>
+          supabase.from('notification_deliveries').select('event_id, channel, status, idempotency_key').in('event_id', chunk),
+        )),
+      );
+    }
 
     for (const candidate of candidates.values()) {
       const attempts = history.filter(
@@ -709,7 +736,7 @@ export async function sweepNotifications(supabase: SupabaseLike, now: Date = new
           event,
           channels,
           channelType,
-          { voice: prefs.voice, name: displayName },
+          { voice: prefs.voice, name: displayName, timezone: prefs.timezone },
           RETRY_SUFFIX,
         );
         if (result.delivered.length > 0) retried += 1;
@@ -920,7 +947,7 @@ export async function dispatchNotificationEvent(
     const result =
       channel === 'push'
         ? await deliverPush(supabase, event, input)
-        : await deliverChat(supabase, event, channels, channel, { voice: prefs.voice, name: displayName });
+        : await deliverChat(supabase, event, channels, channel, { voice: prefs.voice, name: displayName, timezone: prefs.timezone });
     deliveredChannels.push(...result.delivered);
     suppressedChannels.push(...result.suppressed);
     errors.push(...result.errors);

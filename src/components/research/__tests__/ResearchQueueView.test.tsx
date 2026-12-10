@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** "Since saved" must be worked out from the saved snapshot, and say n/a when there is nothing to compare. */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ResearchQueueView, type CurrentSnapshot } from '@/components/research/ResearchQueueView';
@@ -11,8 +11,15 @@ vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
 }));
 
-beforeEach(installMemoryStorage);
-afterEach(cleanup);
+beforeEach(() => {
+  installMemoryStorage();
+  // No split on record for any name: the price move is shown once that history has been read.
+  vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ actions: { AAA: { splits: [] }, ZZZ: { splits: [] } } })));
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const now: Record<string, CurrentSnapshot> = {
   AAA: { score: 72, scoreDelta: 1, close: 110, companyName: 'Triple A', status: 'watch' },
@@ -27,10 +34,33 @@ describe('ResearchQueueView', () => {
     expect(screen.getByText('Your research queue is empty')).toBeTruthy();
   });
 
-  it('shows the score and price move since the name was saved', () => {
+  it('shows the score and price move since the name was saved', async () => {
     save('AAA');
     render(<ResearchQueueView current={now} />);
+    await waitFor(() => expect(since()).toContain('price'));
     expect(since()).toBe('Since saved: score +12 · +10.0% price');
+  });
+
+  it('shows no price words while the split history is still being read', () => {
+    vi.stubGlobal('fetch', () => new Promise<Response>(() => {}));
+    save('AAA');
+    render(<ResearchQueueView current={now} />);
+    expect(since()).toBe('Since saved: score +12');
+  });
+
+  it.each([
+    ['the request fails', async () => Promise.reject(new Error('offline'))],
+    ['the server answers with an error', async () => new Response('nope', { status: 500 })],
+    ['this name has no history in the answer', async () => new Response(JSON.stringify({ actions: { AAA: null } }))],
+  ])('says the price change is not checked when %s', async (_case, answer) => {
+    vi.stubGlobal('fetch', answer);
+    save('AAA');
+    render(<ResearchQueueView current={now} />);
+    await waitFor(() => expect(since()).toContain('not checked'));
+    // Said in words, with no figure that might be a split.
+    expect(since()).toBe('Since saved: score +12 · price change not checked');
+    expect(since()).not.toMatch(/%/);
+    expect(screen.getByText('price change not checked').getAttribute('title')).toMatch(/share-split history/);
   });
 
   it('says n/a for a saved name that is not in the current scan', () => {
