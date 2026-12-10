@@ -1,5 +1,6 @@
 'use client';
 
+import { averageName, averageTip, isStoredRead, RSI_STORED_TIP } from '@/lib/bar-basis';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ArrowUpRight, Info, ListFilter, Pin, Rows3, Search } from 'lucide-react';
@@ -46,6 +47,7 @@ const COLUMN_HELP: Array<HelpTerm & { tip: string }> = [
 ];
 
 const tip = (term: string): string => COLUMN_HELP.find((c) => c.term === term)?.tip ?? '';
+const AVERAGES = { 'vs 20MA': 20, 'vs 50MA': 50, 'vs 200MA': 200 } as const;
 
 type FilterMode =
   | 'all'
@@ -96,6 +98,17 @@ export function SignalTable({
   pilotLine = true,
 }: SignalTableProps) {
   const direct = useDirectCalls();
+  // Rows that kept the worker's last hourly scan count their averages in hourly bars, not days.
+  const solo = !isSupabaseConfigured();
+  const storedCount = signals.filter((s) => isStoredRead(s, solo)).length;
+  const allStored = signals.length > 0 && storedCount === signals.length;
+  const headTip = (term: keyof typeof AVERAGES | 'RSI'): string => {
+    const base = tip(term);
+    if (term === 'RSI') return allStored ? RSI_STORED_TIP : storedCount ? `${base} ${RSI_STORED_TIP} (rows that kept the last hourly scan)` : base;
+    const n = AVERAGES[term];
+    if (allStored) return averageTip(n, true, base);
+    return storedCount ? `${base} Rows that kept the last hourly scan: ${averageTip(n, true, base)}` : base;
+  };
   // Solo sends no alerts, and the seeded sample alerts are not ones Lyra sent: no column there.
   const showLastAlert = isSupabaseConfigured();
   const searchParams = useSearchParams();
@@ -260,7 +273,9 @@ export function SignalTable({
 
       {!compact && (
         <div className="flex gap-1 overflow-x-auto border-b border-line px-3 py-2">
-          {filterLabels.map((item) => (
+          {filterLabels.map((base) => {
+            const item = base.value === 'above_200' && allStored ? { ...base, label: `Above ${averageName(200, true)}` } : base;
+            return (
             <button
               type="button"
               className={[
@@ -274,7 +289,8 @@ export function SignalTable({
             >
               {item.label}
             </button>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -292,15 +308,15 @@ export function SignalTable({
               <th className={`${rowPadding} w-24 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('Delta')}>Delta</th>
               <th className={`${rowPadding} w-36 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('Signal Status')}>Signal Status</th>
               <th className={`${rowPadding} w-32 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('Action')}>Action</th>
-              <th className={`${rowPadding} w-20 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('RSI')}>RSI</th>
+              <th className={`${rowPadding} w-20 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={headTip('RSI')}>{allStored ? 'RSI 14h' : 'RSI'}</th>
               <th className={`${rowPadding} w-20 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('RSI Delta')}>RSI Delta</th>
               <th className={`${rowPadding} w-24 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('MACD Hist')}>MACD Hist</th>
               <th className={`${rowPadding} w-20 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('Hist Delta')}>Hist Delta</th>
               <th className={`${rowPadding} w-28 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('MACD State')}>MACD State</th>
               <th className={`${rowPadding} w-24 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('Vol Ratio')}>Vol Ratio</th>
-              <th className={`${rowPadding} w-24 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('vs 20MA')}>vs 20MA</th>
-              <th className={`${rowPadding} w-24 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('vs 50MA')}>vs 50MA</th>
-              <th className={`${rowPadding} w-24 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('vs 200MA')}>vs 200MA</th>
+              <th className={`${rowPadding} w-24 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={headTip('vs 20MA')}>vs {allStored ? '20h' : '20MA'}</th>
+              <th className={`${rowPadding} w-24 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={headTip('vs 50MA')}>vs {allStored ? '50h' : '50MA'}</th>
+              <th className={`${rowPadding} w-24 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={headTip('vs 200MA')}>vs {allStored ? '200h' : '200MA'}</th>
               <th className={`${rowPadding} w-24 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('60D Low')}>60D Low</th>
               <th className={`${rowPadding} w-28 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('Lifecycle')}>Lifecycle</th>
               {showLastAlert && <th className={`${rowPadding} w-32 font-semibold`} title="The last alert Lyra sent you for this name">Last Alert</th>}
@@ -341,15 +357,15 @@ export function SignalTable({
                 <td className={`${rowPadding} ${toneClass(signal.scoreDelta)}`}>{formatSignedNumber(signal.scoreDelta, 0)}</td>
                 <td className={rowPadding}><StatusBadge status={signal.status} /></td>
                 <td className={`${rowPadding} text-accent`}>{stateLabel(signal.actionState, direct)}</td>
-                <td className={rowPadding}>{formatNumber(signal.rsi)}</td>
+                <td className={rowPadding} title={isStoredRead(signal, solo) ? RSI_STORED_TIP : undefined}>{formatNumber(signal.rsi)}</td>
                 <td className={`${rowPadding} ${toneClass(signal.rsiDelta)}`}>{trendArrow(signal.rsiDelta)} {formatSignedNumber(signal.rsiDelta)}</td>
                 <td className={rowPadding}>{formatNumber(signal.macdHistogram, 2)}</td>
                 <td className={`${rowPadding} ${toneClass(signal.histDelta)}`}>{trendArrow(signal.histDelta)} {formatSignedNumber(signal.histDelta, 2)}</td>
                 <td className={`${rowPadding} truncate`}>{signal.macdState}</td>
                 <td className={rowPadding}>{formatNumber(signal.volumeRatio, 2)}x</td>
-                <td className={`${rowPadding} ${toneClass(signal.priceVsSma20)}`}>{formatSignedPercent(signal.priceVsSma20)}</td>
-                <td className={`${rowPadding} ${toneClass(signal.priceVsSma50)}`}>{formatSignedPercent(signal.priceVsSma50)}</td>
-                <td className={`${rowPadding} ${toneClass(signal.priceVsSma200)}`}>{formatSignedPercent(signal.priceVsSma200)}</td>
+                <td className={`${rowPadding} ${toneClass(signal.priceVsSma20)}`} title={isStoredRead(signal, solo) ? averageTip(20, true, '') : undefined}>{formatSignedPercent(signal.priceVsSma20)}</td>
+                <td className={`${rowPadding} ${toneClass(signal.priceVsSma50)}`} title={isStoredRead(signal, solo) ? averageTip(50, true, '') : undefined}>{formatSignedPercent(signal.priceVsSma50)}</td>
+                <td className={`${rowPadding} ${toneClass(signal.priceVsSma200)}`} title={isStoredRead(signal, solo) ? averageTip(200, true, '') : undefined}>{formatSignedPercent(signal.priceVsSma200)}</td>
                 <td className={rowPadding}>{formatPercent(signal.distanceFromLow)}</td>
                 <td className={`${rowPadding} text-ink-2`}>{signal.lifecycleState.replaceAll('_', ' ')}</td>
                 {showLastAlert && <td className={`${rowPadding} text-ink-3`}>{signal.lastAlert ?? 'none'}</td>}

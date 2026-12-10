@@ -1,5 +1,6 @@
 'use client';
 
+import { averageName, isStoredRead } from '@/lib/bar-basis';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -580,12 +581,12 @@ function RadarDetail({ s }: { s: SignalRow }) {
 
       <Section title="Evidence">
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-ink-2">
-          <span>RSI {s.rsi.toFixed(1)}</span>
+          <span>{isStoredRead(s) ? 'RSI 14 (hourly bars)' : 'RSI'} {s.rsi.toFixed(1)}</span>
           <span>{s.distanceFromLow.toFixed(1)}% off 60-low</span>
           <span>vol {s.volumeRatio.toFixed(2)}x</span>
           <span>{s.macdState}</span>
           <span>
-            vs SMA200 {s.priceVsSma200 >= 0 ? '+' : ''}
+            vs {isStoredRead(s) ? averageName(200, true) : 'SMA200'} {s.priceVsSma200 >= 0 ? '+' : ''}
             {s.priceVsSma200.toFixed(1)}%
           </span>
         </div>
