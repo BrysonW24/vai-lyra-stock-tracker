@@ -8,6 +8,7 @@
 
 export interface TradeReason {
   tradeLogId: string;
+import { todayHere } from '@/lib/today-here';
   reason: string;
   /** The engine's reading when the reason was written; null when written more than a day later. */
   engineScore: number | null;
@@ -49,7 +50,7 @@ const addDays = (day: string, days: number): string => new Date(Date.parse(`${da
 export function outcomeAfter(series: PriceSeries | null, tradeAt: string, days: number, today: Date = new Date()): Outcome {
   const tradeDay = tradeAt.slice(0, 10);
   const target = addDays(tradeDay, days);
-  if (target >= today.toISOString().slice(0, 10)) return { days, state: 'not-yet' };
+  if (target >= todayHere(today)) return { days, state: 'not-yet' };
   if (!series) return { days, state: 'no-price' };
   let start = -1;
   for (let i = 0; i < series.dates.length && series.dates[i] <= tradeDay; i += 1) start = i;

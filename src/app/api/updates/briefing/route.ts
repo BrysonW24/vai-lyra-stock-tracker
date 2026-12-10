@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { clientIp } from '@/lib/api/ai-guard';
 import { rateLimitShared } from '@/lib/ratelimit';
 import { SESSION_RE, StoreUnavailableError, listBriefingDates, loadBriefing, loadRecentBriefings, updatesAvailable } from '@/lib/updates/store';
+import { todayHere } from '@/lib/today-here';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,7 +30,7 @@ export async function GET(request: NextRequest) {
     const dates = await listBriefingDates();
     const latest = dates[0] ?? null;
     const published = date !== null && (await loadBriefing(date)) !== null;
-    const since = date ?? latest ?? new Date().toISOString().slice(0, 10);
+    const since = date ?? latest ?? todayHere();
     const floor = new Date(`${since}T00:00:00Z`);
     floor.setUTCDate(floor.getUTCDate() - COVERED_DAYS);
     const recent = (await loadRecentBriefings(Math.min(dates.length, COVERED_DAYS + 2))).filter((briefing) => briefing.date >= floor.toISOString().slice(0, 10));

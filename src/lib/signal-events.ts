@@ -11,6 +11,7 @@
  * Research software - events time research, they are never buy/sell instructions.
  */
 import type { SignalRow } from '@/types/scanner';
+import { todayHere } from '@/lib/today-here';
 
 /* -------------------------------------------------------------- thresholds */
 
@@ -152,7 +153,7 @@ export interface SignalEventStory extends SignalEvent {
 /** Detect fresh events from the current scan rows (prev values via deltas). */
 export function deriveSignalEvents(signals: SignalRow[], now: Date): SignalEvent[] {
   const events: SignalEvent[] = [];
-  const day = now.toISOString().slice(0, 10);
+  const day = todayHere(now);
   const pinnedUntil = new Date(now.getTime() + PIN_HOURS * 3_600_000).toISOString();
 
   for (const s of signals) {
