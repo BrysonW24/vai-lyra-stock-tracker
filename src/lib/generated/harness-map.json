@@ -500,6 +500,7 @@
     {
       "section": "Data API routes",
       "paths": [
+        "src/lib/latest-day-anywhere.ts",
         "src/app/api/portfolio/",
         "src/app/api/trades/",
         "src/app/api/trading/",
@@ -552,7 +553,9 @@
       "paths": [
         "workers/events_worker/",
         "workers/fundamentals_worker/",
-        "workers/intelligence_worker/"
+        "workers/intelligence_worker/",
+        "workers/dividends/",
+        "supabase/migrations/094_dividends.sql"
       ],
       "chains": [
         "data-integrity"
