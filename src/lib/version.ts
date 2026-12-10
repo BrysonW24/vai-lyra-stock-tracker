@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.194.50',
+    date: '2026-12-11',
+    title: 'Charts with no holdings is one clear card',
+    highlights: [
+      'With no holdings, the Charts Portfolio tab shows one card that says what will appear and links to adding a holding, instead of two empty panels and a blank area.',
+    ],
+  },
+  {
     version: '0.194.0',
     date: '2026-12-11',
     title: 'Train 38: a true privacy line, honest provenance, stored-scan wording, open models first',

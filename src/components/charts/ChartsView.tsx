@@ -151,9 +151,24 @@ export function ChartsView({ data }: { data: DashboardData }) {
     ? localWatchlist.length
     : activeData.watchlist.length;
 
-  const portfolio = (
+  // No holdings: one honest card in place of two empty panels and a blank stretch below them.
+  const noBook = activeData.portfolio.length === 0;
+  const emptyBook = (
+    <section className="terminal-panel space-y-2 rounded-panel p-4" data-testid="charts-empty-book">
+      <h2 className="text-sm font-semibold text-ink-title">Your portfolio charts will appear here</h2>
+      <p className="text-sm text-ink-2">
+        Once you add a holding, this tab shows how your money is split across companies and sectors, and the score factors behind each name.
+      </p>
+      <Link href="/holdings" className="inline-flex min-h-11 items-center rounded-cell border border-line-strong bg-panel px-3 text-sm font-semibold text-accent">
+        Add your first holding
+      </Link>
+    </section>
+  );
+
+  const portfolio = noBook && watchSignals.length === 0 ? emptyBook : (
     <div className="space-y-3">
-      <section className="terminal-panel space-y-3 rounded-panel p-3">
+      {noBook && emptyBook}
+      {!noBook && <section className="terminal-panel space-y-3 rounded-panel p-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Your picture</p>
           <p className="font-mono text-[11px] text-ink-3">
@@ -190,7 +205,7 @@ export function ChartsView({ data }: { data: DashboardData }) {
             )}
           </div>
         </div>
-      </section>
+      </section>}
 
       {holdingSignals.length > 0 && (
         <section className="terminal-panel rounded-panel p-3">
