@@ -179,4 +179,5 @@ class EmergingWinnerRepo:
             .order("prediction_id")
             .order("horizon_days"),
             limit,
+            fail_if_truncated=True,  # a short list of matured outcomes would re-mature (overwrite) them
         )

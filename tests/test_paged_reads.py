@@ -52,3 +52,12 @@ def test_maturation_sees_the_whole_old_ledger():
     repo = EmergingWinnerRepo.__new__(EmergingWinnerRepo)
     repo.client = SimpleNamespace(table=lambda name: t)
     assert len(repo.fetch_predictions_before("2025-12-10T23:59:59Z")) == 1700
+
+
+def test_a_read_that_hits_its_cap_with_more_rows_raises_when_it_must_not_truncate():
+    import pytest
+
+    t = _Table(1200)
+    with pytest.raises(RuntimeError, match="cap"):
+        every_row(lambda: t.select(), 1000, fail_if_truncated=True)
+    assert len(every_row(lambda: _Table(1000).select(), 1000, fail_if_truncated=True)) == 1000

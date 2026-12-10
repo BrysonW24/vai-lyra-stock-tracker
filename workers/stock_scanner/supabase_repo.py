@@ -37,10 +37,11 @@ _PAGE_ROWS = 1000
 _WRITE_BATCH = 500
 
 
-def _every_row(query: Callable[[], Any], limit: int | None = None) -> list[dict[str, Any]]:
+def _every_row(query: Callable[[], Any], limit: int | None = None, *, fail_if_truncated: bool = False) -> list[dict[str, Any]]:
     """Every row of an ordered select, page by page (PostgREST caps one response at 1000 rows, whatever
     .limit() says). `query` builds a fresh request each time and MUST be ordered, or pages can overlap.
-    `limit` stops after that many rows."""
+    `limit` stops after that many rows; with `fail_if_truncated` a read that reaches `limit` while more rows
+    exist raises instead of returning a silent slice."""
     rows: list[dict[str, Any]] = []
     while limit is None or len(rows) < limit:
         end = len(rows) + _PAGE_ROWS - 1
@@ -52,6 +53,9 @@ def _every_row(query: Callable[[], Any], limit: int | None = None) -> list[dict[
         rows.extend(page)
         if len(page) < _PAGE_ROWS:
             break  # a short page is the last page
+    if fail_if_truncated and limit is not None and len(rows) >= limit:
+        if query().range(len(rows), len(rows)).execute().data:
+            raise RuntimeError(f"a read reached its cap of {limit} rows and more exist; raise the cap or narrow the read")
     return rows
 
 
@@ -160,16 +164,15 @@ class SupabaseRepository:
             return NASDAQ_TECH_UNIVERSE
 
         self.seed_ticker_universe_if_empty()
-        result = (
-            self.client.table("stock_tickers")
+        data = _every_row(
+            lambda: self.client.table("stock_tickers")
             .select("symbol, provider_symbol, company_name, sector, industry, category, exchange, country, currency, scan_timeframe")
             .eq("is_active", True)
             .eq("scan_enabled", True)
             .order("symbol")
-            .execute()
         )
 
-        if not result.data:
+        if not data:
             return NASDAQ_TECH_UNIVERSE
 
         return [
@@ -185,7 +188,7 @@ class SupabaseRepository:
                 currency=row.get("currency") or "USD",
                 scan_timeframe=row.get("scan_timeframe") or self.settings.default_timeframe,
             )
-            for row in result.data
+            for row in data
         ]
 
     def load_added_tickers(self, universe: set[str], *, unowned_only: bool) -> list[Ticker]:
