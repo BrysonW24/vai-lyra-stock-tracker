@@ -112,7 +112,10 @@ async function finishRun(typed: Partial<OnboardingState> = {}) {
     phase: 'questionnaire',
     savedAt: '2026-12-10T00:00:00Z',
   });
-  window.history.replaceState(null, '', '/onboarding?replay=1');
+  // Plain /onboarding resumes the saved checkpoint. (`?replay=1` is "Change my setup", which since
+  // #351 opens the list of single questions, not the whole flow.) A full second run still happens
+  // when a run is resumed, or when an account's browser does not carry the finished mark.
+  window.history.replaceState(null, '', '/onboarding');
   render(<OnboardingPage />);
   fireEvent.click(await screen.findByText('Open command centre'));
 }
@@ -174,7 +177,7 @@ describe('a second run of setup on a device (Solo)', () => {
       phase: 'questionnaire',
       savedAt: '2026-12-10T00:00:00Z',
     });
-    window.history.replaceState(null, '', '/onboarding?replay=1');
+    window.history.replaceState(null, '', '/onboarding');
     render(<OnboardingPage />);
 
     const note = await screen.findByText('You already hold BHP. Change it in Portfolio.');
@@ -301,7 +304,7 @@ describe('a second run of setup on an account', () => {
       phase: 'questionnaire',
       savedAt: '2026-12-10T00:00:00Z',
     });
-    window.history.replaceState(null, '', '/onboarding?replay=1');
+    window.history.replaceState(null, '', '/onboarding');
     render(<OnboardingPage />);
 
     const note = await screen.findByText('You already hold NVDA. Change it in Portfolio.');
@@ -328,7 +331,7 @@ describe('a second run of setup on an account', () => {
       phase: 'questionnaire',
       savedAt: '2026-12-10T00:00:00Z',
     });
-    window.history.replaceState(null, '', '/onboarding?replay=1');
+    window.history.replaceState(null, '', '/onboarding');
     render(<OnboardingPage />);
     const push = await screen.findByRole('switch', { name: /iPhone push alerts/i });
     expect(push.getAttribute('aria-checked')).toBe('true');
