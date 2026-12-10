@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.192.104] - 2026-12-11
+
+The tile strip says what its figures are as of.
+
+### Changed
+
+- The strip of tiles on Home no longer says As of last scan, which Solo never runs. It says the session the figures are from, such as As of close, Wed 9 Dec, read from the newest price time, and shows nothing when there is no time.
+
 ## [0.192.101] - 2026-12-11
 
 The watchlist says when each price is from.
@@ -4220,7 +4228,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.101...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.104...HEAD
+[0.192.104]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.101...v0.192.104
 [0.192.101]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.0...v0.192.101
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0

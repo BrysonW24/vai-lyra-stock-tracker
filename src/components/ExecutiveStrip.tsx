@@ -5,6 +5,7 @@ import { TickerLogo } from '@/components/TickerLogo';
 import { SignalDrawer } from '@/components/SignalDrawer';
 import { RotatingFaces } from '@/components/RotatingFaces';
 import { formatCurrency, formatSignedPercent, toneClass } from '@/lib/format';
+import { priceAsOf } from '@/lib/price-as-of';
 import type { SignalRow } from '@/types/scanner';
 
 /**
@@ -31,6 +32,21 @@ export function PriceFigure({ value }: { value: number }) {
   );
 }
 
+/**
+ * What a panel's figures are as of (row 596): the newest bar time among its tiles, read in that name's
+ * exchange zone ("as of close, Wed 9 Dec"). Null when no tile has a readable time - the line is dropped
+ * rather than claiming a scan Solo never ran.
+ */
+export function stripAsOf(signals: SignalRow[], now: Date = new Date()): string | null {
+  let newest: SignalRow | null = null;
+  for (const signal of signals) {
+    const at = Date.parse(signal.lastUpdated ?? '');
+    if (Number.isFinite(at) && (newest === null || at > Date.parse(newest.lastUpdated))) newest = signal;
+  }
+  const read = newest ? priceAsOf(newest.lastUpdated, newest.symbol, now) : null;
+  return read ? `As of ${read.label}${read.stale ? ' - stale' : ''}` : null;
+}
+
 export interface StripPanel {
   /** Header label, e.g. "Your book", "Watchlist leaders". */
   label: string;
@@ -52,10 +68,11 @@ export function ExecutiveStrip({ panels }: { panels: StripPanel[] }) {
     <div key={panel.label}>
       <div className="flex items-center justify-between gap-2 px-3 pb-1.5 pt-2">
         <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-3">{panel.label} · tap a tile</p>
-        <span className="inline-flex items-center gap-1 font-mono text-[9px] font-semibold uppercase tracking-[0.12em] text-positive">
-          <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-positive" />
-          As of last scan
-        </span>
+        {stripAsOf(panel.signals) && (
+          <span data-testid="strip-as-of" className="inline-flex items-center gap-1 font-mono text-[9px] font-semibold uppercase tracking-[0.12em] text-ink-3">
+            {stripAsOf(panel.signals)}
+          </span>
+        )}
       </div>
       <div className="grid grid-cols-4 gap-1 px-3 pb-2.5 min-[400px]:gap-1.5">
         {panel.signals.slice(0, 4).map((s) => (

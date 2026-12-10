@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.192.104',
+    date: '2026-12-11',
+    title: 'The tile strip says what its figures are as of',
+    highlights: [
+      'The strip of tiles on Home no longer says As of last scan, which Solo never runs. It says the session the figures are from, such as As of close, Wed 9 Dec, read from the newest price time, and shows nothing when there is no time.',
+    ],
+  },
+  {
     version: '0.192.101',
     date: '2026-12-11',
     title: 'The watchlist says when each price is from',
