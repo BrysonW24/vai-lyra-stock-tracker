@@ -1,5 +1,6 @@
 'use client';
 
+import { deviceTimezone } from '@/lib/timezone';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { accountSave } from '@/lib/account-save';
 import { bumpAiUsage } from '@/lib/usage-store';
@@ -32,6 +33,8 @@ interface ProposedAction {
   notional?: number;
   typedShares?: number;
   typedPrice?: number;
+  typedFee?: number;
+  typedDate?: string;
   estShares?: number;
   estPrice?: number;
   /** ISO instant of that price. */
@@ -52,7 +55,9 @@ function quoteTime(iso: string): string {
 /** What Confirm will write to the trade log, said before it is pressed. */
 function willRecord(action: ProposedAction): string {
   if (action.typedShares && action.typedPrice) {
-    return `Records ${figure(action.typedShares, 4)} shares at $${figure(action.typedPrice)}, with today's date.`;
+    const base = `Records ${figure(action.typedShares, 4)} shares at $${figure(action.typedPrice)}`;
+    const day = action.typedDate ? `dated ${action.typedDate}` : "with today's date";
+    return `${base}${action.typedFee ? `, plus a $${figure(action.typedFee, 2)} fee` : ''}, ${day}.`;
   }
   const amount = `Records $${figure(action.notional ?? 0, 2)} with today's date`;
   return action.estShares && action.estPrice
@@ -395,7 +400,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: tradesShared ? next : withoutTradeTurns(next), ai, profile, agentActions, soloContext, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+        body: JSON.stringify({ messages: tradesShared ? next : withoutTradeTurns(next, deviceTimezone()), ai, profile, agentActions, soloContext, timezone: deviceTimezone() }),
       });
       const data = (await res.json()) as {
         ok?: boolean;
@@ -448,7 +453,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
           ? { symbol }
           : type === 'add_portfolio'
             ? { symbol, quantity: msg.qty ?? 10, averageBuyPrice: msg.price ?? 0 }
-            : { side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: msg.action.typedShares, price: msg.action.typedPrice, source: 'chat' };
+            : { side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: msg.action.typedShares, price: msg.action.typedPrice, fee: msg.action.typedFee, tradedOn: msg.action.typedDate, timezone: deviceTimezone(), source: 'chat' };
       const res = await accountSave(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const data = (await res.json()) as { ok?: boolean; demo?: boolean; data?: { id?: string; quantity?: number; fillPrice?: number }; error?: string };
       let outcome: Pick<ChatMessage, 'actionStatus' | 'undoId' | 'actionError' | 'recorded'>;
@@ -469,7 +474,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
             : { actionStatus: 'failed' };
         } else {
           let refused: string | undefined;
-          const log = await addLocalTradeLog({ side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: msg.action.typedShares, price: msg.action.typedPrice, source: 'chat', onRefused: (reason) => { refused = reason; } });
+          const log = await addLocalTradeLog({ side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: msg.action.typedShares, price: msg.action.typedPrice, fee: msg.action.typedFee, tradedOn: msg.action.typedDate, source: 'chat', onRefused: (reason) => { refused = reason; } });
           // null = no notional or no live quote - refusing beats logging a made-up fill.
           outcome = log ? { actionStatus: 'done', undoId: log.id, recorded: { shares: log.quantity_delta, price: log.fill_price } } : { actionStatus: 'failed', actionError: refused };
         }
@@ -701,7 +706,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                               <span className="text-xs font-semibold text-ink-title">
                                 {ACTION_LABEL[m.action.type]}: {m.action.symbol}
                                 {m.action.type === 'log_trade' && m.action.typedShares && m.action.typedPrice
-                                  ? ` - ${figure(m.action.typedShares, 4)} shares at $${figure(m.action.typedPrice)}`
+                                  ? ` - ${figure(m.action.typedShares, 4)} shares at $${figure(m.action.typedPrice)}${m.action.typedFee ? `, $${figure(m.action.typedFee, 2)} fee` : ''}${m.action.typedDate ? `, ${m.action.typedDate}` : ''}`
                                   : m.action.type === 'log_trade' && m.action.notional ? ` - $${m.action.notional.toLocaleString()}` : ''}
                               </span>
                             </div>
@@ -714,8 +719,8 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                               </div>
                             )}
                             {m.action.type === 'log_trade' && <p className="mt-1 text-xs leading-snug text-ink-title">{willRecord(m.action)}</p>}
-                            <p className="mt-1 text-xs leading-snug text-ink-dim">You confirm; Lyra never acts on its own. Reversible - you can undo it.</p>
-                            <button type="button" onClick={() => runAction(i)} disabled={m.actionStatus === 'running'} className="mt-1.5 inline-flex items-center gap-1.5 rounded-cell border border-pending/40 bg-blue-tint px-2.5 py-1 text-xs font-semibold text-pending transition hover:bg-blue-deep/25 disabled:opacity-50">
+                            <p className="mt-1 text-[9px] leading-snug text-ink-dim">You confirm; Lyra never acts on its own. Reversible - you can undo it.</p>
+                            <button type="button" onClick={() => runAction(i)} disabled={m.actionStatus === 'running'} className="mt-1.5 inline-flex items-center gap-1.5 rounded-cell border border-pending/40 bg-blue-tint px-2.5 py-1 text-[11px] font-semibold text-pending transition hover:bg-blue-deep/25 disabled:opacity-50">
                               {m.actionStatus === 'running' ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Confirm
                             </button>
                             {m.actionStatus === 'failed' && <span className="ml-2 text-xs text-negative-soft">{m.actionError ?? "Didn't go through - try again."}</span>}

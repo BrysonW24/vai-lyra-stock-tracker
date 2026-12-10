@@ -38,6 +38,9 @@ export interface ProposedAction {
   /** The share count and price the reader typed, recorded as typed. Never set from a model reply. */
   typedShares?: number;
   typedPrice?: number;
+  /** A fee and a day the reader typed with that count and price (YYYY-MM-DD). */
+  typedFee?: number;
+  typedDate?: string;
   /** Preview shown on the confirm card so the user approves a concrete fill, not a blind amount. */
   estPrice?: number;
   estShares?: number;

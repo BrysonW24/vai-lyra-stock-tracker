@@ -76,4 +76,11 @@ describe('ChatWidget trade card', () => {
     expect(link.closest('a')?.className).toMatch(/max-sm:min-h-\[44px\]/);
     expect(screen.getByText('Undo').closest('button')?.className).toMatch(/max-sm:min-h-\[44px\]/);
   });
+
+  it('posts the fee, the day and the reader\'s zone to /api/trades (row 396)', async () => {
+    const saved = await toCard({ notional: 600, typedShares: 5, typedPrice: 120, typedFee: 9.5, typedDate: '2026-12-02' }, { id: 'log-3', quantity: 5, fillPrice: 120 });
+    confirm();
+    await screen.findByText(/Recorded 5 shares/);
+    expect(saved[0]).toMatchObject({ symbol: 'NVDA', shares: 5, price: 120, fee: 9.5, tradedOn: '2026-12-02', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+  });
 });

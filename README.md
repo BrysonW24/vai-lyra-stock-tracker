@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.185.0  2026-12-11  Train 29: a source on every row, a stricter market story, your own yesterday
 0.184.0  2026-12-11  Train 28: your own day everywhere, honest chat, typed calculators, safer Solo
 0.183.0  2026-12-10  Train 27: your own day, a reference stock list, marked samples, honest reads
 0.182.0  2026-12-10  Train 26: SEC 13F filings, stock-only regime, level alert switch, one-a-day reads
@@ -826,7 +827,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(390 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(391 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

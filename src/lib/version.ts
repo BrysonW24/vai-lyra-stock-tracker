@@ -23,13 +23,26 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.184.11',
+    version: '0.185.11',
     date: '2026-12-11',
-    title: 'Chat: dates in your zone, a clearer trade card, readable text',
+    title: 'Ask Lyra: trade typed in chat, quotes with their source',
     highlights: [
-      'The trade card names where its price comes from and when, in your own time zone, and says the price is checked again when you confirm. After a trade is logged there is an Open trade log link beside Undo.',
-      'Last-close dates the chat is given are your calendar day, not the UTC date. A label like buy_review or buy-review is shown in plain words, while file names, paths and code are left as written.',
-      'The chat panel text is at least 12px, and the header, disclosure, starters and screen-reader labels now have tests.',
+      'A trade typed in Ask Lyra shows a card to confirm; the quote it uses says where it came from, and the Open trade log and Undo buttons are 44px tap targets on a phone.',
+    ],
+  },
+  {
+    version: '0.185.0',
+    date: '2026-12-11',
+    title: 'Train 29: a source on every row, a stricter market story, your own yesterday',
+    highlights: [
+      'Every stored source row now keeps where it came from and when: calendar events, IPOs, fundamentals and market moves keep a source name, a link and the time they were read, and government awards keep a link to the award record on USAspending. Writers keep working if migration 095 is not applied yet.',
+      '13F filings now feed the Emerging Winner sponsorship score (tracked managers only, change in shares since the previous quarter), an amended 13F replaces its quarter, and names readers added beyond 200 are scored in rotation instead of being cut alphabetically.',
+      'The market story guard is stricter: a cause can only be the outlet\'s own quoted words, any new name or noun the model adds is dropped, headlines match a company by its whole name or ticker, and only headlines after the previous close count.',
+      'A typed trade\'s yesterday is your yesterday: the chat sends your time zone, so bought 5 AMD at 120 yesterday works out the day in your zone, and the trade card carries its fee, its day and your zone to the account log.',
+      'The watch rule form no longer throws a level away in silence: a negative buy-under price or a score above 100 is refused with a message, a second rule for a watched name says it replaced the first, and the Solo watchlist tiles show real counts.',
+      'Closing in means one thing on every Home tile: the Strong tile, the Near tile and the Prime Setups card come from the same rule, so they can no longer disagree.',
+      'The Signal Radar\'s Delta, RSI Delta and Hist Delta tips say since the previous trading day when the scores were read from daily prices, and since the last scan only for rows that kept the stored hourly scan.',
+      'The Dividends and splits panel gives the time of its read, such as read at 3:42 pm, which stays true while the page is open.',
     ],
   },
   {
