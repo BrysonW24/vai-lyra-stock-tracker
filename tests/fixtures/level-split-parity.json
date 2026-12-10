@@ -1,0 +1,177 @@
+{
+  "about": "One table read by both sides: src/lib/__tests__/level-splits-parity.test.ts (the web app's readLevel) and tests/test_level_splits.py (the scanner's level_factor). Each row is a typed level, when it was set, the instant it is read (now), and the split history as [date, new shares for each old one]. 'expected' is the level in today's shares, or null when it is not checked. Both sides must give it from the instant alone, each working out the exchange day for themselves.",
+  "cases": [
+    {
+      "name": "Split dated 10 Dec in New York, read at 00:30 on 10 Dec in Sydney: not in effect yet",
+      "symbol": "NVDA",
+      "level": 1000,
+      "setAt": "2026-11-02T15:00:00+00:00",
+      "now": "2026-12-09T13:30:00+00:00",
+      "splits": [
+        [
+          "2026-12-10",
+          10
+        ]
+      ],
+      "expected": 1000
+    },
+    {
+      "name": "The same split at 09:00 in New York on the 10th, before the open: not in effect yet",
+      "symbol": "NVDA",
+      "level": 1000,
+      "setAt": "2026-11-02T15:00:00+00:00",
+      "now": "2026-12-10T14:00:00+00:00",
+      "splits": [
+        [
+          "2026-12-10",
+          10
+        ]
+      ],
+      "expected": 1000
+    },
+    {
+      "name": "The same split at 10:00 in New York on the 10th, after the open: in effect",
+      "symbol": "NVDA",
+      "level": 1000,
+      "setAt": "2026-11-02T15:00:00+00:00",
+      "now": "2026-12-10T15:00:00+00:00",
+      "splits": [
+        [
+          "2026-12-10",
+          10
+        ]
+      ],
+      "expected": 100
+    },
+    {
+      "name": "An ASX name at 09:30 in Sydney on its split day, before the open: not in effect yet",
+      "symbol": "BHP.AX",
+      "level": 50,
+      "setAt": "2026-11-02T01:00:00+00:00",
+      "now": "2026-12-09T22:30:00+00:00",
+      "splits": [
+        [
+          "2026-12-10",
+          2
+        ]
+      ],
+      "expected": 50
+    },
+    {
+      "name": "The same ASX name at 10:30 in Sydney, after the open, while New York is still on the 9th: in effect",
+      "symbol": "BHP.AX",
+      "level": 50,
+      "setAt": "2026-11-02T01:00:00+00:00",
+      "now": "2026-12-09T23:30:00+00:00",
+      "splits": [
+        [
+          "2026-12-10",
+          2
+        ]
+      ],
+      "expected": 25
+    },
+    {
+      "name": "A level set during the split-day session is already in new shares",
+      "symbol": "NVDA",
+      "level": 100,
+      "setAt": "2026-12-10T16:00:00+00:00",
+      "now": "2026-12-10T20:00:00+00:00",
+      "splits": [
+        [
+          "2026-12-10",
+          10
+        ]
+      ],
+      "expected": 100
+    },
+    {
+      "name": "A level set at 09:00 in New York on the split day, before the open, is in old shares",
+      "symbol": "NVDA",
+      "level": 1000,
+      "setAt": "2026-12-10T14:00:00+00:00",
+      "now": "2026-12-10T20:00:00+00:00",
+      "splits": [
+        [
+          "2026-12-10",
+          10
+        ]
+      ],
+      "expected": 100
+    },
+    {
+      "name": "A bare set date on the split day is taken as that day: already in new shares",
+      "symbol": "NVDA",
+      "level": 100,
+      "setAt": "2026-12-10",
+      "now": "2026-12-11T20:00:00+00:00",
+      "splits": [
+        [
+          "2026-12-10",
+          10
+        ]
+      ],
+      "expected": 100
+    },
+    {
+      "name": "Two splits after the level was set multiply",
+      "symbol": "NVDA",
+      "level": 1000,
+      "setAt": "2026-01-05T15:00:00+00:00",
+      "now": "2026-12-10T20:00:00+00:00",
+      "splits": [
+        [
+          "2026-06-01",
+          2
+        ],
+        [
+          "2026-12-10",
+          10
+        ]
+      ],
+      "expected": 50
+    },
+    {
+      "name": "No set date and a split in the past year: not checked",
+      "symbol": "NVDA",
+      "level": 1000,
+      "setAt": null,
+      "now": "2026-12-10T20:00:00+00:00",
+      "splits": [
+        [
+          "2026-06-01",
+          2
+        ]
+      ],
+      "expected": null
+    },
+    {
+      "name": "No set date and a split that is not in effect yet: as written",
+      "symbol": "NVDA",
+      "level": 1000,
+      "setAt": null,
+      "now": "2026-12-09T13:30:00+00:00",
+      "splits": [
+        [
+          "2026-12-10",
+          10
+        ]
+      ],
+      "expected": 1000
+    },
+    {
+      "name": "No set date and only a split from years ago: as written",
+      "symbol": "NVDA",
+      "level": 1000,
+      "setAt": null,
+      "now": "2026-12-10T20:00:00+00:00",
+      "splits": [
+        [
+          "2021-07-20",
+          4
+        ]
+      ],
+      "expected": 1000
+    }
+  ]
+}

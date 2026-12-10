@@ -1,0 +1,68 @@
+// @vitest-environment jsdom
+/** The chat's first-run surface (row 511): header, disclosure, starters, accessibility and the withheld-book chips. */
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ChatWidget } from '@/components/chat/ChatWidget';
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function boot(shareBook: boolean) {
+  const kept = new Map<string, string>(shareBook ? [['lyra.ai.free-share-book', '1']] : []);
+  Element.prototype.scrollTo = () => {};
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+      removeItem: (key: string) => void kept.delete(key),
+    },
+  });
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url === '/api/ai/status') return Response.json({ freeAvailable: true, authenticated: false });
+    return Response.json({ ok: true, text: 'Noted.' });
+  }));
+}
+
+describe('ChatWidget first-run surface, book kept on the device', () => {
+  it('says what the answers come from, discloses the free model, offers only book-free starters', async () => {
+    boot(false);
+    const { container } = render(<ChatWidget open onClose={() => {}} />);
+    expect(await screen.findByText("Answers from today's market scan")).toBeTruthy();
+    expect(screen.getByText(/A free open-source model answers\./)).toBeTruthy();
+    expect(container.textContent).toMatch(/Your book stays on this device unless you tick Include my book/);
+    // Book-free starters, none about "my" book.
+    expect(screen.getByText('Start here')).toBeTruthy();
+    expect(screen.queryByText('Watchlist')).toBeNull();
+    expect(container.textContent).not.toMatch(/Lyra answers only from your data/);
+  });
+
+  it('is announced to a screen reader and the box is labelled', async () => {
+    boot(false);
+    const { container } = render(<ChatWidget open onClose={() => {}} />);
+    await screen.findByText("Answers from today's market scan");
+    // Not a role query: jsdom throws computing styles for one in this tree.
+    expect(container.querySelector('[role="log"]')?.getAttribute('aria-live')).toBe('polite');
+    expect(container.querySelector('textarea')?.getAttribute('aria-label')).toBe('Message to Lyra');
+  });
+
+  it('keeps no text below the 12px floor in the header or the disclosure', async () => {
+    boot(false);
+    const { container } = render(<ChatWidget open onClose={() => {}} />);
+    await screen.findByText("Answers from today's market scan");
+    const header = screen.getByText("Answers from today's market scan");
+    expect(header.className).not.toMatch(/text-\[(9|10|11)px\]/);
+    expect(container.querySelector('details')?.className ?? '').not.toMatch(/text-\[(9|10|11)px\]/);
+  });
+});
+
+describe('ChatWidget with the book shared', () => {
+  it('names the book in the header and offers the book starters', async () => {
+    boot(true);
+    render(<ChatWidget open onClose={() => {}} />);
+    expect(await screen.findByText('Answers from the scan and your book')).toBeTruthy();
+    expect(screen.getByText('Watchlist')).toBeTruthy();
+  });
+});

@@ -36,3 +36,19 @@ describe('the schedule screen in Solo', () => {
     expect(screen.getByRole('status').textContent).toBe('');
   });
 });
+
+describe('the day buttons on a phone', () => {
+  it('sit four across, so each of the seven days is at least 44px wide and high', async () => {
+    render(<SchedulePicker />);
+    const saturdays = await screen.findAllByRole('button', { name: 'Saturday' });
+    for (const saturday of saturdays) {
+      const classes = (saturday.parentElement?.getAttribute('class') ?? '').split(/\s+/);
+      // Seven across in a 272px box (a 320px phone) is 35px a day; four across is 65px.
+      expect(classes).toEqual(expect.arrayContaining(['grid-cols-4', 'sm:grid-cols-7']));
+      expect(classes).not.toContain('grid-cols-7');
+      expect(saturday.parentElement?.querySelectorAll('button')).toHaveLength(7);
+      expect(saturday.getAttribute('class')).toContain('min-h-[44px]');
+    }
+  });
+});
+

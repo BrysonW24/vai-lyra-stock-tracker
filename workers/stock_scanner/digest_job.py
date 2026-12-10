@@ -232,7 +232,8 @@ def send_digests(
             alerts = repo.load_alerts_since(since, user_id=user_id)
             title, body, payload = compose_digest(signals, alerts, window_label)
             if notification_type == "daily_digest":
-                items = adjust_watchlist_for_splits(repo.load_watchlist_items(user_id=user_id), split_history, today)
+                # The instant, read per name on its exchange session; `today` is the reader's date, for display.
+                items = adjust_watchlist_for_splits(repo.load_watchlist_items(user_id=user_id), split_history, now)
                 # A level that cannot be checked is never reported as not crossed.
                 resplit = [item.level_note for item in sorted(items, key=lambda item: item.symbol) if item.target_unchecked]
                 levelled = [item.symbol for item in items if item.target_price]

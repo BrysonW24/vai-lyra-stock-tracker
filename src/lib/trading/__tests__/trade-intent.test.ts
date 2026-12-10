@@ -24,11 +24,14 @@ describe('trade intent parser', () => {
   });
 
   it('parses ticker-first buys', () => {
-    expect(parseTradeLogIntent('I bought spcx for $350')).toEqual({
+    expect(parseTradeLogIntent('I bought spcx for $350', { held: ['SPCX'] })).toEqual({
       side: 'buy',
       symbol: 'SPCX',
       notional: 350,
     });
+    // Lower case and neither a known name nor in the book: no card (it could be "eggs").
+    expect(parseTradeLogIntent('I bought spcx for $350')).toBeNull();
+    expect(parseTradeLogIntent('I bought SPCX for $350')).toMatchObject({ symbol: 'SPCX' });
   });
 
   it('refuses sells, shorts, options, live trading, and margin language', () => {
@@ -249,46 +252,46 @@ describe('a typed fee and day (row 396)', () => {
   const base = { side: 'buy', symbol: 'AMD', notional: 600, shares: 5, price: 120 };
 
   it('reads a day and a fee together', () => {
-    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 on 2 December with a $9.50 fee', now)).toEqual({ ...base, fee: 9.5, tradedOn: '2026-12-02' });
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 on 2 December with a $9.50 fee', { now })).toEqual({ ...base, fee: 9.5, tradedOn: '2026-12-02' });
   });
 
   it('reads a fee on its own, with no day', () => {
-    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 with a $9.50 fee', now)).toEqual({ ...base, fee: 9.5 });
-    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 with $9.50 brokerage', now)).toEqual({ ...base, fee: 9.5 });
-    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120, brokerage $9.50', now)).toEqual({ ...base, fee: 9.5 });
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 with a $9.50 fee', { now })).toEqual({ ...base, fee: 9.5 });
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 with $9.50 brokerage', { now })).toEqual({ ...base, fee: 9.5 });
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120, brokerage $9.50', { now })).toEqual({ ...base, fee: 9.5 });
   });
 
   it('makes a card for the two exact Lyra-walk sentences (row 329), with or without "I" and "shares of"', () => {
     const walk = { side: 'buy', symbol: 'AMD', notional: 600, shares: 5, price: 120, fee: 9.5, tradedOn: '2026-12-09' };
-    expect(parseTradeLogIntent('bought 5 AMD at 120 yesterday with a $9.50 fee', now)).toEqual(walk);
-    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 yesterday with a $9.50 fee', now)).toEqual(walk);
+    expect(parseTradeLogIntent('bought 5 AMD at 120 yesterday with a $9.50 fee', { now })).toEqual(walk);
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 yesterday with a $9.50 fee', { now })).toEqual(walk);
   });
 
   it('reads the day forms: on 2 Dec, yesterday, on Monday, a month first, an ISO date', () => {
-    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 on 2 Dec', now)?.tradedOn).toBe('2026-12-02');
-    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 yesterday', now)?.tradedOn).toBe('2026-12-09');
-    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 on Monday', now)?.tradedOn).toBe('2026-12-07');
-    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 on December 2nd', now)?.tradedOn).toBe('2026-12-02');
-    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 on 2026-11-30', now)?.tradedOn).toBe('2026-11-30');
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 on 2 Dec', { now })?.tradedOn).toBe('2026-12-02');
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 yesterday', { now })?.tradedOn).toBe('2026-12-09');
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 on Monday', { now })?.tradedOn).toBe('2026-12-07');
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 on December 2nd', { now })?.tradedOn).toBe('2026-12-02');
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 on 2026-11-30', { now })?.tradedOn).toBe('2026-11-30');
   });
 
   it('puts a day with no year in the past, never the future', () => {
-    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 on 20 December', now)?.tradedOn).toBe('2025-12-20');
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 on 20 December', { now })?.tradedOn).toBe('2025-12-20');
   });
 
   it('keeps the plain sentence unchanged: no fee, no day', () => {
-    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120', now)).toEqual(base);
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120', { now })).toEqual(base);
   });
 
   it('still refuses a tail it cannot read, rather than saving a guess', () => {
-    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 with a limit order', now)).toBeNull();
-    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 on 31 February', now)).toBeNull();
-    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 with a $9.50 fee and a $4 fee', now)).toBeNull();
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 with a limit order', { now })).toBeNull();
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 on 31 February', { now })).toBeNull();
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 with a $9.50 fee and a $4 fee', { now })).toBeNull();
   });
 });
 
 describe('"yesterday" and weekdays are the reader\'s, not Sydney\'s', () => {
-  const say = (tail: string, at: string, zone?: string) => parseTradeLogIntent(`I bought 5 shares of AMD at $120 ${tail}`, new Date(at), zone)?.tradedOn;
+  const say = (tail: string, at: string, zone?: string) => parseTradeLogIntent(`I bought 5 shares of AMD at $120 ${tail}`, { now: new Date(at), readerZone: zone })?.tradedOn;
   it('a New York evening: yesterday is 9 Dec in New York, where Sydney would say 10 Dec', () => {
     const at = '2026-12-11T01:00:00Z'; // 8pm Thu 10 Dec in New York, noon Fri 11 Dec in Sydney
     expect(say('yesterday', at, 'America/New_York')).toBe('2026-12-09');
@@ -305,5 +308,32 @@ describe('"yesterday" and weekdays are the reader\'s, not Sydney\'s', () => {
   });
   it('an invalid zone falls back to Sydney rather than throwing', () => {
     expect(say('yesterday', '2026-12-10T21:00:00Z', 'Not/AZone')).toBe('2026-12-10');
+  });
+});
+
+describe('a fee and a day in either order, joined or separate (board row 578)', () => {
+  const now = new Date('2026-12-11T03:00:00Z'); // Fri 11 Dec Sydney
+  const base = 'I bought 3 shares of NVDA at $120';
+  const cases: Array<[string, string, number | undefined]> = [
+    ['with a $5 fee yesterday', '2026-12-10', 5],
+    ['yesterday with a $5 fee', '2026-12-10', 5],
+    ['with a $5 fee today', '2026-12-11', 5],
+    ['today with a $5 fee', '2026-12-11', 5],
+    ['with a $5 fee on Monday', '2026-12-07', 5],
+    ['on Monday with a $5 fee', '2026-12-07', 5],
+    ['with a $5 fee on 2 Dec', '2026-12-02', 5],
+    ['on 2 Dec with a $5 fee', '2026-12-02', 5],
+    ['with $5 brokerage yesterday', '2026-12-10', 5],
+    ['yesterday, a $5 fee', '2026-12-10', 5],
+  ];
+  it.each(cases)('%s', (tail, day, fee) => {
+    expect(parseTradeLogIntent(`${base} ${tail}`, { now })).toMatchObject({ symbol: 'NVDA', shares: 3, price: 120, fee, tradedOn: day });
+  });
+  it('the reported sentence', () => {
+    expect(parseTradeLogIntent('I bought 3 NVDA at 120 with a $5 fee yesterday', { now })).toMatchObject({ fee: 5, tradedOn: '2026-12-10' });
+  });
+  it('still rejects two fees or two days', () => {
+    expect(parseTradeLogIntent(`${base} with a $5 fee and a $4 fee yesterday`, { now })).toBeNull();
+    expect(parseTradeLogIntent(`${base} yesterday on Monday`, { now })).toBeNull();
   });
 });
