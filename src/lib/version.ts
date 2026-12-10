@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.180.35',
+    date: '2026-12-10',
+    title: 'No reader\'s browser asks a third party for an image',
+    highlights: [
+      'Telegram, WhatsApp, the exchange strip and news sources now show a local letter mark instead of a favicon fetched from a third-party service.',
+      'A manual Fetch ticker logos workflow stores company logos in the repository with the existing repository secret and opens a pull request, so nobody handles the key.',
+    ],
+  },
+  {
     version: '0.180.34',
     date: '2026-12-10',
     title: 'Company logos are self-hosted, not fetched from a favicon service',

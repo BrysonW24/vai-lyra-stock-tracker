@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.180.35] - 2026-12-10
+
+No reader's browser asks a third party for an image.
+
+### Changed
+
+- Telegram, WhatsApp, the exchange strip and news sources now show a local letter mark instead of a favicon fetched from a third-party service.
+- A manual Fetch ticker logos workflow stores company logos in the repository with the existing repository secret and opens a pull request, so nobody handles the key.
+
 ## [0.180.34] - 2026-12-10
 
 Company logos are self-hosted, not fetched from a favicon service.
@@ -3984,7 +3993,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.34...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.35...HEAD
+[0.180.35]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.34...v0.180.35
 [0.180.34]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.180.34
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0

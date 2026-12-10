@@ -1,6 +1,6 @@
 import { Sparkles, Newspaper, Brain, Target, ShieldCheck } from 'lucide-react';
 import { BRAND_NAME } from '@/lib/brand';
-import { faviconUrl } from '@/lib/ticker-logos';
+import { LetterMark } from '@/components/LetterMark';
 import { SlackLogo } from '@/components/SlackLogo';
 
 /**
@@ -154,8 +154,7 @@ export function FutureStateAI({ soloMode = false }: { soloMode?: boolean }) {
         <div className="flex flex-wrap items-center justify-center gap-2.5">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/70 bg-white/70 px-2.5 py-1 shadow-sm backdrop-blur">
             <span className="grid h-4 w-4 shrink-0 place-items-center overflow-hidden rounded-[4px] bg-white">
-              {/* eslint-disable-next-line @next/next/no-img-element -- favicon CDN, not a bundled asset */}
-              <img src={faviconUrl('telegram.org', 14)} alt="Telegram" width={14} height={14} />
+              <LetterMark name="Telegram" size={14} />
             </span>
             <span className="text-[11px] font-semibold text-[#0E1E3A]">Telegram</span>
           </span>
@@ -167,8 +166,7 @@ export function FutureStateAI({ soloMode = false }: { soloMode?: boolean }) {
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/70 bg-white/70 px-2.5 py-1 shadow-sm backdrop-blur">
             <span className="grid h-4 w-4 shrink-0 place-items-center overflow-hidden rounded-[4px] bg-white">
-              {/* eslint-disable-next-line @next/next/no-img-element -- favicon CDN, not a bundled asset */}
-              <img src={faviconUrl('whatsapp.com', 14)} alt="WhatsApp" width={14} height={14} />
+              <LetterMark name="WhatsApp" size={14} />
             </span>
             {/* Qualified 'Meta template': WhatsApp ships template-gated (not configured by default),
                 so it does not belong bare in the 'Live now' cluster (2026-07-27 audit V16 fix). */}
