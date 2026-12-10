@@ -114,12 +114,16 @@ describe('the unseen-release dot on a phone', () => {
 });
 
 describe('the alert pill', () => {
-  // Signed out on an account build: the pill settles on this device's own mode.
-  const signedOut = { auth: { getSession: async () => ({ data: { session: null } }) } };
+  // The pill names a mode only once the signed-in account has answered (PR #349). Signed out, still
+  // checking or after a failed read it stays a neutral "Alerts", whatever this device last saved.
+  type Session = { user: { id: string } } | null;
+  const browser = (session: Session) => ({ auth: { getSession: async () => ({ data: { session } }) } }) as unknown as typeof client;
+  const accountAnswers = (alertMode: string, perStockPings: boolean, snoozedUntil: string | null = null) =>
+    vi.stubGlobal('fetch', async () => ({ json: async () => ({ snoozedUntil, preferences: { perStockPings, alertMode, timezone: 'Australia/Sydney' } }) }));
 
-  it('says "Alerts off" in neutral grey, with no red, when alerts are muted', async () => {
-    client = signedOut;
-    saveAlertPrefsOnDevice({ mode: 'muted' });
+  it('says "Alerts off" in neutral grey, with no red, once the account says alerts are muted', async () => {
+    client = browser({ user: { id: 'u1' } });
+    accountAnswers('muted', false);
     render(<AlertStatusBadge />);
     const pill = await screen.findByRole('button', { name: 'Alerts off' });
     expect(pill.className).toContain('text-ink-2');
@@ -127,12 +131,47 @@ describe('the alert pill', () => {
     expect(pill.innerHTML).not.toContain('rgb(240, 117, 138)');
     expect(pill.getAttribute('title')).toBe('Alerts off - tap to turn them on');
     expect(pill.className).toContain('max-sm:min-h-11');
+    expect(pill.className).toContain('text-xs');
     expect(screen.queryByText('Muted')).toBeNull();
   });
 
+  it('keeps the time left on a snooze: "Alerts off" with the minutes after it', async () => {
+    client = browser({ user: { id: 'u1' } });
+    accountAnswers('live', true, new Date(Date.now() + 12 * 60_000).toISOString());
+    render(<AlertStatusBadge />);
+    const pill = await screen.findByRole('button', { name: /^Alerts off \d+m$/ });
+    expect(pill.className).toContain('text-ink-2');
+  });
+
+  it('never says "Alerts off" for a signed-out visitor whose device last saved muted', async () => {
+    client = browser(null);
+    saveAlertPrefsOnDevice({ mode: 'muted' });
+    render(<AlertStatusBadge />);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(screen.getByRole('button', { name: 'Alerts' })).toBeTruthy();
+    expect(screen.queryByText(/Alerts off/)).toBeNull();
+  });
+
+  it('never says "Alerts off" after a failed account read, and a tap says why instead of opening the menu', async () => {
+    client = browser({ user: { id: 'u1' } });
+    saveAlertPrefsOnDevice({ mode: 'muted' });
+    vi.stubGlobal('fetch', async () => Promise.reject(new Error('offline')));
+    const opened = vi.fn();
+    window.addEventListener('lyra:account-menu-open', opened);
+    render(<AlertStatusBadge />);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    const pill = screen.getByRole('button', { name: 'Alerts' });
+    expect(screen.queryByText(/Alerts off/)).toBeNull();
+
+    fireEvent.click(pill);
+    expect(screen.getByRole('status').textContent).toBe('Could not read your alert settings. Tap to retry.');
+    expect(opened).not.toHaveBeenCalled();
+    window.removeEventListener('lyra:account-menu-open', opened);
+  });
+
   it('still shows a live mode in its own colour', async () => {
-    client = signedOut;
-    saveAlertPrefsOnDevice({ mode: 'live' });
+    client = browser({ user: { id: 'u1' } });
+    accountAnswers('live', true);
     render(<AlertStatusBadge />);
     expect((await screen.findByRole('button', { name: 'Live' })).className).toContain('#43d18b');
   });
