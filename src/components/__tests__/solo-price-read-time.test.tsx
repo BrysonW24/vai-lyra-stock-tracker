@@ -14,15 +14,17 @@ import { applyLiveSignals } from '@/lib/live-signals';
 import { buildSoloMarketDashboard } from '@/lib/local-dashboard';
 
 const sample = demoDashboardData.signals[0];
-const read = { ...sample, lastUpdated: new Date(Date.now() - 4 * 60_000).toISOString() };
+const read = { ...sample, lastUpdated: new Date(Date.now() - 4 * 60_000).toISOString(), priceFinal: true };
 const intel = { news: [], newsSource: 'sample' as const, events: [], eventsSource: 'sample' as const, pageMode: 'solo' as const };
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Solo ticker page', () => {
-  it('says when the price was read, with no scan wording', () => {
+  it('says what the price is as of and when it was fetched, with no scan wording', () => {
     const html = renderToStaticMarkup(<TickerDetail signal={read} intel={intel} />);
-    expect(html).toContain('Price read');
+    expect(html).toContain('Price as of');
+    expect(html).toContain('Latest daily close');
+    expect(html).toContain('fetched');
     expect(html).toContain('4 minutes ago');
     expect(html).not.toMatch(/last scan|previous scan|two scans/i);
   });
@@ -43,7 +45,7 @@ describe('Solo ticker page', () => {
   it('on an account, a score read from daily prices says price read and previous day, not scan', () => {
     // The normal account row: data.ts overlays the daily recompute on every database row (scoredOn: 'daily').
     const html = renderToStaticMarkup(<TickerDetail signal={{ ...read, scoredOn: 'daily' }} intel={{ ...intel, pageMode: 'supabase' }} />);
-    expect(html).toContain('Price read');
+    expect(html).toContain('Price as of');
     expect(html).toContain('Since the previous day');
     expect(html).not.toMatch(/last scan|previous hourly scan|two scans/i);
   });

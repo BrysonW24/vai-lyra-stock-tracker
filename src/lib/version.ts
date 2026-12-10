@@ -23,8 +23,8 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.182.84',
-    date: '2026-12-10',
+    version: '0.183.81',
+    date: '2026-12-11',
     title: 'Radar and holdings tables fit the screen on a laptop',
     highlights: [
       'On a laptop the radar table no longer runs off the right edge. It shows the columns there is room for, and Explain now sits straight after Signal status with its own heading, so it is always on screen.',
@@ -32,6 +32,34 @@ export const RELEASES: Release[] = [
       'Under the holdings table the Add holding and broker import forms sit side by side, with your plans and the signal overlay together beside or below them, so no card is left as an empty strip. While your plans load the card says so. An Add holding link in the table header goes to the form.',
       'The button on both tables says how many columns are left out, for example "Show 9 more columns", so a missing column is never taken for missing data. It opens the full grid, which scrolls sideways, and then reads "Show fewer columns". The choice is remembered on this device.',
       'A tablet keeps the table: it shows wherever its always-on columns fit (a 600px space or wider), and the short list only below that. Phone screens are unchanged.',
+    ],
+  },
+  {
+    version: '0.183.0',
+    date: '2026-12-10',
+    title: 'Train 27: your own day, a reference stock list, marked samples, honest reads',
+    highlights: [
+      'The calendar, review dates and the 12-month CGT badge count today in your own time zone, not UTC, so a Sydney morning is no longer a day behind; the dividends panel decides upcoming or recent by the New York day, since ex-dates are New York dates.',
+      'A weekly job builds one reference list of US and ASX stocks from Finnhub, and the ticker search reads it as you type, biggest company first, finding ASX names such as CBA; a name Lyra prices but does not score yet is marked priced, not scored yet. Until the list is switched on it falls back to a short built-in list. Needs migration 089.',
+      'Two lots of one company each show their own value, gain and share of your book, and the shares of your book add up to 100%.',
+      'A sample price is never shown as the current price on Saved, never used to size a trade on Plan, and the paper account shows a position at its entry price until a real price is read.',
+      'With no holdings the Cost basis tile reads No holdings yet, not $0.00, and on Solo Add a holding has an I do not know my cost box that keeps the holding as No cost saved, never as a free position.',
+      'Sample figures are marked as made up: the IPO page says so in a banner and on every row and tile, and Smart Money sample rows carry an Example mark with no invented ages.',
+      'If Lyra is updated while a page is loading or open it reloads itself once, and if that does not fix it a bar says Lyra could not load part of this page with a Reload button; the loading screen offers Reload after about 8 seconds and the error screen\'s Reload really reloads.',
+      'Typing We bought $500 of NVDA or I bought 10 NVDA at $180 a pop gives a log-trade card, as 10 shares at $180 each; hedged or hypothetical wording still never produces a card.',
+      'The AI settings page says one true thing about the free model: when it answers you, the Model box reads Free open model and the key box is optional.',
+      'The ticker setup read calls the trend weak, mixed or constructive from the same trend score, and a factor that is not in band says what Lyra wanted.',
+      'Lyra can assemble one short account of the day from stored facts, each sentence tied to its source, in your own time zone; nothing shows on screen yet.',
+      'Nightly jobs read every row, not the first thousand: the Emerging Winner outcome check, the signal efficacy rebuild, the briefing subscriber list, the profile list and the scout stoplists now page through everything.',
+      'Solo\'s market read no longer sticks on an old session: a read is kept for days only when it is for the newest session, and one that is behind is shown with its own date and worked out again within minutes.',
+      'Company fundamentals are now read from Finnhub every night: the worker names the real company profile and TTM ratios endpoints (market cap, P/E, price to sales, margins, revenue and EPS growth) and leaves anything Finnhub does not give as not available.',
+      'A nightly job reads each tracked name\'s dividend history into one row per ex-dividend date, each keeping its source name, a link to the source page and the time it was read. Nothing shows them on a screen yet. Needs migration 094.',
+      'On an account a holding can be saved with no cost (leave the price empty): it shows as No cost saved and is left out of gain, a price of 0 is still refused. A chat buy with a fee and a day now saves both, and undo puts the holding, its fee, its date and the cash back exactly. Needs migration 093.',
+      'The price tile says close only when the session has closed: while the US market is open the ticker page says Latest daily price, and once the session has finished it says Latest daily close with when it was fetched.',
+      'The score bands read one way everywhere (60 or more is worth watching, 75 or more is a strong setup), in the same words as the engine, and Solo no longer mentions alerts because it sends none.',
+      'A Solo watchlist card now leads with your own rule, the price against your buy level and then the score against your target, with the engine note after as context; the plan and the home goal card link to guided setup, where available cash is really set.',
+      'The scan cadence says what is true: the Cadence tile reads Every 30 min with hourly bars for alerts and daily bars for scores, the header chip reads Scanned 14 min ago, and the Mode tile says No account for a signed-out visitor, not Live.',
+      'Runbooks: the paid AI jobs and the kill switch are written down in docs/runbooks.',
     ],
   },
   {

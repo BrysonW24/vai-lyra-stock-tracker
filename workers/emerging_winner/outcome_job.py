@@ -83,9 +83,11 @@ def main() -> int:
         print("::notice::Emerging Winner outcomes skipped: the ledger tables are not applied (migrations 056 + 057).")
         return 0
 
-    predictions = repo.fetch_predictions(limit=1000)
-    have_outcome = {str(o.get("prediction_id")) for o in repo.fetch_outcomes(limit=5000)}
     today = dt.datetime.now(dt.timezone.utc).date()
+    # The whole ledger, not the newest 1000: matured rows are the OLD ones.
+    cutoff = (today - dt.timedelta(days=MIN_AGE_DAYS_TO_CHECK)).isoformat() + "T23:59:59Z"
+    predictions = repo.fetch_predictions_before(cutoff)
+    have_outcome = {str(o.get("prediction_id")) for o in repo.fetch_outcomes(limit=1_000_000)}
     todo = [p for p in predictions
             if str(p.get("id")) not in have_outcome
             and (today - dt.date.fromisoformat(str(p.get("predicted_at"))[:10])).days >= MIN_AGE_DAYS_TO_CHECK]

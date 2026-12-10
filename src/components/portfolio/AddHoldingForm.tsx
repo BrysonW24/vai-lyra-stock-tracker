@@ -1,11 +1,13 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { accountSave } from '@/lib/account-save';
 import { addLocalHolding } from '@/lib/local-portfolio';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { Search } from 'lucide-react';
-import { searchUniverse } from '@/lib/universe';
+import { SuggestionNote } from '@/components/SuggestionNote';
+import { useUniverseSearch } from '@/lib/use-universe-search';
 import { TickerLogo } from '@/components/TickerLogo';
 
 export function AddHoldingForm() {
@@ -18,6 +20,10 @@ export function AddHoldingForm() {
     purchaseDate: '',
     notes: '',
   });
+  // Solo only: a holding can be kept with no cost (shown as "No cost saved", never as a free position).
+  // An account save still needs a cost, so the route is not offered there.
+  const canSkipCost = !isSupabaseConfigured();
+  const [noCost, setNoCost] = useState(false);
   const [status, setStatus] = useState<{ type: 'idle' | 'loading' | 'success' | 'error'; message?: string }>({
     type: 'idle',
   });
@@ -26,7 +32,7 @@ export function AddHoldingForm() {
   const [activeIdx, setActiveIdx] = useState(-1);
 
   const query = formData.symbol.trim().toUpperCase();
-  const suggestions = useMemo(() => searchUniverse(query), [query]);
+  const suggestions = useUniverseSearch(query);
   const showSuggestions = focused && query.length > 0 && suggestions.length > 0;
 
   function pickSuggestion(sym: string) {
@@ -49,7 +55,7 @@ export function AddHoldingForm() {
       const response = await accountSave('/api/portfolio', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(noCost ? { ...formData, averageBuyPrice: '' } : formData),
       });
 
       const result = (await response.json()) as {
@@ -65,7 +71,7 @@ export function AddHoldingForm() {
           const saved = addLocalHolding({
             symbol: formData.symbol,
             quantity: parseFloat(formData.quantity) || 1,
-            averageBuyPrice: parseFloat(formData.averageBuyPrice) || 0,
+            averageBuyPrice: noCost ? 0 : parseFloat(formData.averageBuyPrice) || 0,
             brokerageFee: Number.isFinite(feeInput) && feeInput > 0 ? feeInput : undefined,
             purchaseDate: formData.purchaseDate || undefined,
             notes: formData.notes || undefined,
@@ -91,6 +97,7 @@ export function AddHoldingForm() {
         message: `Added ${formData.symbol}`,
       });
 
+      setNoCost(false);
       // Reset form
       setFormData({
         symbol: '',
@@ -161,6 +168,7 @@ export function AddHoldingForm() {
                   <div className="flex items-center gap-1.5">
                     <span className="font-mono text-[11px] font-bold text-ink">{s.symbol}</span>
                     <span className="truncate text-[9px] text-ink-dim">{s.name}</span>
+                    <SuggestionNote stock={s} />
                   </div>
                 </div>
               </button>
@@ -189,11 +197,18 @@ export function AddHoldingForm() {
           name="averageBuyPrice"
           type="number"
           step="any"
-          value={formData.averageBuyPrice}
+          value={noCost ? '' : formData.averageBuyPrice}
           onChange={handleChange}
-          required
+          disabled={noCost}
+          required={!noCost}
         />
       </label>
+      {canSkipCost && (
+        <label className="flex min-h-[44px] items-center gap-2 text-sm text-ink-2">
+          <input type="checkbox" checked={noCost} onChange={(e) => setNoCost(e.target.checked)} className="h-4 w-4" />
+          I don&apos;t know my cost
+        </label>
+      )}
       <button
         type="button"
         onClick={() => setMore((v) => !v)}
