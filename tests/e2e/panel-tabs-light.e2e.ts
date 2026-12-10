@@ -28,6 +28,10 @@ test('idle panel tab labels: 4.5:1 or more in light, and still 55% in dark', asy
   await page.context().addCookies([{ name: 'lyra_view', value: 'full', domain: 'localhost', path: '/' }]);
   await page.goto('/');
 
+  // Home's panels start closed (audit V5B-030, #494): the Chart / Setup / Intel tabs sit inside an open
+  // panel, so open them all first.
+  await page.getByRole('button', { name: 'Expand all' }).click();
+
   const idle = page.locator('button[aria-pressed="false"]').filter({ hasText: /^(Chart|Setup|Intel)$/ });
   await expect(idle.first()).toBeVisible();
   // The tabs fade between colours. Read where the fade ends, not a frame part-way through it.
