@@ -1,0 +1,32 @@
+/**
+ * Row 598: the welcome page is written in light-palette literals. In dark (the default, no
+ * data-theme) each takes the matching token, so the page follows the theme instead of staying
+ * light. Brand blue and the signal colours read on both, so they are left as written. The page
+ * renders this in a <style> tag of its own, so it ships only with /welcome.
+ */
+export const WELCOME_DARK_CSS = `
+:root:not([data-theme='light']) .welcome-page.bg-\\[\\#F7F6F2\\] { background: var(--lyra-ground); }
+:root:not([data-theme='light']) .welcome-page .text-\\[\\#0E1E3A\\],
+:root:not([data-theme='light']) .welcome-page .text-\\[\\#0e1e3a\\],
+:root:not([data-theme='light']) .welcome-page .text-\\[\\#3a4a63\\],
+:root:not([data-theme='light']) .welcome-page.text-\\[\\#0E1E3A\\] { color: rgb(var(--lyra-ink-title-rgb) / 1); }
+:root:not([data-theme='light']) .welcome-page .text-\\[\\#5A6B82\\],
+:root:not([data-theme='light']) .welcome-page .text-\\[\\#5A6772\\] { color: rgb(var(--lyra-ink-2-rgb) / 1); }
+:root:not([data-theme='light']) .welcome-page .bg-white,
+:root:not([data-theme='light']) .welcome-page .bg-white\\/90,
+:root:not([data-theme='light']) .welcome-page .bg-white\\/85,
+:root:not([data-theme='light']) .welcome-page .bg-white\\/70,
+:root:not([data-theme='light']) .welcome-page .bg-white\\/65,
+:root:not([data-theme='light']) .welcome-page .bg-white\\/60,
+:root:not([data-theme='light']) .welcome-page .bg-white\\/55,
+:root:not([data-theme='light']) .welcome-page .bg-\\[\\#eaf1ff\\],
+:root:not([data-theme='light']) .welcome-page .bg-\\[\\#e7f6ef\\],
+:root:not([data-theme='light']) .welcome-page .bg-\\[\\#fdf3e4\\] { background-color: rgb(var(--lyra-panel-deep-rgb) / 0.85); }
+:root:not([data-theme='light']) .welcome-page .border-white\\/80,
+:root:not([data-theme='light']) .welcome-page .border-white\\/70,
+:root:not([data-theme='light']) .welcome-page .border-black\\/5,
+:root:not([data-theme='light']) .welcome-page .border-\\[\\#0E1E3A\\]\\/10,
+:root:not([data-theme='light']) .welcome-page .border-\\[\\#cdddff\\],
+:root:not([data-theme='light']) .welcome-page .border-\\[\\#c3e8d5\\],
+:root:not([data-theme='light']) .welcome-page .border-\\[\\#f2d4ae\\] { border-color: rgb(var(--lyra-line-rgb) / 1); }
+`;

@@ -71,11 +71,11 @@ export function ArtisticTradingView() {
           </span>
           <div className="leading-tight">
             <p className="font-mono text-[13px] font-semibold text-[#0E1E3A]">NVDA <span className="ml-1 text-[#1FA971]">▲ 2.1%</span></p>
-            <p className="font-mono text-[9px] uppercase tracking-wider text-[#5A6B82]">1D · momentum recovery</p>
+            <p className="font-mono text-xs uppercase tracking-wider text-[#5A6B82]">1D · momentum recovery</p>
           </div>
           {/* Honesty chip: the candles, percent, score and RSI on this panel are an authored
               illustration of the product, not a live NVDA reading (2026-08-11 audit). */}
-          <span className="ml-auto rounded-full border border-[#B7893B]/40 bg-[#F5E9D2]/80 px-2 py-0.5 font-mono text-[8px] uppercase tracking-[0.12em] text-[#8A6420]">
+          <span className="ml-auto rounded-full border border-[#B7893B]/40 bg-[#F5E9D2]/80 px-2 py-0.5 font-mono text-xs uppercase tracking-[0.12em] text-[#8A6420]">
             Illustrative
           </span>
         </div>
@@ -134,11 +134,11 @@ export function ArtisticTradingView() {
 
         {/* RSI sub-strip */}
         <div className="mt-2 flex items-center gap-3 border-t border-[#0E1E3A]/8 pt-2">
-          <span className="font-mono text-[9px] uppercase tracking-wider text-[#5A6B82]">RSI</span>
+          <span className="font-mono text-xs uppercase tracking-wider text-[#5A6B82]">RSI</span>
           <div className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-[#0E1E3A]/8">
             <div className="absolute inset-y-0 left-0 w-[48%] rounded-full bg-gradient-to-r from-[#1E63FF] to-[#5BC8FF]" />
           </div>
-          <span className="font-mono text-[10px] font-semibold text-[#1E63FF]">32 → 48</span>
+          <span className="font-mono text-xs font-semibold text-[#1E63FF]">32 → 48</span>
         </div>
       </div>
 
@@ -147,7 +147,7 @@ export function ArtisticTradingView() {
         className="absolute -right-3 -top-3 rounded-xl border border-white/80 bg-white/85 px-3 py-1.5 shadow-[0_18px_40px_-18px_rgba(14,30,58,0.55)] backdrop-blur-md"
         style={{ transform: 'translateZ(60px)' }}
       >
-        <p className="font-mono text-[9px] uppercase tracking-wider text-[#5A6B82]">Score</p>
+        <p className="font-mono text-xs uppercase tracking-wider text-[#5A6B82]">Score</p>
         <p className="font-mono text-sm font-semibold text-[#1E63FF]">84 · strong</p>
       </div>
       <div
@@ -155,7 +155,7 @@ export function ArtisticTradingView() {
         style={{ transform: 'translateZ(40px)' }}
       >
         <span className="h-2 w-2 rounded-full bg-[#1E63FF]" />
-        <span className="text-[11px] font-semibold text-[#0E1E3A]">Setup detected</span>
+        <span className="text-xs font-semibold text-[#0E1E3A]">Setup detected</span>
       </div>
     </div>
   );

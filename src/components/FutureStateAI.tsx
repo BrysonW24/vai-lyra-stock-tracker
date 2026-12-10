@@ -22,7 +22,7 @@ export function FutureStateAI({ soloMode = false }: { soloMode?: boolean }) {
     <div>
       {/* Intro header - same style as Why Lyra, before the graphic */}
       <div className="mb-7 min-w-0">
-        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#1E63FF]">
+        <p className="font-mono text-xs uppercase tracking-[0.18em] text-[#1E63FF]">
           {soloMode ? 'Optional · Bring your own key' : 'Future state · Coming soon'}
         </p>
         <h2 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#0E1E3A] md:text-3xl">
@@ -71,7 +71,7 @@ export function FutureStateAI({ soloMode = false }: { soloMode?: boolean }) {
                 <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-[#1E63FF] to-[#5BC8FF] text-white">
                   <c.icon size={14} />
                 </span>
-                <span className="text-[11px] font-semibold text-[#0E1E3A]">{c.label}</span>
+                <span className="text-xs font-semibold text-[#0E1E3A]">{c.label}</span>
               </div>
             ))}
           </div>
@@ -97,7 +97,7 @@ export function FutureStateAI({ soloMode = false }: { soloMode?: boolean }) {
                 <span className="mt-2 h-1 w-8 rounded-full bg-white/70" />
               </div>
             </div>
-            <p className="mt-2 text-center font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#0E1E3A]">{BRAND_NAME} AI</p>
+            <p className="mt-2 text-center font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#0E1E3A]">{BRAND_NAME} AI</p>
           </div>
 
           {/* input chip */}
@@ -105,7 +105,7 @@ export function FutureStateAI({ soloMode = false }: { soloMode?: boolean }) {
             className="absolute left-10 top-3 rounded-xl border border-white/80 bg-white/90 px-2.5 py-1.5 shadow-[0_14px_30px_-16px_rgba(14,30,58,0.5)] backdrop-blur-md"
             style={{ transform: 'translateZ(50px)' }}
           >
-            <p className="text-[10px] font-semibold text-[#1E63FF]">News in →</p>
+            <p className="text-xs font-semibold text-[#1E63FF]">News in →</p>
           </div>
 
           {/* output chip */}
@@ -114,7 +114,7 @@ export function FutureStateAI({ soloMode = false }: { soloMode?: boolean }) {
             style={{ transform: 'translateZ(95px)' }}
           >
             <Sparkles size={12} className="text-[#1E63FF]" />
-            <span className="text-[11px] font-semibold text-[#0E1E3A]">Buy review</span>
+            <span className="text-xs font-semibold text-[#0E1E3A]">Buy review</span>
           </div>
 
           {/* Example alert message - what a user actually receives (top-right, in line with "News in") */}
@@ -126,12 +126,12 @@ export function FutureStateAI({ soloMode = false }: { soloMode?: boolean }) {
               <span className="grid h-4 w-4 shrink-0 place-items-center rounded-[5px] bg-gradient-to-br from-[#1E63FF] to-[#5BC8FF]">
                 <Sparkles size={9} className="text-white" />
               </span>
-              <span className="font-mono text-[8px] font-semibold uppercase tracking-[0.14em] text-[#5A6B82]">Lyra · now</span>
+              <span className="font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#5A6B82]">Lyra · now</span>
             </div>
-            <p className="mt-1 text-[11px] font-semibold leading-snug text-[#0E1E3A]">
+            <p className="mt-1 text-xs font-semibold leading-snug text-[#0E1E3A]">
               NVDA strong setup - score 84 <span className="text-[#1FA971]">+9</span>
             </p>
-            <p className="text-[10px] leading-snug text-[#5A6B82]">RSI 48↑ · MACD recovering</p>
+            <p className="text-xs leading-snug text-[#5A6B82]">RSI 48↑ · MACD recovering</p>
           </div>
         </div>
       </div>
@@ -139,10 +139,10 @@ export function FutureStateAI({ soloMode = false }: { soloMode?: boolean }) {
       {/* Delivery - the real Telegram + Slack + WhatsApp integration (live today) */}
       {soloMode ? (
         <div className="mt-5 flex flex-col items-center gap-1.5 text-center">
-          <span className="text-[11px] font-semibold text-[#0E1E3A]">
+          <span className="text-xs font-semibold text-[#0E1E3A]">
             Solo AI replies here, on demand
           </span>
-          <span className="max-w-md text-[10px] leading-relaxed text-[#5A6B82]">
+          <span className="max-w-md text-xs leading-relaxed text-[#5A6B82]">
             No hosted key, no background agent, and no Telegram, Slack, or WhatsApp
             delivery. Add an OpenAI, Anthropic, Gemini, or OpenRouter key only when
             you want AI.
@@ -150,20 +150,20 @@ export function FutureStateAI({ soloMode = false }: { soloMode?: boolean }) {
         </div>
       ) : (
       <div className="mt-5 flex flex-col items-center gap-2">
-        <span className="text-[11px] font-medium text-[#5A6B82]">Alerts, where you live -</span>
+        <span className="text-xs font-medium text-[#5A6B82]">Alerts, where you live -</span>
         <div className="flex flex-wrap items-center justify-center gap-2.5">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/70 bg-white/70 px-2.5 py-1 shadow-sm backdrop-blur">
             <span className="grid h-4 w-4 shrink-0 place-items-center overflow-hidden rounded-[4px] bg-white">
               {/* eslint-disable-next-line @next/next/no-img-element -- favicon CDN, not a bundled asset */}
               <img src={faviconUrl('telegram.org', 14)} alt="Telegram" width={14} height={14} />
             </span>
-            <span className="text-[11px] font-semibold text-[#0E1E3A]">Telegram</span>
+            <span className="text-xs font-semibold text-[#0E1E3A]">Telegram</span>
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/70 bg-white/70 px-2.5 py-1 shadow-sm backdrop-blur">
             <span className="grid h-4 w-4 shrink-0 place-items-center overflow-hidden rounded-[4px] bg-white">
               <SlackLogo size={12} />
             </span>
-            <span className="text-[11px] font-semibold text-[#0E1E3A]">Slack</span>
+            <span className="text-xs font-semibold text-[#0E1E3A]">Slack</span>
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/70 bg-white/70 px-2.5 py-1 shadow-sm backdrop-blur">
             <span className="grid h-4 w-4 shrink-0 place-items-center overflow-hidden rounded-[4px] bg-white">
@@ -172,16 +172,16 @@ export function FutureStateAI({ soloMode = false }: { soloMode?: boolean }) {
             </span>
             {/* Qualified 'Meta template': WhatsApp ships template-gated (not configured by default),
                 so it does not belong bare in the 'Live now' cluster (2026-07-27 audit V16 fix). */}
-            <span className="text-[11px] font-semibold text-[#0E1E3A]">WhatsApp <span className="font-normal text-[#5A6B82]">(Meta template)</span></span>
+            <span className="text-xs font-semibold text-[#0E1E3A]">WhatsApp <span className="font-normal text-[#5A6B82]">(Meta template)</span></span>
           </span>
-          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#1FA971]">
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#1FA971]">
             <span className="h-1.5 w-1.5 rounded-full bg-[#1FA971]" /> Live now
           </span>
         </div>
       </div>
       )}
 
-      <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-[11px] text-[#5A6B82]">
+      <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-[#5A6B82]">
         <ShieldCheck size={12} /> The AI explains; the deterministic engine decides. Research, never advice.
       </p>
     </div>
