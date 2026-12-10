@@ -1,3 +1,4 @@
+import { AsOfMark } from '@/components/tickers/AsOfMark';
 import Link from 'next/link';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { WatchlistRow } from '@/types/scanner';
@@ -131,7 +132,7 @@ export function WatchlistTriggerBoard({ rows }: { rows: WatchlistRow[] }) {
                 {scanned ? (
                   <p className="mt-1.5 font-mono text-[10px] text-ink-3">
                     RSI {Math.round(item.rsi)} · MACD hist {item.macdHistogram.toFixed(2)} · Vol {formatVolumeRatio(item.volumeRatio)} · score{' '}
-                    {formatSignedNumber(item.scoreDelta, 0)} since scan
+                    {formatSignedNumber(item.scoreDelta, 0)} since scan <AsOfMark open={item.scoreOpen} scoredThrough={item.scoredThrough} />
                   </p>
                 ) : (
                   <p className="mt-1.5 font-mono text-[10px] text-ink-dim">

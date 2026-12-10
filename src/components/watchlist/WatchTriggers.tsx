@@ -1,5 +1,6 @@
 'use client';
 
+import { AsOfMark } from '@/components/tickers/AsOfMark';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
@@ -97,7 +98,7 @@ export function WatchTriggers(props: Props) {
                 <td className="px-3 py-2">{formatCurrency(item.currentPrice, currencyForSymbol(item.symbol))}</td>
                 <td className="px-3 py-2">{formatPercent(item.distanceToTarget)}</td>
                 <td className="px-3 py-2">
-                  {item.scanned === false ? '-' : <>{item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span></>}
+                  {item.scanned === false ? '-' : <>{item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span> <AsOfMark open={item.scoreOpen} scoredThrough={item.scoredThrough} className="block font-sans" /></>}
                 </td>
                 <td className="px-3 py-2">
                   {item.scanned === false ? <span className="text-ink-3">Not scored yet</span> : <StatusBadge status={item.signalStatus} />}
@@ -132,7 +133,7 @@ export function WatchTriggers(props: Props) {
               <div className="text-right font-mono">
                 <p className="text-[8px] uppercase tracking-[0.12em] text-ink-dim">Setup</p>
                 <p>
-                  {item.scanned === false ? '-' : <>{item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span></>}
+                  {item.scanned === false ? '-' : <>{item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span> <AsOfMark open={item.scoreOpen} scoredThrough={item.scoredThrough} className="block font-sans" /></>}
                 </p>
                 <p className="text-xs text-accent">{triggerWord(item)}</p>
               </div>
