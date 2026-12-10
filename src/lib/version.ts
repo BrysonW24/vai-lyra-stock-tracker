@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.182.91',
+    date: '2026-12-10',
+    title: 'Dividends and splits: the read time is a clock time',
+    highlights: [
+      'The Dividends and splits panel said its history was "read 10 seconds ago" and still said so minutes later. It now gives the time of the read, such as "read at 3:42 pm", which stays true while the page is open.',
+    ],
+  },
+  {
     version: '0.182.0',
     date: '2026-12-10',
     title: 'Train 26: SEC 13F filings, stock-only regime, level alert switch, one-a-day reads',
