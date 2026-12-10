@@ -27,7 +27,7 @@ export const RELEASES: Release[] = [
     date: '2026-12-11',
     title: 'Chat only makes a trade card for a name it knows',
     highlights: [
-      'A lower-case word like "eggs" in "I bought 10 eggs at $5" no longer makes a trade card: a ticker typed in lower case needs to be a name Lyra knows or one you hold. An upper-case ticker is taken as typed. For an account, a lower-case name that is outside Lyra\'s list needs upper case.',
+      'A lower-case word like "eggs" in "I bought 10 eggs at $5" no longer makes a trade card: a ticker typed in lower case needs to be a name Lyra knows or one you hold. An upper-case ticker is taken as typed. For an account, a lower-case name that is outside the Lyra list needs upper case.',
     ],
   },
   {
