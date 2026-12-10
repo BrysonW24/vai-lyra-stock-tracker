@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { type AiProvider } from '@/lib/ai/gateway';
+import { cleanScreen, removeRealTimeClaims, scanBasisSentence } from '@/lib/ai/scan-basis';
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
 import { askModel } from '@/lib/ai/model';
 import { finishChatReply } from '@/lib/ai/chat-reply';
@@ -37,6 +38,8 @@ interface ChatRequest {
   profile?: ChatProfile;
   agentActions?: boolean;
   soloContext?: unknown;
+  /** The page the chat was opened from (a path); checked by cleanScreen before use. */
+  screen?: unknown;
   /** The reader's IANA zone, so "yesterday" in a typed trade is their yesterday. */
   timezone?: string;
 }
@@ -160,6 +163,7 @@ export async function POST(request: NextRequest) {
     const { messages, ai, profile, agentActions } = body;
     const soloContext = sanitiseSoloContext(body.soloContext);
     const readerZone = validZone(body.timezone) ?? DEFAULT_ZONE;
+    const screen = cleanScreen(body.screen);
 
     if (!ai) return NextResponse.json({ ok: false, reason: 'disabled' });
     if (!Array.isArray(messages) || messages.length === 0) return NextResponse.json({ ok: false, reason: 'empty' });
@@ -349,7 +353,7 @@ export async function POST(request: NextRequest) {
         actionsEnabled: Boolean(agentActions),
         tone: toneFor(profileForTone),
         limits: constraintsBlock,
-        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card) }),
+        dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card), screen }),
         card: card ? renderContextCard(card, readerZone) : '',
         deviceBook: soloGrounding,
         history,
@@ -404,7 +408,8 @@ export async function POST(request: NextRequest) {
     // Last line of defence on every provider path: if a follow-up marker is still in the text, it is
     // moved into the chips and never shown. Chips never name a ticker the reader did not mention or hold.
     const finished = finishChatReply(completion.value.text, completion.value.suggestions, readerSymbols({ conversation: messages, deviceBook: soloGrounding, card: card ? renderContextCard(card, readerZone) : '' }));
-    const finalText = finished.text;
+    // The data is an hourly scan on daily bars, never real-time: a sentence that says otherwise is replaced by the true basis.
+    const finalText = removeRealTimeClaims(finished.text, scanBasisSentence(data.latestRun?.finishedAt, new Date())).text;
     const suggestions = finished.suggestions;
 
     // The Listening layer captures the question on purpose; the run itself is already on record.
