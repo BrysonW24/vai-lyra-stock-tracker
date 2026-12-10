@@ -52,6 +52,15 @@ interface IpoExplorerProps {
   updatedAt: string | null;
 }
 
+/** The visible mark on every sample row and tile: no invented figure sits unmarked beside a real company name. */
+function ExampleChip() {
+  return (
+    <span data-example-mark className="shrink-0 rounded border border-accent-border/60 bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] font-medium uppercase tracking-[0.08em] text-accent">
+      Example, made-up figures
+    </span>
+  );
+}
+
 export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) {
   const [statusFilter, setStatusFilter] = useState<IpoStatus | 'all'>('all');
   const [categoryFilter, setCategoryFilter] = useState<IpoCategory | 'all'>('all');
@@ -168,10 +177,19 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
 
   return (
     <div className="space-y-3">
+      {source === 'sample' && (
+        <div role="note" className="rounded-panel border border-accent-border/60 bg-accent-tint px-3 py-2.5 text-sm leading-snug text-ink-title">
+          <p className="font-semibold">These are example figures, not real listings.</p>
+          <p className="mt-0.5 text-[12px] text-ink-2">
+            The dates, prices and valuations below are made up to show how this page works. Real company names appear only as examples. Nothing here is a live or confirmed IPO.
+          </p>
+        </div>
+      )}
       {/* Rotating stat tiles - same 3-sided roll as the Command metric strip. */}
       <section className="grid grid-cols-3 gap-2 md:grid-cols-4 xl:grid-cols-6">
         {statTiles.map((tile, i) => (
           <div className="terminal-panel rounded-panel p-2" key={tile.key}>
+            {source === 'sample' && <ExampleChip />}
             <RotatingFaces faces={tile.faces.map((face, fi) => <IpoFaceBlock key={fi} face={face} />)} intervalMs={5000} offsetMs={i * 120} />
           </div>
         ))}
@@ -243,6 +261,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
                       <div className="min-w-0">
                         <p className="truncate font-semibold text-ink">{ipo.companyName}</p>
                         <p className="text-[10px] text-ink-3">{ipo.symbol}</p>
+                        {source === 'sample' && <ExampleChip />}
                       </div>
                     </div>
                   </td>
@@ -272,6 +291,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
                   <div className="min-w-0">
                     <p className="truncate font-mono font-semibold text-ink">{ipo.companyName}</p>
                     <p className="font-mono text-[10px] text-ink-3">{ipo.symbol} · {ipo.ipoDate}</p>
+                    {source === 'sample' && <ExampleChip />}
                   </div>
                 </div>
                 <span className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase ${ipoStatusClass(ipo.status)}`}>{ipo.status}</span>

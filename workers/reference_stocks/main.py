@@ -99,11 +99,28 @@ def table_missing(client: Any) -> bool:
         raise
 
 
+PAGE_ROWS = 1000  # PostgREST caps a response at 1000 rows whatever .limit() says
+
+
+def stored_rows(client: Any) -> list[dict[str, Any]]:
+    """Every stored (symbol, profiled_at), page by page, so past 1000 names none are mistaken for new."""
+    rows: list[dict[str, Any]] = []
+    while True:
+        page = (
+            client.table("reference_stocks").select("symbol,profiled_at").order("symbol")
+            .range(len(rows), len(rows) + PAGE_ROWS - 1).execute().data
+        ) or []
+        if not page:
+            return rows
+        rows.extend(page)
+        if len(page) < PAGE_ROWS:
+            return rows
+
+
 def run(client: Any, api_key: str, priority: set[str], get=finnhub_get, batch: int = BATCH, now: datetime | None = None) -> dict[str, int]:
     now = now or datetime.now(timezone.utc)
     symbols = listed(api_key, get)
-    stored = client.table("reference_stocks").select("symbol,profiled_at").limit(100000).execute().data or []
-    profiled = {row["symbol"]: str(row["profiled_at"]) for row in stored}
+    profiled = {row["symbol"]: str(row["profiled_at"]) for row in stored_rows(client)}
     written = skipped = failed = 0
     for symbol in order(symbols, profiled, priority)[:batch]:
         try:
@@ -112,6 +129,12 @@ def run(client: Any, api_key: str, priority: set[str], get=finnhub_get, batch: i
             profile = {}
             failed += 1
         row = row_from_profile(symbol, symbols[symbol], profile, now)
+        if row is None and symbol in profiled:
+            # A failed or empty call must never overwrite a name that was profiled before: its size and
+            # domain are real, and this week's silence is not news. It keeps its old profiled_at, so it
+            # is retried first next run.
+            skipped += 1
+            continue
         if row is None:
             # A name Finnhub lists but will not profile (its free plan profiles US names only) is still
             # worth finding by name: it is stored with no size or domain, never with invented ones.

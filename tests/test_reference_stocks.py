@@ -16,8 +16,18 @@ class Table:
     def limit(self, *_):
         return self
 
+    def order(self, *_):
+        return self
+
+    def range(self, start, end):
+        self.window = (start, end)
+        return self
+
     def execute(self):
-        return type("R", (), {"data": self.rows})()
+        window, self.window = getattr(self, "window", None), None
+        data = self.rows if window is None else self.rows[window[0]:window[1] + 1]
+        self.pages = getattr(self, "pages", 0) + 1
+        return type("R", (), {"data": data})()
 
     def upsert(self, row, on_conflict=None):
         self.written.append(row)
@@ -76,3 +86,20 @@ def test_known_names_go_first_then_never_profiled_then_stalest():
     client = Client(stored=[{"symbol": "NVDA", "profiled_at": "2026-12-01"}])
     run(client, "k", {"CBA.AX"}, get=finnhub(), batch=1, now=NOW)
     assert [row["symbol"] for row in client.t.written] == ["CBA.AX"]
+
+
+def test_the_stored_list_is_read_in_pages_so_past_1000_rows_nobody_looks_new():
+    stored = [{"symbol": f"S{n:04d}", "profiled_at": "2026-12-09"} for n in range(2500)]
+    stored += [{"symbol": "NVDA", "profiled_at": "2026-12-09"}]
+    client = Client(stored=stored)
+    run(client, "k", {"CBA.AX"}, get=finnhub(), batch=1, now=NOW)
+    assert client.t.pages >= 3  # 1000 + 1000 + 501 rows
+    # NVDA was profiled yesterday (row 2501), CBA.AX never: only the never-profiled name is chosen.
+    assert [row["symbol"] for row in client.t.written] == ["CBA.AX"]
+
+
+def test_a_failed_call_never_overwrites_a_name_profiled_before():
+    client = Client(stored=[{"symbol": "NVDA", "profiled_at": "2026-11-01"}])
+    counts = run(client, "k", {"NVDA"}, get=finnhub(profile_fails_for={"NVDA"}), batch=1, now=NOW)
+    assert client.t.written == []
+    assert counts["failed"] == 1 and counts["skipped"] == 1

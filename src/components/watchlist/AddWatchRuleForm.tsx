@@ -1,5 +1,6 @@
 'use client';
 
+import { SCORE_BANDS_SENTENCE, WATCH_SCORE } from '@/lib/score-bands';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { accountSave } from '@/lib/account-save';
@@ -213,8 +214,8 @@ export function AddWatchRuleForm() {
       </div>
       <p className="text-[10px] leading-relaxed text-ink-dim">
         {isSupabaseConfigured()
-          ? `Triggers when the signal score reaches your threshold${formData.targetPrice ? ' and price is at/under your buy level' : ''}. Leave as-is to fire on a strong setup (60+).`
-          : 'Your threshold is saved with the name. Left as-is it means a strong setup (60+). This build sends no alerts.'}
+          ? `Triggers when the signal score reaches your threshold${formData.targetPrice ? ' and price is at/under your buy level' : ''}. Leave as-is to fire at ${WATCH_SCORE}. ${SCORE_BANDS_SENTENCE}`
+          : `Your threshold is saved with the name. Left as-is it is ${WATCH_SCORE}. ${SCORE_BANDS_SENTENCE} This build sends no alerts.`}
       </p>
 
       <button
