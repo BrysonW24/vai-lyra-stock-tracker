@@ -259,3 +259,18 @@ class TestEnrichmentLines:
 
     def test_aud_terms_omitted_without_history(self):
         assert aud_terms_line(SnapshotRepo({}, {}), utc(2026, 7, 10), 1.2) is None
+
+
+class TestCgtAnniversaryIsTheCalendarDate:
+    def test_a_leap_year_does_not_bring_the_date_a_day_early(self):
+        from workers.stock_scanner.cgt_radar import anniversary_of
+
+        assert anniversary_of(date(2023, 3, 1)) == date(2024, 3, 1)  # 365 days on is 29 Feb 2024
+        assert anniversary_of(date(2024, 2, 29)) == date(2025, 2, 28)
+        assert anniversary_of(date(2025, 7, 17)) == date(2026, 7, 17)
+
+    def test_the_notice_on_the_anniversary_says_held_12_months_from_the_day_after(self):
+        notice = CgtNotice("pos-1", "AVGO", "7d", date(2026, 8, 16), 0, 49.3)
+        title, body = compose_cgt_notice(notice)
+        assert "anniversary today" in title
+        assert "from the day after" in body
