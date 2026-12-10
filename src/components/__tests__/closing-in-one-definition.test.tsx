@@ -63,13 +63,14 @@ describe('the Top riser tile and the No Signal wording', () => {
   it('one helper: the card row and the status badge both explain a No Signal name that is closing in', () => {
     // AAA is no_signal and closing in (oversold turn); CCC is a watchlist row that is not gaining.
     expect(risingNote(A, true)).toBe('Rising, not a setup yet');
-    expect(risingNote(A)).toBe('No signal yet - rising');
+    expect(risingNote(A)).toBe('No signal yet, rising');
     expect(risingNote(C)).toBeNull();
     const card = render(<PrimeSetupsBoard signals={data.signals} />).container.textContent ?? '';
     expect(card).toContain('Rising, not a setup yet');
     cleanup();
     const badge = render(<StatusBadge status={A.status} signal={A} />).container.textContent ?? '';
-    expect(badge).toBe('No signal yet - rising');
+    expect(badge).toBe('Rising');
+    expect(render(<StatusBadge status={A.status} signal={A} />).container.querySelector('span')!.getAttribute('title')).toBe('No signal yet, rising');
     cleanup();
     expect(render(<StatusBadge status={C.status} signal={C} />).container.textContent).toBe('Watchlist Setup');
   });

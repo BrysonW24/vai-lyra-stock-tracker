@@ -65,7 +65,9 @@ export function isClosingIn(signal: SignalRow): boolean {
 }
 
 /** What a closing-in name with no engine status is: rising, not a setup yet. One phrase for the card, the table and the drawer. */
-export const RISING_NOTE = 'No signal yet - rising';
+export const RISING_NOTE = 'No signal yet, rising';
+/** The badge text: short, because a status badge never wraps and its column is 144px wide. */
+export const RISING_BADGE = 'Rising';
 export const RISING_NOTE_CARD = 'Rising, not a setup yet';
 
 /** The note to show beside a "No Signal" status for a name that is closing in, or null when the two do not clash. */
