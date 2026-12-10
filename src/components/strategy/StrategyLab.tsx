@@ -74,9 +74,11 @@ export function StrategyLab({ signals }: StrategyLabProps) {
       </section>
 
       {/* Main content: left selector, right rules + matches */}
-      <div className="grid gap-3 lg:grid-cols-[300px_minmax(0,1fr)]">
+      {/* Under 1024px this is one column. It is minmax(0,1fr), not the default auto, so the 1,100px
+          matches table scrolls inside its own box and cannot make the whole page slide sideways. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[300px_minmax(0,1fr)]">
         {/* Strategy selector */}
-        <aside className="space-y-2">
+        <aside className="min-w-0 space-y-2">
           {getStrategyList().map((strat) => (
             <button
               key={strat.id}
@@ -116,7 +118,7 @@ export function StrategyLab({ signals }: StrategyLabProps) {
         </aside>
 
         {/* Rules, backtest, and matches */}
-        <div className="space-y-3">
+        <div className="min-w-0 space-y-3">
           {/* Rule set + threshold tweaks */}
           <section className="terminal-panel rounded-panel p-3">
             <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Rule set</h2>
