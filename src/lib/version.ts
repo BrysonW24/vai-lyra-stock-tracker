@@ -27,7 +27,7 @@ export const RELEASES: Release[] = [
     date: '2026-12-11',
     title: 'Watchlist: plain column names, and counts only once there is something to count',
     highlights: [
-      'The watchlist table says Your level, Alert, RSI (0-100), MACD trend and Volume vs normal, x in place of Target Zone, Trigger, RSI, Hist and Vol, and each column explains itself when you point at it.',
+      'The watchlist table says Your level, Away from your level, %, Alert, RSI (0-100), MACD trend and Volume vs normal, x in place of Target Zone, Distance, Trigger, RSI, Hist and Vol, and each column explains itself when you point at it.',
       'In an account the count tiles appear once you watch a name, and each one says what it counts with one tap.',
     ],
   },

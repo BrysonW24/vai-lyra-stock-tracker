@@ -69,7 +69,7 @@ export function WatchTriggers(props: Props) {
               <th className="px-3 py-2" title="The price, or failing that the setup score, you asked to be told about">Your level</th>
               <th className="px-3 py-2">Current</th>
               <th className="px-3 py-2">Day</th>
-              <th className="px-3 py-2">Distance</th>
+              <th className="px-3 py-2" title="How far the price is from your level, as a percentage of the price">Away from your level, %</th>
               <th className="px-3 py-2">
                 <TapTip label="Setup" overlay>
                   Setup score 0-100 (RSI reset + improving MACD histogram + price near the 60-bar low + trend + volume). 60 or more is worth watching, 75 or more is a strong setup. A high score = a beaten-down name showing an early turn, not buying strength.
