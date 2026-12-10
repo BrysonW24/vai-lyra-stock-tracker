@@ -136,3 +136,15 @@ def test_the_typescript_workflow_passes_one_free_key_and_nothing_that_can_write_
     secrets = sorted({part.split("}}")[0].strip() for part in text.split("secrets.")[1:]})
     assert secrets == ["GROQ_API_KEY"]
     assert "workflow_dispatch" in text and "schedule:" not in text and "contents: read" in text
+
+
+def test_a_case_filter_runs_only_the_named_cases_and_keeps_the_full_ticker_universe(monkeypatch, tmp_path):
+    from workers.stock_scanner import model_bakeoff as mb
+
+    sessions, articles = mb.load_fixtures()
+    labels = {a["label"] for a in articles}
+    assert "weekly-roundup" in labels
+    assert [a["label"] for a in mb._only(articles, {"weekly-roundup"})] == ["weekly-roundup"]
+    assert mb._only(sessions, {"weekly-roundup"}) == []
+    # The universe the item prompt is given is the one from every session, never the filtered (empty) one.
+    assert mb._universe(sessions) and mb._universe([]) == []
