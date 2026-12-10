@@ -6,7 +6,6 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-<<<<<<< HEAD
 ## [0.179.11] - 2026-12-10
 
 Ask Lyra no longer shows its follow-up marker.
@@ -15,7 +14,7 @@ Ask Lyra no longer shows its follow-up marker.
 
 - The follow-up questions under an answer now always become tappable chips; the raw FOLLOW_UPS line and the || separators are never shown, whichever model answers.
 - Follow-up chips no longer name a stock you have not mentioned or hold.
-=======
+
 ## [0.179.0] - 2026-12-10
 
 Train 23: honest messages, send results, phone sizes and paper figures.
@@ -40,7 +39,6 @@ Train 23: honest messages, send results, phone sizes and paper figures.
 - The goal card writes full amounts in your currency and says No positions yet with no holdings; the trade plan starts an Australian-dollar account with a blank entry price, and the trade log writes Australian-listed trades in Australian dollars.
 - On a phone, the Switch insight view button, the two How it works help buttons, the Previous and Next panel buttons and the holding Collapse button are at least 28px wide as well as tall.
 - New shared building blocks for phone screens: one Example, Sample or Stale label that stays on one line, an empty-state card, a stat tile that is never more than two across, and a 44px list row. Nothing on screen changes yet.
->>>>>>> origin/main
 
 ## [0.178.49] - 2026-12-10
 
@@ -3972,13 +3970,9 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-<<<<<<< HEAD
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.11...HEAD
-[0.179.11]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.11
-=======
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...HEAD
+[0.179.11]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.179.11
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0
->>>>>>> origin/main
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49
 [0.178.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.0
 [0.177.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.177.0
