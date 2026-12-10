@@ -33,10 +33,10 @@ const headers = (container: HTMLElement) =>
 
 /** Row 418: value, gain and each holding in plain terms first; the detail behind More. */
 describe('the portfolio first view', () => {
-  it('says what the gain is, in words, under the total', () => {
+  it('says what the gain is, against what was paid, under the total', () => {
     const { container } = render(<PortfolioView data={data} firstView />);
-    expect(container.querySelector('[data-gain-gloss]')?.textContent).toBe(
-      'That is the gain or loss if you sold today, before tax. Prices only, no dividends.',
+    expect(container.querySelector('[data-gain-gloss]')?.textContent?.replace(/\s+/g, ' ')).toBe(
+      'That is the gain or loss on the $1,000.00 you paid, if you sold today, before tax. Prices only, no dividends.',
     );
   });
 
