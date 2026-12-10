@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.45',
+    date: '2026-12-10',
+    title: 'The watch rule form no longer throws a level away in silence',
+    highlights: [
+      'A negative buy-under price or a score above 100 is refused with a message beside the box. It used to save the rule with no level and say nothing.',
+      'Adding a second rule for a name you already watch now says it replaced the earlier one.',
+      'The Solo watchlist tiles drop the two settings (Storage, Delivery), which the page already states, so the real counts are no longer cut off; Stop watching is a 44-pixel target on a phone.',
+    ],
+  },
+  {
     version: '0.181.30',
     date: '2026-12-10',
     title: 'Solo screens say the real reason, one score wording, what the price is as of, and where cash is set',

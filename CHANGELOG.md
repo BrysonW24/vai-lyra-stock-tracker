@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.181.45] - 2026-12-10
+
+The watch rule form no longer throws a level away in silence.
+
+### Changed
+
+- A negative buy-under price or a score above 100 is refused with a message beside the box. It used to save the rule with no level and say nothing.
+- Adding a second rule for a name you already watch now says it replaced the earlier one.
+- The Solo watchlist tiles drop the two settings (Storage, Delivery), which the page already states, so the real counts are no longer cut off; Stop watching is a 44-pixel target on a phone.
+
 ## [0.181.30] - 2026-12-10
 
 Solo screens say the real reason, one score wording, what the price is as of, and where cash is set.
@@ -3999,7 +4009,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.30...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.45...HEAD
+[0.181.45]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.30...v0.181.45
 [0.181.30]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.30
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0

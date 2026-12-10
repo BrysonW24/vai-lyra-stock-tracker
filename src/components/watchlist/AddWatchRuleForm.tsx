@@ -7,7 +7,7 @@ import { accountSave } from '@/lib/account-save';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { Search } from 'lucide-react';
 import { searchUniverse } from '@/lib/universe';
-import { addLocalWatchItem } from '@/lib/local-watchlist';
+import { addLocalWatchItem, loadLocalWatchlist } from '@/lib/local-watchlist';
 import { TickerLogo } from '@/components/TickerLogo';
 
 export function AddWatchRuleForm() {
@@ -30,6 +30,8 @@ export function AddWatchRuleForm() {
   const [focused, setFocused] = useState(false);
   const [more, setMore] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
+  // A level that would be thrown away is refused in words beside its box, never saved as no level.
+  const [errors, setErrors] = useState<{ targetPrice?: string; targetSignalScore?: string }>({});
 
   const query = formData.symbol.trim().toUpperCase();
   const suggestions = useMemo(() => searchUniverse(query), [query]);
@@ -52,6 +54,14 @@ export function AddWatchRuleForm() {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const next: typeof errors = {};
+    const price = formData.targetPrice.trim();
+    if (price !== '' && !(Number.isFinite(Number(price)) && Number(price) > 0)) next.targetPrice = 'Buy under must be a price above 0. Leave it empty for no price level.';
+    const score = formData.targetSignalScore.trim();
+    if (score !== '' && !(Number.isFinite(Number(score)) && Number(score) >= 1 && Number(score) <= 100)) next.targetSignalScore = 'Score must be from 1 to 100. Leave it empty to use ' + WATCH_SCORE + '.';
+    setErrors(next);
+    if (Object.keys(next).length > 0) return;
+    const replaced = !isSupabaseConfigured() && loadLocalWatchlist().some((w) => w.symbol === formData.symbol.trim().toUpperCase());
     setStatus({ type: 'loading' });
 
     try {
@@ -89,7 +99,7 @@ export function AddWatchRuleForm() {
         }
         setStatus({
           type: 'success',
-          message: `Watching ${formData.symbol} - saved on this device`,
+          message: replaced ? `Replaced your earlier rule for ${formData.symbol.trim().toUpperCase()} - saved on this device` : `Watching ${formData.symbol} - saved on this device`,
         });
       } else if (!result.ok) {
         setStatus({
@@ -132,7 +142,7 @@ export function AddWatchRuleForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="grid gap-2">
+    <form onSubmit={handleSubmit} noValidate className="grid gap-2">
       <label className="grid gap-1 relative">
         <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Ticker</span>
         <div className="relative">
@@ -185,7 +195,7 @@ export function AddWatchRuleForm() {
       </label>
       
       {/* Trigger thresholds - what turns this rule from 'watching' into 'triggered'. Both
-          optional: leave them and the rule fires when the score reaches 60 (a strong setup). */}
+          optional: leave them and the rule fires when the score reaches 60 (worth watching; strong starts at 75). */}
       <div className="grid grid-cols-2 gap-2 [&>label]:min-w-0 [&_input]:w-full [&_input]:min-w-0">
         <label className="grid gap-1">
           <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Buy under ($)</span>
@@ -194,9 +204,11 @@ export function AddWatchRuleForm() {
             placeholder="optional"
             name="targetPrice"
             inputMode="decimal"
+            aria-invalid={Boolean(errors.targetPrice)}
             value={formData.targetPrice}
             onChange={handleChange}
           />
+          {errors.targetPrice && <span role="alert" className="text-[11px] leading-snug text-negative">{errors.targetPrice}</span>}
         </label>
         <label className="grid gap-1">
           <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Signal score ≥</span>
@@ -205,9 +217,11 @@ export function AddWatchRuleForm() {
             placeholder="60"
             name="targetSignalScore"
             inputMode="numeric"
+            aria-invalid={Boolean(errors.targetSignalScore)}
             value={formData.targetSignalScore}
             onChange={handleChange}
           />
+          {errors.targetSignalScore && <span role="alert" className="text-[11px] leading-snug text-negative">{errors.targetSignalScore}</span>}
         </label>
       </div>
       <p className="text-[10px] leading-relaxed text-ink-dim">
