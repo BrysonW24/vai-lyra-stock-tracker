@@ -32,6 +32,7 @@ from workers.stock_scanner.review_job import (
     portfolio_performance_for_user,
     send_periodic_reviews,
 )
+from workers.stock_scanner.splits import YahooSplits, adjust_watchlist_for_splits
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
 LOGGER = get_logger("stock_scanner.digest_job")
@@ -168,6 +169,7 @@ def send_digests(
     repo: SupabaseRepository,
     settings: Settings,
     now: datetime | None = None,
+    split_history: Any = None,
 ) -> int:
     """Dispatch the daily digest (and Friday weekly report) to every opted-in user."""
     if now is None:
@@ -183,6 +185,7 @@ def send_digests(
         LOGGER.info("No target users for digest")
         return 0
 
+    split_history = split_history or YahooSplits()
     day = now.date().isoformat()
     is_friday = now.weekday() == 4
     sent = 0
@@ -221,10 +224,15 @@ def send_digests(
             alerts = repo.load_alerts_since(since, user_id=user_id)
             title, body, payload = compose_digest(signals, alerts, window_label)
             if notification_type == "daily_digest":
-                levelled = [item.symbol for item in repo.load_watchlist_items(user_id=user_id) if item.target_price]
+                items = adjust_watchlist_for_splits(repo.load_watchlist_items(user_id=user_id), split_history, now.date())
+                # A level that cannot be checked is never reported as not crossed.
+                resplit = [item.level_note for item in sorted(items, key=lambda item: item.symbol) if item.target_unchecked]
+                levelled = [item.symbol for item in items if item.target_price]
                 scanned = {ticker.symbol for ticker in repo.load_active_tickers()} if levelled else set()
                 checked = sum(1 for symbol in levelled if symbol in scanned)
                 quiet = quiet_levels_line(checked, alerts, len(levelled) - checked)
+                if resplit:
+                    quiet = " ".join(filter(None, [quiet, *resplit]))
                 if quiet:
                     lines = body.split("\n")
                     lines.insert(max(len(lines) - 1, 0), quiet)
