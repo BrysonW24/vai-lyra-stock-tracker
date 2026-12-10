@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.192.183',
+    date: '2026-12-11',
+    title: 'A phone shows when a row is the last hourly scan',
+    highlights: [
+      'On a phone, a Signal Radar row that is the last hourly scan carries a small "hourly bars" mark beside its status, so it is clear its averages count hourly bars, not days, without a tooltip.',
+      'The Model Lab radar evidence carries the same mark, and Solo never shows it, since Solo has no stored scan.',
+    ],
+  },
+  {
     version: '0.192.182',
     date: '2026-12-11',
     title: 'A stored scan says which bars its averages count',

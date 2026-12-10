@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.192.183] - 2026-12-11
+
+A phone shows when a row is the last hourly scan.
+
+### Changed
+
+- On a phone, a Signal Radar row that is the last hourly scan carries a small "hourly bars" mark beside its status, so it is clear its averages count hourly bars, not days, without a tooltip.
+- The Model Lab radar evidence carries the same mark, and Solo never shows it, since Solo has no stored scan.
+
 ## [0.192.182] - 2026-12-11
 
 A stored scan says which bars its averages count.
@@ -4221,7 +4230,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.182...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.183...HEAD
+[0.192.183]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.182...v0.192.183
 [0.192.182]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.0...v0.192.182
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
