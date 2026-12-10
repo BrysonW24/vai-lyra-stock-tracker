@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.193.179',
+    date: '2026-12-11',
+    title: 'One Solo chip in the top bar, and the Home and Set up tabs have names',
+    highlights: [
+      'The top bar showed two chips that both said Solo, an amber SOLO and a grey Solo. The amber one is gone; the grey Solo badge stays.',
+      'The browser tab for the home page now reads Home, and the setup tab reads Set up, in the same pattern as the other pages.',
+    ],
+  },
+  {
     version: '0.193.0',
     date: '2026-12-11',
     title: 'Train 37: one total across currencies, a Today page, readable buttons and tips, data honesty',
