@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.184.87] - 2026-12-11
+
+Example text in a box reads as an example.
+
+### Changed
+
+- Example text inside empty boxes is now a dim grey in both themes (5.3 to 1), about a third as strong as what you type. In dark it used to be nearly as bright as typed text, so Log a trade looked already filled in; in light it was too pale to read.
+- The Log a trade boxes say e.g. NVDA, e.g. 10 and e.g. 120.50, and the ticker box no longer upper-cases the example.
+- In the rating prompt, Send is a flat grey button with readable grey words until you pick a star. It used to be white on a faded teal and looked broken.
+
 ## [0.184.0] - 2026-12-11
 
 Train 28: your own day everywhere, honest chat, typed calculators, safer Solo.
@@ -4067,7 +4077,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.87...HEAD
+[0.184.87]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.184.87
 [0.184.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.184.0
 [0.183.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.183.0
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0

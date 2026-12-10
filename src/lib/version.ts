@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.184.87',
+    date: '2026-12-11',
+    title: 'Example text in a box reads as an example',
+    highlights: [
+      'Example text inside empty boxes is now a dim grey in both themes (5.3 to 1), about a third as strong as what you type. In dark it used to be nearly as bright as typed text, so Log a trade looked already filled in; in light it was too pale to read.',
+      'The Log a trade boxes say e.g. NVDA, e.g. 10 and e.g. 120.50, and the ticker box no longer upper-cases the example.',
+      'In the rating prompt, Send is a flat grey button with readable grey words until you pick a star. It used to be white on a faded teal and looked broken.',
+    ],
+  },
+  {
     version: '0.184.0',
     date: '2026-12-11',
     title: 'Train 28: your own day everywhere, honest chat, typed calculators, safer Solo',
