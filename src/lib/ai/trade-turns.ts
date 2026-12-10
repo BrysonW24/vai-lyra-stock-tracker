@@ -19,10 +19,10 @@ interface Turn {
  * The conversation without its trade turns: the reader's sentence and the reply to it. The last
  * message is the question being asked now, so it always stays.
  */
-export function withoutTradeTurns<T extends Turn>(messages: readonly T[]): T[] {
+export function withoutTradeTurns<T extends Turn>(messages: readonly T[], zone?: string | null): T[] {
   const dropped = new Set<number>();
   messages.forEach((turn, i) => {
-    if (turn.role === 'user' && (parseTradeLogIntent(turn.content) || detectSellLogIntent(turn.content) || detectPriceWithoutAmount(turn.content))) {
+    if (turn.role === 'user' && (parseTradeLogIntent(turn.content, new Date(), zone) || detectSellLogIntent(turn.content) || detectPriceWithoutAmount(turn.content))) {
       dropped.add(i);
       if (messages[i + 1]?.role === 'assistant') dropped.add(i + 1);
     }

@@ -7,7 +7,7 @@ import { SignalDrawer } from '@/components/SignalDrawer';
 import { TickerLogo } from '@/components/TickerLogo';
 import { FullSetupLink } from '@/components/FullSetupLink';
 import { PrimeSetupsHelp } from '@/components/PrimeSetupsHelp';
-import { derivePrimeSetups, type PrimeSetup } from '@/lib/prime-setups';
+import { derivePrimeSetups, risingNote, type PrimeSetup } from '@/lib/prime-setups';
 import { formatSignedNumber } from '@/lib/format';
 
 function SetupRow({ item, onOpen }: { item: PrimeSetup; onOpen: (s: SignalRow) => void }) {
@@ -20,19 +20,20 @@ function SetupRow({ item, onOpen }: { item: PrimeSetup; onOpen: (s: SignalRow) =
           <TickerLogo symbol={s.symbol} companyName={s.companyName} size={14} />
           <span className="font-mono text-[12px] font-semibold text-ink">{s.symbol}</span>
           <span className="font-mono text-[11px] text-ink-2">{s.score}</span>
-          <span className={`font-mono text-[10px] ${s.scoreDelta >= 0 ? 'text-positive' : 'text-negative'}`}>
+          <span className={`font-mono text-xs ${s.scoreDelta >= 0 ? 'text-positive' : 'text-negative'}`}>
             {formatSignedNumber(s.scoreDelta, 0)}
           </span>
           <span
-            className={`rounded border px-1.5 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-[0.12em] ${
+            className={`rounded border px-1.5 py-0.5 font-mono text-xs font-semibold uppercase tracking-[0.12em] ${
               isPrime ? 'border-positive/40 bg-positive-tint text-positive' : 'border-accent-border bg-accent-tint text-accent'
             }`}
           >
             {isPrime ? 'Prime' : 'Closing in'}
           </span>
-          <span className="font-mono text-[8px] uppercase tracking-[0.1em] text-ink-dim">{item.confirming}/4 confirming</span>
+          {risingNote(s, true) && <span className="text-xs text-ink-2">{risingNote(s, true)}</span>}
+          <span className="font-mono text-xs uppercase tracking-[0.1em] text-ink-dim">{item.confirming}/4 confirming</span>
         </div>
-        <p className="truncate text-[10px] leading-snug text-ink-2">
+        <p className="break-words text-xs leading-snug text-ink-2">
           {item.reasons.length > 0 ? item.reasons.join(' · ') : 'Structure in place, momentum not yet confirming.'}
         </p>
       </button>
@@ -49,7 +50,7 @@ function SetupRow({ item, onOpen }: { item: PrimeSetup; onOpen: (s: SignalRow) =
  */
 export function PrimeSetupsBoard({ signals }: { signals: SignalRow[] }) {
   const [selected, setSelected] = useState<SignalRow | null>(null);
-  const { prime, approaching } = useMemo(() => derivePrimeSetups(signals), [signals]);
+  const { prime, approaching, closingInTotal } = useMemo(() => derivePrimeSetups(signals), [signals]);
   const total = prime.length + approaching.length;
 
   return (
@@ -104,7 +105,7 @@ export function PrimeSetupsBoard({ signals }: { signals: SignalRow[] }) {
           {approaching.length > 0 && (
             <div>
               <p className="flex items-center gap-1.5 px-3 pb-1 pt-2 text-[9px] font-semibold uppercase tracking-[0.16em] text-accent">
-                <span className="h-1.5 w-1.5 rounded-full bg-accent" /> Closing in - watch
+                <span className="h-1.5 w-1.5 rounded-full bg-accent" /> Closing in - watch ({closingInTotal > approaching.length ? `top ${approaching.length} of ${closingInTotal}` : closingInTotal})
               </p>
               <div className="divide-y divide-line/70">
                 {approaching.map((item) => (

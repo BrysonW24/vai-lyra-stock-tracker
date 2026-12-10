@@ -81,7 +81,7 @@ export function LocalContextBar() {
   const WeatherIcon = weatherIcon(ctx.code);
 
   return (
-    <div className="flex min-w-0 items-center gap-2 font-mono text-[10px] text-ink-3">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10px] text-ink-3">
       <span className="shrink-0 text-ink-2">{dateStr}</span>
       {ctx.tempCurrent != null && (
         <span className="inline-flex shrink-0 items-center gap-1">
@@ -94,7 +94,7 @@ export function LocalContextBar() {
         <span className="inline-flex min-w-0 items-center gap-1" title={ctx.city}>
           <span className="text-line-hair">·</span>
           <MapPin size={11} className="shrink-0 text-positive" />
-          <span className="truncate">{ctx.city}</span>
+          <span className="break-words">{ctx.city}</span>
         </span>
       )}
     </div>
