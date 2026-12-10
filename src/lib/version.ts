@@ -25,8 +25,9 @@ export const RELEASES: Release[] = [
   {
     version: '0.185.133',
     date: '2026-12-11',
-    title: 'A holding typed in setup with no price is kept, with no cost saved',
+    title: 'Setup cannot add the same holding twice, and a holding with no price is kept',
     highlights: [
+      'Two setup runs on one account at the same moment (two tabs, a double press) could both add the same ticker. The check and the save are now one step under a per-account lock, so the second run sees the first run\'s holdings as already held. Lots of one ticker are untouched. This needs migration 098; until it is applied, setup saves the old way and logs that it did.',
       'In setup on an account, a holding with a share count and no price is now saved with no cost, the same as ticking "I don\'t know my cost" in Portfolio. Before, it was sent as a price of 0 and refused, or refused as incomplete.',
       'A price of 0, or a word in the price box, is still refused and named: that is a free position or a typo, not a missing cost.',
     ],

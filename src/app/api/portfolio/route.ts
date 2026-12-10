@@ -152,6 +152,14 @@ export async function GET() {
 }
 
 /**
+ * True when the database has no add_holdings_if_absent (migration 098 not applied): PostgREST says
+ * PGRST202 when the function is not in its schema cache, Postgres says 42883 (undefined function).
+ */
+function isMissingFunction(error: { code?: string | null; message?: string | null }): boolean {
+  return error.code === 'PGRST202' || error.code === '42883';
+}
+
+/**
  * PUT /api/portfolio - add a list of holdings to the user's book. Used by setup.
  *
  * It only adds. A listed ticker the book already holds is left exactly as it is, every lot of it,
@@ -161,10 +169,12 @@ export async function GET() {
  * every other holding off, board row 494. It then replaced the listed ticker's rows, which still
  * lost the cost basis of a second lot of that ticker.)
  *   1. Resolve every symbol and build the new rows; if none can be saved, change nothing.
- *   2. Read which listed tickers are already held, and insert only the others. Nothing is ever
- *      switched off, so there is nothing to roll back when the insert fails.
- * Holdings with quantity <= 0 or averageBuyPrice <= 0 are skipped (not rejected) so that
- * a partial save never silently drops the whole batch.
+ *   2. One call to add_holdings_if_absent (migration 098): under a per-account lock it reads which
+ *      listed tickers are already held (an ACTIVE row) and inserts only the others, so two runs at
+ *      once cannot both add a ticker. Until 098 is applied it falls back to a read then an insert,
+ *      with a logged warning. Nothing is ever switched off, so there is nothing to roll back.
+ * Holdings with quantity <= 0, or a typed price that is not above 0, are skipped (not rejected) so
+ * that a partial save never silently drops the whole batch. No price at all saves the holding with no cost.
  */
 export async function PUT(request: NextRequest) {
   try {
@@ -245,7 +255,49 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ ok: true, inserted: 0, skipped, added: [], alreadyHeld: [] });
     }
 
-    // Step 1: which of the listed tickers the book already holds. Those are left alone, every lot.
+    // Named as they were typed, so the caller can match them to what it sent.
+    const typedFor = (symbols: Iterable<string>) => {
+      const wanted = new Set(symbols);
+      return Array.from(new Set(rows.filter(({ row }) => wanted.has(row.symbol)).map(({ typed }) => typed)));
+    };
+
+    // Step 1 (migration 098): the check and the insert in ONE database call, under a per-account
+    // lock, so two setup runs at the same moment cannot both add the same ticker. The function runs
+    // as the signed-in user (row-level security applies) and only ever for auth.uid().
+    const { data: result, error: rpcError } = await supabase.rpc('add_holdings_if_absent', {
+      p_holdings: rows.map(({ row }) => ({
+        symbol: row.symbol,
+        quantity: row.quantity,
+        average_buy_price: row.average_buy_price,
+        brokerage_fee: row.brokerage_fee,
+        purchase_date: row.purchase_date,
+        notes: row.notes,
+      })),
+    });
+    if (!rpcError) {
+      const answer = (result ?? {}) as { added?: unknown; already_held?: unknown; inserted?: unknown };
+      const asList = (value: unknown) => (Array.isArray(value) ? value.map(String) : []);
+      return NextResponse.json({
+        ok: true,
+        inserted: typeof answer.inserted === 'number' ? answer.inserted : 0,
+        skipped,
+        added: typedFor(asList(answer.added)),
+        alreadyHeld: typedFor(asList(answer.already_held)),
+      });
+    }
+    if (!isMissingFunction(rpcError)) {
+      return NextResponse.json(
+        { ok: false, error: `Could not save the new holdings (${rpcError.message}). Your portfolio is as it was - please try again.` },
+        { status: 400 },
+      );
+    }
+    // The function is not installed yet (098 not applied): the old read-then-insert, which two runs
+    // at the same moment can both pass. Logged so the gap is visible until the migration lands.
+    console.warn(
+      JSON.stringify({ at: 'portfolio.put', event: 'add_holdings_if_absent_missing', fallback: 'read_then_insert', code: rpcError.code ?? null }),
+    );
+
+    // Fallback step 1: which of the listed tickers the book already holds. Those are left alone, every lot.
     const listed = Array.from(new Set(rows.map(({ row }) => row.symbol)));
     const { data: activeRows, error: readError } = await supabase
       .from('portfolio_positions')
@@ -261,15 +313,14 @@ export async function PUT(request: NextRequest) {
     }
     const held = new Set((activeRows ?? []).map((r) => String((r as { symbol: unknown }).symbol)));
     const fresh = rows.filter(({ row }) => !held.has(row.symbol));
-    // Named as they were typed, so the caller can match them to what it sent.
-    const alreadyHeld = Array.from(new Set(rows.filter(({ row }) => held.has(row.symbol)).map(({ typed }) => typed)));
-    const added = Array.from(new Set(fresh.map(({ typed }) => typed)));
+    const alreadyHeld = typedFor(held);
+    const added = typedFor(fresh.map(({ row }) => row.symbol));
 
     if (fresh.length === 0) {
       return NextResponse.json({ ok: true, inserted: 0, skipped, added, alreadyHeld });
     }
 
-    // Step 2: insert the new ones. Nothing was switched off, so a failure leaves the book as it was.
+    // Fallback step 2: insert the new ones. Nothing was switched off, so a failure leaves the book as it was.
     const { data, error: insertError } = await supabase.from('portfolio_positions').insert(fresh.map(({ row }) => row)).select();
     if (insertError) {
       return NextResponse.json(

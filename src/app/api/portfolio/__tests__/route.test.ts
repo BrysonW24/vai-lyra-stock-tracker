@@ -11,6 +11,13 @@ type Filter = [op: 'eq' | 'in', column: string, value: unknown];
 const queries: Array<{ kind: 'select' | 'update'; filters: Filter[] }> = [];
 /** The active rows the book holds: one per lot, so a ticker bought twice is there twice. */
 let activeRows: Array<{ symbol: string }> = [];
+/**
+ * Migration 098's add_holdings_if_absent: 'missing' is a database it has not been applied to (the
+ * route falls back to its read then insert), 'installed' behaves as the function does, 'failing'
+ * is any other database error.
+ */
+let rpcMode: 'missing' | 'installed' | 'failing' = 'missing';
+const rpcCalls: Array<{ name: string; args: { p_holdings: Array<Record<string, unknown>> } }> = [];
 
 interface Query extends PromiseLike<{ data: Array<{ symbol: string }>; error: null }> {
   eq(column: string, value: unknown): Query;
@@ -31,6 +38,26 @@ vi.mock('@/lib/supabase/ticker', () => ({ ensureTickerExists: (symbol: string) =
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }) },
+    rpc: async (name: string, args: { p_holdings: Array<Record<string, unknown>> }) => {
+      rpcCalls.push({ name, args });
+      if (rpcMode === 'missing') {
+        return { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.add_holdings_if_absent(p_holdings) in the schema cache' } };
+      }
+      if (rpcMode === 'failing') return { data: null, error: { code: '22023', message: 'every holding needs a symbol' } };
+      const held = new Set(activeRows.map((row) => row.symbol));
+      const fresh = args.p_holdings.filter((row) => !held.has(String(row.symbol)));
+      inserted.push(...fresh.map((row) => ({ ...row, user_id: 'u1', is_active: true })));
+      activeRows = [...activeRows, ...fresh.map((row) => ({ symbol: String(row.symbol) }))];
+      const sent = args.p_holdings.map((row) => String(row.symbol));
+      return {
+        data: {
+          added: Array.from(new Set(fresh.map((row) => String(row.symbol)))).sort(),
+          already_held: Array.from(new Set(sent.filter((symbol) => held.has(symbol)))).sort(),
+          inserted: fresh.length,
+        },
+        error: null,
+      };
+    },
     from: () => ({
       select: () => query('select'),
       update: (patch: unknown) => {
@@ -56,6 +83,8 @@ beforeEach(() => {
   updates.length = 0;
   queries.length = 0;
   activeRows = [];
+  rpcMode = 'missing';
+  rpcCalls.length = 0;
   ensureTickerExists.mockReset().mockResolvedValue({ ok: true, symbol: 'CBA.AX' });
 });
 
@@ -170,6 +199,72 @@ describe('PUT /api/portfolio only adds to the book', () => {
     expect(updates).toEqual([]);
     expect(inserted).toEqual([]);
     expect(queries).toEqual([]);
+  });
+});
+
+// Migration 098: setup's check and insert are one call under a per-account lock, so two runs at the
+// same moment cannot both add a ticker. The lock itself is proven against Postgres by
+// scripts/add-holdings-if-absent.sql in migrate-from-zero; these tests hold the route's side.
+describe('PUT /api/portfolio with add_holdings_if_absent (migration 098)', () => {
+  it('sends the resolved rows in one call, makes no read or insert of its own, and names results as typed', async () => {
+    rpcMode = 'installed';
+    ensureTickerExists.mockImplementation(async (symbol: string) => ({ ok: true, symbol: symbol === 'CBA' ? 'CBA.AX' : symbol }));
+    activeRows = [{ symbol: 'CBA.AX' }];
+    const res = await PUT(
+      request('PUT', {
+        holdings: [
+          { symbol: 'cba', quantity: 5, averageBuyPrice: 100 },
+          { symbol: 'nvda', quantity: 2, averageBuyPrice: null, purchaseDate: '2026-12-01', brokerageFee: 9.5, notes: 'first lot' },
+        ],
+      }),
+    );
+    expect(await res.json()).toMatchObject({ ok: true, inserted: 1, skipped: [], added: ['NVDA'], alreadyHeld: ['CBA'] });
+    expect(rpcCalls).toHaveLength(1);
+    expect(rpcCalls[0].name).toBe('add_holdings_if_absent');
+    expect(rpcCalls[0].args.p_holdings).toEqual([
+      { symbol: 'CBA.AX', quantity: 5, average_buy_price: 100, brokerage_fee: 0, purchase_date: null, notes: null },
+      { symbol: 'NVDA', quantity: 2, average_buy_price: null, brokerage_fee: 9.5, purchase_date: '2026-12-01', notes: 'first lot' },
+    ]);
+    // No user id is sent: the function acts only for the signed-in user.
+    expect(rpcCalls[0].args.p_holdings.every((row) => !('user_id' in row))).toBe(true);
+    expect(queries).toEqual([]);
+  });
+
+  it('a second run with the same new ticker adds nothing and names it as already held', async () => {
+    rpcMode = 'installed';
+    const body = { holdings: [{ symbol: 'cba', quantity: 5, averageBuyPrice: 100 }] };
+    expect(await (await PUT(request('PUT', body))).json()).toMatchObject({ ok: true, inserted: 1, added: ['CBA'], alreadyHeld: [] });
+    expect(await (await PUT(request('PUT', body))).json()).toMatchObject({ ok: true, inserted: 0, added: [], alreadyHeld: ['CBA'] });
+    expect(inserted).toHaveLength(1);
+  });
+
+  it('when the function is not installed it logs a warning and saves the old way', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const res = await PUT(request('PUT', { holdings: [{ symbol: 'cba', quantity: 5, averageBuyPrice: 100 }] }));
+    expect(await res.json()).toMatchObject({ ok: true, inserted: 1, added: ['CBA'], alreadyHeld: [] });
+    expect(rpcCalls).toHaveLength(1);
+    expect(inserted).toHaveLength(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(warn.mock.calls[0][0]))).toMatchObject({ at: 'portfolio.put', event: 'add_holdings_if_absent_missing', fallback: 'read_then_insert' });
+    warn.mockRestore();
+  });
+
+  it('any other database error changes nothing and is not retried the old way', async () => {
+    rpcMode = 'failing';
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const res = await PUT(request('PUT', { holdings: [{ symbol: 'cba', quantity: 5, averageBuyPrice: 100 }] }));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ ok: false });
+    expect(inserted).toEqual([]);
+    expect(queries).toEqual([]);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('an empty list does not call the database at all', async () => {
+    rpcMode = 'installed';
+    await PUT(request('PUT', { holdings: [] }));
+    expect(rpcCalls).toEqual([]);
   });
 });
 
