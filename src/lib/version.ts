@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.188.163',
+    date: '2026-12-11',
+    title: 'The quick tour is four short steps, opens once for every new visitor on Simple home, and comes back from the account menu',
+    highlights: [
+      'The quick tour never showed on Simple home and could not be reopened. It is now four short steps (Home, your book, setups worth a look, ask and learn) with nothing about features that are switched off, it opens once for every new visitor whether or not they finished setup, and Skip or Finish marks it seen.',
+      'The account menu has Take the tour: on Home it opens at once, from any other page it takes you Home and opens it.',
+    ],
+  },
+  {
     version: '0.188.0',
     date: '2026-12-11',
     title: 'Train 32: your own today, phone fixes, a shared Source link',
