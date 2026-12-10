@@ -64,6 +64,7 @@ import { APP_VERSION } from '@/lib/version';
 import { BrandLogo } from '@/components/BrandLogo';
 import { DataUnavailable, needsLiveData } from '@/components/DataUnavailable';
 import { AlertStatusBadge } from '@/components/AlertStatusBadge';
+import { OfflineBanner } from '@/components/OfflineBanner';
 import { AccountMenu } from '@/components/AccountMenu';
 import { useModalDialog } from '@/components/useModalDialog';
 import { CHANGE_SETUP_HREF } from '@/lib/onboarding-beat';
@@ -323,7 +324,10 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
         {/* Slim rail: the daily-drivers, then one Explore door to everything else. The 30 research
             surfaces used to live here as an icon wall that outran the viewport - they now sit grouped
             in the Explore drawer, so the rail is scannable and the cockpit owns the screen. */}
-        <nav className="mt-2 flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <nav
+          aria-label="Sections"
+          className="mt-2 flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
           {primaryItems.map((item, i) => (
             <Link
               key={item.href}
@@ -527,6 +531,8 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             Live data is unavailable right now. Anything missing here is not an empty book.
           </div>
         )}
+
+        <OfflineBanner />
 
         <main id="main" tabIndex={-1} className="px-3 py-2.5 outline-none md:px-5 md:py-4">
           <DemoConversionCta />

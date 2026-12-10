@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.182.72] - 2026-12-10
+## [0.182.72] - 2026-12-11
 
 Lyra works from the keyboard: skip to the page, see where you are, and menus that keep hold of focus.
 
@@ -16,6 +16,8 @@ Lyra works from the keyboard: skip to the page, see where you are, and menus tha
 - The control in focus is marked with a 2px blue ring with a gap around it, in place of a thin amber line that was hard to find on a white card.
 - The Explore menu and the Quick tour keep Tab inside them while they are open, close on Escape, and put focus back on the button that opened them. The Explore menu has one close button in the Tab order, not two.
 - A "?" help tip closes on Escape and returns focus to its "?".
+- A screen reader no longer hears each company named twice: the logo beside a ticker is silent, and the side rail is a named landmark.
+- When the device is offline a line across the page says so, and the loading screen says "Loading the page" under its dots.
 
 ## [0.182.71] - 2026-12-10
 

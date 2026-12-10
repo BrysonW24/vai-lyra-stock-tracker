@@ -5,8 +5,11 @@
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from 'react';
+import Loading from '@/app/loading';
 import { AppShellClient } from '@/components/AppShellClient';
 import { ProductTour } from '@/components/ProductTour';
+import { TickerLogo } from '@/components/TickerLogo';
 import { TickerQuickSearch } from '@/components/TickerQuickSearch';
 import { MetricHelp } from '@/components/education/MetricHelp';
 import { focusableWithin } from '@/lib/focus-trap';
@@ -171,3 +174,51 @@ describe('a help tip', () => {
     expect(focused()).toBe(trigger);
   });
 });
+
+// Audit V5-063: a screen reader said "Nvidia NVDA" at every logo, and the rail had no name.
+describe('what a screen reader is told', () => {
+  it('names every navigation landmark in the shell', () => {
+    shell();
+    const navs = screen.getAllByRole('navigation', { hidden: true });
+    expect(navs.length).toBeGreaterThan(1);
+    for (const nav of navs) expect(nav.getAttribute('aria-label')).toBeTruthy();
+    expect(new Set(navs.map((nav) => nav.getAttribute('aria-label'))).size).toBe(navs.length);
+  });
+
+  it('keeps a company logo silent, since the ticker is printed beside it', () => {
+    const { container } = render(
+      <p>
+        <TickerLogo symbol="NVDA" companyName="Nvidia" /> NVDA
+      </p>,
+    );
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.queryByLabelText('Nvidia')).toBeNull();
+    expect(container.querySelector('img')?.getAttribute('alt')).toBe('');
+    // A mouse still gets the company name on hover.
+    expect(container.querySelector('[title="Nvidia"]')).not.toBeNull();
+  });
+});
+
+// Audit V5-064: nothing noticed the phone was offline, and the loading screen was three dots.
+describe('a slow or missing connection', () => {
+  const setOnline = (online: boolean) => {
+    Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => online });
+    act(() => void window.dispatchEvent(new Event(online ? 'online' : 'offline')));
+  };
+  afterEach(() => setOnline(true));
+
+  it('says so across the page while offline, and stops when back online', () => {
+    shell();
+    expect(screen.queryByText(/you are offline/i)).toBeNull();
+    setOnline(false);
+    expect(screen.getByRole('status').textContent).toMatch(/You are offline\. Prices and scores on screen will not update/);
+    setOnline(true);
+    expect(screen.queryByText(/you are offline/i)).toBeNull();
+  });
+
+  it('the loading screen says it is loading, in words', () => {
+    render(<Loading />);
+    expect(screen.getByRole('status').textContent).toContain('Loading the page');
+  });
+});
+

@@ -6,9 +6,10 @@ import { BrandLogo } from '@/components/BrandLogo';
  * immediate, on-brand response instead of a blank gap. Especially noticeable in dev,
  * where routes compile on demand.
  */
+// Words are generic on purpose: this one screen stands in for every route.
 export default function Loading() {
   return (
-    <div className="grid min-h-screen place-items-center bg-ground">
+    <div className="grid min-h-screen place-items-center bg-ground" role="status">
       <div className="flex flex-col items-center gap-4">
         <div className="animate-pulse">
           <BrandLogo size={48} />
@@ -19,6 +20,8 @@ export default function Loading() {
           <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-info [animation-delay:-0.15s]" />
           <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-deep" />
         </div>
+        {/* Three dots alone did not say what was happening, to the eye or to a screen reader (V5-064). */}
+        <p className="text-sm text-ink-2">Loading the page</p>
       </div>
     </div>
   );
