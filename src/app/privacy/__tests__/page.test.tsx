@@ -40,7 +40,7 @@ describe('the privacy page says what the code does (rows 307, 318, 328, 338)', (
   it('row 338: a reply is hidden from members, not from the people who run Lyra', () => {
     const text = page();
     expect(text).toContain('other members never see the answer');
-    expect(text).toContain('the people who run Lyra can read it, to run the service');
+    expect(text).toContain('The people who run Lyra can read them, to run the service');
     expect(text).not.toContain('only you see the answer');
   });
 });

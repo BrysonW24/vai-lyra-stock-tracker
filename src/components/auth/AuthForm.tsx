@@ -81,9 +81,10 @@ export function AuthForm({ mode, initialError = null }: { mode: 'login' | 'signu
       </Link>
       <div className="mb-5 flex flex-col items-center gap-2 text-center">
         <BrandLogo size={34} showWordmark />
-        <p className="text-xs text-ink-3">
+        {/* The screen's one main heading; it looks as it did when it was a paragraph. */}
+        <h1 className="text-xs font-normal text-ink-3">
           {mode === 'signup' ? 'Create your operator account' : 'Sign in to your console'}
-        </p>
+        </h1>
       </div>
 
       {demo && (

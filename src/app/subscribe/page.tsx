@@ -8,7 +8,7 @@ import { BRIEFING_NOT_YET, briefingIsOn } from '@/lib/briefing-schedule';
 import { subscribeAvailability } from '@/lib/subscribe-server';
 
 export const metadata: Metadata = {
-  title: { absolute: `${BRAND_NAME} - the evening AI briefing, no account needed` },
+  title: 'The evening AI briefing',
   description: 'What moved in AI for investors, checked against the original sources, on Telegram or by email.',
 };
 

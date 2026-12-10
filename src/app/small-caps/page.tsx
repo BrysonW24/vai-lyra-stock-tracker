@@ -59,7 +59,7 @@ export default async function SmallCapsPage() {
         </SampleNote>
         <section className="terminal-panel glass-hero rounded-panel p-3">
           <h1 className="text-sm font-semibold text-ink">Small caps - catch the emerging markets early</h1>
-          <p className="mt-1 max-w-3xl text-[11px] leading-relaxed text-ink-2">
+          <p className="mt-1 max-w-3xl text-[11px] max-md:text-xs leading-relaxed text-ink-2">
             Find low-cap companies early across the verticals below, trace each one through its whole lifecycle -
             back to the raw materials that feed it and forward to the demand that pays for it - and surface the
             ones already carrying government and big-tech capital. Deterministic research only, never a buy or
@@ -70,7 +70,7 @@ export default async function SmallCapsPage() {
               <Link
                 key={v.slug}
                 href={`/themes/${v.slug}`}
-                className="inline-flex items-center gap-1 max-sm:min-h-8 rounded-full border border-line-strong bg-panel px-2 py-0.5 font-mono text-[9px] text-ink-2 transition hover:border-line-hair hover:text-ink-title"
+                className="inline-flex items-center gap-1 max-md:min-h-11 rounded-full border border-line-strong bg-panel px-2 py-0.5 font-mono text-[9px] max-md:text-xs text-ink-2 transition hover:border-line-hair hover:text-ink-title"
                 title={`${v.name} - ${v.smallCaps} small caps tracked - open the theme dossier`}
               >
                 <span aria-hidden>{v.emoji}</span> {v.name}
@@ -95,13 +95,13 @@ export default async function SmallCapsPage() {
         {/* Full discovery engine below the shortlist. */}
         <div className="space-y-1">
           <h2 className="text-[12px] font-semibold text-ink">Full discovery engine</h2>
-          <p className="text-[10px] leading-snug text-ink-3">
+          <p className="text-[10px] max-md:text-xs leading-snug text-ink-3">
             Every small and micro cap ranked by the deterministic opportunity engine, bucketed and theme-filterable.
           </p>
         </div>
         <SmallCapDiscovery buckets={buckets} themesBySlug={themesBySlug} research={research} />
 
-        <p className="text-[10px] text-ink-dim">
+        <p className="text-[10px] max-md:text-xs text-ink-dim">
           Research only - not financial advice. Scores are deterministic research rankings, not recommendations.
         </p>
       </div>

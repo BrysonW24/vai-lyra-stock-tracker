@@ -8,6 +8,7 @@
  * This is the exact classification handleFinish applies to every /api/watchlist and /api/portfolio
  * response - the highest-stakes branch in the vertical, previously inline and untested.
  */
+import { DEFAULT_ALERTS, DEFAULT_STRATEGY, type AlertPreferences, type CapitalContext, type OperatorProfile, type StrategySelection } from '@/lib/onboarding';
 
 export type SaveOutcome = 'ok' | 'demo' | 'failed';
 
@@ -40,4 +41,104 @@ export function classifySaveResponse(opts: {
 /** True when at least one REAL (non-demo) save failed - the flow must not advance to the success beat. */
 export function shouldBlockCompletion(realFailures: readonly string[]): boolean {
   return realFailures.length > 0;
+}
+
+/*
+ * Running setup again (board row 494). Someone who already has a saved setup must never have it
+ * replaced by a later run's blanks: only what they answered in THIS run is written. These decide
+ * what counts as answered, since the questionnaire starts every run from the same blank defaults.
+ */
+
+const given = (value: unknown) => value !== undefined && value !== null && value !== '';
+
+/** The profile questions answered in this run, and nothing else. */
+export function answeredProfile(profile: OperatorProfile | undefined): OperatorProfile {
+  return Object.fromEntries(Object.entries(profile ?? {}).filter(([, value]) => given(value))) as OperatorProfile;
+}
+
+export function profileAnswered(profile: OperatorProfile | undefined): boolean {
+  return Object.keys(answeredProfile(profile)).length > 0;
+}
+
+/**
+ * Whether this run gave a money answer. The form fills in AUD by itself and the simulations switch
+ * starts off, so neither of those alone is an answer.
+ */
+export function capitalAnswered(capital: CapitalContext | undefined): boolean {
+  if (!capital) return false;
+  const typed = [capital.cashAvailable, capital.monthlyContribution, capital.maxPositionSizePct, capital.defaultTradeAmount, capital.primaryOutcome];
+  return typed.some(given) || capital.simulationEnabled === true || (capital.baseCurrency ?? 'AUD') !== 'AUD';
+}
+
+/** Whether this run picked a strategy: another one than the step opens on, or a setting changed on it. */
+export function strategyAnswered(strategy: StrategySelection | undefined): boolean {
+  if (!strategy) return false;
+  return strategy.strategyId !== DEFAULT_STRATEGY.strategyId || Object.keys(strategy.overrides ?? {}).length > 0;
+}
+
+/**
+ * Whether this run changed the alert choices from the ones the step opens on. Push counts only where
+ * this browser has granted it: elsewhere the step switches it off by itself, which is not an answer.
+ * `changed` is the reader moving the Push switch on this visit (turning it on is what grants it, so
+ * the switch then matches the default and would otherwise read as untouched).
+ */
+export function alertsAnswered(alerts: AlertPreferences | undefined, push: { granted: boolean; changed?: boolean } = { granted: false }): boolean {
+  if (!alerts) return false;
+  if (push.changed) return true;
+  const comparable = (value: AlertPreferences) =>
+    JSON.stringify(
+      Object.entries({ ...value, pushEnabled: push.granted ? value.pushEnabled : false })
+        .filter(([, field]) => field !== undefined)
+        .sort(([a], [b]) => a.localeCompare(b)),
+    );
+  return comparable(alerts) !== comparable(DEFAULT_ALERTS);
+}
+
+/**
+ * Whether this browser has granted Push. Asked while saving, so it reads only the permission and
+ * never throws: a browser missing any part of Push has not granted it.
+ */
+export function pushIsGranted(): boolean {
+  try {
+    return typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && Notification.permission === 'granted';
+  } catch {
+    return false;
+  }
+}
+
+const upperSymbol = (symbol: string) => symbol.toUpperCase().trim();
+
+/**
+ * The tickers the account holds now. Setup only adds to a book: a ticker already held is left alone,
+ * every lot of it, and is changed in Portfolio. Null when the book could not be read; the save
+ * endpoint applies the same rule, so an unread book still loses nothing.
+ */
+export async function loadHeldTickers(): Promise<Set<string> | null> {
+  try {
+    const res = await fetch('/api/portfolio', { cache: 'no-store' });
+    const body = await res.json();
+    if (!res.ok || !body?.ok || !Array.isArray(body.held)) return null;
+    return new Set((body.held as unknown[]).map((symbol) => upperSymbol(String(symbol))));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The tickers in a book kept on this device. A device keeps one row per ticker, so setup cannot add
+ * a second lot there: a typed ticker already on the device is left alone, as on an account.
+ */
+export function heldOnDevice(book: ReadonlyArray<{ symbol: string }>): Set<string> {
+  return new Set(book.map((holding) => upperSymbol(holding.symbol)));
+}
+
+/** The typed holdings setup may send: not a ticker already held, and not one an earlier try of this run added. */
+export function holdingsToAdd<T extends { symbol: string }>(typed: T[], held: Set<string> | null, added: Set<string>): T[] {
+  return typed.filter((holding) => !held?.has(upperSymbol(holding.symbol)) && !added.has(upperSymbol(holding.symbol)));
+}
+
+/** "You already hold NVDA, so it was left as it is. Change it in Portfolio." for one ticker or several. */
+export function alreadyHeldNotice(symbols: string[]): string {
+  const one = symbols.length === 1;
+  return `You already hold ${symbols.join(', ')}, so ${one ? 'it was left as it is' : 'they were left as they are'}. Change ${one ? 'it' : 'them'} in Portfolio.`;
 }

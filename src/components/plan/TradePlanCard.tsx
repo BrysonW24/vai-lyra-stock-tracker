@@ -269,7 +269,7 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
       {!capitalOnFile && (
         <div className="rounded-cell border border-blue-focus/40 bg-blue-tint/60 px-3 py-2 text-xs text-blue-info">
           No account capital is on file, so this starts from a {formatCurrency(defaultAccountSize, activeCurrency)} example.
-          Set your available cash in <Link href="/onboarding" className="underline">guided setup</Link> and the plan will size against your real balance.
+          Set your available cash in <Link href="/onboarding?replay=1" className="underline">guided setup</Link> and the plan will size against your real balance.
         </div>
       )}
 

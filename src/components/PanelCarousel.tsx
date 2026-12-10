@@ -11,18 +11,14 @@ export interface CarouselSlide {
   color?: 'blue' | 'amber' | 'green' | 'violet';
 }
 
-// Each tab carries its colour at all times (muted when idle, saturated when active) so
-// Chart / Setup / Intel are instantly distinguishable. Colours are Lyra gradient stops.
-//
-// The idle label is the colour at 55% in dark. In light that reads 2.3:1 on the white panel
-// (amber #b45309 and green #047857 need about 95% to reach 4.5:1), so in light the idle label is
-// the full colour (5.0:1 and 5.5:1) and the tinted fill and coloured border alone mark the active
-// tab. The light rule is written out per colour so Tailwind can see each class.
+// Each tab carries its colour at all times so Chart / Setup / Intel are instantly distinguishable.
+// The idle label is the full colour, not a faded one (55% read 2.3 to 1 in light and 3.4 in dark):
+// the selected tab is marked by its fill and border. Colours are Lyra gradient stops.
 const ACCENT: Record<string, { active: string; idle: string }> = {
-  blue: { active: 'border-blue-deep bg-blue-tint text-pending', idle: 'border-line bg-panel text-pending/55 [[data-theme=light]_&]:text-pending hover:text-pending' },
-  amber: { active: 'border-accent bg-accent-tint/80 text-accent', idle: 'border-line bg-panel text-accent/55 [[data-theme=light]_&]:text-accent hover:text-accent' },
-  green: { active: 'border-positive bg-positive-tint text-positive', idle: 'border-line bg-panel text-positive/55 [[data-theme=light]_&]:text-positive hover:text-positive' },
-  violet: { active: 'border-pending bg-pending/10 text-pending', idle: 'border-line bg-panel text-pending/55 [[data-theme=light]_&]:text-pending hover:text-pending' },
+  blue: { active: 'border-blue-deep bg-blue-tint text-pending', idle: 'border-line bg-panel text-pending hover:border-pending/60' },
+  amber: { active: 'border-accent bg-accent-tint/80 text-accent', idle: 'border-line bg-panel text-accent hover:border-accent/60' },
+  green: { active: 'border-positive bg-positive-tint text-positive', idle: 'border-line bg-panel text-positive hover:border-positive/60' },
+  violet: { active: 'border-pending bg-pending/10 text-pending', idle: 'border-line bg-panel text-pending hover:border-pending/60' },
 };
 const DEFAULT_ACCENT = {
   active: 'border-accent bg-accent-tint/80 text-accent',

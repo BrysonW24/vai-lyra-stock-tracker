@@ -66,13 +66,19 @@ interface Props {
   canSetTarget?: boolean;
   /** True when there is no capital/holdings yet - shows a start-here nudge instead of empty stats. */
   isEmptyState?: boolean;
+  /** No positions at all (cash may be entered): nothing to grade, so no pace verdict is drawn. */
+  noHoldings?: boolean;
 }
 
-export function GoalCockpit({ goal, actions, orientation, orientationSample = false, baseCurrency = 'USD', totalsNote = null, currentTarget = null, canSetTarget, isEmptyState }: Props) {
+export function GoalCockpit({ goal, actions, orientation, orientationSample = false, baseCurrency = 'USD', totalsNote = null, currentTarget = null, canSetTarget, isEmptyState, noHoldings = false }: Props) {
   const cur = (n: number) => formatCurrency(n, baseCurrency);
   const pace = PACE_META[goal.pace];
   const returnPositive = goal.totalReturnDollars >= 0;
   const lead = actions[0];
+  // No goal set: the milestone ladder is Lyra's own rung, not the reader's target. No progress, pace or
+  // "to go" is drawn toward a number they never chose; the value stands alone with a way to set a goal.
+  const noGoal = goal.targetIsMilestone;
+  const urgentCount = actions.filter((a) => a.urgency === 'exit' || a.urgency === 'urgent').length;
 
   return (
     <section className="terminal-panel glass-hero overflow-hidden rounded-panel">
@@ -83,15 +89,21 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
           <h2 className="text-sm font-semibold text-ink">
             {goal.targetIsMilestone ? 'Your capital' : 'Your goal'}
           </h2>
-          <span className={`ml-auto rounded border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] ${pace.cls}`}>{pace.label}</span>
+          {!noHoldings && !noGoal && (
+            <span className={`ml-auto rounded border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] ${pace.cls}`}>{pace.label}</span>
+          )}
         </div>
 
         <div className="mt-2 flex flex-wrap items-end justify-between gap-2">
           <div>
             <p className="font-mono text-2xl font-semibold leading-none text-ink">{cur(goal.equity)}</p>
             <p className="mt-1 text-[11px] text-ink-3">
-              of <span className="text-ink-title">{cur(goal.target)}</span> {goal.targetIsMilestone ? 'next milestone' : 'target'}
-              {' · '}
+              {noGoal ? null : (
+                <>
+                  of <span className="text-ink-title">{cur(goal.target)}</span> target
+                  {' · '}
+                </>
+              )}
               {goal.returnKnown ? (
                 <span className={goal.returnDoubted ? 'text-ink-3' : returnPositive ? 'text-positive' : 'text-negative-soft'}>
                   {returnPositive ? '+' : ''}{cur(goal.totalReturnDollars)} ({goal.totalReturnPct >= 0 ? '+' : ''}{goal.totalReturnPct}%) {goal.totalReturnDollars < 0 ? 'loss' : 'gain'}{goal.returnDoubted ? ' (split unchecked)' : ''}
@@ -101,22 +113,30 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
               )}
             </p>
           </div>
+          {!noGoal && (
           <div className="text-right">
             <p className="font-mono text-lg font-semibold leading-none text-accent">{goal.progressPct}%</p>
             <p className="mt-0.5 text-[10px] text-ink-3">{cur(goal.remaining)} to go</p>
           </div>
+          )}
         </div>
 
         {/* Progress bar from anchor to target */}
-        <div className="mt-2 h-2 overflow-hidden rounded-full bg-panel">
-          <div className="h-full rounded-full bg-gradient-to-r from-accent-border to-accent" style={{ width: `${goal.progressPct}%` }} />
-        </div>
-        <p className="mt-1.5 text-[11px] leading-snug text-ink-2">{goal.subline}</p>
+        {!noGoal && (
+          <>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-panel">
+              <div className="h-full rounded-full bg-gradient-to-r from-accent-border to-accent" style={{ width: `${goal.progressPct}%` }} />
+            </div>
+            <p className="mt-1.5 text-[11px] leading-snug text-ink-2">{goal.subline}</p>
+          </>
+        )}
+        {/* No goal: no progress or pace, but what the book did against the money put in is still true. */}
+        {noGoal && !noHoldings && <p className="mt-1.5 text-[11px] leading-snug text-ink-2">{goal.returnLine}</p>}
         {totalsNote && <p className="mt-1 text-[11px] leading-snug text-accent">{totalsNote}</p>}
         {canSetTarget && (
           <div className="mt-2 flex items-center gap-2">
             <span className="text-[10px] text-ink-dim">
-              {goal.targetIsMilestone ? 'Climbing the milestone ladder.' : 'Tracking your own target.'}
+              {noGoal ? 'No goal set.' : 'Tracking your own target.'}
             </span>
             <GoalTargetEditor currentTarget={currentTarget} />
           </div>
@@ -127,9 +147,9 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
       <div className="px-3 py-2.5">
         <div className="mb-1.5 flex items-center gap-1.5">
           <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-3">Flagged on your book</p>
-          {lead && lead.kind !== 'all_clear' && (
+          {lead && lead.kind !== 'all_clear' && urgentCount > 0 && (
             <span className="rounded-full bg-negative-soft/15 px-1.5 py-0.5 font-mono text-[9px] text-negative-soft">
-              {actions.filter((a) => a.urgency === 'exit' || a.urgency === 'urgent').length} urgent
+              {urgentCount} urgent
             </span>
           )}
         </div>
@@ -199,7 +219,7 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
         {isEmptyState && (
           <p className="mt-2 text-[11px] leading-snug text-blue-info">
             Add your holdings and set your available cash in{' '}
-            <Link href="/onboarding" className="underline">guided setup</Link>, and this cockpit tracks your goal and flags
+            <Link href="/onboarding?replay=1" className="underline">guided setup</Link>, and this cockpit tracks your goal and flags
             broken setups, risk changes and open setups across your book.
           </p>
         )}

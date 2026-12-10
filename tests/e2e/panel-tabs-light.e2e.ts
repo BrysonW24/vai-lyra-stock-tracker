@@ -56,5 +56,5 @@ test('idle panel tab labels: 4.5:1 or more in light, and still 55% in dark', asy
   // Dark is the page with no data-theme, which is how the app itself switches (lib/theme).
   await page.evaluate(() => document.documentElement.removeAttribute('data-theme'));
   const dark = await read();
-  for (const tab of dark) expect(tab.text[3], `${tab.label} in dark keeps its 55%`).toBeCloseTo(0.55, 2);
+  for (const tab of dark) expect(tab.text[3], `${tab.label} in dark is the full colour, not a faded one`).toBeCloseTo(1, 2);
 });
