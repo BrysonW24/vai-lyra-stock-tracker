@@ -14,7 +14,7 @@ import { formatCurrency, formatSignedNumber, formatSignedPercent } from '@/lib/f
 import { THEME_COMPANIES, getTheme, getNodesForTheme } from '@/lib/world-radar';
 import { buildEmergenceShortlist, LIFECYCLE_LABEL } from '@/lib/small-cap-lifecycle';
 import { companyChainPosition } from '@/lib/value-chain';
-import { buildSignalIntelligence, topConvergence } from '@/lib/signal-intelligence';
+import { buildSignalIntelligence, topConvergence, type SignalConvergence } from '@/lib/signal-intelligence';
 import iposData from '@/lib/generated/ipos.json';
 
 /** Minimal IPO reference shape read off the compiled content layer. */
@@ -108,6 +108,20 @@ function plainDay(iso: string): string {
   return Number.isNaN(d.getTime()) ? iso : new Intl.DateTimeFormat('en-AU', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }).format(d);
 }
 
+/** One convergence as the chat is given it. Old or undated: the date and that it is old, never a score. */
+export function convergenceLine(c: Pick<SignalConvergence, 'entity' | 'name' | 'themeName' | 'kinds' | 'convergenceScore' | 'latestDate'>, nowMs: number): string {
+  const who = `${c.entity} (${c.name}, ${c.themeName})`;
+  if (c.latestDate !== undefined) {
+    const ageDays = (nowMs - Date.parse(c.latestDate)) / 86_400_000;
+    // An unparseable date is not known to be fresh, so it counts as old.
+    if (!(ageDays <= CONVERGENCE_FRESH_DAYS)) {
+      const known = !Number.isNaN(Date.parse(c.latestDate));
+      return `- ${who}: ${known ? `the last read I have is from ${plainDay(c.latestDate)}, which is older than ${CONVERGENCE_FRESH_DAYS} days` : 'the date of the last read is not known'}; there is no current conviction score. Do not quote one.`;
+    }
+  }
+  return `- ${who}: conviction ${c.convergenceScore}/100 from ${c.kinds.length} independent signals [${c.kinds.join(', ')}]${c.latestDate ? `, latest ${c.latestDate}` : ''}.`;
+}
+
 export function buildConvergenceGrounding(momentumBySymbol: Record<string, number> = {}, nowMs: number = Date.now()): string {
   const intel = buildSignalIntelligence(momentumBySymbol, nowMs);
   // A sample or seed convergence is never a reading: only names with a live signal behind them are quoted.
@@ -116,15 +130,7 @@ export function buildConvergenceGrounding(momentumBySymbol: Record<string, numbe
   const lines: string[] = [
     `SIGNAL CONVERGENCE (deterministic cross-signal intelligence - ${intel.stats.dataPoints} data points across ${intel.stats.entities} names, ${intel.stats.liveDataPoints} live; research only):`,
   ];
-  for (const c of top) {
-    const kinds = c.kinds.join(', ');
-    const ageDays = c.latestDate ? (nowMs - Date.parse(c.latestDate)) / 86_400_000 : 0;
-    const stale = c.latestDate !== undefined && ageDays > CONVERGENCE_FRESH_DAYS;
-    const when = !c.latestDate ? '' : stale
-      ? `, newest signal ${plainDay(c.latestDate)}, OLDER than ${CONVERGENCE_FRESH_DAYS} days: say "the last read I have is from ${plainDay(c.latestDate)}" and do not quote the score as current`
-      : `, latest ${c.latestDate}`;
-    lines.push(`- ${c.entity} (${c.name}, ${c.themeName}): conviction ${c.convergenceScore}/100 from ${c.kinds.length} independent signals [${kinds}]${when}.`);
-  }
+  for (const c of top) lines.push(convergenceLine(c, nowMs));
   return lines.join('\n');
 }
 

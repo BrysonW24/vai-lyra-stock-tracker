@@ -28,7 +28,7 @@ export const RELEASES: Release[] = [
     title: 'Ask Lyra no longer quotes an old or sample conviction score as current',
     highlights: [
       'A conviction score built only from sample or seeded context is no longer given to the chat as a reading.',
-      'When the newest signal behind a score is more than 45 days old, the chat is told to say "the last read I have is from <date>" and not to quote the score as current. This fixes NVDA 53/100 "as of 10 June" showing as if live in December.',
+      'When the newest signal behind a score is more than 45 days old, the chat gets the date and that it is old, and no score at all, so there is nothing to quote as current; an unparseable date counts as old. This fixes NVDA 53/100 "as of 10 June" showing as if live in December.',
     ],
   },
   {

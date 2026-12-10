@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildConvergenceGrounding } from '@/lib/ai/chat-context';
+import { buildConvergenceGrounding, convergenceLine } from '@/lib/ai/chat-context';
 import { buildSignalIntelligence } from '@/lib/signal-intelligence';
 
 const DEC_10 = Date.parse('2026-12-10T00:00:00Z');
@@ -18,9 +18,19 @@ describe('a sample or old convergence is never quoted as a reading (row 541)', (
     expect(lines.length).toBeGreaterThan(0);
     for (const line of lines) expect(line).not.toMatch(/latest 2026-06-\d\d/);
     const nvda = lines.find((l) => l.startsWith('- NVDA'));
-    expect(nvda).toContain('newest signal 10 June 2026');
-    expect(nvda).toContain('OLDER than 45 days');
     expect(nvda).toContain('the last read I have is from 10 June 2026');
-    expect(nvda).toContain('do not quote the score as current');
+    expect(nvda).toContain('older than 45 days');
+    expect(nvda).not.toMatch(/\d+\/100/);
+    expect(text).not.toContain('53/100');
+  });
+
+  it('treats an unparseable or missing-day date as old, never as fresh', () => {
+    const base = { entity: 'NVDA', name: 'NVIDIA', themeName: 'AGI Infrastructure', kinds: ['momentum'] as never, convergenceScore: 53 };
+    const bad = convergenceLine({ ...base, latestDate: 'not-a-date' }, DEC_10);
+    expect(bad).toContain('the date of the last read is not known');
+    expect(bad).not.toMatch(/\d+\/100/);
+    expect(convergenceLine({ ...base, latestDate: '2026-12-08' }, DEC_10)).toContain('conviction 53/100');
+    expect(convergenceLine({ ...base, latestDate: '2026-10-27' }, DEC_10)).toContain('conviction 53/100');
+    expect(convergenceLine({ ...base, latestDate: '2026-10-20' }, DEC_10)).not.toMatch(/\d+\/100/);
   });
 });
