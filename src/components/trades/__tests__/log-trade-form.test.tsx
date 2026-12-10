@@ -1,16 +1,22 @@
 // @vitest-environment jsdom
-/** Solo: a plain form logs a trade without chat. */
+/** Solo: a plain form logs a trade without chat, on the REAL local store (only the quote fetch is stubbed). */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-
-const add = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/local-trades', () => ({ addLocalTradeLog: add }));
-
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LogTradeForm } from '@/components/trades/LogTradeForm';
+import { loadLocalHoldings } from '@/lib/local-portfolio';
+import { loadLocalTradeLogs } from '@/lib/local-trades';
 
+beforeEach(() => {
+  const store = new Map<string, string>();
+  Object.defineProperty(window, 'localStorage', {
+    value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) },
+    configurable: true,
+  });
+  vi.stubGlobal('fetch', vi.fn(async () => ({ json: async () => ({ valid: true, price: 100 }) })));
+});
 afterEach(() => {
   cleanup();
-  add.mockReset();
+  vi.unstubAllGlobals();
 });
 
 function fill(symbol: string, shares: string, price: string) {
@@ -18,32 +24,51 @@ function fill(symbol: string, shares: string, price: string) {
   fireEvent.change(screen.getByPlaceholderText('10'), { target: { value: shares } });
   fireEvent.change(screen.getByPlaceholderText('120.50'), { target: { value: price } });
 }
+const submit = () => fireEvent.click(screen.getByText('Log trade'));
 
 describe('LogTradeForm', () => {
-  it('logs the typed shares and price through the local log', async () => {
-    add.mockResolvedValue({ id: 'local-1' });
+  it('logs a buy into the local holdings', async () => {
     const onLogged = vi.fn();
     render(<LogTradeForm onLogged={onLogged} />);
     fill('nvda', '10', '120.5');
-    fireEvent.click(screen.getByText('Log trade'));
+    submit();
     await waitFor(() => expect(onLogged).toHaveBeenCalled());
-    expect(add).toHaveBeenCalledWith(expect.objectContaining({ side: 'buy', symbol: 'NVDA', shares: 10, price: 120.5 }));
+    expect(loadLocalHoldings().find((h) => h.symbol === 'NVDA')?.quantity).toBe(10);
     expect(screen.getByRole('status').textContent).toContain('Logged');
   });
 
-  it('refuses a blank or zero entry without calling the store', () => {
+  it('writes each missing field beside that field', () => {
     render(<LogTradeForm />);
-    fill('NVDA', '0', '120');
-    fireEvent.click(screen.getByText('Log trade'));
-    expect(add).not.toHaveBeenCalled();
-    expect(screen.getByRole('status').textContent).toContain('above zero');
+    fill('', '0', '');
+    submit();
+    const shares = screen.getByPlaceholderText('10');
+    expect(shares.getAttribute('aria-invalid')).toBe('true');
+    const id = shares.getAttribute('aria-describedby')!;
+    expect(document.getElementById(id)!.textContent).toContain('shares');
+    expect(screen.getByPlaceholderText('NVDA').getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByPlaceholderText('120.50').getAttribute('aria-invalid')).toBe('true');
   });
 
-  it('says so when the store refuses', async () => {
-    add.mockResolvedValue(null);
+  it('refuses an oversell beside the shares field, and a never-held sale beside the ticker', async () => {
     render(<LogTradeForm />);
-    fill('ZZZZ', '1', '1');
-    fireEvent.click(screen.getByText('Log trade'));
-    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Could not log'));
+    fill('NVDA', '10', '100');
+    submit();
+    await waitFor(() => expect(loadLocalTradeLogs()).toHaveLength(1));
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'sell' } });
+    fill('NVDA', '50', '100');
+    submit();
+    await waitFor(() => expect(screen.getByPlaceholderText('10').getAttribute('aria-invalid')).toBe('true'));
+    expect(document.getElementById(screen.getByPlaceholderText('10').getAttribute('aria-describedby')!)!.textContent).toContain('hold 10');
+    expect(loadLocalTradeLogs()).toHaveLength(1);
+
+    fill('AAPL', '1', '100');
+    submit();
+    await waitFor(() => expect(screen.getByPlaceholderText('NVDA').getAttribute('aria-invalid')).toBe('true'));
+    expect(loadLocalTradeLogs()).toHaveLength(1);
+  });
+
+  it('keeps the button a 44px target on a phone', () => {
+    render(<LogTradeForm />);
+    expect(screen.getByText('Log trade').className).toContain('min-h-[44px]');
   });
 });

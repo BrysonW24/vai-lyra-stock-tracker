@@ -28,6 +28,7 @@ export const RELEASES: Release[] = [
     title: 'Solo: log a trade with a plain form',
     highlights: [
       'On Solo, the Trades page now has a Log a trade form (bought or sold, ticker, shares, price), so you no longer have to tell chat. It writes the same device log, holdings and cash, with the same Undo.',
+      'A sale bigger than what you hold, or of a name you never held, is refused by the trade log itself, with the reason beside the field. Each problem shows beside its own field.',
     ],
   },
   {
