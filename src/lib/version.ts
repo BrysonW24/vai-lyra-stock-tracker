@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.239',
+    date: '2026-12-11',
+    title: 'Labels wrap instead of being cut off on wider screens',
+    highlights: [
+      'On small caps and themes at tablet and desktop widths, factor labels like Backing, Evidence and Bottleneck, company and theme names, and research lines were cut off. They now wrap or have room, and nothing is truncated.',
+      'The ticker page MACD line and the education page topic summaries and category buttons no longer run out of their boxes on a phone.',
+    ],
+  },
+  {
     version: '0.195.0',
     date: '2026-12-11',
     title: 'Train 39: all seven Change my setup rows, watchlist and nav fixes, honest wording, three-item Home lists',

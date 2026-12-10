@@ -94,7 +94,7 @@ export function SetupScorecard({ signal }: { signal: SignalRow }) {
                 <div className={`h-full ${t.bar}`} style={{ width: `${f.pct}%` }} />
               </div>
               <div className="mt-1 flex items-center justify-between gap-2 text-[10px] leading-tight">
-                <span className="truncate text-ink-3">{r.metric}</span>
+                <span className="min-w-0 break-words text-ink-3">{r.metric}</span>
                 <span className={`shrink-0 ${t.text}`}>{band}</span>
               </div>
             </div>

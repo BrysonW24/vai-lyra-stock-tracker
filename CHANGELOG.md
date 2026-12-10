@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.195.239] - 2026-12-11
+
+Labels wrap instead of being cut off on wider screens.
+
+### Changed
+
+- On small caps and themes at tablet and desktop widths, factor labels like Backing, Evidence and Bottleneck, company and theme names, and research lines were cut off. They now wrap or have room, and nothing is truncated.
+- The ticker page MACD line and the education page topic summaries and category buttons no longer run out of their boxes on a phone.
+
 ## [0.195.0] - 2026-12-11
 
 Train 39.
@@ -4263,7 +4272,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.239...HEAD
+[0.195.239]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.0...v0.195.239
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0

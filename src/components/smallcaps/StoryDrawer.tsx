@@ -47,7 +47,7 @@ function MiniBar({ label, value }: { label: string; value: number }) {
   const pct = Math.min(100, Math.abs(value));
   return (
     <div className="flex items-center gap-1">
-      <span className="w-[52px] shrink-0 max-md:w-28 md:truncate text-[8px] max-md:text-xs uppercase tracking-[0.08em] text-ink-3">{label}</span>
+      <span className="w-28 shrink-0 break-words text-[8px] max-md:text-xs uppercase tracking-[0.08em] text-ink-3">{label}</span>
       <span className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-panel">
         <span className={`absolute inset-y-0 left-0 rounded-full ${barTone(value)}`} style={{ width: `${pct}%` }} />
       </span>
@@ -131,7 +131,7 @@ export function StoryDrawer({ candidate: c, position }: StoryDrawerProps) {
       <div className="flex items-center gap-2">
         <TickerLogo symbol={c.symbol} companyName={c.name} size={16} />
         <span className="font-mono text-[12px] font-semibold text-ink">{c.symbol}</span>
-        <span className="min-w-0 flex-1 md:truncate text-[10px] max-md:text-xs text-ink-3">{c.name}</span>
+        <span className="min-w-0 flex-1 text-[10px] max-md:text-xs text-ink-3">{c.name}</span>
         <span className="shrink-0 text-[10px] max-md:text-xs" title={c.themeName}>{c.themeEmoji}</span>
         <span className={`numeric shrink-0 font-mono text-lg font-semibold ${scoreTone(e.total)}`}>{e.total}</span>
       </div>
@@ -186,7 +186,7 @@ export function StoryDrawer({ candidate: c, position }: StoryDrawerProps) {
             {c.backing.sources.map((s, i) => (
               <li key={`${s.kind}-${s.name}-${i}`} className="flex items-start gap-1 text-[9px] max-md:text-xs leading-snug text-ink-2">
                 <span className="mt-px shrink-0">{BACKER_ICON[s.kind]}</span>
-                <span className="md:line-clamp-2"><span className="font-semibold text-ink-title">{s.name}</span> {s.detail}</span>
+                <span><span className="font-semibold text-ink-title">{s.name}</span> {s.detail}</span>
               </li>
             ))}
           </ul>
@@ -204,9 +204,9 @@ export function StoryDrawer({ candidate: c, position }: StoryDrawerProps) {
               <li key={`${p.themeSlug}-${p.node.id}`} className="text-[9px] max-md:text-xs leading-snug">
                 <div className="flex items-center gap-1 max-md:flex-wrap">
                   <span className="font-mono text-[8px] max-md:text-xs uppercase tracking-[0.1em] text-ink-dim">{p.tierLabel}</span>
-                  <span className="md:truncate font-semibold text-ink-title">{p.node.name}</span>
+                  <span className="font-semibold text-ink-title">{p.node.name}</span>
                   <span className="shrink-0 font-mono text-[8px] max-md:text-xs text-accent" title="Bottleneck score">btl {p.node.bottleneck}</span>
-                  <span className="ml-auto shrink-0 md:truncate text-[8px] max-md:text-xs text-ink-3">{p.themeName}</span>
+                  <span className="ml-auto shrink-0 text-[8px] max-md:text-xs text-ink-3">{p.themeName}</span>
                 </div>
                 {p.node.commodities.length > 0 && (
                   <div className="mt-0.5 flex flex-wrap gap-0.5">
