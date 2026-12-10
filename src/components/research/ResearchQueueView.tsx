@@ -13,6 +13,8 @@ export interface CurrentSnapshot {
   score: number;
   scoreDelta: number;
   close: number;
+  /** When the close was read. A split is counted only if it took effect by that session. */
+  closeAt?: string;
   companyName: string;
   status: string;
 }
@@ -92,7 +94,7 @@ export function ResearchQueueView({ current }: { current: Record<string, Current
           const cur = current[item.symbol];
           const scoreSince = cur && item.savedScore != null ? cur.score - item.savedScore : null;
           const history = splits?.[item.symbol] ?? null;
-          const priceSince = cur && item.savedPrice ? priceSinceSaved(cur.close, item.savedPrice, item.savedAt, history) : null;
+          const priceSince = cur && item.savedPrice ? priceSinceSaved(item.symbol, cur.close, item.savedPrice, item.savedAt, history, cur.closeAt) : null;
           // The split history could not be read, so a change in price may be a split. Say so; do not
           // leave the figure out without a word, and do not show one that may be wrong.
           const priceNotChecked = Boolean(cur && item.savedPrice) && splitReadEnded && history === null;
