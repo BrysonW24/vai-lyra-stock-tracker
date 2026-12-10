@@ -46,6 +46,20 @@ export interface ResolvedAiCredentials {
    * moves to the pool instead of failing. Never set for a caller's own key - their key, their call.
    */
   poolFallback?: boolean;
+  /**
+   * Open-first (row 531): on a `free_pool` resolution for a reader who is entitled to the house key,
+   * the key that answers ONLY if the pool could not. answerWith() logs and counts every use of it -
+   * a paid call is never silent.
+   */
+  houseFallback?: ResolvedAiCredentials;
+}
+
+/**
+ * Open models answer first; the house key is a stated, counted fall-back. On unless LYRA_OPEN_FIRST is
+ * exactly '0'. The browser learns this from /api/ai/status (`openFirst`) so what it says matches.
+ */
+export function openFirstEnabled(): boolean {
+  return process.env.LYRA_OPEN_FIRST?.trim() !== '0';
 }
 
 /** `value` arrives from a request body: trust nothing about its type. */
@@ -110,32 +124,22 @@ export function resolveAiCredentials(
   // A server key requires an authenticated session AND an AI-included entitlement (trial or
   // granted). A signed-in user past their trial never reaches it, exactly like Solo.
   if (opts.authenticated && opts.aiIncluded) {
+    let house: ResolvedAiCredentials | null = null;
     if (provider === 'openai') {
       const hostedKey = clean(process.env.OPENAI_API_KEY);
-      if (hostedKey) {
-        // Model is server-pinned; ignore any client-supplied model on our key.
-        return {
-          provider,
-          apiKey: hostedKey,
-          model: clean(process.env.LYRA_HOSTED_OPENAI_MODEL) || undefined,
-          source: 'hosted_openai',
-          poolFallback: poolOpen,
-        };
-      }
-    }
-
-    if (provider === 'google') {
+      // Model is server-pinned; ignore any client-supplied model on our key.
+      if (hostedKey) house = { provider, apiKey: hostedKey, model: clean(process.env.LYRA_HOSTED_OPENAI_MODEL) || undefined, source: 'hosted_openai' };
+    } else if (provider === 'google') {
       const sharedKey = clean(process.env.GOOGLE_AI_KEY);
-      if (sharedKey) {
-        // Model server-pinned to the configured shared-tier model (or the provider default).
-        return {
-          provider,
-          apiKey: sharedKey,
-          model: clean(process.env.LYRA_SHARED_GOOGLE_MODEL) || undefined,
-          source: 'shared_google',
-          poolFallback: poolOpen,
-        };
+      // Model server-pinned to the configured shared-tier model (or the provider default).
+      if (sharedKey) house = { provider, apiKey: sharedKey, model: clean(process.env.LYRA_SHARED_GOOGLE_MODEL) || undefined, source: 'shared_google' };
+    }
+    if (house) {
+      // Open first: the pool answers, the house key stands behind it and every use of it is counted.
+      if (poolOpen && openFirstEnabled()) {
+        return { provider: poolTargets()[0]!.provider, apiKey: '', model: undefined, source: 'free_pool', houseFallback: house };
       }
+      return { ...house, poolFallback: poolOpen };
     }
   }
 
