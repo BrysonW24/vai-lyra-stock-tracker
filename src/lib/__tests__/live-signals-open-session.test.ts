@@ -6,7 +6,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildLiveSignal, sessionDayOf } from '@/lib/live-signals';
+import { buildLiveSignal, exchangeZoneFor, sessionDayOf } from '@/lib/live-signals';
 
 vi.mock('@/lib/retired-symbols', () => ({ isRetired: async () => false }));
 
@@ -14,7 +14,10 @@ interface ChartOptions {
   lastDay: string;
   /** UTC seconds-of-day of each bar's stamp (the session open). */
   openUtcSeconds: number;
-  zone: string;
+  /** Yahoo's exchangeTimezoneName; null = Yahoo did not send one. */
+  zone: string | null;
+  /** Yahoo sent no timestamps at all. */
+  noTimestamps?: boolean;
   /** Hours the regular session lasts. */
   sessionHours: number;
   /** Drop the newest bar (the series as it stands after yesterday's close). */
@@ -43,8 +46,8 @@ function chart(o: ChartOptions) {
     chart: {
       result: [
         {
-          timestamp,
-          meta: { exchangeTimezoneName: o.zone, currentTradingPeriod: { regular: { start: periodStart, end: periodStart + o.sessionHours * 3600 } } },
+          ...(o.noTimestamps ? {} : { timestamp }),
+          meta: { ...(o.zone ? { exchangeTimezoneName: o.zone } : {}), currentTradingPeriod: { regular: { start: periodStart, end: periodStart + o.sessionHours * 3600 } } },
           indicators: { quote: [{ close: closes, high: closes.map((c) => c + 1), low: closes.map((c) => c - 1), volume }] },
         },
       ],
@@ -118,11 +121,49 @@ describe('buildLiveSignal while the session is open', () => {
     expect(open!.scoredThrough).toBe('2026-12-10');
   });
 
+  it('without a zone from Yahoo an .AX name is dated by its suffix (Sydney), not New York', async () => {
+    vi.setSystemTime(new Date('2026-12-10T23:35:00Z'));
+    stub(chart({ ...SYDNEY, zone: null, lastDay: '2026-12-10', partialLast: true }));
+    const open = await buildLiveSignal('BHP.AX');
+    expect(open!.scoredThrough).toBe('2026-12-10'); // New York would say 2026-12-09... the wrong day
+    stub(chart({ ...US, zone: null, lastDay: '2026-12-10', partialLast: true }));
+    vi.setSystemTime(new Date('2026-12-10T14:35:00Z'));
+    expect((await buildLiveSignal('MSFT'))!.scoredThrough).toBe('2026-12-09');
+    expect(exchangeZoneFor('bhp.ax')).toBe('Australia/Sydney');
+    expect(exchangeZoneFor('MSFT')).toBe('America/New_York');
+  });
+
+  it('with no timestamps the score is still a finished day, and the row says the day could not be read', async () => {
+    vi.setSystemTime(new Date('2026-12-10T14:35:00Z'));
+    stub(chart({ ...US, lastDay: '2026-12-10', partialLast: true, noTimestamps: true }));
+    const open = await buildLiveSignal('MSFT');
+    expect(open!.priceFinal).toBe(false);
+    expect(open!.scoredThrough).toBeNull();
+    expect(open!.volumeRatio).toBeCloseTo(1, 5); // still not the five minutes
+  });
+
   it("dates a bar on the exchange's own day, falling back to New York", () => {
     const stamp = Date.parse('2026-12-10T23:00:00Z') / 1000; // Fri 11 Dec 10:00 in Sydney
     expect(sessionDayOf({ time: [stamp], zone: 'Australia/Sydney' }, 0)).toBe('2026-12-11');
     expect(sessionDayOf({ time: [stamp], zone: null }, 0)).toBe('2026-12-10');
     expect(sessionDayOf({ time: [Number.NaN], zone: null }, 0)).toBeNull();
+  });
+});
+
+describe('volume reads as one figure everywhere', () => {
+  it('no screen or AI grounding rounds the volume ratio to one decimal any more', () => {
+    for (const file of [
+      'src/components/DailyBriefCard.tsx',
+      'src/components/WatchlistTriggerBoard.tsx',
+      'src/lib/ai/chat-context.ts',
+      'src/lib/ai/figures-answer.ts',
+      'src/lib/prime-setups.ts',
+      'src/components/tickers/TickerInsightsPanel.tsx',
+    ]) {
+      const source = readFileSync(file, 'utf8');
+      expect(source, file).not.toMatch(/volumeRatio\.toFixed\(1\)|formatNumber\(\s*s\.volumeRatio,\s*1\)/);
+      expect(source, file).toContain('formatVolumeRatio');
+    }
   });
 });
 

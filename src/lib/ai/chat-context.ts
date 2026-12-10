@@ -11,7 +11,7 @@ import type { MarketContextSnapshot } from '@/lib/market-context';
 import { derivePrimeSetups } from '@/lib/prime-setups';
 import { deriveCatalystRadar } from '@/lib/catalysts';
 import { plainStatus } from '@/lib/ai/plain-signal-words';
-import { formatCurrency, formatSignedNumber, formatSignedPercent } from '@/lib/format';
+import { formatCurrency, formatSignedNumber, formatSignedPercent, formatVolumeRatio } from '@/lib/format';
 import { THEME_COMPANIES, getTheme, getNodesForTheme } from '@/lib/world-radar';
 import { buildEmergenceShortlist, LIFECYCLE_LABEL } from '@/lib/small-cap-lifecycle';
 import { companyChainPosition } from '@/lib/value-chain';
@@ -381,7 +381,7 @@ export function buildGrounding(
   const topSignals = [...data.signals].sort((a, b) => b.score - a.score).slice(0, 8);
   lines.push('TOP SIGNALS:');
   for (const s of topSignals) {
-    lines.push(`- ${s.symbol}: score ${s.score} ${formatSignedNumber(s.scoreDelta, 0)}, RSI ${Math.round(s.rsi)}, MACD ${s.macdState}, vol ${s.volumeRatio.toFixed(1)}x, ${plainStatus(s.status)}`);
+    lines.push(`- ${s.symbol}: score ${s.score} ${formatSignedNumber(s.scoreDelta, 0)}, RSI ${Math.round(s.rsi)}, MACD ${s.macdState}, vol ${formatVolumeRatio(s.volumeRatio)}, ${plainStatus(s.status)}`);
   }
 
   const prime = derivePrimeSetups(data.signals).prime;

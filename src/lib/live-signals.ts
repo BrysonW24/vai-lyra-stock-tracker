@@ -68,6 +68,14 @@ interface Snap {
 /** How long one symbol's price history may take. A healthy call is well under a second. */
 const YAHOO_TIMEOUT_MS = 8_000;
 
+/**
+ * The exchange's time zone from the symbol alone, for when Yahoo does not name one: .AX is the ASX
+ * (Sydney); every other name this app scans trades in New York.
+ */
+export function exchangeZoneFor(symbol: string): string {
+  return symbol.toUpperCase().endsWith('.AX') ? 'Australia/Sydney' : 'America/New_York';
+}
+
 async function fetchOhlcv(symbol: string): Promise<Ohlcv | null> {
   try {
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1y&interval=1d`;
@@ -120,7 +128,7 @@ async function fetchOhlcv(symbol: string): Promise<Ohlcv | null> {
         ? { start: regular.start, end: regular.end }
         : null;
     const zoneName = result?.meta?.exchangeTimezoneName;
-    const zone = typeof zoneName === 'string' && validZone(zoneName) ? zoneName : null;
+    const zone = typeof zoneName === 'string' && validZone(zoneName) ? zoneName : exchangeZoneFor(symbol);
     const answered = Date.parse(res.headers?.get('date') ?? '');
     const readAt = new Date(Number.isFinite(answered) ? answered : Date.now()).toISOString();
     return close.length >= 35 ? { close, high, low, volume, time, period, zone, readAt } : null;

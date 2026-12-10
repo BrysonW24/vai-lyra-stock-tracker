@@ -5,9 +5,9 @@ import { SESSION_OPEN_NOTE_CLASS, sessionOpenNoteText } from '@/components/ticke
  * last FULL session (the same rule the hourly scanner follows - it never scores a bar still forming); only the
  * price and the day's change are live. Says so, with the exchange's own session day. Wraps: never cut at 320.
  */
-export function SessionOpenNote({ scoredThrough }: { scoredThrough?: string | null }) {
+export function SessionOpenNote({ open, scoredThrough }: { open: boolean; scoredThrough?: string | null }) {
+  if (!open) return null;
   const text = sessionOpenNoteText(scoredThrough);
-  if (!text) return null;
   return (
     <p data-testid="session-open-note" className={SESSION_OPEN_NOTE_CLASS}>
       {text}

@@ -116,7 +116,7 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
             </div>
             <PriceAsOfTile daily={isDailyRead(signal, solo)} sample={signal.sample === true} lastUpdated={signal.lastUpdated} final={signal.priceFinal === true} />
           </div>
-          <SessionOpenNote scoredThrough={signal.scoredThrough} />
+          <SessionOpenNote open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} />
         </div>
       </div>
 
