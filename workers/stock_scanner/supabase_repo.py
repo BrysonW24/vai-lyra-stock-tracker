@@ -345,6 +345,7 @@ class SupabaseRepository:
                 take_profit_price=float(row["take_profit_price"]) if row.get("take_profit_price") is not None else None,
                 notes=row.get("notes"),
                 user_id=row.get("user_id"),
+                created_at=row.get("created_at"),
             )
             for row in result.data or []
         ]
@@ -377,6 +378,8 @@ class SupabaseRepository:
                 notes=row.get("notes"),
                 user_id=row.get("user_id"),
                 target_price_set_at=row.get("target_price_set_at"),
+                created_at=row.get("created_at"),
+                updated_at=row.get("updated_at"),
             )
             for row in result.data or []
         ]

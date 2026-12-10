@@ -11,7 +11,7 @@ gives None and the workers send exactly as they did without it.
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
-from typing import Any
+from typing import Any, Callable
 
 from workers.stock_scanner.daily_read import _parse_time, _truthy
 from workers.stock_scanner.logger import get_logger
@@ -108,3 +108,39 @@ class SendQueue:
             missed += len(rows)
         self.client.table(TABLE).delete().eq("kind", kind).lt("slot_date", (now - KEEP).date().isoformat()).execute()
         return missed
+
+
+def queued_send(
+    queue: "SendQueue | None",
+    user_id: str,
+    kind: str,
+    slot: str,
+    day: date,
+    now: datetime,
+    send: Callable[[], Any],
+) -> Any:
+    """Run `send()` (it returns a DispatchResult) through the queue when it is on, or just run it.
+
+    With the queue: the slot goes on it, one caller claims it, and what happened is recorded. Returns
+    None when another run holds or has finished the slot - the caller sends nothing and records nothing.
+    A dispatch that errored hands the slot back ("due") for the next firing. The router's dedupe key
+    still stands behind all of it. With no queue (the flag off, or migration 077 not applied) this is
+    exactly `send()`.
+    """
+    if queue is None:
+        return send()
+    queue.add(user_id, kind, slot, day, now)
+    if not queue.claim(user_id, kind, slot, day, now):
+        return None
+    try:
+        result = send()
+    except Exception:
+        queue.finish(user_id, kind, slot, day, "due", now, "the send raised")
+        raise
+    if not result.ok:
+        queue.finish(user_id, kind, slot, day, "due", now, "the router did not accept it")
+    elif result.deduped:
+        queue.finish(user_id, kind, slot, day, "repeat", now, "the router had already sent it")
+    else:
+        queue.finish(user_id, kind, slot, day, "sent" if result.reached_someone else "not_delivered", now)
+    return result

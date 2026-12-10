@@ -532,7 +532,7 @@ function StatCell({ value, label, big, className = '' }: { value: string; label:
   return (
     <div className={`glass-well rounded-lg px-2 py-1.5 text-center ${className}`}>
       <div className={`font-bold tabular-nums text-ink-title ${big ? 'text-[17px]' : 'text-[14px]'}`}>{value}</div>
-      <div className="mt-0.5 text-[8px] uppercase tracking-wide text-ink-3">{label}</div>
+      <div className="mt-0.5 text-[11px] uppercase tracking-wide text-ink-3">{label}</div>
     </div>
   );
 }

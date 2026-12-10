@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { containFocus, registerDialog } from '@/lib/focus-trap';
 import { MessageSquarePlus, X, Loader2, Check, Lightbulb, ArrowRight } from 'lucide-react';
 
-type Status = 'idle' | 'sending' | 'sent' | 'error';
+type Status = 'idle' | 'sending' | 'sent' | 'notfiled' | 'error';
 type FeedbackType = 'idea' | 'bug' | 'other';
 
 interface FeedbackWidgetProps {
@@ -75,8 +75,11 @@ export function FeedbackWidget({ open: controlledOpen, onClose }: FeedbackWidget
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ type, message: fullMessage, email }),
       });
-      const data = (await res.json()) as { ok?: boolean };
-      if (data.ok) {
+      const data = (await res.json()) as { ok?: boolean; filed?: boolean };
+      if (data.ok && data.filed === false) {
+        // Received but not put on the board: keep the words so it can be sent again.
+        setStatus('notfiled');
+      } else if (data.ok) {
         setStatus('sent');
         setMessage('');
         setEmail('');
@@ -196,6 +199,7 @@ export function FeedbackWidget({ open: controlledOpen, onClose }: FeedbackWidget
                 </label>
 
                 {status === 'error' && <p className="text-[11px] text-negative">Something went wrong - please try again.</p>}
+                {status === 'notfiled' && <p className="text-[11px] text-negative">It was not filed on our board - please try again.</p>}
 
                 <button
                   type="button"
