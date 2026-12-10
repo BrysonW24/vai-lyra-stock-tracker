@@ -28,24 +28,8 @@ export function DualLauncher() {
   const flip = () => setActive((a) => (a === 'chat' ? 'feedback' : 'chat'));
   const open = () => (active === 'chat' ? setChatOpen(true) : setFeedbackOpen(true));
 
-  // Gentle periodic nudge: every 30s bring Feedback forward for 2s, then slide back to Ask Lyra -
-  // a quiet reminder that this control also takes feedback. Never hijacks an open sheet, and stays
-  // still for anyone who prefers reduced motion.
-  useEffect(() => {
-    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const CYCLE_MS = 30_000;
-    const DWELL_MS = 2_000;
-    let dwell: ReturnType<typeof setTimeout> | undefined;
-    const id = setInterval(() => {
-      if (chatOpen || feedbackOpen) return;
-      setActive('feedback');
-      dwell = setTimeout(() => setActive((a) => (a === 'feedback' ? 'chat' : a)), DWELL_MS);
-    }, CYCLE_MS);
-    return () => {
-      clearInterval(id);
-      if (dwell) clearTimeout(dwell);
-    };
-  }, [chatOpen, feedbackOpen]);
+  // Audit V5B-032: the label stays what the reader chose. (A 30-second nudge used to swap it to
+  // Feedback for two seconds, so the same pill read two different things.)
 
   useEffect(() => {
     const onOpen = (event: Event) => {
@@ -61,6 +45,9 @@ export function DualLauncher() {
 
   return (
     <>
+      {/* Audit V5B-032: a clear strip at the foot of every page on a laptop, so the floating pill never
+          sits on the page's last button. The pill only shows from xl up, and so does this. */}
+      <div aria-hidden="true" data-testid="launcher-clearance" className="hidden h-20 xl:block" />
       <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-[max(0.75rem,env(safe-area-inset-right))] z-40 hidden flex-col items-center gap-1.5 xl:bottom-4 xl:flex">
         {/* position dots - a cue only: 6px is no tap target, and the chevron and swipe switch */}
         <div className="flex items-center gap-1.5" aria-hidden="true">

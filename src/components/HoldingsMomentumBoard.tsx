@@ -66,11 +66,13 @@ export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null
       /* ignore */
     }
   }, []);
-  // Per-holding collapse (keyed by symbol). Collapsed hides the chart carousel but
-  // keeps the header + chips, so the board can show every name at a glance.
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  // Per-holding open state (keyed by symbol). Audit V5B-030: every panel starts closed - name,
+  // score and one line - and the chart carousel opens on click, so four live charts no longer make
+  // home seven screens deep. On a laptop the closed panels sit two by two.
+  const [opened, setOpened] = useState<Set<string>>(new Set());
+  const collapsed = useMemo(() => ({ has: (symbol: string) => !opened.has(symbol) }), [opened]);
   const toggleCollapse = (symbol: string) =>
-    setCollapsed((prev) => {
+    setOpened((prev) => {
       const next = new Set(prev);
       if (next.has(symbol)) next.delete(symbol);
       else next.add(symbol);
@@ -163,7 +165,7 @@ export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null
   }
 
   const allCollapsed = slots.length > 0 && slots.every((s) => collapsed.has(s));
-  const toggleAll = () => setCollapsed(allCollapsed ? new Set() : new Set(slots));
+  const toggleAll = () => setOpened(allCollapsed ? new Set(slots) : new Set());
 
   function resetSlots() {
     setSlots(defaultSlots);
@@ -237,7 +239,7 @@ export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-px bg-line">
+      <div className="grid grid-cols-1 gap-px bg-line lg:grid-cols-2">
         {slots.map((symbol, index) => {
           const signal = signalBySymbol.get(symbol);
           const holding = holdingBySymbol.get(symbol);
