@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.128',
+    date: '2026-12-11',
+    title: 'Settings: a true alert preview and a schedule you can read',
+    highlights: [
+      'The sample alert in the notification settings now reads as a real one: "NVDA strong setup", "New strong setup." and the score line. It no longer says "score crossed 80".',
+      'Signed out, the message schedule says to sign in first and switches its controls off. Nothing on it is saved until you do.',
+      'Each schedule time is now a short list of hours (morning 06:00 to 10:00, evening 17:00 to 22:00) instead of 48 half hours. A time you saved earlier stays on the list.',
+    ],
+  },
+  {
     version: '0.195.0',
     date: '2026-12-11',
     title: 'Train 39: all seven Change my setup rows, watchlist and nav fixes, honest wording, three-item Home lists',
