@@ -41,6 +41,11 @@ export type SavedAnswer<T> = { state: 'saved'; value: T } | { state: 'none' } | 
 export interface SavedSetup {
   capital: SavedAnswer<CapitalContext>;
   alerts: SavedAnswer<AlertPreferences>;
+  /**
+   * The account's currency, which can be saved while every money figure is unanswered. `none`: the
+   * account has none. `unknown`: it could not be read, so no currency may be written unless picked.
+   */
+  currency: SavedAnswer<string>;
 }
 
 const UNKNOWN = { state: 'unknown' } as const;
@@ -63,14 +68,18 @@ export async function loadSavedSetup(demoTour: boolean): Promise<SavedSetup> {
       capital: answer(carried?.capital ?? loadOnboardingSummary()?.capital ?? null),
       // A device keeps no alert choices of its own; only a tour's carried setup holds them.
       alerts: answer(carried?.alerts ?? null),
+      // A device's currency lives inside its money answer, nowhere else.
+      currency: NONE,
     };
   }
   try {
     const res = await fetch('/api/onboarding', { cache: 'no-store' });
     const body = await res.json();
-    if (!res.ok || !body?.ok) return { capital: UNKNOWN, alerts: UNKNOWN };
-    return { capital: answer<CapitalContext>(body.capital), alerts: answer<AlertPreferences>(body.alerts) };
+    if (!res.ok || !body?.ok) return { capital: UNKNOWN, alerts: UNKNOWN, currency: UNKNOWN };
+    const currency: SavedAnswer<string> =
+      body.baseCurrency === undefined ? UNKNOWN : typeof body.baseCurrency === 'string' && body.baseCurrency ? { state: 'saved', value: body.baseCurrency } : NONE;
+    return { capital: answer<CapitalContext>(body.capital), alerts: answer<AlertPreferences>(body.alerts), currency };
   } catch {
-    return { capital: UNKNOWN, alerts: UNKNOWN };
+    return { capital: UNKNOWN, alerts: UNKNOWN, currency: UNKNOWN };
   }
 }

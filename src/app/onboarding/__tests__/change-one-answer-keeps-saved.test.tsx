@@ -9,7 +9,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadAlertPrefs, saveAlertPrefsOnDevice } from '@/lib/alert-prefs';
 import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
-import { DEFAULT_ALERTS } from '@/lib/onboarding';
+import { loadDemoCarryover, saveDemoCarryover } from '@/lib/demo-carryover';
+import { createInitialOnboardingState, DEFAULT_ALERTS } from '@/lib/onboarding';
 import { loadOnboardingSummary, saveOnboardingSummary } from '@/lib/onboarding-summary';
 
 let configured = false;
@@ -29,8 +30,12 @@ interface Write {
   body: Record<string, unknown>;
 }
 const writes: Write[] = [];
-/** What GET /api/onboarding answers for the signed-in account. */
-let account: Record<string, unknown> = { ok: true, profile: null, capital: null, alerts: null };
+/**
+ * What GET /api/onboarding answers for the signed-in account. `baseCurrency: null` is an account with
+ * no currency saved; the key left out is a currency that could not be read.
+ */
+const NOTHING_SAVED = { ok: true, profile: null, capital: null, alerts: null, baseCurrency: null };
+let account: Record<string, unknown> = { ...NOTHING_SAVED };
 
 beforeEach(() => {
   const store = new Map<string, string>();
@@ -41,7 +46,7 @@ beforeEach(() => {
   configured = false;
   writes.length = 0;
   replace.mockClear();
-  account = { ok: true, profile: null, capital: null, alerts: null };
+  account = { ...NOTHING_SAVED };
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
@@ -54,6 +59,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  document.cookie = 'lyra_demo=; path=/; max-age=0';
   vi.unstubAllGlobals();
   window.history.replaceState(null, '', '/');
 });
@@ -68,6 +74,7 @@ const pressContinue = async () => {
   await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
 };
 const setupWrites = () => writes.filter((write) => write.url === '/api/onboarding');
+const currencyBox = () => screen.getByRole('combobox', { name: /Account currency/ }) as HTMLSelectElement;
 
 describe('Money to invest, opened from "Change my setup"', () => {
   it('on a device: opens on the saved figure, and an untouched Continue keeps it', async () => {
@@ -113,14 +120,73 @@ describe('Money to invest, opened from "Change my setup"', () => {
     expect(setupWrites()[0].body.alerts).toBeUndefined();
   });
 
-  it('on an account: when the saved answer cannot be read, an untouched Continue posts nothing', async () => {
+  it('on an account: when the saved answer cannot be read, Continue is refused, and Try again opens on what was saved', async () => {
     configured = true;
     account = { ok: false, error: 'Could not read your saved answers.' };
     open('capital');
-    await cashBox();
+    fireEvent.change(await cashBox(), { target: { value: '1' } });
+    expect(screen.getByRole('alert').textContent).toContain('Could not read your saved answers. Try again.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(writes).toEqual([]);
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toContain('Could not read your saved answers. Try again.');
+
+    account = { ok: true, profile: null, capital: { baseCurrency: 'USD', cashAvailable: 80000, simulationEnabled: false }, alerts: null, baseCurrency: 'USD' };
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect((await cashBox()).value).toBe('80,000');
+    expect(currencyBox().value).toBe('USD');
 
     await pressContinue();
     expect(setupWrites()).toEqual([]);
+  });
+
+  it('on an account with no money figures saved: opens on the saved currency, and Continue does not write AUD over it', async () => {
+    configured = true;
+    account = { ...NOTHING_SAVED, baseCurrency: 'USD' };
+    open('capital');
+    await cashBox();
+    expect(currencyBox().value).toBe('USD');
+
+    await pressContinue();
+    for (const write of setupWrites()) expect((write.body.capital as Record<string, unknown>).baseCurrency).toBe('USD');
+  });
+
+  it('on an account with no money figures saved: a figure typed in is saved with the saved currency', async () => {
+    configured = true;
+    account = { ...NOTHING_SAVED, baseCurrency: 'USD' };
+    open('capital');
+    fireEvent.change(await cashBox(), { target: { value: '5000' } });
+
+    await pressContinue();
+    expect(setupWrites()).toHaveLength(1);
+    expect(setupWrites()[0].body.capital).toEqual({ baseCurrency: 'USD', cashAvailable: 5000 });
+  });
+
+  it('when the currency cannot be read, a changed figure is saved with no currency at all', async () => {
+    configured = true;
+    // Money figures read, the currency key left out: the currency read failed.
+    account = { ok: true, profile: null, capital: { cashAvailable: 80000, simulationEnabled: false }, alerts: null };
+    open('capital');
+    fireEvent.change(await cashBox(), { target: { value: '90000' } });
+
+    await pressContinue();
+    expect(setupWrites()).toHaveLength(1);
+    expect(setupWrites()[0].body.capital).toEqual({ cashAvailable: 90000, simulationEnabled: false });
+  });
+
+  it('when the currency cannot be read, one the reader picks is saved', async () => {
+    configured = true;
+    account = { ok: true, profile: null, capital: { cashAvailable: 80000, simulationEnabled: false }, alerts: null };
+    open('capital');
+    await cashBox();
+    fireEvent.change(currencyBox(), { target: { value: 'NZD' } });
+
+    await pressContinue();
+    expect(setupWrites()).toHaveLength(1);
+    expect(setupWrites()[0].body.capital).toEqual({ baseCurrency: 'NZD', cashAvailable: 80000, simulationEnabled: false });
   });
 
   it('a first answer (nothing saved yet) is still saved as shown', async () => {
@@ -163,6 +229,70 @@ describe('Alerts, opened from "Change my setup"', () => {
     expect((setupWrites()[0].body.alerts as Record<string, unknown>).macroAlerts).toBe(true);
     expect(setupWrites()[0].body.capital).toBeUndefined();
     expect(loadAlertPrefs().mode).toBe('custom');
+  });
+});
+
+describe('Alerts on a browser that has not granted Push', () => {
+  // jsdom has no Notification, so this browser cannot be granted Push and the switch opens as off.
+  it('saving another switch writes Push back as it was saved, not this browser\'s "off"', async () => {
+    configured = true;
+    account = { ...NOTHING_SAVED, alerts: { ...DEFAULT_ALERTS, pushEnabled: true } };
+    open('alerts');
+    expect((await screen.findByRole('switch', { name: /iPhone push alerts/i })).getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(screen.getByRole('switch', { name: /Macro/i }));
+
+    await pressContinue();
+    expect(setupWrites()).toHaveLength(1);
+    const sent = setupWrites()[0].body.alerts as Record<string, unknown>;
+    expect(sent.macroAlerts).toBe(true);
+    expect(sent.pushEnabled).toBe(true);
+  });
+
+  it('Push saved as off stays off', async () => {
+    configured = true;
+    account = { ...NOTHING_SAVED, alerts: { ...DEFAULT_ALERTS, pushEnabled: false } };
+    open('alerts');
+    fireEvent.click(await screen.findByRole('switch', { name: /Macro/i }));
+
+    await pressContinue();
+    expect((setupWrites()[0].body.alerts as Record<string, unknown>).pushEnabled).toBe(false);
+  });
+
+  it('on the demo tour: a carried Push choice is kept when another switch is saved', async () => {
+    configured = true;
+    document.cookie = 'lyra_demo=1; path=/';
+    saveDemoCarryover({ ...createInitialOnboardingState('full_setup'), alerts: { ...DEFAULT_ALERTS, pushEnabled: true } }, '2026-12-11T00:00:00Z');
+    open('alerts');
+    fireEvent.click(await screen.findByRole('switch', { name: /Macro/i }));
+
+    await pressContinue();
+    expect(setupWrites()).toEqual([]);
+    expect(loadDemoCarryover()?.alerts).toMatchObject({ macroAlerts: true, pushEnabled: true });
+  });
+});
+
+describe('Alerts when the saved choices cannot be read', () => {
+  it('refuses Continue after a switch is touched, writes nothing, and Try again opens on the saved choices', async () => {
+    configured = true;
+    account = { ok: false, error: 'Could not read your saved answers.' };
+    open('alerts');
+    fireEvent.click(await screen.findByRole('switch', { name: /Macro/i }));
+    expect(screen.getByRole('alert').textContent).toContain('Could not read your saved answers. Try again.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(writes).toEqual([]);
+    expect(replace).not.toHaveBeenCalled();
+
+    account = { ...NOTHING_SAVED, alerts: { ...DEFAULT_ALERTS, strongSetupAlerts: false, pushEnabled: false } };
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(screen.getByRole('switch', { name: /Strong setup/i }).getAttribute('aria-checked')).toBe('false');
+    // The switch touched before the read worked is back on what was saved.
+    expect(screen.getByRole('switch', { name: /Macro/i }).getAttribute('aria-checked')).toBe(String(DEFAULT_ALERTS.macroAlerts));
+
+    await pressContinue();
+    expect(setupWrites()).toEqual([]);
   });
 });
 
