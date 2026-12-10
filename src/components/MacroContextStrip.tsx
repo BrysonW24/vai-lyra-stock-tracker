@@ -41,6 +41,8 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
       href: indicator.sourceUrl,
       source: indicator.source,
       implication: indicator.implication,
+      // A seeded figure says so on itself, so a mixed strip never reads as all live.
+      sample: data.isDemo && !(data.liveOverlay ?? []).includes(indicator.label),
     })),
     {
       key: 'chart-pack',
@@ -50,7 +52,7 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
       href: data.chartPackUrl,
       source: 'RBA',
     },
-  ] as { key: string; label: string; value: string; change: string; href?: string; source?: string; implication?: string }[];
+  ] as { key: string; label: string; value: string; change: string; href?: string; source?: string; implication?: string; sample?: boolean }[];
 
   if (data.indicators.length === 0) {
     return <TapeNote label={`${data.countryCode} Macro`} text="Economy figures unavailable just now." />;
@@ -65,16 +67,12 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
         {/* Honesty chip. This strip was the ONLY sample surface in the app with no badge -
             a frozen cash rate read as live. 'Partly live' once the hourly snapshot overlays
             AUD/USD + ASX 200 (getMacroContextLive); fully seeded rows stay 'Sample'. */}
-        {data.isDemo && (
+        {data.isDemo && !data.liveOverlay?.length && (
           <span
             className="rounded border border-accent-border bg-accent-tint px-1 py-px font-mono text-[8px] uppercase tracking-[0.12em] text-accent"
-            title={
-              data.liveOverlay?.length
-                ? `Live: ${data.liveOverlay.join(', ')} (hourly snapshot). Other rows are seeded reference values as of ${data.asOf}.`
-                : `Seeded reference values as of ${data.asOf} - live RBA/ABS wiring lands next.`
-            }
+            title={`Seeded reference values as of ${data.asOf} - live RBA/ABS wiring lands next.`}
           >
-            {data.liveOverlay?.length ? 'Partial' : 'Sample'}
+            Sample
           </span>
         )}
       </div>
@@ -94,6 +92,7 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
               >
                 <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">{item.label}</span>
                 {item.value && <span className="text-xs font-semibold text-ink-title">{item.value}</span>}
+                {item.sample && <span className="text-[9px] uppercase tracking-[0.1em] text-accent">sample</span>}
                 {item.change && <span className="text-[11px] text-ink-3">{item.change}</span>}
                 {item.implication && <span className="text-[11px] text-ink-dim">- {item.implication}</span>}
                 {!item.value && !item.implication && <ArrowUpRight size={11} className="self-center text-ink-3" />}
@@ -105,6 +104,7 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
               >
                 <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">{item.label}</span>
                 {item.value && <span className="text-xs font-semibold text-ink-title">{item.value}</span>}
+                {item.sample && <span className="text-[9px] uppercase tracking-[0.1em] text-accent">sample</span>}
                 {item.change && <span className="text-[11px] text-ink-3">{item.change}</span>}
                 {item.implication && <span className="text-[11px] text-ink-dim">- {item.implication}</span>}
               </span>

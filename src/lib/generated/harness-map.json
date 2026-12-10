@@ -4,7 +4,7 @@
     "HARNESS.md"
   ],
   "stats": {
-    "sections": 39,
+    "sections": 40,
     "chains": 16,
     "gates": 10,
     "layers": 5
@@ -281,6 +281,7 @@
         ".github/workflows/content-review.yml",
         "supabase/migrations/060_content_feedback.sql",
         "workers/stock_scanner/message_log.py",
+        "workers/stock_scanner/scheduled_send.py",
         "supabase/migrations/081_message_log.sql",
         "supabase/migrations/082_message_events.sql"
       ],
@@ -548,6 +549,18 @@
         "workers/events_worker/",
         "workers/fundamentals_worker/",
         "workers/intelligence_worker/"
+      ],
+      "chains": [
+        "data-integrity"
+      ]
+    },
+    {
+      "section": "Investor filings (SEC 13F into the Investor Radar)",
+      "paths": [
+        "workers/investor_filings/",
+        ".github/workflows/investor-filings.yml",
+        "supabase/migrations/091_investor_filings.sql",
+        "src/lib/investor-filings.ts"
       ],
       "chains": [
         "data-integrity"
