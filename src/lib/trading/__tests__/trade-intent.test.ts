@@ -258,6 +258,12 @@ describe('a typed fee and day (row 396)', () => {
     expect(parseTradeLogIntent('I bought 5 shares of AMD at $120, brokerage $9.50', now)).toEqual({ ...base, fee: 9.5 });
   });
 
+  it('makes a card for the two exact Lyra-walk sentences (row 329), with or without "I" and "shares of"', () => {
+    const walk = { side: 'buy', symbol: 'AMD', notional: 600, shares: 5, price: 120, fee: 9.5, tradedOn: '2026-12-09' };
+    expect(parseTradeLogIntent('bought 5 AMD at 120 yesterday with a $9.50 fee', now)).toEqual(walk);
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 yesterday with a $9.50 fee', now)).toEqual(walk);
+  });
+
   it('reads the day forms: on 2 Dec, yesterday, on Monday, a month first, an ISO date', () => {
     expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 on 2 Dec', now)?.tradedOn).toBe('2026-12-02');
     expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 yesterday', now)?.tradedOn).toBe('2026-12-09');
