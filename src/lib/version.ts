@@ -23,6 +23,18 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.192.2',
+    date: '2026-12-11',
+    title: 'A first holding is not an alarm, a running scan says so, and a ticker page knows your book',
+    highlights: [
+      'A book of one name no longer shows a red 1 urgent: one holding is all of the book by arithmetic, so the concentration warning only appears when there is something to compare it with.',
+      'The Winner tile names a holding only when it is up. With every priced holding down it says None up yet.',
+      'While a scan runs, Home says Scan: Running and keeps the last finished scan beside it. On the very first scan it says First scan under way and Counting, not 0 names.',
+      'A ticker page says when you hold or watch that name and links to Portfolio or Watchlist.',
+      'The Emerging Winner Fundamentals inspected list shows the institutional ownership sentence with its basis instead of cutting it at ten rows.',
+    ],
+  },
+  {
     version: '0.192.0',
     date: '2026-12-11',
     title: 'Train 36: setup that only adds, labelled sign-in, honest figures, GMT days, phone and theme fixes',

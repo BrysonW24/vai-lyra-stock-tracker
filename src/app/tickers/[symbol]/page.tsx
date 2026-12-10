@@ -3,6 +3,7 @@ import { TickerDetail } from '@/components/TickerDetail';
 import { TickerChartView } from '@/components/TickerChartView';
 import { TickerNotScanned } from '@/components/TickerNotScanned';
 import { ResearchSummary } from '@/components/tickers/ResearchSummary';
+import { YourBookOnName } from '@/components/YourBookOnName';
 import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
 import { getDashboardData } from '@/lib/data';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
@@ -57,6 +58,13 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
         <TwinCaptureBeacon eventType="ticker_open" entityType="ticker" entityId={signal.symbol} meta={{ stage: signal.status }} />
+        {/* What the reader already has on this name, with the way to each (board row 574). */}
+        <YourBookOnName
+          symbol={signal.symbol}
+          mode={data.mode}
+          heldLots={data.portfolio.filter((h) => h.symbol.toUpperCase() === signal.symbol.toUpperCase()).length}
+          watching={data.watchlist.some((w) => w.symbol.toUpperCase() === signal.symbol.toUpperCase())}
+        />
         <TickerDetail
           signal={signal}
           chart={

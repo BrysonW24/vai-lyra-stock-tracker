@@ -9,6 +9,7 @@ import { lookupMarketQuote, type MarketQuote } from '@/lib/market/quote';
 import { currencyForSymbol } from '@/lib/symbols';
 import { splitHistories, withSplits } from '@/lib/holding-splits-server';
 import { laterDate, readLevel, type SplitHistory } from '@/lib/level-splits';
+import { pickLatestRun } from '@/lib/latest-run';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
 import dashboardColumns from '@/lib/dashboard-columns.json';
 import { signalChangeLabel } from '@/lib/updates/signal-change-words';
@@ -704,7 +705,8 @@ export async function getDashboardData(): Promise<DashboardData> {
         .select(RUN_COLUMNS)
         .eq('job_name', SCANNER_JOB_NAME)
         .order('started_at', { ascending: false })
-        .limit(1),
+        // A few, not one: the newest may be a scan still running, and the tiles read the newest finished one.
+        .limit(5),
       // The explicit owner filter changes nothing a signed-in user can see (RLS is owner-only) -
       // it lets the read use the (user_id, created_at) index instead of sorting the whole table.
       (userId ? alertsQuery.eq('user_id', userId) : alertsQuery).order('created_at', { ascending: false }).limit(20),
@@ -717,7 +719,8 @@ export async function getDashboardData(): Promise<DashboardData> {
     const retired = new Set(universe.retired ?? []);
     const tickers = mapTickers(universe.tickers);
     const signals = latestSignals(universe.signals, tickers);
-    const latestRun = mapRun(((runsResult.data ?? []) as unknown as RunRecord[])[0] ?? null);
+    const pickedRun = pickLatestRun((runsResult.data ?? []) as unknown as RunRecord[]);
+    const latestRun = { ...mapRun(pickedRun.record), ...(pickedRun.scanning ? { scanning: true } : {}) };
     const alerts = mapAlerts((alertsResult.data ?? []) as unknown as AlertRecord[]);
 
     // Recompute the signal brain from live prices ONCE, up front, and thread the SAME array into

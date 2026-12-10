@@ -6,6 +6,18 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.192.2] - 2026-12-11
+
+A first holding is not an alarm, a running scan says so, and a ticker page knows your book.
+
+### Changed
+
+- A book of one name no longer shows a red 1 urgent: one holding is all of the book by arithmetic, so the concentration warning only appears when there is something to compare it with.
+- The Winner tile names a holding only when it is up. With every priced holding down it says None up yet.
+- While a scan runs, Home says Scan: Running and keeps the last finished scan beside it. On the very first scan it says First scan under way and Counting, not 0 names.
+- A ticker page says when you hold or watch that name and links to Portfolio or Watchlist.
+- The Emerging Winner Fundamentals inspected list shows the institutional ownership sentence with its basis instead of cutting it at ten rows.
+
 ## [0.192.0] - 2026-12-11
 
 Train 36.
@@ -4212,7 +4224,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.2...HEAD
+[0.192.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.0...v0.192.2
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
