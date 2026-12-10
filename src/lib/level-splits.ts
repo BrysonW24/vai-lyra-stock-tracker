@@ -8,8 +8,9 @@
  *
  * Which day a level was set on, and which day it is now, are both read on the exchange's own session
  * calendar (`sessionDay`), per symbol: a split dated the 11th takes effect when that exchange opens
- * on the 11th. Not the UTC day and not New York for an ASX name. The scanner reads the set day the
- * same way (workers/stock_scanner/splits.py, `set_day`).
+ * on the 11th. Not the UTC day, not the reader's date, and not New York for an ASX name. The scanner
+ * reads both days the same way (workers/stock_scanner/splits.py, `set_day` and `session_today`), and
+ * tests/fixtures/level-split-parity.json is one table of cases that both sides' tests read.
  */
 import { formatCurrency } from '@/lib/format';
 import type { Split } from '@/lib/holding-splits';
@@ -31,8 +32,9 @@ const YEAR_MS = 365 * 86_400_000;
 /**
  * The exchange day a level was set on: the session a stored stamp belongs to on that symbol's
  * exchange (before the open it is still the session before). A bare date is taken as that day.
+ * With no symbol it reads as New York, which is what a caller that passes only the stamp gets.
  */
-export function setDay(setAt: string | null | undefined, symbol: string): string | null {
+export function setDay(setAt: string | null | undefined, symbol = ''): string | null {
   if (!setAt || Number.isNaN(Date.parse(setAt))) return null;
   return setAt.length === 10 ? setAt : sessionDay(setAt, symbol);
 }

@@ -11,3 +11,13 @@ export function formatCalendarDate(dateISO: string): string {
   if (!y || !m || !d) return dateISO;
   return new Intl.DateTimeFormat('en-AU', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(Date.UTC(y, m - 1, d)));
 }
+
+/** Whole calendar days from the reader's today (in their zone) to a YYYY-MM-DD date. Negative = passed. */
+export function daysUntilInZone(dateISO: string, now: Date, timeZone: string): number {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  const toUtc = (iso: string) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return Date.UTC(y, m - 1, d);
+  };
+  return Math.round((toUtc(dateISO) - toUtc(today)) / 86_400_000);
+}

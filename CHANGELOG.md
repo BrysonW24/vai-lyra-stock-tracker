@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.184.75] - 2026-12-11
+## [0.185.132] - 2026-12-11
 
 A level you typed is read across a share split on the exchange's own day.
 
@@ -15,6 +15,22 @@ A level you typed is read across a share split on the exchange's own day.
 - Whether a share split has happened yet to a watch level or a plan level is worked out on the session of the exchange the name trades on. It used to go by the UTC day, which is the wrong day for part of every Sydney morning.
 - An ASX name is read on the Sydney session. It used to be read on the New York day, so a level typed after the ASX opened on a split day could be divided as if it were set before the split.
 - A level typed before the exchange opens on a split day is read as set before the split, in the app and in the scanner's alerts alike.
+- The alerts, the digest and the morning guide now decide whether a split has happened on that same exchange day. They used to go by your own date, so for about a day around a split they could divide a level the app had not divided yet.
+
+## [0.185.0] - 2026-12-11
+
+Train 29: a source on every row, a stricter market story, your own yesterday.
+
+### Changed
+
+- Every stored source row now keeps where it came from and when: calendar events, IPOs, fundamentals and market moves keep a source name, a link and the time they were read, and government awards keep a link to the award record on USAspending. Writers keep working if migration 095 is not applied yet.
+- 13F filings now feed the Emerging Winner sponsorship score (tracked managers only, change in shares since the previous quarter), an amended 13F replaces its quarter, and names readers added beyond 200 are scored in rotation instead of being cut alphabetically.
+- The market story guard is stricter: a cause can only be the outlet's own quoted words, any new name or noun the model adds is dropped, headlines match a company by its whole name or ticker, and only headlines after the previous close count.
+- A typed trade's yesterday is your yesterday: the chat sends your time zone, so bought 5 AMD at 120 yesterday works out the day in your zone, and the trade card carries its fee, its day and your zone to the account log.
+- The watch rule form no longer throws a level away in silence: a negative buy-under price or a score above 100 is refused with a message, a second rule for a watched name says it replaced the first, and the Solo watchlist tiles show real counts.
+- Closing in means one thing on every Home tile: the Strong tile, the Near tile and the Prime Setups card come from the same rule, so they can no longer disagree.
+- The Signal Radar's Delta, RSI Delta and Hist Delta tips say since the previous trading day when the scores were read from daily prices, and since the last scan only for rows that kept the stored hourly scan.
+- The Dividends and splits panel gives the time of its read, such as read at 3:42 pm, which stays true while the page is open.
 
 ## [0.184.0] - 2026-12-11
 
@@ -4077,8 +4093,9 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.75...HEAD
-[0.184.75]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.184.75
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.132...HEAD
+[0.185.132]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.185.132
+[0.185.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.185.0
 [0.184.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.184.0
 [0.183.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.183.0
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
