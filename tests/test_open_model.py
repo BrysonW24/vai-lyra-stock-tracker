@@ -298,3 +298,17 @@ def test_json_is_found_inside_a_fence_or_stray_prose_and_nothing_else_is_guessed
     assert om.parse_json_object('Here is the item: {"a": {"b": 1}} Hope that helps.') == {"a": {"b": 1}}
     for junk in (None, "", "no braces", "{not json}", "[1, 2]", '"just a string"'):
         assert om.parse_json_object(junk) is None
+
+
+def test_a_refused_request_names_the_kind_of_refusal_and_never_the_content():
+    """api_400 on its own cannot be told apart (a field, a size, a schema, the model's own JSON).
+    The provider's short error code is kept and shown; its message, which can echo the request, is not."""
+    body = {"error": {"code": "context_length_exceeded", "message": SECRET_ERROR}}
+    outcome = _call("cloudflare:@cf/google/gemma-4-26b-a4b-it", Recorder(FakeResponse(status=400, payload=body)))
+    assert outcome.reason == "api_400" and outcome.note.endswith(": context_length_exceeded")
+    assert SECRET_ERROR not in outcome.note
+    # A code that is not a plain token (it could carry content) is dropped.
+    odd = {"error": {"code": f"bad {SECRET_ERROR}"}}
+    assert _call("cloudflare:@cf/google/gemma-4-26b-a4b-it", Recorder(FakeResponse(status=400, payload=odd))).note.endswith("(400)")
+    # No JSON body: the old note.
+    assert _call("cloudflare:@cf/google/gemma-4-26b-a4b-it", Recorder(FakeResponse(status=400))).note.endswith("(400)")

@@ -133,7 +133,7 @@ def item_case(target: Target, fixture: dict[str, Any], *, universe: list[str], *
     )
     case: dict[str, Any] = {"task": "item", "case": fixture["label"], "target": target.spec, **_speed(completion)}
     if not completion.ok:
-        return {**case, "outcome": completion.reason, "passed": False}
+        return {**case, "outcome": completion.reason, "note": completion.note, "passed": False}
     answer = parse_json_object(completion.text)
     outcome = item_from_answer(answer, article, covered=set(), universe=set(universe))
     # Two different questions. PASSED is about truth: the page was kept or skipped as it should
