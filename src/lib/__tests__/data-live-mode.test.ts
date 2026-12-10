@@ -137,6 +137,37 @@ describe('getDashboardData in live mode', () => {
     expect(holding).toMatchObject({ scanned: true, currentPrice: 130, signalScore: 72, scoreDelta: 5, rsi: 44, macdState: 'improving' });
   });
 
+  it('values each lot of one name from its own overlay, not the first lot\'s', async () => {
+    const lotA = { ...position, id: 'lot-a', quantity: 10, average_buy_price: 100 };
+    const lotB = { ...position, id: 'lot-b', quantity: 2, average_buy_price: 150 };
+    tables.portfolio_positions = { data: [lotA, lotB], error: null };
+    const overlay = (position_id: string, market_value: number, unrealised_pl: number, portfolio_weight_pct: number) => ({
+      ...scoredOverlay(new Date().toISOString()),
+      position_id,
+      market_value,
+      unrealised_pl,
+      unrealised_pl_pct: 10,
+      portfolio_weight_pct,
+    });
+    tables.portfolio_signal_overlay = { data: [overlay('lot-a', 1300, 300, 83.3), overlay('lot-b', 260, -40, 16.7)], error: null };
+    const lots = (await getDashboardData()).portfolio;
+    expect(lots.map((lot) => [lot.id, lot.marketValue, lot.unrealisedPnl, lot.portfolioWeight])).toEqual([
+      ['lot-a', 1300, 300, 83.3],
+      ['lot-b', 260, -40, 16.7],
+    ]);
+  });
+
+  it('a lot whose own overlay is old is valued from the price, not from that overlay', async () => {
+    tables.portfolio_positions = { data: [{ ...position, id: 'lot-a', quantity: 10, average_buy_price: 100 }], error: null };
+    tables.portfolio_signal_overlay = {
+      data: [{ ...scoredOverlay('2020-01-02T00:00:00Z'), position_id: 'lot-a', market_value: 999, unrealised_pl: 5, unrealised_pl_pct: 1, portfolio_weight_pct: 50 }],
+      error: null,
+    };
+    lookupMarketQuote.mockResolvedValue({ valid: true, price: 120, currency: 'AUD' });
+    const [holding] = (await getDashboardData()).portfolio;
+    expect(holding).toMatchObject({ scanned: false, marketValue: 1200, unrealisedPnl: 200 });
+  });
+
   it('goes back to price only when that score is old', async () => {
     tables.portfolio_positions = { data: [position], error: null };
     tables.portfolio_signal_overlay = { data: [scoredOverlay('2020-01-02T00:00:00Z')], error: null };

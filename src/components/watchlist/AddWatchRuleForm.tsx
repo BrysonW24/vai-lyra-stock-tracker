@@ -1,11 +1,13 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { SCORE_BANDS_SENTENCE, WATCH_SCORE } from '@/lib/score-bands';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { accountSave } from '@/lib/account-save';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { Search } from 'lucide-react';
-import { searchUniverse } from '@/lib/universe';
+import { SuggestionNote } from '@/components/SuggestionNote';
+import { useUniverseSearch } from '@/lib/use-universe-search';
 import { addLocalWatchItem } from '@/lib/local-watchlist';
 import { TickerLogo } from '@/components/TickerLogo';
 
@@ -31,7 +33,7 @@ export function AddWatchRuleForm() {
   const [activeIdx, setActiveIdx] = useState(-1);
 
   const query = formData.symbol.trim().toUpperCase();
-  const suggestions = useMemo(() => searchUniverse(query), [query]);
+  const suggestions = useUniverseSearch(query);
   const showSuggestions = focused && query.length > 0 && suggestions.length > 0;
 
   function pickSuggestion(sym: string) {
@@ -175,6 +177,7 @@ export function AddWatchRuleForm() {
                   <div className="flex items-center gap-1.5">
                     <span className="font-mono text-[12px] font-bold text-ink">{s.symbol}</span>
                     <span className="truncate text-[9px] text-ink-dim">{s.name}</span>
+                    <SuggestionNote stock={s} />
                   </div>
                 </div>
               </button>
@@ -211,8 +214,8 @@ export function AddWatchRuleForm() {
       </div>
       <p className="text-[10px] leading-relaxed text-ink-dim">
         {isSupabaseConfigured()
-          ? `Triggers when the signal score reaches your threshold${formData.targetPrice ? ' and price is at/under your buy level' : ''}. Leave as-is to fire on a strong setup (60+).`
-          : 'Your threshold is saved with the name. Left as-is it means a strong setup (60+). This build sends no alerts.'}
+          ? `Triggers when the signal score reaches your threshold${formData.targetPrice ? ' and price is at/under your buy level' : ''}. Leave as-is to fire at ${WATCH_SCORE}. ${SCORE_BANDS_SENTENCE}`
+          : `Your threshold is saved with the name. Left as-is it is ${WATCH_SCORE}. ${SCORE_BANDS_SENTENCE} This build sends no alerts.`}
       </p>
 
       <button
