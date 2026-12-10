@@ -101,4 +101,7 @@ def test_a_read_that_fails_on_part_two_logs_the_part_that_went_and_stays_retryab
     client = _Client([])
     out = ss.send_counted(client, _settings(), user_id="u1", message_type="ai_briefing", messages=["1", "2"], chat_id="c", now=NOW)
     assert out.sent_status == "failed"
-    assert logs == [(client, "u1", "ai_briefing_part", "telegram", "sent")], "the part that went is on the record, under a type the cap does not count"
+    # Both are on the record: the part that went, then the failed attempt (log_send itself writes only accepted sends,
+    # so the failed one is a no-op there). Neither is the capped type, so the retry still sends the whole read.
+    assert logs == [(client, "u1", "ai_briefing_part", "telegram", "sent"), (client, "u1", "ai_briefing", "telegram", "failed")]
+    assert ss.sent_today(_Client([{"type": "ai_briefing_part"}]), "u1", "ai_briefing", now=NOW) == 0, "the cap ignores the part"
