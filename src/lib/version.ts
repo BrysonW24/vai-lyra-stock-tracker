@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.194.181',
+    date: '2026-12-11',
+    title: 'The after-setup tour is four screens and no longer sells the trading bot or the six-model engine',
+    highlights: [
+      'The tour on the activation page was six screens and spent two of them on the Live Trading Bot and the six-model engine, which a new reader cannot use yet. It is now four (market, momentum, console, ready) and says Tour 1 of 4.',
+    ],
+  },
+  {
     version: '0.194.0',
     date: '2026-12-11',
     title: 'Train 38: a true privacy line, honest provenance, stored-scan wording, open models first',
