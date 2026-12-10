@@ -23,15 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.185.36',
+    version: '0.186.34',
     date: '2026-12-11',
     title: 'Adding a watched name again says what happened',
     highlights: [
       'On an account, adding a name you already watch says "Nothing was changed: your earlier rule is kept. Remove it first to set a new one." (Solo replaces the rule and says so; the two now each say what they did.)',
       'A half-typed number such as "1e" in the watch rule price is refused with the same sentence as any other bad level, and a test now pins it.',
     ],
-  },
-  {
+  },  {
     version: '0.186.0',
     date: '2026-12-11',
     title: 'Train 30: filings in the right units, a link to every news source, honest signed-out screens, phone screens you can read',

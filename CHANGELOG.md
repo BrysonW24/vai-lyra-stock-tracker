@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.185.36] - 2026-12-11
+## [0.186.34] - 2026-12-11
 
 Adding a watched name again says what happened.
 
@@ -4108,8 +4108,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.36...HEAD
-[0.185.36]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.185.36
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.34...HEAD
+[0.186.34]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.186.34
 [0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0
 [0.185.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.185.0
 [0.184.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.184.0
