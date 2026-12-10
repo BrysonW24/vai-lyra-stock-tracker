@@ -145,6 +145,20 @@ const filterLabels: Array<{ value: FilterMode; label: string }> = [
   { value: 'delta_gt_8', label: 'Delta > 8' },
 ];
 
+/** What each filter keeps, in one plain line. The rules are the ones in the filter below. */
+const FILTER_GLOSS: Record<FilterMode, string> = {
+  all: 'Every name Lyra scans.',
+  strong: 'Names the engine tags Strong Setup.',
+  watchlist: 'Names the engine tags Watchlist Setup, plus the names on your own list.',
+  portfolio: 'Names you hold.',
+  weakening: 'Names tagged Weakening, Invalidated or Overextended.',
+  rsi_lt_50: 'Names with an RSI under 50. RSI runs from 0 to 100.',
+  macd_rising: 'Names whose MACD histogram rose since the last scan.',
+  near_low: 'Names priced within 10% of their 60-period low.',
+  above_200: 'Names priced at or above their 200-day average.',
+  delta_gt_8: 'Names whose score rose by more than 8 points since the last scan.',
+};
+
 // One shared empty list: a fresh [] default on every render re-ran the ownership effect, which set
 // state, which rendered again, without end, the first time anything on the table changed.
 const NO_SYMBOLS: string[] = [];
@@ -285,7 +299,7 @@ export function SignalTable({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-3 py-3">
         <div>
           <div className="flex items-center gap-1.5">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">{title}</p>
+            <p className="text-[11px] max-md:text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">{title}</p>
             <HelpDrawer
               title="What do these columns mean?"
               subtitle="Every column on the radar, in plain English"
@@ -299,18 +313,19 @@ export function SignalTable({
         </div>
         {!compact && (
           <div className="flex flex-wrap items-center gap-2">
-            <label className="flex h-[44px] items-center gap-2 rounded-cell border border-line-strong bg-panel px-2 text-[11px] text-ink-3 sm:h-8">
+            <label className="flex h-[44px] items-center gap-2 rounded-cell border border-line-strong bg-panel px-2 text-[11px] max-md:text-xs text-ink-3 sm:h-8">
               <Search size={14} />
               <input
-                className="w-32 bg-transparent font-mono text-xs text-ink-title outline-none placeholder:text-ink-dim"
+                className="w-32 bg-transparent font-mono text-base text-ink-title outline-none placeholder:text-ink-dim sm:text-xs"
+                aria-label="Search by ticker or company"
                 placeholder="Ticker"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
               />
             </label>
-            <label className="flex h-[44px] items-center gap-2 rounded-cell border border-line-strong bg-panel px-2 text-[11px] text-ink-3 sm:h-8">
+            <label className="flex h-[44px] items-center gap-2 rounded-cell border border-line-strong bg-panel px-2 text-[11px] max-md:text-xs text-ink-3 sm:h-8">
               <ListFilter size={14} />
-              <select aria-label="Sort signals by" className="bg-transparent font-mono text-xs text-ink-title outline-none" value={sort} onChange={(event) => setSort(event.target.value as SortMode)}>
+              <select aria-label="Sort signals by" className="bg-transparent font-mono text-base text-ink-title outline-none sm:text-xs" value={sort} onChange={(event) => setSort(event.target.value as SortMode)}>
                 <option value="score">Score</option>
                 <option value="delta">Score Delta</option>
                 <option value="ticker">Ticker</option>
@@ -322,7 +337,7 @@ export function SignalTable({
             <AllColumnsButton all={allColumns} onChange={setAllColumns} hidden={hiddenColumns(columnFroms, tableBoxRem)} />
             <button
               type="button"
-              className="flex h-11 items-center gap-2 rounded-cell border border-line-strong bg-panel px-2 text-[11px] text-ink-2 transition hover:text-ink sm:h-8"
+              className="hidden h-8 items-center gap-2 rounded-cell border border-line-strong bg-panel px-2 text-[11px] max-md:text-xs text-ink-2 transition hover:text-ink md:flex"
               onClick={() => setDense((value) => !value)}
             >
               <Rows3 size={14} />
@@ -333,12 +348,13 @@ export function SignalTable({
       </div>
 
       {!compact && (
-        <div className="flex gap-1 overflow-x-auto border-b border-line px-3 py-2">
+        <div role="group" aria-label="Filter the radar" className="flex gap-1 overflow-x-auto border-b border-line px-3 py-2 max-md:gap-2">
           {filterLabels.map((item) => (
             <button
               type="button"
+              aria-pressed={filter === item.value}
               className={[
-                'shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] transition max-sm:min-h-8 max-sm:px-3',
+                'shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] max-md:text-xs transition max-md:min-h-11 max-md:min-w-11 max-md:px-3 max-md:text-xs',
                 filter === item.value
                   ? 'border-accent bg-accent-tint/80 text-accent'
                   : 'border-line-strong bg-panel text-ink-3 hover:text-ink-title',
@@ -350,6 +366,11 @@ export function SignalTable({
             </button>
           ))}
         </div>
+      )}
+      {!compact && (
+        <p data-filter-gloss className="border-b border-line px-3 py-2 text-xs text-ink-2 md:hidden">
+          <span className="font-semibold text-ink">{filterLabels.find((item) => item.value === filter)?.label}:</span> {FILTER_GLOSS[filter]}
+        </p>
       )}
 
       <div ref={tableBox} className={FIT_BOX}>
@@ -452,30 +473,37 @@ export function SignalTable({
             No signals match{search ? ` "${search}"` : ''} with the current filter.
           </p>
         )}
+        {rows.length > 0 && (
+          <p className="px-3 py-2 text-xs text-ink-3">Score out of 100, with its change in points since the last scan. Tap a name for the rest.</p>
+        )}
+        {/* A phone row carries three things: the status, the score and its change. The rest is one tap away. */}
         {rows.slice(0, mobileVisible).map((signal) => (
           <button
             type="button"
             onClick={() => openSignal(signal)}
-            className="block w-full px-3 py-2 text-left transition hover:bg-line/30"
+            className="flex min-h-11 w-full items-center gap-3 px-3 py-2.5 text-left transition hover:bg-line/30"
             key={signal.symbol}
           >
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={16} />
-                  <span className="font-mono text-sm font-semibold text-ink">{signal.symbol}</span>
-                  <StatusBadge status={signal.status} signal={signal} />
-                  <span className="ml-auto truncate text-[10px] text-accent">{stateLabel(signal.actionState, direct)}</span>
-                </div>
-                <p className="mt-0.5 truncate font-mono text-[10px] text-ink-2">
-                  {formatCurrency(signal.close)} | RSI {formatNumber(signal.rsi)}{trendArrow(signal.rsiDelta)} | Hist {formatNumber(signal.macdHistogram, 2)}{trendArrow(signal.histDelta)} | Vol {formatNumber(signal.volumeRatio, 2)}x
-                </p>
-              </div>
-              <div className="shrink-0 text-right font-mono">
-                <p className="text-base font-semibold leading-none text-ink">{signal.score}</p>
-                <p className={`text-[11px] ${toneClass(signal.scoreDelta)}`}>{formatSignedNumber(signal.scoreDelta, 0)}</p>
-              </div>
-            </div>
+            <span className="shrink-0">
+              <TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={20} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="font-mono text-base font-semibold text-ink">{signal.symbol}</span>
+                <StatusBadge status={signal.status} signal={signal} />
+              </span>
+              <span className="block truncate text-xs text-ink-3">{signal.companyName}</span>
+            </span>
+            <span className="shrink-0 text-right font-mono tabular-nums">
+              <span className="block text-base font-semibold text-ink">
+                <span className="sr-only">Score </span>
+                {signal.score}
+              </span>
+              <span className={`block text-xs ${toneClass(signal.scoreDelta)}`}>
+                <span className="sr-only">Change </span>
+                {formatSignedNumber(signal.scoreDelta, 0)} pts
+              </span>
+            </span>
           </button>
         ))}
         {rows.length > mobileVisible && (
