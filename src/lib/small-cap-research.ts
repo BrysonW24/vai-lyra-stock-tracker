@@ -1,4 +1,5 @@
 import { listAwards } from '@/lib/gov-awards';
+import { measuredOr } from '@/lib/not-available';
 import { SMART_MONEY } from '@/lib/smart-money';
 import {
   FILING_CAVEAT,
@@ -179,7 +180,8 @@ function buyerVolumeScore(signal?: SignalRow): number {
 
 function technicalScore(signal?: SignalRow): number {
   if (!signal) return 50;
-  const rsi = signal.rsi || 50;
+  // A real RSI of 0 is a reading; only a missing one stands in as neutral (row 516, C6).
+  const rsi = measuredOr(signal.rsi, 50);
   const rsiComponent = rsi >= 40 && rsi <= 65 ? 12 : rsi > 78 ? -10 : 0;
   const macdComponent = signal.histogramSlope > 0 ? 10 : signal.macdHistogram > 0 ? 6 : 0;
   return clamp(signal.score * 0.8 + rsiComponent + macdComponent);
