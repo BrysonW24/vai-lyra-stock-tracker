@@ -216,9 +216,8 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
       icon: BellRing,
       faces: soloMode
         ? [
-            { label: 'Alerts', value: 'In-console', detail: 'No background delivery', tone: 'text-ink-2' },
-            { label: 'Storage', value: 'Device', detail: 'No destinations collected', tone: 'text-blue-info' },
-            { label: 'Cloud', value: 'Off', detail: 'Solo accountless mode', tone: 'text-ink-3' },
+            // One plain line, not three tiles of internal words (row 454, V4-134).
+            { label: 'Solo', value: 'Saved on this device', detail: 'No alerts are sent from Solo', tone: 'text-ink-2' },
           ]
         : [
             { label: 'Alerts', value: formatNumber(data.latestRun.alertsSent, 0), detail: `${data.latestRun.portfolioOverlaysCreated} holdings, ${data.latestRun.watchlistOverlaysCreated} watched`, tone: 'text-blue-focus' },

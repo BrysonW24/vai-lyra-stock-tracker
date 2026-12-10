@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.125',
+    date: '2026-12-11',
+    title: 'The price chart opens on the price, and Solo says where your book lives in one line',
+    highlights: [
+      'The full price chart on a ticker page opens without TradingView\'s drawing toolbar, so a new reader meets the price first. A Drawing tools button beside the intervals brings it back for anyone who wants it.',
+      'On Solo, the three status tiles (In-console, Device, Off) are one: Saved on this device. No alerts are sent from Solo.',
+    ],
+  },
+  {
     version: '0.195.0',
     date: '2026-12-11',
     title: 'Train 39: all seven Change my setup rows, watchlist and nav fixes, honest wording, three-item Home lists',

@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.195.125] - 2026-12-11
+
+The price chart opens on the price, and Solo says where your book lives in one line.
+
+### Changed
+
+- The full price chart on a ticker page opens without TradingView's drawing toolbar, so a new reader meets the price first. A Drawing tools button beside the intervals brings it back for anyone who wants it.
+- On Solo, the three status tiles (In-console, Device, Off) are one: Saved on this device. No alerts are sent from Solo.
+
 ## [0.195.0] - 2026-12-11
 
 Train 39.
@@ -4263,7 +4272,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.125...HEAD
+[0.195.125]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.0...v0.195.125
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
