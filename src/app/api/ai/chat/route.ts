@@ -286,6 +286,7 @@ export async function POST(request: NextRequest) {
           ...typed,
           estPrice: price ?? undefined,
           estPriceAsOf: price ? (quote?.asOf ?? undefined) : undefined,
+          estPriceSource: price ? (quote?.source ?? undefined) : undefined,
           estShares,
           estCashAfter,
         },

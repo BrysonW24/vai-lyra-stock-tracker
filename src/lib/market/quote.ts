@@ -14,6 +14,8 @@ export interface MarketQuote {
   previousClose?: number | null;
   /** ISO instant the price is from, when the source gives one. */
   asOf?: string | null;
+  /** Who the price came from, as the reader is told (the trade card names it). */
+  source?: string;
   /** Set when Lyra no longer covers the name: the source was not asked. */
   retired?: boolean;
   error?: string;
@@ -114,5 +116,6 @@ export async function lookupMarketQuoteUncached(rawIn: string): Promise<MarketQu
     changePercent,
     previousClose: prev,
     asOf: typeof meta.regularMarketTime === 'number' ? new Date(meta.regularMarketTime * 1000).toISOString() : null,
+    source: 'Yahoo Finance',
   };
 }

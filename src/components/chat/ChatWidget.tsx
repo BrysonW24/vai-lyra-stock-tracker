@@ -36,6 +36,8 @@ interface ProposedAction {
   estPrice?: number;
   /** ISO instant of that price. */
   estPriceAsOf?: string;
+  /** Who the price came from, as the quote gave it. */
+  estPriceSource?: string;
 }
 
 const figure = (n: number, digits = 4) => n.toLocaleString('en-US', { maximumFractionDigits: digits });
@@ -54,7 +56,7 @@ function willRecord(action: ProposedAction): string {
   }
   const amount = `Records $${figure(action.notional ?? 0, 2)} with today's date`;
   return action.estShares && action.estPrice
-    ? `${amount}: about ${figure(action.estShares, 2)} shares at $${figure(action.estPrice)}${action.estPriceAsOf ? ` (Yahoo Finance quote, ${quoteTime(action.estPriceAsOf)})` : ''}. The price is checked again when you confirm.`
+    ? `${amount}: about ${figure(action.estShares, 2)} shares at $${figure(action.estPrice)}${action.estPriceAsOf ? ` (${action.estPriceSource ? `${action.estPriceSource} quote` : 'quote'}, ${quoteTime(action.estPriceAsOf)})` : ''}. The price is checked again when you confirm.`
     : `${amount}. The share count is worked out from the price when you confirm.`;
 }
 
@@ -732,12 +734,12 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                               {m.recorded ? ` Recorded ${figure(m.recorded.shares, 4)} shares at $${figure(m.recorded.price)}.` : ''}
                             </span>
                             {m.action.type === 'log_trade' && (
-                              <Link href="/trades" className="ml-auto inline-flex items-center gap-1 rounded border border-line-strong bg-panel px-1.5 py-0.5 text-xs text-ink-2 transition hover:text-ink">
+                              <Link href="/trades" className="ml-auto inline-flex items-center justify-center gap-1 rounded border border-line-strong bg-panel px-1.5 py-0.5 text-xs text-ink-2 transition hover:text-ink max-sm:min-h-[44px] max-sm:px-3">
                                 Open trade log <ArrowUpRight size={10} />
                               </Link>
                             )}
                             {m.undoId && (
-                              <button type="button" onClick={() => undoAction(i)} className="inline-flex items-center gap-1 rounded border border-negative/25 bg-negative/10 px-1.5 py-0.5 text-xs uppercase tracking-wide text-negative-soft transition hover:bg-negative/15">
+                              <button type="button" onClick={() => undoAction(i)} className="inline-flex items-center justify-center gap-1 rounded border border-negative/25 bg-negative/10 px-1.5 py-0.5 text-xs uppercase tracking-wide text-negative-soft transition hover:bg-negative/15 max-sm:min-h-[44px] max-sm:px-3">
                                 <Undo2 size={9} /> Undo
                               </button>
                             )}
