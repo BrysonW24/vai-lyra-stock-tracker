@@ -25,7 +25,7 @@ from zoneinfo import ZoneInfo
 from workers.stock_scanner.config import Settings
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.models import PortfolioPosition
-from workers.stock_scanner.notification_dispatch import dispatch_notification
+from workers.stock_scanner.notification_dispatch import dispatch_notification, log_dispatch_outcome
 from workers.stock_scanner.review_job import format_pct
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
@@ -179,6 +179,7 @@ def send_cgt_notices(
                 notification_type="cgt_anniversary",
                 url="/portfolio",
             )
-            if result.reached_someone:
+            kind = log_dispatch_outcome(LOGGER, "CGT radar", user_id, result, symbol=notice.symbol, band=notice.band)
+            if kind == "reached":
                 sent += 1
     return sent

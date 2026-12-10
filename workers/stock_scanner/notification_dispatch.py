@@ -44,6 +44,37 @@ class DispatchResult:
         return "suppressed" if self.delivered is False else "sent"
 
 
+def classify_dispatch(result: DispatchResult) -> str:
+    """One word for what a dispatch did: 'reached', 'deduped', 'failed' or 'suppressed'.
+    'suppressed' = the router accepted it and then held it back (the reader's mute, relevance
+    floor, no connected channel); 'failed' = the dispatch itself errored."""
+    if not result.ok:
+        return "failed"
+    if result.deduped:
+        return "deduped"
+    return "reached" if result.reached_someone else "suppressed"
+
+
+def log_dispatch_outcome(logger, job: str, user_id: str, result: DispatchResult, **extra: object) -> str:
+    """Log one line for one reader's dispatch and return its classification. Outcome flags only:
+    never the title or body, and the reader is an opaque account id (no email). `extra` is for
+    non-sensitive labels such as a ticker or an event kind."""
+    kind = classify_dispatch(result)
+    labels = "".join(f" {key}={value}" for key, value in extra.items())
+    logger.info(
+        "%s dispatch: user=%s%s outcome=%s ok=%s deduped=%s delivered_channels=%s error=%s",
+        job,
+        user_id,
+        labels,
+        kind,
+        result.ok,
+        result.deduped,
+        (result.response or {}).get("deliveredChannels"),
+        result.error_message,
+    )
+    return kind
+
+
 def alert_type_to_notification_type(alert_type: str) -> str:
     if alert_type.startswith(("watchlist_price_move", "reader_level_")):
         return "watchlist_price_move"

@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.177.8',
+    date: '2026-12-10',
+    title: 'Macro, tax-date and earnings alerts now record how each send went',
+    highlights: [
+      'The Fed and macro briefs, the capital-gains anniversary notices and the earnings and IPO notices now log, for each reader, whether it reached them, was already sent, was held back by their settings, or failed.',
+      'These jobs still finish normally on a day where nobody is reached, since that is usual for them.',
+    ],
+  },
+  {
     version: '0.177.7',
     date: '2026-12-10',
     title: 'A missed RBA rate alert now says why',

@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.177.8] - 2026-12-10
+
+Macro, tax-date and earnings alerts now record how each send went.
+
+### Changed
+
+- The Fed and macro briefs, the capital-gains anniversary notices and the earnings and IPO notices now log, for each reader, whether it reached them, was already sent, was held back by their settings, or failed.
+- These jobs still finish normally on a day where nobody is reached, since that is usual for them.
+
 ## [0.177.7] - 2026-12-10
 
 A missed RBA rate alert now says why.
@@ -3914,7 +3923,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.7...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.8...HEAD
+[0.177.8]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.7...v0.177.8
 [0.177.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.6...v0.177.7
 [0.177.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.177.6
 [0.176.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.6...v0.176.0
