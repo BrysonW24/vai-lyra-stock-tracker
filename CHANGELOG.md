@@ -28,6 +28,7 @@ Calculators take a typed figure and say what is wrong.
 - Position Size: an emptied entry stays empty, and a stop above or equal to the entry, a negative price or an impossible price gets one plain sentence under the box. The answer panel says why it is empty where it used to disappear.
 - Shares show as whole shares (100, not 100.0000); tick "Show part shares" for the fraction.
 - Share prices on the Dividends and Dollar-Cost Avg calculators are typed boxes, no longer capped at $500.
+- The Position Size answer never hides a fraction: when whole shares are shown and the sum is not whole, a line gives the exact figure (12 shares, exact figure 12.3450), and "Show part shares" puts it in the answer.
 
 ## [0.182.82] - 2026-12-10
 
@@ -38,6 +39,8 @@ Trade plan and Solo profile say what is wrong under the box.
 - Trade plan: a stop above the entry, a target below it, a risk outside 0.1 to 5%, a max position outside 1 to 100% or an impossible price now gets one plain sentence under the row saying what to type. The plan shows no figures until the boxes are right, and no longer calls a wrong-side stop "No stop set".
 - Solo profile: an email that is not an email is no longer saved with a tick. The box says "That does not look like an email address" and what to type; the name is capped at 60 characters.
 - Every trade plan label is tied to its box for screen readers.
+- The Solo profile name and email boxes are 44px tall on a phone, like the trade plan boxes.
+
 ## [0.182.0] - 2026-12-10
 
 Train 26: SEC 13F filings, stock-only regime, level alert switch, one-a-day reads.

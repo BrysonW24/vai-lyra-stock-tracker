@@ -75,7 +75,7 @@ const toneClass: Record<'danger' | 'warn' | 'info', string> = {
   info: 'border-blue-focus/40 bg-blue-tint/60 text-blue-info',
 };
 
-const labelCls = 'text-[11px] uppercase tracking-[0.14em] text-ink-3';
+const labelCls = 'text-[11px] max-md:text-xs uppercase tracking-[0.14em] text-ink-3';
 const glossCls = 'mt-1.5 text-xs leading-relaxed text-ink-3';
 const NO_NAMES: readonly string[] = [];
 const inputCls = 'mt-1 min-h-[44px] w-full rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-sm text-ink focus:border-blue-focus focus:outline-none sm:min-h-0';
@@ -356,7 +356,7 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
         <div className="terminal-panel overflow-hidden rounded-panel">
           <div className="flex items-center justify-between border-b border-line px-3 py-3">
             <span className="text-sm font-semibold text-ink">Plan for {plan.symbol}</span>
-            <button type="button" onClick={copyTicket} className="min-h-[44px] rounded-cell border border-line-strong px-2 py-1 text-[11px] uppercase tracking-[0.12em] text-ink-2 hover:border-line-hair sm:min-h-0">
+            <button type="button" onClick={copyTicket} className="min-h-[44px] rounded-cell border border-line-strong px-2 py-1 text-[11px] max-md:text-xs uppercase tracking-[0.12em] text-ink-2 hover:border-line-hair sm:min-h-0">
               {copied ? 'Copied' : 'Copy these numbers'}
             </button>
           </div>
@@ -430,7 +430,7 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
       {planReady && plan.flags.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {plan.flags.map((f) => (
-            <span key={f} className={`rounded border px-2 py-1 text-[11px] font-medium ${toneClass[FLAG_META[f].tone]}`}>
+            <span key={f} className={`rounded border px-2 py-1 text-[11px] max-md:text-xs font-medium ${toneClass[FLAG_META[f].tone]}`}>
               {FLAG_META[f].label}
             </span>
           ))}
@@ -448,7 +448,7 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
         </ul>
       )}
 
-      <p className="border-t border-line pt-3 text-[11px] uppercase tracking-[0.14em] text-ink-3">
+      <p className="border-t border-line pt-3 text-[11px] max-md:text-xs uppercase tracking-[0.14em] text-ink-3">
         Deterministic sizing and cost math - research only, not financial advice
       </p>
     </div>
@@ -467,7 +467,7 @@ function Row({ label, value, tone, muted }: { label: string; value: string; tone
     tone === 'danger' ? 'text-negative-soft' : tone === 'good' ? 'text-positive' : tone === 'warn' ? 'text-accent' : muted ? 'text-ink-3' : 'text-ink';
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <span className="text-[11px] uppercase tracking-[0.12em] text-ink-3">{label}</span>
+      <span className="text-[11px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">{label}</span>
       <span className={`text-right ${valueColor}`}>{value}</span>
     </div>
   );
