@@ -59,7 +59,7 @@ describe('a lower-case word that is not a known name makes no card', () => {
     expect(parseTradeLogIntent('I bought 10 eggs at $5')).toBeNull();
     expect(parseTradeLogIntent('bought $500 of nvda')).toMatchObject({ symbol: 'NVDA' });
     expect(parseTradeLogIntent('bought $500 of zzzz')).toBeNull();
-    expect(parseTradeLogIntent('bought $500 of zzzz', ['ZZZZ'])).toMatchObject({ symbol: 'ZZZZ' });
+    expect(parseTradeLogIntent('bought $500 of zzzz', { held: ['ZZZZ'] })).toMatchObject({ symbol: 'ZZZZ' });
     expect(parseTradeLogIntent('bought $500 of ZZZZ')).toMatchObject({ symbol: 'ZZZZ' });
   });
 });
