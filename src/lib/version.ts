@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.107',
+    date: '2026-12-11',
+    title: 'The welcome page tells the truth about scoring and the AI',
+    highlights: [
+      'The welcome page no longer says the signal is scored live; it says it is scored every hour.',
+      'The AI card now leads with Ask Lyra being free, with bringing your own key as the option. The privacy line about keys is unchanged.',
+    ],
+  },
+  {
     version: '0.195.0',
     date: '2026-12-11',
     title: 'Train 39: all seven Change my setup rows, watchlist and nav fixes, honest wording, three-item Home lists',

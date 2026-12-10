@@ -80,7 +80,7 @@ export function BrandHeroGlass() {
             </span>
           </div>
           <p className="mt-3 text-[13px] font-semibold text-[#0E1E3A]">Momentum Engine</p>
-          <p className="mt-0.5 text-[10px] leading-snug text-[#5A6B82]">Deterministic signal, scored live</p>
+          <p className="mt-0.5 text-[10px] leading-snug text-[#5A6B82]">Deterministic signal, scored every hour</p>
           <div className="mt-3 space-y-1.5">
             {CHECKS.map((c) => (
               <div key={c} className="flex items-start gap-1.5">
