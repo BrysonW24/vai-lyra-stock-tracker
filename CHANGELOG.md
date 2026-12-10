@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.178.14] - 2026-12-10
+
+The installed iPhone app is readable on the light default.
+
+### Changed
+
+- On an iPhone, the installed Lyra app now draws its clock and battery in dark ink over the light page, instead of white on light.
+- The installed app and its start screen use the light colours too; someone who chose dark still gets dark.
+- The label under each figure on the Models candidate cards is set at the 11px minimum in the source.
+
 ## [0.176.0] - 2026-12-07
 
 Share splits counted in chat and marked where unchecked.
@@ -3895,7 +3905,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.14...HEAD
+[0.178.14]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.178.14
 [0.176.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.6...v0.176.0
 [0.175.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.5...v0.175.6
 [0.175.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.4...v0.175.5

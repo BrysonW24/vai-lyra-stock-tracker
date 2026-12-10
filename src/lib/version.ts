@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.178.14',
+    date: '2026-12-10',
+    title: 'The installed iPhone app is readable on the light default',
+    highlights: [
+      'On an iPhone, the installed Lyra app now draws its clock and battery in dark ink over the light page, instead of white on light.',
+      'The installed app and its start screen use the light colours too; someone who chose dark still gets dark.',
+      'The label under each figure on the Models candidate cards is set at the 11px minimum in the source.',
+    ],
+  },
+  {
     version: '0.176.0',
     date: '2026-12-07',
     title: 'Share splits counted in chat and marked where unchecked',
