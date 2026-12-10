@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { computeGoalProgress } from '@/lib/goal';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
-import { bookTotals, fxFromAudUsd, totalsByCurrency } from '@/lib/portfolio-totals';
+import { bookOf, bookTotals, fxFromAudUsd, totalsByCurrency } from '@/lib/portfolio-totals';
 import type { SignalRow } from '@/types/scanner';
 
 const signal = (symbol: string, close: number) => ({ symbol, close, score: 50, scoreDelta: 0, status: 'no_signal' }) as SignalRow;
@@ -119,5 +119,27 @@ describe('a book in two currencies with the day\'s exchange rate', () => {
     const book = bookTotals(eur, 'AUD', 0, fx);
     expect(book.value).toBe(4500);
     expect(book.note).toContain('in EUR (no exchange rate applied)');
+  });
+});
+
+describe('every account surface draws the same book total (row 297)', () => {
+  const portfolio = buildLocalPortfolioHoldings(local, signals, { 'BHP.AX': { price: 45, currency: 'AUD' } });
+  const account = { portfolio, fx: fxFromAudUsd(0.65, '10 Dec'), baseCurrency: 'AUD', cashAvailable: 0 };
+
+  it('bookOf is the account currency, converted at the day\'s rate, with the rate in the note', () => {
+    const book = bookOf(account);
+    expect(book.currency).toBe('AUD');
+    expect(book.value).toBeCloseTo(4500 + 1388.1 / 0.65, 2);
+    expect(book.note).toContain('10 Dec');
+  });
+
+  it('is the same figure whichever surface asks, and unconverted with no rate, saying so', () => {
+    expect(bookOf(account).value).toBe(bookTotals(portfolio, 'AUD', 0, account.fx).value);
+    const solo = bookOf({ portfolio });
+    expect(solo.note).toContain('no exchange rate applied');
+  });
+
+  it('keeps `holdings` to the book\'s own currency, so rankings and charts never sort across currencies', () => {
+    expect(bookOf(account).holdings.map((h) => h.symbol)).toEqual(['BHP.AX']);
   });
 });

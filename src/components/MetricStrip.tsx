@@ -1,6 +1,6 @@
 'use client';
 
-import { bookTotals, weightText, isPriced, noGainWords, splitsUnchecked } from '@/lib/portfolio-totals';
+import { bookOf, weightText, isPriced, noGainWords, splitsUnchecked } from '@/lib/portfolio-totals';
 import { Activity, BellRing, BriefcaseBusiness, Radar, TrendingDown, TrendingUp, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { DashboardData } from '@/types/scanner';
@@ -87,7 +87,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
 
   const nearTrigger = [...data.watchlist].sort((a, b) => b.scoreDelta - a.scoreDelta)[0];
 
-  const book = bookTotals(data.portfolio);
+  const book = bookOf(data);
   const topHolding = [...book.holdings].sort((a, b) => b.marketValue - a.marketValue)[0];
   // An old share count can put the wrong holding on top.
   const unchecked = splitsUnchecked(book.holdings);

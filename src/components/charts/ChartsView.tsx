@@ -24,7 +24,7 @@ import {
 } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useSplitHistory } from '@/lib/use-split-history';
-import { bookTotals } from '@/lib/portfolio-totals';
+import { bookOf } from '@/lib/portfolio-totals';
 
 /**
  * Real factor card - replaces the fabricated 7-point score sparkline (2026-08-11 audit).
@@ -115,7 +115,7 @@ export function ChartsView({ data }: { data: DashboardData }) {
   );
 
   // TRUE book return from cost basis, one currency, priced holdings only (see bookTotals).
-  const book = bookTotals(activeData.portfolio);
+  const book = bookOf(activeData);
   const priced = book.holdings;
   const pnlTone = book.holdings.some((h) => h.splitCheck) || !Number.isFinite(book.pnl) ? 'text-ink-3' : book.pnl >= 0 ? 'text-positive' : 'text-negative';
 

@@ -1,4 +1,4 @@
-import { bookTotals } from '@/lib/portfolio-totals';
+import { bookOf } from '@/lib/portfolio-totals';
 import type { DashboardData } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import { formatPercent, formatSignedNumber, formatSignedPercent, statusLabel } from '@/lib/format';
@@ -59,7 +59,7 @@ export function buildDailyBrief(data: DashboardData, market: MarketContextSnapsh
   const topSetup = strongSetups[0] ?? [...signals].sort((a, b) => b.score - a.score)[0];
 
   const holdings = data.portfolio;
-  const book = bookTotals(holdings);
+  const book = bookOf(data);
 
   // Headline
   const setupCount = strongSetups.length;

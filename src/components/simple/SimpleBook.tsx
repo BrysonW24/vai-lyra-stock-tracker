@@ -7,7 +7,7 @@ import { formatCurrency, formatSignedPercent, toneClass } from '@/lib/format';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
-import { bookTotals, NO_COST, hasCost, gainTone, splitCaveat } from '@/lib/portfolio-totals';
+import { bookOf, NO_COST, hasCost, gainTone, splitCaveat } from '@/lib/portfolio-totals';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { TickerLogo } from '@/components/TickerLogo';
 import { SimpleEmpty } from '@/components/simple/SimpleSection';
@@ -54,7 +54,7 @@ export function SimpleBook({ data }: { data: DashboardData }) {
     );
   }
 
-  const book = bookTotals(holdings);
+  const book = bookOf(data, holdings);
   const shown = [...holdings].sort((a, b) => (b.marketValue || 0) - (a.marketValue || 0)).slice(0, 5);
 
   return (

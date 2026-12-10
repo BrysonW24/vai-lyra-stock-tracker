@@ -1,7 +1,7 @@
 'use client';
 
 import { costBasisText } from '@/lib/cost-basis';
-import { bookTotals, totalsByCurrency, unpricedNote, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal } from '@/lib/portfolio-totals';
+import { bookOf, bookTotals, totalsByCurrency, unpricedNote, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal } from '@/lib/portfolio-totals';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -123,6 +123,8 @@ export function PortfolioView({ data }: { data: DashboardData }) {
 
   // Unpriced rows are left out of the totals, and currencies are shown side by side.
   const totals = totalsByCurrency(holdings);
+  // With the day's rate the book is one total in the account's currency, like every other screen.
+  const converted = totals.length > 1 && data.fx ? bookOf(data, holdings) : null;
   const money = (pick: (t: CurrencyTotal) => number) =>
     totals.length === 0 ? formatCurrency(0) : totals.map((t) => formatCurrency(pick(t), t.currency)).join(' + ');
   const notPriced = unpricedNote(holdings);
@@ -159,7 +161,8 @@ export function PortfolioView({ data }: { data: DashboardData }) {
       <div className="space-y-2">
         <section className="terminal-panel rounded-cell p-3" aria-label="Portfolio total">
           <p className="text-[12px] uppercase tracking-[0.12em] text-ink-3">Total value</p>
-          <p className="numeric mt-0.5 break-words font-mono text-2xl font-semibold text-ink">{money((t) => t.value)}</p>
+          <p className="numeric mt-0.5 break-words font-mono text-2xl font-semibold text-ink">{converted && converted.note?.startsWith('Includes') ? formatCurrency(converted.value, converted.currency) : money((t) => t.value)}</p>
+          {converted?.note?.startsWith('Includes') && <p className="text-[11px] text-ink-3">{converted.note}</p>}
           {sinceBought.map((line) => (
             <p key={line.currency} className="mt-0.5 text-[13px] text-ink-3">
               <span className={`numeric font-mono font-semibold ${line.tone}`}>{line.text}</span>{line.known ? ' since you bought' : ''}
