@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.191.28',
+    date: '2026-12-10',
+    title: 'One total in your own currency, with the rate and its day',
+    highlights: [
+      "A book held in Australian and US dollars now shows one total in the account's currency on Home: the US lines are converted at the day's rate, and the rate and its date are named beside the total. If the rate cannot be read the US lines stay named beside the total and are not added.",
+    ],
+  },
+  {
     version: '0.191.0',
     date: '2026-12-11',
     title: 'Train 35: setup that never replaces what you saved, a truthful privacy page, readable examples, phone fixes',
