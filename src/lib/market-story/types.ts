@@ -5,9 +5,9 @@
  */
 export type FactKind = 'index_move' | 'regime' | 'cross_asset' | 'name_move' | 'name_read' | 'catalyst' | 'macro_release' | 'headline' | 'crossover';
 
-export type Beat = 'moved' | 'why' | 'yours' | 'next';
+export type Beat = 'moved' | 'why' | 'agree' | 'yours' | 'next';
 
-export const BEATS: readonly Beat[] = ['moved', 'why', 'yours', 'next'];
+export const BEATS: readonly Beat[] = ['moved', 'why', 'agree', 'yours', 'next'];
 
 export interface FactSource {
   /** Outlet or Lyra page name: "Reuters", "Lyra scan". */

@@ -4,6 +4,7 @@ import { BEATS, type Beat, type Fact, type FactSource, type Story } from './type
 const EMPTY_NOTES: Record<Beat, string> = {
   moved: 'No market snapshot to report from right now.',
   why: 'No clear reason in what Lyra reads.',
+  agree: 'No names or themes where several independent sources agree yet.',
   yours: 'Nothing on your names to report - add holdings or a watchlist to see them here.',
   next: 'Nothing dated in the next two weeks for your names.',
 };

@@ -29,7 +29,7 @@ export const RELEASES: Release[] = [
     highlights: [
       'A new Today in the market card on Today (Simple and Full views), and a page of its own at /story. It tells the day in four parts - what moved, why, your names, what is next - from stored facts only. No model writes it.',
       'Each line names its source with a link back to the origin and shows the time Lyra read it, in your own day and time zone. A part with nothing behind it says so plainly, for example "No company events read yet", and is never filled in.',
-      'Text is at least 12px and every link is a 44px tap target.',
+      'Where several independent sources agree on a name or theme, it has its own part, "Where sources agree": https links only, the count printed is the sources actually listed, the window end is a date in your day and a theme shows by name. A model-written join may not add short nouns like "war" or "cut" either. Text is at least 12px and every link is a 44px tap target.',
     ],
   },
   {

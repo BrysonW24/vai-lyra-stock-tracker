@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { headlinesForStory, previousUsClose } from '@/lib/market-story/load';
+import { headlinesForStory, payloadForStory, previousUsClose } from '@/lib/market-story/load';
 
 describe('previousUsClose', () => {
   it('is 16:00 New York the same weekday once the market has closed (winter: 21:00Z)', () => {
@@ -24,5 +24,14 @@ describe('headlinesForStory', () => {
   });
   it('drops a headline with no link, a script link, or a missing outlet or time: it cannot be traced', () => {
     expect(headlinesForStory([{ ...row, url: null }, { ...row, url: 'javascript:alert(1)' }, { ...row, source: null }, { ...row, published_at: null }])).toEqual([]);
+  });
+});
+
+describe('payloadForStory always sets the previous close', () => {
+  const data = { mode: 'solo', unavailable: false, signals: [], portfolio: [], watchlist: [] } as never;
+  it.each(['2026-12-10T23:30:00Z', '2026-12-12T03:00:00Z', '2026-12-14T14:00:00Z'])('on %s (a market day or a weekend)', (iso) => {
+    const p = payloadForStory({ now: new Date(iso), data, snapshot: null, calendar: null, news: [] });
+    expect(typeof p.previousCloseAt).toBe('string');
+    expect(Number.isNaN(Date.parse(p.previousCloseAt as string))).toBe(false);
   });
 });

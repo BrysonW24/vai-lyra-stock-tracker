@@ -13,6 +13,7 @@ import { loadLocalWatchlist } from '@/lib/local-watchlist';
 const BEAT_TITLES: Record<Beat, string> = {
   moved: 'What moved',
   why: 'Why',
+  agree: 'Where sources agree',
   yours: 'Your names',
   next: 'What is next',
 };
@@ -21,6 +22,7 @@ const BEAT_TITLES: Record<Beat, string> = {
 const EMPTY_BY_BEAT: Record<Beat, string> = {
   moved: 'No market snapshot read yet.',
   why: 'No company events read yet.',
+  agree: 'No names or themes where several independent sources agree yet.',
   yours: 'Nothing on your names yet - add holdings or a watchlist to see them here.',
   next: 'Nothing dated in the next two weeks for your names.',
 };
