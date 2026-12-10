@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.46',
+    date: '2026-12-10',
+    title: 'The Simple home economy card says which period it is, not Live',
+    highlights: [
+      'The Australian economy card on Simple home no longer says "Live" over monthly figures. It reads "As of November 2026" (or "Partial - as of ..." when a figure could not be read), matching the Full view.',
+    ],
+  },
+  {
     version: '0.181.31',
     date: '2026-12-10',
     title: 'Screens agree about the same fact: alerts, closing in, event times, sample figures',

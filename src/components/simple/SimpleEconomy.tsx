@@ -28,7 +28,8 @@ export function SimpleEconomy({ read }: { read: EconomyRead }) {
       hint={HINT}
       href="/economy"
       linkLabel="See what is behind it"
-      chip={<SimpleChip tone="live">Live</SimpleChip>}
+      // Monthly and quarterly national figures are never "live": say which period they are as of, and when some could not be read.
+      chip={<SimpleChip tone="live">{read.missing.length > 0 ? `Partial - as of ${read.asOf}` : `As of ${read.asOf}`}</SimpleChip>}
     >
       <p className="text-[14px] leading-relaxed text-ink-title">{read.headline}</p>
       <div className="mt-3 flex flex-wrap gap-1.5">

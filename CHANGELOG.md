@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.181.46] - 2026-12-10
+
+The Simple home economy card says which period it is, not Live.
+
+### Changed
+
+- The Australian economy card on Simple home no longer says "Live" over monthly figures. It reads "As of November 2026" (or "Partial - as of ..." when a figure could not be read), matching the Full view.
+
 ## [0.181.31] - 2026-12-10
 
 Screens agree about the same fact: alerts, closing in, event times, sample figures.
@@ -3999,7 +4007,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.31...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.46...HEAD
+[0.181.46]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.31...v0.181.46
 [0.181.31]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.31
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
