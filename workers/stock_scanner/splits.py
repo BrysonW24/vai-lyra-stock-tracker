@@ -108,8 +108,10 @@ def level_factor(splits: list[tuple[str, float]], set_at: str | None, today: dat
     return math.prod(ratio for when, ratio in splits if day < when <= today.isoformat())
 
 
-def unchecked_line(symbol: str, level: float) -> str:
-    return f"{symbol}: your ${level:,.2f} level was set before a share split, so Lyra is not checking it. Set it again at today's share price."
+def unchecked_line(symbol: str, level: float, ask: bool = True) -> str:
+    """`ask` is False for a holding's stop or take-profit: Lyra says it is not checking it, never what to place."""
+    line = f"{symbol}: your ${level:,.2f} level was set before a share split, so Lyra is not checking it."
+    return f"{line} Set it again at today's share price." if ask else line
 
 
 def unread_line(symbol: str, level: float) -> str:

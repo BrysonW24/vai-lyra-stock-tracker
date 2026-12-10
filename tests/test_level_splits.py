@@ -146,7 +146,8 @@ def test_the_morning_guide_asks_for_a_level_it_cannot_place() -> None:
     holdings, watchlist, quotes, lines = guide(
         {"portfolio_positions": [position(average_buy_price=350.0)], "watchlist_items": [{"symbol": "XYZ", "target_price": 1000.0}]}, History()
     )
-    assert lines == [LOST.replace("$1,000.00", "$900.00"), LOST.replace("$1,000.00", "$1,050.00"), LOST]
+    held = LOST.replace(" Set it again at today's share price.", "")
+    assert lines == [held.replace("$1,000.00", "$900.00"), held.replace("$1,000.00", "$1,050.00"), LOST]
     assert rg._levels_line(holdings, watchlist, quotes) is None
 
 
@@ -178,3 +179,10 @@ def test_the_digest_never_calls_an_unchecked_level_not_crossed(monkeypatch) -> N
     digest_job.send_digests(repo, settings, datetime(2026, 12, 7, 22, tzinfo=timezone.utc))
     assert LOST in bodies[0]
     assert "not crossed" not in bodies[0]
+
+
+def test_a_holdings_stop_is_never_told_to_be_set_again() -> None:
+    # A stop is the reader's plan for a holding: Lyra says it is not checking it, and does not tell them what to place.
+    holdings, *_, lines = guide({"portfolio_positions": [position(average_buy_price=350.0)]}, History())
+    assert lines and all("Set it again" not in line for line in lines[:2])
+    assert lines[0] == LOST.replace("$1,000.00", "$900.00").replace(" Set it again at today's share price.", "")

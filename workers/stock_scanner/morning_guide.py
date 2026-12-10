@@ -533,7 +533,7 @@ def load_holdings(client: Any, user_id: str, history: Any = None, today: date | 
                 id=None, symbol=symbol, quantity=_number(row.get("quantity")) or 0.0, average_buy_price=_number(row.get("average_buy_price")),
                 purchase_date=row.get("purchase_date"), stop_loss_price=stop, take_profit_price=target, created_at=row.get("created_at"),
             )
-            say = unchecked_line
+            say = lambda held, level: unchecked_line(held, level, ask=False)  # noqa: E731 - a stop is not told what to place
             try:
                 with quiet_source():
                     levels = position_levels(lot, history, today or datetime.now(timezone.utc).date())
