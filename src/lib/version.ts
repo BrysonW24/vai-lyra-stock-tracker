@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.185.21',
+    date: '2026-12-10',
+    title: 'The scanner writes a name\'s full price history once per exchange day, not twice',
+    highlights: [
+      "The hourly scanner re-wrote about 123,645 candle rows twice on 10 December (15:53 and 16:23 UTC): the second run still saw the day's first bar as newest and compared it with yesterday's. It now compares against the newest stored signal at or before that bar, and counts the day on the exchange's own calendar, so an ASX session that crosses UTC midnight is one day.",
+    ],
+  },
+  {
     version: '0.185.0',
     date: '2026-12-11',
     title: 'Train 29: a source on every row, a stricter market story, your own yesterday',

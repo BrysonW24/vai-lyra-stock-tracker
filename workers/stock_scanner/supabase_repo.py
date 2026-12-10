@@ -312,6 +312,24 @@ class SupabaseRepository:
             return dict(result.data[0])
         return None
 
+    def get_latest_signal_time(self, symbol: str, timeframe: str, candle_time: datetime) -> dict[str, Any] | None:
+        """The newest stored signal at OR BEFORE `candle_time` (candle_time only). Unlike get_previous_signal,
+        which is strictly before and feeds the score comparison, this is for deciding what to write: a
+        second run on the same latest bar must see the first run's row."""
+        if not self.client:
+            return None
+        result = (
+            self.client.table("stock_signals")
+            .select("candle_time")
+            .eq("symbol", symbol)
+            .eq("timeframe", timeframe)
+            .lte("candle_time", candle_time.isoformat())
+            .order("candle_time", desc=True)
+            .limit(1)
+            .execute()
+        )
+        return dict(result.data[0]) if result.data else None
+
     def load_active_user_ids(self) -> list[str]:
         """Distinct account ids with an active position or watchlist row.
 
