@@ -40,23 +40,30 @@ export function stampFromFeed(items: SmartMoneyItem[], news: FinnhubNews[]): Sma
 }
 
 /** One extraction serves every viewer for an hour: this is a paid key behind a page view. */
-const CACHE_KEY = `smart-money:${SMART_MONEY_EXTRACTION.promptVersion}`;
+const CACHE_KEY = `smart-money:v2:${SMART_MONEY_EXTRACTION.promptVersion}`;
+
+/** What one read keeps: the events and the moment the feed was actually read (never the page's render time). */
+interface SmartMoneyRead {
+  items: SmartMoneyItem[];
+  readAt: string;
+}
 const CACHE_TTL_SECONDS = 60 * 60;
 
-export async function fetchLiveSmartMoney(): Promise<{ items: SmartMoneyItem[]; live: boolean }> {
+export async function fetchLiveSmartMoney(): Promise<{ items: SmartMoneyItem[]; live: boolean; readAt: string | null }> {
   const finnhubKey = process.env.FINNHUB_API_KEY;
   const aiKey = process.env.ANTHROPIC_API_KEY;
-  if (!finnhubKey || !aiKey) return { items: SMART_MONEY, live: false };
+  if (!finnhubKey || !aiKey) return { items: SMART_MONEY, live: false, readAt: null };
 
   try {
-    const cached = await cacheGet<SmartMoneyItem[]>(CACHE_KEY);
-    if (cached?.length) return { items: cached, live: true };
+    const cached = await cacheGet<SmartMoneyRead>(CACHE_KEY);
+    if (cached?.items?.length) return { items: cached.items, live: true, readAt: cached.readAt ?? null };
 
     const res = await fetch(`https://finnhub.io/api/v1/news?category=general&token=${finnhubKey}`, {
       next: { revalidate: 600 },
     });
-    if (!res.ok) return { items: SMART_MONEY, live: false };
+    if (!res.ok) return { items: SMART_MONEY, live: false, readAt: null };
 
+    const readAt = new Date().toISOString();
     const news = (await res.json()) as FinnhubNews[];
     const reply = await askModel(
       SMART_MONEY_EXTRACTION,
@@ -64,11 +71,11 @@ export async function fetchLiveSmartMoney(): Promise<{ items: SmartMoneyItem[]; 
       // The house's paid key: the door charges the daily house budget and never retries a 429.
       { creds: { provider: 'anthropic', apiKey: aiKey, source: 'hosted_anthropic' }, identity: 'system:smart-money' },
     );
-    if (!reply.ok) return { items: SMART_MONEY, live: false };
+    if (!reply.ok) return { items: SMART_MONEY, live: false, readAt: null };
     const stamped = stampFromFeed(reply.value, news.slice(0, 40));
-    await cacheSet(CACHE_KEY, stamped, CACHE_TTL_SECONDS);
-    return { items: stamped, live: true };
+    await cacheSet(CACHE_KEY, { items: stamped, readAt } satisfies SmartMoneyRead, CACHE_TTL_SECONDS);
+    return { items: stamped, live: true, readAt };
   } catch {
-    return { items: SMART_MONEY, live: false };
+    return { items: SMART_MONEY, live: false, readAt: null };
   }
 }

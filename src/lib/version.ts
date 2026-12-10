@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.5',
+    date: '2026-12-10',
+    title: 'Radar, IPO and Smart Money say when they were read',
+    highlights: [
+      'Signal Radar, IPO Radar and Smart Money now carry the same source line as the other pages: who it came from and when Lyra read it, in your own time zone. The time is the real read time (the last scan, the calendar sync, the news read), never the moment you opened the page; sample data shows none.',
+    ],
+  },
+  {
     version: '0.195.0',
     date: '2026-12-11',
     title: 'Train 39: all seven Change my setup rows, watchlist and nav fixes, honest wording, three-item Home lists',
