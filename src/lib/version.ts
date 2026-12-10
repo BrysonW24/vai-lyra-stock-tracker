@@ -29,6 +29,7 @@ export const RELEASES: Release[] = [
     highlights: [
       'The /graph page uses a darker colour set in the light theme: tickers in the rings and every ring and line read at 4.5:1 or better instead of 1.8:1.',
       'The Signal Radar filter chips are 44px tall on a tablet as well as a phone.',
+      'The radar column help says what the MACD state means in plain words, with no engine names like bullish_above and no scan-over-scan.',
     ],
   },
   {
