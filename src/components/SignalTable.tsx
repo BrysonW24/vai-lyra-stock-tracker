@@ -8,6 +8,7 @@ import type { SignalRow } from '@/types/scanner';
 import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
 import { StatusBadge } from '@/components/StatusBadge';
 import { TickerLogo } from '@/components/TickerLogo';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { PILOT_OPENING } from '@/lib/pilot';
 import { SignalDrawer } from '@/components/SignalDrawer';
 import { TrackRecordLink } from '@/components/track-record/TrackRecordLink';
@@ -95,6 +96,8 @@ export function SignalTable({
   pilotLine = true,
 }: SignalTableProps) {
   const direct = useDirectCalls();
+  // Solo sends no alerts, and the seeded sample alerts are not ones Lyra sent: no column there.
+  const showLastAlert = isSupabaseConfigured();
   const searchParams = useSearchParams();
   const [search, setSearch] = useState(searchParams.get('search') ?? '');
   const [filter, setFilter] = useState<FilterMode>(compact ? 'all' : 'all');
@@ -300,7 +303,7 @@ export function SignalTable({
               <th className={`${rowPadding} w-24 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('vs 200MA')}>vs 200MA</th>
               <th className={`${rowPadding} w-24 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('60D Low')}>60D Low</th>
               <th className={`${rowPadding} w-28 cursor-help font-semibold underline decoration-dotted decoration-line-hair underline-offset-2`} title={tip('Lifecycle')}>Lifecycle</th>
-              <th className={`${rowPadding} w-32 font-semibold`}>Last Alert</th>
+              {showLastAlert && <th className={`${rowPadding} w-32 font-semibold`} title="The last alert Lyra sent you for this name">Last Alert</th>}
               <th className={`${rowPadding} w-12 font-semibold`}><span className="sr-only">Explain</span></th>
             </tr>
           </thead>
@@ -349,7 +352,7 @@ export function SignalTable({
                 <td className={`${rowPadding} ${toneClass(signal.priceVsSma200)}`}>{formatSignedPercent(signal.priceVsSma200)}</td>
                 <td className={rowPadding}>{formatPercent(signal.distanceFromLow)}</td>
                 <td className={`${rowPadding} text-ink-2`}>{signal.lifecycleState.replaceAll('_', ' ')}</td>
-                <td className={`${rowPadding} text-ink-3`}>{signal.lastAlert ?? 'none'}</td>
+                {showLastAlert && <td className={`${rowPadding} text-ink-3`}>{signal.lastAlert ?? 'none'}</td>}
                 <td className={rowPadding}>
                   <button
                     type="button"

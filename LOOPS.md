@@ -661,6 +661,7 @@ What closes it: calendar + radar + detail surfaces read these tables next mornin
 page via Telegram/Slack. `FINNHUB_API_KEY` unset = the three skip with a notice and the step
 passes (free key, so setting it is upside). With a key, a refused call is an error, never an
 empty result. No live run with a key has happened yet: check the first one by hand.
+Weekdays, `investor-filings.yml` reads each tracked manager's newest 13F-HR from SEC EDGAR into `investor_filings` (the Investor Radar page); with no new filing it reads only the submission lists. Tickers come from OpenFIGI by CUSIP; a name with none is shown by name.
 Open half-loop: `fundamental_snapshots` / `valuation_metrics` have no live writer and no reader.
 /fundamentals does not use them: the web server reads each scanned name's latest annual figures from
 SEC EDGAR company facts (no key, no table), at most once a day per name, kept in the shared cache
@@ -905,6 +906,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `reader-guide.yml` | 3i | skipped until the repository variable ENABLE_READER_GUIDE or ENABLE_SCHEDULED_UPDATES is true |
 | `delivery-canary.yml` | 3j | skipped until the repository variable ENABLE_DELIVERY_CANARY is true |
 | `rba-decision-alert.yml` | 6 |  |
+| `investor-filings.yml` | 7 | weekdays; reads only when a manager has filed a new 13F; does nothing until migration 091 is applied |
 | `world-sessions.yml` | 6 | records each world market's completed session; then market moves, when switched on |
 | `vercel:/api/ingestion/gov-awards` | 6 |  |
 | `ci.yml` | 11 |  |
@@ -966,6 +968,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `world_sessions` | 6 | the world board and circle reads take these first |
 | `market_events` | 6 | open half-loop: written when switched on, no message job reads it yet |
 | `gov_awards` | 7 | the daily 13:00 UTC cron `/api/ingestion/gov-awards` keeps the live USAspending awards it read, each with its award-record link; open half-loop: the Government page still reads the live fetch, not this table |
+| `investor_filings` | 7 | `investor-filings.yml` reads each tracked manager's newest SEC 13F-HR (share lines apart from options, real filing date); the Investor Radar page reads it, keeping the hand-typed list, labelled, for a manager with no stored filing |
 | `company_events` | 7 |  |
 | `event_risks` | 7 | written, never read |
 | `fundamental_snapshots` | 7 |  |
