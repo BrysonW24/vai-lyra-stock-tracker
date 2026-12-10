@@ -1,6 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { DEFAULT_DAY_ZONE } from '@/lib/local-day';
+import { deviceTimezone } from '@/lib/timezone';
 import { SourceFavicon } from '@/components/SourceFavicon';
 import { IpoDrawer } from '@/components/ipos/IpoDrawer';
 import { RotatingFaces } from '@/components/RotatingFaces';
@@ -66,6 +68,9 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
   const [categoryFilter, setCategoryFilter] = useState<IpoCategory | 'all'>('all');
   const [sortKey, setSortKey] = useState<SortKey>('ipoDate');
   const [selected, setSelected] = useState<IpoCompany | null>(null);
+  // The server cannot know the reader's zone: the first paint (server and client) is Sydney, the device zone replaces it after mount, so the order never hydrates differently.
+  const [zone, setZone] = useState(DEFAULT_DAY_ZONE);
+  useEffect(() => setZone(deviceTimezone() ?? DEFAULT_DAY_ZONE), []);
 
   const rows = useMemo(() => {
     const filtered = all.filter(
@@ -76,14 +81,14 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
     // Stable "now" per memo so SSR and hydration sort identically within the pass.
     const now = new Date();
     return [...filtered].sort((a, b) => {
-      if (sortKey === 'ipoDate') return compareIpoDates(a, b, now);
+      if (sortKey === 'ipoDate') return compareIpoDates(a, b, now, zone);
       const avRaw = (a[sortKey] ?? Number.NaN) as number;
       const bvRaw = (b[sortKey] ?? Number.NaN) as number;
       const av = Number.isFinite(avRaw) ? avRaw : -Infinity;
       const bv = Number.isFinite(bvRaw) ? bvRaw : -Infinity;
       return bv - av;
     });
-  }, [all, statusFilter, categoryFilter, sortKey]);
+  }, [all, statusFilter, categoryFilter, sortKey, zone]);
 
   const categories: (IpoCategory | 'all')[] = [
     'all', 'ai_infrastructure', 'semiconductor', 'software', 'cloud_data', 'cybersecurity', 'consumer_internet', 'fintech_tech',
