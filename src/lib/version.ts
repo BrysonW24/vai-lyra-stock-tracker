@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.52',
+    date: '2026-12-10',
+    title: 'A page open during an update no longer sits blank',
+    highlights: [
+      'If Lyra is updated while a page is loading or open, it now reloads itself once; if that does not fix it, a bar says "Lyra was just updated" with a Reload button.',
+      'The loading screen offers a Reload button if a page takes more than about 8 seconds.',
+      'The full-page error screen\'s Reload button now really reloads.',
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-12-10',
     title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',

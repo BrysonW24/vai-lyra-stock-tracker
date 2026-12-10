@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.181.52] - 2026-12-10
+
+A page open during an update no longer sits blank.
+
+### Changed
+
+- If Lyra is updated while a page is loading or open, it now reloads itself once; if that does not fix it, a bar says "Lyra was just updated" with a Reload button.
+- The loading screen offers a Reload button if a page takes more than about 8 seconds.
+- The full-page error screen's Reload button now really reloads.
+
 ## [0.181.0] - 2026-12-10
 
 Train 25: ticker pages lead with the score, honest alert and scan wording.
@@ -3988,7 +3998,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.52...HEAD
+[0.181.52]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.52
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0
