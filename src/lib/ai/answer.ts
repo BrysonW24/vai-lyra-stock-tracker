@@ -16,6 +16,7 @@ import { complete, resolveModel, type AiProvider } from '@/lib/ai/gateway';
 import type { TokenUsage } from '@/lib/ai/cost';
 import { chargeHostedBudgetShared } from '@/lib/ai/budget-tracker';
 import { classifyAiFailure, type AiFailureReason } from '@/lib/ai/failures';
+import { countPool } from '@/lib/ai/pool-tally';
 import { chargeFreeCaps, completeFromPool, POOL_DEADLINE_MS } from '@/lib/ai/free-pool';
 import type { ResolvedAiCredentials } from '@/lib/ai/credentials';
 
@@ -69,6 +70,11 @@ const HOUSE_ATTEMPT_WITH_POOL_BEHIND_MS = 15_000;
 /** What the house attempt must leave of the answer's time for the pool to be worth asking. */
 const HOUSE_LEAVES_FOR_POOL_MS = 10_000;
 
+/** Why the pool could not answer - not the caller's doing, so an entitled reader's house key may. */
+const POOL_COULD_NOT_ANSWER: ReadonlySet<AiFailureReason> = new Set<AiFailureReason>(['free_pool_exhausted', 'provider_unavailable', 'provider_rate_limited', 'empty_response', 'invalid_key', 'invalid_model', 'error']);
+/** Under this the house key is not worth asking: the route answers with the figures instead. */
+const MIN_HOUSE_FALLBACK_MS = 8_000;
+
 async function fromPool(creds: ResolvedAiCredentials, identity: string, request: AnswerRequest, left: () => number): Promise<Answer> {
   const caps = await chargeFreeCaps(identity);
   if (!caps.ok) return { ok: false, reason: caps.reason, provider: creds.provider, model: 'n/a', via: 'free_pool' };
@@ -85,7 +91,17 @@ export async function answerWith(creds: ResolvedAiCredentials, identity: string,
   if (creds.source === 'none') return { ok: false, reason: 'no_key', provider: creds.provider, model: 'n/a', via: 'none' };
   const startedAt = Date.now();
   const left = () => (request.deadlineMs ?? DEFAULT_ANSWER_BUDGET_MS) - (Date.now() - startedAt);
-  if (creds.source === 'free_pool') return fromPool(creds, identity, request, left);
+  if (creds.source === 'free_pool') {
+    const pooled = await fromPool(creds, identity, request, left);
+    const house = creds.houseFallback;
+    // Open-first: the pool answered, or the failure is the caller's own (their share is used) - done.
+    if (pooled.ok || !house || !POOL_COULD_NOT_ANSWER.has(pooled.reason) || left() < MIN_HOUSE_FALLBACK_MS) return pooled;
+    // The pool could not answer an entitled reader. The house key does - and that paid call is logged
+    // and counted, never silent. Names and a reason only: no prompt, no key, no user.
+    console.warn(JSON.stringify({ event: 'lyra.ai_open_first_fallback', schemaVersion: 1, source: house.source, reason: pooled.reason }));
+    await countPool('house_fallback', Date.now());
+    return answerWith(house, identity, { ...request, deadlineMs: left() });
+  }
 
   const own = creds.source === 'user';
   const via: AnswerVia = own ? 'user' : 'hosted';
