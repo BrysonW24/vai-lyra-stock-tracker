@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowLeft, BellRing, Briefcase, ChevronRight, Star, Target, Wallet, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, BellRing, Briefcase, ChevronRight, Globe, SlidersHorizontal, Star, Target, Wallet, type LucideIcon } from 'lucide-react';
 import type { Beat } from '@/lib/onboarding-beat';
 import { ListRow } from '@/components/phone/ListRow';
 
@@ -22,7 +22,10 @@ interface Choice {
 const CHOICES: Choice[] = [
   { beat: 'holdings', icon: Briefcase, title: 'What you own', support: 'Add a holding. The ones you saved stay.' },
   { beat: 'watchlist', icon: Star, title: 'Names to watch', support: 'Add a name. Your saved list stays.' },
+  // Rows 514, 523, 451: every setup question can be skipped on the first run, so every one is here.
+  { beat: 'markets', icon: Globe, title: 'Markets and company sizes', support: 'Pick the sizes to scan. A ticker you type joins your watchlist.' },
   { beat: 'profile', icon: Target, title: 'Goal and risk', support: 'Opens on the answers you gave.' },
+  { beat: 'strategy', icon: SlidersHorizontal, title: 'How you pick a name', support: 'Choose the rules a setup is read against.' },
   { beat: 'capital', icon: Wallet, title: 'Money to invest', support: 'Opens on what you saved. Only this answer changes.' },
   { beat: 'alerts', icon: BellRing, title: 'Alerts', support: 'Opens on the alerts you chose.' },
 ];

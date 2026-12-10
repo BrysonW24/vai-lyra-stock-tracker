@@ -8,6 +8,21 @@ import { relativeTime } from '@/lib/format';
 
 const KIND_ICON: Record<GovAward['kind'], LucideIcon> = { contract: FileText, grant: Award };
 
+/** A live award is a USAspending row (its id is built as `usa-...`); every other award is a curated example. */
+export function isLiveAward(award: GovAward): boolean {
+  return award.id.startsWith('usa-');
+}
+
+/**
+ * Audit V4-065: every amount names its currency. Australian amounts already read "A$"; a US amount
+ * written "$3.1B" becomes "US$3.1B" so it is never read as Australian dollars beside them.
+ */
+export function amountWithCode(award: GovAward): string {
+  const a = award.amount.trim();
+  if (a.startsWith('$')) return `${award.region === 'AU' ? 'A' : 'US'}${a}`;
+  return a;
+}
+
 function AwardCard({ award }: { award: GovAward }) {
   const Icon = KIND_ICON[award.kind];
   return (
@@ -24,7 +39,7 @@ function AwardCard({ award }: { award: GovAward }) {
           </div>
           <p className="mt-0.5 text-[11px] leading-snug text-ink-2">{award.summary}</p>
         </div>
-        <span className="shrink-0 font-mono text-sm font-semibold text-positive">{award.amount}</span>
+        <span className="shrink-0 font-mono text-sm font-semibold text-positive">{amountWithCode(award)}</span>
       </div>
 
       <p className="mt-1.5 text-[10px] leading-snug text-ink-2">
@@ -112,8 +127,11 @@ export function GovAwardsView({
   // Degrade to the static sample if the page did not pass resolved awards (never throws upstream).
   const all = awards && awards.length > 0 ? awards : listAwards();
   const byDate = (a: GovAward, b: GovAward) => b.date.localeCompare(a.date);
-  const au = all.filter((a) => a.region === 'AU').sort(byDate);
-  const us = all.filter((a) => a.region === 'US').sort(byDate);
+  // Audit V4-065: live rows and examples are never mixed in one list.
+  const live = all.filter(isLiveAward).sort(byDate);
+  const examples = all.filter((a) => !isLiveAward(a)).sort(byDate);
+  const exampleAu = examples.filter((a) => a.region === 'AU');
+  const exampleUs = examples.filter((a) => a.region === 'US');
 
   return (
     <section className="terminal-panel space-y-3 rounded-panel p-3">
@@ -129,16 +147,19 @@ export function GovAwardsView({
         </div>
       </div>
 
-      {source !== 'live' && (
-        <SampleNote>
-          {source === 'mixed'
-            ? 'Australian awards below are examples dated May and June 2026. US awards include live USAspending rows.'
-            : 'The awards below are examples dated May and June 2026, not a live government feed.'}
-        </SampleNote>
-      )}
+      {live.length > 0 && <RegionSection title="Live: United States, from USAspending" flag="🇺🇸" awards={live} />}
 
-      <RegionSection title="Australia" flag="🇦🇺" awards={au} />
-      <RegionSection title="United States" flag="🇺🇸" awards={us} />
+      {examples.length > 0 && (
+        <div className="space-y-3" aria-label="Example awards">
+          <SampleNote>
+            {live.length > 0
+              ? 'Examples, not a live feed: the awards below are dated May and June 2026. Only the live list above comes from USAspending.'
+              : 'Examples, not a live feed: the awards below are dated May and June 2026.'}
+          </SampleNote>
+          {exampleAu.length > 0 && <RegionSection title="Example: Australia" flag="🇦🇺" awards={exampleAu} />}
+          {exampleUs.length > 0 && <RegionSection title="Example: United States" flag="🇺🇸" awards={exampleUs} />}
+        </div>
+      )}
 
       <ProvenanceBadge source={source} fetchedAt={fetchedAt} liveAwardCount={liveAwardCount} />
     </section>

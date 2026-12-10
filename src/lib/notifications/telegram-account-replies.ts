@@ -74,13 +74,19 @@ async function level(ctx: AccountContext, args: string): Promise<string> {
   const price = number(rawPrice.replace(/^\$/, '').replace(/,/g, ''));
   if (!SYMBOL_RE.test(symbol) || (!off && !price)) return 'Send it as /level NVDA 120, or /level NVDA off.';
 
-  const { data, error } = await ctx.client
-    .from('watchlist_items')
-    .update({ target_price: off ? null : price, updated_at: new Date().toISOString() })
-    .eq('user_id', ctx.userId)
-    .eq('symbol', symbol)
-    .eq('is_active', true)
-    .select('symbol');
+  const now = new Date().toISOString();
+  const change = (extra: Record<string, unknown>) =>
+    ctx.client
+      .from('watchlist_items')
+      .update({ target_price: off ? null : price, updated_at: now, ...extra })
+      .eq('user_id', ctx.userId)
+      .eq('symbol', symbol)
+      .eq('is_active', true)
+      .select('symbol');
+  // A level typed now is dated now, so a split before today never rescales it (board row 372).
+  // Without migration 086 the column is absent: the save still works, undated as before.
+  let { data, error } = await change({ target_price_set_at: off ? null : now });
+  if (error) ({ data, error } = await change({}));
   if (error) return 'That level could not be saved - try again in a minute.';
   if (!(data as unknown[] | null)?.length) return `${symbol} is not on your watchlist. Add it first: ${ctx.base}/watchlist`;
   if (off) return `Your ${symbol} level is removed.`;

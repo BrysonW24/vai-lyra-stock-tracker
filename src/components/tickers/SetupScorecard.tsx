@@ -1,6 +1,6 @@
 import type { ScoreBreakdown, SignalRow, SignalStatus } from '@/types/scanner';
 import { buildScoreBreakdown } from '@/lib/score-breakdown';
-import { formatSignedPercent } from '@/lib/format';
+import { formatSignedPercent, formatVolumeRatio } from '@/lib/format';
 import { locationBandWord, macdBandWord, rsiBandWord, volumeBandWord } from '@/lib/reading-words';
 import { TrackRecordLink } from '@/components/track-record/TrackRecordLink';
 
@@ -44,7 +44,7 @@ export function reading(signal: SignalRow, key: keyof ScoreBreakdown, pct = 100)
     case 'trendScore':
       return { metric: `${formatSignedPercent(signal.priceVsSma200)} vs 200MA`, band: trendWord(pct, signal.priceVsSma200) };
     case 'volumeScore':
-      return { metric: `${signal.volumeRatio.toFixed(2)}x volume`, band: volumeBandWord(signal.volumeRatio).text };
+      return { metric: `${formatVolumeRatio(signal.volumeRatio)} volume`, band: volumeBandWord(signal.volumeRatio).text };
     default:
       return { metric: '', band: '' };
   }

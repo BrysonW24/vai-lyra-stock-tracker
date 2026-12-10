@@ -41,6 +41,7 @@ interface IpoRow {
   category?: string;
   status?: string;
   offer_price?: number | string;
+  offer_price_high?: number | string | null;
   shares_offered_m?: number | string;
   proceeds_usd_m?: number | string;
   valuation_usd_m?: number | string;
@@ -98,6 +99,7 @@ export function mapIpoRow(row: IpoRow): IpoCompany | null {
     category: (CATEGORIES.has(row.category ?? '') ? row.category : 'uncategorised') as IpoCategory,
     status: (STATUSES.has(row.status ?? '') ? row.status : 'upcoming') as IpoStatus,
     offerPrice,
+    offerPriceHigh: (() => { const high = posNum(row.offer_price_high); return Number.isFinite(high) && high > offerPrice ? high : undefined; })(),
     sharesOfferedM: posNum(row.shares_offered_m),
     proceedsUsdM: posNum(row.proceeds_usd_m),
     valuationUsdM: posNum(row.valuation_usd_m),
