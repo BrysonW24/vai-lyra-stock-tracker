@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.187.92',
+    date: '2026-12-11',
+    title: 'Copied trade plans give an expected return only from real history',
+    highlights: [
+      'Copy these numbers on the trade plan now says Expectancy: not enough history yet unless the figure comes from measured history, as the screen already did; it used to paste an illustrative per-trade return that looked precise.',
+      'When the AI reads a trade plan it gets the same: no expectancy figure unless it was measured.',
+      'A stock\'s past-signal summary names expectancy without a number until there is measured history.',
+    ],
+  },
+  {
     version: '0.187.0',
     date: '2026-12-11',
     title: 'Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens',

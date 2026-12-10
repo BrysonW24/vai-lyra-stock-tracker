@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildTradePlan, renderTradePlanText } from '../trade-plan';
+import { buildTradePlan, renderTradePlanText, withMeasuredExpectancyOnly } from '../trade-plan';
 
 const base = {
   symbol: 'DEMO',
@@ -140,5 +140,39 @@ describe('renderTradePlanText', () => {
     expect(text).toContain('research only');
     expect(text).toContain('DEMO');
     expect(text.toLowerCase()).not.toMatch(/\byou should\b|\bbuy now\b|\bsell now\b/);
+  });
+});
+
+describe('expectancy leaves the engine as a figure only from measured history', () => {
+  const outcome = { winRatePct: 60, avgWinPct: 10, avgLossPct: 5 };
+
+  it('copies "not enough history yet", and no expected return, on illustrative base rates', () => {
+    const plan = buildTradePlan({ ...base, targetPrice: 13, outcome, provenance: 'illustrative' });
+    expect(plan.expectancy).not.toBeNull();
+    const text = renderTradePlanText(plan);
+    expect(text).toContain('- Expectancy: not enough history yet.');
+    expect(text).not.toContain(`${plan.expectancy?.expectedValuePct}% per trade`);
+    expect(text).not.toMatch(/Expectancy \(illustrative\)/);
+  });
+
+  it('copies the same words when there is no history at all', () => {
+    const text = renderTradePlanText(buildTradePlan({ ...base, outcome: null }));
+    expect(text).toContain('- Expectancy: not enough history yet.');
+  });
+
+  it('copies the measured figure, gross and net of friction', () => {
+    const plan = buildTradePlan({ ...base, targetPrice: 13, outcome, provenance: 'measured' });
+    const text = renderTradePlanText(plan);
+    expect(text).toContain(`- Expectancy (measured): ${plan.expectancy?.expectedValuePct}% per trade gross, ${plan.expectancyNetPct}% net of friction.`);
+    expect(text).not.toContain('not enough history yet');
+  });
+
+  it('hands the AI tool a plan without the number unless it was measured', () => {
+    const illustrative = withMeasuredExpectancyOnly(buildTradePlan({ ...base, outcome, provenance: 'illustrative' }));
+    expect(illustrative.expectancy).toBeNull();
+    expect(illustrative.expectancyNetPct).toBeNull();
+    expect(illustrative.provenance).toBe('illustrative');
+    const measured = buildTradePlan({ ...base, outcome, provenance: 'measured' });
+    expect(withMeasuredExpectancyOnly(measured)).toBe(measured);
   });
 });
