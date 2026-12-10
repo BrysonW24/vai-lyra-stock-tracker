@@ -160,6 +160,8 @@ jobs:
         run: python -m workers.fundamentals_worker.main || echo "fundamentals" >> "$RUNNER_TEMP/worker-failures"
       - name: Intelligence worker
         run: python -m workers.intelligence_worker.main || echo "intelligence" >> "$RUNNER_TEMP/worker-failures"
+      - name: Dividends worker (ex-dividend history -> dividends)
+        run: python -m workers.dividends.main || echo "dividends" >> "$RUNNER_TEMP/worker-failures"
       - name: Scout worker (broad signal -> ideas board)
         run: python -m workers.scout.main || echo "scout" >> "$RUNNER_TEMP/worker-failures"
 
