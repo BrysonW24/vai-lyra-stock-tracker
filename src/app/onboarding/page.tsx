@@ -22,6 +22,8 @@ import {
   answeredProfile,
   capitalAnswered,
   classifySaveResponse,
+  holdingsToSave,
+  noCountFailure,
   profileAnswered,
   shouldBlockCompletion,
   strategyAnswered,
@@ -456,16 +458,19 @@ export default function OnboardingPage() {
       // Submit the typed holdings. The endpoint adds them and updates a ticker already held; it
       // never drops a holding that was not typed here. An empty list is not sent at all.
       // Skipped on the session-less demo tour (would 401); saveLocalHoldings below is its truth.
-      if (state.portfolio.length > 0 && !demoTour) {
+      // A row with no share count is not saved and is named, never saved as one share.
+      const { ready: readyHoldings, noCount } = holdingsToSave(state.portfolio);
+      realFailures.push(...noCountFailure(noCount));
+      if (readyHoldings.length > 0 && !demoTour) {
         try {
           const res = await accountSave('/api/portfolio', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              holdings: state.portfolio.map(h => ({
+              holdings: readyHoldings.map(h => ({
                 symbol: h.symbol,
-                quantity: h.quantity || 1, // Will be validated by UI and API
-                averageBuyPrice: h.averageBuyPrice || 0, // Will be validated by UI and API
+                quantity: h.quantity,
+                averageBuyPrice: h.averageBuyPrice || 0, // No price is refused by the API, and named below.
                 purchaseDate: h.purchaseDate,
                 notes: h.notes,
               })),
@@ -490,9 +495,9 @@ export default function OnboardingPage() {
       // They are ADDED to the book on this device (a typed ticker updates the same ticker); nothing
       // typed means nothing written. This used to write the questionnaire's list as the whole book,
       // so finishing with nothing typed emptied a saved book.
-      const typedHoldings = state.portfolio.map((holding) => ({
+      const typedHoldings = readyHoldings.map((holding) => ({
         symbol: holding.symbol,
-        quantity: holding.quantity || 1,
+        quantity: holding.quantity,
         averageBuyPrice: holding.averageBuyPrice || 0,
         purchaseDate: holding.purchaseDate,
         notes: holding.notes,

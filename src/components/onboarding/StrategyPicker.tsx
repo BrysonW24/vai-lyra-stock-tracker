@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId } from 'react';
 import { TrendingUp, ChevronDown, Sparkles } from 'lucide-react';
 import {
   getStrategyById,
@@ -95,11 +95,12 @@ const PROFILE_QUESTIONS: ProfileQuestion[] = [
   },
   {
     key: 'growth',
-    prompt: 'What growth are you targeting?',
+    // Asked as what the reader can live with, not as a return they are promised (audit V5-019).
+    prompt: 'How much up-and-down can you sit through?',
     options: [
-      { value: 'steady', label: 'Steady (about the market)' },
-      { value: 'moderate', label: 'Moderate (beat the market)' },
-      { value: 'high', label: 'High (aggressive growth)' },
+      { value: 'steady', label: 'A little' },
+      { value: 'moderate', label: 'Some' },
+      { value: 'high', label: 'A lot' },
     ],
   },
 ];
@@ -127,6 +128,8 @@ export function StrategyPicker({ value, onChange, onNext }: StrategyPickerProps)
 
   const answeredProfile = PROFILE_QUESTIONS.filter((q) => Boolean(value.overrides[q.key])).length;
   const profileComplete = answeredProfile === PROFILE_QUESTIONS.length;
+  // One answer is not enough to call anything a match, and none at all certainly is not.
+  const hasMatch = answeredProfile >= 2;
 
   // Gradient throughline: sample the Lyra brand gradient across every option pill
   // in the step so the SELECTED pills form one continuous blue->orange sweep.
@@ -197,6 +200,12 @@ export function StrategyPicker({ value, onChange, onNext }: StrategyPickerProps)
       </div>
 
       {/* Recommendation derived from the answers */}
+      {!hasMatch && (
+        <p className="rounded-cell border border-line bg-chrome p-3 text-xs leading-snug text-ink-2">
+          Answer two of these and Lyra suggests a strategy. Until then it uses its standard one, {selectedStrategy.name}.
+        </p>
+      )}
+      {hasMatch && (
       <section className={`rounded-cell border p-3 ${profileComplete ? 'border-accent/60 bg-accent-tint/60' : 'border-line bg-chrome'}`}>
         <div className="flex items-center justify-between gap-2">
           <span className="flex items-center gap-1.5">
@@ -215,6 +224,7 @@ export function StrategyPicker({ value, onChange, onNext }: StrategyPickerProps)
           <p className="mt-1.5 text-[10px] text-ink-3">Answer the questions above to lock in your best-fit strategy.</p>
         )}
       </section>
+      )}
 
       {/* Advanced: pick a specific strategy + fine-tune rules */}
       <section className="space-y-3">
@@ -335,6 +345,11 @@ function buildRuleSummary(strategy: Strategy, overrides: StrategyOverrides): str
  * clamped to range on commit. Avoids the controlled-number-input quirk where a
  * stray leading zero sticks because the parsed value did not change.
  */
+/**
+ * A number box that says what it did. It used to change 999 to 100 and -5 to 1 without a word, drop
+ * letters silently, and take a low RSI above the high one (audit V5-021). A refused entry leaves the
+ * rule as it was and says why under the box.
+ */
 function NumberField({
   value,
   onCommit,
@@ -342,6 +357,8 @@ function NumberField({
   max,
   step,
   className,
+  label,
+  refuse,
 }: {
   value: number;
   onCommit: (n: number) => void;
@@ -349,40 +366,65 @@ function NumberField({
   max?: number;
   step?: number;
   className?: string;
+  /** The box's name for a screen reader. */
+  label: string;
+  /** A reason this figure cannot be used, or null. Checked after the range. */
+  refuse?: (n: number) => string | null;
 }) {
+  const noteId = useId();
   const decimal = Boolean(step && step < 1);
   const [raw, setRaw] = useState(String(value));
+  const [why, setWhy] = useState<string | null>(null);
   useEffect(() => setRaw(String(value)), [value]);
 
-  const commit = (text: string) => {
-    if (text === '' || text === '.') return;
+  /**
+   * What a typed figure is: usable, or not and why. "Too low" and "on the wrong side of the other
+   * box" are held until the box is left, since 7 is only the start of typing 70.
+   */
+  const judge = (text: string): { n: number } | { why: string; onLeave: boolean } | null => {
+    if (text === '' || text === '.') return null;
     const n = decimal ? parseFloat(text) : parseInt(text, 10);
-    if (Number.isNaN(n)) return;
-    let v = n;
-    if (min !== undefined) v = Math.max(min, v);
-    if (max !== undefined) v = Math.min(max, v);
-    onCommit(v);
+    if (Number.isNaN(n)) return null;
+    if (max !== undefined && n > max) return { why: `Highest allowed is ${max}.`, onLeave: false };
+    if (min !== undefined && n < min) return { why: `Lowest allowed is ${min}.`, onLeave: true };
+    const refused = refuse?.(n) ?? null;
+    return refused ? { why: refused, onLeave: true } : { n };
   };
 
   return (
-    <input
-      type="text"
-      inputMode={decimal ? 'decimal' : 'numeric'}
-      value={raw}
-      onChange={(e) => {
-        let v = e.target.value;
-        if (!/^\d*\.?\d*$/.test(v)) return; // digits + optional single dot only
-        v = v.replace(/^0+(?=\d)/, ''); // strip leading zeros, keep "0" and "0."
-        setRaw(v);
-        commit(v);
-      }}
-      onBlur={() => {
-        if (raw === '' || raw === '.' || Number.isNaN(decimal ? parseFloat(raw) : parseInt(raw, 10))) {
+    <div>
+      <input
+        type="text"
+        inputMode={decimal ? 'decimal' : 'numeric'}
+        aria-label={label}
+        aria-invalid={why ? true : undefined}
+        aria-describedby={why ? noteId : undefined}
+        value={raw}
+        onChange={(e) => {
+          let v = e.target.value;
+          if (v.includes('-')) return setWhy(min !== undefined ? `Lowest allowed is ${min}.` : 'Numbers only.');
+          if (!/^\d*\.?\d*$/.test(v)) return setWhy('Numbers only.'); // digits + optional single dot only
+          v = v.replace(/^0+(?=\d)/, ''); // strip leading zeros, keep "0" and "0."
+          setRaw(v);
+          const judged = judge(v);
+          if (judged && 'n' in judged) onCommit(judged.n);
+          setWhy(judged && 'why' in judged && !judged.onLeave ? judged.why : null);
+        }}
+        onBlur={() => {
+          // Whatever was refused or left empty, the box goes back to the figure in force, and a
+          // refusal stays on screen to say so.
+          const judged = judge(raw);
+          setWhy(judged && 'why' in judged ? judged.why : null);
           setRaw(String(value));
-        }
-      }}
-      className={className}
-    />
+        }}
+        className={className}
+      />
+      {why && (
+        <p id={noteId} role="alert" className="mt-1 text-[11px] leading-snug text-negative">
+          {why} Still using {value}.
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -405,8 +447,8 @@ function renderThresholdControls(
       <div key="rsi" className="space-y-2">
         <label className="block text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">RSI range (momentum, 0-100)</label>
         <div className="grid grid-cols-2 gap-2">
-          <NumberField value={min} min={0} max={100} onCommit={(v) => onChange('rsiMin', v)} className="w-full rounded-cell border border-line-strong bg-well px-2 py-1 font-mono text-xs text-ink" />
-          <NumberField value={max} min={0} max={100} onCommit={(v) => onChange('rsiMax', v)} className="w-full rounded-cell border border-line-strong bg-well px-2 py-1 font-mono text-xs text-ink" />
+          <NumberField label="RSI low" refuse={(v) => (v >= max ? 'The low must be under the high.' : null)} value={min} min={0} max={100} onCommit={(v) => onChange('rsiMin', v)} className="w-full rounded-cell border border-line-strong bg-well px-2 py-1 font-mono text-xs text-ink" />
+          <NumberField label="RSI high" refuse={(v) => (v <= min ? 'The high must be over the low.' : null)} value={max} min={0} max={100} onCommit={(v) => onChange('rsiMax', v)} className="w-full rounded-cell border border-line-strong bg-well px-2 py-1 font-mono text-xs text-ink" />
         </div>
       </div>,
     );
@@ -418,7 +460,7 @@ function renderThresholdControls(
     controls.push(
       <div key="volume" className="space-y-2">
         <label className="block text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">Volume vs average</label>
-        <NumberField value={val} min={0.5} max={2} step={0.1} onCommit={(v) => onChange('volumeRatioMin', v)} className="w-full rounded-cell border border-line-strong bg-well px-2 py-1 font-mono text-xs text-ink" />
+        <NumberField label="Volume vs average" value={val} min={0.5} max={2} step={0.1} onCommit={(v) => onChange('volumeRatioMin', v)} className="w-full rounded-cell border border-line-strong bg-well px-2 py-1 font-mono text-xs text-ink" />
         <p className="text-[10px] text-ink-3">{formatNumber(val, 2)}x of normal volume</p>
       </div>,
     );
@@ -429,7 +471,7 @@ function renderThresholdControls(
     controls.push(
       <div key="distance" className="space-y-2">
         <label className="block text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">How close to its recent low (%)</label>
-        <NumberField value={Math.round(val * 100)} min={0} max={50} onCommit={(v) => onChange('distanceFromLowMax', v / 100)} className="w-full rounded-cell border border-line-strong bg-well px-2 py-1 font-mono text-xs text-ink" />
+        <NumberField label="How close to its recent low, percent" value={Math.round(val * 100)} min={0} max={50} onCommit={(v) => onChange('distanceFromLowMax', v / 100)} className="w-full rounded-cell border border-line-strong bg-well px-2 py-1 font-mono text-xs text-ink" />
         <p className="text-[10px] text-ink-3">within {(val * 100).toFixed(0)}% of its recent low</p>
       </div>,
     );
