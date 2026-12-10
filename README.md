@@ -435,6 +435,9 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.182.0  2026-12-10  Train 26: SEC 13F filings, stock-only regime, level alert switch, one-a-day reads
+0.181.27  2026-12-10  Investor Radar now reads the SEC filings
+0.181.0  2026-12-10  Train 25: ticker pages lead with the score, honest alert and scan wording
 0.180.0  2026-12-10  Train 24: honest simulation, split and price figures, readable chips
 0.179.0  2026-12-10  Train 23: honest messages, send results, phone sizes and paper figures
 0.178.49  2026-12-10  Setup steps show one idea at a readable size on a phone
@@ -821,7 +824,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(385 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(388 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
