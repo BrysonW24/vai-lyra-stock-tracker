@@ -133,13 +133,38 @@ def thread(contract: dict[str, Any], events: list[dict[str, Any]], history: list
     return sorted(events, key=_order)
 
 
+def _describe_name(contract: dict[str, Any], event: dict[str, Any], verb: str, size: str, when: str) -> str:
+    figure = event["evidence"]["names"][0]
+    line = f"{float(event['threshold_pct']):g}%"
+    symbol = event["subject"]
+    if event["kind"] == "name_move":
+        return f"{symbol} {verb} {size} {when}, from {figure['previous_close']:.2f} to {figure['close']:.2f}. That is past the {line} line for one day."
+    window = event["evidence"]["window_sessions"]
+    return (f"{symbol} closed {size} below its highest close of the last {window} sessions {when} ({figure['close']:.2f} against {event['evidence']['high_close']:.2f}). "
+            f"This is the first session past the {line} line.")
+
+
+def _describe_scheduled(event: dict[str, Any], when: str) -> str:
+    title = event["evidence"]["title"]
+    kind = event["subject"].split(":")[0]
+    if kind == "ex-dividend":
+        return f"{event['tickers'][0]} goes ex-dividend {when}: a share bought from that day no longer gets this dividend."
+    if kind == "earnings":
+        return f"{event['tickers'][0]} is due to report earnings {when}. Companies can move the date."
+    return f"{title} is due {when}."
+
+
 def describe(contract: dict[str, Any], event: dict[str, Any], held: set[str] | None = None) -> str:
     """What happened, and which of the reader's names it touches. Never why, never what to do."""
     day = date.fromisoformat(str(event["session_date"]))
     when = f"on {day.strftime('%A')} {day.day} {day.strftime('%B')}"
+    if event["kind"] == "scheduled":
+        return _describe_scheduled(event, when)
     verb = "rose" if event["direction"] == "up" else "fell"
     size = f"{abs(float(event['move_pct'])):.1f}%"
-    if event["kind"] == "index_move":
+    if event["kind"] in ("name_move", "drawdown"):
+        text = _describe_name(contract, event, verb, size, when)
+    elif event["kind"] == "index_move":
         label = next((i["label"] for i in contract["indexes"] if i["symbol"] == event["subject"]), event["subject"])
         text = f"{label} {verb} {size} {when}."
     else:
@@ -147,6 +172,8 @@ def describe(contract: dict[str, Any], event: dict[str, Any], held: set[str] | N
         count = len(event["evidence"]["names"])
         text = (f"The US chip index {verb} {size} {when}." if count == 1
                 else f"{theme['label']} shares in {_REGION_NAME[event['region']]} {verb} {when}: the middle move of {count} names was {size}.")
+    if event["kind"] in ("name_move", "drawdown"):
+        return text + (f" On your list: {event['subject']}." if event["subject"] in (held or set()) else "")
     if event["thread_day"] > 1:
         text += f" This is day {event['thread_day']} of the {'rises' if event['direction'] == 'up' else 'falls'}."
     yours = sorted(set(event["tickers"]) & (held or set()))
