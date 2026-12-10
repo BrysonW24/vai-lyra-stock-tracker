@@ -20,6 +20,8 @@ vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false, cre
 vi.mock('@/components/DualLauncher', () => ({ DualLauncher: () => null }));
 vi.mock('@/components/RatingPrompt', () => ({ RatingPrompt: () => null }));
 vi.mock('@/components/AiTrialSplash', () => ({ AiTrialSplash: () => null }));
+// A stored logo for NVDA, so the silent-logo check below renders a real image.
+vi.mock('@/lib/generated/ticker-logo-manifest.json', () => ({ default: { NVDA: '/logos/NVDA.png' } }));
 vi.mock('@/components/simple/ViewModeToggle', () => ({ ViewModeToggle: () => null }));
 
 const data = { generatedFrom: 'sample', latestRun: { finishedAt: null, status: 'success', timeframe: '1h' } } as unknown as DashboardData;
@@ -185,6 +187,16 @@ describe('what a screen reader is told', () => {
     expect(new Set(navs.map((nav) => nav.getAttribute('aria-label'))).size).toBe(navs.length);
   });
 
+  it('keeps the letter badge silent too when no logo is stored', () => {
+    const { container } = render(
+      <p>
+        <TickerLogo symbol="ZZZZ" companyName="Zed" /> ZZZZ
+      </p>,
+    );
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(container.querySelector('[title="Zed"]')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
   it('keeps a company logo silent, since the ticker is printed beside it', () => {
     const { container } = render(
       <p>
@@ -193,9 +205,7 @@ describe('what a screen reader is told', () => {
     );
     expect(screen.queryByRole('img')).toBeNull();
     expect(screen.queryByLabelText('Nvidia')).toBeNull();
-    // With no stored logo it is the letter badge (no image); with one, the image has empty alt.
-    const img = container.querySelector('img');
-    if (img) expect(img.getAttribute('alt')).toBe('');
+    expect(container.querySelector('img')?.getAttribute('alt')).toBe('');
     // A mouse still gets the company name on hover.
     expect(container.querySelector('[title="Nvidia"]')).not.toBeNull();
   });
