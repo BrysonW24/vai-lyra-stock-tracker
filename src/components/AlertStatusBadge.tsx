@@ -11,13 +11,15 @@ export const OPEN_ACCOUNT_MENU_EVENT = 'lyra:account-menu-open';
 const READ_EVERY_MS = 30_000;
 
 /**
- * Header badge showing the current alert mode and its colour (Live green, Quiet blue,
- * Muted red, Custom purple) so you can see at a glance that alerts are live. Tapping it
- * opens the account (gecko) menu, where the mode controls live.
+ * Header badge showing the current alert mode (Live, Quiet, Custom) so you can see at a glance
+ * that alerts are live. Tapping it opens the account (gecko) menu, where the mode controls live.
+ *
+ * Alerts being off is a choice, not a fault (audit V4-011): it reads "Alerts off" in the same
+ * neutral grey in both themes, with no red dot, and the tooltip says how to turn them on.
  */
 export function AlertStatusBadge() {
   const soloMode = !isSupabaseConfigured();
-  const { prefs, activeMode, statusLabel, isMuted } = useAlertPrefs();
+  const { prefs, activeMode, statusLabel, isMuted, tempMuted } = useAlertPrefs();
   // An account with no chosen mode sends no single-stock pings: neutral, not Live green.
   const unset = !prefs.modeChosen && !isMuted;
   // Until the account answers, the device default (Live) is a guess, not a fact: stay neutral.
@@ -92,19 +94,19 @@ export function AlertStatusBadge() {
   const signedOut = state === 'signed-out';
   const pending = state !== 'ok';
   const whyText = signedOut ? 'Sign in to set up alerts' : 'Could not read your alert settings. Tap to retry.';
-  const meta = unset || pending
-    ? { dot: '#8b93a1', tone: 'border-line-strong bg-panel text-ink-2' }
-    : (ALERT_MODES.find((m) => m.value === activeMode) ?? ALERT_MODES[0]);
+  const open = () => window.dispatchEvent(new Event(OPEN_ACCOUNT_MENU_EVENT));
+  // A phone gets a full 44px tap target and a little more room; the pill keeps its size from 640px up.
+  const pill = 'flex shrink-0 items-center gap-1.5 rounded-cell border px-2 py-1.5 text-xs font-medium transition hover:brightness-110 max-sm:min-h-11 max-sm:px-2.5';
+  const quiet = 'border-line-strong bg-panel text-ink-2';
+  const meta = unset || pending ? { dot: '#8b93a1', tone: quiet } : (ALERT_MODES.find((m) => m.value === activeMode) ?? ALERT_MODES[0]);
 
   if (soloMode) {
     return (
       <button
         type="button"
-        onClick={() =>
-          window.dispatchEvent(new Event(OPEN_ACCOUNT_MENU_EVENT))
-        }
+        onClick={open}
         title="Solo: in-console signals only; no background notification delivery"
-        className="flex shrink-0 items-center gap-1.5 rounded-cell border border-line-strong bg-panel px-2 py-1.5 text-xs font-medium text-ink-2 transition hover:brightness-110 max-sm:min-h-11"
+        className={`${pill} ${quiet}`}
       >
         <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-ink-3" />
         Solo
@@ -113,19 +115,35 @@ export function AlertStatusBadge() {
   }
 
   const onTap = () => {
-    if (!pending) return window.dispatchEvent(new Event(OPEN_ACCOUNT_MENU_EVENT));
+    if (!pending) return open();
     // A neutral badge says why on tap (a phone has no hover), and a failed read tries again.
     setReason(true);
     window.setTimeout(() => setReason(false), 6000);
     if (state === 'failed') void check(true);
   };
+
+  // Only once the account has answered: while checking, signed out or after a failed read the badge
+  // stays the neutral "Alerts" below, since the device's saved mode may be another account's.
+  if (isMuted && !pending) {
+    // "Muted 12m" becomes "Alerts off 12m": the time left on a snooze is kept.
+    const label = tempMuted ? statusLabel.replace(/^Muted/, 'Alerts off') : 'Alerts off';
+    return (
+      <span className="relative">
+        <button type="button" onClick={open} title={`${label} - tap to turn them on`} className={`${pill} ${quiet}`}>
+          <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-ink-3" />
+          {label}
+        </button>
+      </span>
+    );
+  }
+
   return (
     <span className="relative">
       <button
         type="button"
         onClick={onTap}
         title={pending ? `Alerts: ${whyText}` : `Alerts: ${statusLabel} - tap to change`}
-        className={`flex shrink-0 items-center gap-1.5 rounded-cell border px-2 py-1.5 text-xs font-medium transition hover:brightness-110 max-sm:min-h-11 ${meta.tone}`}
+        className={`${pill} ${meta.tone}`}
       >
         <span className="relative flex h-1.5 w-1.5">
           {!isMuted && !unset && !pending && (
