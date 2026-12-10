@@ -8,6 +8,7 @@
  * It runs on the device, from the book kept there: nothing about the reader leaves the browser,
  * and no model is involved - it is a sort and a sentence.
  */
+import type { CapTier } from '@/lib/preferences/profile';
 import { BRIEFING_DESK_STYLE, BRIEFING_THEME_STYLE, BRIEFING_THEMES, STANDING_DESKS, type BriefingItem, type StandingDesk } from '@/lib/briefing';
 
 export const HOLDINGS_TOPIC = 'holdings';
@@ -17,6 +18,13 @@ export interface Reader {
   holdings: string[];
   /** Theme ids, standing desks and/or HOLDINGS_TOPIC, in the reader's order. */
   topics: string[];
+  /**
+   * Company sizes the reader chose, and the size of a symbol (null when unknown). Both are needed;
+   * with either missing the order is exactly the order without them. Items about a company of a
+   * chosen size come first inside their group - nothing is added, dropped or invented.
+   */
+  capTiers?: readonly CapTier[];
+  sizeOf?: (symbol: string) => CapTier | null;
 }
 
 export interface PersonalBriefing {
@@ -24,6 +32,8 @@ export interface PersonalBriefing {
   topicItems: BriefingItem[];
   /** The reader's symbols that tonight's items touch, sorted. */
   matched: string[];
+  /** How many shown items are about a company of a size the reader chose; 0 when none were chosen. */
+  sizeMatched: number;
   /** One sentence on what the cut did, for the top of the briefing. */
   note: string;
   themesFirst: string[];
@@ -47,8 +57,18 @@ const intersects = (a: Set<string>, b: Set<string>): string[] => [...a].filter((
 
 export function personalise(items: BriefingItem[], reader: Reader): PersonalBriefing {
   const holdings = new Set(reader.holdings.map((symbol) => symbol.toUpperCase()));
-  const hits = items.filter((item) => intersects(itemSymbols(item), holdings).length > 0);
-  const rest = items.filter((item) => !hits.includes(item));
+  const chosen = new Set(reader.capTiers ?? []);
+  const sizeOf = reader.sizeOf;
+  const sizeWanted = (item: BriefingItem): boolean =>
+    chosen.size > 0 && sizeOf !== undefined && [...itemSymbols(item)].some((symbol) => {
+      const tier = sizeOf(symbol);
+      return tier !== null && chosen.has(tier);
+    });
+  // A stable sort: the chosen sizes move up, everything else keeps its place.
+  const bySize = (list: BriefingItem[]): BriefingItem[] => (chosen.size > 0 && sizeOf ? [...list].sort((a, b) => Number(sizeWanted(b)) - Number(sizeWanted(a))) : list);
+  const hits = bySize(items.filter((item) => intersects(itemSymbols(item), holdings).length > 0));
+  const rest = bySize(items.filter((item) => !hits.includes(item)));
+  const sizeMatched = chosen.size > 0 && sizeOf ? items.filter(sizeWanted).length : 0;
   const themes = reader.topics.filter((topic) => THEME_IDS.has(topic));
   const desks = reader.topics.filter((topic): topic is StandingDesk => DESK_IDS.has(topic));
   const holdingsOnly = reader.topics.includes(HOLDINGS_TOPIC) && themes.length === 0 && desks.length === 0 && holdings.size > 0;
@@ -67,11 +87,13 @@ export function personalise(items: BriefingItem[], reader: Reader): PersonalBrie
     const labels = [...themes, ...desks].map(topicLabel).join(', ');
     parts.push(inTopics > 0 ? `${inTopics} in your topics (${labels})` : `nothing in your topics (${labels}) tonight; the rest follows`);
   }
+  if (sizeMatched > 0) parts.push(`${sizeMatched} item${sizeMatched !== 1 ? 's' : ''} about the company sizes you chose, first in their group`);
   const note = parts.length > 0 ? `${parts.join('; ')}.` : "Tonight's items, checked against their original sources.";
   return {
     holdingsItems: hits,
     topicItems: holdingsOnly ? [] : rest,
     matched,
+    sizeMatched,
     note: note.charAt(0).toUpperCase() + note.slice(1),
     themesFirst: themes,
     desks: holdingsOnly ? [] : desks.length > 0 ? desks : [...STANDING_DESKS],
