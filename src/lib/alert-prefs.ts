@@ -182,7 +182,6 @@ export async function readAccountSnooze(): Promise<boolean> {
     // A refusal or a demo reply says nothing about a snooze.
     if (state.snoozedUntil === undefined) return false;
     const account = state.preferences;
-    if (!account) return false;
     if (account) {
       // The account's own test: a mode counts once chosen, and Muted is a choice.
       const chosen = account.perStockPings === true || account.alertMode === 'muted';
