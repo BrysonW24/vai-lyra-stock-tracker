@@ -112,7 +112,7 @@ export function ImportHoldings({ heldSymbols }: { heldSymbols: string[] }) {
     }
   };
 
-  const small = 'font-mono text-[11px] leading-snug';
+  const small = 'font-mono text-[11px] max-md:text-xs leading-snug';
 
   return (
     <div className="min-w-0 space-y-3">
@@ -168,7 +168,7 @@ export function ImportHoldings({ heldSymbols }: { heldSymbols: string[] }) {
                     <span className="min-w-0 flex-1 font-mono">
                       <span className="block text-sm font-semibold text-ink">{symbol}</span>
                       {lots.map((lot) => (
-                        <span key={`${lot.purchaseDate}-${lot.averageBuyPrice}`} className="block break-words text-[11px] text-ink-3">
+                        <span key={`${lot.purchaseDate}-${lot.averageBuyPrice}`} className="block break-words text-[11px] max-md:text-xs text-ink-3">
                           {lot.quantity.toLocaleString('en-AU', { maximumFractionDigits: 4 })} at{' '}
                           {lot.averageBuyPrice.toLocaleString('en-AU', { maximumFractionDigits: 4 })}
                           {lot.purchaseDate ? ` on ${lot.purchaseDate}` : ''}
@@ -184,7 +184,7 @@ export function ImportHoldings({ heldSymbols }: { heldSymbols: string[] }) {
 
           {parsed.issues.length > 0 && (
             <div className="rounded-cell border border-accent-border/60 bg-accent-tint/40 p-2.5">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">Left out</p>
+              <p className="text-[10px] max-md:text-xs font-semibold uppercase tracking-[0.14em] text-accent">Left out</p>
               <ul className={`${small} mt-1 space-y-1 break-words text-ink-2`}>
                 {parsed.issues.map((issue, index) => (
                   <li key={`${issue.line}-${index}`}>

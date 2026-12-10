@@ -3,11 +3,11 @@
 import { localDayIso } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
 import { costBasisText } from '@/lib/cost-basis';
-import { bookTotals, totalsByCurrency, unpricedNote, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal } from '@/lib/portfolio-totals';
+import { bookTotals, isPriced, totalsByCurrency, unpricedNote, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal } from '@/lib/portfolio-totals';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowUpRight, Plus, Trash2 } from 'lucide-react';
+import { ArrowUpRight, Briefcase, Plus, Trash2 } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import { AddHoldingForm } from '@/components/portfolio/AddHoldingForm';
 import { ImportHoldings } from '@/components/portfolio/ImportHoldings';
@@ -21,6 +21,9 @@ import { cgtBadgeClass, cgtStatusFor } from '@/lib/cgt';
 import { loadLocalHoldings, removeLocalHolding, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
+import { useSoloPricesReading } from '@/lib/solo-prices-reading';
+import { EmptyState } from '@/components/phone/EmptyState';
+import { SKELETON } from '@/components/phone/Figure';
 import { useSplitHistory } from '@/lib/use-split-history';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { AllColumnsButton, FIT_BOX, LIST_UNTIL, TABLE_FROM, hiddenColumns, showFrom, useAllColumns, useBoxRem, type ShowFrom } from '@/components/tables/fit';
@@ -78,6 +81,9 @@ export function PortfolioView({ data }: { data: DashboardData }) {
   const soloMode =
     data.mode === 'solo' ? true : data.mode === 'supabase' ? false : !isSupabaseConfigured();
   const [holdings, setHoldings] = useState<PortfolioHolding[]>(data.portfolio);
+  // Solo's book lives in this browser, so there is nothing to show until it has been read.
+  const [bookRead, setBookRead] = useState(!soloMode);
+  const [planRequest, setPlanRequest] = useState<{ symbol: string; n: number } | null>(null);
   const [lastTrade, setLastTrade] = useState('-');
   const [removing, setRemoving] = useState<string | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
@@ -112,6 +118,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
       setHoldings(activeHoldings);
       const dates = activeHoldings.map((h) => h.purchaseDate).filter((d): d is string => Boolean(d)).sort();
       setLastTrade(dates.length ? formatShortDate(dates[dates.length - 1]) : '-');
+      setBookRead(true);
     }
     sync();
     window.addEventListener(PORTFOLIO_CHANGED_EVENT, sync);
@@ -159,7 +166,13 @@ export function PortfolioView({ data }: { data: DashboardData }) {
   const totals = totalsByCurrency(holdings);
   const money = (pick: (t: CurrencyTotal) => number) =>
     totals.length === 0 ? formatCurrency(0) : totals.map((t) => formatCurrency(pick(t), t.currency)).join(' + ');
-  const notPriced = unpricedNote(holdings);
+  // A holding has no price until Solo's first read ends: say so, never "$0.00" or "not priced".
+  const reading = useSoloPricesReading();
+  const waitingFor = (h: PortfolioHolding) => soloMode && reading && !isPriced(h) && !h.retired;
+  const pricesPending = holdings.some(waitingFor);
+  const notPriced = pricesPending ? null : unpricedNote(holdings);
+  // Strong, Risky and the scan timeframe describe scanned names; a book of price-only names has none.
+  const anyScanned = holdings.some((h) => h.scanned !== false && !h.retired);
   const noCost = gainNotes(holdings);
   const doubted = holdings.some((h) => h.splitCheck);
   const dailyRisk = holdings.filter((h) => ['elevated_risk', 'invalidated', 'overextended'].includes(h.riskState)).length;
@@ -187,37 +200,68 @@ export function PortfolioView({ data }: { data: DashboardData }) {
     // read as permanent freshness even with a dead scanner (2026-08-14 audit).
     ['Scan timeframe', scanTimeframe(data), 'text-ink-2'],
   ];
+  const stats = gridStats.filter(([label]) => anyScanned || !['Strong', 'Risky', 'Scan timeframe'].includes(label));
+  const empty = bookRead && holdings.length === 0;
+  const readingPrices = (
+    <span aria-busy className="flex items-center gap-2 font-sans text-sm font-normal text-ink-3">
+      <span data-skeleton className={`block h-5 w-20 ${SKELETON}`} />
+      Reading prices
+    </span>
+  );
 
   return (
     <div className="space-y-3 pb-28 xl:pb-6">
+      {!bookRead && (
+        <section className="terminal-panel rounded-cell p-3" aria-busy aria-label="Portfolio total">
+          <span data-skeleton className={`block h-4 w-24 ${SKELETON}`} />
+          <span data-skeleton className={`mt-2 block h-7 w-40 ${SKELETON}`} />
+          <span className="sr-only">Loading your holdings</span>
+        </section>
+      )}
+      {empty && (
+        <>
+          <h1 className="sr-only">Portfolio holdings</h1>
+          <EmptyState
+            icon={Briefcase}
+            message="No holdings yet. Add one and Lyra shows what it is worth and where it stands against your plan."
+            action={{ label: 'Add your first holding', href: '#add-holding' }}
+          />
+        </>
+      )}
+      {bookRead && !empty && (
       <div className="space-y-2">
         <section className="terminal-panel rounded-cell p-3" aria-label="Portfolio total">
           <p className="text-[12px] uppercase tracking-[0.12em] text-ink-3">Total value</p>
-          <p className="numeric mt-0.5 break-words font-mono text-2xl font-semibold text-ink">{money((t) => t.value)}</p>
-          {sinceBought.map((line) => (
+          <div className="numeric mt-0.5 min-h-8 break-words font-mono text-2xl font-semibold text-ink">{pricesPending ? readingPrices : money((t) => t.value)}</div>
+          {!pricesPending && sinceBought.map((line) => (
             <p key={line.currency} className="mt-0.5 text-[13px] text-ink-3">
               <span className={`numeric font-mono font-semibold ${line.tone}`}>{line.text}</span>{line.known ? ' since you bought' : ''}
               {sinceBought.length > 1 ? ` (${line.currency})` : ''}
             </p>
           ))}
         </section>
-        {notPriced && <p className="px-1 font-mono text-[11px] text-accent">{notPriced} - left out of value, cost and P/L.</p>}
-        {noCost && <p className="px-1 font-mono text-[11px] text-accent">{noCost}</p>}
-        <section className="grid grid-cols-3 gap-1.5">
-          {gridStats.map(([label, value, tone]) => (
-            // Cost basis can hold one amount per currency: a full row on a phone, and it wraps, never cuts.
-            <div className={`terminal-panel rounded-cell p-2 ${label === 'Cost basis' ? 'col-span-3 md:col-span-1' : label === 'Scan timeframe' ? 'col-span-2 md:col-span-1' : ''}`} key={label}>
-              <p className="text-xs uppercase tracking-[0.12em] text-ink-3">{label}</p>
-              <p className={`numeric mt-0.5 font-mono text-sm font-semibold md:text-base ${label === 'Cost basis' ? 'break-words' : 'truncate'} ${tone}`}>{value}</p>
+        {notPriced && <p className="px-1 font-mono text-[11px] max-md:text-xs text-accent">{notPriced} - left out of value, cost and P/L.</p>}
+        {noCost && !pricesPending && <p className="px-1 font-mono text-[11px] max-md:text-xs text-accent">{noCost}</p>}
+        {/* A phone gets one stat to a row (label left, figure right, never cut); from a tablet up, tiles. */}
+        <dl className="grid grid-cols-1 gap-1.5 md:grid-cols-3">
+          {stats.map(([label, value, tone]) => (
+            <div className="terminal-panel flex items-baseline justify-between gap-3 rounded-cell px-3 py-2.5 md:block md:p-2" key={label}>
+              <dt className="shrink-0 text-xs uppercase tracking-[0.12em] text-ink-3">{label}</dt>
+              <dd className={`numeric min-w-0 text-right font-mono text-base font-semibold [overflow-wrap:anywhere] md:mt-0.5 md:text-left ${label === 'Cost basis' ? '' : 'md:truncate'} ${tone}`}>
+                {label === 'Cost basis' && pricesPending ? readingPrices : value}
+              </dd>
             </div>
           ))}
-        </section>
+        </dl>
       </div>
+      )}
 
-      {holdings.length > 0 && <PortfolioFrame holdings={holdings} />}
+      {/* The whole-book view counts only priced holdings, so it waits for the prices too. */}
+      {bookRead && holdings.length > 0 && !pricesPending && <PortfolioFrame holdings={holdings} />}
 
       {/* The holdings take the full width; the forms sit in a row underneath, reached by Add holding. */}
       <section className="grid gap-3">
+        {bookRead && !empty && (
         <div className="terminal-panel overflow-hidden rounded-panel">
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-3 py-3">
             <div className="min-w-0 flex-1 basis-64">
@@ -235,7 +279,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
               {/* From a tablet up the form is below the whole table; on a phone it already follows the list. */}
               <a
                 href="#add-holding"
-                className="hidden h-8 items-center gap-1.5 rounded-cell border border-line-strong bg-panel px-2 text-[11px] font-semibold text-ink-title transition hover:border-accent hover:text-accent md:flex"
+                className="hidden h-8 items-center gap-1.5 rounded-cell border border-line-strong bg-panel px-2 text-[11px] max-md:text-xs font-semibold text-ink-title transition hover:border-accent hover:text-accent md:flex"
               >
                 <Plus size={14} aria-hidden="true" />
                 Add holding
@@ -244,16 +288,11 @@ export function PortfolioView({ data }: { data: DashboardData }) {
           </div>
 
           {removeError && (
-            <p className="border-b border-negative/40 bg-negative/10 px-3 py-2 font-mono text-[11px] text-negative">
+            <p className="border-b border-negative/40 bg-negative/10 px-3 py-2 font-mono text-[11px] max-md:text-xs text-negative">
               {removeError}
             </p>
           )}
 
-          {holdings.length === 0 ? (
-            <p className="px-3 py-6 text-center font-mono text-xs text-ink-3">
-              No holdings yet. Use Add holding to start your book.
-            </p>
-          ) : (
             <>
               {soloMode && holdings.some((holding) => holding.scanned === false) && (
                 <p className="border-b border-line px-3 py-2 font-mono text-[11px] text-ink-3">
@@ -294,7 +333,20 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                             {holding.symbol} <ArrowUpRight size={11} />
                           </Link>
                         </td>
-                        <td className={`px-3 py-2 ${statusFor(holding).due ? 'text-accent' : 'text-ink-2'}`}>{statusFor(holding).text}</td>
+                        <td className="px-3 py-2 text-ink-2">
+                          {statusFor(holding).due ? (
+                            <button
+                              type="button"
+                              aria-label={`${statusFor(holding).text}. Open your plan for ${holding.symbol}`}
+                              onClick={() => setPlanRequest((last) => ({ symbol: holding.symbol, n: (last?.n ?? 0) + 1 }))}
+                              className="rounded-cell text-left font-semibold text-accent underline underline-offset-2 hover:brightness-110"
+                            >
+                              {statusFor(holding).text}
+                            </button>
+                          ) : (
+                            statusFor(holding).text
+                          )}
+                        </td>
                         <td className={cell('weight')}>{weightText(holding)}</td>
                         <td className={cell('qty')}>{formatQuantity(holding.quantity)}</td>
                         <td className={cell('avg')}>{hasCost(holding) ? formatCurrency(holding.averagePrice, holding.currency) : '-'}</td>
@@ -309,7 +361,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                             if (!cgt) return <span className="text-ink-dim">-</span>;
                             return (
                               <span
-                                className={`inline-block rounded border px-1.5 py-0.5 text-[10px] uppercase tracking-[0.08em] ${cgtBadgeClass(cgt.state)}`}
+                                className={`inline-block rounded border px-1.5 py-0.5 text-[10px] max-md:text-xs uppercase tracking-[0.08em] ${cgtBadgeClass(cgt.state)}`}
                                 title="Australian CGT applies a 50% discount to gains on assets held over 12 months. Date math from your records. General information, not tax advice."
                               >
                                 {cgt.label}
@@ -322,7 +374,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                             those rows say "not scanned" instead (2026-08-11 audit). */}
                         {holding.scanned === false ? (
                           <>
-                            <td className={`${cell('signal')} text-ink-dim`}>- <span className="text-[10px]">{holding.retired ? 'no longer covered, not priced' : 'not scanned, price only'}</span></td>
+                            <td className={`${cell('signal')} text-ink-dim`}>- <span className="text-[10px] max-md:text-xs">{holding.retired ? 'no longer covered, not priced' : 'not scanned, price only'}</span></td>
                             <td className={`${cell('rsi')} text-ink-dim`}>-</td>
                           </>
                         ) : (
@@ -366,26 +418,32 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                           <TickerLogo symbol={holding.symbol} size={20} />
                           <p className="font-mono text-sm font-semibold">{holding.symbol}</p>
                         </div>
-                        <p className="shrink-0 font-mono text-[11px] text-accent">{holding.retired ? 'not priced' : holding.scanned === false ? 'price only' : holding.suggestedAction}</p>
+                        <p className="shrink-0 font-mono text-[11px] max-md:text-xs text-accent">{waitingFor(holding) ? '' : holding.retired ? 'not priced' : holding.scanned === false ? 'price only' : holding.suggestedAction}</p>
                       </div>
                       {/* The reader's own plan first, then weight; gain against cost last. */}
                       <p className={`mt-1 break-words text-xs leading-5 ${statusFor(holding).due ? 'text-accent' : 'text-ink'}`}>{statusFor(holding).text}</p>
-                      <p className="font-mono text-[11px] text-ink-3">
+                      {waitingFor(holding) ? (
+                        <p className="font-mono text-[11px] max-md:text-xs text-ink-3">Reading price</p>
+                      ) : (
+                        <>
+                      <p className="font-mono text-[11px] max-md:text-xs text-ink-3">
                         Weight {weightText(holding)} | {formatCurrency(holding.marketValue, holding.currency)}{holding.retired ? ' | no longer covered, not priced' : holding.scanned === false ? ' | not scanned, price only' : ''}
                       </p>
-                      <div className="mt-0.5 flex items-center justify-between gap-3 font-mono text-[11px]">
+                      <div className="mt-0.5 flex items-center justify-between gap-3 font-mono text-[11px] max-md:text-xs">
                         <p className={gainTone(holding)}>{hasCost(holding) ? `${formatPercent(holding.unrealisedPnlPercent)} on cost${splitCaveat(holding)}` : NO_COST}</p>
                         {(() => {
                           const cgt = cgtStatusFor(holding.purchaseDate, todayIso);
                           // Mobile keeps only the states worth a glance - quiet while building.
                           if (!cgt || cgt.state === 'building') return null;
                           return (
-                            <p className={`rounded border px-1 py-px text-[11px] uppercase tracking-[0.08em] ${cgtBadgeClass(cgt.state)}`}>
+                            <p className={`rounded border px-1 py-px text-[11px] max-md:text-xs uppercase tracking-[0.08em] ${cgtBadgeClass(cgt.state)}`}>
                               {cgt.label}
                             </p>
                           );
                         })()}
                       </div>
+                        </>
+                      )}
                     </Link>
                     <button
                       type="button"
@@ -401,8 +459,8 @@ export function PortfolioView({ data }: { data: DashboardData }) {
               </div>
               </div>
             </>
-          )}
         </div>
+        )}
 
         {/*
           Under the table: the two forms side by side, and the two short per-holding cards (your plans,
@@ -423,7 +481,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
 
           {holdings.length > 0 && (
             <div data-card="plans" className="md:col-start-1 md:row-start-2 xl:col-start-3 xl:row-start-1">
-              <HoldingPlans splitHistory={splitHistory} holdings={holdings} solo={soloMode} todayIso={todayIso} onRead={setPlanRead} />
+              <HoldingPlans openRequest={planRequest} splitHistory={splitHistory} holdings={holdings} solo={soloMode} todayIso={todayIso} onRead={setPlanRead} />
             </div>
           )}
 
