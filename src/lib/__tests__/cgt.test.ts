@@ -4,13 +4,28 @@
  * would disagree about the same date.
  */
 import { describe, expect, it } from 'vitest';
-import { CGT_APPROACH_WINDOW_DAYS, CGT_HOLDING_DAYS, cgtBadgeClass, cgtStatusFor } from '../cgt';
+import { CGT_APPROACH_WINDOW_DAYS, CGT_HOLDING_DAYS, anniversaryOf, cgtBadgeClass, cgtStatusFor } from '../cgt';
 
 describe('cgtStatusFor', () => {
-  it('is eligible at and past 365 days', () => {
-    expect(cgtStatusFor('2025-07-17', '2026-07-17')?.state).toBe('eligible');
+  it('is eligible from the DAY AFTER the anniversary, not on it', () => {
+    expect(cgtStatusFor('2025-07-17', '2026-07-17')?.state).toBe('approaching');
+    expect(cgtStatusFor('2025-07-17', '2026-07-17')?.label).toBe('CGT date today');
+    expect(cgtStatusFor('2025-07-17', '2026-07-18')?.state).toBe('eligible');
+    expect(cgtStatusFor('2025-07-17', '2026-07-18')?.label).toBe('12mo+ held');
     expect(cgtStatusFor('2024-01-05', '2026-07-17')?.state).toBe('eligible');
-    expect(cgtStatusFor('2025-07-17', '2026-07-17')?.label).toBe('12mo+ held');
+  });
+
+  it('a leap year does not make it a day early: the anniversary is the calendar date, not 365 days', () => {
+    // Bought 2023-03-01; 365 days later is 2024-02-29 (leap year), but the anniversary is 2024-03-01.
+    expect(cgtStatusFor('2023-03-01', '2024-02-29')?.state).toBe('approaching');
+    expect(cgtStatusFor('2023-03-01', '2024-03-01')?.state).toBe('approaching');
+    expect(cgtStatusFor('2023-03-01', '2024-03-02')?.state).toBe('eligible');
+  });
+
+  it('a 29 February purchase has its anniversary on 28 February', () => {
+    expect(anniversaryOf('2024-02-29')).toBe('2025-02-28');
+    expect(cgtStatusFor('2024-02-29', '2025-02-28')?.state).toBe('approaching');
+    expect(cgtStatusFor('2024-02-29', '2025-03-01')?.state).toBe('eligible');
   });
 
   it('approaches inside the 30-day window with a countdown label', () => {
@@ -30,6 +45,7 @@ describe('cgtStatusFor', () => {
     // held = 365-30 = 335 days -> purchased 335 days before today.
     expect(cgtStatusFor('2025-08-16', '2026-07-17')?.state).toBe('approaching');
     expect(cgtStatusFor('2025-08-17', '2026-07-17')?.state).toBe('building');
+    expect(cgtStatusFor('2025-08-16', '2026-07-17')?.daysToAnniversary).toBe(30);
   });
 
   it('returns null for missing, malformed, or future purchase dates - never guessed', () => {
