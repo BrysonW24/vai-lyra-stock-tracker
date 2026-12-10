@@ -76,7 +76,7 @@ export function GettingStartedBanner() {
       onClick={dismiss}
       type="button"
       aria-label="Dismiss"
-      className="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded text-ink-3 transition hover:text-ink"
+      className="absolute right-0 top-0 grid h-11 w-11 place-items-center sm:right-2 sm:top-2 sm:h-7 sm:w-7 rounded text-ink-3 transition hover:text-ink"
     >
       <X size={15} />
     </button>
@@ -88,7 +88,7 @@ export function GettingStartedBanner() {
       <section className="terminal-panel glass-hero relative overflow-hidden rounded-panel p-3">
         {dismissButton}
         <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
-          <div className="min-w-0">
+          <div className="min-w-0 pr-11 sm:pr-7">
             <p className="text-sm font-semibold text-ink">New here? Let&apos;s get you oriented.</p>
             <p className="mt-0.5 max-w-2xl text-[11px] leading-4 text-ink-2">
               Set up your console to make these signals personal to what you own and watch - or, if you are new to the
@@ -120,7 +120,7 @@ export function GettingStartedBanner() {
       <section className="terminal-panel glass-hero relative overflow-hidden rounded-panel p-3">
         {dismissButton}
         <div className="flex flex-col gap-2.5 pr-6 md:flex-row md:items-center md:justify-between">
-          <div className="min-w-0">
+          <div className="min-w-0 pr-11 sm:pr-7">
             <p className="text-sm font-semibold text-ink">New to trading? Keep going on the basics.</p>
             <p className="mt-0.5 max-w-2xl text-[11px] leading-4 text-ink-2">
               You told us you&apos;re new to the market - your plain-English walkthrough is ready whenever you want it.
@@ -145,7 +145,7 @@ export function GettingStartedBanner() {
     <section className="terminal-panel relative overflow-hidden rounded-panel p-3">
       {dismissButton}
       <div className="flex flex-col gap-2.5 pr-6 md:flex-row md:items-center md:justify-between">
-        <div className="min-w-0">
+        <div className="min-w-0 pr-11 sm:pr-7">
           <p className="text-sm font-semibold text-ink">
             Your console · {doneCount}/{steps.length} set up
           </p>

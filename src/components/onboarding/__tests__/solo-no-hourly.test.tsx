@@ -69,7 +69,9 @@ describe('the last setup step', () => {
   it('says what Solo will do next, not that it is ready to scan', () => {
     account.on = false;
     const shown = summary();
-    expect(shown).toContain('Lyra scores a few US tech names from daily prices');
+    // Coverage names what Solo scores; the Ready line says what happens next and does not repeat it.
+    expect(shown).toContain('a few US tech names from daily prices');
+    expect(shown).toContain('Ready. Open your dashboard next');
     expect(shown).not.toMatch(/ready to scan|signal changes/i);
   });
 
