@@ -28,7 +28,7 @@ function SetupRow({ item, onOpen }: { item: PrimeSetup; onOpen: (s: SignalRow) =
               isPrime ? 'border-positive/40 bg-positive-tint text-positive' : 'border-accent-border bg-accent-tint text-accent'
             }`}
           >
-            {isPrime ? 'Prime' : 'Watch'}
+            {isPrime ? 'Prime' : 'Closing in'}
           </span>
           <span className="font-mono text-[8px] uppercase tracking-[0.1em] text-ink-dim">{item.confirming}/4 confirming</span>
         </div>
