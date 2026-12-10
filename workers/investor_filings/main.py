@@ -165,7 +165,7 @@ def main() -> None:
         print("::notice::investor filings skipped: the database is not set, so there is nothing to store.")
         return
     if table_missing(repo.client):
-        print("::notice::investor_filings does not exist yet (migration 090 not applied), so nothing was recorded.")
+        print("::notice::investor_filings does not exist yet (migration 091 not applied), so nothing was recorded.")
         return
     counts = run(repo.client)
     LOGGER.info("Investor filings: %s", counts)

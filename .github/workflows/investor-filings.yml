@@ -2,7 +2,7 @@ name: Investor Filings
 
 # Reads each tracked manager's latest SEC 13F-HR into investor_filings (board row 391). Filings land
 # up to 45 days after a quarter ends, so a weekday check is cheap: with nothing new it reads only the
-# eight submission lists and stops. Does nothing until migration 090 is applied.
+# eight submission lists and stops. Does nothing until migration 091 is applied.
 
 on:
   schedule:

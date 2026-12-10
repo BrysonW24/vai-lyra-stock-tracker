@@ -906,7 +906,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `reader-guide.yml` | 3i | skipped until the repository variable ENABLE_READER_GUIDE or ENABLE_SCHEDULED_UPDATES is true |
 | `delivery-canary.yml` | 3j | skipped until the repository variable ENABLE_DELIVERY_CANARY is true |
 | `rba-decision-alert.yml` | 6 |  |
-| `investor-filings.yml` | 7 | weekdays; reads only when a manager has filed a new 13F; does nothing until migration 090 is applied |
+| `investor-filings.yml` | 7 | weekdays; reads only when a manager has filed a new 13F; does nothing until migration 091 is applied |
 | `world-sessions.yml` | 6 | records each world market's completed session; then market moves, when switched on |
 | `vercel:/api/ingestion/gov-awards` | 6 |  |
 | `ci.yml` | 11 |  |
