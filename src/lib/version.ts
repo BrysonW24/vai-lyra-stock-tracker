@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.196.45',
+    date: '2026-12-10',
+    title: 'Every screen shows the same book total',
+    highlights: [
+      "The portfolio page, the command-page metrics, the charts, the simple home and the daily brief now all use the account's own currency and the same day's exchange rate, so a book held in two currencies reads as one total everywhere, with the rate and date beside it. With no exchange rate (Solo has none) every screen keeps listing the other currency beside the total and says no rate was applied.",
+    ],
+  },
+  {
     version: '0.196.0',
     date: '2026-12-11',
     title: 'Train 40: prices say when they were read, a running scan is flagged, a shorter tour',

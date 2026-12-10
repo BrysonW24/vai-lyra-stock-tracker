@@ -445,8 +445,7 @@
         "src/lib/watch-rule-reason.ts",
         "src/lib/reading-words.ts",
         "src/lib/solo-prices-reading.ts",
-        "src/lib/bar-basis.ts",
-        "src/lib/use-book-rate.ts"
+        "src/lib/bar-basis.ts"
       ],
       "chains": [
         "data-integrity"

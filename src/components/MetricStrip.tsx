@@ -1,7 +1,7 @@
 'use client';
 
 import { derivePrimeSetups } from '@/lib/prime-setups';
-import { bookTotals, weightText, isPriced, noGainWords, splitsUnchecked } from '@/lib/portfolio-totals';
+import { bookOf, weightText, isPriced, noGainWords, splitsUnchecked } from '@/lib/portfolio-totals';
 import { Activity, BellRing, BriefcaseBusiness, Radar, TrendingDown, TrendingUp, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { DashboardData } from '@/types/scanner';
@@ -100,7 +100,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
   // The strongest riser among ALL scanned names closing in (not only the reader's own watchlist), from the same function the card uses.
   const nearTrigger = closing.approaching[0]?.signal;
 
-  const book = bookTotals(data.portfolio);
+  const book = bookOf(data);
   const topHolding = [...book.holdings].sort((a, b) => b.marketValue - a.marketValue)[0];
   // An old share count can put the wrong holding on top.
   const unchecked = splitsUnchecked(book.holdings);
