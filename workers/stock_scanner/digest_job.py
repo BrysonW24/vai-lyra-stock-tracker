@@ -25,6 +25,7 @@ from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.macro_calendar import seed_macro_calendar, send_macro_companions
 from workers.stock_scanner.notification_dispatch import dispatch_notification
 from workers.stock_scanner.reader_guide import guide_replaces_digest
+from workers.stock_scanner.send_queue import open_queue, queued_send
 from workers.stock_scanner.review_job import (
     PortfolioPerformance,
     without_cost_words,
@@ -195,6 +196,9 @@ def send_digests(
         weekly_since = now - timedelta(days=7)
         weekly_signals = repo.load_latest_signals_snapshot(settings.default_timeframe, weekly_since)
 
+    # The exactly-once queue, when ENABLE_SEND_QUEUE is on and migration 077 is applied; otherwise None.
+    client = getattr(repo, "client", None)
+    queue = open_queue(client) if client else None
     unreadable = 0
     for user_id in user_ids:
         try:
@@ -243,7 +247,7 @@ def send_digests(
                         lines.insert(max(len(lines) - 1, 0), aud_line)
                         body = "\n".join(lines)
                 body = add_goal_standing(repo, settings.default_timeframe, user_id, body, now)
-            result = dispatch_notification(
+            result = queued_send(queue, user_id, "digest", notification_type, now.date(), now, lambda: dispatch_notification(
                 settings,
                 user_id=user_id,
                 symbol="MARKET",
@@ -256,7 +260,9 @@ def send_digests(
                 notification_type=notification_type,
                 url="/radar",
                 performance_pct=performance.performance_pct if performance else None,
-            )
+            ))
+            if result is None:
+                continue  # another run holds or has sent this slot
             repo.save_alert(
                 signal_id=None,
                 # A digest is market-wide, not about one ticker. stock_alerts.symbol carries a foreign

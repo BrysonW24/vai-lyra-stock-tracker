@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.178.2',
+    date: '2026-12-10',
+    title: 'The nightly digest and the weekly and monthly reviews join the send-once queue',
+    highlights: [
+      'The nightly digest and the weekly and monthly reviews can now go through the same send-once queue as the guides, so a re-run or a second runner never sends one twice. It is off until the queue is switched on.',
+      'The nightly clean-up no longer stops for good because one old setup can never be measured.',
+    ],
+  },
+  {
     version: '0.176.0',
     date: '2026-12-07',
     title: 'Share splits counted in chat and marked where unchecked',

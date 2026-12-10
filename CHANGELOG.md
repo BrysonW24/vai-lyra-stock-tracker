@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.178.2] - 2026-12-10
+
+The nightly digest and the weekly and monthly reviews join the send-once queue.
+
+### Changed
+
+- The nightly digest and the weekly and monthly reviews can now go through the same send-once queue as the guides, so a re-run or a second runner never sends one twice. It is off until the queue is switched on.
+- The nightly clean-up no longer stops for good because one old setup can never be measured.
+
 ## [0.176.0] - 2026-12-07
 
 Share splits counted in chat and marked where unchecked.
@@ -3895,7 +3904,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.2...HEAD
+[0.178.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.178.2
 [0.176.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.6...v0.176.0
 [0.175.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.5...v0.175.6
 [0.175.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.4...v0.175.5
