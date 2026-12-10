@@ -215,7 +215,7 @@ def dedupe_key(slot: str, user_id: str, opens: datetime) -> str:
 # The reader's book.
 
 
-def load_book(client: Any, user_id: str, history: Any = None, today: date | None = None) -> tuple[list[mg.Holding], list[mg.WatchItem], int]:
+def load_book(client: Any, user_id: str, history: Any = None, today: date | datetime | None = None) -> tuple[list[mg.Holding], list[mg.WatchItem], int]:
     """US holdings (with the reader's levels), US watchlist, and how many holdings were left out for
     being priced in another currency - a $ figure under "USD" would be wrong for those."""
     rows = client.table("portfolio_positions").select("symbol,currency").eq("user_id", user_id).eq("is_active", True).limit(200).execute().data or []
@@ -458,7 +458,7 @@ class _Market:
 def build_message(market: _Market, repo: SupabaseRepository, reader: Reader, slot: str, opens: datetime, force: bool, updates: bool) -> Message | None:
     now = market.now
     today = now.astimezone(reader.zone).date()
-    holdings, watchlist, other_currency = load_book(market.client, reader.user_id, market.history, now.date())
+    holdings, watchlist, other_currency = load_book(market.client, reader.user_id, market.history, now)
     if not holdings and not (updates and watchlist):
         return None
     levels = {w.symbol: w.target for w in watchlist if w.target}
