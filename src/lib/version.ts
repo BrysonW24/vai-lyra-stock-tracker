@@ -34,7 +34,7 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '0.188.133',
+    version: '0.190.133',
     date: '2026-12-11',
     title: 'Setup cannot add the same holding twice, and a holding with no price is kept',
     highlights: [
@@ -44,7 +44,7 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '0.188.78',
+    version: '0.190.78',
     date: '2026-12-11',
     title: 'Setup boxes that say what they did, and a share count that is never made up',
     highlights: [
@@ -68,6 +68,46 @@ export const RELEASES: Release[] = [
       'The setup links on Learn, the goal panel and the trade plan now open setup for an account that has finished it, instead of bouncing home.',
       'A second run where the only change is the Push switch is now saved, on a browser that has granted Push. On a browser that has not, changing another alert no longer writes Push as off over your saved choice.',
       'The same now holds with no account: a ticker already saved on this device keeps its share count and price when it is typed into setup again, on the full run and when the holdings question is answered on its own. The row says "You already hold NVDA. Change it in Portfolio."',
+    ],
+  },
+  {
+    version: '0.190.0',
+    date: '2026-12-11',
+    title: 'Train 34: tables that fit, a simpler Radar and Portfolio on a phone, split-day levels, honest Ask Lyra',
+    highlights: [
+      'Radar and holdings tables fit the screen on a laptop: the radar shows the columns there is room for with Explain right after Signal status, the holdings table takes the full width with Avg price and time held, a button says how many columns are left out and opens the full grid (remembered on this device), and a tablet keeps the table from 600px wide.',
+      'Radar on a phone is three things a row: name, status, and the score with its change in points; the filter chips are big enough to tap and say in plain words what they keep, the Compact switch shows only where the table is, and no text on the radar is under 12px.',
+      'Portfolio on a phone: an empty book is one card with an Add your first holding button, Solo says Reading prices until the first read ends, figures are one to a row and never cut short, the plan editor works from the keyboard and says what is wrong under the box, Review due opens that holding\'s plan, and nothing is under 12px.',
+      'Your capital says gain or loss, not invested, with the amount you put in on the line below, and the idle Setup and Intel tabs on the Home chart panels are readable in light mode.',
+      'A level you typed is read across a share split on the exchange\'s own day, not the UTC day: an ASX name on the Sydney session, a level typed before the open on a split day read as set before the split, and the alerts, digest and morning guide use the same exchange day.',
+      'Typed trades: a fee and a day come in either order and the confirm card says the date once in words; a lower-case name needs to be on the Lyra list or in your book (so 10 eggs at $5 offers no trade); Ask Lyra is given the full list of scanned names.',
+      'Solo: a name you add that Lyra does not scan is marked priced, not scored in your watch rules and in the message when you add it, with one note under the list.',
+      'Ask Lyra stops calling sample or scanned data live: it no longer quotes the sample market strip, knows how old the last scan is and that scores use daily bars, replaces a real-time claim with the true basis, and knows which screen you opened it from.',
+      'Adding a watched name again says what happened: on an account it says nothing was changed and your earlier rule is kept, and a half-typed price such as 1e is refused with the same sentence as any other bad level.',
+    ],
+  },
+  {
+    version: '0.189.0',
+    date: '2026-12-11',
+    title: 'Train 33: one write per exchange day, honest Solo charts, plain words, a market story, chat trades',
+    highlights: [
+      'The scanner writes a name\'s full price history once per exchange day, not twice: it compares against the newest stored signal at or before the bar and counts the day on the exchange\'s own calendar, so an ASX session that crosses UTC midnight is one day. On 10 December about 123,645 candle rows had been written twice.',
+      'Solo charts say what is true: the Economy tab points to the live ABS and RBA figures, Markets and Commodities say only what is not connected, the GDP tile says the headline is the change over the year, and the Saved page uses one name with an empty state that says how to save something.',
+      'Plain words on the demo: /trading and /small-caps give times in your own time zone and no internal ids, the home tiles say 4 holdings, 6 watched, hourly or daily and Lyra\'s bot, and the step before the end of the intro tour says Continue.',
+      'Ticker page: the setup scorecard says in the band 35-50 for an RSI of 36.4 and 0.8x+ confirms for 0.98x volume, and only says wants when the reading is outside the band; the still missing line says RSI is below 50 but not rising yet, and the Price as of tile wraps its words on a phone.',
+      'Today in the market: a card on the simple home screen and a full page tell the day as stored facts with sources, cut at the US close before the session described, with NYSE half-days and 2026 to 2028 holidays; a day whose headlines could not be read or hit the limit is said so under the story, in your own zone.',
+      'Ask Lyra: a trade typed in chat shows a card to confirm, the quote it uses says where it came from, and the Open trade log and Undo buttons are 44px tap targets on a phone.',
+      'The schema check that builds the database from nothing no longer fails from 11am to 9pm in Sydney: two test lots in its trade fee check now differ by price, so they can never collide. Nothing the check proves has changed.',
+    ],
+  },
+  {
+    version: '0.188.0',
+    date: '2026-12-11',
+    title: 'Train 32: your own today, phone fixes, a shared Source link',
+    highlights: [
+      'The app decides today in your day, not the UTC day: before 11am in Sydney an IPO dated today no longer reads as past and the trade-journal, level, dividend and AI checks are no longer a day behind, because the web app uses your device zone in the browser and your saved zone on the server; a new account records your browser\'s zone at sign-up.',
+      'IPOs, the message schedule and Subscribe on a phone: the IPO tiles sit two across and grow to fit, the seven day buttons on the message schedule sit four across, Subscribe\'s labels are dark enough to read, and a long side-drawer title wraps with a full-size Close button.',
+      'A shared Source link component: the source\'s name, when it was read in your own zone, and a button that opens the original page; it only links real web addresses and says no link stored instead of pointing nowhere. Screens adopt it as each source\'s address is listed.',
     ],
   },
   {

@@ -1,6 +1,7 @@
 import type { ScoreBreakdown, SignalRow, SignalStatus } from '@/types/scanner';
 import { buildScoreBreakdown } from '@/lib/score-breakdown';
 import { formatSignedPercent } from '@/lib/format';
+import { locationBandWord, macdBandWord, rsiBandWord, volumeBandWord } from '@/lib/reading-words';
 import { TrackRecordLink } from '@/components/track-record/TrackRecordLink';
 
 /**
@@ -35,15 +36,15 @@ export function trendWord(pct: number, vsAverage: number): string {
 export function reading(signal: SignalRow, key: keyof ScoreBreakdown, pct = 100): { metric: string; band: string } {
   switch (key) {
     case 'rsiScore':
-      return { metric: `RSI ${signal.rsi.toFixed(1)}`, band: 'reset band 35-50' };
+      return { metric: `RSI ${signal.rsi.toFixed(1)}`, band: rsiBandWord(signal.rsi).text };
     case 'macdScore':
-      return { metric: `hist ${signal.macdHistogram.toFixed(2)} · ${signal.macdState.toLowerCase()}`, band: 'negative, turning up' };
+      return { metric: `hist ${signal.macdHistogram.toFixed(2)} · ${signal.macdState.toLowerCase()}`, band: macdBandWord(signal.macdHistogram, signal.macdState).text };
     case 'priceLocationScore':
-      return { metric: `${signal.distanceFromLow.toFixed(1)}% above 60d low`, band: 'within ~10%' };
+      return { metric: `${signal.distanceFromLow.toFixed(1)}% above 60d low`, band: locationBandWord(signal.distanceFromLow).text };
     case 'trendScore':
       return { metric: `${formatSignedPercent(signal.priceVsSma200)} vs 200MA`, band: trendWord(pct, signal.priceVsSma200) };
     case 'volumeScore':
-      return { metric: `${signal.volumeRatio.toFixed(2)}x volume`, band: '0.8x+ confirms' };
+      return { metric: `${signal.volumeRatio.toFixed(2)}x volume`, band: volumeBandWord(signal.volumeRatio).text };
     default:
       return { metric: '', band: '' };
   }
@@ -81,8 +82,8 @@ export function SetupScorecard({ signal }: { signal: SignalRow }) {
         {factors.map((f) => {
           const t = tone(f.pct);
           const r = reading(signal, f.key, f.pct);
-          // A factor that is not in band says what Lyra wanted, not the band as if it were met.
-          const band = f.key === 'trendScore' || f.pct >= 66 ? r.band : `wants ${r.band}`;
+          // The band word is decided from the reading (reading-words), never from the points the factor earned.
+          const band = r.band;
           return (
             <div key={f.key}>
               <div className="flex items-baseline justify-between gap-2">

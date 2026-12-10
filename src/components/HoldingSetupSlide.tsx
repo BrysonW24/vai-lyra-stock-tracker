@@ -1,5 +1,6 @@
 'use client';
 
+import { missingLine } from '@/lib/reading-words';
 import type { ActionState, PortfolioHolding, SignalRow, TickerSetting } from '@/types/scanner';
 import { formatSignedNumber, toneClass } from '@/lib/format';
 import { useDirectCalls } from '@/components/DirectCalls';
@@ -58,7 +59,7 @@ export function HoldingSetupSlide({ signal, ticker }: HoldingSetupSlideProps) {
     { label: 'vs low', value: `${fmt(signal.distanceFromLow, 0)}%` },
   ];
   const watchItems = [
-    ...(signal.explanation?.missingConfirmation ?? []),
+    ...(signal.explanation?.missingConfirmation ?? []).map((line) => missingLine(line, signal)),
     ...(signal.explanation?.riskNotes ?? []),
   ].slice(0, 3);
 

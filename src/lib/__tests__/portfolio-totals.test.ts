@@ -68,9 +68,12 @@ describe('a book in two currencies', () => {
 });
 
 describe('a loss in the goal subline', () => {
-  it('keeps its minus sign', () => {
+  // The hint used to open "-$3,611.90 (-72.24%) on invested capital". It now says the loss in words
+  // against the amount put in (board row 566), so "Down" carries what the minus sign did.
+  it('says Down, never Up, with the amount put in', () => {
     const goal = computeGoalProgress({ equity: 1388.1, investedBasis: 5000, cashAvailable: 0 });
-    expect(goal.subline).toMatch(/^-\$3,611\.90 \(-72\.24%\)/);
+    expect(goal.subline).toMatch(/^Down 72\.24% on the \$5,000\.00 you put in\. /);
+    expect(goal.totalReturnDollars).toBe(-3611.9);
   });
 });
 
