@@ -66,5 +66,17 @@ describe('a name sold down to options', () => {
     expect(moves.find((m) => m.symbol === 'SNDK')?.note).toContain('call options');
     expect(moves.find((m) => m.symbol === 'GONE')?.action).toBe('exit');
   });
-});
 
+  it('names what is still held for a worker-marked options_only position', () => {
+    const row = filing({
+      positions: [{ cusip: 'B', symbol: 'BE', name: 'Bloom Energy', weight_pct: 0, action: 'options_only' }],
+      options: [
+        { cusip: 'B', symbol: 'BE', name: 'Bloom Energy', kind: 'call', pct_of_shares_book: 73.1 },
+        { cusip: 'B', symbol: 'BE', name: 'Bloom Energy', kind: 'put', pct_of_shares_book: 5 },
+      ],
+    });
+    const move = mergeFilings([roster('a')], [row])[0].moves[0];
+    expect(move.action).toBe('sold_options');
+    expect(move.optionsHeld).toBe('calls and puts');
+  });
+});

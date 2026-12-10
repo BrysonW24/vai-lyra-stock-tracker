@@ -158,3 +158,40 @@ def test_a_foreign_issuer_openfigi_misses_gets_its_ticker_from_the_sec_list_by_e
     assert by_name[_name_key("IREN LIMITED")] == "IREN" and by_name[_name_key("SEAGATE TECHNOLOGY HOLDINGS PLC")] == "STX"
     assert _name_key("Same Name Inc") not in by_name  # two filers with one name: never guessed
     assert name_symbols(lambda url: (_ for _ in ()).throw(OSError("down"))) == {}
+
+
+FIX = __import__("pathlib").Path(__file__).parent / "fixtures"
+
+
+def test_duquesne_whole_filing_is_rescaled_and_its_total_matches_the_filing_cover():
+    from workers.investor_filings.parse import aggregate, parse_info_table
+
+    lines = parse_info_table((FIX / "duquesne_13f_2026q3.xml").read_text(), "2026-09-30")
+    book = aggregate(lines)
+    total = sum(r["value_usd"] for r in book.values())
+    assert total == 4_148_873_000  # shares-only total in dollars; the cover's tableValueTotal 4,470,866 (thousands) includes options
+    natera = next(r for r in book.values() if r["name"].startswith("Natera"))
+    assert round(natera["value_usd"] / total * 100, 1) == 31.5
+
+
+def test_a_name_sold_down_to_options_is_options_only_not_exit():
+    from workers.investor_filings.parse import aggregate, build_positions, parse_info_table
+
+    cur = aggregate(parse_info_table((FIX / "situational_13f_2026q3.xml").read_text(), "2026-09-30"))
+    prev = aggregate(parse_info_table((FIX / "situational_13f_2026q2.xml").read_text(), "2026-06-30"))
+    out = build_positions(cur, prev)["positions"]
+    gone = {p["name"].upper(): p["action"] for p in out if p["shares"] == 0}
+    assert gone, "the fixture must contain names that left the shares book"
+    sandisk = [a for n, a in gone.items() if n.startswith("SANDISK")]
+    bloom = [a for n, a in gone.items() if n.startswith("BLOOM")]
+    assert sandisk == ["options_only"] and bloom == ["options_only"]
+    assert all(a != "exit" for n, a in gone.items() if n.startswith(("SANDISK", "BLOOM")))
+
+
+def test_name_key_keeps_holdings_and_group_significant_but_ignores_legal_form_and_the_forms_abbreviations():
+    from workers.investor_filings.main import _name_key
+
+    assert _name_key("Acme Holdings Inc") != _name_key("Acme Group Inc")
+    assert _name_key("IREN LIMITED") == _name_key("IREN Ltd") == "IREN"
+    assert _name_key("Seagate Technology Hldngs Pl") == _name_key("Seagate Technology Holdings plc")
+    assert _name_key("NEBIUS GROUP N.V.") == _name_key("Nebius Group N.V.")

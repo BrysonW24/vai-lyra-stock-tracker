@@ -11,11 +11,13 @@ got wrong are fixed here by construction:
 
 from __future__ import annotations
 
+import logging
 import re
 import xml.etree.ElementTree as ET
 from collections import defaultdict
 from typing import Any
 
+LOGGER = logging.getLogger(__name__)
 TOP_POSITIONS = 15
 # A share count that moves by less than this is "hold" (rounding, small corporate actions).
 HOLD_BAND = 0.05
@@ -62,12 +64,17 @@ def fix_units(lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
     thousands. The share lines' median implied price (value / shares) tells: listed stocks do not
     trade near a cent, so a median under $1 that becomes a price of $2 or more when multiplied by 1000
     is a book in thousands. Weights are unaffected either way; only the dollar figures are.
+
+    Two limits, by design: a real book whose median price is between $0.20 and $1.00 would be inflated
+    1000x (a penny-stock book), and a thousands book whose median price is $1,000 or more is missed.
+    Every rescale is logged.
     """
     prices = sorted(l["value_usd"] / l["shares"] for l in lines if l["kind"] == "shares" and l["shares"] > 0 and l["value_usd"] > 0)
     if not prices:
         return lines
     median = prices[len(prices) // 2]
     if median < 1.0 and 2.0 <= median * 1000 <= 5000:
+        LOGGER.info("13F values rescaled x1000: median implied price was $%.4f a share (a filing in thousands)", median)
         return [{**l, "value_usd": l["value_usd"] * 1000} for l in lines]
     return lines
 
@@ -125,7 +132,10 @@ def build_positions(current: dict[str, dict[str, Any]], previous: dict[str, dict
         prev_ranked = sorted((c for c, r in previous.items() if r["shares"] > 0), key=lambda c: -previous[c]["value_usd"])[:top]
         for cusip in prev_ranked:
             if current.get(cusip, {}).get("shares", 0) <= 0:
-                positions.append({"cusip": cusip, "name": previous[cusip]["name"], "shares": 0.0, "value_usd": 0.0, "weight_pct": 0.0, "action": "exit", "prev_shares": previous[cusip]["shares"]})
+                held = current.get(cusip, {})
+                # No shares left but options on the issuer are still reported: not an exit.
+                action = "options_only" if held.get("put_usd", 0) > 0 or held.get("call_usd", 0) > 0 else "exit"
+                positions.append({"cusip": cusip, "name": previous[cusip]["name"], "shares": 0.0, "value_usd": 0.0, "weight_pct": 0.0, "action": action, "prev_shares": previous[cusip]["shares"]})
     options = []
     for cusip, row in current.items():
         for kind, key in (("put", "put_usd"), ("call", "call_usd")):

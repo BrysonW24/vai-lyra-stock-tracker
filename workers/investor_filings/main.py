@@ -106,12 +106,17 @@ def figi_symbols(cusips: list[str], post: Callable[[list[dict[str, str]]], list[
 
 
 SEC_TICKERS = "https://www.sec.gov/files/company_tickers.json"
-_NAME_NOISE = {"INC", "CORP", "CORPORATION", "CO", "LTD", "LIMITED", "PLC", "NV", "N V", "SA", "AG", "LP", "HOLDINGS", "HOLDING", "GROUP", "THE", "COM", "NEW", "CLASS", "CL", "A", "B", "C"}
+# Only the legal form is dropped. HOLDINGS and GROUP stay significant ("Acme Holdings" is not "Acme Group").
+_LEGAL_FORMS = {"INC", "CORP", "CORPORATION", "CO", "LTD", "LIMITED", "PLC", "NV", "SA", "AG", "LP"}
+# The 13F form abbreviates some words; expanded mechanically, never fuzzily.
+_ABBREVIATIONS = {"HLDNGS": "HOLDINGS", "HLDGS": "HOLDINGS", "PL": "PLC", "CORP": "CORP"}
 
 
 def _name_key(name: str) -> str:
-    words = "".join(ch if ch.isalnum() else " " for ch in name.upper()).split()
-    return " ".join(w for w in words if w not in _NAME_NOISE)
+    text = name.upper().replace(".", "").replace(",", "")
+    words = "".join(ch if ch.isalnum() else " " for ch in text).split()
+    words = [_ABBREVIATIONS.get(w, w) for w in words]
+    return " ".join(w for w in words if w not in _LEGAL_FORMS)
 
 
 def name_symbols(get: Callable[[str], bytes] = http_get) -> dict[str, str]:
@@ -138,7 +143,10 @@ def build_row(manager: dict[str, Any], filing: dict[str, str], current: str, pre
     wanted = sorted({p["cusip"] for p in built["positions"] + built["options"]} - set(known))
     symbols = {**known, **figi_symbols(wanted, post)}
     for item in built["positions"] + built["options"]:
-        item["symbol"] = symbols.get(item["cusip"]) or (by_name or {}).get(_name_key(item["name"]))
+        figi = symbols.get(item["cusip"])
+        named = None if figi else (by_name or {}).get(_name_key(item["name"]))
+        item["symbol"] = figi or named
+        item["symbol_via"] = "figi" if figi else ("name" if named else None)  # how the ticker was found
         item["name"] = tidy_name(item["name"])
     return {
         "manager_id": manager["id"], "period_end": filing["period_end"], "cik": str(manager["cik"]), "accession": filing["accession"],

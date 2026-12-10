@@ -112,7 +112,7 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
             {inv.source === 'sec' ? 'read from the SEC filing' : 'typed by hand'}
           </p>
           {inv.source === 'sec' && Date.now() - new Date(`${inv.periodEnd}T00:00:00Z`).getTime() > 135 * 86_400_000 && (
-            <p className="mt-0.5 text-[10px] text-accent">Last filed {inv.filingDate}. No newer 13F has been filed, so this is the latest the SEC has, not a current picture.</p>
+            <p className="mt-0.5 text-[12px] text-accent">Last filed {inv.filingDate}. This is the newest 13F we have, not a current picture.</p>
           )}
           <p className="mt-1 text-[11px] leading-snug text-ink-2">{inv.strategy}</p>
 
@@ -142,7 +142,7 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
                   <span
                     className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] tracking-[0.08em] ${ACTION_CHIP[move.action]}`}
                   >
-                    {ACTION_LABEL[move.action]}
+                    {move.action === 'sold_options' && move.optionsHeld ? `SHARES SOLD; ${move.optionsHeld.toUpperCase()} STILL HELD` : ACTION_LABEL[move.action]}
                   </span>
                   {move.symbol && <TickerLogo symbol={move.symbol} companyName={move.name} size={13} />}
                   {move.symbol && <span className="shrink-0 font-mono text-[11px] font-semibold text-ink">{move.symbol}</span>}

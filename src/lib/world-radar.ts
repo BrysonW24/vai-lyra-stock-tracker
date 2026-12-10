@@ -122,6 +122,8 @@ export interface InvestorMove {
   symbol: string;
   name: string;
   action: InvestorAction;
+  /** For 'sold_options': what is still held, in words ("calls", "puts", "calls and puts"). */
+  optionsHeld?: string;
   weightPct?: number;
   note?: string;
 }
