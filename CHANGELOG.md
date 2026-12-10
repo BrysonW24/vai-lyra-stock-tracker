@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.188.26] - 2026-12-10
+
+IPO offer ranges are shown as ranges.
+
+### Changed
+
+- An IPO priced as a range (14.00-16.00) now shows both ends instead of only the low end as if it were the price. Needs migration 100 (ipos.offer_price_high).
+
 ## [0.189.0] - 2026-12-11
 
 Train 33: one write per exchange day, honest Solo charts, plain words, a market story, chat trades.
@@ -4141,7 +4149,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.26...HEAD
+[0.188.26]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.188.26
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
 [0.188.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.188.0
 [0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0

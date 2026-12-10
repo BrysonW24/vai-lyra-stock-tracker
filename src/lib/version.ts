@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.188.26',
+    date: '2026-12-10',
+    title: 'IPO offer ranges are shown as ranges',
+    highlights: [
+      'An IPO priced as a range (14.00-16.00) now shows both ends instead of only the low end as if it were the price. Needs migration 100 (ipos.offer_price_high).',
+    ],
+  },
+  {
     version: '0.189.0',
     date: '2026-12-11',
     title: 'Train 33: one write per exchange day, honest Solo charts, plain words, a market story, chat trades',
