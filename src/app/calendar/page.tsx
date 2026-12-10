@@ -3,6 +3,7 @@ import { CalendarView } from '@/components/calendar/CalendarView';
 import { DataUnavailable, NothingSyncedYet } from '@/components/DataUnavailable';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { getDashboardData } from '@/lib/data';
+import { todayHere } from '@/lib/today-here';
 
 export const metadata = { title: 'Calendar' };
 // Applies to the statically-cacheable DEMO render only: configured deploys are
@@ -27,7 +28,7 @@ export default async function CalendarPage() {
           events={calendar.events}
           source={calendar.source}
           updatedAt={calendar.updatedAt}
-          todayIso={now.toISOString().slice(0, 10)}
+          todayIso={todayHere(now)}
         />
       )}
     </AppShell>
