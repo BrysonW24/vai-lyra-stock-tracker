@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.191.138',
+    date: '2026-12-11',
+    title: 'Plan any ticker, a watchlist that explains itself, plain release notes, Watchlist and Radar on the Simple rail',
+    highlights: [
+      'Trade plan: type any ticker, scanned or not. One Lyra does not score says so and starts from your own entry price. The result says it is an example from your numbers and works the risk through in a sentence, and a missing stop is a visible prompt with an example stop 10% below entry.',
+      'Watchlist: one short line says what the list is and how often it updates, the score is explained behind How the score works on every width, an empty list is one sentence and an Add your first name button, and the alert fields read Alert me if the price falls to and Alert me when the setup score reaches.',
+      "What's new leads each release with its plain title and folds the detailed notes under Details. Your activity says it is part of your account and links back to it.",
+      'Simple view: the left rail pins Watchlist and Radar in place of Gov Awards and Small Caps, which stay one tap away in the Explore menu.',
+    ],
+  },
+  {
     version: '0.191.0',
     date: '2026-12-11',
     title: 'Train 35: setup that never replaces what you saved, a truthful privacy page, readable examples, phone fixes',

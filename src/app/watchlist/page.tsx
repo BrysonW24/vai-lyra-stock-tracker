@@ -9,8 +9,8 @@ import {
 } from '@/components/watchlist/LocalWatchRules';
 import { TriggerExplanations, WatchTriggers } from '@/components/watchlist/WatchTriggers';
 import { getDashboardData } from '@/lib/data';
-import { pageTitleClass } from '@/lib/ui';
 import { scoreCadence } from '@/lib/format';
+import { WatchlistEmpty, WatchlistIntro } from '@/components/watchlist/WatchlistIntro';
 
 export const metadata = { title: 'Watchlist' };
 
@@ -56,26 +56,17 @@ export default async function WatchlistPage() {
 
         <section className="grid gap-3 xl:grid-cols-[1fr_360px]">
           <div className="terminal-panel overflow-hidden rounded-panel">
-            <div className="border-b border-line px-3 py-3">
-              <h1 className={pageTitleClass}>Watchlist triggers</h1>
-              {/* Desktop: help copy always visible. Mobile: collapsed behind a native
-                  <details> so six lines of explanation stop pushing the list below the fold. */}
-              <p className="mt-1 hidden text-[11px] leading-relaxed text-ink-3 md:block">
-                <span className="font-semibold text-ink-2">Setup score (0-100)</span> = how strongly each name reads as a beaten-down stock showing an early turn, from five signals: RSI in the reset band + an improving (still-negative) MACD histogram + price near its 60-day low + trend + volume. {scoreBandsText(!soloMode)} Higher means a clearer early-turn setup - not buying strength, and not a price target or fundamentals rating. {scoreCadence(soloMode)}
-              </p>
-              <details className="mt-1 md:hidden">
-                <summary className="cursor-pointer list-none py-1 font-mono text-[11px] text-blue-info">What does the setup score mean?</summary>
-                <p className="pb-1 text-[11px] leading-relaxed text-ink-3">
-                  <span className="font-semibold text-ink-2">Setup score (0-100)</span> = how strongly each name reads as a beaten-down stock showing an early turn, from five signals: RSI in the reset band + an improving (still-negative) MACD histogram + price near its 60-day low + trend + volume. {scoreBandsText(!soloMode)} {scoreCadence(soloMode)}
-                </p>
-              </details>
-            </div>
-            <WatchTriggers rows={watchlist} signals={data.signals} soloMode={soloMode} />
+            <WatchlistIntro bands={scoreBandsText(!soloMode)} cadence={scoreCadence(soloMode)} />
+            {!soloMode && watchlist.length === 0 ? (
+              <WatchlistEmpty />
+            ) : (
+              <WatchTriggers rows={watchlist} signals={data.signals} soloMode={soloMode} />
+            )}
           </div>
 
           {/* On a phone, adding a name comes before an empty list of them. */}
           <aside className="space-y-3 max-xl:order-first">
-            <section className="terminal-panel rounded-panel p-3">
+            <section id="watch-rule" className="terminal-panel scroll-mt-20 rounded-panel p-3">
               <div className="flex items-center gap-2">
                 <BellPlus className="text-accent" size={16} />
                 <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Watch rule</h2>

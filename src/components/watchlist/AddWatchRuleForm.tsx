@@ -58,7 +58,7 @@ export function AddWatchRuleForm() {
     e.preventDefault();
     const next: typeof errors = {};
     const price = formData.targetPrice.trim();
-    if (price !== '' && !(Number.isFinite(Number(price)) && Number(price) > 0)) next.targetPrice = 'Buy under must be a price above 0. Leave it empty for no price level.';
+    if (price !== '' && !(Number.isFinite(Number(price)) && Number(price) > 0)) next.targetPrice = 'The alert price must be above 0. Leave it empty for no price level.';
     const score = formData.targetSignalScore.trim();
     if (score !== '' && !(Number.isFinite(Number(score)) && Number(score) >= 1 && Number(score) <= 100)) next.targetSignalScore = 'Score must be from 1 to 100. Leave it empty to use ' + WATCH_SCORE + '.';
     setErrors(next);
@@ -201,7 +201,7 @@ export function AddWatchRuleForm() {
           optional: leave them and the rule fires when the score reaches 60 (worth watching; strong starts at 75). */}
       <div className="grid grid-cols-2 gap-2 [&>label]:min-w-0 [&_input]:w-full [&_input]:min-w-0">
         <label className="grid gap-1">
-          <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Buy under ($)</span>
+          <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Alert me if the price falls to ($)</span>
           <input
             className="w-full min-w-0 h-9 rounded-cell border border-line-strong bg-panel px-2.5 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30 transition-all"
             placeholder="optional"
@@ -214,7 +214,7 @@ export function AddWatchRuleForm() {
           {errors.targetPrice && <span role="alert" className="text-[11px] leading-snug text-negative">{errors.targetPrice}</span>}
         </label>
         <label className="grid gap-1">
-          <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Signal score ≥</span>
+          <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Alert me when the setup score reaches</span>
           <input
             className="w-full min-w-0 h-9 rounded-cell border border-line-strong bg-panel px-2.5 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30 transition-all"
             placeholder="60"

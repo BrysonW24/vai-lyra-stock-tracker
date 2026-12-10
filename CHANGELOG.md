@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.191.138] - 2026-12-11
+
+Plan any ticker, a watchlist that explains itself, plain release notes, Watchlist and Radar on the Simple rail.
+
+### Changed
+
+- Trade plan: type any ticker, scanned or not. One Lyra does not score says so and starts from your own entry price. The result says it is an example from your numbers and works the risk through in a sentence, and a missing stop is a visible prompt with an example stop 10% below entry.
+- Watchlist: one short line says what the list is and how often it updates, the score is explained behind How the score works on every width, an empty list is one sentence and an Add your first name button, and the alert fields read Alert me if the price falls to and Alert me when the setup score reaches.
+- s new leads each release with its plain title and folds the detailed notes under Details. Your activity says it is part of your account and links back to it.",
+      
+
 ## [0.191.0] - 2026-12-11
 
 Train 35: setup that never replaces what you saved, a truthful privacy page, readable examples, phone fixes.
@@ -4177,7 +4188,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.138...HEAD
+[0.191.138]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...v0.191.138
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
