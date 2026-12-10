@@ -1,5 +1,6 @@
 'use client';
 
+import { dayInWords } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { accountSave } from '@/lib/account-save';
@@ -45,7 +46,7 @@ const figure = (n: number, digits = 4) => n.toLocaleString('en-US', { maximumFra
 function willRecord(action: ProposedAction): string {
   if (action.typedShares && action.typedPrice) {
     const base = `Records ${figure(action.typedShares, 4)} shares at $${figure(action.typedPrice)}`;
-    const day = action.typedDate ? `dated ${action.typedDate}` : "with today's date";
+    const day = action.typedDate ? `dated ${dayInWords(action.typedDate)}` : "with today's date";
     return `${base}${action.typedFee ? `, plus a $${figure(action.typedFee, 2)} fee` : ''}, ${day}.`;
   }
   const amount = `Records $${figure(action.notional ?? 0, 2)} with today's date`;
@@ -695,7 +696,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                               <span className="text-[11.5px] font-semibold text-ink-title">
                                 {ACTION_LABEL[m.action.type]}: {m.action.symbol}
                                 {m.action.type === 'log_trade' && m.action.typedShares && m.action.typedPrice
-                                  ? ` - ${figure(m.action.typedShares, 4)} shares at $${figure(m.action.typedPrice)}${m.action.typedFee ? `, $${figure(m.action.typedFee, 2)} fee` : ''}${m.action.typedDate ? `, ${m.action.typedDate}` : ''}`
+                                  ? ` - ${figure(m.action.typedShares, 4)} shares at $${figure(m.action.typedPrice)}${m.action.typedFee ? `, $${figure(m.action.typedFee, 2)} fee` : ''}`
                                   : m.action.type === 'log_trade' && m.action.notional ? ` - $${m.action.notional.toLocaleString()}` : ''}
                               </span>
                             </div>

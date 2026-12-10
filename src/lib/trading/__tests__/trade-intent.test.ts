@@ -310,3 +310,30 @@ describe('"yesterday" and weekdays are the reader\'s, not Sydney\'s', () => {
     expect(say('yesterday', '2026-12-10T21:00:00Z', 'Not/AZone')).toBe('2026-12-10');
   });
 });
+
+describe('a fee and a day in either order, joined or separate (board row 578)', () => {
+  const now = new Date('2026-12-11T03:00:00Z'); // Fri 11 Dec Sydney
+  const base = 'I bought 3 shares of NVDA at $120';
+  const cases: Array<[string, string, number | undefined]> = [
+    ['with a $5 fee yesterday', '2026-12-10', 5],
+    ['yesterday with a $5 fee', '2026-12-10', 5],
+    ['with a $5 fee today', '2026-12-11', 5],
+    ['today with a $5 fee', '2026-12-11', 5],
+    ['with a $5 fee on Monday', '2026-12-07', 5],
+    ['on Monday with a $5 fee', '2026-12-07', 5],
+    ['with a $5 fee on 2 Dec', '2026-12-02', 5],
+    ['on 2 Dec with a $5 fee', '2026-12-02', 5],
+    ['with $5 brokerage yesterday', '2026-12-10', 5],
+    ['yesterday, a $5 fee', '2026-12-10', 5],
+  ];
+  it.each(cases)('%s', (tail, day, fee) => {
+    expect(parseTradeLogIntent(`${base} ${tail}`, { now })).toMatchObject({ symbol: 'NVDA', shares: 3, price: 120, fee, tradedOn: day });
+  });
+  it('the reported sentence', () => {
+    expect(parseTradeLogIntent('I bought 3 NVDA at 120 with a $5 fee yesterday', { now })).toMatchObject({ fee: 5, tradedOn: '2026-12-10' });
+  });
+  it('still rejects two fees or two days', () => {
+    expect(parseTradeLogIntent(`${base} with a $5 fee and a $4 fee yesterday`, { now })).toBeNull();
+    expect(parseTradeLogIntent(`${base} yesterday on Monday`, { now })).toBeNull();
+  });
+});

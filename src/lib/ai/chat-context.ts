@@ -384,6 +384,10 @@ export function buildGrounding(
     lines.push(`- ${s.symbol}: score ${s.score} ${formatSignedNumber(s.scoreDelta, 0)}, RSI ${Math.round(s.rsi)}, MACD ${s.macdState}, vol ${s.volumeRatio.toFixed(1)}x, ${plainStatus(s.status)}`);
   }
 
+  // Every scanned name, so "is NVDA covered?" is answered from the list and never from what fell outside the top eight.
+  const scannedSymbols = [...new Set(data.signals.map((s) => s.symbol))].sort().slice(0, 200);
+  if (scannedSymbols.length > 0) lines.push(`SCANNED SYMBOLS (${scannedSymbols.length}): ${scannedSymbols.join(', ')}. A name on this list IS on the scan; only a name missing from it is not covered.`);
+
   const prime = derivePrimeSetups(data.signals).prime;
   if (prime.length > 0) {
     lines.push('PRIME SETUPS (strong + confirming now):');

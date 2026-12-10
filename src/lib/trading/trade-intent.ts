@@ -83,6 +83,33 @@ const FEE_AMOUNT = String.raw`\$?\s*([0-9][0-9,]*(?:\.[0-9]+)?)`;
 const FEE_BEFORE = new RegExp(String.raw`^(?:an?\s+|the\s+)?${FEE_AMOUNT}\s*(?:in\s+|of\s+)?(?:brokerage|fees?|commission)(?:\s+fees?)?$`, 'i');
 const FEE_AFTER = new RegExp(String.raw`^(?:a\s+|the\s+)?(?:brokerage|fees?|commission)(?:\s+fees?)?\s*(?:of|was|were|:)?\s*${FEE_AMOUNT}$`, 'i');
 
+/** A clause that is a fee. */
+function feeOf(clause: string): number | null {
+  const m = clause.match(FEE_BEFORE) ?? clause.match(FEE_AFTER);
+  if (!m) return null;
+  const value = parseAmount(m[1]);
+  return value > 0 && value <= 1_000_000 ? Math.round(value * 100) / 100 : null;
+}
+
+/**
+ * One clause holding BOTH a fee and a day with no separator between them ("a $5 fee yesterday",
+ * "yesterday a $5 fee", "$5 brokerage on 2 Dec"): split it at a word boundary into a fee and a day, in
+ * either order. null when it is not exactly that.
+ */
+function feeAndDay(clause: string, now: Date, zone: string | null | undefined): { fee: number; tradedOn: string } | null {
+  const words = clause.split(/\s+/);
+  for (let i = 1; i < words.length; i += 1) {
+    const head = words.slice(0, i).join(' ');
+    const tail = words.slice(i).join(' ');
+    for (const [feePart, dayPart] of [[head, tail], [tail, head]] as const) {
+      const fee = feeOf(feePart);
+      const day = fee === null ? null : parseDay(dayPart.replace(/^on\s+/i, 'on '), now, zone);
+      if (fee !== null && day) return { fee, tradedOn: day };
+    }
+  }
+  return null;
+}
+
 /** What may follow the price in a strict buy: a fee and/or a day, in either order. Anything else rejects the sentence. */
 function parseTail(rawTail: string, now: Date, zone: string | null | undefined): { ok: boolean; fee?: number; tradedOn?: string } {
   const tail = rawTail.replace(/[.!]\s*$/, '').trim();
@@ -100,6 +127,8 @@ function parseTail(rawTail: string, now: Date, zone: string | null | undefined):
     }
     const day = parseDay(clause, now, zone);
     if (day && tradedOn === undefined) { tradedOn = day; continue; }
+    const both = feeAndDay(clause, now, zone);
+    if (both && fee === undefined && tradedOn === undefined) { fee = both.fee; tradedOn = both.tradedOn; continue; }
     return { ok: false };
   }
   return { ok: true, fee, tradedOn };

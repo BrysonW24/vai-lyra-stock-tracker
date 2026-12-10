@@ -8,11 +8,13 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [0.185.12] - 2026-12-11
 
-Typed trades: a lower-case name needs to be one Lyra knows or you hold.
+Typed trades: fee and day in any order, a lower-case name needs to be known.
 
 ### Changed
 
 - A trade typed in chat with a lower-case name only makes a card when the name is on the Lyra list or in your book, so "I bought 10 eggs at $5" no longer offers to log a trade.
+- A fee and a day can come in either order ("with a $5 fee yesterday" or "yesterday with a $5 fee"), and the confirm card says the date once, in words such as Thu 10 Dec.
+- Ask Lyra is given the full list of scanned names, so it no longer says it has no data on a name that is on the scan but outside the top eight.
 
 ## [0.185.0] - 2026-12-11
 
