@@ -165,7 +165,7 @@ export default async function AiOpsPage() {
         </>
       )}
 
-      <Panel title="Free model pool, last 7 days">
+      <Panel title="Free model pool, last 7 days (Sydney days)">
         {pool === null ? (
           <p className="text-[10px] text-ink-3">The counts could not be read just now.</p>
         ) : (
