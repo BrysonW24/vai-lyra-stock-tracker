@@ -9,7 +9,7 @@
  */
 import { isDemoIpoRow } from '@/lib/ipos-demo-rows';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { getDemoCalendarEvents, type CalendarEvent, type EventImportance, type EventType } from '@/lib/calendar';
+import { CALENDAR_AHEAD_DAYS, getDemoCalendarEvents, type CalendarEvent, type EventImportance, type EventType } from '@/lib/calendar';
 
 export interface CalendarDataset {
   events: CalendarEvent[];
@@ -107,7 +107,7 @@ export async function getCalendarEventsLive(now: Date = new Date()): Promise<Cal
 
   try {
     const from = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const to = new Date(now.getTime() + 35 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const to = new Date(now.getTime() + CALENDAR_AHEAD_DAYS * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const [company, market, ipos] = await Promise.all([
       supabase.from('company_events').select('*').gte('event_date', from).lte('event_date', to).order('event_date').limit(1000),
       // No writer fills this table yet (the worker upserts only company_events) - kept

@@ -70,6 +70,35 @@ export async function recordStopped(client: LogClient, userId: string, channel: 
   }
 }
 
+/**
+ * A thumb on a written message: the rated message gets a log row of its own (keyed by the generation,
+ * migration 099), and the latest rating is the one kept. Never the words, never changes the rating itself.
+ */
+export async function recordRated(client: LogClient, userId: string, channel: string, generationId: string, value: 'up' | 'down'): Promise<void> {
+  try {
+    const { data: found } = await client.from('message_log').select('id').eq('user_id', userId).eq('channel', channel).eq('generation_id', generationId).maybeSingle();
+    let messageId = (found as { id?: string } | null)?.id;
+    if (!messageId) {
+      messageId = randomUUID();
+      const { error } = await client.from('message_log').insert({
+        id: messageId,
+        user_id: userId,
+        type: 'ai_message',
+        channel,
+        cause: 'schedule:ai_message',
+        reason: 'a message from Lyra that you rated',
+        generation_id: generationId,
+      });
+      if (error) return;
+    }
+    // The newest thumb replaces the old one, so a change of mind is one rating, not two.
+    await client.from('message_events').delete().eq('message_id', messageId).eq('kind', 'rated');
+    await recordMessageEvent(client, { messageId, userId, kind: 'rated', value });
+  } catch {
+    /* the log never gets in a rating's way */
+  }
+}
+
 /** Called for every delivery the router records; only one a service accepted is logged. */
 export async function logSend(client: LogClient, delivery: { eventId: string; userId: string; channel: string; status: string }): Promise<void> {
   if (delivery.status !== 'sent') return;

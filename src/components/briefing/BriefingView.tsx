@@ -1,11 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
 import { BRIEFING_THEME_STYLE, briefingAgeLabel, briefingDayLabel, briefingHasStopped, briefingSections, type Briefing, type BriefingItem } from '@/lib/briefing';
 import type { BriefingBook } from '@/lib/updates/book';
-import { personalise } from '@/lib/updates/personalise';
+import { itemSymbols, personalise } from '@/lib/updates/personalise';
+import { useCompanySizes } from '@/lib/updates/use-company-sizes';
+import { loadDeviceProfile } from '@/lib/preferences/device';
+import type { CapTier } from '@/lib/preferences/profile';
 import { writtenBy } from '@/lib/updates/view';
 import { pageTitleClass, panelClass, panelSoftClass, tagPillClass } from '@/lib/ui';
 import { useDeviceSymbols } from '@/components/briefing/useDeviceSymbols';
@@ -112,9 +115,15 @@ function provenance(briefing: Briefing): string {
  * worker's) - and the rest follow in their sections.
  */
 export function BriefingBody({ briefing, symbols = [] }: { briefing: Briefing; symbols?: string[] }) {
-  const book = symbols.length > 0 ? personalise(briefing.items, { holdings: symbols, topics: [] }) : null;
-  const mine = book?.holdingsItems ?? [];
-  const rest = mine.length > 0 ? { ...briefing, items: briefing.items.filter((item) => !mine.includes(item)) } : briefing;
+  // The company sizes chosen on this device order the items inside each group; read after hydration.
+  const [capTiers, setCapTiers] = useState<CapTier[]>([]);
+  useEffect(() => setCapTiers(loadDeviceProfile().capTiers), []);
+  const itemSymbolList = useMemo(() => briefing.items.flatMap((item) => [...itemSymbols(item)]), [briefing]);
+  const sizeOf = useCompanySizes(itemSymbolList, capTiers.length > 0);
+  const personal = personalise(briefing.items, { holdings: symbols, topics: [], capTiers, sizeOf });
+  const book = symbols.length > 0 || personal.sizeMatched > 0 ? personal : null;
+  const mine = personal.holdingsItems;
+  const rest = { ...briefing, items: personal.topicItems };
   // A desk whose only items moved up to "Your book" says so, rather than "nothing new tonight".
   const sections = briefingSections(rest).map((section) =>
     section.kind === 'desk' && section.items.length === 0 && mine.some((item) => item.desk === section.id) ? { ...section, note: 'Covered under Your book above.' } : section,

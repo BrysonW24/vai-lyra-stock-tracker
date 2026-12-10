@@ -84,7 +84,7 @@ describe('Simple home leads with what Lyra is for', () => {
     expect(headings.slice(0, 2)).toEqual(['Setups turning up', 'Your book']);
     const setup = container.querySelector('details');
     expect(setup?.hasAttribute('open')).toBe(false);
-    expect(setup?.querySelector('summary')?.textContent).toContain('Finish setting up');
+    expect(setup?.querySelector('summary')?.textContent).toContain('Make Lyra yours');
     expect(setup?.querySelector('summary')?.textContent).toContain('0 of 3 done');
     expect(setup?.querySelector('summary')?.className).toContain('min-h-11');
     // The setups block sits above the book in the document, and the folded setup is one line above both.

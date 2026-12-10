@@ -11,6 +11,7 @@ import { splitHistories, withSplits } from '@/lib/holding-splits-server';
 import { laterDate, readLevel, type SplitHistory } from '@/lib/level-splits';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
 import dashboardColumns from '@/lib/dashboard-columns.json';
+import { signalChangeLabel } from '@/lib/updates/signal-change-words';
 import type {
   ActionState,
   AlertRow,
@@ -511,16 +512,14 @@ function mapWatchlist(
 /** Derive recent signal-change rows from the live signal set (largest moves first). */
 function deriveSignalChanges(signals: SignalRow[]): SignalChange[] {
   return signals
-    .filter((signal) => Math.abs(signal.scoreDelta) >= 1)
-    .sort((a, b) => Math.abs(b.scoreDelta) - Math.abs(a.scoreDelta))
+    .map((signal) => ({ signal, label: signalChangeLabel(signal) }))
+    .filter((row): row is { signal: SignalRow; label: string } => row.label !== null && Math.abs(row.signal.scoreDelta) >= 1)
+    .sort((a, b) => Math.abs(b.signal.scoreDelta) - Math.abs(a.signal.scoreDelta))
     .slice(0, 6)
-    .map((signal) => ({
+    .map(({ signal, label }) => ({
       symbol: signal.symbol,
       change: Math.round(signal.scoreDelta),
-      label:
-        signal.scoreDelta > 0
-          ? `score rising - now ${signal.status.replaceAll('_', ' ')}`
-          : `score easing - ${signal.status.replaceAll('_', ' ')}`,
+      label,
       status: signal.scoreDelta > 0 ? 'improving' : signal.scoreDelta < 0 ? 'weakening' : 'neutral',
       at: signal.lastUpdated,
     }));

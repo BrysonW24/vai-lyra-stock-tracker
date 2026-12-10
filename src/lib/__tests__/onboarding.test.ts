@@ -35,9 +35,10 @@ describe('SETUP_PATHS step arrays (the navigation contract)', () => {
 });
 
 describe('effectiveStepsFor (never-traded disqualifier)', () => {
-  it('drops the Holdings (5) and Snapshots (6) beats for a never-traded user', () => {
-    expect(effectiveStepsFor('full_setup', true)).toEqual([1, 2, 3, 4, 10, 7, 8, 9]);
-    expect(effectiveStepsFor('portfolio_first', true)).toEqual([1, 2, 3, 4, 10, 7, 8, 9]);
+  it('drops the Holdings (5), Snapshots (6) and Strategy (10) beats for a never-traded user', () => {
+    expect(effectiveStepsFor('full_setup', true)).toEqual([1, 2, 3, 4, 7, 8, 9]);
+    expect(effectiveStepsFor('portfolio_first', true)).toEqual([1, 2, 3, 4, 7, 8, 9]);
+    expect(effectiveStepsFor('quick_start', true)).toEqual([1, 2, 3, 9]);
   });
 
   it('returns the full step list for a user who has traded', () => {

@@ -94,6 +94,29 @@ export function alertsAnswered(alerts: AlertPreferences | undefined, push: { gra
   return comparable(alerts) !== comparable(DEFAULT_ALERTS);
 }
 
+/** What is said about a holding row that has no share count, on the row and when a save refuses it. */
+export const NO_SHARE_COUNT = 'Enter how many shares you hold, or remove this row.';
+
+/**
+ * Splits holding rows into those that can be saved and the tickers of those with no share count.
+ * A share count is never made up: the save paths used to send `quantity || 1`, so a row left blank
+ * became a holding of one share that nobody entered (board row 503).
+ */
+export function holdingsToSave<T extends { symbol: string; quantity?: number }>(rows: T[]): { ready: Array<T & { quantity: number }>; noCount: string[] } {
+  const ready: Array<T & { quantity: number }> = [];
+  const noCount: string[] = [];
+  for (const row of rows) {
+    if (typeof row.quantity === 'number' && row.quantity > 0) ready.push({ ...row, quantity: row.quantity });
+    else noCount.push(row.symbol.toUpperCase().trim());
+  }
+  return { ready, noCount };
+}
+
+/** The words for rows a save refused for want of a share count; empty when there are none. */
+export function noCountFailure(noCount: string[]): string[] {
+  return noCount.length ? [`holdings for ${noCount.join(', ')} (no share count entered)`] : [];
+}
+
 /**
  * Whether this browser has granted Push. Asked while saving, so it reads only the permission and
  * never throws: a browser missing any part of Push has not granted it.
