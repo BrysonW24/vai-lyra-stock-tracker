@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.191.31',
+    date: '2026-12-10',
+    title: 'AI Briefing is marked paused in the menu',
+    highlights: [
+      'The menu entry for the AI Briefing now says it is paused. The page and its past briefings are still there to read.',
+    ],
+  },
+  {
     version: '0.191.0',
     date: '2026-12-11',
     title: 'Train 35: setup that never replaces what you saved, a truthful privacy page, readable examples, phone fixes',
