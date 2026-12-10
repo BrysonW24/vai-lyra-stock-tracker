@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.187.94] - 2026-12-11
+
+Subscribe: topic buttons are easy to tap on a phone.
+
+### Changed
+
+- On a phone the topic buttons on Subscribe and the Lyra link home are now 44px tall, and the Themes and Desks labels sit on their own line above their buttons, so Themes is no longer cut off.
+- The small print at the foot of Subscribe is 12px on a phone.
+
 ## [0.187.91] - 2026-12-11
 
 Subscribe: example text in the boxes reads clearly.
@@ -4137,7 +4146,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.91...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.94...HEAD
+[0.187.94]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.91...v0.187.94
 [0.187.91]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.86...v0.187.91
 [0.187.86]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.187.86
 [0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0

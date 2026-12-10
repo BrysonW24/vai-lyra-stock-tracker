@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.187.94',
+    date: '2026-12-11',
+    title: 'Subscribe: topic buttons are easy to tap on a phone',
+    highlights: [
+      'On a phone the topic buttons on Subscribe and the Lyra link home are now 44px tall, and the Themes and Desks labels sit on their own line above their buttons, so Themes is no longer cut off.',
+      'The small print at the foot of Subscribe is 12px on a phone.',
+    ],
+  },
+  {
     version: '0.187.91',
     date: '2026-12-11',
     title: 'Subscribe: example text in the boxes reads clearly',

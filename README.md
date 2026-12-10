@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.187.94  2026-12-11  Subscribe: topic buttons are easy to tap on a phone
 0.187.91  2026-12-11  Subscribe: example text in the boxes reads clearly
 0.187.86  2026-12-11  IPOs, the message schedule and Subscribe on a phone
 0.187.0  2026-12-11  Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens
@@ -831,7 +832,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(395 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(396 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
