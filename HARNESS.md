@@ -99,6 +99,22 @@ first in every session.
   `src/**/__tests__/`). Route handlers get direct-invocation tests; Supabase is faked
   with thenable query fakes (see `dispatch-sweep.test.ts` for the pattern).
 - **Local runs share one slot:** lanes share one Mac, and several full suites at once pushed its load to 40. `npm run test:slot` (`scripts/test-slot.mjs`) takes a machine-wide slot at `~/.cache/lyra/test-slot` (a fixed path under the home folder, NOT the temp dir, so sandboxed lanes with their own TMPDIR still share it; `LYRA_SLOT_DIR` overrides), queues if another lane has it, caps vitest at 2 workers, and the holder beats every 20 s, a dead holder is cleared at once, and a silent (5 min) one only after two looks a few seconds apart (a Mac waking from sleep cannot make a live run look dead), while a long legitimate run keeps its slot. Clearing a dead holder is serialised, so two waiters can never both take the slot. Who holds it: `cat ~/.cache/lyra/test-slot/info.json` (pid, folder, command). The default vitest run ends itself after 30 minutes (`--max-minutes <n>` changes it, `--max-minutes 0` lifts it). A small watcher process ends the command if its wrapper is SIGKILLed or crashes, within about 7 seconds. **Known limit:** the command runs in its own process group, so if even the watcher is killed a closed terminal's hangup no longer reaches it and the slot frees by stale heartbeat while the command keeps the CPU; find it with `ps -eo pid,ppid,etime,command | grep -E 'vitest|tsc|pytest|next'` and the lane's folder (`lsof -a -d cwd -p <pid>` prints a process's working folder), and `kill` that process group. if the wrapper itself is SIGKILLed, its vitest child keeps running after the slot clears. Before starting a suite on a loaded machine, check `ps aux | grep -E 'vitest|tsc|pytest' | grep -v grep`. The default vitest path sets `TZ=UTC` itself. `--max-minutes <n>` (before `--cmd`) ends a held command and frees the slot (use 10 for a dev server); SIGINT/SIGTERM/SIGHUP end the command's whole process group, so a closed terminal does not leave a child running. Use `-- --cmd <command>` for tsc, pytest or a build. CI on the pull request remains the evidence for the full suite.
+- **Measured fit checks (labels and targets on a phone):** `tests/e2e/label-fit.ts` measures in the
+  page, inside `<main>`, every visible label and every button and link at 320 and 375px. Two measures,
+  chosen by the box, so neither can hide a real cut: where the box hides what does not fit (`truncate`,
+  `text-overflow: ellipsis`, a line clamp, or `overflow` other than visible) it compares `scrollWidth`
+  with `clientWidth` (and a clamp's height), because the hidden text is the cut; where the box hides
+  nothing it compares the text's own rectangle (a `Range` over its contents) with the box, because there
+  `scrollWidth` also counts things that are not text, such as the 44px transparent hit area that
+  `globals.css` adds to a narrow button under `pointer: coarse`. Targets are at least 44px high.
+  CI runs these on Linux Chromium, whose fallback fonts are about 10 to 15 percent wider than a phone's
+  or a Mac's, so a label that only just fits on a phone fails in CI: fix by layout (wrap, fewer columns),
+  never by shrinking text. **To see CI's result before pushing** without Playwright: render the page with
+  its real components in vitest and write the HTML out, compile the stylesheet (`npx tailwindcss -i
+  src/app/globals.css -o app.css`) in the same slot job, then in that CSS replace `@media (pointer:
+  coarse)` with `@media all` and put `Verdana` at the head of the sans stack and `Menlo` at the head of
+  the mono stack; open it in headless Chrome at 320 and 375 and run `measureFit` from `label-fit.ts`
+  (transpiled with `typescript`) in the page. On #445 this read 98px in 88px where CI read 99 in 90.
 - **Worker:** pytest - `npm run worker:test` (via `scripts/py.mjs`, venv-aware). Engine
   logic is tested against fixed candle fixtures; repos are faked (`FakeRepo` pattern in
   `test_outcome_job.py`).

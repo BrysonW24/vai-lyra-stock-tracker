@@ -31,3 +31,20 @@ test('the Log a trade form keeps 44px boxes at 768px, where the touch tab bar st
   expect(heights.length).toBeGreaterThanOrEqual(4);
   expect(heights.filter((line) => parseInt(line, 10) < 44)).toEqual([]);
 });
+
+// Row 497 (#437): at tablet widths the 1,100px matches table made the whole /strategy-lab page slide
+// sideways (1,121px of page in a 760px window at 768). Measured: the page is no wider than the window.
+for (const width of [768, 820]) {
+  test(`/strategy-lab is no wider than the window at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1024 });
+    await asReturningVisitor(page);
+    await page.goto('/strategy-lab');
+    await expect(page.locator('main')).toBeVisible();
+    await expect(page.locator('main table').first()).toBeVisible();
+    const { scroll, client } = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+    }));
+    expect(scroll, `page is ${scroll}px wide in a ${client}px window`).toBeLessThanOrEqual(client);
+  });
+}
