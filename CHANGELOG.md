@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.181.42] - 2026-12-10
+
+Ask logs a buy that carries a fee or a date.
+
+### Changed
+
+- Telling Ask "I bought 5 shares of AMD at $120 on 2 December with a $9.50 fee" now makes a Log trade card that shows the fee and the date, instead of falling through to the AI. Days can be written as 2 Dec, December 2nd, yesterday, a weekday or 2026-12-02, and the fee as with a $9.50 fee or brokerage.
+- On Solo, confirming saves both: the fee comes out of your cash with the trade and the date dates the holding. An account log keeps today's date and no fee yet, and the card says so before you confirm.
+
 ## [0.181.0] - 2026-12-10
 
 Train 25: ticker pages lead with the score, honest alert and scan wording.
@@ -3988,7 +3997,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.42...HEAD
+[0.181.42]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.42
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0

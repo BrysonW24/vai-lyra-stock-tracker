@@ -22,6 +22,10 @@ export interface LocalTradeLog {
   source: string | null;
   created_at: string;
   undone_at: string | null;
+  /** A brokerage fee the reader typed; part of the cash the trade took. */
+  fee?: number;
+  /** The day the reader said they bought (YYYY-MM-DD). Absent = the day it was logged. */
+  traded_on?: string;
 }
 
 import { NOT_COVERED, requestTickerLookup } from '@/lib/request-quote';
@@ -108,9 +112,10 @@ function applyTradeToLocalHoldings(log: LocalTradeLog, direction: 1 | -1): boole
     quantity: q1,
     averageBuyPrice: a1,
     notes: existing?.notes,
-    // The lot keeps its fee and the day it was first bought.
-    ...(existing?.brokerageFee ? { brokerageFee: existing.brokerageFee } : {}),
-    ...(existing?.purchaseDate ? { purchaseDate: existing.purchaseDate } : {}),
+    // The lot keeps its fee and the day it was first bought; a typed fee adds to it, a typed day sets
+    // it for a new lot (an older lot keeps its own).
+    ...(direction === 1 && log.fee ? { brokerageFee: (existing?.brokerageFee ?? 0) + log.fee } : existing?.brokerageFee ? { brokerageFee: existing.brokerageFee } : {}),
+    ...(existing?.purchaseDate ? { purchaseDate: existing.purchaseDate } : direction === 1 && log.traded_on ? { purchaseDate: log.traded_on } : {}),
   });
 }
 
@@ -150,6 +155,9 @@ export async function addLocalTradeLog(input: {
   /** The share count and price the reader typed: recorded as typed, in place of the quote's. */
   shares?: number;
   price?: number;
+  /** A typed fee and day (YYYY-MM-DD); only with a typed share count and price. */
+  fee?: number;
+  tradedOn?: string;
   source?: string;
   /** Told why, when the refusal has words of its own. */
   onRefused?: (reason: string) => void;
@@ -178,6 +186,8 @@ export async function addLocalTradeLog(input: {
 
   const side = input.side === 'sell' ? 'sell' : 'buy';
   const now = new Date().toISOString();
+  const fee = typed && typeof input.fee === 'number' && input.fee > 0 ? Math.round(input.fee * 100) / 100 : 0;
+  const tradedOn = typed && input.tradedOn && /^\d{4}-\d{2}-\d{2}$/.test(input.tradedOn) ? input.tradedOn : undefined;
   const log: LocalTradeLog = {
     id: `${LOCAL_TRADE_ID_PREFIX}${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     symbol,
@@ -185,11 +195,13 @@ export async function addLocalTradeLog(input: {
     notional_value: notional,
     quantity_delta: (side === 'buy' ? 1 : -1) * quantity,
     fill_price: fillPrice,
-    cash_delta: (side === 'buy' ? -1 : 1) * notional,
+    cash_delta: (side === 'buy' ? -1 : 1) * (notional + fee),
     status: 'applied',
     source: input.source ?? null,
     created_at: now,
     undone_at: null,
+    ...(fee ? { fee } : {}),
+    ...(tradedOn ? { traded_on: tradedOn } : {}),
   };
   const previousLogs = loadLocalTradeLogs();
   const previousHoldings = loadLocalHoldings();

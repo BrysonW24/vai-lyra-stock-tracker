@@ -242,3 +242,41 @@ describe('trade intent parser', () => {
     expect(parseTradeLogIntent('what do you think about SPCX this week?')).toBeNull();
   });
 });
+
+describe('a typed fee and day (row 396)', () => {
+  // 2026-12-10 02:00 UTC is Thursday 10 December in Sydney.
+  const now = new Date('2026-12-10T02:00:00Z');
+  const base = { side: 'buy', symbol: 'AMD', notional: 600, shares: 5, price: 120 };
+
+  it('reads a day and a fee together', () => {
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 on 2 December with a $9.50 fee', now)).toEqual({ ...base, fee: 9.5, tradedOn: '2026-12-02' });
+  });
+
+  it('reads a fee on its own, with no day', () => {
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 with a $9.50 fee', now)).toEqual({ ...base, fee: 9.5 });
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 with $9.50 brokerage', now)).toEqual({ ...base, fee: 9.5 });
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120, brokerage $9.50', now)).toEqual({ ...base, fee: 9.5 });
+  });
+
+  it('reads the day forms: on 2 Dec, yesterday, on Monday, a month first, an ISO date', () => {
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 on 2 Dec', now)?.tradedOn).toBe('2026-12-02');
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 yesterday', now)?.tradedOn).toBe('2026-12-09');
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 on Monday', now)?.tradedOn).toBe('2026-12-07');
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 on December 2nd', now)?.tradedOn).toBe('2026-12-02');
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 on 2026-11-30', now)?.tradedOn).toBe('2026-11-30');
+  });
+
+  it('puts a day with no year in the past, never the future', () => {
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 on 20 December', now)?.tradedOn).toBe('2025-12-20');
+  });
+
+  it('keeps the plain sentence unchanged: no fee, no day', () => {
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120', now)).toEqual(base);
+  });
+
+  it('still refuses a tail it cannot read, rather than saving a guess', () => {
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 with a limit order', now)).toBeNull();
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 on 31 February', now)).toBeNull();
+    expect(parseTradeLogIntent('I bought 5 shares of AMD at $120 with a $9.50 fee and a $4 fee', now)).toBeNull();
+  });
+});

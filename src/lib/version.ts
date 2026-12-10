@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.42',
+    date: '2026-12-10',
+    title: 'Ask logs a buy that carries a fee or a date',
+    highlights: [
+      'Telling Ask "I bought 5 shares of AMD at $120 on 2 December with a $9.50 fee" now makes a Log trade card that shows the fee and the date, instead of falling through to the AI. Days can be written as 2 Dec, December 2nd, yesterday, a weekday or 2026-12-02, and the fee as with a $9.50 fee or brokerage.',
+      'On Solo, confirming saves both: the fee comes out of your cash with the trade and the date dates the holding. An account log keeps today\'s date and no fee yet, and the card says so before you confirm.',
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-12-10',
     title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',

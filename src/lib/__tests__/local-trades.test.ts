@@ -199,3 +199,23 @@ describe('undoLocalTradeLog', () => {
     expect(undoLocalTradeLog(log!.id)).toEqual({ ok: false, error: 'Already undone.' });
   });
 });
+
+describe('a typed fee and day (row 396)', () => {
+  it('saves both: the fee is part of the cash taken, the day dates the lot', async () => {
+    stubQuote(120);
+    saveOnboardingSummary({ onboarded: true, tradedBefore: 'yes', portfolioCount: 0, watchlistCount: 0, capital: { baseCurrency: 'USD', cashAvailable: 1000 } });
+    const log = await addLocalTradeLog({ side: 'buy', symbol: 'AMD', notional: 600, shares: 5, price: 120, fee: 9.5, tradedOn: '2026-12-02', source: 'chat' });
+    expect(log).toMatchObject({ fee: 9.5, traded_on: '2026-12-02', cash_delta: -609.5, quantity_delta: 5, fill_price: 120 });
+    const holding = loadLocalHoldings().find((h) => h.symbol === 'AMD');
+    expect(holding).toMatchObject({ quantity: 5, averageBuyPrice: 120, brokerageFee: 9.5, purchaseDate: '2026-12-02' });
+    expect(loadOnboardingSummary()?.capital?.cashAvailable).toBe(390.5);
+  });
+
+  it('ignores a fee or day sent without a typed count and price', async () => {
+    stubQuote(200);
+    const log = await addLocalTradeLog({ side: 'buy', symbol: 'NVDA', notional: 5000, fee: 9.5, tradedOn: '2026-12-02' });
+    expect(log?.fee).toBeUndefined();
+    expect(log?.traded_on).toBeUndefined();
+    expect(log?.cash_delta).toBe(-5000);
+  });
+});

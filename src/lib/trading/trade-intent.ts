@@ -5,6 +5,102 @@ export interface ParsedTradeIntent {
   /** The share count and price the reader typed. Set together, and only for that wording. */
   shares?: number;
   price?: number;
+  /** A brokerage fee the reader typed ("with a $9.50 fee"). Only with a typed share count and price. */
+  fee?: number;
+  /** The day the reader says they bought, as YYYY-MM-DD. Absent when they said none (today). */
+  tradedOn?: string;
+}
+
+const MONTH_WORDS: string[][] = [
+  ['jan', 'january'], ['feb', 'february'], ['mar', 'march'], ['apr', 'april'], ['may'], ['jun', 'june'],
+  ['jul', 'july'], ['aug', 'august'], ['sep', 'sept', 'september'], ['oct', 'october'], ['nov', 'november'], ['dec', 'december'],
+];
+const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+const MARKET_ZONE = 'Australia/Sydney';
+
+function ymd(year: number, month: number, day: number): string {
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/** Today's calendar date in the reader's zone, as numbers (the instant is passed in so tests are not clock-bound). */
+function todayParts(now: Date): { y: number; m: number; d: number } {
+  const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: MARKET_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now).split('-').map(Number);
+  return { y, m, d };
+}
+
+function validDay(y: number, m: number, d: number): boolean {
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+}
+
+/** A day the reader named, as YYYY-MM-DD, or null when it is not a date or is in the future. */
+function parseDay(clause: string, now: Date): string | null {
+  const t = todayParts(now);
+  const today = ymd(t.y, t.m, t.d);
+  const text = clause.toLowerCase().replace(/^on\s+/, '').replace(/,/g, '').trim();
+  const shift = (days: number) => {
+    const date = new Date(Date.UTC(t.y, t.m - 1, t.d - days));
+    return ymd(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
+  };
+  if (/^(?:today|earlier(?:\s+today)?|this\s+(?:morning|afternoon|evening)|tonight)$/.test(text)) return today;
+  if (/^yesterday(?:\s+(?:morning|afternoon|evening))?$/.test(text)) return shift(1);
+  const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  let y: number | null = null, m = 0, d = 0;
+  if (iso) { y = Number(iso[1]); m = Number(iso[2]); d = Number(iso[3]); }
+  const dayFirst = text.match(/^(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?([a-z]{3,9})(?:\s+(\d{4}))?$/);
+  const monthFirst = text.match(/^([a-z]{3,9})\s+(\d{1,2})(?:st|nd|rd|th)?(?:\s+(\d{4}))?$/);
+  const named = dayFirst ?? monthFirst;
+  if (named) {
+    const monthWord = dayFirst ? named[2] : named[1];
+    const dayWord = dayFirst ? named[1] : named[2];
+    const idx = MONTH_WORDS.findIndex((words) => words.includes(monthWord));
+    if (idx < 0) return null;
+    m = idx + 1; d = Number(dayWord); y = named[3] ? Number(named[3]) : null;
+  }
+  if (m && d) {
+    if (y === null) {
+      // No year typed: the most recent such day that is not in the future.
+      y = m > t.m || (m === t.m && d > t.d) ? t.y - 1 : t.y;
+    }
+    if (!validDay(y, m, d)) return null;
+    const out = ymd(y, m, d);
+    return out <= today ? out : null;
+  }
+  const weekday = text.match(/^(?:last\s+)?([a-z]+day)$/);
+  if (weekday) {
+    const idx = WEEKDAYS.indexOf(weekday[1]);
+    if (idx < 0) return null;
+    const todayIdx = new Date(Date.UTC(t.y, t.m - 1, t.d)).getUTCDay();
+    const back = (todayIdx - idx + 7) % 7;
+    return shift(back === 0 && text.startsWith('last') ? 7 : back);
+  }
+  return null;
+}
+
+const FEE_AMOUNT = String.raw`\$?\s*([0-9][0-9,]*(?:\.[0-9]+)?)`;
+const FEE_BEFORE = new RegExp(String.raw`^(?:an?\s+|the\s+)?${FEE_AMOUNT}\s*(?:in\s+|of\s+)?(?:brokerage|fees?|commission)(?:\s+fees?)?$`, 'i');
+const FEE_AFTER = new RegExp(String.raw`^(?:a\s+|the\s+)?(?:brokerage|fees?|commission)(?:\s+fees?)?\s*(?:of|was|were|:)?\s*${FEE_AMOUNT}$`, 'i');
+
+/** What may follow the price in a strict buy: a fee and/or a day, in either order. Anything else rejects the sentence. */
+function parseTail(rawTail: string, now: Date): { ok: boolean; fee?: number; tradedOn?: string } {
+  const tail = rawTail.replace(/[.!]\s*$/, '').trim();
+  if (!tail) return { ok: true };
+  const clauses = tail.split(/\s*(?:,|;|\+|\band\b|\bplus\b|\bwith\b|\bpaying\b|\bincluding\b)\s*/i).map((c) => c.trim()).filter(Boolean);
+  let fee: number | undefined;
+  let tradedOn: string | undefined;
+  for (const clause of clauses) {
+    const feeMatch = clause.match(FEE_BEFORE) ?? clause.match(FEE_AFTER);
+    if (feeMatch) {
+      const value = parseAmount(feeMatch[1]);
+      if (fee !== undefined || !(value > 0) || value > 1_000_000) return { ok: false };
+      fee = Math.round(value * 100) / 100;
+      continue;
+    }
+    const day = parseDay(clause, now);
+    if (day && tradedOn === undefined) { tradedOn = day; continue; }
+    return { ok: false };
+  }
+  return { ok: true, fee, tradedOn };
 }
 
 // Said before a trade without changing what it says: a greeting, a filler, or when it happened.
@@ -68,11 +164,11 @@ const END = String.raw`(?:\s+(?:today|yesterday|this\s+morning))?\s*[.!]?$`;
 const isTicker = (word: string) => word === word.toUpperCase();
 
 /** "I bought 10 shares of NVDA at $180": the amount is the share count times the price. */
-const SHARES_AT_PRICE = new RegExp(String.raw`^(?:i\s+)?(?:just\s+)?(?:bought|purchased)\s+${NUMBER}\s+shares?\s+of\s+${TICKER}\s+(?:at|@)\s*\$?\s*${NUMBER}(?:\s+(?:each|apiece|a\s+piece|a\s+share|per\s+share))?${END}`, 'i');
+const SHARES_AT_PRICE = new RegExp(String.raw`^(?:i\s+)?(?:just\s+)?(?:bought|purchased)\s+${NUMBER}\s+shares?\s+of\s+${TICKER}\s+(?:at|@)\s*\$?\s*${NUMBER}(?:\s+(?:each|apiece|a\s+piece|a\s+share|per\s+share))?(?:\s+(.*?))?\s*[.!]?$`, 'i');
 /** "log a $500 buy of NVDA". */
 const LOG_BUY = new RegExp(String.raw`^(?:i\s+|please\s+)?(?:log|logged|record|recorded)\s+(?:a\s+)?${AMOUNT}\s+(?:buy|purchase)\s+(?:of|in)\s+${TICKER}${END}`, 'i');
 
-function parseStrictBuy(input: string): ParsedTradeIntent | null {
+function parseStrictBuy(input: string, now: Date): ParsedTradeIntent | null {
   const shares = input.match(SHARES_AT_PRICE);
   const logged = shares ? null : input.match(LOG_BUY);
   const symbol = shares?.[2] ?? logged?.[3];
@@ -82,7 +178,11 @@ function parseStrictBuy(input: string): ParsedTradeIntent | null {
     const count = Math.round(parseAmount(shares[1]) * 1_000_000) / 1_000_000;
     const price = Math.round(parseAmount(shares[3]) * 10_000) / 10_000;
     const notional = Math.round(count * price * 10_000) / 10_000;
-    return isTypedPair(count, price) && notional > 0 ? { side: 'buy', symbol, notional, shares: count, price } : null;
+    const tail = parseTail(shares[4] ?? '', now);
+    if (!tail.ok) return null;
+    return isTypedPair(count, price) && notional > 0
+      ? { side: 'buy', symbol, notional, shares: count, price, ...(tail.fee !== undefined ? { fee: tail.fee } : {}), ...(tail.tradedOn ? { tradedOn: tail.tradedOn } : {}) }
+      : null;
   }
   const notional = parseAmount(logged![1], logged![2]);
   return notional > 0 ? { side: 'buy', symbol, notional } : null;
@@ -130,11 +230,11 @@ function isPlainWord(word: string): boolean {
   return word !== word.toUpperCase() && /^(in|of|into|to|on|it|them|some|more|that|this|the|a|an|shares?|stock|another)$/i.test(word);
 }
 
-export function parseTradeLogIntent(text: string): ParsedTradeIntent | null {
+export function parseTradeLogIntent(text: string, now: Date = new Date()): ParsedTradeIntent | null {
   const input = withoutFiller(text.trim());
   if (!input || isNotATrade(input) || /\b(sell|sold|short|option|call|put option|live|margin)\b/i.test(input)) return null;
 
-  const strict = parseStrictBuy(input);
+  const strict = parseStrictBuy(input, now);
   if (strict) return strict;
 
   for (const pattern of BUY_PATTERNS) {
