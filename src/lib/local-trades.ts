@@ -96,12 +96,22 @@ function applyTradeToLocalHoldings(log: LocalTradeLog, direction: 1 | -1): boole
     return removeLocalHolding(log.symbol);
   }
   let a1 = a0;
-  if (log.side === 'buy') {
+  // A lot saved with no cost has no average to move: folding the new buy into it would call the old
+  // shares free and show their whole value as a gain. It stays without a cost.
+  if (log.side === 'buy' && !(existing && q0 > 0 && a0 <= 0)) {
     // Buys move the average; sells keep it (realised P&L is the log's own story).
     a1 = (q0 * a0 + log.notional_value * direction) / q1;
     if (!Number.isFinite(a1) || a1 < 0) a1 = log.fill_price;
   }
-  return addLocalHolding({ symbol: log.symbol, quantity: q1, averageBuyPrice: a1, notes: existing?.notes });
+  return addLocalHolding({
+    symbol: log.symbol,
+    quantity: q1,
+    averageBuyPrice: a1,
+    notes: existing?.notes,
+    // The lot keeps its fee and the day it was first bought.
+    ...(existing?.brokerageFee ? { brokerageFee: existing.brokerageFee } : {}),
+    ...(existing?.purchaseDate ? { purchaseDate: existing.purchaseDate } : {}),
+  });
 }
 
 /**

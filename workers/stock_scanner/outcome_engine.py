@@ -74,7 +74,7 @@ def _compute_forward_returns(
       - 60d: ~420 hourly bars (quarterly)
 
     Returns:
-      - returns: dict of horizon -> % return from entry_price at horizon boundary (or final if fewer bars)
+      - returns: dict of horizon -> % return from entry_price at horizon boundary (None while fewer bars exist)
       - max_upside: max % gain reached
       - max_drawdown: worst % loss reached
     """
@@ -128,19 +128,8 @@ def _compute_forward_returns(
         if bar_count == horizon_60d_bars:
             returns["return_60d"] = pct_return
 
-    # If we have fewer bars than horizon, use the final available bar
-    if sorted_candles:
-        last_close = sorted_candles[-1].close
-        if last_close is not None:
-            final_return = ((float(last_close) - entry_price) / entry_price) * 100
-            if returns["return_1d"] is None:
-                returns["return_1d"] = final_return
-            if returns["return_5d"] is None:
-                returns["return_5d"] = final_return
-            if returns["return_20d"] is None:
-                returns["return_20d"] = final_return
-            if returns["return_60d"] is None:
-                returns["return_60d"] = final_return
+    # A horizon whose bars have not all happened yet stays None: a young setup has no 20 or 60 day return,
+    # and filling it from the latest bar would put a 2-day return in the 20 and 60 day columns.
 
     max_upside_pct = ((max_price - entry_price) / entry_price) * 100 if max_price > entry_price else 0.0
     max_drawdown_pct = ((min_price - entry_price) / entry_price) * 100 if min_price < entry_price else 0.0
