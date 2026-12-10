@@ -6,10 +6,8 @@
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppShellClient } from '@/components/AppShellClient';
-import { OPEN_LAUNCHER_EVENT } from '@/lib/launcher-events';
 import type { DashboardData } from '@/types/scanner';
-import { ShortNavToggle } from '@/components/simple/ShortNavToggle';
-import { parseShortNav, SHORT_NAV_COOKIE, type ViewMode } from '@/lib/view-mode';
+import { type ViewMode } from '@/lib/view-mode';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock('@/components/DualLauncher', () => ({ DualLauncher: () => null }));
@@ -51,7 +49,6 @@ function shell(viewMode: ViewMode, shortNav = false) {
   return document.querySelector<HTMLElement>('nav[aria-label="Primary"]')!;
 }
 
-const names = (bar: HTMLElement) => Array.from(bar.querySelectorAll('a, button'), (el) => el.textContent);
 
 const rail = () => Array.from(document.querySelectorAll('aside nav a'), (el) => el.getAttribute('href'));
 
