@@ -35,7 +35,7 @@ def test_the_fixtures_are_real_sessions_in_the_shape_the_read_is_built_from():
         facts = mb.build_facts(session["rows"], mb.THRESHOLDS, daily=True)
         assert facts is not None and facts.daily and facts.complete and facts.session.isoformat() == session["session"]
         assert len(facts.tickers) == len(session["rows"]), "every name is on the session and scored through to its close"
-    assert len(ARTICLES) == 4 and all(article["synthetic"] for article in ARTICLES)
+    assert len(ARTICLES) == 9 and all(article["synthetic"] for article in ARTICLES)
 
 
 def test_a_read_case_reports_what_the_guard_did_and_how_fast_the_model_wrote():
@@ -81,16 +81,16 @@ def test_the_summary_is_one_row_per_model_and_the_log_carries_no_model_text(capl
     caplog.set_level(logging.INFO)
     targets = om.parse_chain("local:gemma-4-12b-qat,groq:openai/gpt-oss-120b")
     speed = {"predicted_per_second": 4.0}
-    answers = [FakeResponse(payload=chat(GOOD, timings=speed))] * 3 + [FakeResponse(payload=chat('{"skip": true}', timings=speed))] * 4
+    answers = [FakeResponse(payload=chat(GOOD, timings=speed))] * 3 + [FakeResponse(payload=chat('{"skip": true}', timings=speed))] * 9
     slept: list[float] = []
     results = mb.run(targets, SESSIONS, ARTICLES, pause=6, sleep=slept.append, env={}, post=Recorder(*answers))
     local, hosted = results["summary"]
-    assert local["target"] == "local:gemma-4-12b-qat" and local["reads"] == 3 and local["items"] == 4
+    assert local["target"] == "local:gemma-4-12b-qat" and local["reads"] == 3 and local["items"] == 9
     assert local["reads_passed"] == 1, "the read was written for the quiet session; on the other two its figures are not in the facts"
-    assert local["items_right"] == 1 and local["tokens_per_second"] == 4.0 and local["failures"] == []
+    assert local["items_right"] == 2 and local["tokens_per_second"] == 4.0 and local["failures"] == []
     assert hosted["failures"] == ["no_key"] and hosted["reads_passed"] == 0 and hosted["tokens_per_second"] is None
-    assert slept == [6] * 7, "hosted targets are paced; the model on this machine is not"
-    assert results["targets"] == ["local:gemma-4-12b-qat", "groq:openai/gpt-oss-120b"] and len(results["cases"]) == 14
+    assert slept == [6] * 12, "hosted targets are paced; the model on this machine is not"
+    assert results["targets"] == ["local:gemma-4-12b-qat", "groq:openai/gpt-oss-120b"] and len(results["cases"]) == 24
     assert results["prompt_versions"]["read"].startswith("market_read@")
 
     table = mb.render(results["summary"])
@@ -128,3 +128,11 @@ def test_every_hosted_target_the_workflow_names_parses(workflow_target):
     workflow = (mb.FIXTURE_DIR.parents[2] / ".github" / "workflows" / "model-bakeoff.yml").read_text(encoding="utf-8")
     assert workflow_target in workflow
     assert [target.spec for target in om.parse_chain(workflow_target)] == [workflow_target]
+
+
+def test_the_typescript_workflow_passes_one_free_key_and_nothing_that_can_write_or_send():
+    """The chat and smart-money half of the bake-off may not be handed a database, a message channel or a house key."""
+    text = (mb.FIXTURE_DIR.parents[2] / ".github" / "workflows" / "model-bakeoff-ts.yml").read_text(encoding="utf-8")
+    secrets = sorted({part.split("}}")[0].strip() for part in text.split("secrets.")[1:]})
+    assert secrets == ["GROQ_API_KEY"]
+    assert "workflow_dispatch" in text and "schedule:" not in text and "contents: read" in text
