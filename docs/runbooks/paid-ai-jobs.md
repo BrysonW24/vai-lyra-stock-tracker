@@ -1,8 +1,8 @@
 # Paid AI jobs: switch on, caps, switch off
 
-Three scheduled jobs spend Anthropic credit. Founder ruling, 10 Dec 2026: they are to be ON. Each one carries its own monthly cap that the worker enforces from the run ledger (`ai_runs`) before it makes a paid call.
+Three scheduled jobs spend Anthropic credit. Founder ruling, 10 Dec 2026: they are to be ON (today they are disabled at GitHub; see below). Each one carries its own monthly cap that the worker enforces from the run ledger (`ai_runs`) before it makes a paid call.
 
-| Job | Workflow | Switch | Monthly cap (default) | Cap variable |
+| Job | Workflow | Variable (secondary) | Monthly cap (default) | Cap variable |
 |---|---|---|---|---|
 | AI Briefing (8pm Sydney, Tue-Sat) | `ai-briefing.yml` | `ENABLE_AI_BRIEFING` | US$40 | `BRIEFING_MONTHLY_BUDGET_USD` |
 | Daily Read (8pm Sydney, Tue-Sat) | `daily-read.yml` | `ENABLE_DAILY_READ` | US$10 | `SUMMARY_MONTHLY_BUDGET_USD` |
@@ -10,15 +10,20 @@ Three scheduled jobs spend Anthropic credit. Founder ruling, 10 Dec 2026: they a
 
 Together the caps are US$55 a month at most. A job whose month is used up makes no paid call and says so in its log: the briefing and the content review skip that night, and the daily read still sends its figures without the AI wording. None goes over its cap.
 
+## What is true today (checked 10 Dec 2026)
+
+- The three workflows are **disabled at GitHub** (`gh workflow list --all` shows `disabled_manually` for AI Briefing, Daily Read and Content Review). Their last runs were on 24 Oct 2026, all green. Since then no scheduled run has happened, so no paid call is being made.
+- The `ENABLE_*` variables are not set. That is not what stops the jobs: the workflows read `vars.ENABLE_* || 'true'`, so an unset variable means ON. A disabled workflow ignores the variable entirely.
+- `ANTHROPIC_API_KEY` is already a repository secret (set 6 Oct 2026), so enabling the workflows is enough.
+- Free replacements (`Free Briefing`, `Free Daily Read`) and the Morning Guide are active and spend nothing.
+
 ## Switch on (the one line)
 
 ```bash
-for v in ENABLE_AI_BRIEFING ENABLE_DAILY_READ ENABLE_CONTENT_JUDGE; do gh variable set "$v" --body true --repo BrysonW24/vai-lyra-stock-tracker; done
+for w in ai-briefing.yml daily-read.yml content-review.yml; do gh workflow enable "$w" --repo BrysonW24/vai-lyra-stock-tracker; done
 ```
 
-This sets three GitHub repository variables. The workflows read them as `vars.ENABLE_*` and default to `true` when a variable is missing, so deleting a variable also turns the job on.
-
-It needs one thing in place first: the repository secret `ANTHROPIC_API_KEY` (Settings, Secrets and variables, Actions). Check it is there with `gh secret list --repo BrysonW24/vai-lyra-stock-tracker`. Without it a job fails red and the failure pager says so; nothing is spent.
+The switch is the workflow's enabled state at GitHub, not a repository variable. Setting `ENABLE_*` to `true` changes nothing while a workflow is disabled, and leaving it unset already means on. Each job then runs on its normal schedule and carries its own monthly cap (above).
 
 ## Check before the first real send
 
@@ -40,10 +45,10 @@ gh variable set BRIEFING_MONTHLY_BUDGET_USD --body 25 --repo BrysonW24/vai-lyra-
 ## Switch off
 
 ```bash
-for v in ENABLE_AI_BRIEFING ENABLE_DAILY_READ ENABLE_CONTENT_JUDGE; do gh variable set "$v" --body false --repo BrysonW24/vai-lyra-stock-tracker; done
+for w in ai-briefing.yml daily-read.yml content-review.yml; do gh workflow disable "$w" --repo BrysonW24/vai-lyra-stock-tracker; done
 ```
 
-Removing `ANTHROPIC_API_KEY` from the repository secrets stops all three as well. The free-model chat and the deterministic reads are not affected by either.
+That is the state they are in today. Setting `ENABLE_AI_BRIEFING`, `ENABLE_DAILY_READ` or `ENABLE_CONTENT_JUDGE` to `false` also makes a run exit without a paid call, and removing the `ANTHROPIC_API_KEY` secret makes each fail red with nothing spent. The free-model chat and the deterministic reads are not affected.
 
 ## What stays free
 
