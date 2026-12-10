@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AddWatchRuleForm } from '@/components/watchlist/AddWatchRuleForm';
 
-vi.mock('@/lib/account-save', () => ({ accountSave: async () => Response.json({ ok: false, demo: true }) }));
-vi.mock('@/lib/local-watchlist', () => ({ addLocalWatchItem: () => true }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false }));
+vi.mock('@/lib/account-save', () => ({ accountSave: async () => ({ json: async () => ({ ok: false, demo: true }) }) }));
 
+beforeEach(() => {
+  const store = new Map<string, string>();
+  Object.defineProperty(window, 'localStorage', { value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) }, configurable: true });
+});
 afterEach(cleanup);
 
 describe('watch rule form width', () => {
@@ -35,7 +39,32 @@ describe('the add message on Solo (row 332)', () => {
 
   it('adds nothing about scoring for a name Lyra scans', async () => {
     const container = await add('NVDA');
-    await waitFor(() => expect(container.textContent).toContain('Watching NVDA - saved on this device.'));
+    await waitFor(() => expect(container.textContent).toContain('Watching NVDA - saved on this device'));
     expect(container.textContent).not.toContain('Not scored on Solo');
+  });
+});
+
+describe('a level that would be thrown away is refused in words (V5-038)', () => {
+  function fill(container: HTMLElement, values: Record<string, string>) {
+    for (const [name, value] of Object.entries(values)) fireEvent.change(container.querySelector(`input[name="${name}"]`)!, { target: { value } });
+  }
+  it('says so for a negative price and a score of 150, and saves neither', async () => {
+    const { container } = render(<AddWatchRuleForm />);
+    fill(container, { symbol: 'NVDA', targetPrice: '-10', targetSignalScore: '150' });
+    fireEvent.submit(container.querySelector('form')!);
+    expect(await screen.findByText(/Buy under must be a price above 0/)).toBeTruthy();
+    expect(screen.getByText(/Score must be from 1 to 100/)).toBeTruthy();
+    expect(screen.queryByText(/Watching NVDA/)).toBeNull();
+  });
+  it('says it replaced an earlier rule for the same name', async () => {
+    const store = new Map<string, string>();
+    Object.defineProperty(window, 'localStorage', { value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) }, configurable: true });
+    const { container } = render(<AddWatchRuleForm />);
+    fill(container, { symbol: 'NVDA', targetPrice: '130' });
+    fireEvent.submit(container.querySelector('form')!);
+    expect(await screen.findByText(/Watching NVDA - saved on this device/)).toBeTruthy();
+    fill(container, { symbol: 'NVDA', targetPrice: '120' });
+    fireEvent.submit(container.querySelector('form')!);
+    expect(await screen.findByText(/Replaced your earlier rule for NVDA/)).toBeTruthy();
   });
 });

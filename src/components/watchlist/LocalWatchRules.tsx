@@ -74,7 +74,7 @@ export function LocalWatchRules({ showEmpty = false }: { showEmpty?: boolean }) 
               type="button"
               aria-label={`Stop watching ${item.symbol}`}
               onClick={() => removeLocalWatchItem(item.symbol)}
-              className="rounded-cell p-1 text-ink-dim transition-colors hover:bg-negative/10 hover:text-negative"
+              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-cell p-1 text-ink-dim transition-colors hover:bg-negative/10 hover:text-negative sm:min-h-0 sm:min-w-0"
             >
               <X size={12} />
             </button>
@@ -120,12 +120,10 @@ export function SoloWatchlistMetrics({ signals }: { signals: SignalRow[] }) {
     ['With targets', String(withTargets), 'text-accent'],
     ['Approaching', String(approaching), 'text-accent'],
     ['Triggered', String(triggered), triggered ? 'text-positive' : 'text-ink-3'],
-    ['Storage', 'Device', 'text-blue-info'],
-    ['Delivery', 'Off', 'text-ink-3'],
   ];
 
   return (
-    <section className="grid grid-cols-3 gap-1.5 md:grid-cols-4 xl:grid-cols-6">
+    <section className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
       {metrics.map(([label, value, tone]) => (
         <div className="terminal-panel rounded-cell p-2" key={label} title={label === 'Approaching' ? APPROACHING_RULE : undefined}>
           <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">
