@@ -30,7 +30,7 @@ export function SetupSummaryCard({ state, onFinish, isSaving }: SetupSummaryCard
   // Solo has no hourly scan: it scores a few names from daily prices when they can be read.
   const coverage = soloMode
     ? `${SOLO_SCORED} · others price only`
-    : `${scored ? `${scored} ` : ''}US names hourly${scored === null ? ' (count: data unavailable)' : ''} · yours priced on demand`;
+    : `${scored ? `${scored} ` : ''}US names, about twice an hour,${scored === null ? ' (count: data unavailable)' : ''} · yours priced on demand`;
   const completeness = calculateSetupCompleteness(state);
   const profile = state.profile;
   const beginnerLearningLabel = {

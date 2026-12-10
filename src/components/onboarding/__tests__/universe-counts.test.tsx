@@ -32,7 +32,7 @@ describe('the sector tiles', () => {
 
   it('are what the step says is scanned, not one sector word', async () => {
     const { container } = show({ count: 9, categories: { semiconductor: 4, consumer_internet: 3, small_cap_emergence: 2 } });
-    await waitFor(() => expect(screen.getByText(/9 US \(NASDAQ\/NYSE\) names across 3 sectors - hourly/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/9 US \(NASDAQ\/NYSE\) names across 3 sectors - about twice an hour/)).toBeTruthy());
     expect(container.textContent).not.toMatch(/\btech\b/i);
   });
 
