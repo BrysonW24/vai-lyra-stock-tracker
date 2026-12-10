@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.192.182',
+    date: '2026-12-11',
+    title: 'A stored scan says which bars its averages count',
+    highlights: [
+      'When prices cannot be re-read and a stock page shows the last hourly scan, a line under Price vs moving averages says those averages count hourly bars, not days: the 200 covers about 31 trading days.',
+      'The scanner\'s own reasons name the bars: "Price is above its 200-hour average (about 31 trading days)" in place of "200-period SMA".',
+    ],
+  },
+  {
     version: '0.192.0',
     date: '2026-12-11',
     title: 'Train 36: setup that only adds, labelled sign-in, honest figures, GMT days, phone and theme fixes',

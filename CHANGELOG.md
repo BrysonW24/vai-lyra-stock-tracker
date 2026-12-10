@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.192.182] - 2026-12-11
+
+A stored scan says which bars its averages count.
+
+### Changed
+
+- When prices cannot be re-read and a stock page shows the last hourly scan, a line under Price vs moving averages says those averages count hourly bars, not days: the 200 covers about 31 trading days.
+- The scanner's own reasons name the bars: "Price is above its 200-hour average (about 31 trading days)" in place of "200-period SMA".
+
 ## [0.192.0] - 2026-12-11
 
 Train 36.
@@ -4212,7 +4221,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.182...HEAD
+[0.192.182]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.0...v0.192.182
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
