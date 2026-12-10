@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.184.110',
+    date: '2026-12-11',
+    title: 'A lot you just edited is valued at once',
+    highlights: [
+      'If you change the quantity of a lot, its value, gain and share of your book use the new quantity straight away instead of the old one until the next scan.',
+    ],
+  },
+  {
     version: '0.184.0',
     date: '2026-12-11',
     title: 'Train 28: your own day everywhere, honest chat, typed calculators, safer Solo',

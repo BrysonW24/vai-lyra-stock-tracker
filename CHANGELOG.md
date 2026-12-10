@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.184.110] - 2026-12-11
+
+A lot you just edited is valued at once.
+
+### Changed
+
+- If you change the quantity of a lot, its value, gain and share of your book use the new quantity straight away instead of the old one until the next scan.
+
 ## [0.184.0] - 2026-12-11
 
 Train 28: your own day everywhere, honest chat, typed calculators, safer Solo.
@@ -4067,7 +4075,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.110...HEAD
+[0.184.110]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.184.110
 [0.184.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.184.0
 [0.183.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.183.0
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
