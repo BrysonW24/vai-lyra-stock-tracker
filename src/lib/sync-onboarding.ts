@@ -61,7 +61,8 @@ export async function syncAccountProfile(data: {
     const response = await fetch('/api/account', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
+      // The browser's own zone unless the caller chose one, so a new account is not assumed to be Sydney.
+      body: JSON.stringify({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || undefined, ...data }),
     });
 
     if (!response.ok) {
