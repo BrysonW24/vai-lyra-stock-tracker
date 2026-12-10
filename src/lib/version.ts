@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.187.102',
+    date: '2026-12-11',
+    title: 'Your thumbs are kept in your message log',
+    highlights: [
+      'A thumbs up or down on a message from Lyra now shows in your message history: the message is listed with your rating, and tapping the other thumb replaces it.',
+    ],
+  },
+  {
     version: '0.187.0',
     date: '2026-12-11',
     title: 'Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens',
