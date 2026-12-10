@@ -6,6 +6,19 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.182.85] - 2026-12-10
+
+Portfolio on a phone: an empty book is one card, and nothing shows before prices arrive.
+
+### Changed
+
+- An empty portfolio is now one card with one button, Add your first holding, in place of a grid of zeros.
+- In Solo the total, cost basis and each holding say Reading prices until the first read ends. They no longer flash $0.00 or "not priced" for a few seconds.
+- On a phone the portfolio figures are one to a row and are never cut short. Strong, Risky and Scan timeframe are left out when none of your holdings is scanned.
+- Your plan for each holding works from the keyboard: opening it puts you in the first box, Escape closes it, and focus goes back to the button. Save plan is a real button and confirms the save.
+- The plan editor says what is wrong under the box: a level of 0 or less, a review date that has passed, or nothing filled in. It used to close or drop the value without a word.
+- In the holdings table, Review due is now a button that opens that holding's plan.
+
 ## [0.182.84] - 2026-12-10
 
 Radar and holdings tables fit the screen on a laptop.
@@ -4027,7 +4040,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.84...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.85...HEAD
+[0.182.85]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.84...v0.182.85
 [0.182.84]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.182.84
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
 [0.181.27]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.27

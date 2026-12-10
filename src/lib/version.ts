@@ -23,6 +23,19 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.182.85',
+    date: '2026-12-10',
+    title: 'Portfolio on a phone: an empty book is one card, and nothing shows before prices arrive',
+    highlights: [
+      'An empty portfolio is now one card with one button, Add your first holding, in place of a grid of zeros.',
+      'In Solo the total, cost basis and each holding say Reading prices until the first read ends. They no longer flash $0.00 or "not priced" for a few seconds.',
+      'On a phone the portfolio figures are one to a row and are never cut short. Strong, Risky and Scan timeframe are left out when none of your holdings is scanned.',
+      'Your plan for each holding works from the keyboard: opening it puts you in the first box, Escape closes it, and focus goes back to the button. Save plan is a real button and confirms the save.',
+      'The plan editor says what is wrong under the box: a level of 0 or less, a review date that has passed, or nothing filled in. It used to close or drop the value without a word.',
+      'In the holdings table, Review due is now a button that opens that holding\'s plan.',
+    ],
+  },
+  {
     version: '0.182.84',
     date: '2026-12-10',
     title: 'Radar and holdings tables fit the screen on a laptop',

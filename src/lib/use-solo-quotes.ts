@@ -11,6 +11,7 @@ import type { LocalQuotes } from '@/lib/local-dashboard';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
 import { holdingsKey, requestHoldingActions } from '@/lib/request-holding-actions';
+import { beginPriceRead } from '@/lib/solo-prices-reading';
 import type { SignalRow } from '@/types/scanner';
 
 type Quote = LocalQuotes[string];
@@ -52,6 +53,14 @@ export function useSoloQuotes(signals: SignalRow[], enabled = true): LocalQuotes
     if (!enabled) return;
     let live = true;
     const load = async () => {
+      const done = beginPriceRead();
+      try {
+        await read();
+      } finally {
+        done();
+      }
+    };
+    const read = async () => {
       const scanned = new Set(signals.filter((signal) => signal.close > 0).map((signal) => signal.symbol));
       const mine = [...loadLocalHoldings(), ...loadLocalWatchlist()].map((item) => item.symbol);
       const wanted = [...new Set(mine)].filter((symbol) => !scanned.has(symbol)).slice(0, MAX_QUOTES);

@@ -428,6 +428,7 @@
         "src/lib/portfolio-import/",
         "src/lib/ipos-demo-rows.ts",
         "src/lib/use-solo-quotes.ts",
+        "src/lib/solo-prices-reading.ts",
         "src/lib/portfolio-frame.ts",
         "src/lib/person-data.ts",
         "src/lib/trade-journal.ts",
