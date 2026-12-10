@@ -60,9 +60,9 @@ def guide_slots(now: datetime, count: int = 2) -> list[datetime]:
 
 
 def _sydney(moment: datetime) -> str:
-    """The founder reads these lines: Sydney time, with UTC in brackets to match a log."""
+    """The founder reads these lines: Sydney time only - no UTC day or time is shown to anyone."""
     local = moment.astimezone(ZoneInfo("Australia/Sydney"))
-    return f"{local:%a %d %b %H:%M} Sydney ({moment.astimezone(timezone.utc):%H:%M} UTC)"
+    return f"{local:%a %d %b %H:%M} Sydney"
 
 
 def overdue(last_started: dict[str, datetime | None], now: datetime, guide_enabled: bool = True) -> list[str]:

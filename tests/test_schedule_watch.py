@@ -96,4 +96,4 @@ def test_run_passes_when_every_watched_job_has_a_recent_row(monkeypatch):
 def test_the_overdue_line_gives_the_founder_sydney_time_with_utc_in_brackets():
     from workers.stock_scanner.schedule_watch import _sydney
 
-    assert _sydney(datetime(2026, 7, 29, 21, 41, tzinfo=timezone.utc)) == "Thu 30 Jul 07:41 Sydney (21:41 UTC)"
+    assert _sydney(datetime(2026, 7, 29, 21, 41, tzinfo=timezone.utc)) == "Thu 30 Jul 07:41 Sydney"
