@@ -23,12 +23,29 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.185.14',
+    version: '0.186.14',
     date: '2026-12-11',
     title: 'Today in the market, a screen and the home card',
     highlights: [
       'A Today in the market card on the simple home screen and a full page tell the day as stored facts with sources, cut at the US close before the session described, with half-days and 2026 to 2028 holidays from the NYSE calendar.',
-      'Headlines are read a UTC day at a time (up to 200 a day), and a day that could not be read or was cut at the limit is said so under the story instead of looking quiet.',
+      'Headlines are read a UTC day at a time (up to 200 a day), and a day that could not be read or was cut at the limit is said so under the story, with the day in your own zone, instead of looking quiet.',
+    ],
+  },
+  {
+    version: '0.186.0',
+    date: '2026-12-11',
+    title: 'Train 30: filings in the right units, a link to every news source, honest signed-out screens, phone screens you can read',
+    highlights: [
+      'Investor Radar: a manager whose 13F reports values in thousands (Duquesne) is rescaled to dollars by checking the implied price per share, foreign issuers OpenFIGI does not list (IREN, Seagate, Nebius, Bitdeer) get their ticker from the SEC\'s own list when the name matches exactly one filer, and a manager\'s last filing older than about five months is labelled Last filed, not current.',
+      'News and scout items link to where they were read: every live news row and every scout item carries a Source line with the outlet, when it was read, and a button that opens the original article; a row with no stored address says so.',
+      'Notifications, signed out: the sign-in notice comes first with a Sign in button and says what an account is for, every switch, box and button is switched off and greyed, the switches come on only once your settings have loaded, and the Telegram off and WhatsApp off labels no longer read as your own settings.',
+      'Calendar on a phone: every control is a full-size tap target with a name, My Events says so at every width, no text is under 12px, and +2 more opens the rest of that day in place.',
+      'The weekly reference stock list no longer stops when one exchange is refused: it carries on with the others, and when the ASX list is refused Australian names come from the ASX\'s own public listed-companies file.',
+      'A lot you just edited is valued at once: its value, gain and share of your book use the new quantity straight away.',
+      'The Simple home economy card says which period it is, As of November 2026, not Live, matching the Full view.',
+      'Phone screens: Setups turning up shows the word Today beside each percent, the trade log says buy or sell and points to the form when it is empty, Findings cards wrap their text in full, and the context-bar city wraps instead of being cut.',
+      'Chat and Updates name the same strong setups: Ask Lyra names every name the engine calls a strong setup, the same list and count the Updates page shows.',
+      'Times on Updates name their zone: the market read and the world board each give your own day and time with the place named, the Full-home price tiles fit at 320 wide, and the Prime setups reason line wraps in full.',
     ],
   },
   {

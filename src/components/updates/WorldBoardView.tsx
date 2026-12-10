@@ -1,3 +1,4 @@
+import { LocalTime } from '@/components/LocalTime';
 import { dayChangeSince, type InstrumentMove, type RegionMoves, type WorldSnapshot } from '@/lib/world/compute';
 import { getWorldSnapshot } from '@/lib/world/fetch';
 import { dayPeriod, formatChange, formatLevel, PULSE_WORDS, regionParts, sessionLabel } from '@/lib/world/text';
@@ -41,6 +42,7 @@ function Row({ move, against }: { move: InstrumentMove; against: string | null }
     <li className={`${COLUMNS} items-baseline py-1 text-xs`}>
       <span className="min-w-0 break-words text-ink" title={`${move.label} (${move.market})`}>
         {move.label}
+        <span className="ml-1.5 text-[10px] text-ink-3">{move.market}</span>
         {move.trading ? <span className="ml-1.5 text-[10px] uppercase tracking-wide text-ink-3">live</span> : null}
         {own ? <span className="ml-1.5 text-[10px] text-ink-3">{sessionLabel(own)}</span> : null}
         {since ? <span className="ml-1.5 text-[10px] text-ink-3">day column since {sessionLabel(since)}</span> : null}
@@ -111,7 +113,6 @@ export function WorldBoardView({ snapshot }: { snapshot: WorldSnapshot | null })
   if (!snapshot || snapshot.moves.length === 0) return null;
   const pulse = snapshot.techPulse;
   const notable = snapshot.notable.filter((move) => move.flags.some((flag) => flag !== 'three_month_high')).slice(0, 5);
-  const readAt = new Date(snapshot.asOf).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Sydney' });
   return (
     <section className="space-y-3" aria-labelledby="world-board-title">
       <div className="space-y-1">
@@ -119,7 +120,7 @@ export function WorldBoardView({ snapshot }: { snapshot: WorldSnapshot | null })
           The world right now
         </h2>
         <p className="text-xs text-ink-muted">
-          Asia, Europe, the US and Australia, with each region&apos;s technology leaders. Daily closes from Yahoo, read at {readAt} Sydney time
+          Asia, Europe, the US and Australia, with each region&apos;s technology leaders. Daily closes from Yahoo. Board read at <LocalTime iso={snapshot.asOf} />
           {snapshot.recorded ? `, ${snapshot.recorded} of them saved after their market closed` : ''}. Each card says which day. Moves over five sessions,
           not forecasts.
         </p>

@@ -115,7 +115,7 @@ export function SimpleHome({
                 }
                 supportWraps
                 support={`${statusLabel(signal.status)} - score ${formatNumber(signal.score, 0)}, RSI ${formatNumber(signal.rsi, 0)}`}
-                figures={[{ figure: { kind: 'percent', value: signal.priceChange1d }, missing: 'No price today', label: 'Today' }]}
+                figures={[{ figure: { kind: 'percent', value: signal.priceChange1d }, missing: 'No price today', label: 'Today', showLabel: true }]}
               />
             ))}
           </ul>

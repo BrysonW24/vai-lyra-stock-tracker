@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { noteText } from '../compose';
 import { NEWS_PER_DAY_LIMIT, fetchNewsByDay, headlinesForStory, newsDayWindows, newsSince, payloadForStory, previousUsClose, US_MARKET_CALENDAR_END } from '@/lib/market-story/load';
 
 describe('previousUsClose: the close BEFORE the session being described', () => {
@@ -65,7 +66,7 @@ describe('news is fetched a day at a time', () => {
     // A table query: filter to the window, newest first, then the limit. One query with limit 150 would have returned Monday only.
     const query = async (from: string, to: string, limit: number) => rows.filter((r) => r.published_at >= from && r.published_at < to).sort((a, b) => b.published_at.localeCompare(a.published_at)).slice(0, limit);
     const { rows: got, notes } = await fetchNewsByDay(query, '2027-01-14T19:00:00.000Z', new Date('2027-01-18T21:00:00Z'));
-    expect(notes.filter((n) => n.startsWith('Showing')).length).toBe(2); // Monday and Sunday both hit the limit and say so
+    expect(notes.filter((n) => n.kind === 'cut').length).toBe(2); // Monday and Sunday both hit the limit and say so
     expect(got.some((r) => r.url === 'https://e.com/fri')).toBe(true);
     expect(got.length).toBeLessThanOrEqual(5 * NEWS_PER_DAY_LIMIT);
   });
@@ -102,7 +103,10 @@ describe('payloadForStory always sets the previous close', () => {
       return [{ title: 'Fine', source: 'R', url: 'https://e.com/ok', published_at: from }];
     };
     const out = await fetchNewsByDay(query, '2027-01-16T10:00:00.000Z', new Date('2027-01-18T21:00:00Z'), (m) => logged.push(m));
-    expect(out.notes).toEqual(['News could not be read for 2027-01-17 (UTC).']);
+    expect(out.notes).toEqual([{ kind: 'unread', at: '2027-01-17T12:00:00.000Z' }]);
+    expect(noteText(out.notes[0]!, 'Pacific/Auckland')).toBe('News could not be read for Mon 18 Jan.'); // the day in the reader's zone, no UTC label
+    expect(noteText(out.notes[0]!, 'America/New_York')).toBe('News could not be read for Sun 17 Jan.');
+    expect(noteText({ kind: 'cut', at: '2027-01-17T12:00:00.000Z', limit: 200 }, 'America/New_York')).toBe('Showing the latest 200 headlines of 200 or more for Sun 17 Jan.');
     expect(logged).toEqual(['market-story: news query failed for 2027-01-17: timeout']);
     expect(out.rows.length).toBeGreaterThan(0);
   });

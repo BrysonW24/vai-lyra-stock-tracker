@@ -88,6 +88,9 @@ const FAMILY_WORDS: Record<StoryCrossover['families'][number]['family'], string>
   news: 'news',
 };
 
+/** A gap in the news that was read: a day cut at the limit, a day that failed, or the whole read. `at` is an instant inside the UTC day, formatted for the reader in their own zone. */
+export interface NewsNote { kind: 'cut' | 'unread' | 'all'; at?: string; limit?: number }
+
 export interface StoryInputs {
   now: Date;
   timeZone: string;
@@ -101,7 +104,7 @@ export interface StoryInputs {
   official: StoryOfficialItem[];
   crossovers: StoryCrossover[];
   /** What could not be read or was cut when the news was fetched; shown with the story, never hidden. */
-  newsNotes?: string[];
+  newsNotes?: NewsNote[];
   /**
    * ISO instant of the previous market close. A headline published before it cannot explain today's move.
    * null means NO such filter: headlines are then limited only by their age, so it fails open. The API

@@ -3,6 +3,7 @@ import { getDashboardData } from '@/lib/data';
 import { getMarketContextLive } from '@/lib/market-context-live';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import type { NewsNote } from '@/lib/market-story/build-facts';
 import { fetchNewsByDay, headlinesForStory, newsSince, payloadForStory, type NewsRow } from '@/lib/market-story/load';
 
 export const dynamic = 'force-dynamic';
@@ -21,7 +22,7 @@ export async function GET() {
   ]);
 
   let news: ReturnType<typeof headlinesForStory> = [];
-  let newsNotes: string[] = [];
+  let newsNotes: NewsNote[] = [];
   try {
     const supabase = await createSupabaseServerClient();
     if (supabase) {
@@ -43,7 +44,7 @@ export async function GET() {
     }
   } catch {
     news = [];
-    newsNotes = ['News could not be read just now.'];
+    newsNotes = [{ kind: 'all' }];
   }
 
   return NextResponse.json(payloadForStory({ now, data, snapshot, calendar, news, newsNotes }), { headers: { 'Cache-Control': 'no-store' } });

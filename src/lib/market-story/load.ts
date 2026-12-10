@@ -1,7 +1,7 @@
 import type { DashboardData } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
 import type { CalendarDataset } from '@/lib/calendar-live';
-import type { StoryCatalyst, StoryHeadline, StoryInputs, StorySignal, StorySnapshot } from './build-facts';
+import type { NewsNote, StoryCatalyst, StoryHeadline, StoryInputs, StorySignal, StorySnapshot } from './build-facts';
 
 /** What the server sends: StoryInputs with plain-JSON values. The reader's browser adds the zone and composes. */
 export type StoryPayload = Omit<StoryInputs, 'now' | 'timeZone'> & { now: string; mode: DashboardData['mode'] };
@@ -109,26 +109,27 @@ export async function fetchNewsByDay(
   since: string,
   now: Date,
   log: (message: string) => void = (m) => console.error(m),
-): Promise<{ rows: NewsRow[]; notes: string[] }> {
+): Promise<{ rows: NewsRow[]; notes: NewsNote[] }> {
   const windows = newsDayWindows(since, now);
-  const notes: string[] = [];
+  const notes: NewsNote[] = [];
   const days = await Promise.all(
     windows.map(async (w) => {
-      const day = w.from.slice(0, 10);
+      const day = w.from.slice(0, 10); // UTC day, for the server log only
+      const at = new Date((Date.parse(w.from) + Date.parse(w.to)) / 2).toISOString();
       try {
         const found = await query(w.from, w.to, NEWS_PER_DAY_LIMIT);
-        if (found.length >= NEWS_PER_DAY_LIMIT) notes.push(`Showing the latest ${NEWS_PER_DAY_LIMIT} headlines of ${NEWS_PER_DAY_LIMIT} or more for ${day} (UTC).`);
+        if (found.length >= NEWS_PER_DAY_LIMIT) notes.push({ kind: 'cut', at, limit: NEWS_PER_DAY_LIMIT });
         return found;
       } catch (error) {
         log(`market-story: news query failed for ${day}: ${error instanceof Error ? error.message : 'unknown error'}`);
-        notes.push(`News could not be read for ${day} (UTC).`);
+        notes.push({ kind: 'unread', at });
         return [] as NewsRow[];
       }
     }),
   );
   const seen = new Set<string>();
   const rows = days.flat().filter((row) => (row.url && !seen.has(row.url) ? (seen.add(row.url), true) : false));
-  return { rows, notes: notes.sort() };
+  return { rows, notes: notes.sort((a, b) => (a.at ?? '').localeCompare(b.at ?? '')) };
 }
 
 export function snapshotForStory(snapshot: MarketContextSnapshot): StorySnapshot {
@@ -196,7 +197,7 @@ export function payloadForStory(input: {
   snapshot: MarketContextSnapshot | null;
   calendar: CalendarDataset | null;
   news: StoryHeadline[];
-  newsNotes?: string[];
+  newsNotes?: NewsNote[];
 }): StoryPayload {
   const { now, data, snapshot, calendar, news, newsNotes } = input;
   const signedIn = data.mode === 'supabase' && !data.unavailable;
