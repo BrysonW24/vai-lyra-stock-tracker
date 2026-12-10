@@ -168,6 +168,29 @@ describe('getDashboardData in live mode', () => {
     expect(holding).toMatchObject({ scanned: false, marketValue: 1200, unrealisedPnl: 200 });
   });
 
+  it('a lot edited after its overlay was written is valued from price x quantity, even with a shared signal', async () => {
+    const now = Date.now();
+    const iso = (ms: number) => new Date(ms).toISOString();
+    tables.stock_tickers = {
+      data: [{ symbol: 'CBA.AX', company_name: 'CBA', is_active: true, scan_timeframe: '1h', stock_signals: [{ symbol: 'CBA.AX', timeframe: '1h', candle_time: iso(now), signal_score: 70, signal_type: 'momentum_recovery_v1', signal_status: 'watchlist_setup', raw_payload: { close: 120 } }] }],
+      error: null,
+    };
+    lookupMarketQuote.mockResolvedValue({ valid: true, price: 120, currency: 'AUD' });
+    // The price shown comes from the scan (the overlay's current_price) before the live quote, so the fixture sets it to 120.
+    const overlay = { ...scoredOverlay(iso(now - 20 * 60_000)), current_price: 120, position_id: 'lot-a', market_value: 1000, unrealised_pl: 0, unrealised_pl_pct: 0, portfolio_weight_pct: 100 };
+    tables.portfolio_signal_overlay = { data: [overlay], error: null };
+
+    // Quantity changed 10 minutes AFTER the overlay's scan: 20 shares now, not the 10 the overlay valued.
+    tables.portfolio_positions = { data: [{ ...position, id: 'lot-a', quantity: 20, average_buy_price: 100, updated_at: iso(now - 10 * 60_000) }], error: null };
+    let [holding] = (await getDashboardData()).portfolio;
+    expect(holding).toMatchObject({ marketValue: 2400, unrealisedPnl: 400 });
+
+    // Edited BEFORE the scan: the overlay already knows, so it is used.
+    tables.portfolio_positions = { data: [{ ...position, id: 'lot-a', quantity: 10, average_buy_price: 100, updated_at: iso(now - 40 * 60_000) }], error: null };
+    [holding] = (await getDashboardData()).portfolio;
+    expect(holding).toMatchObject({ marketValue: 1000 });
+  });
+
   it('goes back to price only when that score is old', async () => {
     tables.portfolio_positions = { data: [position], error: null };
     tables.portfolio_signal_overlay = { data: [scoredOverlay('2020-01-02T00:00:00Z')], error: null };

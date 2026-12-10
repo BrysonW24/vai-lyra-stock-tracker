@@ -71,11 +71,11 @@ export function CalendarEventDrawer({
       subtitle={event.ticker ? `${event.ticker} · ${exchangeFor(event.ticker)}` : eventTypeLabel(event.type)}
       badge={
         <span className="mb-1 inline-flex items-center gap-1.5">
-          <span className={`inline-block rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em] ${eventTypeClass(event.type)}`}>
+          <span className={`inline-block rounded-full border px-2 py-0.5 font-mono text-[10px] max-md:text-xs uppercase tracking-[0.12em] ${eventTypeClass(event.type)}`}>
             {eventBadgeLabel(event)}
           </span>
           {source === 'sample' && (
-            <span className="inline-block rounded-full border border-accent-border bg-accent-tint px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-accent">
+            <span className="inline-block rounded-full border border-accent-border bg-accent-tint px-2 py-0.5 font-mono text-[10px] max-md:text-xs uppercase tracking-[0.12em] text-accent">
               Sample dates
             </span>
           )}
@@ -85,7 +85,7 @@ export function CalendarEventDrawer({
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-cell bg-line">
         {facts.map(([k, v]) => (
           <div className="bg-panel-deep p-2" key={k}>
-            <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{k}</p>
+            <p className="truncate text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">{k}</p>
             <p className="mt-0.5 truncate font-mono text-sm text-ink md:text-base">{v}</p>
           </div>
         ))}
@@ -93,16 +93,16 @@ export function CalendarEventDrawer({
 
       {event.description && (
         <div className="rounded-cell border border-line-strong bg-panel p-3">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">What this is</p>
+          <p className="text-[10px] max-md:text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">What this is</p>
           <p className="mt-1.5 text-xs leading-5 text-ink-title">{event.description}</p>
         </div>
       )}
 
       {macroMeta && (
         <div className="rounded-cell border border-line-strong bg-panel p-3">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Why it matters</p>
+          <p className="text-[10px] max-md:text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Why it matters</p>
           <p className="mt-1.5 text-xs leading-5 text-ink-2">{macroMeta.framing}</p>
-          <p className="mt-2 text-[10px] leading-4 text-ink-dim">Research, not advice.</p>
+          <p className="mt-2 text-[10px] max-md:text-xs leading-4 text-ink-dim">Research, not advice.</p>
         </div>
       )}
 
@@ -122,10 +122,10 @@ export function CalendarEventDrawer({
       {isEarnings && (
         <div className="rounded-cell border border-line-strong bg-panel p-3">
           <div className="flex items-center justify-between">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Earnings detail</p>
+            <p className="text-[10px] max-md:text-xs font-semibold uppercase tracking-[0.14em] text-ink-3">Earnings detail</p>
             {/* Every row below is a "live next" placeholder, not sample DATA - the old
                 unconditional "Sample" chip mislabelled live events (2026-08-14 audit). */}
-            <span className="rounded-full border border-line-hair bg-panel px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-ink-3">Not wired yet</span>
+            <span className="rounded-full border border-line-hair bg-panel px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">Not wired yet</span>
           </div>
           <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 font-mono text-xs">
             {/* Timing is not asserted until the live earnings feed carries it - "After market
@@ -139,7 +139,7 @@ export function CalendarEventDrawer({
             <span className="text-ink-3">Forecast</span>
             <span className="text-right text-ink-3">live next</span>
           </div>
-          <p className="mt-2 text-[10px] leading-4 text-ink-dim">
+          <p className="mt-2 text-[10px] max-md:text-xs leading-4 text-ink-dim">
             Consensus, last-quarter beat/miss and forecasts wire in with live fundamentals (Finnhub).
           </p>
         </div>

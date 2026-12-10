@@ -390,7 +390,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: tradesShared ? next : withoutTradeTurns(next, deviceTimezone()), ai, profile, agentActions, soloContext, timezone: deviceTimezone() }),
+        body: JSON.stringify({ messages: tradesShared ? next : withoutTradeTurns(next, deviceTimezone(), soloMode ? loadLocalHoldings().map((h) => h.symbol) : []), ai, profile, agentActions, soloContext, timezone: deviceTimezone() }),
       });
       const data = (await res.json()) as {
         ok?: boolean;

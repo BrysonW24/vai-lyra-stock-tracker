@@ -26,6 +26,8 @@ jobs:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+      # Off until the founder confirms the ASX website terms: set the repository variable to 1 to use the ASX's own file.
+      REFERENCE_STOCKS_ASX_FILE: ${{ vars.REFERENCE_STOCKS_ASX_FILE }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
