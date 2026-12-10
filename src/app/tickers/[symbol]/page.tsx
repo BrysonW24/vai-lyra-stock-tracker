@@ -50,14 +50,16 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
         <TwinCaptureBeacon eventType="ticker_open" entityType="ticker" entityId={signal.symbol} meta={{ stage: signal.status }} />
-        <TickerChartView
-          symbol={signal.symbol}
-          exchange={exchange}
-          companyName={signal.companyName}
-          fullSetup={view === 'setup'}
-        />
         <TickerDetail
           signal={signal}
+          chart={
+            <TickerChartView
+            symbol={signal.symbol}
+            exchange={exchange}
+            companyName={signal.companyName}
+            fullSetup={view === 'setup'}
+        />
+          }
           intel={{
             news: intel.feed,
             newsSource: intel.source,
