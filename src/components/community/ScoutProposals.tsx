@@ -1,5 +1,6 @@
 'use client';
 
+import { LocalDay } from '@/components/LocalTime';
 import { useEffect, useMemo, useState } from 'react';
 import { Bot, ChevronUp, ExternalLink, Loader2, Sparkles } from 'lucide-react';
 import { loadAi } from '@/lib/account';
@@ -45,14 +46,6 @@ interface IdeasResponse {
   /** True when the serving deployment answered with the bundled demo scout proposal. */
   demo?: boolean;
   error?: string;
-}
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-function fmtDate(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  // The reader's own zone (this renders after load, in the browser), never UTC.
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 
 const STATUS_META: Record<string, { label: string; cls: string }> = {
@@ -231,7 +224,7 @@ export function ScoutProposals() {
               <li key={idea.id} className="glass-row flex items-start gap-3 px-3 py-2.5">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-ink-dim">{fmtDate(idea.createdAt)}</span>
+                    <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-ink-dim"><LocalDay iso={idea.createdAt} /></span>
                     <span
                       className="inline-flex items-center gap-1 rounded-full border border-blue-focus/40 bg-blue-tint px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.08em] text-blue-info"
                       title="Raised automatically by the AI scout from recurring unmapped news signal. Nothing changes unless a human accepts it."
@@ -290,7 +283,7 @@ export function ScoutProposals() {
                             {(ev.sourceName || ev.sourceId || ev.publishedAt) && (
                               <span className="text-ink-dim">
                                 {' '}- {ev.sourceName || ev.sourceId}
-                                {ev.publishedAt && <> · {fmtDate(ev.publishedAt)}</>}
+                                {ev.publishedAt && <> · <LocalDay iso={ev.publishedAt} /></>}
                               </span>
                             )}
                           </span>
