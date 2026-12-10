@@ -70,7 +70,7 @@ def test_the_alert_dedupe_day_is_the_readers_day(monkeypatch):
     monkeypatch.setattr(nd, "reader_date", lambda now=None, user_id=None, zone=None: reader_day.reader_date(LATE, user_id=user_id))
     settings = SimpleNamespace(notification_dispatch_url="https://x.test/n", notification_dispatch_secret="s", notification_dispatch_enabled=True)
     nd.dispatch_notification(settings, user_id="u1", symbol="NVDA", alert_type="strong_setup", title="t", body="b", reason="r", payload={})
-    assert seen["dedupe_key"].endswith(":2027-01-01"), "the dedupe day is the Sydney day, not 2026-12-31 (UTC)"
+    assert seen["dedupeKey"].endswith(":2027-01-01"), "the dedupe day is the Sydney day, not 2026-12-31 (UTC)"
 
 
 # 21:30 UTC on 29 Jul is 07:30 on 30 Jul in Sydney: UTC is still the day before.
