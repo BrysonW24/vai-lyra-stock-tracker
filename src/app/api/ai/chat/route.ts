@@ -40,6 +40,8 @@ interface ChatRequest {
   soloContext?: unknown;
   /** The page the chat was opened from (a path); checked by cleanScreen before use. */
   screen?: unknown;
+  /** The reader's IANA zone, so "yesterday" in a typed trade is their yesterday. */
+  timezone?: string;
 }
 
 const money = (n: number, currency = 'USD', digits = 2) =>
@@ -167,7 +169,7 @@ export async function POST(request: NextRequest) {
     // Screen EVERY turn that will enter the prompt, not just the final message - an attacker
     // can otherwise bury injected instructions in an earlier or forged 'assistant' turn (only
     // the user's own text is trusted; assistant turns are model output being replayed).
-    const screenedTurns = (tradesShared ? messages : withoutTradeTurns(messages)).slice(-HISTORY_TURNS);
+    const screenedTurns = (tradesShared ? messages : withoutTradeTurns(messages, body.timezone)).slice(-HISTORY_TURNS);
     const injectionInHistory = screenedTurns.some((m) => detectInjectionAttempt(m.content));
     if (injectionInHistory || (last?.role === 'user' && detectInjectionAttempt(last.content))) {
       await recordAiRun({
@@ -193,7 +195,7 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const explicitTrade = last?.role === 'user' ? parseTradeLogIntent(last.content) : null;
+    const explicitTrade = last?.role === 'user' ? parseTradeLogIntent(last.content, new Date(), body.timezone) : null;
 
     // A request to LOG a sell is not supported yet - reply honestly instead of letting it fall
     // through to a generic LLM answer (research questions like "should I sell NVDA?" are NOT caught
@@ -249,12 +251,19 @@ export async function POST(request: NextRequest) {
         });
       }
 
-      const typed = explicitTrade.shares && explicitTrade.price ? { typedShares: explicitTrade.shares, typedPrice: explicitTrade.price } : null;
+      const typed = explicitTrade.shares && explicitTrade.price
+        ? {
+            typedShares: explicitTrade.shares,
+            typedPrice: explicitTrade.price,
+            ...(explicitTrade.fee ? { typedFee: explicitTrade.fee } : {}),
+            ...(explicitTrade.tradedOn ? { typedDate: explicitTrade.tradedOn } : {}),
+          }
+        : null;
       const estShares = typed ? typed.typedShares : price ? Math.round((explicitTrade.notional / price) * 100) / 100 : undefined;
       const estCashAfter = typeof cash === 'number' ? Math.round((cash - explicitTrade.notional) * 100) / 100 : undefined;
       const overCash = typeof cash === 'number' && explicitTrade.notional > cash;
       const proposal = typed
-        ? `I can log ${typed.typedShares} shares of ${explicitTrade.symbol} at ${money(typed.typedPrice, tradeCurrency, 4)}, your price, for ${money(explicitTrade.notional, baseCurrency)} in all.${estCashAfter !== undefined ? ` That leaves ${money(estCashAfter, baseCurrency)} cash.` : ''} Confirm and that count and price are recorded.`
+        ? `I can log ${typed.typedShares} shares of ${explicitTrade.symbol} at ${money(typed.typedPrice, tradeCurrency, 4)}, your price, for ${money(explicitTrade.notional, baseCurrency)} in all${typed.typedFee ? `, plus a ${money(typed.typedFee, tradeCurrency)} fee` : ''}${typed.typedDate ? `, dated ${typed.typedDate}` : ''}.${estCashAfter !== undefined ? ` That leaves ${money(estCashAfter, baseCurrency)} cash.` : ''} Confirm and that count and price are recorded.`
         : null;
       const detail = price
         ? ` That is about ${estShares} shares at ${money(price, tradeCurrency)}${estCashAfter !== undefined ? `, leaving ${money(estCashAfter, baseCurrency)} cash` : ''}.`

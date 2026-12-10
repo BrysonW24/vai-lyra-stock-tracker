@@ -140,7 +140,8 @@ export function normaliseAward(row: UsaspendingRow, entry: WatchlistRecipient): 
     date,
     summary: description.length > 240 ? `${description.slice(0, 237)}...` : description,
     why: `Federal contract naming ${recipient} - official demand is an early, pre-consensus read on the ${entry.theme} thesis.`,
-    source: { ...USASPENDING_SOURCE },
+    // The award's own record when USAspending gave its internal id, else the source's front page.
+    source: { ...USASPENDING_SOURCE, ...(row.generated_internal_id ? { url: `https://www.usaspending.gov/award/${encodeURIComponent(row.generated_internal_id)}` } : {}) },
   };
 }
 

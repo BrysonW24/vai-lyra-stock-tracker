@@ -23,13 +23,28 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.184.17',
+    version: '0.185.15',
     date: '2026-12-11',
     title: 'Ask Lyra stops calling sample or scanned data live',
     highlights: [
-      'Ask Lyra no longer quotes the sample market strip: it is told there are no live market figures and says so. It is also told how old the last scan is and that scores use daily bars, and a sentence calling the data real-time is replaced by the true basis.',
-      'Ask Lyra knows which screen you opened it from, so "this screen" means that page, and it is asked to explain terms like regime, VIX and RSI in a few plain words.',
-      'A signed-out visitor no longer sees "my watchlist" starters or a promise to read their holdings; the sheet says to sign in for that.',
+      'Ask Lyra no longer quotes the sample market strip: it is told there are no live market figures and says so. It is also told how old the last scan is and that scores use daily bars, and a sentence calling the data real-time is replaced in place by the true basis.',
+      'Ask Lyra knows which screen you opened it from, so "this screen" means that page, and it can state the score bands (such as the RSI 35-50 reset band) and whether a name is inside them.',
+      'A signed-out visitor no longer sees "my watchlist" starters; the home page labels its no-strong-setups fallback as the highest scores.',
+    ],
+  },
+  {
+    version: '0.185.0',
+    date: '2026-12-11',
+    title: 'Train 29: a source on every row, a stricter market story, your own yesterday',
+    highlights: [
+      'Every stored source row now keeps where it came from and when: calendar events, IPOs, fundamentals and market moves keep a source name, a link and the time they were read, and government awards keep a link to the award record on USAspending. Writers keep working if migration 095 is not applied yet.',
+      '13F filings now feed the Emerging Winner sponsorship score (tracked managers only, change in shares since the previous quarter), an amended 13F replaces its quarter, and names readers added beyond 200 are scored in rotation instead of being cut alphabetically.',
+      'The market story guard is stricter: a cause can only be the outlet\'s own quoted words, any new name or noun the model adds is dropped, headlines match a company by its whole name or ticker, and only headlines after the previous close count.',
+      'A typed trade\'s yesterday is your yesterday: the chat sends your time zone, so bought 5 AMD at 120 yesterday works out the day in your zone, and the trade card carries its fee, its day and your zone to the account log.',
+      'The watch rule form no longer throws a level away in silence: a negative buy-under price or a score above 100 is refused with a message, a second rule for a watched name says it replaced the first, and the Solo watchlist tiles show real counts.',
+      'Closing in means one thing on every Home tile: the Strong tile, the Near tile and the Prime Setups card come from the same rule, so they can no longer disagree.',
+      'The Signal Radar\'s Delta, RSI Delta and Hist Delta tips say since the previous trading day when the scores were read from daily prices, and since the last scan only for rows that kept the stored hourly scan.',
+      'The Dividends and splits panel gives the time of its read, such as read at 3:42 pm, which stays true while the page is open.',
     ],
   },
   {
