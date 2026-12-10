@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.180.2',
+    date: '2026-12-10',
+    title: 'Screens agree about the same fact: alerts, closing in, event times, sample figures',
+    highlights: [
+      'Solo no longer shows a Last Alert column: no alerts are sent there, and the seeded sample alerts contradicted the live rows beside them.',
+      'Home and Prime setups call the engine tag "closing in" and keep "Watch" for your own list, so a name is never "Watch" and "No signal" at once.',
+      'Signal events carry the time of the bar they happened on, not the moment you opened the page, and the "since the event" line only appears once there is movement.',
+      'The AU macro strip tags each seeded figure "sample" instead of a vague Partial chip, and every change now says its unit and period (for example +0.23 percentage points since the previous reading).',
+    ],
+  },
+  {
     version: '0.180.0',
     date: '2026-12-10',
     title: 'Train 24: honest simulation, split and price figures, readable chips',

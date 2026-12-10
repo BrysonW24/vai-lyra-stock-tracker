@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.180.2] - 2026-12-10
+
+Screens agree about the same fact: alerts, closing in, event times, sample figures.
+
+### Changed
+
+- Solo no longer shows a Last Alert column: no alerts are sent there, and the seeded sample alerts contradicted the live rows beside them.
+- Home and Prime setups call the engine tag "closing in" and keep "Watch" for your own list, so a name is never "Watch" and "No signal" at once.
+- Signal events carry the time of the bar they happened on, not the moment you opened the page, and the "since the event" line only appears once there is movement.
+- The AU macro strip tags each seeded figure "sample" instead of a vague Partial chip, and every change now says its unit and period (for example +0.23 percentage points since the previous reading).
+
 ## [0.180.0] - 2026-12-10
 
 Train 24: honest simulation, split and price figures, readable chips.
@@ -3976,7 +3987,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.2...HEAD
+[0.180.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.180.2
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49
