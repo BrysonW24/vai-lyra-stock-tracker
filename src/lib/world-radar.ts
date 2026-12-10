@@ -126,6 +126,8 @@ export interface InvestorMove {
   optionsHeld?: string;
   weightPct?: number;
   note?: string;
+  /** Set when the ticker is the issuer's but the line is not its common share: what OpenFIGI calls it ("a bond or note", "Preferred"). */
+  shareClass?: string;
 }
 
 export interface Investor {
