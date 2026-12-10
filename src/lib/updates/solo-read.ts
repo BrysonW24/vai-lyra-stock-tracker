@@ -79,9 +79,11 @@ async function work(): Promise<PublishedRead | null> {
   const session = await currentSession();
   if (!session) return null;
   const key = `solo-read:v1:${session}`;
-  const kept = await cacheGet<PublishedRead | { failed: true }>(key);
+  const kept = await cacheGet<PublishedRead | { failed: true } | { behind: PublishedRead }>(key);
   // A kept read is only good if it is for the session it is kept under. One that is not (kept by an
   // older build, or written while prices were behind) is worked out again, not shown for days.
+  // A `behind` wrapper is this code's own short retry entry (below), good only for its few minutes.
+  if (kept && 'behind' in kept) return kept.behind;
   if (kept && ('failed' in kept || kept.session === session)) return 'failed' in kept ? null : kept;
   const result = await computeSessionFacts();
   const read = result.ok ? composeSoloRead(result.facts) : null;
@@ -89,7 +91,7 @@ async function work(): Promise<PublishedRead | null> {
   // because Yahoo had briefly served old bars for most names. A read the names did not agree on the
   // newest session for is shown (its date is on it) but asked again in minutes, never pinned.
   const current = read !== null && read.session === session;
-  await cacheSet(key, read ?? { failed: true }, current ? TTL : RETRY_AFTER);
+  await cacheSet(key, read === null ? { failed: true } : current ? read : { behind: read }, current ? TTL : RETRY_AFTER);
   return read;
 }
 
