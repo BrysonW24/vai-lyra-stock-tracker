@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.188.181] - 2026-12-11
+
+Change my setup rows open their question.
+
+### Changed
+
+- Each row in Change my setup (What you own, Names to watch, Goal and risk, Money to invest, Alerts) now opens its own question when tapped; before, the address changed but the list stayed on screen and nothing could be changed without reloading.
+
 ## [0.188.0] - 2026-12-11
 
 Train 32: your own today, phone fixes, a shared Source link.
@@ -4127,7 +4135,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.181...HEAD
+[0.188.181]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.188.181
 [0.188.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.188.0
 [0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0
 [0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0

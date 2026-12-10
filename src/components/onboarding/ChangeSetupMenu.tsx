@@ -44,6 +44,9 @@ export function ChangeSetupMenu({ soloMode }: { soloMode: boolean }) {
           <ListRow
             key={beat}
             href={`/onboarding?beat=${beat}&only=1`}
+            // A full load: the onboarding page reads its address once, on load, so a client-side
+            // move from ?replay=1 left this list on screen and the row did nothing (V5B-122).
+            reload
             leading={<Icon size={20} className="text-ink-3" aria-hidden />}
             title={title}
             support={support}
