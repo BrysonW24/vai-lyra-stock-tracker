@@ -71,7 +71,7 @@ export function ArtisticTradingView() {
           </span>
           <div className="leading-tight">
             <p className="font-mono text-[13px] font-semibold text-[#0E1E3A]">NVDA <span className="ml-1 text-[#1FA971]">▲ 2.1%</span></p>
-            <p className="font-mono text-[9px] uppercase tracking-wider text-[#5A6B82]">1H · momentum recovery</p>
+            <p className="font-mono text-[9px] uppercase tracking-wider text-[#5A6B82]">1D · momentum recovery</p>
           </div>
           {/* Honesty chip: the candles, percent, score and RSI on this panel are an authored
               illustration of the product, not a live NVDA reading (2026-08-11 audit). */}

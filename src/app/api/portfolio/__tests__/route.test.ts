@@ -78,6 +78,19 @@ describe('portfolio route symbols', () => {
     expect(res.status).toBe(400);
     expect(updates).toEqual([]);
   });
+
+  it('POST keeps a holding with no cost when the price is left empty or null (row 502)', async () => {
+    expect((await POST(request('POST', { symbol: 'cba', quantity: 3, averageBuyPrice: '' }))).status).toBe(200);
+    expect((await POST(request('POST', { symbol: 'cba', quantity: 3, averageBuyPrice: null }))).status).toBe(200);
+    expect(inserted).toHaveLength(2);
+    expect(inserted.every((row) => row.average_buy_price === null && row.quantity === 3)).toBe(true);
+  });
+
+  it('POST still refuses a price of 0 or a word: that is a free position or a typo, not "no cost"', async () => {
+    expect((await POST(request('POST', { symbol: 'cba', quantity: 3, averageBuyPrice: 0 }))).status).toBe(400);
+    expect((await POST(request('POST', { symbol: 'cba', quantity: 3, averageBuyPrice: 'abc' }))).status).toBe(400);
+    expect(inserted).toEqual([]);
+  });
 });
 
 // Board row 494: setup run a second time with one holding typed used to switch off every other holding.

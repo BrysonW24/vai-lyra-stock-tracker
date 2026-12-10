@@ -13,7 +13,8 @@ import { ensureTickerExists } from '@/lib/supabase/ticker';
 interface AddPortfolioRequest {
   symbol: string;
   quantity: number | string;
-  averageBuyPrice: number | string;
+  /** What was paid per share. Null or empty keeps the holding with no cost saved (shown as "No cost saved", never as a free position). */
+  averageBuyPrice: number | string | null;
   brokerageFee?: number | string;
   purchaseDate?: string;
   notes?: string;
@@ -66,16 +67,19 @@ export async function POST(request: NextRequest) {
     }
 
     const quantity = parseFloat(String(body.quantity));
-    const averageBuyPrice = parseFloat(String(body.averageBuyPrice));
+    // No cost saved: an empty or null price. A typed price still has to be a real number above zero;
+    // 0 is not "no cost", it is a free position, so it is still refused.
+    const noCost = body.averageBuyPrice === null || String(body.averageBuyPrice).trim() === '';
+    const averageBuyPrice = noCost ? null : parseFloat(String(body.averageBuyPrice));
     const brokerageFee = body.brokerageFee ? parseFloat(String(body.brokerageFee)) : 0;
 
-    if (isNaN(quantity) || isNaN(averageBuyPrice)) {
+    if (isNaN(quantity) || (averageBuyPrice !== null && isNaN(averageBuyPrice))) {
       return NextResponse.json({ ok: false, error: 'quantity and averageBuyPrice must be valid numbers' }, { status: 400 });
     }
     if (quantity <= 0) {
       return NextResponse.json({ ok: false, error: 'quantity must be greater than 0' }, { status: 400 });
     }
-    if (averageBuyPrice <= 0) {
+    if (averageBuyPrice !== null && averageBuyPrice <= 0) {
       return NextResponse.json({ ok: false, error: 'averageBuyPrice must be greater than 0' }, { status: 400 });
     }
 
