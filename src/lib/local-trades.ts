@@ -96,12 +96,22 @@ function applyTradeToLocalHoldings(log: LocalTradeLog, direction: 1 | -1): boole
     return removeLocalHolding(log.symbol);
   }
   let a1 = a0;
-  if (log.side === 'buy') {
+  // A lot saved with no cost has no average to move: folding the new buy into it would call the old
+  // shares free and show their whole value as a gain. It stays without a cost.
+  if (log.side === 'buy' && !(existing && q0 > 0 && a0 <= 0)) {
     // Buys move the average; sells keep it (realised P&L is the log's own story).
     a1 = (q0 * a0 + log.notional_value * direction) / q1;
     if (!Number.isFinite(a1) || a1 < 0) a1 = log.fill_price;
   }
-  return addLocalHolding({ symbol: log.symbol, quantity: q1, averageBuyPrice: a1, notes: existing?.notes });
+  return addLocalHolding({
+    symbol: log.symbol,
+    quantity: q1,
+    averageBuyPrice: a1,
+    notes: existing?.notes,
+    // The lot keeps its fee and the day it was first bought.
+    ...(existing?.brokerageFee ? { brokerageFee: existing.brokerageFee } : {}),
+    ...(existing?.purchaseDate ? { purchaseDate: existing.purchaseDate } : {}),
+  });
 }
 
 /**
@@ -142,7 +152,7 @@ export async function addLocalTradeLog(input: {
   price?: number;
   source?: string;
   /** Told why, when the refusal has words of its own. */
-  onRefused?: (reason: string) => void;
+  onRefused?: (reason: string, field?: 'symbol' | 'shares') => void;
 }): Promise<LocalTradeLog | null> {
   const symbol = String(input.symbol).toUpperCase().trim();
   const typed = input.shares !== undefined || input.price !== undefined ? { shares: input.shares ?? 0, price: input.price ?? 0 } : null;
@@ -150,6 +160,24 @@ export async function addLocalTradeLog(input: {
   if (typed && !isTypedPair(typed.shares, typed.price)) return null;
   const notional = typed ? Math.round(typed.shares * typed.price * 10_000) / 10_000 : Number(input.notional);
   if (!symbol || !Number.isFinite(notional) || notional <= 0) return null;
+
+  const side = input.side === 'sell' ? 'sell' : 'buy';
+  // A sale cannot be bigger than the position: the store refuses it, not only a form in front of it.
+  // Checked before any network call when the reader typed the shares.
+  const heldNow = loadLocalHoldings().find((h) => h.symbol === symbol)?.quantity ?? 0;
+  const refuseSale = (quantity: number): boolean => {
+    if (side !== 'sell') return false;
+    if (heldNow <= 1e-9) {
+      input.onRefused?.(`You do not hold ${symbol} here, so there is nothing to sell.`, 'symbol');
+      return true;
+    }
+    if (quantity > heldNow + 1e-9) {
+      input.onRefused?.(`You hold ${heldNow} ${symbol}, so you cannot sell ${quantity}.`, 'shares');
+      return true;
+    }
+    return false;
+  };
+  if (typed && refuseSale(typed.shares)) return null;
 
   let price = 0;
   try {
@@ -165,8 +193,8 @@ export async function addLocalTradeLog(input: {
   if (price <= 0) return null;
   const fillPrice = typed?.price ?? price;
   const quantity = typed?.shares ?? notional / price;
+  if (!typed && refuseSale(quantity)) return null;
 
-  const side = input.side === 'sell' ? 'sell' : 'buy';
   const now = new Date().toISOString();
   const log: LocalTradeLog = {
     id: `${LOCAL_TRADE_ID_PREFIX}${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
