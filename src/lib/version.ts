@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.191.121',
+    date: '2026-12-11',
+    title: 'Portfolio opens on what your book is worth, in plain words',
+    highlights: [
+      'Portfolio opens on the total, the gain or loss since you bought with a line saying that is before tax and price only, and each holding by name, plan, share of the book, value, gain and time held; cost, quantity, signal, RSI, MACD, risk and action are behind More columns and More about your book.',
+      'The capital gains tax date is in words you can read on a phone: held over 12 months, or held 12 months in 15 days, the date for the capital gains tax discount.',
+    ],
+  },
+  {
     version: '0.191.0',
     date: '2026-12-11',
     title: 'Train 35: setup that never replaces what you saved, a truthful privacy page, readable examples, phone fixes',
