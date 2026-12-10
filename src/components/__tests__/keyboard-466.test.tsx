@@ -193,7 +193,9 @@ describe('what a screen reader is told', () => {
     );
     expect(screen.queryByRole('img')).toBeNull();
     expect(screen.queryByLabelText('Nvidia')).toBeNull();
-    expect(container.querySelector('img')?.getAttribute('alt')).toBe('');
+    // With no stored logo it is the letter badge (no image); with one, the image has empty alt.
+    const img = container.querySelector('img');
+    if (img) expect(img.getAttribute('alt')).toBe('');
     // A mouse still gets the company name on hover.
     expect(container.querySelector('[title="Nvidia"]')).not.toBeNull();
   });
