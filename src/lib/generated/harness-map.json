@@ -4,7 +4,7 @@
     "HARNESS.md"
   ],
   "stats": {
-    "sections": 40,
+    "sections": 41,
     "chains": 16,
     "gates": 10,
     "layers": 5
@@ -156,6 +156,7 @@
       "section": "Worker dispatch seam",
       "paths": [
         "workers/stock_scanner/notification_dispatch.py",
+        "workers/stock_scanner/reader_day.py",
         "workers/stock_scanner/digest_job.py",
         "workers/stock_scanner/goal_standing.py"
       ],
@@ -299,7 +300,8 @@
         "src/lib/api/",
         "src/lib/daily-brief.ts",
         "src/lib/saved-prompts.ts",
-        "content/"
+        "content/",
+        "src/lib/market-story/"
       ],
       "chains": [
         "ai-quality"
@@ -432,7 +434,10 @@
         "src/lib/person-data.ts",
         "src/lib/trade-journal.ts",
         "src/lib/people/",
-        "src/lib/pilot.ts"
+        "src/lib/pilot.ts",
+        "src/lib/mark-price.ts",
+        "src/lib/score-bands.ts",
+        "src/lib/watch-rule-reason.ts"
       ],
       "chains": [
         "data-integrity"
@@ -443,6 +448,8 @@
       "paths": [
         "src/lib/calendar.ts",
         "src/lib/calendar-live.ts",
+        "src/lib/local-day.ts",
+        "src/lib/local-day-server.ts",
         "src/lib/capex-events.ts",
         "src/lib/cgt.ts",
         "src/lib/catalysts.ts",
@@ -496,6 +503,7 @@
     {
       "section": "Data API routes",
       "paths": [
+        "src/lib/latest-day-anywhere.ts",
         "src/app/api/portfolio/",
         "src/app/api/trades/",
         "src/app/api/trading/",
@@ -548,7 +556,9 @@
       "paths": [
         "workers/events_worker/",
         "workers/fundamentals_worker/",
-        "workers/intelligence_worker/"
+        "workers/intelligence_worker/",
+        "workers/dividends/",
+        "supabase/migrations/094_dividends.sql"
       ],
       "chains": [
         "data-integrity"
@@ -561,6 +571,19 @@
         ".github/workflows/investor-filings.yml",
         "supabase/migrations/091_investor_filings.sql",
         "src/lib/investor-filings.ts"
+      ],
+      "chains": [
+        "data-integrity"
+      ]
+    },
+    {
+      "section": "Reference stock list (weekly Finnhub list for type-ahead, logos, company size)",
+      "paths": [
+        "workers/reference_stocks/",
+        ".github/workflows/reference-stocks.yml",
+        "supabase/migrations/089_reference_stocks.sql",
+        "src/app/api/reference/",
+        "src/lib/use-universe-search.ts"
       ],
       "chains": [
         "data-integrity"
@@ -739,6 +762,7 @@
         "src/lib/gradient.ts",
         "src/lib/nav-prefs.ts",
         "src/lib/research-queue.ts",
+        "src/lib/saved-price-since.ts",
         "src/lib/scan-freshness.ts",
         "src/lib/surfaces.ts",
         "src/lib/theme.ts",
@@ -879,6 +903,7 @@
       "title": "Layer 3 - The test harness",
       "items": [
         "Frontend/unit: Vitest - npm run test (tests/*.test.ts + colocated src/**/__tests__/). Route handlers get direct-invocation tests; Supabase is faked with thenable query fakes (see dispatch-sweep.test.ts for the pattern).",
+        "Local runs share one slot: lanes share one Mac, and several full suites at once pushed its load to 40. npm run test:slot (scripts/test-slot.mjs) takes a machine-wide slot at ~/.cache/lyra/test-slot (a fixed path under the home folder, NOT the temp dir, so sandboxed lanes with their own TMPDIR still share it; LYRA_SLOT_DIR overrides), queues if another lane has it, caps vitest at 2 workers, and the holder beats every 20 s, a dead holder is cleared at once, and a silent (5 min) one only after two looks a few seconds apart (a Mac waking from sleep cannot make a live run look dead), while a long legitimate run keeps its slot. Clearing a dead holder is serialised, so two waiters can never both take the slot. Who holds it: cat ~/.cache/lyra/test-slot/info.json (pid, folder, command). Known limit: if the wrapper itself is SIGKILLed, its vitest child keeps running after the slot clears. Before starting a suite on a loaded machine, check ps aux | grep -E 'vitest|tsc|pytest' | grep -v grep. Use -- --cmd <command> for tsc, pytest or a build. CI on the pull request remains the evidence for the full suite.",
         "Worker: pytest - npm run worker:test (via scripts/py.mjs, venv-aware). Engine logic is tested against fixed candle fixtures; repos are faked (FakeRepo pattern in test_outcome_job.py).",
         "Evals as tests: AI groundedness/quality gates and knowledge retrieval evals run inside the Vitest suite - eval regressions fail CI like any other red test.",
         "Contracts as tests: contracts/notifications/ is pinned by a test, so a template or type added without its counterparts fails immediately.",

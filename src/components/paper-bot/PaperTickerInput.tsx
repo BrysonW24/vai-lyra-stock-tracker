@@ -1,9 +1,10 @@
 'use client';
 
 import { requestTickerLookup } from '@/lib/request-quote';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Search, Loader2, TrendingUp, TrendingDown, Minus, AlertCircle, Zap } from 'lucide-react';
-import { searchUniverse } from '@/lib/universe';
+import { SuggestionNote } from '@/components/SuggestionNote';
+import { useUniverseSearch } from '@/lib/use-universe-search';
 import { TickerLogo } from '@/components/TickerLogo';
 
 export interface MarketQuote {
@@ -46,7 +47,7 @@ export function PaperTickerInput({
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const query = input.trim().toUpperCase();
-  const suggestions = useMemo(() => searchUniverse(query), [query]);
+  const suggestions = useUniverseSearch(query);
   const showSuggestions = focused && query.length > 0 && suggestions.length > 0;
 
   // Debounced quote fetch
@@ -177,6 +178,7 @@ export function PaperTickerInput({
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-[13px] font-bold text-ink">{s.symbol}</span>
                       <span className="truncate text-[10px] text-ink-dim">{s.name}</span>
+                      <SuggestionNote stock={s} />
                     </div>
                   </div>
                   {/* No badge here: universe membership is not a verified live quote - the old

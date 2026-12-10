@@ -138,4 +138,28 @@ describe('the day budget of scheduled messages', () => {
     for (const id of ['a', 'b', 'c']) results.push(await dispatchNotificationEvent(client, digest(id)));
     expect(results.map((result) => result.routeReason ?? 'sent')).toEqual(['sent', 'sent', "the day's 2 scheduled messages have gone"]);
   });
+  it('reads past 1,000 held and failed rows instead of silently cutting them (row 532)', async () => {
+    const tables = baseTables();
+    const stamp = new Date().toISOString();
+    // 1,100 failed chat rows from 1,100 different events, plus one held row that sorts after them.
+    for (let n = 0; n < 1100; n += 1) {
+      tables.notification_events.push(eventRow(`evt-f-${n}`));
+      tables.notification_deliveries.push({
+        id: `d-${String(n).padStart(5, '0')}`,
+        event_id: `evt-f-${n}`,
+        user_id: 'u1',
+        channel: 'slack',
+        status: 'failed',
+        idempotency_key: `evt-f-${n}:slack`,
+        created_at: stamp,
+      });
+    }
+    tables.notification_events.push(eventRow('evt-held-late'));
+    tables.notification_deliveries.push({ id: 'd-zzzz', event_id: 'evt-held-late', user_id: 'u1', channel: 'held', status: 'held', idempotency_key: 'evt-held-late:held', created_at: stamp });
+
+    const result = await sweepNotifications(fakeSupabase(tables), new Date());
+
+    expect(result.retried).toBe(1100);
+    expect(result.released).toBe(1);
+  });
 });

@@ -9,6 +9,7 @@ import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, toneCl
 import { buildLocalWatchlistRows } from '@/lib/local-dashboard';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT, type LocalWatchItem } from '@/lib/local-watchlist';
 import { currencyForSymbol } from '@/lib/symbols';
+import { watchRuleReason } from '@/lib/watch-rule-reason';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { SOLO_NOT_SCORED_NOTE } from '@/lib/solo-not-scored';
 import { useSplitHistory } from '@/lib/use-split-history';
@@ -68,7 +69,7 @@ export function WatchTriggers(props: Props) {
               <th className="px-3 py-2">Distance</th>
               <th
                 className="px-3 py-2"
-                title="Setup score 0-100 (RSI reset + improving MACD histogram + price near 60-day low + trend + volume). 60+ watchlist, 75+ alert. A high score = a beaten-down name showing an early turn, not buying strength."
+                title="Setup score 0-100 (RSI reset + improving MACD histogram + price near 60-day low + trend + volume). 60 or more is worth watching, 75 or more is a strong setup. A high score = a beaten-down name showing an early turn, not buying strength."
               >
                 Setup
               </th>
@@ -100,10 +101,10 @@ export function WatchTriggers(props: Props) {
                 <td className="px-3 py-2">{formatCurrency(item.currentPrice, currencyForSymbol(item.symbol))}</td>
                 <td className="px-3 py-2">{formatPercent(item.distanceToTarget)}</td>
                 <td className="px-3 py-2">
-                  {item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span>
+                  {item.scanned === false ? '-' : <>{item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span></>}
                 </td>
                 <td className="px-3 py-2">
-                  <StatusBadge status={item.signalStatus} />
+                  {item.scanned === false ? <span className="text-ink-3">Not scored yet</span> : <StatusBadge status={item.signalStatus} />}
                 </td>
                 <td className="px-3 py-2 text-accent">{triggerWord(item)}</td>
                 <td className="px-3 py-2">{formatNumber(item.rsi)}</td>
@@ -135,7 +136,7 @@ export function WatchTriggers(props: Props) {
               <div className="text-right font-mono">
                 <p className="text-[8px] uppercase tracking-[0.12em] text-ink-dim">Setup</p>
                 <p>
-                  {item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span>
+                  {item.scanned === false ? '-' : <>{item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span></>}
                 </p>
                 <p className="text-xs text-accent">{triggerWord(item)}</p>
               </div>
@@ -166,7 +167,11 @@ export function TriggerExplanations(props: Props) {
               <span className="font-semibold text-ink">{item.symbol}</span>
               <span className="text-accent">{triggerWord(item)}</span>
             </div>
-            <p className="mt-1 text-xs leading-5 text-ink-2">{item.levelNote ?? item.explanation.missingConfirmation[0] ?? item.notes}</p>
+            {/* Your own rule first (price, then score); the engine's confirmation note is context after it. */}
+            <p className="mt-1 text-xs leading-5 text-ink-2">{item.levelNote ?? watchRuleReason(item) ?? item.notes}</p>
+            {!item.levelNote && item.explanation.missingConfirmation[0] && (
+              <p className="mt-0.5 text-[11px] leading-4 text-ink-3">Also: {item.explanation.missingConfirmation[0]}</p>
+            )}
           </div>
         ))}
       </div>
