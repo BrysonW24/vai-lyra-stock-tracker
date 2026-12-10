@@ -279,6 +279,9 @@ class _FakeQuery:
     def limit(self, *_a, **_k):
         return self
 
+    def range(self, *_a, **_k):
+        return self
+
     def insert(self, row, **_k):
         self._insert = row
         return self
@@ -309,6 +312,8 @@ class _FakeQuery:
         if self.table_name == "stock_scanner_runs":
             wanted = self.filters.get("job_name")
             rows = [r for r in rows if r.get("job_name") in (wanted if isinstance(wanted, tuple) else (wanted,))]
+        if self.table_name == "message_log":
+            rows = [r for r in rows if all(r.get(k) == v for k, v in self.filters.items())]
         return SimpleNamespace(data=rows)
 
 
@@ -353,7 +358,7 @@ def harness(monkeypatch):
         sent.append({"message": message, "chat_id": chat_id, "silent": silent, "token": settings.telegram_bot_token, "parse_mode": parse_mode, "reply_markup": reply_markup})
         return db.get("telegram_result") or TelegramResult(sent_status="sent", message_id=4242)
 
-    monkeypatch.setattr(dr, "send_telegram_message", fake_send)
+    monkeypatch.setattr("workers.stock_scanner.scheduled_send.send_telegram_message", fake_send)
     for name, value in {"SUMMARY_TELEGRAM_BOT_TOKEN": "bot-token", "SUMMARY_TELEGRAM_CHAT_ID": "chat-1", "ANTHROPIC_API_KEY": "sk-test", "SUMMARY_TIMEZONE": "Australia/Sydney"}.items():
         monkeypatch.setenv(name, value)
     for name in ("SUMMARY_FORCE", "SUMMARY_MODEL", "SUMMARY_EFFORT", "SUMMARY_MONTHLY_BUDGET_USD", "SUMMARY_QUIET_HOURS", "SUMMARY_SEND_AT"):
@@ -528,6 +533,9 @@ class _RecordingQuery:
     def limit(self, *_a, **_k):
         return self
 
+    def range(self, *_a, **_k):
+        return self
+
     def update(self, row, **_k):
         for key in row:
             self.log.setdefault(self.table_name, set()).add(key)
@@ -682,3 +690,11 @@ def test_buttons_stay_off_when_the_read_goes_out_through_another_bot(harness, mo
     assert len(harness.sent) == 1 and harness.sent[0]["reply_markup"] is None
     assert harness.db["ai_runs"], "the read is still on the record"
 
+
+
+def test_open_in_lyra_stays_when_the_vote_buttons_are_off(harness, monkeypatch):
+    """Voting off (another bot sent it) keeps the link: the one button a tap does not need the webhook for."""
+    monkeypatch.setattr(dr, "load_settings", lambda: _settings(telegram_bot_token="the-app-bot", app_base_url="https://lyra.example"))
+    assert dr.run(now=EVENING) == 0
+    rows = harness.sent[0]["reply_markup"]["inline_keyboard"]
+    assert rows == [[{"text": "Open in Lyra", "url": "https://lyra.example/updates"}]]

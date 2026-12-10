@@ -4,7 +4,7 @@
     "HARNESS.md"
   ],
   "stats": {
-    "sections": 39,
+    "sections": 41,
     "chains": 16,
     "gates": 10,
     "layers": 5
@@ -281,6 +281,7 @@
         ".github/workflows/content-review.yml",
         "supabase/migrations/060_content_feedback.sql",
         "workers/stock_scanner/message_log.py",
+        "workers/stock_scanner/scheduled_send.py",
         "supabase/migrations/081_message_log.sql",
         "supabase/migrations/082_message_events.sql"
       ],
@@ -298,7 +299,8 @@
         "src/lib/api/",
         "src/lib/daily-brief.ts",
         "src/lib/saved-prompts.ts",
-        "content/"
+        "content/",
+        "src/lib/market-story/"
       ],
       "chains": [
         "ai-quality"
@@ -412,8 +414,6 @@
       "paths": [
         "src/lib/supabase/",
         "src/lib/cache.ts",
-        "src/lib/score-bands.ts",
-        "src/lib/watch-rule-reason.ts",
         "src/lib/data.ts",
         "src/lib/dashboard-columns.json",
         "src/lib/demo-data.ts",
@@ -433,7 +433,10 @@
         "src/lib/person-data.ts",
         "src/lib/trade-journal.ts",
         "src/lib/people/",
-        "src/lib/pilot.ts"
+        "src/lib/pilot.ts",
+        "src/lib/mark-price.ts",
+        "src/lib/score-bands.ts",
+        "src/lib/watch-rule-reason.ts"
       ],
       "chains": [
         "data-integrity"
@@ -444,6 +447,8 @@
       "paths": [
         "src/lib/calendar.ts",
         "src/lib/calendar-live.ts",
+        "src/lib/local-day.ts",
+        "src/lib/local-day-server.ts",
         "src/lib/capex-events.ts",
         "src/lib/cgt.ts",
         "src/lib/catalysts.ts",
@@ -497,6 +502,7 @@
     {
       "section": "Data API routes",
       "paths": [
+        "src/lib/latest-day-anywhere.ts",
         "src/app/api/portfolio/",
         "src/app/api/trades/",
         "src/app/api/trading/",
@@ -549,7 +555,34 @@
       "paths": [
         "workers/events_worker/",
         "workers/fundamentals_worker/",
-        "workers/intelligence_worker/"
+        "workers/intelligence_worker/",
+        "workers/dividends/",
+        "supabase/migrations/094_dividends.sql"
+      ],
+      "chains": [
+        "data-integrity"
+      ]
+    },
+    {
+      "section": "Investor filings (SEC 13F into the Investor Radar)",
+      "paths": [
+        "workers/investor_filings/",
+        ".github/workflows/investor-filings.yml",
+        "supabase/migrations/091_investor_filings.sql",
+        "src/lib/investor-filings.ts"
+      ],
+      "chains": [
+        "data-integrity"
+      ]
+    },
+    {
+      "section": "Reference stock list (weekly Finnhub list for type-ahead, logos, company size)",
+      "paths": [
+        "workers/reference_stocks/",
+        ".github/workflows/reference-stocks.yml",
+        "supabase/migrations/089_reference_stocks.sql",
+        "src/app/api/reference/",
+        "src/lib/use-universe-search.ts"
       ],
       "chains": [
         "data-integrity"

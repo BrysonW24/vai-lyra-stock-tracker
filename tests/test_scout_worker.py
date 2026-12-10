@@ -246,6 +246,12 @@ class _FakeQuery:
     def in_(self, *a):
         return self
 
+    def order(self, *a, **k):
+        return self
+
+    def range(self, *a, **k):
+        return self
+
     def limit(self, n):
         return self
 

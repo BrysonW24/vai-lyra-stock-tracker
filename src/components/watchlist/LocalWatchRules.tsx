@@ -1,5 +1,6 @@
 'use client';
 
+import { APPROACHING_RULE } from '@/lib/watchlist-rule';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, X } from 'lucide-react';
@@ -121,7 +122,7 @@ export function SoloWatchlistMetrics({ signals }: { signals: SignalRow[] }) {
   return (
     <section className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
       {metrics.map(([label, value, tone]) => (
-        <div className="terminal-panel rounded-cell p-2" key={label}>
+        <div className="terminal-panel rounded-cell p-2" key={label} title={label === 'Approaching' ? APPROACHING_RULE : undefined}>
           <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">
             {label}
           </p>

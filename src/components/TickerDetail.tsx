@@ -113,7 +113,7 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
               <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">Score</p>
               <p className="truncate text-sm font-semibold md:text-base">{signal.score}/100 <span className={toneClass(signal.scoreDelta)}>{formatSignedNumber(signal.scoreDelta, 0)}</span></p>
             </div>
-            <PriceAsOfTile daily={isDailyRead(signal, solo)} sample={signal.sample === true} lastUpdated={signal.lastUpdated} />
+            <PriceAsOfTile daily={isDailyRead(signal, solo)} sample={signal.sample === true} lastUpdated={signal.lastUpdated} final={signal.priceFinal === true} />
           </div>
         </div>
       </div>

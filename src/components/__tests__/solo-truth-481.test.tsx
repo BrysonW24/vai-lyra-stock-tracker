@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 /** Row 481 (V5B-035, 036, 040, 045): Solo screens say the true reason, one wording, what a price is as of, and where cash is set. */
+import { lastBarIsFinal } from '@/lib/live-signals';
+import { HowLyraWorks } from '@/components/HowLyraWorks';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -53,10 +55,31 @@ describe('V5B-040 what the price is as of', () => {
   });
 
   it('says latest daily close, with the fetch time as small print', () => {
-    render(<PriceAsOfTile daily sample={false} lastUpdated={new Date(Date.now() - 28_000).toISOString()} />);
+    render(<PriceAsOfTile daily final sample={false} lastUpdated={new Date(Date.now() - 28_000).toISOString()} />);
     expect(screen.getByText('Price as of')).toBeTruthy();
     expect(screen.getByText('Latest daily close')).toBeTruthy();
     expect(screen.getByText(/^fetched /)).toBeTruthy();
+  });
+
+  it('never says close over a price that is still moving (mid-session)', () => {
+    render(<PriceAsOfTile daily sample={false} lastUpdated={new Date(Date.now() - 28_000).toISOString()} />);
+    expect(screen.queryByText('Latest daily close')).toBeNull();
+    expect(screen.getByText('Latest daily price')).toBeTruthy();
+    expect(screen.getByText(/session may still be open/)).toBeTruthy();
+  });
+
+  it('lastBarIsFinal is false from 9:30am to 4pm New York and true once the close has settled', () => {
+    // Thursday 10 Dec 2026: the session runs 14:30Z to 21:00Z (EST).
+    const bars = { time: [Date.parse('2026-12-10T14:30:00Z') / 1000], period: { start: Date.parse('2026-12-10T14:30:00Z') / 1000, end: Date.parse('2026-12-10T21:00:00Z') / 1000 } };
+    expect(lastBarIsFinal(bars, Date.parse('2026-12-10T17:00:00Z'))).toBe(false);
+    expect(lastBarIsFinal(bars, Date.parse('2026-12-10T21:05:00Z'))).toBe(false);
+    expect(lastBarIsFinal(bars, Date.parse('2026-12-10T21:11:00Z'))).toBe(true);
+  });
+
+  it('How Lyra works states the same bands as the engine', () => {
+    const { container } = render(<HowLyraWorks />);
+    expect(container.textContent).toContain(SCORE_BANDS_SENTENCE);
+    expect(container.textContent).not.toContain('60+ = watchlist');
   });
 });
 

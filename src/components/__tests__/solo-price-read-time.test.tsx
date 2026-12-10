@@ -14,7 +14,7 @@ import { applyLiveSignals } from '@/lib/live-signals';
 import { buildSoloMarketDashboard } from '@/lib/local-dashboard';
 
 const sample = demoDashboardData.signals[0];
-const read = { ...sample, lastUpdated: new Date(Date.now() - 4 * 60_000).toISOString() };
+const read = { ...sample, lastUpdated: new Date(Date.now() - 4 * 60_000).toISOString(), priceFinal: true };
 const intel = { news: [], newsSource: 'sample' as const, events: [], eventsSource: 'sample' as const, pageMode: 'solo' as const };
 
 afterEach(() => vi.unstubAllGlobals());
