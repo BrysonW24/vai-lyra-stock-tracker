@@ -45,6 +45,26 @@ export function readLine(scoreDelta: number, histDelta: number, since: string): 
   return `Holding steady - little change ${since}.`;
 }
 
+/**
+ * The board's subtitle. A holding Lyra does not score has no panel, so the subtitle names it rather
+ * than promise "your holdings" over four panels that hold none of them (row 454, V4-133).
+ */
+export function boardSubtitle(heldSymbols: string[], scored: { has(symbol: string): boolean }): string {
+  const charted = heldSymbols.filter((symbol) => scored.has(symbol));
+  const unscored = heldSymbols.filter((symbol) => !scored.has(symbol));
+  const missing =
+    unscored.length === 0
+      ? ''
+      : ` ${unscored.length === 1 ? `${unscored[0]} is` : `${unscored.slice(0, -1).join(', ')} and ${unscored[unscored.length - 1]} are`} not scored by Lyra, so ${unscored.length === 1 ? 'it has' : 'they have'} no panel here.`;
+  if (heldSymbols.length === 0) return 'No holdings yet - showing the strongest setups on the radar. Swap any panel to a ticker you care about.';
+  if (charted.length === 0) return `Showing the strongest setups on the radar.${missing}`;
+  const lead =
+    charted.length >= SLOT_COUNT
+      ? 'Your top holdings by amount invested · swap any panel to any ticker'
+      : `Your ${charted.length} holding${charted.length > 1 ? 's' : ''} + top radar setups · swap any panel to any ticker`;
+  return unscored.length > 0 ? `${lead}.${missing}` : lead;
+}
+
 export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null, pageMode = 'demo' }: HoldingsMomentumBoardProps) {
   const signalBySymbol = useMemo(() => new Map(signals.map((s) => [s.symbol, s])), [signals]);
   const holdingBySymbol = useMemo(() => new Map(holdings.map((h) => [h.symbol, h])), [holdings]);
@@ -98,7 +118,11 @@ export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null
 
   // Default slots: owned holdings first (by amount invested), then top radar setups.
   const defaultSlots = useMemo(() => {
-    const owned = [...holdings].sort((a, b) => amountSpent(b) - amountSpent(a)).map((h) => h.symbol);
+    // Only names Lyra scores can have a panel; an unscored holding is named in the subtitle instead.
+    const owned = [...holdings]
+      .sort((a, b) => amountSpent(b) - amountSpent(a))
+      .map((h) => h.symbol)
+      .filter((symbol) => signalBySymbol.has(symbol));
     const ownedSet = new Set(owned);
     const radar = [...signals]
       .filter((s) => !ownedSet.has(s.symbol))
@@ -108,7 +132,7 @@ export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null
     // Pad defensively so we always have SLOT_COUNT entries.
     while (merged.length < SLOT_COUNT && merged.length > 0) merged.push(merged[merged.length - 1]);
     return merged.slice(0, SLOT_COUNT);
-  }, [holdings, signals]);
+  }, [holdings, signals, signalBySymbol]);
 
   const [slots, setSlots] = useState<string[]>(defaultSlots);
 
@@ -176,13 +200,7 @@ export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null
     }
   }
 
-  const ownedCount = holdings.length;
-  const subtitle =
-    ownedCount === 0
-      ? 'No holdings yet - showing the strongest setups on the radar. Swap any panel to a ticker you care about.'
-      : ownedCount >= SLOT_COUNT
-        ? 'Your top holdings by amount invested · swap any panel to any ticker'
-        : `Your ${ownedCount} holding${ownedCount > 1 ? 's' : ''} + top radar setups · swap any panel to any ticker`;
+  const subtitle = boardSubtitle(holdings.map((h) => h.symbol), signalBySymbol);
 
   return (
     <section className="terminal-panel overflow-hidden rounded-panel">
