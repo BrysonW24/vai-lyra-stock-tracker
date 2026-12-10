@@ -128,6 +128,8 @@ export interface Book extends CurrencyTotal {
   pnlPct: number;
   /** The holdings the figures cover. */
   holdings: PortfolioHolding[];
+  /** Every holding in the total with its value in the book's currency (converted at the day's rate when it is another one): what weights are shares of. */
+  valued: Array<{ holding: PortfolioHolding; value: number }>;
   /** What the figures leave out, in plain words; null when they cover the whole book. */
   note: string | null;
   /** Worth of the holdings in `value` that have no cost saved, so are in no gain. */
@@ -180,6 +182,7 @@ export function bookTotals(holdings: PortfolioHolding[], preferred = 'USD', cash
     ...own,
     pnlPct: own.cost > 0 ? (own.pnl / own.cost) * 100 : Number.NaN,
     holdings: own_,
+    valued: covered.map((holding) => ({ holding, value: into(holding.marketValue, currencyOf(holding)) })),
     uncostedValue: finiteSum(uncosted.map((holding) => into(holding.marketValue, currencyOf(holding)) ?? holding.marketValue)),
     gainNote: gainNotes(covered),
     noGain: noGainWords(covered),

@@ -142,4 +142,14 @@ describe('every account surface draws the same book total (row 297)', () => {
   it('keeps `holdings` to the book\'s own currency, so rankings and charts never sort across currencies', () => {
     expect(bookOf(account).holdings.map((h) => h.symbol)).toEqual(['BHP.AX']);
   });
+
+  it('weights are shares of the whole total: NVDA with a CBA holding is not 100% (V5-055)', () => {
+    const book = bookOf(account);
+    const total = book.valued.reduce((sum, v) => sum + v.value, 0);
+    expect(total).toBeCloseTo(book.value, 2);
+    const nvda = book.valued.find((v) => v.holding.symbol === 'NVDA')!;
+    expect(nvda.value / total).toBeLessThan(0.5);
+    expect(nvda.value / total).toBeGreaterThan(0.2);
+    expect(book.valued.map((v) => v.holding.symbol).sort()).toEqual(['BHP.AX', 'NVDA']);
+  });
 });
