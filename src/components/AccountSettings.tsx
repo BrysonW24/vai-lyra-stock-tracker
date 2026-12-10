@@ -534,6 +534,12 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
                     : `AI is included free for ${trialDaysLeft} more ${trialDaysLeft === 1 ? 'day' : 'days'}. After that, add your own provider key below to keep AI on - your watchlist, portfolio and alerts are unaffected either way.`}
                 </div>
               )}
+              <p className="text-[11px] leading-relaxed text-ink-2" data-testid="ai-plain-line">
+                Lyra explains in plain English. {effectiveHosted ? 'No key needed.' : 'Add your own key below to turn it on.'}
+              </p>
+              <details className="rounded-cell border border-line bg-chrome p-2.5" open={!effectiveHosted || undefined}>
+                <summary className="cursor-pointer text-[12px] font-semibold text-ink-title">Advanced: choose a different AI or use your own key</summary>
+                <div className="mt-2.5 space-y-2.5">
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className={labelClass} htmlFor="acct-provider">Model</label>
@@ -662,6 +668,8 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
                   </span>
                 </span>
               </label>
+                </div>
+              </details>
 
               <label className="flex cursor-pointer items-start gap-2 rounded-cell border border-line bg-chrome p-2.5">
                 <input
