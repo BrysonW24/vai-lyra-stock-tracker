@@ -38,7 +38,7 @@ describe('/settings on Solo', () => {
     expect(scored.length).toBeGreaterThan(0);
     expect(rest).toBeGreaterThan(0);
     const { container } = render(<SettingsPanel data={data} />);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(`${scored.length} names scored daily in this build`);
+    expect(screen.getByRole('heading', { level: 2, name: `${scored.length} names scored daily in this build` }).textContent).toBe(`${scored.length} names scored daily in this build`);
     const first = container.querySelector('table') as HTMLTableElement;
     expect(first.closest('details')).toBeNull();
     expect(rowsIn(first)).toHaveLength(scored.length);
@@ -84,7 +84,7 @@ describe('/settings on an account', () => {
   it('still lists every name in one table, with no fold', () => {
     const data: DashboardData = { ...demoDashboardData, mode: 'supabase' };
     const { container } = render(<SettingsPanel data={data} />);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Ticker universe');
+    expect(screen.getByRole('heading', { level: 2, name: 'Ticker universe' }).textContent).toBe('Ticker universe');
     expect(container.querySelectorAll('details')).toHaveLength(0);
     expect(container.querySelectorAll('table')).toHaveLength(1);
     expect(rowsIn(container)).toHaveLength(data.tickers.length);

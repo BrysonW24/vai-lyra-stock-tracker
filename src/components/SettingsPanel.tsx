@@ -35,7 +35,7 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
     <section className="grid gap-3 lg:grid-cols-[1fr_360px]">
       <div className="terminal-panel overflow-hidden">
         <div className="flex items-center justify-between border-b border-line px-3 py-2">
-          <h1 className={pageTitleClass}>{solo ? `${scoredRows.length} names scored daily in this build` : 'Ticker universe'}</h1>
+          <h2 className={pageTitleClass}>{solo ? `${scoredRows.length} names scored daily in this build` : 'Ticker universe'}</h2>
           <SlidersHorizontal size={16} className="text-ink-3" />
         </div>
         {solo ? (
