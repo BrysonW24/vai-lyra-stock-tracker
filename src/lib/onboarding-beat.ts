@@ -80,7 +80,9 @@ async function saveToAccount(beat: Beat, state: OnboardingState, added: Set<stri
     const ok = await post('/api/portfolio', {
       symbol,
       quantity: holding.quantity,
-      averageBuyPrice: holding.averageBuyPrice,
+      // A blank price is sent as no price: the account keeps the holding with no cost saved. Left
+      // out, the API refused the whole row as missing a field.
+      averageBuyPrice: holding.averageBuyPrice && holding.averageBuyPrice > 0 ? holding.averageBuyPrice : null,
       purchaseDate: holding.purchaseDate,
       notes: holding.notes,
     });
@@ -110,6 +112,7 @@ function saveToDevice(beat: Beat, state: OnboardingState, demoTour: boolean): st
     const entered = ready.map((h) => ({
       symbol: h.symbol,
       quantity: h.quantity,
+      // On this device 0 is how a holding with no cost is stored (Portfolio reads it as "No cost saved").
       averageBuyPrice: h.averageBuyPrice || 0,
       purchaseDate: h.purchaseDate,
       notes: h.notes,

@@ -662,7 +662,9 @@ export default function OnboardingPage() {
               holdings: readyHoldings.map(h => ({
                 symbol: h.symbol,
                 quantity: h.quantity,
-                averageBuyPrice: h.averageBuyPrice || 0, // No price is refused by the API, and named below.
+                // A blank price is sent as no price, never as 0: the account keeps the holding with
+                // no cost saved. (It used to send 0, which the API refused as a free position.)
+                averageBuyPrice: h.averageBuyPrice && h.averageBuyPrice > 0 ? h.averageBuyPrice : null,
                 purchaseDate: h.purchaseDate,
                 notes: h.notes,
               })),
@@ -697,6 +699,7 @@ export default function OnboardingPage() {
       const typedHoldings = readyHoldings.map((holding) => ({
         symbol: holding.symbol,
         quantity: holding.quantity,
+        // On this device 0 is how a holding with no cost is stored (Portfolio reads it as "No cost saved").
         averageBuyPrice: holding.averageBuyPrice || 0,
         purchaseDate: holding.purchaseDate,
         notes: holding.notes,

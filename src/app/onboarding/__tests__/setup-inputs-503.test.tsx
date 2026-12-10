@@ -303,3 +303,43 @@ describe('a holding with no share count is never saved as one share', () => {
     await waitFor(() => expect(writes.map((write) => write.body.symbol)).toEqual(['CBA.AX']));
   });
 });
+
+// Follow-up from the check of #411 and #419: a blank price went to the account as 0 (full run), which
+// the API refuses as a free position, or as nothing at all (the holdings question on its own), which
+// the API refused as a missing field. It is now sent as no price, and the holding is kept with no cost.
+describe('a holding with no price is saved with no cost, never as 0', () => {
+  const NO_PRICE = [
+    { symbol: 'NVDA', quantity: 2 },
+    { symbol: 'CBA.AX', quantity: 3, averageBuyPrice: 90 },
+  ];
+
+  it('finishing setup on an account sends no price for the blank one and the typed price for the other', async () => {
+    configured = true;
+    saveOnboardingProgress({
+      state: { ...createInitialOnboardingState('full_setup'), completedSteps: [1, 2, 3, 4, 5, 6, 7, 8], portfolio: NO_PRICE },
+      currentStep: 9,
+      phase: 'questionnaire',
+      savedAt: '2026-12-10T00:00:00Z',
+    });
+    window.history.replaceState(null, '', '/onboarding');
+    render(<OnboardingPage />);
+    fireEvent.click(await screen.findByText('Open command centre'));
+    await waitFor(() => expect(writes.some((write) => write.url === '/api/portfolio')).toBe(true));
+    const sent = writes.find((write) => write.url === '/api/portfolio')!.body.holdings as Array<Record<string, unknown>>;
+    expect(sent.map((row) => [row.symbol, row.quantity, row.averageBuyPrice])).toEqual([
+      ['NVDA', 2, null],
+      ['CBA.AX', 3, 90],
+    ]);
+  });
+
+  it('the holdings question on its own, on an account, does the same', async () => {
+    configured = true;
+    const state = { ...createInitialOnboardingState('full_setup'), portfolio: NO_PRICE };
+    const failed = await saveOnboardingBeat('holdings', state, { localMode: false, demoTour: false, added: new Set() });
+    expect(failed).toEqual([]);
+    expect(writes.filter((write) => write.url === '/api/portfolio').map((write) => [write.body.symbol, write.body.averageBuyPrice])).toEqual([
+      ['NVDA', null],
+      ['CBA.AX', 90],
+    ]);
+  });
+});
