@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { buildTradePlan, renderTradePlanText, type TradePlanFlag } from '@/lib/edge/trade-plan';
 import type { ExpectancyInput } from '@/lib/edge/expectancy';
+import { FIELD_INVALID_CLASS, FieldError, fieldErrorProps } from '@/components/forms/FieldError';
+import { planProblems } from '@/components/forms/checks';
 import { formatCurrency } from '@/lib/format';
 import {
   loadLocalHoldings,
@@ -184,7 +186,14 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
   );
 
   const cur = (n: number | null) => (n === null ? '-' : formatCurrency(n, activeCurrency));
-  const planReady = Number(entryPrice) > 0;
+  // What is wrong with each box, said under it. No figure is worked out from a box that is wrong.
+  const problems = planProblems({ entry: Number(entryPrice), stop: stopPrice, target: targetPrice, account: Number(accountSize), riskPct: Number(riskPct), maxPositionPct: Number(maxPositionPct) });
+  // An entry box that is still empty is a box to fill, not a mistake: it gets the prompt, not the red line.
+  const entryEmpty = Number(entryPrice) === 0;
+  if (entryEmpty) delete problems.entry;
+  const problemCount = Object.keys(problems).length;
+  const planReady = problemCount === 0 && !entryEmpty;
+  const fieldCls = (problem?: string) => (problem ? `${inputCls} ${FIELD_INVALID_CLASS}` : inputCls);
 
   const copyTicket = async () => {
     try {
@@ -217,7 +226,7 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
       {!capitalOnFile && (
         <div className="rounded-cell border border-blue-focus/40 bg-blue-tint/60 px-3 py-2 text-xs text-blue-info">
           No account capital is on file, so this starts from a {formatCurrency(defaultAccountSize, activeCurrency)} example.
-          Set your available cash in <Link href="/onboarding" className="underline">guided setup</Link> and the plan will size against your real balance.
+          Set your available cash in <Link href="/onboarding?replay=1" className="underline">guided setup</Link> and the plan will size against your real balance.
         </div>
       )}
 
@@ -227,8 +236,8 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
           <div className="border-b border-line px-3 py-3 text-sm font-semibold text-ink">Your inputs</div>
           <div className="space-y-3 px-3 py-3">
             <div>
-              <label className={labelCls}>Symbol</label>
-              <select className={inputCls} value={symbol} onChange={(e) => onPickSymbol(e.target.value)}>
+              <label className={labelCls} htmlFor="plan-symbol">Symbol</label>
+              <select id="plan-symbol" className={inputCls} value={symbol} onChange={(e) => onPickSymbol(e.target.value)}>
                 {sorted.map((s) => (
                   <option key={s.symbol} value={s.symbol}>
                     {s.symbol}
@@ -237,35 +246,46 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
                 ))}
               </select>
             </div>
-            <div className="grid grid-cols-3 gap-2">
-              <div>
-                <label className={labelCls}>
-                  Entry{soloMode || activeCurrency.toUpperCase() !== 'USD' ? ` (${activeCurrency})` : ''}
-                </label>
-                <input type="number" className={inputCls} value={entryPrice} onChange={(e) => setEntryPrice(Number(e.target.value))} />
+            {/* The boxes of a row stay level; each row's sentences sit under the whole row, in box order. */}
+            <div>
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className={labelCls} htmlFor="plan-entry">
+                    Entry{soloMode || activeCurrency.toUpperCase() !== 'USD' ? ` (${activeCurrency})` : ''}
+                  </label>
+                  <input id="plan-entry" type="number" inputMode="decimal" min="0" className={fieldCls(problems.entry)} value={entryPrice} onChange={(e) => setEntryPrice(Number(e.target.value))} {...fieldErrorProps('plan-entry-error', problems.entry)} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="plan-stop">Stop</label>
+                  <input id="plan-stop" type="number" inputMode="decimal" min="0" className={fieldCls(problems.stop)} placeholder="none" value={stopPrice} onChange={(e) => setStopPrice(e.target.value === '' ? '' : Number(e.target.value))} {...fieldErrorProps('plan-stop-error', problems.stop)} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="plan-target">Target</label>
+                  <input id="plan-target" type="number" inputMode="decimal" min="0" className={fieldCls(problems.target)} placeholder="none" value={targetPrice} onChange={(e) => setTargetPrice(e.target.value === '' ? '' : Number(e.target.value))} {...fieldErrorProps('plan-target-error', problems.target)} />
+                </div>
               </div>
-              <div>
-                <label className={labelCls}>Stop</label>
-                <input type="number" className={inputCls} placeholder="none" value={stopPrice} onChange={(e) => setStopPrice(e.target.value === '' ? '' : Number(e.target.value))} />
-              </div>
-              <div>
-                <label className={labelCls}>Target</label>
-                <input type="number" className={inputCls} placeholder="none" value={targetPrice} onChange={(e) => setTargetPrice(e.target.value === '' ? '' : Number(e.target.value))} />
-              </div>
+              <FieldError id="plan-entry-error" message={problems.entry} />
+              <FieldError id="plan-stop-error" message={problems.stop} />
+              <FieldError id="plan-target-error" message={problems.target} />
             </div>
-            <div className="grid grid-cols-3 gap-2">
-              <div>
-                <label className={labelCls}>Account</label>
-                <input type="number" className={inputCls} value={accountSize} onChange={(e) => setAccountSize(Number(e.target.value))} />
+            <div>
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className={labelCls} htmlFor="plan-account">Account</label>
+                  <input id="plan-account" type="number" inputMode="decimal" min="0" className={fieldCls(problems.account)} value={accountSize} onChange={(e) => setAccountSize(Number(e.target.value))} {...fieldErrorProps('plan-account-error', problems.account)} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="plan-risk">Risk %</label>
+                  <input id="plan-risk" type="number" inputMode="decimal" min="0.1" max="5" step="0.25" className={fieldCls(problems.riskPct)} value={riskPct} onChange={(e) => setRiskPct(Number(e.target.value))} {...fieldErrorProps('plan-risk-error', problems.riskPct)} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="plan-maxpos">Max pos %</label>
+                  <input id="plan-maxpos" type="number" inputMode="decimal" min="1" max="100" className={fieldCls(problems.maxPositionPct)} value={maxPositionPct} onChange={(e) => setMaxPositionPct(Number(e.target.value))} {...fieldErrorProps('plan-maxpos-error', problems.maxPositionPct)} />
+                </div>
               </div>
-              <div>
-                <label className={labelCls}>Risk %</label>
-                <input type="number" step="0.25" className={inputCls} value={riskPct} onChange={(e) => setRiskPct(Number(e.target.value))} />
-              </div>
-              <div>
-                <label className={labelCls}>Max pos %</label>
-                <input type="number" className={inputCls} value={maxPositionPct} onChange={(e) => setMaxPositionPct(Number(e.target.value))} />
-              </div>
+              <FieldError id="plan-account-error" message={problems.account} />
+              <FieldError id="plan-risk-error" message={problems.riskPct} />
+              <FieldError id="plan-maxpos-error" message={problems.maxPositionPct} />
             </div>
             <div className="flex flex-wrap gap-4 pt-1">
               <label className="flex items-center gap-2 text-xs text-ink-2 max-sm:min-h-[44px]">
@@ -317,13 +337,27 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
             </div>
           ) : (
             <div className="px-3 py-6 text-center">
-              <p className="text-sm font-semibold text-ink-title">
-                Enter a positive {activeCurrency} entry price
-              </p>
-              <p className="mt-1 text-xs text-ink-3">
-                Lyra will calculate the size, costs, and risk only after the
-                currency-adjusted input is complete.
-              </p>
+              {problemCount === 0 ? (
+                <>
+                  <p className="text-sm font-semibold text-ink-title">
+                    Enter a positive {activeCurrency} entry price
+                  </p>
+                  <p className="mt-1 text-xs text-ink-3">
+                    Lyra will calculate the size, costs, and risk only after the
+                    currency-adjusted input is complete.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm font-semibold text-ink-title">
+                    {problemCount === 1 ? 'One box needs fixing' : `${problemCount} boxes need fixing`}
+                  </p>
+                  <p className="mt-1 text-xs text-ink-3">
+                    Each one says what to type underneath it. The size, costs and risk appear here as soon
+                    as they are fixed. Nothing is worked out from a figure that is wrong.
+                  </p>
+                </>
+              )}
             </div>
           )}
         </div>

@@ -10,7 +10,9 @@ import {
   WatchlistItem,
   calculateSetupCompleteness,
   effectiveStepsFor,
+  type AlertPreferences,
 } from '@/lib/onboarding';
+import { getPushSupportStatus } from '@/lib/push/client';
 import { accountSave } from '@/lib/account-save';
 import { loadSavedProfile } from '@/lib/saved-profile';
 import { syncOperatorProfile } from '@/lib/sync-onboarding';
@@ -19,11 +21,14 @@ import { saveLocalWatchlist, loadLocalWatchlist } from '@/lib/local-watchlist';
 import { saveAlertPrefsWithStatus, resolveOnboardingAlertMode, type AlertMode } from '@/lib/alert-prefs';
 import {
   alertsAnswered,
+  alreadyHeldNotice,
   answeredProfile,
   capitalAnswered,
   classifySaveResponse,
   holdingsToSave,
   noCountFailure,
+  holdingsToAdd,
+  loadHeldTickers,
   profileAnswered,
   shouldBlockCompletion,
   strategyAnswered,
@@ -102,6 +107,26 @@ export default function OnboardingPage() {
    */
   const [singleBeat, setSingleBeat] = useState<Beat | null>(null);
   const addedHoldings = useRef(new Set<string>());
+  /**
+   * The tickers the account already holds; null until read, or when it cannot be. The whole setup
+   * only adds to a book: a held ticker is left alone and its row says so.
+   */
+  const [heldTickers, setHeldTickers] = useState<Set<string> | null>(null);
+  /** The reader moved the Push switch on this visit, on a browser that has granted Push. */
+  const pushChanged = useRef(false);
+
+  // Read once which tickers the account already holds, so the holdings step can say so beside one.
+  useEffect(() => {
+    const demoTour = typeof document !== 'undefined' && /(?:^|;\s*)lyra_demo=1(?:;|$)/.test(document.cookie);
+    if (!isSupabaseConfigured() || demoTour) return;
+    let live = true;
+    void loadHeldTickers().then((held) => {
+      if (live && held) setHeldTickers((known) => new Set([...(known ?? []), ...held]));
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   // Mount: resume from a saved checkpoint if one exists (so a returning user picks up where they
   // left off), otherwise start a fresh setup. Done in an effect (client-only) to avoid an SSR/
@@ -405,10 +430,17 @@ export default function OnboardingPage() {
       const returning = await alreadySetUp(localMode);
       const keepProfile = returning && !profileAnswered(state.profile);
       const keepCapital = returning && !capitalAnswered(state.capital);
-      const keepAlerts = returning && !alertsAnswered(state.alerts);
+      const pushGranted = getPushSupportStatus().permission === 'granted';
+      const keepAlerts = returning && !alertsAnswered(state.alerts, { granted: pushGranted, changed: pushChanged.current });
       const profileToSave = returning ? (keepProfile ? undefined : answeredProfile(state.profile)) : state.profile;
       const capitalToSave = keepCapital ? undefined : state.capital;
-      const alertsToSave = keepAlerts ? undefined : state.alerts;
+      // On a browser that has not granted Push the step shows it off by itself. A second run sends the
+      // other choices without it, so that "off" is never written over a saved "on".
+      const alertsToSave = keepAlerts
+        ? undefined
+        : returning && state.alerts && !pushGranted && !pushChanged.current
+          ? ({ ...state.alerts, pushEnabled: undefined } as unknown as AlertPreferences)
+          : state.alerts;
       const strategyToSave = returning && !strategyAnswered(state.strategy) ? undefined : state.strategy;
 
       // Sync operator profile + capital + strategy + alerts so AI can ground on user constraints.
@@ -458,9 +490,13 @@ export default function OnboardingPage() {
       // Submit the typed holdings. The endpoint adds them and updates a ticker already held; it
       // never drops a holding that was not typed here. An empty list is not sent at all.
       // Skipped on the session-less demo tour (would 401); saveLocalHoldings below is its truth.
+      // A ticker already held is not sent: setup only adds, and the endpoint leaves a held ticker
+      // alone as well, naming it back when this page did not know it was held.
+      const notHeld = holdingsToAdd(state.portfolio, heldTickers, addedHoldings.current);
       // A row with no share count is not saved and is named, never saved as one share.
-      const { ready: readyHoldings, noCount } = holdingsToSave(state.portfolio);
+      const { ready: readyHoldings, noCount } = holdingsToSave(notHeld);
       realFailures.push(...noCountFailure(noCount));
+      let leftAlone: string[] = [];
       if (readyHoldings.length > 0 && !demoTour) {
         try {
           const res = await accountSave('/api/portfolio', {
@@ -480,9 +516,16 @@ export default function OnboardingPage() {
           if (classifySaveResponse({ ok: res.ok, body }) === 'failed') {
             console.error('Failed to save holdings:', body?.error || `HTTP ${res.status}`);
             realFailures.push('your portfolio holdings');
-          } else if (Array.isArray(body.skipped) && body.skipped.length > 0) {
-            // The server saved the rest; these never landed, so say which.
-            realFailures.push(`holdings for ${body.skipped.join(', ')} (check the ticker, quantity and price)`);
+          } else {
+            for (const symbol of Array.isArray(body.added) ? (body.added as string[]) : []) addedHoldings.current.add(symbol.toUpperCase().trim());
+            if (Array.isArray(body.alreadyHeld) && body.alreadyHeld.length > 0) {
+              leftAlone = (body.alreadyHeld as string[]).map((symbol) => symbol.toUpperCase().trim());
+              setHeldTickers((known) => new Set([...(known ?? []), ...leftAlone]));
+            }
+            if (Array.isArray(body.skipped) && body.skipped.length > 0) {
+              // The server saved the rest; these never landed, so say which.
+              realFailures.push(`holdings for ${body.skipped.join(', ')} (check the ticker, quantity and price)`);
+            }
           }
         } catch (error) {
           console.error('Failed to save holdings:', error);
@@ -560,6 +603,12 @@ export default function OnboardingPage() {
         setSaveError(
           `We could not save ${realFailures.join(', ')}. Your entries are kept - check your connection and tap Finish to retry.`,
         );
+        return;
+      }
+      // The book could not be read when the holdings were typed, so the reader was never told a ticker
+      // was already held. Say it once before finishing; the next tap does not send it again.
+      if (leftAlone.length > 0) {
+        setSaveError(`${alreadyHeldNotice(leftAlone)} Everything else is saved - tap Finish to carry on.`);
         return;
       }
 
@@ -711,6 +760,7 @@ export default function OnboardingPage() {
             portfolio={state.portfolio}
             onChange={(portfolio) => setState({ ...state, portfolio })}
             onNext={handleNext}
+            held={singleBeat ? null : heldTickers}
           />
         );
 
@@ -730,7 +780,12 @@ export default function OnboardingPage() {
         return (
           <AlertPreferencePanel
             alerts={state.alerts!}
-            onChange={(alerts) => setState({ ...state, alerts })}
+            onChange={(alerts) => {
+              // The step switches Push off by itself where it is not granted; with it granted (turning
+              // it on is what grants it) a move of the switch is the reader's own.
+              if (alerts.pushEnabled !== state.alerts?.pushEnabled && getPushSupportStatus().permission === 'granted') pushChanged.current = true;
+              setState({ ...state, alerts });
+            }}
             onNext={handleNext}
           />
         );

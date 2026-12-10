@@ -98,7 +98,7 @@ export function SetupSummaryCard({ state, onFinish, isSaving }: SetupSummaryCard
         </div>
         <p className="mt-2 text-[11px] leading-snug text-ink-2">
           {soloMode
-            ? `Ready. Next, Lyra scores ${SOLO_SCORED}; others show price only. You can add holdings and trade snapshots anytime.`
+            ? 'Ready. Open your dashboard next, then add holdings and trade snapshots whenever you like.'
             : 'Ready to scan. You can add holdings, trade snapshots and tune alerts anytime from the dashboard.'}
         </p>
       </div>

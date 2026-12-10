@@ -1,6 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_ALERTS, DEFAULT_STRATEGY } from '@/lib/onboarding';
-import { alertsAnswered, answeredProfile, capitalAnswered, classifySaveResponse, profileAnswered, shouldBlockCompletion, strategyAnswered } from '@/lib/onboarding-save';
+import {
+  alertsAnswered,
+  alreadyHeldNotice,
+  answeredProfile,
+  capitalAnswered,
+  classifySaveResponse,
+  holdingsToAdd,
+  profileAnswered,
+  shouldBlockCompletion,
+  strategyAnswered,
+} from '@/lib/onboarding-save';
 
 /**
  * 2026-07-27 audit V7: handleFinish's save orchestration - the most user-critical logic in the
@@ -81,10 +91,39 @@ describe('what counts as answered in one run of setup', () => {
     expect(alertsAnswered({ ...DEFAULT_ALERTS, digestTime: '07:30' })).toBe(true);
   });
 
+  it('Push counts as an answer only where this browser has granted it, or the reader moved the switch', () => {
+    // Not granted: the step shows Push off by itself, so "off" is not the reader's answer.
+    expect(alertsAnswered({ ...DEFAULT_ALERTS, pushEnabled: false }, { granted: false })).toBe(false);
+    // Granted: the step opens on Push on, so "off" is a choice and "on" is how it opened.
+    expect(alertsAnswered({ ...DEFAULT_ALERTS, pushEnabled: false }, { granted: true })).toBe(true);
+    expect(alertsAnswered({ ...DEFAULT_ALERTS, pushEnabled: true }, { granted: true })).toBe(false);
+    // Turning Push on is what grants it, so the switch then matches the default: the move itself counts.
+    expect(alertsAnswered({ ...DEFAULT_ALERTS, pushEnabled: true }, { granted: true, changed: true })).toBe(true);
+  });
+
   it('the strategy the step opens on is not an answer', () => {
     expect(strategyAnswered(undefined)).toBe(false);
     expect(strategyAnswered(DEFAULT_STRATEGY)).toBe(false);
     expect(strategyAnswered({ ...DEFAULT_STRATEGY, overrides: { rsiLow: 30 } })).toBe(true);
     expect(strategyAnswered({ strategyId: 'another-strategy', overrides: {} })).toBe(true);
+  });
+});
+
+describe('setup only adds to a book', () => {
+  const typed = [{ symbol: 'nvda ' }, { symbol: 'AMD' }, { symbol: 'CBA.AX' }];
+
+  it('does not send a ticker already held, or one an earlier try of this run added', () => {
+    expect(holdingsToAdd(typed, new Set(['NVDA']), new Set())).toEqual([{ symbol: 'AMD' }, { symbol: 'CBA.AX' }]);
+    expect(holdingsToAdd(typed, new Set(['NVDA']), new Set(['AMD']))).toEqual([{ symbol: 'CBA.AX' }]);
+    expect(holdingsToAdd(typed, new Set(['NVDA', 'AMD', 'CBA.AX']), new Set())).toEqual([]);
+  });
+
+  it('sends everything when the book could not be read: the endpoint then leaves a held ticker alone', () => {
+    expect(holdingsToAdd(typed, null, new Set())).toEqual(typed);
+  });
+
+  it('says which tickers were left alone, for one and for several', () => {
+    expect(alreadyHeldNotice(['NVDA'])).toBe('You already hold NVDA, so it was left as it is. Change it in Portfolio.');
+    expect(alreadyHeldNotice(['NVDA', 'AMD'])).toBe('You already hold NVDA, AMD, so they were left as they are. Change them in Portfolio.');
   });
 });

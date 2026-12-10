@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadAlertPrefs, saveAlertPrefsOnDevice } from '@/lib/alert-prefs';
 import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, saveLocalWatchlist } from '@/lib/local-watchlist';
-import { createInitialOnboardingState, type OnboardingState } from '@/lib/onboarding';
+import { createInitialOnboardingState, DEFAULT_ALERTS, type OnboardingState } from '@/lib/onboarding';
 import { saveOnboardingProgress } from '@/lib/onboarding-progress';
 import { loadOnboardingSummary, saveOnboardingSummary, type OnboardingSummary } from '@/lib/onboarding-summary';
 
@@ -43,6 +43,9 @@ interface Write {
 const writes: Write[] = [];
 /** What GET /api/onboarding answers: the account's saved profile. */
 let savedProfile: Record<string, unknown> | null = null;
+/** The tickers the account's book holds. Null: the page cannot read the book (the endpoint still can). */
+let heldOnAccount: string[] = [];
+let bookReadable = true;
 
 const SAVED: OnboardingSummary = {
   onboarded: true,
@@ -68,6 +71,8 @@ beforeEach(() => {
   configured = false;
   accountOnboarded = false;
   savedProfile = null;
+  heldOnAccount = [];
+  bookReadable = true;
   writes.length = 0;
   updateUser.mockClear();
   document.cookie = 'lyra_onboarded=; path=/; max-age=0';
@@ -76,14 +81,26 @@ beforeEach(() => {
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
     if (method !== 'GET') writes.push({ method, url, body: JSON.parse(String(init?.body ?? '{}')) });
-    const body = method === 'GET' && url === '/api/onboarding' ? { ok: true, profile: savedProfile } : { ok: true, inserted: 1, skipped: [] };
-    return { ok: true, status: 200, json: async () => body };
+    if (method === 'GET' && url === '/api/onboarding') return { ok: true, status: 200, json: async () => ({ ok: true, profile: savedProfile }) };
+    if (method === 'GET' && url === '/api/portfolio') {
+      return { ok: bookReadable, status: bookReadable ? 200 : 500, json: async () => (bookReadable ? { ok: true, held: heldOnAccount } : { ok: false }) };
+    }
+    if (method === 'PUT' && url === '/api/portfolio') {
+      // The endpoint's own rule: a held ticker is left alone and named back, the others are added.
+      const sent = (JSON.parse(String(init?.body)).holdings as Array<{ symbol: string }>).map((holding) => holding.symbol);
+      const alreadyHeld = sent.filter((symbol) => heldOnAccount.includes(symbol));
+      const added = sent.filter((symbol) => !heldOnAccount.includes(symbol));
+      heldOnAccount = [...heldOnAccount, ...added];
+      return { ok: true, status: 200, json: async () => ({ ok: true, inserted: added.length, skipped: [], added, alreadyHeld }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ ok: true, inserted: 1, skipped: [] }) };
   });
 });
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  delete (navigator as unknown as Record<string, unknown>).serviceWorker;
   window.history.replaceState(null, '', '/');
 });
 
@@ -98,6 +115,12 @@ async function finishRun(typed: Partial<OnboardingState> = {}) {
   window.history.replaceState(null, '', '/onboarding?replay=1');
   render(<OnboardingPage />);
   fireEvent.click(await screen.findByText('Open command centre'));
+}
+/** A browser that has granted Push: a service worker, a push manager and a granted Notification. */
+function grantPush() {
+  Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: {} });
+  vi.stubGlobal('PushManager', class {});
+  vi.stubGlobal('Notification', { permission: 'granted' });
 }
 const finishedOnDevice = () => waitFor(() => expect(document.cookie).toContain('lyra_onboarded=1'));
 const finishedOnAccount = () => waitFor(() => expect(updateUser).toHaveBeenCalled());
@@ -193,6 +216,101 @@ describe('a second run of setup on an account', () => {
     expect(to('/api/portfolio')[0].method).toBe('PUT');
     expect((to('/api/portfolio')[0].body.holdings as unknown[]).length).toBe(1);
     expect(to('/api/onboarding')).toEqual([]);
+  });
+
+  it('a typed ticker the account already holds is not sent, so its lots are left alone; the new one is', async () => {
+    heldOnAccount = ['NVDA'];
+    await finishRun({
+      portfolio: [
+        { symbol: 'NVDA', quantity: 1, averageBuyPrice: 500 },
+        { symbol: 'AMD', quantity: 2, averageBuyPrice: 100 },
+      ],
+    });
+    await finishedOnAccount();
+    expect(to('/api/portfolio')).toHaveLength(1);
+    expect((to('/api/portfolio')[0].body.holdings as Array<{ symbol: string }>).map((holding) => holding.symbol)).toEqual(['AMD']);
+  });
+
+  it('when the only typed ticker is already held, nothing is sent to the book at all', async () => {
+    heldOnAccount = ['NVDA'];
+    await finishRun({ portfolio: [{ symbol: 'NVDA', quantity: 1, averageBuyPrice: 500 }] });
+    await finishedOnAccount();
+    expect(to('/api/portfolio')).toEqual([]);
+  });
+
+  it('when the book cannot be read, the endpoint leaves the held ticker alone and the reader is told before finishing', async () => {
+    heldOnAccount = ['NVDA'];
+    bookReadable = false;
+    await finishRun({
+      portfolio: [
+        { symbol: 'NVDA', quantity: 1, averageBuyPrice: 500 },
+        { symbol: 'AMD', quantity: 2, averageBuyPrice: 100 },
+      ],
+    });
+    const notice = await screen.findByRole('alert');
+    expect(notice.textContent).toContain('You already hold NVDA, so it was left as it is. Change it in Portfolio.');
+    expect(updateUser).not.toHaveBeenCalled();
+
+    // The second tap finishes, and sends neither the held ticker nor the one already added.
+    fireEvent.click(screen.getByText('Open command centre'));
+    await finishedOnAccount();
+    expect(to('/api/portfolio')).toHaveLength(1);
+  });
+
+  it('the holdings step says a typed ticker is already held, asks for no figures, and lets the reader go on', async () => {
+    heldOnAccount = ['NVDA'];
+    saveOnboardingProgress({
+      state: { ...createInitialOnboardingState('full_setup'), completedSteps: [1, 2, 3, 4], portfolio: [{ symbol: 'NVDA' }, { symbol: 'AMD', quantity: 2, averageBuyPrice: 100 }] },
+      currentStep: 5,
+      phase: 'questionnaire',
+      savedAt: '2026-12-10T00:00:00Z',
+    });
+    window.history.replaceState(null, '', '/onboarding?replay=1');
+    render(<OnboardingPage />);
+
+    const note = await screen.findByText('You already hold NVDA. Change it in Portfolio.');
+    expect(note.className).toContain('text-xs');
+    // One pair of boxes, for AMD: the held ticker has none to fill in.
+    expect(screen.getAllByPlaceholderText('Qty').filter((box) => !box.closest('.hidden'))).toHaveLength(1);
+    expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('a run that only switched Push off, on a browser that has granted it, saves that', async () => {
+    grantPush();
+    await finishRun({ alerts: { ...DEFAULT_ALERTS, pushEnabled: false } });
+    await finishedOnAccount();
+    expect(to('/api/onboarding')).toHaveLength(1);
+    expect((to('/api/onboarding')[0].body.alerts as Record<string, unknown>).pushEnabled).toBe(false);
+    expect(to('/api/onboarding')[0].body.profile).toBeUndefined();
+  });
+
+  it('the Push switch moved in the alerts step is saved, though the switch ends where the step opens', async () => {
+    grantPush();
+    saveOnboardingProgress({
+      state: { ...createInitialOnboardingState('full_setup'), completedSteps: [1, 2, 3, 4, 5, 6, 7] },
+      currentStep: 8,
+      phase: 'questionnaire',
+      savedAt: '2026-12-10T00:00:00Z',
+    });
+    window.history.replaceState(null, '', '/onboarding?replay=1');
+    render(<OnboardingPage />);
+    const push = await screen.findByRole('switch', { name: /iPhone push alerts/i });
+    expect(push.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(push);
+    await waitFor(() => expect(push.getAttribute('aria-checked')).toBe('false'));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(await screen.findByText('Open command centre'));
+
+    await finishedOnAccount();
+    expect((to('/api/onboarding')[0].body.alerts as Record<string, unknown>).pushEnabled).toBe(false);
+  });
+
+  it('another alert changed on a browser that has not granted Push: the choices are sent without Push', async () => {
+    await finishRun({ alerts: { ...DEFAULT_ALERTS, pushEnabled: false, macroAlerts: true } });
+    await finishedOnAccount();
+    const sent = to('/api/onboarding')[0].body.alerts as Record<string, unknown>;
+    expect(sent.macroAlerts).toBe(true);
+    expect('pushEnabled' in sent).toBe(false);
   });
 
   it('one question answered: only that answer is sent, with no blanks, money or alert defaults', async () => {
