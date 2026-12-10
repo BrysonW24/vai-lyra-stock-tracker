@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.193.105] - 2026-12-11
+
+Solo story names its real source.
+
+### Changed
+
+- On Solo the market story no longer says Lyra scan, which Solo never runs. Its lines name the price service the figures come from, and the Drew on line says the same.
+
 ## [0.193.104] - 2026-12-11
 
 The tile strip says what its figures are as of.
@@ -4244,7 +4252,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.193.104...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.193.105...HEAD
+[0.193.105]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.193.104...v0.193.105
 [0.193.104]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.193.0...v0.193.104
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0

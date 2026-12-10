@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.193.105',
+    date: '2026-12-11',
+    title: 'Solo story names its real source',
+    highlights: [
+      'On Solo the market story no longer says Lyra scan, which Solo never runs. Its lines name the price service the figures come from, and the Drew on line says the same.',
+    ],
+  },
+  {
     version: '0.193.104',
     date: '2026-12-11',
     title: 'The tile strip says what its figures are as of',
