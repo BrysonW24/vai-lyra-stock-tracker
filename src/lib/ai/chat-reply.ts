@@ -1,4 +1,4 @@
-import { parseChatReply } from '@/lib/ai/prompts/chat';
+import { namesOnlyAllowedTickers, parseChatReply } from '@/lib/ai/prompts/chat';
 import { plainSignalText } from '@/lib/ai/plain-signal-words';
 
 /**
@@ -8,6 +8,8 @@ import { plainSignalText } from '@/lib/ai/plain-signal-words';
  */
 export function finishChatReply(text: string, ownSuggestions: string[], readerSymbols: Set<string>): { text: string; suggestions: string[] } {
   const tidied = parseChatReply(text, false, readerSymbols);
-  const chips = ownSuggestions.length ? ownSuggestions : tidied.suggestions;
+  // Chips the model call returned itself get the same reader-ticker rule as the parsed ones.
+  const own = ownSuggestions.filter((q) => namesOnlyAllowedTickers(q, readerSymbols));
+  const chips = own.length ? own : tidied.suggestions;
   return { text: plainSignalText(tidied.answer), suggestions: chips.map(plainSignalText) };
 }

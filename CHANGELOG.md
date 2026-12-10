@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.187.94] - 2026-12-11
+## [0.189.81] - 2026-12-11
 
 Subscribe: topic buttons are easy to tap on a phone.
 
@@ -15,7 +15,7 @@ Subscribe: topic buttons are easy to tap on a phone.
 - On a phone the topic buttons on Subscribe and the Lyra link home are now 44px tall, and the Themes and Desks labels sit on their own line above their buttons, so Themes is no longer cut off.
 - The small print at the foot of Subscribe is 12px on a phone.
 
-## [0.187.91] - 2026-12-11
+## [0.189.80] - 2026-12-11
 
 Subscribe: example text in the boxes reads clearly.
 
@@ -23,17 +23,29 @@ Subscribe: example text in the boxes reads clearly.
 
 - On the subscribe page the example text in the boxes (NVDA, QQQ, CRWD and you@example.com) is drawn at 5 to 1 against the page and the box; it was 2.3 to 1, and the page's own colours meant the app-wide fix did not reach it.
 
-## [0.187.86] - 2026-12-11
+## [0.189.0] - 2026-12-11
 
-IPOs, the message schedule and Subscribe on a phone.
+Train 33: one write per exchange day, honest Solo charts, plain words, a market story, chat trades.
 
 ### Changed
 
-- The IPO stat tiles sit two across on a phone and grow to fit, so no figure or label is cut. Company names and the figures in an open listing wrap.
-- On the message schedule the seven day buttons sit four across on a phone, so each one is wide enough to tap; seven across left 35px a day on a small phone.
-- On Subscribe, "(optional)", the Themes and Desks labels and the note under the button are now dark enough to read. The words have not changed.
-- A long title in any side drawer wraps on a phone, and its Close button is a full-size tap target.
-- No text on the IPO page is under 12px on a phone.
+- The scanner writes a name's full price history once per exchange day, not twice: it compares against the newest stored signal at or before the bar and counts the day on the exchange's own calendar, so an ASX session that crosses UTC midnight is one day. On 10 December about 123,645 candle rows had been written twice.
+- Solo charts say what is true: the Economy tab points to the live ABS and RBA figures, Markets and Commodities say only what is not connected, the GDP tile says the headline is the change over the year, and the Saved page uses one name with an empty state that says how to save something.
+- Plain words on the demo: /trading and /small-caps give times in your own time zone and no internal ids, the home tiles say 4 holdings, 6 watched, hourly or daily and Lyra's bot, and the step before the end of the intro tour says Continue.
+- Ticker page: the setup scorecard says in the band 35-50 for an RSI of 36.4 and 0.8x+ confirms for 0.98x volume, and only says wants when the reading is outside the band; the still missing line says RSI is below 50 but not rising yet, and the Price as of tile wraps its words on a phone.
+- Today in the market: a card on the simple home screen and a full page tell the day as stored facts with sources, cut at the US close before the session described, with NYSE half-days and 2026 to 2028 holidays; a day whose headlines could not be read or hit the limit is said so under the story, in your own zone.
+- Ask Lyra: a trade typed in chat shows a card to confirm, the quote it uses says where it came from, and the Open trade log and Undo buttons are 44px tap targets on a phone.
+- The schema check that builds the database from nothing no longer fails from 11am to 9pm in Sydney: two test lots in its trade fee check now differ by price, so they can never collide. Nothing the check proves has changed.
+
+## [0.188.0] - 2026-12-11
+
+Train 32: your own today, phone fixes, a shared Source link.
+
+### Changed
+
+- The app decides today in your day, not the UTC day: before 11am in Sydney an IPO dated today no longer reads as past and the trade-journal, level, dividend and AI checks are no longer a day behind, because the web app uses your device zone in the browser and your saved zone on the server; a new account records your browser's zone at sign-up.
+- IPOs, the message schedule and Subscribe on a phone: the IPO tiles sit two across and grow to fit, the seven day buttons on the message schedule sit four across, Subscribe's labels are dark enough to read, and a long side-drawer title wraps with a full-size Close button.
+- A shared Source link component: the source's name, when it was read in your own zone, and a button that opens the original page; it only links real web addresses and says no link stored instead of pointing nowhere. Screens adopt it as each source's address is listed.
 
 ## [0.187.0] - 2026-12-11
 
@@ -4146,10 +4158,11 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.94...HEAD
-[0.187.94]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.91...v0.187.94
-[0.187.91]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.86...v0.187.91
-[0.187.86]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.187.86
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.81...HEAD
+[0.189.81]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.80...v0.189.81
+[0.189.80]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.189.80
+[0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
+[0.188.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.188.0
 [0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0
 [0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0
 [0.185.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.185.0
