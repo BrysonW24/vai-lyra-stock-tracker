@@ -271,9 +271,10 @@ def test_build_snapshot_strong_entry(base_date, strong_entry_indicators, strong_
     assert snapshot.signal_score_on_entry == 78.0
 
     # Assert forward returns captured
+    # 50 hourly bars reach the 5 day horizon (35) but not 20 (140) or 60 (420): those stay blank.
     assert snapshot.return_5d is not None
-    assert snapshot.return_20d is not None
-    assert snapshot.return_60d is not None
+    assert snapshot.return_20d is None
+    assert snapshot.return_60d is None
     assert snapshot.max_upside_after_entry is not None
     assert snapshot.max_upside_after_entry > 0
 
