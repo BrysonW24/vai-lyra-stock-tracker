@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.178.23] - 2026-12-10
+
+The intro tour says Tour, not Step.
+
+### Changed
+
+- The six-scene intro before setup now reads Tour 1 of 6 instead of Step 1 of 6, so it is not mistaken for setup progress.
+
 ## [0.177.0] - 2026-12-10
 
 Share splits reach your price levels; no setup events without an account; tiles fit a phone.
@@ -3909,7 +3917,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.23...HEAD
+[0.178.23]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.23
 [0.177.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.177.0
 [0.176.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.6...v0.176.0
 [0.175.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.5...v0.175.6

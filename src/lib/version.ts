@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.178.23',
+    date: '2026-12-10',
+    title: 'The intro tour says Tour, not Step',
+    highlights: [
+      'The six-scene intro before setup now reads Tour 1 of 6 instead of Step 1 of 6, so it is not mistaken for setup progress.',
+    ],
+  },
+  {
     version: '0.177.0',
     date: '2026-12-10',
     title: 'Share splits reach your price levels; no setup events without an account; tiles fit a phone',
