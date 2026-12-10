@@ -28,7 +28,8 @@ export const RELEASES: Release[] = [
     title: 'No text under 11px or tick box under 28px on a phone',
     highlights: [
       'A fallback logo badge too small to hold a letter at 11px is drawn as the coloured tile alone; the ticker is printed beside it.',
-      'Labels on the investigation graph paint at 11px or more at every width, up from 9px. On a tablet or laptop the graph used to be drawn 540 to 720px wide, which shrank its labels to about 8 to 10px; it is now 760px wide there and scrolls inside its box on a narrower screen.',
+      'Labels on the investigation graph paint at 11px at every width, up from 9px (and from about 8 to 10px once the drawing was shrunk to fit). The drawing is fitted to its card, so it never scrolls sideways, and its type is sized to stay readable.',
+      'On a phone the investigation graph is a list of every name with what it links to, in place of a drawing that showed one node of seven. Names are written whole, not cut at 21 characters, and ids such as "ai-voice" no longer show as captions.',
       'On a touch screen tick boxes and radio buttons are 28px, up from 24px, and the "Updates" text link has a taller tap area on a phone.',
     ],
   },
