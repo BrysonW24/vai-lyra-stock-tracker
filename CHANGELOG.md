@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.178.49] - 2026-12-10
+
+Setup steps show one idea at a readable size on a phone.
+
+### Changed
+
+- Setup step 3 (Act from the console) no longer crams five components into one card: it shows two tiles and a stacked list of strongest signals, with a neutral example status.
+- Steps 2, 4 and 5 are trimmed to the same rule: one or two components, tiles never more than two across, no clipped or wrapped headings, nothing under 11px.
+- The Example mark sits on one line on every example card.
+- A saved trade with an empty or invalid currency code no longer blanks the whole trade log; it reads as US dollars.
+
 ## [0.178.0] - 2026-12-10
 
 Train 22: RBA alert, share-split levels, safer Telegram connect, honest load states.
@@ -3926,7 +3937,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...HEAD
+[0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49
 [0.178.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.0
 [0.177.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.177.0
 [0.176.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.6...v0.176.0
