@@ -6,6 +6,18 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.189.120] - 2026-12-11
+
+The wire, the daily brief and the ticker page say what their figures mean.
+
+### Changed
+
+- Live Wire score rows say where the score went, over which interval and where that leaves the name - score rose to 55 since the previous trading day, not yet a setup - in place of score rising next to no signal, and each ticker opens its page.
+- The rotating tip card no longer wears an Advice chip: Lyra is research only, so that kind of card is called a Tip.
+- The daily brief says when its market figures are sample figures, and its watchlist line comes from the same rule state as the watchlist, so it no longer calls a name 11.5% away while the next card says it reached your level.
+- A ticker with no earnings date says no date in the next 35 days of the calendar and links to the calendar.
+- Holdings momentum names any holding Lyra does not score, says it has no panel, and no longer counts it as one of the panels.
+
 ## [0.189.0] - 2026-12-11
 
 Train 33: one write per exchange day, honest Solo charts, plain words, a market story, chat trades.
@@ -4141,7 +4153,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.120...HEAD
+[0.189.120]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.189.120
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
 [0.188.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.188.0
 [0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0

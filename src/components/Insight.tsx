@@ -10,14 +10,15 @@ type InsightMode = 'panel' | 'slider';
 const MODE_KEY = 'lyra.insightMode.v1';
 const TAPE_FACTS = FINANCE_FACTS.slice(0, 16);
 
-const CATEGORY_LABEL: Record<FactCategory, string> = {
+export const CATEGORY_LABEL: Record<FactCategory, string> = {
   definition: 'Definition',
   history: 'History',
   mechanics: 'How it works',
   concept: 'Concept',
   au: 'Australia',
   fun: 'Fun fact',
-  advice: 'Advice',
+  // Research only, never advice: a chip that said ADVICE broke that promise (row 432, V4-058).
+  advice: 'Tip',
 };
 
 /**

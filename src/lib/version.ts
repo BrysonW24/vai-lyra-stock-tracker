@@ -23,6 +23,18 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.189.120',
+    date: '2026-12-11',
+    title: 'The wire, the daily brief and the ticker page say what their figures mean',
+    highlights: [
+      'Live Wire score rows say where the score went, over which interval and where that leaves the name - score rose to 55 since the previous trading day, not yet a setup - in place of score rising next to no signal, and each ticker opens its page.',
+      'The rotating tip card no longer wears an Advice chip: Lyra is research only, so that kind of card is called a Tip.',
+      'The daily brief says when its market figures are sample figures, and its watchlist line comes from the same rule state as the watchlist, so it no longer calls a name 11.5% away while the next card says it reached your level.',
+      'A ticker with no earnings date says no date in the next 35 days of the calendar and links to the calendar.',
+      'Holdings momentum names any holding Lyra does not score, says it has no panel, and no longer counts it as one of the panels.',
+    ],
+  },
+  {
     version: '0.189.0',
     date: '2026-12-11',
     title: 'Train 33: one write per exchange day, honest Solo charts, plain words, a market story, chat trades',
