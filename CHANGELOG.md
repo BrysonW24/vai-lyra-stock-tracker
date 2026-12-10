@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.178.24] - 2026-12-10
+
+A missing 1H change reads as missing, the past-signal sentence says median and average, the radar chip says Your list.
+
+### Changed
+
+- On a ticker page, a 1H change Lyra has not measured now shows a dash instead of a flat +0.0%.
+- The past-signals sentence now gives the median 20-day return and the average beside it, so one is not read as the other.
+- On the radar, the chip that counted your saved names now reads Your list instead of Watch.
+
 ## [0.177.0] - 2026-12-10
 
 Share splits reach your price levels; no setup events without an account; tiles fit a phone.
@@ -3909,7 +3919,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.24...HEAD
+[0.178.24]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.24
 [0.177.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.177.0
 [0.176.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.6...v0.176.0
 [0.175.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.5...v0.175.6

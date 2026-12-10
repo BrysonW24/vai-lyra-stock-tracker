@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.178.24',
+    date: '2026-12-10',
+    title: 'A missing 1H change reads as missing, the past-signal sentence says median and average, the radar chip says Your list',
+    highlights: [
+      'On a ticker page, a 1H change Lyra has not measured now shows a dash instead of a flat +0.0%.',
+      'The past-signals sentence now gives the median 20-day return and the average beside it, so one is not read as the other.',
+      'On the radar, the chip that counted your saved names now reads Your list instead of Watch.',
+    ],
+  },
+  {
     version: '0.177.0',
     date: '2026-12-10',
     title: 'Share splits reach your price levels; no setup events without an account; tiles fit a phone',
