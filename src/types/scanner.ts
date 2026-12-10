@@ -62,6 +62,12 @@ export interface SignalRow {
    * published update - may present them as live.
    */
   sample?: boolean;
+  /**
+   * Which bars the score, its change and the lifecycle were read from. 'daily' = the live recompute
+   * on daily bars (src/lib/live-signals.ts, range=1y interval=1d); absent = the worker's stored
+   * hourly scan row, kept when that recompute failed (the row is left untouched).
+   */
+  scoredOn?: 'daily' | 'hourly';
   explanation: SignalExplanation;
   summary: {
     rsi: string;
