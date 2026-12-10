@@ -185,8 +185,9 @@ export function StrategyLab({ signals }: StrategyLabProps) {
                 ['Sample Size', 'How many trades the stats are based on.'],
               ] as const).map(([label, help]) => (
                 <div className="terminal-panel rounded-cell p-2" key={label}>
-                  <div className="flex items-center justify-between">
-                    <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{label}</p>
+                  {/* On a phone the label wraps and "pending" drops under it; a label is only cut from 768px up. */}
+                  <div className="flex items-center justify-between gap-x-2 max-md:flex-wrap">
+                    <p className="text-[9px] uppercase tracking-[0.12em] text-ink-3 max-md:text-xs md:truncate">{label}</p>
                     <span className="font-mono text-[8px] uppercase tracking-[0.1em] text-ink-dim">pending</span>
                   </div>
                   <p className="numeric mt-0.5 font-mono text-sm font-semibold text-ink-dim md:text-base">-</p>

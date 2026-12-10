@@ -84,7 +84,7 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
           <button
             type="button"
             onClick={usePortfolio}
-            className="shrink-0 rounded-cell border border-accent-border bg-accent-tint px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-accent transition hover:border-accent"
+            className="shrink-0 rounded-cell border border-accent-border bg-accent-tint px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-accent transition hover:border-accent max-md:min-h-11 max-md:px-3 max-md:text-xs"
           >
             Use my portfolio
           </button>
@@ -99,7 +99,7 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
                   type="button"
                   onClick={() => removeTicker(t)}
                   title="Remove"
-                  className="inline-flex items-center gap-1 rounded-full border border-line-strong bg-panel-deep px-2 py-0.5 font-mono text-[11px] font-semibold text-ink transition hover:border-negative/50"
+                  className="inline-flex items-center gap-1 rounded-full border border-line-strong bg-panel-deep px-2 py-0.5 font-mono text-[11px] font-semibold text-ink max-md:min-h-11 max-md:px-3 max-md:text-xs transition hover:border-negative/50"
                 >
                   {t} <span className="text-ink-3">×</span>
                 </button>
@@ -112,7 +112,7 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
               value={tickerSearch}
               onChange={(e) => setTickerSearch(e.target.value)}
               placeholder="Add a scanned ticker (e.g. NVDA)"
-              className="h-8 w-full rounded border border-line-strong bg-panel px-2 font-mono text-xs text-ink-title outline-none placeholder:text-ink-dim focus:border-blue-focus/50"
+              className="h-8 w-full rounded border border-line-strong bg-panel px-2 font-mono text-xs text-ink-title outline-none placeholder:text-ink-dim focus:border-blue-focus/50 max-md:h-11 max-md:text-base"
             />
             {tickerSearch.trim().length > 0 && (
               <div className="mt-1 flex flex-wrap gap-1.5">
@@ -124,7 +124,7 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
                       key={t}
                       type="button"
                       onClick={() => addTicker(t)}
-                      className="rounded-full border border-line bg-ground px-2 py-0.5 font-mono text-[11px] text-ink-3 transition hover:text-ink-title"
+                      className="inline-flex items-center rounded-full border border-line bg-ground px-2 py-0.5 font-mono text-[11px] text-ink-3 transition hover:text-ink-title max-md:min-h-11 max-md:px-3 max-md:text-xs"
                     >
                       + {t}
                     </button>
@@ -152,7 +152,7 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
                 <button
                   key={m.key}
                   onClick={() => setMetricKey(m.key)}
-                  className={`whitespace-nowrap rounded-cell border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                  className={`whitespace-nowrap rounded-cell border px-2.5 py-1.5 text-[11px] font-semibold transition max-md:min-h-11 max-md:text-xs ${
                     metricKey === m.key
                       ? 'border-line-strong bg-panel-deep text-accent'
                       : 'border-line bg-ground text-ink-3 hover:text-ink-title'

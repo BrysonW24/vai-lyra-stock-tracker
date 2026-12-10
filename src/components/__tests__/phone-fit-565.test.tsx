@@ -1,0 +1,109 @@
+// @vitest-environment jsdom
+/**
+ * Row 565 (V5B-089, V5B-091). At 375px tile labels were cut with an ellipsis on Strategy Lab,
+ * Simulation Lab and Commodities, and chips and buttons on Economy and Comparison were 28 to 31px
+ * high. The measured proof is the browser check in tests/e2e/fit-labs-and-tiles.e2e.ts; this file
+ * renders the same screens and checks what each element is told to do on a phone.
+ */
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CommoditiesCard } from '@/components/CommoditiesCard';
+import { ComparisonLab } from '@/components/comparison/ComparisonLab';
+import { EconomyReport } from '@/components/economy/EconomyReport';
+import { SimulationLab } from '@/components/simulation/SimulationLab';
+import { StrategyLab } from '@/components/strategy/StrategyLab';
+import { LogTradeForm } from '@/components/trades/LogTradeForm';
+import { demoDashboardData } from '@/lib/demo-data';
+import { readEconomy } from '@/lib/economy/read';
+import { JUNE_2026 } from '@/lib/economy/__tests__/fixtures';
+import { installMemoryStorage } from '../../../tests/setup/memory-storage';
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/', useSearchParams: () => new URLSearchParams() }));
+vi.mock('@/lib/use-solo-quotes', () => {
+  const quotes = {};
+  return { useSoloQuotes: () => quotes };
+});
+
+beforeEach(() => {
+  installMemoryStorage();
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ valid: true, price: 100 }))));
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const classesOf = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
+const words = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
+/** Text that is cut on a phone: a bare truncate or line-clamp, not one that starts at 768px. */
+const cutShort = (root: Element) =>
+  [...root.querySelectorAll('*')].filter((el) => words(el) && classesOf(el).some((cls) => cls === 'truncate' || /^line-clamp-\d+$/.test(cls))).map(words);
+const TARGET = ['max-md:min-h-11', 'max-md:h-11', 'min-h-11', 'min-h-[44px]', 'h-11', 'max-md:py-3.5'];
+/** Buttons, links and fold headers with nothing that makes them 44px high on a phone. */
+const smallTargets = (root: Element) =>
+  [...root.querySelectorAll('button, a[href], summary')].filter((el) => !classesOf(el).some((cls) => TARGET.includes(cls))).map(words);
+
+describe('tile labels on a phone', () => {
+  it('Strategy Lab: no label is cut, and "pending" can drop under a long one', () => {
+    const { container } = render(<StrategyLab signals={demoDashboardData.signals} />);
+    expect(cutShort(container)).toEqual([]);
+    for (const label of ['Avg Return', 'Median Return', 'Max Drawdown', 'Best Sector', 'Sample Size']) {
+      const tile = screen.getByText(label, { selector: 'p' });
+      expect(classesOf(tile)).toEqual(expect.arrayContaining(['md:truncate', 'max-md:text-xs']));
+      expect(classesOf(tile.parentElement as Element)).toContain('max-md:flex-wrap');
+    }
+  });
+
+  it('Simulation Lab: no label or figure is cut, and sizing is two across under 400px', () => {
+    const { container } = render(<SimulationLab portfolio={[]} signals={[]} />);
+    fireEvent.change(screen.getByLabelText('Trade amount (USD)'), { target: { value: '1000' } });
+    fireEvent.change(screen.getByLabelText('Entry price (USD)'), { target: { value: '50' } });
+    fireEvent.change(screen.getByLabelText('Stop loss (%)'), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText('Target profit (%)'), { target: { value: '20' } });
+    expect(cutShort(container)).toEqual([]);
+    const sizing = screen.getByText('Target price', { selector: 'p' }).parentElement?.parentElement as Element;
+    expect(classesOf(sizing)).toEqual(expect.arrayContaining(['grid-cols-2', 'min-[400px]:grid-cols-3']));
+    expect(classesOf(sizing)).not.toContain('grid-cols-3');
+  });
+
+  it('Commodities: where a material comes from takes its own line, whole', () => {
+    const { container } = render(<CommoditiesCard />);
+    expect(cutShort(container)).toEqual([]);
+    const origins = [...container.querySelectorAll('span')].filter((el) => classesOf(el).includes('max-md:basis-full'));
+    expect(origins.length).toBeGreaterThan(3);
+    for (const origin of origins) {
+      expect(classesOf(origin)).toEqual(expect.arrayContaining(['md:truncate', 'max-md:text-xs']));
+      expect(classesOf(origin.parentElement as Element)).toContain('max-md:flex-wrap');
+    }
+  });
+});
+
+describe('44px targets on a phone', () => {
+  it('Comparison: Use my portfolio, the remove and add chips and the metric buttons', () => {
+    const { container } = render(<ComparisonLab data={demoDashboardData} />);
+    fireEvent.change(screen.getByPlaceholderText(/Add a scanned ticker/), { target: { value: 'A' } });
+    expect(container.querySelectorAll('button').length).toBeGreaterThan(4);
+    expect(smallTargets(container)).toEqual([]);
+    expect(classesOf(screen.getByPlaceholderText(/Add a scanned ticker/))).toEqual(expect.arrayContaining(['max-md:h-11', 'max-md:text-base']));
+  });
+
+  it('Economy: the section chips and the fold headers, with figures or with none', () => {
+    const full = render(<EconomyReport read={readEconomy(JUNE_2026)} />);
+    expect(full.container.querySelectorAll('a[href^="#"]').length).toBeGreaterThanOrEqual(4);
+    expect(smallTargets(full.container)).toEqual([]);
+    full.unmount();
+    const none = render(<EconomyReport read={readEconomy([])} />);
+    expect(none.container.querySelectorAll('a[href]').length).toBe(2);
+    expect(smallTargets(none.container)).toEqual([]);
+  });
+
+  it('Log a trade: the boxes and the button stay 44px until 1280px, where the touch tab bar goes', () => {
+    const { container } = render(<LogTradeForm />);
+    const controls = [...container.querySelectorAll('input, select, button')];
+    expect(controls.length).toBeGreaterThanOrEqual(5);
+    for (const control of controls) {
+      expect(classesOf(control)).toEqual(expect.arrayContaining(['min-h-[44px]', 'xl:min-h-0']));
+      expect(classesOf(control)).not.toContain('md:min-h-0');
+    }
+  });
+});

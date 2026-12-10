@@ -1,0 +1,33 @@
+import { expectLabelsAndTargetsFit } from './label-fit';
+import { asReturningVisitor, expect, test } from './support';
+
+/**
+ * Row 565 (V5B-089, V5B-091 and the measured walk of v0.184.0). Tile labels were cut at 375px on
+ * /strategy-lab, /simulation and /commodities; chips and buttons were 28 to 31px high on /economy
+ * and /comparison; and the Log a trade form dropped to 29 to 31px at 768px, where the page still
+ * has the touch tab bar. Measured here, not read from class names.
+ */
+for (const width of [320, 375]) {
+  for (const route of ['/strategy-lab', '/simulation', '/commodities', '/economy', '/comparison']) {
+    test(`labels and targets fit at ${width}px: ${route}`, async ({ page }) => {
+      await expectLabelsAndTargetsFit(page, route, width);
+    });
+  }
+}
+
+test('the Log a trade form keeps 44px boxes at 768px, where the touch tab bar still shows', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await asReturningVisitor(page);
+  await page.goto('/trades');
+  const form = page.getByRole('form', { name: 'Log a trade' });
+  await expect(form).toBeVisible();
+  // The premise: at this width the touch tab bar is still on screen.
+  await expect(page.getByRole('navigation', { name: 'Primary' }).locator('visible=true')).toBeVisible();
+  const heights = await form.locator('input, select, button').evaluateAll((controls) =>
+    controls
+      .filter((el) => el.getClientRects().length > 0 && (el as HTMLInputElement).type !== 'hidden')
+      .map((el) => `${Math.round(el.getBoundingClientRect().height)}px ${el.tagName.toLowerCase()} "${(el.getAttribute('placeholder') || el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 30)}"`),
+  );
+  expect(heights.length).toBeGreaterThanOrEqual(4);
+  expect(heights.filter((line) => parseInt(line, 10) < 44)).toEqual([]);
+});

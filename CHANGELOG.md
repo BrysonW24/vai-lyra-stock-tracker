@@ -6,6 +6,18 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.184.90] - 2026-12-11
+
+Labels that fit and full-size buttons on Strategy Lab, Simulation, Commodities, Economy and Comparison.
+
+### Changed
+
+- On a phone the stat labels on Strategy Lab ("Median Return", "Max Drawdown"), Simulation Lab and Commodities ("AI-buildout linked") are no longer cut with an ellipsis: they wrap, at the same size.
+- Simulation Lab's three position-sizing figures sit two across on a narrow phone, so no figure is cut.
+- On Commodities each material shows where it comes from on its own line on a phone, in full.
+- On Economy the four section chips, the source links and the fold headers are full-size tap targets on a phone; on Comparison so are "Use my portfolio", the ticker chips and the metric buttons.
+- The Log a trade form keeps full-size boxes on a tablet, where the touch tab bar is still on screen. Desktop from 1280px is unchanged.
+
 ## [0.184.0] - 2026-12-11
 
 Train 28: your own day everywhere, honest chat, typed calculators, safer Solo.
@@ -4067,7 +4079,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.90...HEAD
+[0.184.90]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.184.90
 [0.184.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.184.0
 [0.183.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.183.0
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
