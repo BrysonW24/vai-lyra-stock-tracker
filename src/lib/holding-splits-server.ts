@@ -4,6 +4,7 @@ import { readActions, readHoldingActions, type CorporateActions } from '@/lib/ma
 import { lookupMarketQuote } from '@/lib/market/quote';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
 import type { PortfolioHolding } from '@/types/scanner';
+import { sessionDay } from '@/lib/saved-price-since';
 
 /** The dashboard does not wait longer than this for the split history. */
 const BUDGET_MS = 3_000;
@@ -25,7 +26,8 @@ export async function withSplits(
       timer = setTimeout(() => resolve({}), BUDGET_MS);
     }),
   ]).finally(() => clearTimeout(timer));
-  const today = new Date(nowMs).toISOString().slice(0, 10);
+  // A split takes effect on its EXCHANGE's session day (New York, Sydney for .AX), never the reader's day.
+  const nowStamp = new Date(nowMs).toISOString();
 
   let changed = false;
   const rows = await Promise.all(
@@ -36,7 +38,7 @@ export async function withSplits(
         changed = true;
         return { ...holding, splitCheck: 'failed' };
       }
-      const split = known ? holdingSplit(holding, known, today, holding.currentPrice) : null;
+      const split = known ? holdingSplit(holding, known, sessionDay(nowStamp, holding.symbol) ?? nowStamp.slice(0, 10), holding.currentPrice) : null;
       const note = splitNote(holding.symbol, holding.quantity, split);
       if (!split || !note) return holding;
       changed = true;

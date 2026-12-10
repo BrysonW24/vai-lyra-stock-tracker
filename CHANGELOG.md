@@ -6,6 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+<<<<<<< HEAD
 ## [0.188.140] - 2026-12-11
 
 A first holding is not an alarm, a running scan says so, and a ticker page knows your book.
@@ -18,17 +19,16 @@ A first holding is not an alarm, a running scan says so, and a ticker page knows
 - A ticker page says when you hold or watch that name and links to Portfolio or Watchlist, in Solo from this device and on an account from your saved book.
 - The Emerging Winner Fundamentals inspected list shows the institutional ownership sentence with its basis (the managers Lyra tracks, their largest listed positions only); it sat ninth of ten groups and was cut at ten rows.
 
-## [0.187.140] - 2026-12-11
+## [0.188.0] - 2026-12-11
 
-A first holding is not an alarm, a running scan says so, and a ticker page knows your book.
+Train 32: your own today, phone fixes, a shared Source link.
 
 ### Changed
 
-- A book of one name no longer shows a red 1 urgent: MSFT is 100% of your book. One holding is all of the book by arithmetic, so the concentration warning only appears when there is something to compare it with.
-- The Winner tile names a holding only when it is up. With every priced holding down it says None up yet, not WINNER MSFT -4.7%.
-- While a scan runs, Home says Scan: Running and keeps the last finished scan beside it (Last finished 40 minutes ago, with its names counted). It no longer says Scanned 1 minute ago next to 0 names. On the very first scan it says First scan under way and Counting.
-- A ticker page says when you hold or watch that name and links to Portfolio or Watchlist, in Solo from this device and on an account from your saved book.
-- The Emerging Winner Fundamentals inspected list shows the institutional ownership sentence with its basis (the managers Lyra tracks, their largest listed positions only); it sat ninth of ten groups and was cut at ten rows.
+- The app decides today in your day, not the UTC day: before 11am in Sydney an IPO dated today no longer reads as past and the trade-journal, level, dividend and AI checks are no longer a day behind, because the web app uses your device zone in the browser and your saved zone on the server; a new account records your browser's zone at sign-up.
+- IPOs, the message schedule and Subscribe on a phone: the IPO tiles sit two across and grow to fit, the seven day buttons on the message schedule sit four across, Subscribe's labels are dark enough to read, and a long side-drawer title wraps with a full-size Close button.
+- A shared Source link component: the source's name, when it was read in your own zone, and a button that opens the original page; it only links real web addresses and says no link stored instead of pointing nowhere. Screens adopt it as each source's address is listed.
+>>>>>>> origin/main
 
 ## [0.187.0] - 2026-12-11
 
@@ -4141,9 +4141,13 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
+<<<<<<< HEAD
 [Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.140...HEAD
 [0.188.140]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.188.140
-[0.187.140]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.187.140
+=======
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...HEAD
+[0.188.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.188.0
+>>>>>>> origin/main
 [0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0
 [0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0
 [0.185.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.185.0

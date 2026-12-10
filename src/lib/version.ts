@@ -33,6 +33,15 @@ export const RELEASES: Release[] = [
       'A ticker page says when you hold or watch that name and links to Portfolio or Watchlist, in Solo from this device and on an account from your saved book.',
       'The Emerging Winner Fundamentals inspected list shows the institutional ownership sentence with its basis (the managers Lyra tracks, their largest listed positions only); it sat ninth of ten groups and was cut at ten rows.',
     ],
+  },  {
+    version: '0.188.0',
+    date: '2026-12-11',
+    title: 'Train 32: your own today, phone fixes, a shared Source link',
+    highlights: [
+      'The app decides today in your day, not the UTC day: before 11am in Sydney an IPO dated today no longer reads as past and the trade-journal, level, dividend and AI checks are no longer a day behind, because the web app uses your device zone in the browser and your saved zone on the server; a new account records your browser\'s zone at sign-up.',
+      'IPOs, the message schedule and Subscribe on a phone: the IPO tiles sit two across and grow to fit, the seven day buttons on the message schedule sit four across, Subscribe\'s labels are dark enough to read, and a long side-drawer title wraps with a full-size Close button.',
+      'A shared Source link component: the source\'s name, when it was read in your own zone, and a button that opens the original page; it only links real web addresses and says no link stored instead of pointing nowhere. Screens adopt it as each source\'s address is listed.',
+    ],
   },
   {
     version: '0.187.0',
