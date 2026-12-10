@@ -9,7 +9,7 @@ import { loadDemoCarryover, saveDemoCarryover } from '@/lib/demo-carryover';
 import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, saveLocalWatchlist } from '@/lib/local-watchlist';
 import type { AlertPreferences, OnboardingState } from '@/lib/onboarding';
-import { classifySaveResponse, heldOnDevice } from '@/lib/onboarding-save';
+import { classifySaveResponse, heldOnDevice, holdingsToSave, noCountFailure } from '@/lib/onboarding-save';
 import { loadOnboardingSummary, saveOnboardingSummary } from '@/lib/onboarding-summary';
 import { syncOperatorProfile } from '@/lib/sync-onboarding';
 
@@ -71,7 +71,8 @@ async function saveToAccount(beat: Beat, state: OnboardingState, added: Set<stri
     return failed.length ? [`${failed.join(', ')} on your watchlist`] : [];
   }
 
-  for (const holding of state.portfolio) {
+  const { ready, noCount } = holdingsToSave(state.portfolio);
+  for (const holding of ready) {
     const symbol = upper(holding.symbol);
     if (added.has(symbol)) continue;
     // No duplicate tolerance: the lot index also covers removed rows, so a refusal can mean the
@@ -86,7 +87,7 @@ async function saveToAccount(beat: Beat, state: OnboardingState, added: Set<stri
     if (ok) added.add(symbol);
     else failed.push(symbol);
   }
-  return failed.length ? [`holdings for ${failed.join(', ')}`] : [];
+  return [...(failed.length ? [`holdings for ${failed.join(', ')}`] : []), ...noCountFailure(noCount)];
 }
 
 /** Entered rows replace the same ticker; every other row stays. Setup adds to a book, never replaces it. */
@@ -96,14 +97,19 @@ export function merged<T extends { symbol: string }>(kept: T[], entered: T[]): T
 }
 
 function saveToDevice(beat: Beat, state: OnboardingState, demoTour: boolean): string[] {
+  // A row with no share count is refused. saveToAccount has already said so, except on the tour,
+  // where it does not run.
+  const refused: string[] = [];
   if (beat === 'holdings' && state.portfolio.length > 0) {
     // A ticker already on this device is left alone: the book has one row per ticker, so writing
     // it would replace the saved shares and price. Its row said so; it is changed in Portfolio.
     const book = loadLocalHoldings();
     const held = heldOnDevice(book);
-    const entered = state.portfolio.filter((h) => !held.has(upper(h.symbol))).map((h) => ({
+    const { ready, noCount } = holdingsToSave(state.portfolio.filter((h) => !held.has(upper(h.symbol))));
+    if (demoTour) refused.push(...noCountFailure(noCount));
+    const entered = ready.map((h) => ({
       symbol: h.symbol,
-      quantity: h.quantity || 1,
+      quantity: h.quantity,
       averageBuyPrice: h.averageBuyPrice || 0,
       purchaseDate: h.purchaseDate,
       notes: h.notes,
@@ -137,7 +143,7 @@ function saveToDevice(beat: Beat, state: OnboardingState, demoTour: boolean): st
     const field = ({ profile: 'profile', watchlist: 'watchlist', holdings: 'portfolio', capital: 'capital', alerts: 'alerts' } as const)[beat];
     saveDemoCarryover({ ...carried, [field]: state[field] }, new Date().toISOString());
   }
-  return saved ? [] : ['your setup summary on this device'];
+  return saved ? refused : [...refused, 'your setup summary on this device'];
 }
 
 /** Returns what did not save, in the words shown to the user. Empty means it all landed. */
