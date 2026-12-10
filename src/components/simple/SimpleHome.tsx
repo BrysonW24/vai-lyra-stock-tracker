@@ -10,6 +10,7 @@ import type { SetupStatus } from '@/lib/setup-status';
 import { formatNumber, relativeTime, statusLabel } from '@/lib/format';
 import { SimpleSection, SimpleEmpty } from '@/components/simple/SimpleSection';
 import { DataLabel } from '@/components/phone/DataLabel';
+import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
 import { ListRow } from '@/components/phone/ListRow';
 import { TickerLogo } from '@/components/TickerLogo';
 import { awardAmount, awardDate, nameCase, sentenceCase } from '@/components/simple/award-text';
@@ -128,6 +129,7 @@ export function SimpleHome({
         <SimpleBook data={data} />
       </SimpleSection>
 
+      <MarketStoryCard />
       <SimpleSection title="Names you watch" hint="Each name on your watchlist: its price, today's move and how Lyra reads it." href="/watchlist" linkLabel="Open watchlist">
         <SimpleWatching data={data} />
       </SimpleSection>

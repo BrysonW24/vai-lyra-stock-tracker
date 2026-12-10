@@ -14,6 +14,7 @@ export const COMMAND_LAYOUT_KEY = 'lyra.commandLayout.v1';
 export const COMMAND_SECTION_LABELS: Record<string, string> = {
   runners: 'Watchlist leaders',
   'daily-brief': 'Daily brief',
+  'market-story': 'Today in the market',
   metrics: 'Metric tiles',
   context: 'Market context tapes',
   prime: 'Prime setups',
