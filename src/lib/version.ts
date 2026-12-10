@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.54',
+    date: '2026-12-10',
+    title: 'The app decides "today" in your day, not the UTC day',
+    highlights: [
+      'Before 11am in Sydney the web app used the UTC date, which was still yesterday, so an IPO dated today read as past, a trade-journal check came a day early and level, dividend and AI checks were a day behind. They now use your device zone in the browser and your saved zone on the server, falling back to Sydney only when neither is known.',
+      'A new account also records your browser\'s zone at sign-up instead of assuming one.',
+    ],
+  },
+  {
     version: '0.181.1',
     date: '2026-12-10',
     title: 'Today is your day on the calendar and the CGT badge',

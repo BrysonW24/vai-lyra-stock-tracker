@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.181.54] - 2026-12-10
+
+The app decides "today" in your day, not the UTC day.
+
+### Changed
+
+- Before 11am in Sydney the web app used the UTC date, which was still yesterday, so an IPO dated today read as past, a trade-journal check came a day early and level, dividend and AI checks were a day behind. They now use your device zone in the browser and your saved zone on the server, falling back to Sydney only when neither is known.
+- A new account also records your browser's zone at sign-up instead of assuming one.
+
 ## [0.181.1] - 2026-12-10
 
 Today is your day on the calendar and the CGT badge.
@@ -3996,7 +4005,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.1...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.54...HEAD
+[0.181.54]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.1...v0.181.54
 [0.181.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.1
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0

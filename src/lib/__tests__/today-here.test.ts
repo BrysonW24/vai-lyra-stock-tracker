@@ -12,8 +12,13 @@ describe('todayHere', () => {
     expect(todayHere(SYDNEY_0730, 'Australia/Sydney')).toBe('2026-12-10');
     expect(todayHere(SYDNEY_0730, 'America/New_York')).toBe('2026-12-09');
   });
-  it('defaults to Sydney on a server and survives a zone that is not real', () => {
+  it('on a server takes the saved zone: a New York reader gets the New York day', () => {
+    expect(todayHere(SYDNEY_0730, 'America/New_York')).toBe('2026-12-09');
+    expect(todayHere(SYDNEY_0730, 'Pacific/Auckland')).toBe('2026-12-10');
+  });
+  it('falls back to Sydney only when no zone, or no valid zone, is known', () => {
     expect(todayHere(SYDNEY_0730)).toBe('2026-12-10');
+    expect(todayHere(SYDNEY_0730, null)).toBe('2026-12-10');
     expect(todayHere(SYDNEY_0730, 'Not/AZone')).toBe('2026-12-10');
   });
 });

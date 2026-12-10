@@ -13,14 +13,15 @@ import { ALL_KILL_SWITCHES, buildIdempotencyKey, runPreTradeChecks } from '@/lib
 import { DEFAULT_TRADING_SETTINGS } from '@/lib/trading/types';
 import type { KillSwitchState, OrderIntent, PreTradeContext } from '@/lib/trading/types';
 import { todayHere } from '@/lib/today-here';
+import { savedZone } from '@/lib/local-day-server';
 
 export const metadata = { title: 'Live Bot' };
 
 export default async function TradingPage() {
-  const data = await getDashboardData();
+  const [data, zone] = await Promise.all([getDashboardData(), savedZone()]);
 
   const now = new Date();
-  const isoDay = todayHere(now);
+  const isoDay = todayHere(now, zone);
   const strategyId = 'momentum_recovery';
   const symbol = 'NVDA';
   const side = 'buy' as const;

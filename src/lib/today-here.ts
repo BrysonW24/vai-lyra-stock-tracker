@@ -1,28 +1,14 @@
+import { localDayIso } from '@/lib/local-day';
+import { deviceTimezone } from '@/lib/timezone';
+
 /**
- * "Today" for a reader, as YYYY-MM-DD, in a real time zone - never the server's UTC day, which is a day
- * behind in Sydney until 10 or 11am. In a browser it is the reader's own zone; on a server, where the
- * reader's zone is not known, it is Australia/Sydney (the zone of the people this runs for), never UTC.
- * A zone that is not real falls back to Sydney. Exchange dates and storage keys are NOT this: leave
- * those as they are.
+ * "Today" for a reader, as YYYY-MM-DD - never the server's UTC day, which is a day behind in Sydney until
+ * 10 or 11am. One rule, shared with #302's localDayIso: in a browser it is the device zone; on a server the
+ * caller passes the reader's SAVED zone (savedZone() from local-day-server, or a stored profile zone);
+ * with neither valid it is Australia/Sydney. This is a thin wrapper so code that only has "now" can ask
+ * for the right day. Exchange dates and storage keys are not this: leave those as they are.
  */
-export const FALLBACK_ZONE = 'Australia/Sydney';
-
-function zoneNow(): string {
-  if (typeof window === 'undefined') return FALLBACK_ZONE;
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || FALLBACK_ZONE;
-  } catch {
-    return FALLBACK_ZONE;
-  }
-}
-
-export function todayHere(now: Date = new Date(), timeZone?: string): string {
-  for (const zone of [timeZone ?? zoneNow(), FALLBACK_ZONE]) {
-    try {
-      return new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-    } catch {
-      /* not a real zone: try the fallback */
-    }
-  }
-  return now.toISOString().slice(0, 10);
+export function todayHere(now: Date = new Date(), zone?: string | null): string {
+  const device = typeof window === 'undefined' ? undefined : deviceTimezone();
+  return localDayIso(now, zone ?? device);
 }
