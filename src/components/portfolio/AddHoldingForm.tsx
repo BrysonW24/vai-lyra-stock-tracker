@@ -3,11 +3,20 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { accountSave } from '@/lib/account-save';
-import { addLocalHolding } from '@/lib/local-portfolio';
+import { addLocalHolding, loadLocalHoldings } from '@/lib/local-portfolio';
+import { mergeLots } from '@/lib/merge-lots';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { Search } from 'lucide-react';
 import { searchUniverse } from '@/lib/universe';
 import { TickerLogo } from '@/components/TickerLogo';
+
+function FieldError({ id, text }: { id: string; text: string }) {
+  return (
+    <p id={id} role="alert" className="text-[11px] leading-snug text-negative">
+      {text}
+    </p>
+  );
+}
 
 export function AddHoldingForm() {
   const router = useRouter();
@@ -23,6 +32,10 @@ export function AddHoldingForm() {
   // An account save still needs a cost, so the route is not offered there.
   const canSkipCost = !isSupabaseConfigured();
   const [noCost, setNoCost] = useState(false);
+  // One message per box, beside the box. Nothing the reader typed is ever replaced by a guess.
+  const [errors, setErrors] = useState<Partial<Record<'symbol' | 'quantity' | 'averageBuyPrice' | 'brokerageFee', string>>>({});
+  // A name already in the book: ask whether the new shares are added to it or replace it.
+  const [pending, setPending] = useState<{ held: number; heldCost: number } | null>(null);
   const [status, setStatus] = useState<{ type: 'idle' | 'loading' | 'success' | 'error'; message?: string }>({
     type: 'idle',
   });
@@ -46,8 +59,33 @@ export function AddHoldingForm() {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  function validate(): boolean {
+    const next: typeof errors = {};
+    if (!formData.symbol.trim()) next.symbol = 'Enter a ticker.';
+    const qty = Number(formData.quantity);
+    if (formData.quantity.trim() === '' || !Number.isFinite(qty) || qty <= 0) next.quantity = 'Enter how many shares you hold, more than 0.';
+    if (!noCost) {
+      const price = Number(formData.averageBuyPrice);
+      if (formData.averageBuyPrice.trim() === '' || !Number.isFinite(price) || price < 0) next.averageBuyPrice = canSkipCost ? 'Enter your average price, 0 or more, or tick I don\u2019t know my cost.' : 'Enter your average price, 0 or more.';
+      else if (price === 0 && !canSkipCost) next.averageBuyPrice = 'Price must be more than 0.';
+    }
+    if (formData.brokerageFee.trim() !== '' && !(Number.isFinite(Number(formData.brokerageFee)) && Number(formData.brokerageFee) >= 0)) next.brokerageFee = 'Fees must be 0 or more.';
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  }
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>, decision?: 'add' | 'replace') => {
     e.preventDefault();
+    if (!validate()) return;
+    // Solo: a name already held asks before anything is changed.
+    if (canSkipCost && !decision) {
+      const held = loadLocalHoldings().find((h) => h.symbol === formData.symbol.trim().toUpperCase());
+      if (held) {
+        setPending({ held: held.quantity, heldCost: held.averageBuyPrice });
+        return;
+      }
+    }
+    setPending(null);
     setStatus({ type: 'loading' });
 
     try {
@@ -67,10 +105,14 @@ export function AddHoldingForm() {
         if (result.demo) {
           // Demo mode (no Supabase): persist locally so the holding shows in the book.
           const feeInput = parseFloat(formData.brokerageFee);
+          const typedQuantity = Number(formData.quantity);
+          const typedPrice = noCost ? 0 : Number(formData.averageBuyPrice);
+          const held = loadLocalHoldings().find((h) => h.symbol === formData.symbol.trim().toUpperCase());
+          const lot = decision === 'add' && held ? mergeLots({ quantity: held.quantity, averageBuyPrice: held.averageBuyPrice }, { quantity: typedQuantity, averageBuyPrice: typedPrice }) : { quantity: typedQuantity, averageBuyPrice: typedPrice };
           const saved = addLocalHolding({
             symbol: formData.symbol,
-            quantity: parseFloat(formData.quantity) || 1,
-            averageBuyPrice: noCost ? 0 : parseFloat(formData.averageBuyPrice) || 0,
+            quantity: lot.quantity,
+            averageBuyPrice: lot.averageBuyPrice,
             brokerageFee: Number.isFinite(feeInput) && feeInput > 0 ? feeInput : undefined,
             purchaseDate: formData.purchaseDate || undefined,
             notes: formData.notes || undefined,
@@ -93,10 +135,11 @@ export function AddHoldingForm() {
 
       setStatus({
         type: 'success',
-        message: `Added ${formData.symbol}`,
+        message: decision === 'add' ? `Added ${formData.quantity} more ${formData.symbol}` : decision === 'replace' ? `Replaced your ${formData.symbol} with ${formData.quantity}` : `Added ${formData.symbol}`,
       });
 
       setNoCost(false);
+      setErrors({});
       // Reset form
       setFormData({
         symbol: '',
@@ -123,7 +166,7 @@ export function AddHoldingForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="grid gap-2">
+    <form onSubmit={(e) => void handleSubmit(e)} noValidate className="grid gap-2">
       <label className="grid gap-1 relative">
         <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Ticker</span>
         <div className="relative">
@@ -131,6 +174,8 @@ export function AddHoldingForm() {
             className="h-8 w-full rounded-cell border border-line-strong bg-panel pl-8 pr-2 font-mono text-[13px] text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30 transition-all"
             placeholder="Ticker"
             name="symbol"
+            aria-invalid={Boolean(errors.symbol)}
+            aria-describedby={errors.symbol ? 'add-holding-symbol-error' : undefined}
             autoComplete="off"
             value={formData.symbol}
             onChange={(e) => {
@@ -152,6 +197,7 @@ export function AddHoldingForm() {
         </div>
 
         {/* Suggestion list */}
+        {errors.symbol && <FieldError id="add-holding-symbol-error" text={errors.symbol} />}
         {showSuggestions && (
           <div className="absolute left-0 right-0 top-full z-30 mt-1 overflow-hidden rounded-panel border border-line-strong bg-well shadow-[0_10px_30px_rgba(0,0,0,0.8)]">
             {suggestions.slice(0, 5).map((s, i) => (
@@ -181,11 +227,14 @@ export function AddHoldingForm() {
           placeholder="Quantity"
           name="quantity"
           type="number"
+          inputMode="decimal"
           step="any"
           value={formData.quantity}
           onChange={handleChange}
-          required
+          aria-invalid={Boolean(errors.quantity)}
+          aria-describedby={errors.quantity ? 'add-holding-quantity-error' : undefined}
         />
+        {errors.quantity && <FieldError id="add-holding-quantity-error" text={errors.quantity} />}
       </label>
       <label className="grid gap-1">
         <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Average buy price</span>
@@ -198,8 +247,11 @@ export function AddHoldingForm() {
           value={noCost ? '' : formData.averageBuyPrice}
           onChange={handleChange}
           disabled={noCost}
-          required={!noCost}
+          inputMode="decimal"
+          aria-invalid={Boolean(errors.averageBuyPrice)}
+          aria-describedby={errors.averageBuyPrice ? 'add-holding-price-error' : undefined}
         />
+        {errors.averageBuyPrice && <FieldError id="add-holding-price-error" text={errors.averageBuyPrice} />}
       </label>
       {canSkipCost && (
         <label className="flex min-h-[44px] items-center gap-2 text-sm text-ink-2">
@@ -223,10 +275,14 @@ export function AddHoldingForm() {
           placeholder="Brokerage / fees"
           name="brokerageFee"
           type="number"
+          inputMode="decimal"
           step="any"
           value={formData.brokerageFee}
           onChange={handleChange}
+          aria-invalid={Boolean(errors.brokerageFee)}
+          aria-describedby={errors.brokerageFee ? 'add-holding-fee-error' : undefined}
         />
+        {errors.brokerageFee && <FieldError id="add-holding-fee-error" text={errors.brokerageFee} />}
       </label>
       <label className="grid gap-1">
         <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Purchase date</span>
@@ -257,6 +313,22 @@ export function AddHoldingForm() {
       >
         {status.type === 'loading' ? 'Adding...' : 'Add holding'}
       </button>
+      {pending && (
+        <div role="group" aria-label="This name is already in your book" className="grid gap-2 rounded-cell border border-accent-border/60 bg-accent-tint/50 p-2 text-sm text-ink-title">
+          <p>You hold {pending.held} {formData.symbol.trim().toUpperCase()}. Add {formData.quantity} more, or replace with {formData.quantity}?</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="min-h-[44px] rounded-cell border border-accent-border bg-accent-tint px-3 text-xs font-semibold text-accent" onClick={(e) => void handleSubmit(e as unknown as React.FormEvent<HTMLFormElement>, 'add')}>
+              Add {formData.quantity} more
+            </button>
+            <button type="button" className="min-h-[44px] rounded-cell border border-line-strong bg-panel px-3 text-xs font-semibold text-ink-2" onClick={(e) => void handleSubmit(e as unknown as React.FormEvent<HTMLFormElement>, 'replace')}>
+              Replace with {formData.quantity}
+            </button>
+            <button type="button" className="min-h-[44px] px-3 text-xs text-ink-3" onClick={() => setPending(null)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
       {status.message && (
         <p
           className={`mt-1 text-xs ${

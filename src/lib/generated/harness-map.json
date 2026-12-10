@@ -412,6 +412,7 @@
       "paths": [
         "src/lib/supabase/",
         "src/lib/cache.ts",
+        "src/lib/merge-lots.ts",
         "src/lib/data.ts",
         "src/lib/dashboard-columns.json",
         "src/lib/demo-data.ts",

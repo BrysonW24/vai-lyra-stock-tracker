@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.43',
+    date: '2026-12-10',
+    title: 'Add a holding never changes a number you typed',
+    highlights: [
+      'Quantity 0 (or blank, or negative) is refused with a message beside the box. It used to save 1 share.',
+      'Every box says what is wrong in the page, not as a browser bubble or a storage error.',
+      'On Solo, adding a name you already hold asks whether to add the new shares to it or replace it, and says which it did.',
+      'A plan level of -5 now says it was not saved, and Save plan and Cancel are 44-pixel buttons.',
+    ],
+  },
+  {
     version: '0.181.41',
     date: '2026-12-10',
     title: 'Solo can add a holding with no known cost',

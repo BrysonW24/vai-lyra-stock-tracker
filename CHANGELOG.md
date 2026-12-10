@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.181.43] - 2026-12-10
+
+Add a holding never changes a number you typed.
+
+### Changed
+
+- Quantity 0 (or blank, or negative) is refused with a message beside the box. It used to save 1 share.
+- Every box says what is wrong in the page, not as a browser bubble or a storage error.
+- On Solo, adding a name you already hold asks whether to add the new shares to it or replace it, and says which it did.
+- A plan level of -5 now says it was not saved, and Save plan and Cancel are 44-pixel buttons.
+
 ## [0.181.41] - 2026-12-10
 
 Solo can add a holding with no known cost.
@@ -3996,7 +4007,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.41...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.43...HEAD
+[0.181.43]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.41...v0.181.43
 [0.181.41]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.41
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0

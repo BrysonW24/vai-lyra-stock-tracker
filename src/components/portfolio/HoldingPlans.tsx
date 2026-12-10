@@ -75,6 +75,13 @@ export function HoldingPlans({
   }, [state, plans, onRead]);
 
   async function save(next: Draft) {
+    // A level that is not a number above 0 is refused in words, never quietly dropped (it used to save
+    // as no level, so -5 looked like a button that did nothing).
+    const typedLevel = next.level.trim();
+    if (typedLevel !== '' && !(Number.isFinite(Number(typedLevel)) && Number(typedLevel) > 0)) {
+      setError('Level must be more than 0. Leave it empty for no level.');
+      return;
+    }
     const plan = normalisePlan(next);
     if (!plan) return;
     setSaving(true);
@@ -181,12 +188,12 @@ export function HoldingPlans({
                       Review date
                       <input className={field} type="date" value={draft.reviewDate} onChange={(e) => setDraft({ ...draft, reviewDate: e.target.value })} />
                     </label>
-                    {error && <p className="text-[11px] text-negative">{error}</p>}
-                    <div className="flex gap-3 text-xs">
-                      <button type="submit" disabled={saving} className="min-h-8 font-semibold text-accent disabled:opacity-40">
+                    {error && <p role="alert" className="text-[11px] text-negative">{error}</p>}
+                    <div className="flex gap-4 text-xs">
+                      <button type="submit" disabled={saving} className="min-h-[44px] min-w-[44px] font-semibold text-accent disabled:opacity-40">
                         Save plan
                       </button>
-                      <button type="button" className="min-h-8 text-ink-3" onClick={() => setDraft(null)}>
+                      <button type="button" className="min-h-[44px] min-w-[44px] text-ink-3" onClick={() => setDraft(null)}>
                         Cancel
                       </button>
                     </div>

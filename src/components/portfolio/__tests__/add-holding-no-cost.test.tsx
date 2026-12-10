@@ -29,9 +29,13 @@ describe('Add a holding without a cost', () => {
     expect(loadLocalHoldings()[0]).toMatchObject({ symbol: 'NVDA', quantity: 3, averageBuyPrice: 0 });
   });
 
-  it('keeps the price required until the box is ticked', () => {
+  it('asks for the price, in words beside the box, until the box is ticked', async () => {
     const { container } = render(<AddHoldingForm />);
-    expect((container.querySelector('input[name="averageBuyPrice"]') as HTMLInputElement).required).toBe(true);
+    fireEvent.change(container.querySelector('input[name="symbol"]')!, { target: { value: 'NVDA' } });
+    fireEvent.change(container.querySelector('input[name="quantity"]')!, { target: { value: '3' } });
+    fireEvent.submit(container.querySelector('form')!);
+    expect(await screen.findByText(/Enter your average price/)).toBeTruthy();
+    expect(loadLocalHoldings()).toHaveLength(0);
   });
 
   it('does not offer the route on an account, whose save needs a cost', () => {

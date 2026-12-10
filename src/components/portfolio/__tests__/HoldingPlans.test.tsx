@@ -62,4 +62,14 @@ describe('a plan per holding', () => {
     expect(await screen.findByText('Could not load your saved plans. Reload to try again.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Add plan for NVDA' })).toBeNull();
   });
+
+  it('says why a level of -5 was not saved, and keeps the plan open (V5-057)', async () => {
+    render(<HoldingPlans holdings={held} solo todayIso="2026-12-07" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add plan for NVDA' }));
+    fireEvent.change(screen.getByLabelText('Your level (price)'), { target: { value: '-5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save plan' }));
+    expect(await screen.findByText('Level must be more than 0. Leave it empty for no level.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save plan' }).className).toContain('min-h-[44px]');
+    expect(window.localStorage.getItem('lyra.holding.plans')).toBeNull();
+  });
 });
