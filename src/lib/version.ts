@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.178.36',
+    date: '2026-12-10',
+    title: 'Compound interest counts every contribution at any frequency',
+    highlights: [
+      'The compound interest calculator now adds the same total contributions whether you compound monthly, quarterly or annually. Quarterly and annual used to add a third of the right amount.',
+      'The growth chart now draws for quarterly and annual compounding too.',
+      'A profit target with a 0% stop now says No stop set instead of 1:Infinity and a 0.0% break-even win rate.',
+    ],
+  },
+  {
     version: '0.177.0',
     date: '2026-12-10',
     title: 'Share splits reach your price levels; no setup events without an account; tiles fit a phone',

@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.178.36] - 2026-12-10
+
+Compound interest counts every contribution at any frequency.
+
+### Changed
+
+- The compound interest calculator now adds the same total contributions whether you compound monthly, quarterly or annually. Quarterly and annual used to add a third of the right amount.
+- The growth chart now draws for quarterly and annual compounding too.
+- A profit target with a 0% stop now says No stop set instead of 1:Infinity and a 0.0% break-even win rate.
+
 ## [0.177.0] - 2026-12-10
 
 Share splits reach your price levels; no setup events without an account; tiles fit a phone.
@@ -3909,7 +3919,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.36...HEAD
+[0.178.36]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.36
 [0.177.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.177.0
 [0.176.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.6...v0.176.0
 [0.175.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.5...v0.175.6
