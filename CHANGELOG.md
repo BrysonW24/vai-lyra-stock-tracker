@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.189.231] - 2026-12-11
+
+A Today page about your own holdings.
+
+### Changed
+
+- A new page at /today, in three lines about your own holdings and watchlist: your book on the day, the events for those names today and tonight, and what needs you. It says nothing needs you only when every figure behind that is present and current. Home and the menu are unchanged.
+- Below the three lines, the goal cockpit and the next-actions list are restated as facts with no instruction. On Home they keep their wording.
+
 ## [0.189.0] - 2026-12-11
 
 Train 33: one write per exchange day, honest Solo charts, plain words, a market story, chat trades.
@@ -4141,7 +4150,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.231...HEAD
+[0.189.231]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.189.231
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
 [0.188.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.188.0
 [0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0

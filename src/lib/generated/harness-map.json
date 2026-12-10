@@ -745,7 +745,8 @@
         "src/app/twin/",
         "src/app/usage/",
         "src/app/watchlist/",
-        "src/app/wire/"
+        "src/app/wire/",
+        "src/app/today/"
       ],
       "chains": [
         "ux-surface"
@@ -779,7 +780,8 @@
         "src/lib/usage-store.ts",
         "src/lib/native/",
         "public/",
-        "src/lib/launcher-events.ts"
+        "src/lib/launcher-events.ts",
+        "src/lib/today.ts"
       ],
       "chains": [
         "ux-surface"

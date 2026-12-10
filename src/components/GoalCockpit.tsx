@@ -66,9 +66,11 @@ interface Props {
   canSetTarget?: boolean;
   /** True when there is no capital/holdings yet - shows a start-here nudge instead of empty stats. */
   isEmptyState?: boolean;
+  /** Report-only headings, for the Today page: facts, never what to do. */
+  report?: boolean;
 }
 
-export function GoalCockpit({ goal, actions, orientation, orientationSample = false, baseCurrency = 'USD', totalsNote = null, currentTarget = null, canSetTarget, isEmptyState }: Props) {
+export function GoalCockpit({ goal, actions, orientation, orientationSample = false, baseCurrency = 'USD', totalsNote = null, currentTarget = null, canSetTarget, isEmptyState, report = false }: Props) {
   const cur = (n: number) => formatCurrency(n, baseCurrency);
   const pace = PACE_META[goal.pace];
   const returnPositive = goal.totalReturnDollars >= 0;
@@ -126,10 +128,10 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
       {/* Flag feed - what the engine measured on your book */}
       <div className="px-3 py-2.5">
         <div className="mb-1.5 flex items-center gap-1.5">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-3">Flagged on your book</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-3">{report ? 'On your holdings' : 'Flagged on your book'}</p>
           {lead && lead.kind !== 'all_clear' && (
             <span className="rounded-full bg-negative-soft/15 px-1.5 py-0.5 font-mono text-[9px] text-negative-soft">
-              {actions.filter((a) => a.urgency === 'exit' || a.urgency === 'urgent').length} urgent
+              {actions.filter((a) => a.urgency === 'exit' || a.urgency === 'urgent').length} {report ? 'reached' : 'urgent'}
             </span>
           )}
         </div>

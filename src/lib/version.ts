@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.189.231',
+    date: '2026-12-11',
+    title: 'A Today page about your own holdings',
+    highlights: [
+      'A new page at /today, in three lines about your own holdings and watchlist: your book on the day, the events for those names today and tonight, and what needs you. It says nothing needs you only when every figure behind that is present and current. Home and the menu are unchanged.',
+      'Below the three lines, the goal cockpit and the next-actions list are restated as facts with no instruction. On Home they keep their wording.',
+    ],
+  },
+  {
     version: '0.189.0',
     date: '2026-12-11',
     title: 'Train 33: one write per exchange day, honest Solo charts, plain words, a market story, chat trades',
