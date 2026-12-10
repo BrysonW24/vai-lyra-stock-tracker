@@ -73,8 +73,8 @@ export function ThemeRadar({ themes, topBySlug, latestEventBySlug }: ThemeRadarP
     <section className="space-y-2">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
         <h1 className={pageTitleClass}>World Radar</h1>
-        <span className="font-mono text-[10px] text-ink-3">{sorted.length} themes</span>
-        <p className="text-[10px] text-ink-dim">
+        <span className="font-mono text-[10px] max-md:text-xs text-ink-3">{sorted.length} themes</span>
+        <p className="text-[10px] max-md:text-xs text-ink-dim">
           Themes mapped from first principles - follow the bottlenecks, not the noise. Scores are authored research, updated with content releases.
         </p>
         <HelpDrawer
@@ -96,29 +96,29 @@ export function ThemeRadar({ themes, topBySlug, latestEventBySlug }: ThemeRadarP
             <Link
               key={t.slug}
               href={`/themes/${t.slug}`}
-              className="terminal-panel block rounded-panel p-3 transition hover:border-line-hair hover:bg-panel"
+              className="terminal-panel block rounded-panel p-3 transition hover:border-line-hair hover:bg-panel max-md:min-h-11"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-1.5">
                   <span className="text-sm leading-none" aria-hidden>
                     {t.emoji}
                   </span>
-                  <h2 className="sm:truncate text-[13px] font-semibold text-ink">{t.name}</h2>
+                  <h2 className="md:truncate text-[13px] font-semibold text-ink">{t.name}</h2>
                 </div>
                 <span
-                  className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] ${MATURITY_TONE[t.maturity]}`}
+                  className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs uppercase tracking-[0.1em] ${MATURITY_TONE[t.maturity]}`}
                 >
                   {t.maturity}
                 </span>
               </div>
 
-              <p className="mt-1 text-[11px] leading-snug text-ink-2 line-clamp-2">{t.thesis}</p>
+              <p className="mt-1 text-[11px] max-md:text-xs leading-snug text-ink-2 md:line-clamp-2">{t.thesis}</p>
 
               <div className="mt-2 grid grid-cols-3 gap-1">
                 {themeStats(t).map((stat) => (
                   <div key={stat.label} className="rounded border border-line bg-panel px-1.5 py-1">
-                    <p className="sm:truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{stat.label}</p>
-                    <p className={`mt-0.5 font-mono text-[11px] font-semibold leading-none ${statTone(stat)}`}>
+                    <p className="md:truncate text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">{stat.label}</p>
+                    <p className={`mt-0.5 font-mono text-[11px] max-md:text-xs font-semibold leading-none ${statTone(stat)}`}>
                       {stat.value}
                     </p>
                   </div>
@@ -127,12 +127,12 @@ export function ThemeRadar({ themes, topBySlug, latestEventBySlug }: ThemeRadarP
 
               {t.bottlenecks.length > 0 && (
                 <div className="mt-2">
-                  <p className="text-[9px] uppercase tracking-[0.12em] text-ink-3">Bottlenecks</p>
+                  <p className="text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">Bottlenecks</p>
                   <div className="mt-0.5 flex flex-wrap gap-1">
                     {t.bottlenecks.slice(0, 3).map((b) => (
                       <span
                         key={b}
-                        className="max-w-full sm:truncate rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] text-ink-2"
+                        className="max-w-full md:truncate rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs text-ink-2"
                       >
                         {b}
                       </span>
@@ -143,7 +143,7 @@ export function ThemeRadar({ themes, topBySlug, latestEventBySlug }: ThemeRadarP
 
               {top.length > 0 && (
                 <div className="mt-2">
-                  <p className="text-[9px] uppercase tracking-[0.12em] text-ink-3">Top companies</p>
+                  <p className="text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">Top companies</p>
                   <div className="mt-0.5 flex flex-wrap gap-1">
                     {top.map((c) => (
                       <span
@@ -151,8 +151,8 @@ export function ThemeRadar({ themes, topBySlug, latestEventBySlug }: ThemeRadarP
                         className="flex items-center gap-1 rounded border border-line-strong bg-panel px-1.5 py-0.5"
                       >
                         <TickerLogo symbol={c.symbol} size={13} />
-                        <span className="font-mono text-[10px] font-semibold text-ink">{c.symbol}</span>
-                        <span className={`font-mono text-[10px] ${scoreTone(c.total)}`}>{c.total}</span>
+                        <span className="font-mono text-[10px] max-md:text-xs font-semibold text-ink">{c.symbol}</span>
+                        <span className={`font-mono text-[10px] max-md:text-xs ${scoreTone(c.total)}`}>{c.total}</span>
                       </span>
                     ))}
                   </div>
@@ -160,8 +160,8 @@ export function ThemeRadar({ themes, topBySlug, latestEventBySlug }: ThemeRadarP
               )}
 
               {latest && (
-                <p className="mt-2 sm:truncate text-[10px] text-ink-3">
-                  <span className="font-mono text-[9px]">{latest.date}</span> {latest.summary}
+                <p className="mt-2 md:truncate text-[10px] max-md:text-xs text-ink-3">
+                  <span className="font-mono text-[9px] max-md:text-xs">{latest.date}</span> {latest.summary}
                 </p>
               )}
             </Link>
