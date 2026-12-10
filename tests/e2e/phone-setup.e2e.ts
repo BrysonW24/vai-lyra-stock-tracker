@@ -34,20 +34,7 @@ test('phone fit: every setup step for a newcomer', async ({ page }) => {
   const button = (name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' }).first();
   const heading = (name: RegExp) => expect(page.getByRole('heading', { name }).first()).toBeVisible();
 
-  await page.mouse.click(100, 300);
-  await heading(/Choose your market/);
-  const setUp = button('Set up my console');
-  for (let slide = 0; slide < 8 && !(await setUp.isVisible()); slide += 1) {
-    await fits(page, `primer ${slide + 1}`);
-    await button(/^(Continue|Finish) →$/).click();
-    await page.waitForTimeout(700);
-  }
-  await fits(page, 'primer end');
-  await setUp.click();
-
-  await heading(/command cent(re|er)\./);
-  await fits(page, 'name');
-  await button('Continue').click();
+  // Rows 514, 523, 451: setup opens on the first question. No splash, tour or path picker.
   await button('Yes, I have traded before').click();
   for (const answer of ['Intermediate', 'Long-term investor', 'Grow my portfolio', 'Weekly', 'Balanced']) {
     await button(answer).click();
@@ -75,7 +62,6 @@ test('phone fit: every setup step for a newcomer', async ({ page }) => {
 
   for (const [name, title] of [
     ['strategy', /Choose your trading strategy/],
-    ['snapshots', /trade snapshots/],
     ['context', /operating context/],
   ] as const) {
     await heading(title);
@@ -83,8 +69,8 @@ test('phone fit: every setup step for a newcomer', async ({ page }) => {
     await button('Continue').click();
   }
   await fits(page, 'notifications');
+  // The last question saves and goes home.
   await button('Continue without notifications').click();
-  await fits(page, 'ready');
-  await button('Open command centre').click();
-  await fits(page, 'last screen');
+  await expect(page).toHaveURL(/localhost:\d+\/$/);
+  await fits(page, 'home after setup');
 });

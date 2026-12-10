@@ -182,6 +182,7 @@ def _persist_ipos_to_supabase(repo: SupabaseRepository, ipos: list) -> None:
             "category": ipo.category,
             "status": ipo.status,
             "offer_price": ipo.offer_price,
+            **({"offer_price_high": ipo.offer_price_high} if ipo.offer_price_high is not None else {}),
             "shares_offered_m": ipo.shares_offered_m,
             "proceeds_usd_m": ipo.proceeds_usd_m,
             "valuation_usd_m": ipo.valuation_usd_m,

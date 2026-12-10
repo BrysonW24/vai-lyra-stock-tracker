@@ -89,3 +89,14 @@ def test_download_with_retry_raises_after_exhaustion() -> None:
 
     with pytest.raises(ConnectionError):
         download_with_retry(always_down, attempts=3, sleep=lambda _: None)
+
+
+def test_the_opening_hour_bar_is_not_scored_until_it_has_finished() -> None:
+    """Row 573 pin: Dec (EST) the 09:30 New York bar opens 14:30 UTC and is scoreable only from 15:30 UTC.
+    The 14:50 and 15:23 runs must not see it; the 15:53 run must."""
+    previous = candle(datetime(2026, 12, 9, 20, 30, tzinfo=timezone.utc))
+    opening = candle(datetime(2026, 12, 10, 14, 30, tzinfo=timezone.utc))
+    for hour, minute, expect_opening in ((14, 50, False), (15, 23, False), (15, 53, True)):
+        now = datetime(2026, 12, 10, hour, minute, tzinfo=timezone.utc)
+        kept = drop_incomplete_last_candle([previous, opening], "1h", now=now)
+        assert (opening in kept) is expect_opening, f"{hour}:{minute} UTC"

@@ -1,4 +1,5 @@
-import { Fingerprint, Sparkles, Scale } from 'lucide-react';
+import Link from 'next/link';
+import { Eye, Fingerprint, Sparkles, Scale } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { getDashboardData } from '@/lib/data';
 import { loadTwinReflection } from '@/lib/twin/repo';
@@ -62,8 +63,15 @@ export default async function TwinPage() {
                 <h2 className="text-sm font-semibold text-ink-title">Your twin is still learning</h2>
                 <p className="mt-1 text-[12px] leading-relaxed text-ink-2">
                   {twin?.observations[0] ??
-                    'Sign in, then watch a few names, build your watchlist, and paper-trade some setups. Once there is enough history, Lyra reflects your interests, habits, and risk posture back to you here - as research about you, never as advice.'}
+                    'Watch a few names and paper-trade some setups. Once there is enough history, Lyra reflects your interests, habits, and risk posture back to you here - as research about you, never as advice.'}
                 </p>
+                {/* Audit V4-047: one way forward from here, not four steps and no button. */}
+                <Link
+                  href="/watchlist"
+                  className="mt-3 inline-flex min-h-[44px] items-center gap-1.5 rounded-cell border border-accent/50 bg-accent/10 px-3 text-[13px] font-semibold text-ink-title hover:bg-accent/20"
+                >
+                  <Eye size={14} aria-hidden="true" /> Add a name to watch
+                </Link>
               </div>
             </div>
           </section>

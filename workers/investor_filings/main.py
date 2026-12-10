@@ -112,8 +112,12 @@ def info_table_xml(cik: int, accession: str, get: Callable[[str], bytes] = http_
     return get(base + biggest["name"]).decode("utf-8", errors="replace")
 
 
-def figi_symbols(cusips: list[str], post: Callable[[list[dict[str, str]]], list[Any]] | None = None) -> dict[str, str]:
-    """US ticker per CUSIP from OpenFIGI. A CUSIP with no listing is absent: it shows by name only."""
+def figi_symbols(cusips: list[str], post: Callable[[list[dict[str, str]]], list[Any]] | None = None, classes: dict[str, str] | None = None) -> dict[str, str]:
+    """US ticker per CUSIP from OpenFIGI. A CUSIP with no listing is absent: it shows by name only.
+
+    `classes`, when given, is filled for a CUSIP OpenFIGI knows but only as something that is not
+    common shares (a bond, a preferred, a convertible): what OpenFIGI calls it, in words. The issuer's
+    ticker may still be found by name, but the line must not read as the common stock."""
     def default_post(jobs: list[dict[str, str]]) -> list[Any]:
         time.sleep(FIGI_PAUSE_SECONDS)
         req = urllib.request.Request(OPENFIGI, data=json.dumps(jobs).encode(), headers={"Content-Type": "application/json", "User-Agent": user_agent()})
@@ -132,9 +136,11 @@ def figi_symbols(cusips: list[str], post: Callable[[list[dict[str, str]]], list[
         for cusip, answer in zip(batch, answers):
             data = (answer or {}).get("data") or []
             pool = data if us_only else [d for d in data if d.get("exchCode") == "US"]
-            ticker = next((d.get("ticker") for d in pool if d.get("securityType") in ("Common Stock", "ADR", "REIT", "ETP") and d.get("ticker")), None)
+            ticker = next((d.get("ticker") for d in pool if d.get("securityType") in ("Common Stock", "ADR", "REIT", "ETP", "NY Reg Shrs") and d.get("ticker")), None)
             if ticker:
                 out[cusip] = ticker
+            elif classes is not None and data and cusip not in classes:
+                classes[cusip] = describe_class(data[0])
 
     out: dict[str, str] = {}
     for i in range(0, len(cusips), FIGI_BATCH):
@@ -146,16 +152,30 @@ def figi_symbols(cusips: list[str], post: Callable[[list[dict[str, str]]], list[
     return out
 
 
+_BOND_TICKER = re.compile(r"\d+(\.\d+)?\s+\d{2}/\d{2}/\d{2,4}$")
+
+
+def describe_class(entry: dict[str, Any]) -> str:
+    """What OpenFIGI calls a non-common line, in words: a coupon-and-date ticker is a bond or note."""
+    if _BOND_TICKER.search(str(entry.get("ticker") or "")):
+        return "a bond or note"
+    kind = str(entry.get("securityType") or "").strip()
+    return kind if kind and kind.upper() != "PUBLIC" else "not a common share"
+
+
 SEC_TICKERS = "https://www.sec.gov/files/company_tickers.json"
 # Only the legal form is dropped. HOLDINGS and GROUP stay significant ("Acme Holdings" is not "Acme Group").
 _LEGAL_FORMS = {"INC", "CORP", "CORPORATION", "CO", "LTD", "LIMITED", "PLC", "NV", "SA", "AG", "LP"}
 # The 13F form abbreviates some words; expanded mechanically, never fuzzily.
-_ABBREVIATIONS = {"HLDNGS": "HOLDINGS", "HLDGS": "HOLDINGS", "PL": "PLC", "CORP": "CORP"}
+_ABBREVIATIONS = {"HLDNGS": "HOLDINGS", "HLDGS": "HOLDINGS", "PL": "PLC", "COMPANY": "CO"}
 
 
 def _name_key(name: str) -> str:
     text = name.upper().replace(".", "").replace(",", "")
     words = "".join(ch if ch.isalnum() else " " for ch in text).split()
+    # The 13F spells some legal forms with a space ("N V", "S A", "A G"); the SEC list writes them "N.V.", "S.A.", "AG".
+    if len(words) > 2 and words[-2:] in (["N", "V"], ["S", "A"], ["A", "G"]):
+        words = words[:-2] + ["".join(words[-2:])]
     words = [_ABBREVIATIONS.get(w, w) for w in words]
     return " ".join(w for w in words if w not in _LEGAL_FORMS)
 
@@ -171,10 +191,14 @@ def name_symbols(get: Callable[[str], bytes] = http_get) -> dict[str, str]:
         data = json.loads(get(SEC_TICKERS))
     except Exception:  # noqa: BLE001
         return {}
-    seen: dict[str, set[str]] = {}
+    # One issuer often lists several lines under one name (common + warrant, common + preferred, a
+    # foreign ordinary): the same CIK. That is ONE company, so the plainest line is used: the shortest
+    # ticker, the SEC's own file order breaking a tie. Two different companies under one name key
+    # (two CIKs) is still dropped, never guessed.
+    seen: dict[str, dict[int, list[str]]] = {}
     for row in data.values():
-        seen.setdefault(_name_key(row["title"]), set()).add(row["ticker"])
-    return {k: next(iter(v)) for k, v in seen.items() if k and len(v) == 1}
+        seen.setdefault(_name_key(row["title"]), {}).setdefault(row.get("cik_str", row["ticker"]), []).append(row["ticker"])
+    return {k: min(next(iter(v.values())), key=len) for k, v in seen.items() if k and len(v) == 1}
 
 
 def build_row(manager: dict[str, Any], filing: dict[str, str], current: str, previous: str | None, known: dict[str, str], post=None, by_name: dict[str, str] | None = None) -> dict[str, Any]:
@@ -182,12 +206,15 @@ def build_row(manager: dict[str, Any], filing: dict[str, str], current: str, pre
     prev = aggregate(parse_info_table(previous, "2023-01-01")) if previous else None
     built = build_positions(cur, prev)
     wanted = sorted({p["cusip"] for p in built["positions"] + built["options"]} - set(known))
-    symbols = {**known, **figi_symbols(wanted, post)}
+    classes: dict[str, str] = {}
+    symbols = {**known, **figi_symbols(wanted, post, classes)}
     for item in built["positions"] + built["options"]:
         figi = symbols.get(item["cusip"])
         named = None if figi else (by_name or {}).get(_name_key(item["name"]))
         item["symbol"] = figi or named
         item["symbol_via"] = "figi" if figi else ("name" if named else None)  # how the ticker was found
+        if named and item["cusip"] in classes:
+            item["share_class"] = classes[item["cusip"]]  # the ticker is the ISSUER's; this line is not its common stock
         item["name"] = tidy_name(item["name"])
     return {
         "manager_id": manager["id"], "period_end": filing["period_end"], "cik": str(manager["cik"]), "accession": filing["accession"],
