@@ -138,8 +138,11 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
       icon: TrendingUp,
       faces: [
         { label: 'Strong', value: strong.toString(), detail: `${closingCount} closing in / ${invalidations} risk`, tone: 'text-positive' },
+        // "Top riser" only for a name whose score is really rising; a closing-in name that is not rising yet is said as that.
         nearTrigger
-          ? { label: 'Top riser', value: nearTrigger.symbol, detail: `score ${nearTrigger.score} ${formatSignedNumber(nearTrigger.scoreDelta, 0)}`, tone: 'text-accent' }
+          ? nearTrigger.scoreDelta > 0
+            ? { label: 'Top riser', value: nearTrigger.symbol, detail: `score ${nearTrigger.score} ${formatSignedNumber(nearTrigger.scoreDelta, 0)}`, tone: 'text-accent' }
+            : { label: 'Closing in', value: nearTrigger.symbol, detail: `score ${nearTrigger.score}, not rising yet`, tone: 'text-accent' }
           : { label: 'Top riser', value: '-', detail: 'None rising', tone: 'text-ink-3' },
         { label: 'Risk', value: invalidations.toString(), detail: highestRisk ? `${highestRisk.symbol} ${formatSignedNumber(highestRisk.scoreDelta, 0)}` : 'None', tone: invalidations > 0 ? 'text-negative' : 'text-positive' },
       ],

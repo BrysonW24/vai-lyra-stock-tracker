@@ -75,3 +75,17 @@ describe('the Top riser tile and the No Signal wording', () => {
     expect(render(<StatusBadge status={C.status} signal={C} />).container.textContent).toBe('Watchlist Setup');
   });
 });
+
+describe('the tile never calls a flat or falling name a riser (follow-up to #414)', () => {
+  it('a closing-in name whose score is not rising is the Closing in tile, with the figure said plainly', () => {
+    const flat = row({ symbol: 'FLT', rsi: 40, rsiDelta: 2, histDelta: 0.3, scoreDelta: -2, score: 41 });
+    const quiet = { ...data, signals: [flat] } as DashboardData;
+    expect(derivePrimeSetups(quiet.signals).approaching[0]?.signal.symbol).toBe('FLT');
+    const strip = render(<MetricStrip data={quiet} />).container.textContent ?? '';
+    expect(strip).toContain('Closing in');
+    expect(strip).toContain('FLT');
+    expect(strip).toContain('score 41, not rising yet');
+    expect(strip).not.toContain('Top riser');
+  });
+});
+

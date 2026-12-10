@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.187.37',
+    date: '2026-12-11',
+    title: 'The home tile says Top riser only for a name that is rising',
+    highlights: [
+      'When the first closing-in name is flat or slipping, the tile now reads "Closing in" with "score 41, not rising yet" instead of calling it the Top riser.',
+    ],
+  },
+  {
     version: '0.187.0',
     date: '2026-12-11',
     title: 'Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens',
