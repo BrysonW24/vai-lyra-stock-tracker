@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.192.103] - 2026-12-11
+
+A name page says when its price is from.
+
+### Changed
+
+- The price at the top of a name page now says which session it is from (a time in the exchange zone while open, the close and its day otherwise) and is marked stale when it is more than a trading day old.
+
 ## [0.192.102] - 2026-12-11
 
 The portfolio says when each price is from.
@@ -4228,7 +4236,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.102...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.103...HEAD
+[0.192.103]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.102...v0.192.103
 [0.192.102]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.101...v0.192.102
 [0.192.101]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.0...v0.192.101
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0

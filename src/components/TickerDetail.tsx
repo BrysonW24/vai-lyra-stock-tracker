@@ -12,6 +12,7 @@ import { ShareButton } from '@/components/native/ShareButton';
 import { MetricHelp } from '@/components/education/MetricHelp';
 import { SessionOpenNote } from '@/components/tickers/SessionOpenNote';
 import { PriceAsOfTile } from '@/components/PriceAsOfTile';
+import { TickerPriceTile } from '@/components/tickers/TickerPriceTile';
 import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
 import { stateLabel } from '@/lib/portfolio-actions';
 
@@ -103,10 +104,7 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
             </p>
           </div>
           <div className="grid grid-cols-2 gap-1.5 text-right font-mono sm:grid-cols-4 lg:min-w-[520px]">
-            <div className="rounded-cell border border-line-strong bg-panel p-2">
-              <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">Price</p>
-              <p className="truncate text-sm font-semibold md:text-base">{formatCurrency(signal.close)}</p>
-            </div>
+            <TickerPriceTile symbol={signal.symbol} close={signal.close} stamp={signal.lastUpdated} />
             <div className="rounded-cell border border-line-strong bg-panel p-2">
               <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{solo ? '1D' : '1H / 1D'}</p>
               <p className={`truncate text-sm font-semibold md:text-base ${toneClass(solo ? signal.priceChange1d : signal.priceChange1h)}`}>{solo ? '' : `${formatSignedPercent(signal.priceChange1h)} / `}{formatSignedPercent(signal.priceChange1d)}</p>

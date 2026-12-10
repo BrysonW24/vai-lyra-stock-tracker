@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.192.103',
+    date: '2026-12-11',
+    title: 'A name page says when its price is from',
+    highlights: [
+      'The price at the top of a name page now says which session it is from (a time in the exchange zone while open, the close and its day otherwise) and is marked stale when it is more than a trading day old.',
+    ],
+  },
+  {
     version: '0.192.102',
     date: '2026-12-11',
     title: 'The portfolio says when each price is from',
