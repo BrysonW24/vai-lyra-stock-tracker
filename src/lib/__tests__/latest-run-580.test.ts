@@ -39,4 +39,10 @@ describe('pickLatestRun', () => {
   it('no rows is no record and not scanning', () => {
     expect(pickLatestRun([], NOW)).toEqual({ record: null, scanning: false });
   });
+
+  it('a skipped night is passed over as in #490, and a running scan still shows over it', () => {
+    const picked = pickLatestRun([run('running', '2026-12-11T02:59:00Z'), run('skipped', '2026-12-11T02:30:00Z'), run('success', '2026-12-10T20:00:00Z', { tickers_scanned: 99 })], NOW);
+    expect(picked.scanning).toBe(true);
+    expect(picked.record).toMatchObject({ status: 'success', tickers_scanned: 99 });
+  });
 });
