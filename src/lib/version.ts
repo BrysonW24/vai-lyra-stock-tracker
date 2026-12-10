@@ -23,12 +23,24 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.180.31',
+    version: '0.181.38',
     date: '2026-12-10',
     title: 'A sample price is never used as a price on Saved, Plan or the paper account',
     highlights: [
       'When Lyra could not read a live price for a name, the sample price it falls back to is no longer shown as the current price on Saved or used to size a trade on Plan.',
       'The paper account no longer marks a position to a sample price, in the saved account or on the device; it shows the position at its entry price until a real price is read.',
+    ],
+  },
+  {
+    version: '0.181.0',
+    date: '2026-12-10',
+    title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',
+    highlights: [
+      'A ticker page opens with the price, the score and a plain sentence on what the score means, before the chart; the sentence names the score band and missing confirmation and risk notes stay in front. RSI, MACD, moving averages and the change since yesterday sit under More detail, and the chart indicator buttons and Pine export under Chart tools, each with an arrow.',
+      'On a ticker page the time shown is labelled Price read when the score was read from daily prices and Last scan when it shows the stored scan; the panel comparing two reads says which they are, Past similar setups links to the measured Track Record, and the past-signals sentence names the median and the average.',
+      'If your account has never been given an alert mode, the header badge and account menu say Not set instead of Live, and show a neutral Alerts label until your account has been read; your device timezone is stored when the app loads so quiet hours follow where you are.',
+      'The home screen says Lyra is in pilot once, not twice. Setup says the scan runs about twice an hour and that the sample scores used when prices cannot be read are written by hand; the Cadence tile now reads Scans about twice an hour, scores daily instead of Alerts hourly (the scan runs at 17 and 47 past each hour).',
+      'Adding to a holding you already own no longer resets its purchase date to today, so the 12-month mark is counted from your first buy. Migration 088; it takes effect once applied.',
     ],
   },
   {

@@ -30,7 +30,7 @@ describe('setup summary coverage', () => {
     account.on = true;
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: true, count: 99 })));
     const { container } = show();
-    expect(await screen.findByText(/99 US names hourly/)).toBeTruthy();
+    expect(await screen.findByText(/99 US names, about twice an hour,/)).toBeTruthy();
     expect(container.textContent).not.toMatch(/US tech/);
   });
 

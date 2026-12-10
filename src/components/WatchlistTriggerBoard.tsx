@@ -135,7 +135,7 @@ export function WatchlistTriggerBoard({ rows }: { rows: WatchlistRow[] }) {
                   </p>
                 ) : (
                   <p className="mt-1.5 font-mono text-[10px] text-ink-dim">
-                    Not scanned - this symbol is outside the hourly universe and has no live reads yet.
+                    Not scanned - this symbol is outside the scanned universe and has no live reads yet.
                   </p>
                 )}
               </div>
