@@ -42,7 +42,7 @@ describe('coverage wording per mode', () => {
   it('names the hourly US scan on the account tour', () => {
     account.on = true;
     const shown = radarStep();
-    expect(shown).toContain('Each US name in the hourly scan');
+    expect(shown).toContain('Each US name in the scan, about twice an hour,');
     expect(shown).not.toMatch(/US tech/);
   });
 });
