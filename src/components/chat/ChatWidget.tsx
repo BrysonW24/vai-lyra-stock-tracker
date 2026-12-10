@@ -1,5 +1,6 @@
 'use client';
 
+import { dayInWords } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { accountSave } from '@/lib/account-save';
@@ -15,6 +16,7 @@ import { useModalDialog } from '@/components/useModalDialog';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { loadSavedPrompts, toggleSavedPrompt } from '@/lib/saved-prompts';
 import type { ChatProfile } from '@/lib/ai/chat-context';
+import { usePathname } from 'next/navigation';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import {
   aiFailureMessage,
@@ -56,7 +58,7 @@ function quoteTime(iso: string): string {
 function willRecord(action: ProposedAction): string {
   if (action.typedShares && action.typedPrice) {
     const base = `Records ${figure(action.typedShares, 4)} shares at $${figure(action.typedPrice)}`;
-    const day = action.typedDate ? `dated ${action.typedDate}` : "with today's date";
+    const day = action.typedDate ? `dated ${dayInWords(action.typedDate)}` : "with today's date";
     return `${base}${action.typedFee ? `, plus a $${figure(action.typedFee, 2)} fee` : ''}, ${day}.`;
   }
   const amount = `Records $${figure(action.notional ?? 0, 2)} with today's date`;
@@ -228,6 +230,7 @@ const CATEGORIES: { label: string; questions: string[] }[] = [
  */
 export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   const [ai, setAi] = useState<AiSettings | null>(null);
+  const pathname = usePathname();
   const [runtime, setRuntime] = useState<AiRuntimeStatus | null>(null);
   const [profile, setProfile] = useState<ChatProfile>({});
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -300,6 +303,8 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   // Still waiting for the /api/ai/status response (fetch in-flight). Without a key of their own
   // everyone waits for it now - no-account mode included - because it says whether the free pool is on.
   const soloMode = !isSupabaseConfigured();
+  // A visitor to a deployment with accounts who has not signed in has no book to read: the sheet must not offer one.
+  const visitor = !soloMode && runtime != null && runtime.authenticated === false;
   const checkingRuntime = ai != null && !ai.apiKey?.trim() && runtime == null;
   // Answers come from the free pool when the reader has no key of their own and no house key
   // answers them first. whoAnswers() mirrors the server's resolver case for case - including the
@@ -308,7 +313,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   // A no-account reader decides whether their device-held book goes to the free model.
   const bookChoice = usingFree && soloMode;
   const bookWithheld = bookChoice && !shareBook;
-  const categories = bookWithheld ? BOOK_FREE_CATEGORIES : CATEGORIES;
+  const categories = bookWithheld || visitor ? BOOK_FREE_CATEGORIES : CATEGORIES;
   const chooseShareBook = (value: boolean) => {
     setShareBook(value);
     saveShareBook(value);
@@ -376,7 +381,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: tradesShared ? next : withoutTradeTurns(next, deviceTimezone()), ai, profile, agentActions, soloContext, timezone: deviceTimezone() }),
+        body: JSON.stringify({ messages: tradesShared ? next : withoutTradeTurns(next, deviceTimezone(), soloMode ? loadLocalHoldings().map((h) => h.symbol) : []), ai, profile, agentActions, soloContext, timezone: deviceTimezone(), screen: pathname ?? undefined }),
       });
       const data = (await res.json()) as {
         ok?: boolean;
@@ -562,7 +567,9 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
               {messages.length === 0 && (
                 <div className="space-y-3">
                   <p className="text-[12px] leading-relaxed text-ink-2">
-                    {bookWithheld
+                    {visitor
+                      ? "I can read the live signals, prime setups, catalysts and the macro picture. Sign in to ask about your own holdings and watchlist. Pick a topic or ask your own - I'll only answer from what's on the dashboard."
+                      : bookWithheld
                       ? "I can read the live signals, prime setups, catalysts and the macro picture. Your own book stays on this device unless you switch on Include my book below. Pick a topic or ask your own - I'll only answer from what's on the dashboard."
                       : "I can read your holdings, watchlist, live signals, prime setups and catalysts. Pick a topic below or ask your own - I'll only answer from what's on your dashboard."}
                   </p>
@@ -682,7 +689,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                               <span className="text-xs font-semibold text-ink-title">
                                 {ACTION_LABEL[m.action.type]}: {m.action.symbol}
                                 {m.action.type === 'log_trade' && m.action.typedShares && m.action.typedPrice
-                                  ? ` - ${figure(m.action.typedShares, 4)} shares at $${figure(m.action.typedPrice)}${m.action.typedFee ? `, $${figure(m.action.typedFee, 2)} fee` : ''}${m.action.typedDate ? `, ${m.action.typedDate}` : ''}`
+                                  ? ` - ${figure(m.action.typedShares, 4)} shares at $${figure(m.action.typedPrice)}${m.action.typedFee ? `, $${figure(m.action.typedFee, 2)} fee` : ''}`
                                   : m.action.type === 'log_trade' && m.action.notional ? ` - $${m.action.notional.toLocaleString()}` : ''}
                               </span>
                             </div>
