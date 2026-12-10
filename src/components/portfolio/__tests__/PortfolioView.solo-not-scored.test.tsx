@@ -35,6 +35,8 @@ describe('Solo book, names that are not scored', () => {
     addLocalHolding({ symbol: 'ZZZZ', quantity: 5, averageBuyPrice: 10 });
     const { container } = render(<PortfolioView data={solo} />);
     await waitFor(() => expect(container.textContent).toMatch(/not scored on Solo/));
+    expect(container.textContent).toMatch(/Names outside Lyra's hourly scan are priced but not scored on Solo\. With an account, Lyra scores names you add on the next scan\./);
+    expect(container.textContent).not.toMatch(/stays on this device|never see|cannot score/i);
     expect(screen.getAllByText(/not scanned, price only/i).length).toBeGreaterThan(0);
   });
 

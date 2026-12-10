@@ -209,8 +209,8 @@ export function PortfolioView({ data }: { data: DashboardData }) {
             <>
               {soloMode && holdings.some((holding) => holding.scanned === false) && (
                 <p className="border-b border-line px-3 py-2 font-mono text-[11px] text-ink-3">
-                  Names you added yourself are priced but not scored on Solo. Your book stays on this device, so Lyra&apos;s
-                  servers never see it and cannot score it.
+                  Names outside Lyra&apos;s hourly scan are priced but not scored on Solo. With an account, Lyra scores names you add
+                  on the next scan.
                 </p>
               )}
               {/* relative: keeps the header's screen-reader label inside this scroll box, not past the page edge */}

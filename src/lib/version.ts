@@ -25,9 +25,9 @@ export const RELEASES: Release[] = [
   {
     version: '0.181.11',
     date: '2026-12-10',
-    title: 'Solo says names you add yourself are priced but not scored',
+    title: 'Solo says names outside the hourly scan are priced but not scored',
     highlights: [
-      'On the Solo portfolio, a note now says that names you added yourself are priced but not scored: your book stays on this device, so Lyra cannot score it.',
+      'On the Solo portfolio, a note now says that names outside Lyra\'s hourly scan are priced but not scored on Solo, and that with an account Lyra scores names you add on the next scan.',
     ],
   },
   {
