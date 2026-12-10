@@ -431,7 +431,7 @@ def harness(monkeypatch):
         result = state.telegram_result(chat_id) if callable(state.telegram_result) else state.telegram_result
         return result or TelegramResult(sent_status="sent")
 
-    monkeypatch.setattr(ab, "send_telegram_message", fake_send)
+    monkeypatch.setattr("workers.stock_scanner.scheduled_send.send_telegram_message", fake_send)
     monkeypatch.setattr(bs, "send_telegram_message", fake_send)
 
     def fake_email(**kwargs):
