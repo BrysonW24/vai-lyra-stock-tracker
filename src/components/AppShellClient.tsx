@@ -65,6 +65,7 @@ import { BrandLogo } from '@/components/BrandLogo';
 import { DataUnavailable, needsLiveData } from '@/components/DataUnavailable';
 import { AlertStatusBadge } from '@/components/AlertStatusBadge';
 import { AccountMenu } from '@/components/AccountMenu';
+import { useModalDialog } from '@/components/useModalDialog';
 import { CHANGE_SETUP_HREF } from '@/lib/onboarding-beat';
 import { TickerQuickSearch } from '@/components/TickerQuickSearch';
 import { captureInteraction } from '@/lib/twin/capture';
@@ -264,15 +265,16 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
   useEffect(() => {
     closeExplore();
   }, [pathname]);
-  useEffect(() => {
-    if (!exploreOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      // Escape steps back one level: leave customise mode first, then close the drawer.
-      if (e.key === 'Escape') setCustomizing((c) => (c ? false : (setExploreOpen(false), false)));
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [exploreOpen]);
+  // Keyboard (audit V4-156): focus goes to Close and stays inside the panel, and comes back to the
+  // Explore button afterwards. Escape steps back one level: out of customise mode first, then out.
+  const explorePanelRef = useRef<HTMLDivElement>(null);
+  const exploreCloseRef = useRef<HTMLButtonElement>(null);
+  useModalDialog({
+    open: exploreOpen,
+    container: explorePanelRef,
+    initialFocus: exploreCloseRef,
+    onEscape: () => (customizing ? setCustomizing(false) : closeExplore()),
+  });
 
   // Trading-twin cadence: one session_open per full load (deduped in the capture helper). Inert until
   // the user opts in - the server enforces the consent gate.
@@ -307,8 +309,15 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
 
   return (
     <div className="min-h-screen bg-ground text-ink">
+      {/* First stop on every page (audit V4-154): past the rail and the top bar in one press. */}
+      <a
+        href="#main"
+        className="sr-only left-3 top-3 z-[100] rounded-cell border border-line-strong bg-panel px-4 py-3 text-sm font-semibold text-ink shadow-xl focus:not-sr-only focus:fixed"
+      >
+        Skip to content
+      </a>
       <aside className="glass-chrome fixed bottom-0 left-0 top-0 z-30 hidden w-[72px] flex-col border-r border-line xl:flex">
-        <Link href="/" className="grid h-14 shrink-0 place-items-center border-b border-line">
+        <Link href="/" aria-label="Lyra home" tabIndex={-1} className="grid h-14 shrink-0 place-items-center border-b border-line">
           <BrandLogo size={30} />
         </Link>
         {/* Slim rail: the daily-drivers, then one Explore door to everything else. The 30 research
@@ -370,7 +379,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
           style={{ paddingTop: 'env(safe-area-inset-top)' }}
         >
           <div className="flex h-14 items-center gap-1.5 px-3 sm:gap-3 md:px-5">
-            <Link href="/" className="hidden min-w-[150px] items-center md:flex">
+            <Link href="/" aria-label="Lyra home" className="hidden min-w-[150px] items-center md:flex">
               <BrandLogo size={26} showWordmark />
             </Link>
             <Link href="/" aria-label="Lyra home" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center md:hidden">
@@ -519,7 +528,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
           </div>
         )}
 
-        <main className="px-3 py-2.5 md:px-5 md:py-4">
+        <main id="main" tabIndex={-1} className="px-3 py-2.5 outline-none md:px-5 md:py-4">
           <DemoConversionCta />
           {data.unavailable && needsLiveData(pathname) ? <DataUnavailable what="your book and the latest scan" /> : children}
         </main>
@@ -581,8 +590,10 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
           from the rail/bottom-bar Explore control; closes on backdrop, X, Escape, or navigation. */}
       {exploreOpen && (
         <div className="fixed inset-0 z-50 flex" role="dialog" aria-modal="true" aria-label={short ? exploreName : 'Explore all surfaces'}>
-          <button type="button" aria-label={`Close ${exploreName}`} className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={closeExplore} />
+          {/* Click-away only: the panel's own Close is the one close button in the Tab order. */}
+          <button type="button" tabIndex={-1} aria-label={`Close ${exploreName}`} className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={closeExplore} />
           <div
+            ref={explorePanelRef}
             className="glass-chrome relative ml-auto flex h-full w-full max-w-md flex-col border-l border-line shadow-2xl"
             style={{ paddingBottom: 'env(safe-area-inset-bottom)', paddingRight: 'env(safe-area-inset-right)' }}
           >
@@ -617,8 +628,8 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                 </button>
                 )}
                 <button
+                  ref={exploreCloseRef}
                   type="button"
-                  autoFocus
                   onClick={closeExplore}
                   aria-label="Close"
                   className="grid h-8 w-8 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink"

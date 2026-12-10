@@ -65,7 +65,7 @@ export function TickerQuickSearch() {
 
   return (
     <div className="relative flex min-w-0 flex-1 items-center lg:max-w-[380px]">
-      <div className="flex w-full items-center gap-1.5 rounded-cell border border-line-strong bg-panel px-2.5 py-1.5 max-sm:gap-1 max-sm:px-2 focus-within:border-blue-focus/50 focus-within:ring-1 focus-within:ring-blue-focus/30 transition-all">
+      <div className="flex w-full items-center gap-1.5 rounded-cell border border-line-strong bg-panel px-2.5 py-1.5 max-sm:gap-1 max-sm:px-2 focus-within:border-blue-focus focus-within:ring-1 focus-within:ring-blue-focus transition-all">
         <Search size={14} className="shrink-0 text-ink-3" />
         <input
           ref={inputRef}

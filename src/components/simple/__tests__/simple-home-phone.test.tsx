@@ -124,6 +124,15 @@ describe('Simple home leads with what Lyra is for', () => {
   });
 });
 
+describe('the page has one main heading (V4-154)', () => {
+  it('is "Home", read out and not drawn', () => {
+    const { container } = render(<SimpleHome {...props} />);
+    const headings = [...container.querySelectorAll('h1')];
+    expect(headings.map((h) => h.textContent)).toEqual(['Home']);
+    expect(headings[0].className).toContain('sr-only');
+  });
+});
+
 describe('awards read as sentences, with a date and whose dollars', () => {
   it('renders the recipient and summary in sentence case, the amount as US$, and one plain label', () => {
     render(<SimpleHome {...props} />);

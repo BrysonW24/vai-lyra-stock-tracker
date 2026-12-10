@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.182.72',
+    date: '2026-12-10',
+    title: 'Lyra works from the keyboard: skip to the page, see where you are, and menus that keep hold of focus',
+    highlights: [
+      'The first Tab press on every page is now "Skip to content", so a keyboard or screen reader user no longer steps through the rail and the top bar each time. The logo is named "Lyra home" and is one stop, not two, and home has a main heading.',
+      'The control in focus is marked with a 2px blue ring with a gap around it, in place of a thin amber line that was hard to find on a white card.',
+      'The Explore menu and the Quick tour keep Tab inside them while they are open, close on Escape, and put focus back on the button that opened them. The Explore menu has one close button in the Tab order, not two.',
+      'A "?" help tip closes on Escape and returns focus to its "?".',
+    ],
+  },
+  {
     version: '0.182.71',
     date: '2026-12-10',
     title: 'The top bar fits a phone, and "Change my setup" works',

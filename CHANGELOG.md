@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.182.72] - 2026-12-10
+
+Lyra works from the keyboard: skip to the page, see where you are, and menus that keep hold of focus.
+
+### Changed
+
+- The first Tab press on every page is now "Skip to content", so a keyboard or screen reader user no longer steps through the rail and the top bar each time. The logo is named "Lyra home" and is one stop, not two, and home has a main heading.
+- The control in focus is marked with a 2px blue ring with a gap around it, in place of a thin amber line that was hard to find on a white card.
+- The Explore menu and the Quick tour keep Tab inside them while they are open, close on Escape, and put focus back on the button that opened them. The Explore menu has one close button in the Tab order, not two.
+- A "?" help tip closes on Escape and returns focus to its "?".
+
 ## [0.182.71] - 2026-12-10
 
 The top bar fits a phone, and "Change my setup" works.
@@ -4031,7 +4042,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.71...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.72...HEAD
+[0.182.72]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.71...v0.182.72
 [0.182.71]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.182.71
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
 [0.181.27]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.27
