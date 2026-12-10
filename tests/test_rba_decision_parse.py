@@ -1,0 +1,91 @@
+"""RBA decision alert: the 8 Dec 2026 miss (board row 280).
+
+On the day, the job polled for ~11 minutes and ended "parsed=False sent=0": the RBA year index
+now wraps each title in <a><span itemprop="headline">..</span></a>, and the finder only matched
+a title that was the link's bare text, so it never found the statement. These tests run the real
+parser against what the RBA published (trimmed fixtures, fetched 2026-12-10). Nothing here sends:
+the network, settings, repository and dispatch are all stubbed.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from workers.stock_scanner import rba_decision_job as job
+
+FIXTURES = Path(__file__).parent / "fixtures" / "rba"
+INDEX = (FIXTURES / "media-releases-2026-index-trimmed.html").read_text(encoding="utf-8")
+STATEMENT = (FIXTURES / "mr-26-33-statement-trimmed.html").read_text(encoding="utf-8")
+DECISION_URL = "https://www.rba.gov.au/media-releases/2026/mr-26-33.html"
+
+# 8 Dec 2026, 3:00pm Sydney (UTC+11) - after the 2:30pm announcement.
+NOW = datetime(2026, 12, 8, 4, 0, tzinfo=timezone.utc)
+
+
+def test_finder_reads_the_span_wrapped_title_on_the_real_index():
+    assert job.find_decision_release_url(INDEX) == DECISION_URL
+
+
+def test_finder_only_takes_the_item_published_that_day():
+    assert job.find_decision_release_url(INDEX, on_date="2026-12-08") == DECISION_URL
+    # The index is newest-first and also lists an older meeting's decision (mr-26-30): asking for a
+    # day with no decision must not fall back to a previous meeting's rate.
+    assert job.find_decision_release_url(INDEX, on_date="2026-12-09") is None
+
+
+def test_the_published_statement_parses_to_held_at_4_85():
+    text = re.sub(r"<[^>]+>", " ", STATEMENT)
+    assert job.parse_decision_statement(text) == job.ParsedDecision(action="held", rate_pct=4.85)
+
+
+def _stub_world(monkeypatch, *, fetch):
+    sent_to: list[dict] = []
+    monkeypatch.setattr(job, "load_settings", lambda: SimpleNamespace(notification_dispatch_enabled=True, default_user_id="u1"))
+    monkeypatch.setattr(job, "SupabaseRepository", lambda _s: SimpleNamespace(load_active_user_ids=lambda: ["u1"]))
+    monkeypatch.setattr(job, "fetch_audusd_move_since", lambda _c: None)
+    monkeypatch.setattr(job, "fetch_decision_text", fetch)
+
+    def fake_dispatch(_settings, **kwargs):
+        sent_to.append(kwargs)
+        return SimpleNamespace(reached_someone=True)
+
+    monkeypatch.setattr(job, "dispatch_notification", fake_dispatch)
+    return sent_to
+
+
+def test_end_to_end_over_the_real_pages_quotes_the_rate(monkeypatch):
+    def fake_get(url, **_kw):
+        body = INDEX if url.endswith("/2026/") else STATEMENT
+        return SimpleNamespace(text=body, raise_for_status=lambda: None)
+
+    monkeypatch.setattr(job.requests, "get", fake_get)
+    sent_to = _stub_world(monkeypatch, fetch=job.fetch_decision_text)
+    sent, unparsed = job.execute(now=NOW, sleep=lambda _s: None)
+    assert (sent, unparsed) == (1, False)
+    assert sent_to[0]["title"] == "RBA holds at 4.85%"
+
+
+def test_a_window_that_ends_unparsed_still_alerts_but_is_flagged(monkeypatch):
+    sent_to = _stub_world(monkeypatch, fetch=lambda _now: None)
+    sent, unparsed = job.execute(now=NOW, sleep=lambda _s: None)
+    assert sent == 1 and unparsed is True
+    assert sent_to[0]["title"] == "RBA decision is out"
+
+
+def test_main_exits_non_zero_with_a_clear_line_when_unparsed(monkeypatch, caplog):
+    _stub_world(monkeypatch, fetch=lambda _now: None)
+    monkeypatch.setattr(job, "execute", lambda: (1, True))
+    with caplog.at_level("ERROR"), pytest.raises(SystemExit) as exit_info:
+        job.main()
+    assert exit_info.value.code == 1
+    assert "NOT PARSED" in caplog.text
+
+
+def test_main_exits_clean_when_parsed(monkeypatch):
+    monkeypatch.setattr(job, "execute", lambda: (1, False))
+    job.main()

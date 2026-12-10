@@ -23,7 +23,9 @@ Demo-safe: no dispatch secret = clean no-op.
 
 from __future__ import annotations
 
+import html
 import re
+import sys
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Optional
@@ -86,13 +88,31 @@ def parse_decision_statement(text: str) -> Optional[ParsedDecision]:
     return ParsedDecision(action=action, rate_pct=rate)
 
 
-def find_decision_release_url(index_html: str) -> Optional[str]:
+def _plain(fragment: str) -> str:
+    """Tags stripped, entities and whitespace folded, for reading a title."""
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", fragment))).strip()
+
+
+def find_decision_release_url(index_html: str, on_date: Optional[str] = None) -> Optional[str]:
     """The decision statement's URL from the year index. Titles since March 2025 read
-    'Statement by the Monetary Policy Board: Monetary Policy Decision'."""
-    for match in re.finditer(r'<a[^>]+href="([^"]+)"[^>]*>([^<]+)</a>', index_html):
-        href, title = match.group(1), match.group(2)
-        if "monetary policy decision" in title.lower():
-            return href if href.startswith("http") else f"{RBA_BASE}{href}"
+    'Statement by the Monetary Policy Board: Monetary Policy Decision'.
+
+    The index wraps each title in markup (an <a> around a <span itemprop="headline">), so the
+    link's inner HTML is read as text, not matched as a bare string - the bare match returned
+    None for the 8 Dec 2026 decision and the alert never read its statement. With `on_date`
+    (YYYY-MM-DD, Sydney) only an item published that day counts: the index is newest-first, so
+    without it a lookup before the new statement is listed would quietly pick the PREVIOUS
+    meeting's decision and quote its rate."""
+    for match in re.finditer(r'<a\b[^>]*href="([^"]+)"[^>]*>(.*?)</a>', index_html, re.S | re.I):
+        href, title = match.group(1), _plain(match.group(2))
+        if "monetary policy decision" not in title.lower():
+            continue
+        if on_date is not None:
+            around = index_html[match.end() : match.end() + 600]
+            published = re.search(r'datetime="(\d{4}-\d{2}-\d{2})', around)
+            if not published or published.group(1) != on_date:
+                continue
+        return href if href.startswith("http") else f"{RBA_BASE}{href}"
     return None
 
 
@@ -104,7 +124,7 @@ def fetch_decision_text(now_sydney: datetime) -> Optional[str]:
             MEDIA_INDEX_URL.format(year=now_sydney.year), headers=BROWSER_HEADERS, timeout=TIMEOUT
         )
         index.raise_for_status()
-        url = find_decision_release_url(index.text)
+        url = find_decision_release_url(index.text, on_date=now_sydney.date().isoformat())
         if not url:
             return None
         release = requests.get(url, headers=BROWSER_HEADERS, timeout=TIMEOUT)
@@ -179,6 +199,12 @@ def compose_decision_alert(
 
 def run(now: datetime | None = None, sleep=None) -> int:
     """Gate on the seeded calendar, poll for the statement, dispatch. Returns sends."""
+    return execute(now=now, sleep=sleep)[0]
+
+
+def execute(now: datetime | None = None, sleep=None) -> tuple[int, bool]:
+    """run(), plus whether the decision text was read: (sends, unparsed). `unparsed` is True
+    only when a decision day's whole polling window ended without a readable statement."""
     import time
 
     if now is None:
@@ -190,7 +216,7 @@ def run(now: datetime | None = None, sleep=None) -> int:
 
     if today_iso not in RBA_DECISION_DATES:
         LOGGER.info("Not an RBA decision day (%s Sydney) - exiting clean", today_iso)
-        return 0
+        return 0, False
     if now_sydney.time() < DECISION_TIME:
         # Too early: the fallback below alerts even when the statement cannot be read, and that is
         # only honest once the decision has actually been announced. The cron fires at both UTC
@@ -199,12 +225,12 @@ def run(now: datetime | None = None, sleep=None) -> int:
             "RBA decision day, but it is %s Sydney - before the 2:30pm announcement. Exiting clean.",
             now_sydney.strftime("%H:%M"),
         )
-        return 0
+        return 0, False
 
     settings = load_settings()
     if not settings.notification_dispatch_enabled:
         LOGGER.info("Notification dispatch unconfigured - decision job is a no-op")
-        return 0
+        return 0, False
     repo = SupabaseRepository(settings)
 
     decision: Optional[ParsedDecision] = None
@@ -250,11 +276,20 @@ def run(now: datetime | None = None, sleep=None) -> int:
         if result.reached_someone:
             sent += 1
     LOGGER.info("RBA decision alert: parsed=%s sent=%s", decision is not None, sent)
-    return sent
+    return sent, decision is None
 
 
 def main() -> None:
-    run()
+    _sent, unparsed = execute()
+    if unparsed:
+        # The fallback alert has already gone out ("decision is out", no number). Fail the run on
+        # top of it so a missed read shows red in Actions instead of green (8 Dec 2026: green,
+        # sent=0, nothing read).
+        LOGGER.error(
+            "RBA decision NOT PARSED: the statement was not read in the whole polling window. "
+            "Check the fetch, the media-release index markup and parse_decision_statement."
+        )
+        sys.exit(1)
 
 
 if __name__ == "__main__":
