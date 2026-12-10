@@ -6,13 +6,48 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.191.120] - 2026-12-11
+## [0.192.120] - 2026-12-11
 
 The radar opens on a short list.
 
 ### Changed
 
 - Signal Radar opens on ticker, price, the day's move, score and status, with one plain line on what score and status mean; RSI, MACD, averages and the rest are behind More columns, and the choice is remembered on this device.
+
+## [0.192.0] - 2026-12-11
+
+Train 36.
+
+### Changed
+
+- A typed day on a top-up follows the account rule: On Solo, a typed earlier day now moves a held lot’s purchase date back, and a later one leaves it, the same rule as an account. The day was silently dropped before.
+- A stock page says "Select the ?", not "Tap the ?": On a stock page the hint above the metrics says "Select the ?" in place of "Tap the ?", which only made sense on a phone.
+- Rules that were hover-only now open with a tap: On the Watchlist the Approaching tile is a 44px tap that shows its rule, and its label is no longer cut to "APPROAC...". The Setup column heading explains the score on a tap, and "priced, not scored yet" is visible 12px text instead of a hover note.
+- Setup boxes that say what they did, and a share count that is never made up: The strategy step reads its distance-from-the-low rule as the percent it is: the preset says within 12% of the low, not 1200%, and a number you type is saved as that percent.
+- Setup cannot add the same holding twice, and a holding with no price is kept: Two setup runs on one account at the same moment (two tabs, a double press) could both add the same ticker. The check and the save are now one step under a per-account lock, so the second run sees the first run's holdings as already held. Lots of one ticker are untouched. This needs migration 098; until it is applied, setup saves the old way and logs that it did.
+- Setup is the questions and nothing else, each one skippable: A first visit opens on the first setup question. The opening splash, the six-slide tour (with the trading bot and the model engine it sold), the path picker, the trade-snapshot explainer, the summary and the install lesson are gone: seven screens, every one a question, where there were up to nineteen.
+- Three more 13F positions get their ticker: STMicroelectronics, NewAmsterdam Pharma and Bruker showed by name only in the Investor Radar. A New York registered share (STM) is now accepted from the ticker lookup, the 13F's 'N V' and 'Company' spellings now match the SEC list's 'N.V.' and 'Co', and an issuer with several lines under one SEC name (common plus warrant or preferred) is read as one company and given its plainest ticker.
+- Each Investor Radar manager now links to the filing it was read from: The words 'read from the SEC filing' on each manager are now a link that opens that filing on SEC EDGAR, in a 44px tap target. The link is built from the filing's own accession number, which the page now reads with each stored filing; a filing without a usable accession keeps the plain words and no link.
+- The market record now notes single-name moves, drawdowns and scheduled events: The market event record now also notes when a scanned name moves 8% or more in one day, or first closes 15% below its highest close of the last 20 sessions, and lists the day before an RBA or Fed decision, a scanned name's earnings or its ex-dividend date. Each row keeps its source and the time it was read.
+- Settings on Solo opens with what this build scores, and Account says how to pick an emoji: On a Solo build, Settings now opens by saying how many names are scored daily and why, and lists those; the names this build cannot score sit behind "Show the names not scored in this build" instead of filling the page.
+- While a session is open the score is judged on the last full day, like the scanner: Solo's live recompute used to score the few minutes of trading in the newest daily bar: five minutes after the open MSFT fell from 80 to 65 on 'light volume'. Score, status, volume and every other reading now come from the last finished session while the exchange is open, exactly as the hourly scanner already does; only the price and the day's change stay live.
+- Sign-up and sign-in say what they want, and the account page stops contradicting itself: Every box on sign-up and sign-in has a visible label, the PIN rule is in the label, the PIN can be shown, and mistakes are named in Lyra's own words under the box instead of the browser's bubble.
+- First-run settings: what the score means, the schedule time zone, a quieter AI screen: The alert settings say what the score means next to the Minimum signal score slider: 60 and above is a setup that is forming, 75 and above is a strong one.
+- Your thumbs are kept in your message log: A thumbs up or down on a message from Lyra now shows in your message history: the message is listed with your rating, and tapping the other thumb replaces it.
+- The company sizes you chose now order your briefing: The sizes you ticked when you set up (penny, small, mid, large, mega) now decide the order inside the briefing on the Updates page: items about a company of a size you chose come first in their group, your own holdings still lead, and the note above says how many matched. Nothing is added or left out, and a company with no size on file is not guessed into one.
+- Copied trade plans give an expected return only from real history: Copy these numbers on the trade plan now says Expectancy: not enough history yet unless the figure comes from measured history, as the screen already did; it used to paste an illustrative per-trade return that looked precise.
+- Lyra follows your device's light or dark setting until you choose: A new visitor now sees Lyra in the light or dark their device is set to; choosing a theme in Settings still wins and is remembered.
+- A device on GMT keeps its own day: A saved or detected GMT zone is now accepted, so the day, the quiet hours and the reader-zone times follow it instead of quietly falling back to Sydney.
+- A signed-out browser sends nothing; a retyped level is shown as typed: A browser that is not signed in no longer sends any browsing events to Lyra, which now matches what the privacy page says.
+- Practice pages put the one action first; awards name their currency and keep examples apart: Paper Bot opens on the form to propose a paper trade; the explainer is folded until you open it, then the paper account, alerts and command line follow, and the rotating quotes and the chat teaser are gone.
+- Full home on a laptop is shorter and holds still: On a laptop the Markets and AU Macro figures stand still, each shown once and in full, instead of sliding past; phones keep the moving tape.
+- The wire, the daily brief and the ticker page say what their figures mean: Live Wire score rows say where the score went, over which interval and where that leaves the name - score rose to 55 since the previous trading day, not yet a setup - in place of score rising next to no signal, and each ticker opens its page.
+- Ask Lyra says what RSI band Lyra wants: Ask Lyra can now say what the score rewards - an RSI of 35 to 50, a falling but improving MACD, a price near its low, enough volume - and says whether each name's RSI is inside the band.
+- Research summary on the stock page: A stock page has a Summarise the evidence button that asks the research agent for a short, sourced read of what Lyra holds on that name.
+- Scores no longer count a placeholder as a measurement: A theme or small-cap score for a name the scanner does not cover now leaves momentum, technical and buyer-volume out of its total and rescales the rest, instead of counting a neutral 50 (or 45) as if measured. Sample award rows no longer add points to a small cap's government score. Each score now says which of its parts were measured.
+- Old setups always get measured; GlobalFoundries is a chip foundry: The nightly outcome job now looks back 125 days instead of 90, past the 120-day cut-off the retention script uses, so a setup can no longer reach pruning age without a measured outcome (which made the prune refuse to run). GlobalFoundries moves from the cybersecurity theme to semiconductors.
+- Typing a symbol listed in two places now asks which one: Typing bhp no longer adds the New York line in US dollars by default. When the typed symbol is listed on more than one exchange, Lyra names each (exchange and currency) and waits for you to pick. Each suggestion now shows its exchange and currency.
+- IPO offer ranges are shown as ranges: An IPO priced as a range (14.00-16.00) now shows both ends instead of only the low end as if it were the price. Needs migration 100 (ipos.offer_price_high).
 
 ## [0.191.0] - 2026-12-11
 
@@ -4185,8 +4220,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.120...HEAD
-[0.191.120]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...v0.191.120
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.120...HEAD
+[0.192.120]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.0...v0.192.120
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0

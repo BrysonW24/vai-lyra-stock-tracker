@@ -77,8 +77,27 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
         )}
       </div>
 
-      {/* Scrolling track (items duplicated for a seamless loop) */}
-      <div className="relative min-w-0 flex-1 overflow-hidden py-1.5">
+      {/* Audit V5B-028: from 1024px up the figures stand still, each once, so all of them can be read.
+          Phones keep the scrolling tape. */}
+      <ul className="hidden min-w-0 flex-1 flex-wrap items-center lg:flex" aria-label={`${data.countryCode} Macro figures`}>
+        {items.map((item) => (
+          <li key={item.key} className="inline-flex items-baseline gap-1.5 border-r border-line px-3 py-1.5 font-mono">
+            <span className="text-[11px] uppercase tracking-[0.12em] text-ink-3">{item.label}</span>
+            {item.value && <span className="text-xs font-semibold text-ink-title">{item.value}</span>}
+            {item.sample && <span className="text-[11px] uppercase tracking-[0.1em] text-accent">sample</span>}
+            {item.change && <span className="text-[11px] text-ink-3">{item.change}</span>}
+            {item.implication && <span className="text-[11px] text-ink-2">- {item.implication}</span>}
+            {item.href && (
+              <a href={item.href} target="_blank" rel="noopener noreferrer" className="self-center text-ink-3 hover:text-ink-title" aria-label={`Open the ${item.label} source`}>
+                <ArrowUpRight size={12} aria-hidden="true" />
+              </a>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      {/* Scrolling track (items duplicated for a seamless loop) - phones and tablets only */}
+      <div className="relative min-w-0 flex-1 overflow-hidden py-1.5 lg:hidden">
         <div className="macro-track flex w-max items-center">
           {[...items, ...items].map((item, i) =>
             item.href ? (
