@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.18',
+    date: '2026-12-10',
+    title: 'Smart Money sample rows are marked as examples',
+    highlights: [
+      'When Smart Money shows its built-in sample, every row carries an Example, made-up mark, the invented dates no longer show as an age, and the counts say example. Nothing there can be mistaken for live news.',
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-12-10',
     title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',

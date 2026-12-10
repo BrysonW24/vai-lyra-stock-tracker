@@ -16,8 +16,19 @@ describe('SmartMoneyCard', () => {
   it('marks the built-in rows as a sample when no feed is configured', () => {
     render(<SmartMoneyCard />);
     expect(screen.getByText('Sample')).toBeTruthy();
-    expect(screen.getByText(/^Illustrative shape/)).toBeTruthy();
+    expect(screen.getByText(/^These rows are examples/)).toBeTruthy();
     expect(screen.queryByText('As of last scan')).toBeNull();
+  });
+
+  it('puts an Example mark on every sample row and shows no age beside an invented catalyst', () => {
+    const { container } = render(<SmartMoneyCard />);
+    expect(container.querySelectorAll('[data-example-mark]').length).toBe(SMART_MONEY.length);
+    expect(screen.queryByText(/ago$/)).toBeNull();
+  });
+
+  it('marks nothing as an example on live rows', () => {
+    const { container } = render(<SmartMoneyCard items={SMART_MONEY.slice(0, 1)} live />);
+    expect(container.querySelectorAll('[data-example-mark]').length).toBe(0);
   });
 
   it('drops the sample badge for live rows', () => {
@@ -45,11 +56,11 @@ describe('the smart money drawer disclaimer', () => {
   it('does not call a live row a sample', () => {
     open(true);
     expect(screen.getByText('Research only, not financial advice.')).toBeTruthy();
-    expect(document.body.textContent).not.toContain('Sample shape');
+    expect(document.body.textContent).not.toContain('Example row');
   });
 
   it('says a sample row is a sample', () => {
     open(false);
-    expect(screen.getByText(/Sample shape\. .* Research only, not financial advice\./)).toBeTruthy();
+    expect(screen.getByText(/Example row: .* Research only, not financial advice\./)).toBeTruthy();
   });
 });

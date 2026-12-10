@@ -20,6 +20,15 @@ const BACKER_KIND: Record<Backer, string> = { government: 'Gov', 'big-tech': 'Bi
  * it sits outside the deterministic engine. Tap a row for the explainer drawer. Sample
  * shape until the live Finnhub-news -> AI-extraction pipeline lands (see lib/smart-money.ts).
  */
+/** The visible mark on every example row: no invented catalyst sits unmarked beside a real company name. */
+function ExampleChip() {
+  return (
+    <span data-example-mark className="shrink-0 rounded border border-accent-border/60 bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] font-medium uppercase tracking-[0.08em] text-accent">
+      Example, made-up
+    </span>
+  );
+}
+
 export function SmartMoneyCard({ items = SMART_MONEY, live = false }: { items?: SmartMoneyItem[]; live?: boolean }) {
   const ago = useRelativeTime();
   const [selected, setSelected] = useState<SmartMoneyItem | null>(null);
@@ -50,20 +59,22 @@ export function SmartMoneyCard({ items = SMART_MONEY, live = false }: { items?: 
                 <TickerLogo symbol={item.ticker} size={16} />
                 <span className="font-mono text-sm font-semibold text-ink">{item.ticker}</span>
                 <span className="sm:truncate text-[10px] text-ink-3">{item.company}</span>
+                {!live && <ExampleChip />}
               </div>
               <span className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] ${BACKER_STYLE[item.backer]}`}>
                 {BACKER_KIND[item.backer]} · {item.backerName}
               </span>
             </div>
             <p className="mt-1 text-[11px] leading-snug text-ink-title">{item.catalyst}</p>
-            <p className="mt-0.5 font-mono text-[10px] text-ink-3">{ago(item.date)}</p>
+            {/* An example row has no real date: an age beside an invented catalyst reads as news. */}
+            {live && <p className="mt-0.5 font-mono text-[10px] text-ink-3">{ago(item.date)}</p>}
           </button>
         ))}
       </div>
       <p className="border-t border-line px-3 py-1.5 font-mono text-[10px] text-ink-dim">
         {live
           ? 'Live: Finnhub news -> AI extraction of small-cap backing events.'
-          : 'Illustrative shape. Live next: Finnhub news -> AI extraction of small-cap backing events.'}
+          : 'These rows are examples, not live news: the company names are real but the catalysts and dates are made up to show the layout.'}
       </p>
 
       <DetailDrawer
@@ -94,7 +105,7 @@ export function SmartMoneyCard({ items = SMART_MONEY, live = false }: { items?: 
               <span className="text-ink-3">Type</span>
               <span className="text-right text-ink-title">{BACKER_KIND[selected.backer]}</span>
               <span className="text-ink-3">Surfaced</span>
-              <span className="text-right text-ink-title">{ago(selected.date)}</span>
+              <span className="text-right text-ink-title">{live ? ago(selected.date) : 'Example, no real date'}</span>
               <span className="text-ink-3">Source</span>
               <span className="text-right text-ink-title">{selected.source}</span>
             </div>
@@ -105,7 +116,7 @@ export function SmartMoneyCard({ items = SMART_MONEY, live = false }: { items?: 
               Open {selected.ticker} <ArrowUpRight size={12} />
             </Link>
             <p className="text-[10px] leading-4 text-ink-dim">
-              {live ? '' : 'Sample shape. Live backing data wires in via Finnhub news + AI extraction. '}Research only, not financial advice.
+              {live ? '' : 'Example row: the catalyst is made up and is not a real backing event. '}Research only, not financial advice.
             </p>
           </>
         )}
