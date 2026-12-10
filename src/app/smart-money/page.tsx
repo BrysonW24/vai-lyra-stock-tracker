@@ -22,7 +22,7 @@ export default async function SmartMoneyPage() {
             Follow government, big-tech and big-AI money into small caps - a news-driven edge that sits outside the price
             engine. Tap any name for the backing detail. {live ? 'Live from Finnhub news + AI extraction.' : 'The rows below are examples with made-up catalysts, not live news.'}
           </p>
-          <div className="mt-2 grid grid-cols-3 gap-1.5">
+          <div className="mt-2 grid grid-cols-1 gap-1.5 min-[420px]:grid-cols-3">
             {([
               ['Government', gov, 'text-pending'],
               ['Big tech', bigTech, 'text-pending'],
