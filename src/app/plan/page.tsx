@@ -76,6 +76,7 @@ export default async function PlanPage() {
   return (
     <AppShell data={data}>
       <TradePlanCard
+        mine={[...data.portfolio, ...data.watchlist].map((item) => item.symbol)}
         symbols={symbols}
         defaultAccountSize={defaultAccountSize}
         baseCurrency={baseCurrency}

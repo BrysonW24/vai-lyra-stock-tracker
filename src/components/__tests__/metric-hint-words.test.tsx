@@ -1,30 +1,21 @@
 // @vitest-environment jsdom
 /**
- * Audit V5B-022 (board row 475): the loading screen was the Lyra mark and three dots, with no words
- * at all until the eight-second watchdog spoke. V5B-042 (row 483): "Tap the ?" on a desktop.
+ * Audit V5B-042 (board row 483): a stock page said "Tap the ?", which is wrong with a mouse.
+ * (V5B-022, the loading screen's missing words, shipped in train 31 as "Loading the page"; its test is
+ * in keyboard-466.test.tsx.)
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/' }));
 
-import Loading from '@/app/loading';
 import { TickerDetail } from '@/components/TickerDetail';
 import { demoDashboardData } from '@/lib/demo-data';
 
 const INTEL = { news: [], newsSource: 'sample' as const, events: [], eventsSource: 'sample' as const, pageMode: 'solo' as const };
 
 afterEach(cleanup);
-
-describe('the loading screen', () => {
-  it('says it is loading from the first moment, before the watchdog has anything to add', () => {
-    render(<Loading />);
-    const line = screen.getByText('Loading Lyra...');
-    expect(line.getAttribute('role')).toBe('status');
-    expect(screen.queryByText('Reload')).toBeNull();
-  });
-});
 
 describe('the metric hint on a stock page', () => {
   it('says "Select the ?", which is true with a mouse and with a finger', () => {

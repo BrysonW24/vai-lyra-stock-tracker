@@ -23,12 +23,29 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.186.131',
+    version: '0.187.131',
     date: '2026-12-11',
-    title: 'The loading screen says it is loading',
+    title: 'A stock page says "Select the ?", not "Tap the ?"',
     highlights: [
-      'While a page loads, the screen now says "Loading Lyra..." under the mark. Before, it showed the mark and three dots with no words until eight seconds had passed.',
       'On a stock page the hint above the metrics says "Select the ?" in place of "Tap the ?", which only made sense on a phone.',
+    ],
+  },
+  {
+    version: '0.187.0',
+    date: '2026-12-11',
+    title: 'Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens',
+    highlights: [
+      'The top bar fits a phone and Change my setup works: the wand opens a short list where you pick one answer to change and each saves only that answer, the search hint reads Search ticker, switched-off alerts read Alerts off in plain grey, and the setup screens can no longer write blanks or defaults over a saved answer.',
+      'Lyra works from the keyboard: the first Tab press is Skip to content, the focused control has a 2px blue ring, the Explore menu and Quick tour keep Tab inside and close on Escape, and a screen reader no longer hears each company named twice.',
+      'The questions about you: a chosen answer is a solid blue button with a tick, there is one Continue button, the risk answer says what it changes, and opened on their own the questions no longer show a progress bar for a journey you are not on.',
+      'The Explore menu opens on six pages in Simple view, each with a line on what it is for, the first page is called Home everywhere, and the menu\'s buttons and tiles are at least 44px high on a phone.',
+      'Simple home lists the names you watch, each with its price, today\'s move, how Lyra reads it and how far the price is from your level, and What\'s new opens on the last five releases.',
+      'Simple home no longer flashes not priced while a price is still being read: the book says Reading the price, then either the price or Could not read it, and shows Not priced yet instead of $0.00.',
+      'Strategy Lab no longer slides sideways on a tablet: the wide matches table scrolls inside its own box.',
+      'Solo counts a flat day the same way as the written read, a move under 0.05% is flat, and no move is ever shown as -0.0%.',
+      'Add holding says which box is wrong in a plain sentence, saves nothing until the boxes are right, and its boxes are full-size tap targets with no text under 12px on a phone.',
+      'Score changes say which two reads they compare on the home board and the Charts page, since the previous trading day or since the last scan, and a name shown with sample figures says so.',
+      'Trade plan: your own names come first, stop, target, risk and max position each have a plain sentence, it says Add a stop to see this instead of a dash, and it no longer prints an expected return worked out from placeholder history.',
     ],
   },
   {

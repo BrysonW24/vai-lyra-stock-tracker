@@ -7,6 +7,7 @@ import { LoadingWatchdog } from '@/components/LoadingWatchdog';
  * immediate, on-brand response instead of a blank gap. Especially noticeable in dev,
  * where routes compile on demand.
  */
+// Words are generic on purpose: this one screen stands in for every route.
 export default function Loading() {
   return (
     <div className="grid min-h-screen place-items-center bg-ground">
@@ -20,9 +21,11 @@ export default function Loading() {
           <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-info [animation-delay:-0.15s]" />
           <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-blue-deep" />
         </div>
-        {/* Words from the first moment: a mark and three dots alone say nothing to a new visitor or a
-            screen reader (audit V5B-022). The watchdog adds the reload offer if the wait runs long. */}
-        <p role="status" className="text-sm text-ink-3">Loading Lyra...</p>
+        {/* Three dots alone did not say what was happening, to the eye or to a screen reader (V5-064). */}
+        <p role="status" className="text-sm text-ink-2">
+          Loading the page
+        </p>
+        {/* Speaks for itself when the wait runs long, so it sits beside the line above, not inside it. */}
         <LoadingWatchdog />
       </div>
     </div>
