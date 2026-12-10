@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.187.22',
+    date: '2026-12-10',
+    title: 'Data honesty fixes: dates, skipped scans, example awards, IPO unknowns, tax day',
+    highlights: [
+      "The smart money page now takes each event's date, outlet and link from the news feed's own headline, not from the model. A scan the market-hours guard skipped is no longer shown as the last scan. Example award rows are marked one by one, an IPO page with no valuation says so instead of showing $0.0B or an arbitrary top row, and a moved earnings date no longer leaves a duplicate on the calendar.",
+      'The 12-months-held mark now shows from the day after the anniversary (a calendar date, so a leap year is not a day early), in the portfolio badge and the notification, with a line that it is a guide and not tax advice. The Emerging Winner score text no longer says it is not a probability.',
+    ],
+  },
+  {
     version: '0.187.0',
     date: '2026-12-11',
     title: 'Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens',

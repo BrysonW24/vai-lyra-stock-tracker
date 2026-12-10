@@ -704,6 +704,8 @@ export async function getDashboardData(): Promise<DashboardData> {
         .from('stock_scanner_runs')
         .select(RUN_COLUMNS)
         .eq('job_name', SCANNER_JOB_NAME)
+        // A run the market-hours guard skipped scanned nothing: it must not be shown as the last scan ("Scan SKIPPED", Coverage 0).
+        .neq('status', 'skipped')
         .order('started_at', { ascending: false })
         .limit(1),
       // The explicit owner filter changes nothing a signed-in user can see (RLS is owner-only) -

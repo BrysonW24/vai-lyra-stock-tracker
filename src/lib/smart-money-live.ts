@@ -8,15 +8,35 @@
 
 import { SMART_MONEY, type SmartMoneyItem } from '@/lib/smart-money';
 import { askModel } from '@/lib/ai/model';
-import { SMART_MONEY_EXTRACTION } from '@/lib/ai/prompts/smart-money';
+import { SMART_MONEY_EXTRACTION, namedInHeadlines } from '@/lib/ai/prompts/smart-money';
 import { cacheGet, cacheSet } from '@/lib/cache';
 
-interface FinnhubNews {
+export interface FinnhubNews {
   headline: string;
   summary: string;
   datetime: number;
   url: string;
   source: string;
+}
+
+/**
+ * The model reads headlines; it must not write dates. Each extracted event takes its date, outlet and link
+ * from the feed's own headline that names the company (newest first, as the feed lists them). An event no
+ * headline names is dropped: it cannot be traced to anything the feed said.
+ */
+export function stampFromFeed(items: SmartMoneyItem[], news: FinnhubNews[]): SmartMoneyItem[] {
+  const out: SmartMoneyItem[] = [];
+  for (const item of items) {
+    const origin = news.find((n) => Number.isFinite(n.datetime) && n.datetime > 0 && namedInHeadlines(item, [n.headline]));
+    if (!origin) continue;
+    out.push({
+      ...item,
+      date: new Date(origin.datetime * 1000).toISOString(),
+      source: origin.source || item.source,
+      ...(origin.url ? { url: origin.url } : {}),
+    });
+  }
+  return out;
 }
 
 /** One extraction serves every viewer for an hour: this is a paid key behind a page view. */
@@ -45,8 +65,9 @@ export async function fetchLiveSmartMoney(): Promise<{ items: SmartMoneyItem[]; 
       { creds: { provider: 'anthropic', apiKey: aiKey, source: 'hosted_anthropic' }, identity: 'system:smart-money' },
     );
     if (!reply.ok) return { items: SMART_MONEY, live: false };
-    await cacheSet(CACHE_KEY, reply.value, CACHE_TTL_SECONDS);
-    return { items: reply.value, live: true };
+    const stamped = stampFromFeed(reply.value, news.slice(0, 40));
+    await cacheSet(CACHE_KEY, stamped, CACHE_TTL_SECONDS);
+    return { items: stamped, live: true };
   } catch {
     return { items: SMART_MONEY, live: false };
   }

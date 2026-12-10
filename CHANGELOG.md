@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.187.22] - 2026-12-10
+
+Data honesty fixes: dates, skipped scans, example awards, IPO unknowns, tax day.
+
+### Changed
+
+- s date, outlet and link from the news feed
+- The 12-months-held mark now shows from the day after the anniversary (a calendar date, so a leap year is not a day early), in the portfolio badge and the notification, with a line that it is a guide and not tax advice. The Emerging Winner score text no longer says it is not a probability.
+
 ## [0.187.0] - 2026-12-11
 
 Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens.
@@ -4117,7 +4126,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.22...HEAD
+[0.187.22]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.187.22
 [0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0
 [0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0
 [0.185.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.185.0
