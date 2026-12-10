@@ -115,8 +115,19 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
           </div>
           <p className="mt-0.5 font-mono text-[10px] text-ink-3">
             {inv.filingType} - period ended {inv.periodEnd} - filed {inv.filingDate} -{' '}
-            {inv.source === 'sec' ? 'read from the SEC filing' : 'typed by hand'}
+            {inv.source === 'sec' && !inv.filingUrl ? 'read from the SEC filing' : inv.source === 'sec' ? null : 'typed by hand'}
           </p>
+          {inv.source === 'sec' && inv.filingUrl && (
+            <a
+              href={inv.filingUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="filing-link"
+              className="-mt-0.5 inline-flex min-h-[44px] items-center text-[12px] text-accent underline underline-offset-2"
+            >
+              read from the SEC filing (opens EDGAR)
+            </a>
+          )}
           {inv.source === 'sec' && Date.now() - new Date(`${inv.periodEnd}T00:00:00Z`).getTime() > 135 * 86_400_000 && (
             <p className="mt-0.5 text-[12px] text-accent">Last filed {inv.filingDate}. This is the newest 13F we have, not a current picture.</p>
           )}

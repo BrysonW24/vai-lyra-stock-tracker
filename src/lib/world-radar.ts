@@ -143,6 +143,8 @@ export interface Investor {
   moves: InvestorMove[];
   /** 'sec' = read from the manager's own 13F filing; 'hand-typed' = the editorial list in content/. */
   source?: 'sec' | 'hand-typed';
+  /** The filing's own EDGAR index page, built from the stored CIK and accession number. Absent when either is not in the expected shape. */
+  filingUrl?: string;
   /** SEC CIK, used by the filings job to find the manager. */
   cik?: number;
   /** Option lines from the filing. Never part of any weight. */
