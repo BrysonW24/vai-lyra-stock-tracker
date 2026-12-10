@@ -82,6 +82,8 @@ export interface AccountPosition {
   marketValue: number;
   unrealisedPnl: number;
   unrealisedPnlPct: number;
+  /** No scan price: marked at entry, so the P/L is fees only. */
+  priceMissing?: boolean;
 }
 
 export interface Account {
