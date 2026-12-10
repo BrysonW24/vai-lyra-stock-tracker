@@ -112,8 +112,12 @@ def info_table_xml(cik: int, accession: str, get: Callable[[str], bytes] = http_
     return get(base + biggest["name"]).decode("utf-8", errors="replace")
 
 
-def figi_symbols(cusips: list[str], post: Callable[[list[dict[str, str]]], list[Any]] | None = None) -> dict[str, str]:
-    """US ticker per CUSIP from OpenFIGI. A CUSIP with no listing is absent: it shows by name only."""
+def figi_symbols(cusips: list[str], post: Callable[[list[dict[str, str]]], list[Any]] | None = None, classes: dict[str, str] | None = None) -> dict[str, str]:
+    """US ticker per CUSIP from OpenFIGI. A CUSIP with no listing is absent: it shows by name only.
+
+    `classes`, when given, is filled for a CUSIP OpenFIGI knows but only as something that is not
+    common shares (a bond, a preferred, a convertible): what OpenFIGI calls it, in words. The issuer's
+    ticker may still be found by name, but the line must not read as the common stock."""
     def default_post(jobs: list[dict[str, str]]) -> list[Any]:
         time.sleep(FIGI_PAUSE_SECONDS)
         req = urllib.request.Request(OPENFIGI, data=json.dumps(jobs).encode(), headers={"Content-Type": "application/json", "User-Agent": user_agent()})
@@ -135,6 +139,8 @@ def figi_symbols(cusips: list[str], post: Callable[[list[dict[str, str]]], list[
             ticker = next((d.get("ticker") for d in pool if d.get("securityType") in ("Common Stock", "ADR", "REIT", "ETP", "NY Reg Shrs") and d.get("ticker")), None)
             if ticker:
                 out[cusip] = ticker
+            elif classes is not None and data and cusip not in classes:
+                classes[cusip] = describe_class(data[0])
 
     out: dict[str, str] = {}
     for i in range(0, len(cusips), FIGI_BATCH):
@@ -144,6 +150,17 @@ def figi_symbols(cusips: list[str], post: Callable[[list[dict[str, str]]], list[
     for i in range(0, len(missed), FIGI_BATCH):
         ask(missed[i:i + FIGI_BATCH], False)
     return out
+
+
+_BOND_TICKER = re.compile(r"\d+(\.\d+)?\s+\d{2}/\d{2}/\d{2,4}$")
+
+
+def describe_class(entry: dict[str, Any]) -> str:
+    """What OpenFIGI calls a non-common line, in words: a coupon-and-date ticker is a bond or note."""
+    if _BOND_TICKER.search(str(entry.get("ticker") or "")):
+        return "a bond or note"
+    kind = str(entry.get("securityType") or "").strip()
+    return kind if kind and kind.upper() != "PUBLIC" else "not a common share"
 
 
 SEC_TICKERS = "https://www.sec.gov/files/company_tickers.json"
@@ -189,12 +206,15 @@ def build_row(manager: dict[str, Any], filing: dict[str, str], current: str, pre
     prev = aggregate(parse_info_table(previous, "2023-01-01")) if previous else None
     built = build_positions(cur, prev)
     wanted = sorted({p["cusip"] for p in built["positions"] + built["options"]} - set(known))
-    symbols = {**known, **figi_symbols(wanted, post)}
+    classes: dict[str, str] = {}
+    symbols = {**known, **figi_symbols(wanted, post, classes)}
     for item in built["positions"] + built["options"]:
         figi = symbols.get(item["cusip"])
         named = None if figi else (by_name or {}).get(_name_key(item["name"]))
         item["symbol"] = figi or named
         item["symbol_via"] = "figi" if figi else ("name" if named else None)  # how the ticker was found
+        if named and item["cusip"] in classes:
+            item["share_class"] = classes[item["cusip"]]  # the ticker is the ISSUER's; this line is not its common stock
         item["name"] = tidy_name(item["name"])
     return {
         "manager_id": manager["id"], "period_end": filing["period_end"], "cik": str(manager["cik"]), "accession": filing["accession"],

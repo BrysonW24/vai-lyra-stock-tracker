@@ -169,6 +169,11 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
                     </span>
                   )}
                 </div>
+                {move.shareClass && (
+                  <p data-testid="share-class" className="mt-1 text-[12px] leading-5 text-accent">
+                    {move.symbol ? `${move.symbol} is the issuer's ticker: ` : ''}this line is not common shares (OpenFIGI lists this CUSIP as {move.shareClass}).
+                  </p>
+                )}
                 {move.note && <p className="mt-1 text-[12px] leading-5 text-ink-3">{move.note}</p>}
               </div>
             ))}

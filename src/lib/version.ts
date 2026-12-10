@@ -29,6 +29,7 @@ export const RELEASES: Release[] = [
     highlights: [
       "STMicroelectronics, NewAmsterdam Pharma and Bruker showed by name only in the Investor Radar. A New York registered share (STM) is now accepted from the ticker lookup, the 13F's 'N V' and 'Company' spellings now match the SEC list's 'N.V.' and 'Co', and an issuer with several lines under one SEC name (common plus warrant or preferred) is read as one company and given its plainest ticker.",
       'Two different companies sharing one name are still never guessed.',
+      "A line whose CUSIP is not the issuer's common share (OpenFIGI knows it only as a bond, preferred or convertible) keeps the issuer's ticker but now says it is not common shares and what OpenFIGI calls it. Scion's Bruker line is the first case.",
     ],
   },
   {

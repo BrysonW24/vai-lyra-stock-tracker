@@ -8,6 +8,7 @@ interface Position {
   name: string;
   weight_pct: number | null;
   action: string;
+  share_class?: string | null;
 }
 interface OptionLine {
   cusip: string;
@@ -43,6 +44,7 @@ export function investorFromFiling(roster: Investor, filing: FilingRow): Investo
       name: p.name,
       action: soldButOptions ? 'sold_options' : (ACTIONS[p.action] ?? 'listed'),
       ...(soldButOptions && kinds.length ? { optionsHeld: kinds.map((k) => `${k}s`).join(' and ') } : {}),
+      ...(p.share_class ? { shareClass: p.share_class } : {}),
       ...(p.weight_pct != null ? { weightPct: Math.round(p.weight_pct * 1000) / 1000 } : {}),
       ...(beside.length ? { note: `Also reports ${beside.join(' and ')}. That is the value of the shares the options cover, not what the options cost, and it is not counted in the weight.` } : {}),
     };

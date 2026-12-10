@@ -80,3 +80,19 @@ describe('InvestorRadar - read from the filing', () => {
     expect(short?.className).not.toMatch(/\bw-full\b/);
   });
 });
+
+describe('InvestorRadar - a line that is not common shares', () => {
+  it('says so beside the issuer ticker', () => {
+    const inv: Investor = {
+      ...manager('b', [{ symbol: 'BRKR', name: 'Bruker Corp', action: 'new', weightPct: 19.3, shareClass: 'a bond or note' }]),
+      source: 'sec',
+    };
+    render(<InvestorRadar investors={[inv]} themesBySlug={{}} smallCapSymbols={[]} />);
+    expect(screen.getByTestId('share-class').textContent).toContain("BRKR is the issuer's ticker: this line is not common shares (OpenFIGI lists this CUSIP as a bond or note).");
+  });
+
+  it('shows nothing extra for an ordinary common-share line', () => {
+    render(<InvestorRadar investors={[{ ...manager('c', [{ symbol: 'AAPL', name: 'Apple', action: 'new' }]), source: 'sec' }]} themesBySlug={{}} smallCapSymbols={[]} />);
+    expect(screen.queryByTestId('share-class')).toBeNull();
+  });
+});
