@@ -30,7 +30,7 @@ export function FindingCard({ finding, onOpen }: { finding: Finding; onOpen: (id
             {finding.symbol && <span className="font-mono text-sm font-semibold text-ink">{finding.symbol}</span>}
             <span className={`text-[10px] uppercase tracking-[0.12em] ${stateTone(finding.state)}`}>{finding.state}</span>
           </div>
-          <p className="mt-1 truncate text-[11px] text-ink-2">{finding.title}</p>
+          <p className="mt-1 break-words text-xs text-ink-2">{finding.title}</p>
         </div>
         <div className="shrink-0 text-right">
           <p className="numeric font-mono text-base font-semibold tabular-nums text-ink">{s.total > 0 ? s.total : 'NR'}</p>
@@ -38,7 +38,7 @@ export function FindingCard({ finding, onOpen }: { finding: Finding; onOpen: (id
         </div>
       </div>
 
-      <p className="mt-2 line-clamp-2 text-[11px] leading-relaxed text-ink-3">{finding.summary}</p>
+      <p className="mt-2 break-words text-xs leading-relaxed text-ink-3">{finding.summary}</p>
 
       <div className="mt-2 flex flex-wrap gap-1">
         {scoreChips

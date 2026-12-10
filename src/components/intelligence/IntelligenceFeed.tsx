@@ -5,6 +5,7 @@ import { ChevronDown, ChevronUp, TrendingUp } from 'lucide-react';
 import type { IntelligenceItem, IntelligenceCategory, Sentiment, Relevance, TickerHype } from '@/lib/intelligence';
 import { filterIntelligenceFeed, sortIntelligenceFeed } from '@/lib/intelligence';
 import { SourceFavicon } from '@/components/SourceFavicon';
+import { SourceLink } from '@/components/SourceLink';
 import { DataSourceBanner } from '@/components/DataSourceBanner';
 import { trendArrow } from '@/lib/format';
 import { useRelativeTime } from '@/lib/use-relative-time';
@@ -261,8 +262,8 @@ export function IntelligenceFeed({ feed, hypeMap, source = 'sample', updatedAt =
             filtered.map((item) => {
               const isExpanded = expandedId === item.id;
               return (
+                <div key={item.id}>
                 <button
-                  key={item.id}
                   onClick={() => setExpandedId(isExpanded ? null : item.id)}
                   className="w-full text-left transition hover:bg-ink/5"
                 >
@@ -383,6 +384,8 @@ export function IntelligenceFeed({ feed, hypeMap, source = 'sample', updatedAt =
                     </div>
                   )}
                 </button>
+                {source === 'live' && <div className="px-3 pb-2"><SourceLink name={item.sourceName} href={item.sourceUrl} readAt={item.sourceReadAt} /></div>}
+                </div>
               );
             })
           )}
