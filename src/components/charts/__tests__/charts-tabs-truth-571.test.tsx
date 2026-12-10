@@ -41,3 +41,11 @@ describe('the GDP tile words match its figures', () => {
     expect(secondaryFigure(indicator)).toMatch(/\+0\.3% in the /);
   });
 });
+
+describe('the market strip reads the same GDP wording as the tile', () => {
+  it('has no "on the previous quarter" left in the macro sources', async () => {
+    const { getMacroContext } = await import('@/lib/macro-context');
+    const snapshot = await getMacroContext('AU');
+    expect(snapshot.indicators.find((i) => i.label === 'GDP (YoY)')?.change).toBe('+0.2% in the March quarter 2026');
+  });
+});

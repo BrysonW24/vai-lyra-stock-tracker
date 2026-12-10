@@ -200,7 +200,7 @@ describe('every change figure names its unit and period', () => {
     const { getMacroContext } = await import('../macro-context');
     const snapshot = await getMacroContext('AU');
     for (const i of snapshot.indicators) {
-      if (i.change) expect(i.change, i.label).toMatch(/percentage points since|since the previous close|on the previous quarter/);
+      if (i.change) expect(i.change, i.label).toMatch(/percentage points since|since the previous close|in the \w+ quarter \d{4}/);
     }
   });
 });
