@@ -43,10 +43,10 @@ describe('row 458', () => {
 import { OperatorProfileForm } from '@/components/onboarding/OperatorProfileForm';
 describe('row 300', () => {
   it('explains why an older setup asks again, and only then', () => {
-    render(<OperatorProfileForm profile={{ tradedBefore: 'yes', experienceLevel: 'beginner' } as never} onChange={() => {}} />);
+    render(<OperatorProfileForm profile={{ tradedBefore: 'yes', experienceLevel: 'beginner' } as never} onChange={() => {}} onNext={() => {}} />);
     expect(screen.getByText(/Your earlier setup kept only some answers/)).toBeTruthy();
     cleanup();
-    render(<OperatorProfileForm profile={{ tradedBefore: 'yes' } as never} onChange={() => {}} />);
+    render(<OperatorProfileForm profile={{ tradedBefore: 'yes' } as never} onChange={() => {}} onNext={() => {}} />);
     expect(screen.queryByText(/Your earlier setup kept only some answers/)).toBeNull();
   });
 });
