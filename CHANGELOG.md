@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.190.167] - 2026-12-11
+
+One Solo chip in the top bar, and the Home and Set up tabs have names.
+
+### Changed
+
+- The top bar showed two chips that both said Solo, an amber SOLO and a grey Solo. The amber one is gone; the grey Solo badge stays.
+- The browser tab for the home page now reads Home, and the setup tab reads Set up, in the same pattern as the other pages.
+
 ## [0.191.0] - 2026-12-11
 
 Train 35: setup that never replaces what you saved, a truthful privacy page, readable examples, phone fixes.
@@ -4177,7 +4186,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.167...HEAD
+[0.190.167]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...v0.190.167
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
