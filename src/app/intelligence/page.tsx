@@ -1,4 +1,5 @@
 import { AppShell } from '@/components/AppShell';
+import { PageHeading } from '@/components/PageHeading';
 import { IntelligenceFeed } from '@/components/intelligence/IntelligenceFeed';
 import { Insight } from '@/components/Insight';
 import { DataUnavailable, NothingSyncedYet } from '@/components/DataUnavailable';
@@ -19,6 +20,7 @@ export default async function IntelligencePage() {
   return (
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
+        <PageHeading>Intelligence</PageHeading>
         <Insight />
         {intel.source === 'unavailable' ? (
           <DataUnavailable what="the news" />

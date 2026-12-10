@@ -247,9 +247,9 @@ export function IntelligenceFeed({ feed, hypeMap, source = 'sample', updatedAt =
       {/* Intelligence feed */}
       <section className="terminal-panel rounded-panel">
         <div className="border-b border-line px-3 py-3">
-          <h1 className={pageTitleClass}>
+          <h2 className={pageTitleClass}>
             Intelligence ({filtered.length})
-          </h1>
+          </h2>
           <p className="mt-1 font-mono text-xs text-ink-3">Dense ticker-tagged market and company news.</p>
         </div>
 

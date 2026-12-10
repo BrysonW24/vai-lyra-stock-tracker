@@ -28,6 +28,7 @@ export const RELEASES: Release[] = [
     title: 'One heading a screen on Gov Awards, Strategy Rules, Today in the market and Signal Radar; Home is Home; one Last updated date',
     highlights: [
       'Gov Awards and Today in the market had no main heading, and Strategy Rules had one that said Ticker universe while its tab said Strategy Rules. Each screen now has one main heading that matches its tab.',
+      'Calendar had no main heading, and Intelligence had one that read Intelligence (12) while its tab said Intelligence. Each now has one main heading matching its tab.',
       'Signal Radar no longer says its own name twice: the table under the heading is labelled Every name.',
       'The first page is called Home everywhere: its tab, its heading on a phone and on a desktop, the menu and the visit log. The phone heading and the tab used to say Command.',
       'The privacy page, the terms and the support page now show the same Last updated date, taken from one constant, instead of two of them showing the day the page was built.',

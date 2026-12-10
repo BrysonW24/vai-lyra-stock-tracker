@@ -1,4 +1,5 @@
 import { AppShell } from '@/components/AppShell';
+import { PageHeading } from '@/components/PageHeading';
 import { CalendarView } from '@/components/calendar/CalendarView';
 import { DataUnavailable, NothingSyncedYet } from '@/components/DataUnavailable';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
@@ -18,6 +19,7 @@ export default async function CalendarPage() {
 
   return (
     <AppShell data={data}>
+      <PageHeading>Calendar</PageHeading>
       {calendar.unavailable ? (
         <DataUnavailable what="the calendar" />
       ) : (calendar.source === 'live' && calendar.events.length === 0) || (calendar.source === 'sample' && data.mode !== 'demo') ? (
