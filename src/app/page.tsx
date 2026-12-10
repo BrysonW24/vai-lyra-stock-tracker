@@ -84,6 +84,7 @@ async function SimpleCommandPage() {
 
   return (
     <AppShell data={data} viewMode="simple">
+      <ProductTour />
       <SimpleHome
         data={data}
         news={intel?.feed ?? []}
