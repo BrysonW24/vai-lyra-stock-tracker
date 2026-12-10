@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.187.110] - 2026-12-11
+
+The privacy page says what the code does.
+
+### Changed
+
+- The privacy page and PRIVACY.md now describe the usage analytics as they run: the page opened, the time on it and the label of each button or link tapped, which can name a ticker. Opening the link in an alert is disclosed too.
+- Solo pricing is described as it works: the tickers you hold go in batches of up to 30, and opening a signal or a trade sends that one ticker.
+- The /forget text now says the ratings and written replies on an ended sign-up go with it, and a reply to a read is hidden from other members but readable by the people who run Lyra. Demo mode says it stores nothing on a server, and that Vercel analytics still run if you host on Vercel.
+
 ## [0.187.0] - 2026-12-11
 
 Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens.
@@ -4117,7 +4127,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.110...HEAD
+[0.187.110]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.187.110
 [0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0
 [0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0
 [0.185.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.185.0

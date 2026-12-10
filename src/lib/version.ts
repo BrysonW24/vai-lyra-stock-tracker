@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.187.110',
+    date: '2026-12-11',
+    title: 'The privacy page says what the code does',
+    highlights: [
+      'The privacy page and PRIVACY.md now describe the usage analytics as they run: the page opened, the time on it and the label of each button or link tapped, which can name a ticker. Opening the link in an alert is disclosed too.',
+      'Solo pricing is described as it works: the tickers you hold go in batches of up to 30, and opening a signal or a trade sends that one ticker.',
+      'The /forget text now says the ratings and written replies on an ended sign-up go with it, and a reply to a read is hidden from other members but readable by the people who run Lyra. Demo mode says it stores nothing on a server, and that Vercel analytics still run if you host on Vercel.',
+    ],
+  },
+  {
     version: '0.187.0',
     date: '2026-12-11',
     title: 'Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens',
