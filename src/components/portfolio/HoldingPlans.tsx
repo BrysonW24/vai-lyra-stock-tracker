@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatCurrency } from '@/lib/format';
 import { readLevel, type SplitHistory } from '@/lib/level-splits';
 import { isBlank, loadDevicePlans, normalisePlan, PLAN_REASON_MAX, datedLevel, saveDevicePlan, type HoldingPlan, type PlanRead } from '@/lib/holding-plans';
@@ -42,6 +42,8 @@ export function HoldingPlans({
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A number box holds '' for a half-typed value such as "1e" (validity.badInput): not a blank, so not "no level".
+  const levelBad = useRef(false);
 
   useEffect(() => {
     let live = true;
@@ -74,7 +76,15 @@ export function HoldingPlans({
     onRead?.({ state, plans });
   }, [state, plans, onRead]);
 
+  // The form is noValidate: the browser's own min="0" check would stop the submit and show its own bubble, so this sentence never appeared.
   async function save(next: Draft) {
+    // A level that is not a number above 0 is refused in words, never quietly dropped (it used to save
+    // as no level, so -5 looked like a button that did nothing).
+    const typedLevel = next.level.trim();
+    if (levelBad.current || (typedLevel !== '' && !(Number.isFinite(Number(typedLevel)) && Number(typedLevel) > 0))) {
+      setError('Level must be more than 0. Leave it empty for no level.');
+      return;
+    }
     const plan = normalisePlan(next);
     if (!plan) return;
     setSaving(true);
@@ -139,6 +149,7 @@ export function HoldingPlans({
                       aria-label={`${plan ? 'Edit' : 'Add'} plan for ${symbol}`}
                       onClick={() => {
                         setError(null);
+                        levelBad.current = false;
                         setDraft({ symbol, reason: plan?.reason ?? '', level: plan?.level?.toString() ?? '', reviewDate: plan?.reviewDate ?? '' });
                       }}
                     >
@@ -163,6 +174,7 @@ export function HoldingPlans({
                 )}
                 {editing && draft && (
                   <form
+                    noValidate
                     className="mt-2 space-y-2"
                     onSubmit={(event) => {
                       event.preventDefault();
@@ -175,18 +187,21 @@ export function HoldingPlans({
                     </label>
                     <label className="block text-[11px] text-ink-3">
                       Your level (price)
-                      <input className={field} type="number" inputMode="decimal" min="0" step="any" value={draft.level} onChange={(e) => setDraft({ ...draft, level: e.target.value })} />
+                      <input className={field} type="number" inputMode="decimal" min="0" step="any" value={draft.level} onChange={(e) => {
+                        levelBad.current = e.target.validity?.badInput === true;
+                        setDraft({ ...draft, level: e.target.value });
+                      }} />
                     </label>
                     <label className="block text-[11px] text-ink-3">
                       Review date
                       <input className={field} type="date" value={draft.reviewDate} onChange={(e) => setDraft({ ...draft, reviewDate: e.target.value })} />
                     </label>
-                    {error && <p className="text-[11px] text-negative">{error}</p>}
-                    <div className="flex gap-3 text-xs">
-                      <button type="submit" disabled={saving} className="min-h-8 font-semibold text-accent disabled:opacity-40">
+                    {error && <p role="alert" className="text-[11px] text-negative">{error}</p>}
+                    <div className="flex gap-4 text-xs">
+                      <button type="submit" disabled={saving} className="min-h-[44px] min-w-[44px] font-semibold text-accent disabled:opacity-40">
                         Save plan
                       </button>
-                      <button type="button" className="min-h-8 text-ink-3" onClick={() => setDraft(null)}>
+                      <button type="button" className="min-h-[44px] min-w-[44px] text-ink-3" onClick={() => setDraft(null)}>
                         Cancel
                       </button>
                     </div>
