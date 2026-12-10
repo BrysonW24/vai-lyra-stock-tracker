@@ -8,6 +8,7 @@
  * This is the "why" of the paper bot: practise the exact AI-explained, risk-gated, deterministic
  * pipeline with fake money + real prices, building an auditable track record before any real money.
  */
+import { markPrice } from '@/lib/mark-price';
 import { getDashboardData } from '@/lib/data';
 import { DEFAULT_PAPER_STARTING_CASH } from '@/lib/edge/costs';
 import { maybeFlagPositionMove, DEMO_OWNER } from './notifications-store';
@@ -175,7 +176,7 @@ export interface PaperAccountSummary {
 /** Mark the open positions to the latest scan price and roll up the account analytics. */
 export async function getPaperAccountSummary(): Promise<PaperAccountSummary> {
   const data = await getDashboardData();
-  const priceOf = (symbol: string) => data.signals.find((s) => s.symbol === symbol)?.close ?? 0;
+  const priceOf = (symbol: string) => markPrice(data.signals.find((s) => s.symbol === symbol));
 
   let totalInvested = 0;
   let marketValue = 0;
