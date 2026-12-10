@@ -6,6 +6,7 @@
 // ====== TYPES ======
 
 import type { CapTier } from '@/lib/preferences/profile';
+import type { Beat } from '@/lib/onboarding-beat';
 
 export type SetupPath = 'quick_start' | 'watchlist_first' | 'portfolio_first' | 'full_setup';
 
@@ -141,6 +142,8 @@ export interface OnboardingState {
   capital?: CapitalContext;
   alerts?: AlertPreferences;
   completedSteps: number[];
+  /** Questions passed with "Skip for now" on this run: nothing of theirs is saved (rows 514, 523, 451). */
+  skipped?: Beat[];
 }
 
 // ====== DEFAULTS & CONSTANTS ======
