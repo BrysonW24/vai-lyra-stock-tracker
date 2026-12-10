@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.14',
+    date: '2026-12-10',
+    title: 'AI settings say one true thing about the free model',
+    highlights: [
+      'When the free open model is what answers you, the AI settings page no longer also says Solo has no hosted key. The Model box reads Free open model (or your OpenAI key), and the key box is labelled optional: leave it empty and the free model answers.',
+      'Once you paste a key the label changes to say your own key is in use. With no free model on a deployment the page still says a key is needed.',
+    ],
+  },
+  {
     version: '0.179.0',
     date: '2026-12-10',
     title: 'Train 23: honest messages, send results, phone sizes and paper figures',

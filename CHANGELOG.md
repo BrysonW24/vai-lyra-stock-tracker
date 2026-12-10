@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.179.14] - 2026-12-10
+
+AI settings say one true thing about the free model.
+
+### Changed
+
+- When the free open model is what answers you, the AI settings page no longer also says Solo has no hosted key. The Model box reads Free open model (or your OpenAI key), and the key box is labelled optional: leave it empty and the free model answers.
+- Once you paste a key the label changes to say your own key is in use. With no free model on a deployment the page still says a key is needed.
+
 ## [0.179.0] - 2026-12-10
 
 Train 23: honest messages, send results, phone sizes and paper figures.
@@ -3961,7 +3970,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.14...HEAD
+[0.179.14]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.179.14
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49
 [0.178.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.0
