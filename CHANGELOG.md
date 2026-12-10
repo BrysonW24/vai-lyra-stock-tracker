@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.187.111] - 2026-12-11
+
+A device on GMT keeps its own day.
+
+### Changed
+
+- A saved or detected GMT zone is now accepted, so the day, the quiet hours and the reader-zone times follow it instead of quietly falling back to Sydney.
+
 ## [0.187.0] - 2026-12-11
 
 Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens.
@@ -4117,7 +4125,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.111...HEAD
+[0.187.111]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.187.111
 [0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0
 [0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0
 [0.185.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.185.0

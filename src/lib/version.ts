@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.187.111',
+    date: '2026-12-11',
+    title: 'A device on GMT keeps its own day',
+    highlights: [
+      'A saved or detected GMT zone is now accepted, so the day, the quiet hours and the reader-zone times follow it instead of quietly falling back to Sydney.',
+    ],
+  },
+  {
     version: '0.187.0',
     date: '2026-12-11',
     title: 'Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens',
