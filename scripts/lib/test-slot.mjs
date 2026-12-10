@@ -15,7 +15,8 @@ import path from 'node:path';
 export const DEFAULT_LOCK_DIR = path.join(os.homedir(), '.cache', 'lyra', 'test-slot');
 /** A holder whose heartbeat is older than this is treated as dead (it beats every HEARTBEAT_MS). */
 export const DEFAULT_STALE_MS = 5 * 60 * 1000;
-export const HEARTBEAT_MS = 60 * 1000;
+/** The holder beats this often; on a wake from sleep the timer fires at once, so the beat is fresh within seconds. */
+export const HEARTBEAT_MS = 20 * 1000;
 
 export function pidAlive(pid) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
@@ -59,58 +60,127 @@ export function heartbeat(lockDir = DEFAULT_LOCK_DIR) {
   }
 }
 
+/** Take the slot, then check the directory is really ours: back off if info.json is not our own. */
 function take(lockDir, meta, now) {
   fs.mkdirSync(lockDir, { recursive: false });
   fs.writeFileSync(path.join(lockDir, 'info.json'), JSON.stringify({ pid: process.pid, startedAt: now, ...meta }));
   heartbeat(lockDir);
+  const info = readInfo(lockDir);
+  if (!info || info.pid !== process.pid || info.startedAt !== now) {
+    const error = new Error('slot taken by another run while being written');
+    error.code = 'EEXIST';
+    throw error;
+  }
 }
 
+let moves = 0;
 /**
- * Remove a dead or stale holder, but only if it is STILL the holder we judged. Several waiters can see the same
- * dead holder at once; if each simply deleted the directory, a slow one would delete the fresh lock a faster one
- * had just taken, and two suites would run. A second directory, created atomically, lets one waiter at a time
- * re-check and clear; the holder is moved aside (rename) rather than deleted in place.
+ * Move a directory aside under a unique name (only one rename of a given path can win), then check that what was
+ * moved is what the caller judged. If it is not (the path was replaced after the caller looked), put it back.
+ * Returns true when the judged directory was removed.
+ */
+function removeIfStill(dir, matches) {
+  const aside = `${dir}.dead.${process.pid}.${(moves += 1)}.${Date.now()}`;
+  try {
+    fs.renameSync(dir, aside);
+  } catch (error) {
+    if (error.code === 'ENOENT') return false; // someone else cleared it first
+    throw error;
+  }
+  if (matches(aside)) {
+    fs.rmSync(aside, { recursive: true, force: true });
+    return true;
+  }
+  try {
+    fs.renameSync(aside, dir); // we moved a live one: put it back (fails harmlessly if the path was retaken, the copy is then removed)
+  } catch {
+    /* a newer one owns the path now; the copy was not the judged one, drop it only if it is dead-looking */
+  }
+  return false;
+}
+
+const sameInfo = (judged) => (dir) => {
+  const now = readInfo(dir);
+  return judged === null ? now === null : now != null && now.pid === judged.pid && now.startedAt === judged.startedAt;
+};
+
+/**
+ * Clear a dead or stale holder, but only if it is STILL the holder we judged. Several waiters can see the same
+ * dead holder at once; a second atomic directory (the gate) lets one waiter at a time re-check and clear. The
+ * gate holds an owner file so it is never empty; a crashed gate (owner dead, or silent 30 s) is removed with the
+ * same move-aside-and-verify step, so a waiter that judged an old gate cannot remove a newer one.
  */
 function clearIfStill(lockDir, judged, opts) {
   const gate = `${lockDir}.takeover`;
+  const ownerFile = path.join(gate, 'owner');
+  const mine = JSON.stringify({ pid: process.pid, at: opts.now, n: (moves += 1) });
   try {
     fs.mkdirSync(gate);
+    fs.writeFileSync(ownerFile, mine);
   } catch (error) {
-    if (error.code !== 'EEXIST') throw error;
+    if (error.code !== 'EEXIST' && error.code !== 'ENOENT') throw error;
+    let seen = null;
+    let age = 0;
     try {
-      if (opts.now - fs.statSync(gate).mtimeMs > 30_000) fs.rmSync(gate, { recursive: true, force: true }); // a crashed clearer
+      seen = fs.readFileSync(ownerFile, 'utf8');
+      age = opts.now - fs.statSync(ownerFile).mtimeMs;
     } catch {
-      /* gone already */
+      return false;
     }
+    let ownerPid = -1;
+    try {
+      ownerPid = JSON.parse(seen).pid;
+    } catch {
+      /* unreadable owner */
+    }
+    if (age > 30_000 || !opts.alive(ownerPid)) removeIfStill(gate, (dir) => {
+      try {
+        return fs.readFileSync(path.join(dir, 'owner'), 'utf8') === seen;
+      } catch {
+        return false;
+      }
+    });
     return false;
   }
   try {
-    const nowHolder = readInfo(lockDir);
-    const same = nowHolder && judged && nowHolder.pid === judged.pid && nowHolder.startedAt === judged.startedAt;
-    const unreadable = nowHolder === null && judged === null;
-    if (!same && !unreadable) return false; // someone else already took it: it is theirs now
-    const aside = `${lockDir}.dead.${process.pid}`;
-    try {
-      fs.renameSync(lockDir, aside);
-    } catch (error) {
-      if (error.code === 'ENOENT') return true; // already gone
-      throw error;
-    }
-    fs.rmSync(aside, { recursive: true, force: true });
-    return true;
+    if (fs.readFileSync(ownerFile, 'utf8') !== mine) return false; // our gate was swapped under us: back off
+    return removeIfStill(lockDir, sameInfo(judged));
   } finally {
-    fs.rmSync(gate, { recursive: true, force: true });
+    try {
+      if (fs.readFileSync(ownerFile, 'utf8') === mine) fs.rmSync(gate, { recursive: true, force: true });
+    } catch {
+      /* not ours any more */
+    }
   }
+}
+
+/** First sight of a silent (not dead) holder only notes it; it is cleared on a second look a few seconds later. */
+const staleSeen = new Map();
+export const CONFIRM_MIN_MS = 5000;
+/** A gap this long between two looks means this process slept (a closed lid): the first look no longer counts. */
+export const CONFIRM_MAX_MS = 60_000;
+
+function confirmed(lockDir, holder, beatAt, now, seen) {
+  const key = `${lockDir}|${holder?.pid}|${holder?.startedAt}|${beatAt}`;
+  const first = seen.get(lockDir);
+  if (first && first.key === key && now - first.at >= CONFIRM_MIN_MS && now - first.at <= CONFIRM_MAX_MS) {
+    seen.delete(lockDir);
+    return true;
+  }
+  seen.set(lockDir, { key, at: now });
+  return false;
 }
 
 /**
  * Try once to take the slot. Returns { acquired: true } or { acquired: false, holder, reason }.
  * opts.beforeClear is a test hook that runs after a dead holder is judged and before it is cleared.
+ * A holder whose process is gone is cleared at once; one that is alive but silent only after two looks.
  */
 export function tryAcquire(lockDir = DEFAULT_LOCK_DIR, meta = {}, opts = {}) {
   const now = opts.now ?? Date.now();
   const alive = opts.alive ?? pidAlive;
   const staleMs = opts.staleMs ?? DEFAULT_STALE_MS;
+  const seen = opts.seen ?? staleSeen;
   fs.mkdirSync(path.dirname(lockDir), { recursive: true });
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
@@ -120,8 +190,12 @@ export function tryAcquire(lockDir = DEFAULT_LOCK_DIR, meta = {}, opts = {}) {
       if (error.code !== 'EEXIST') throw error;
     }
     const holder = readInfo(lockDir);
-    const verdict = judge(holder, readBeat(lockDir), now, alive, staleMs);
-    if (verdict === 'busy') return { acquired: false, holder, reason: 'busy' };
+    const beatAt = readBeat(lockDir);
+    const verdict = judge(holder, beatAt, now, alive, staleMs);
+    if (verdict === 'busy') {
+      seen.delete(lockDir);
+      return { acquired: false, holder, reason: 'busy' };
+    }
     // A holder that has only just created the directory has not written info.json yet: give it a beat.
     if (holder === null) {
       let age = Infinity;
@@ -132,8 +206,9 @@ export function tryAcquire(lockDir = DEFAULT_LOCK_DIR, meta = {}, opts = {}) {
       }
       if (age >= 0 && age < 2000) return { acquired: false, holder: null, reason: 'busy' };
     }
+    if (verdict === 'stale' && !confirmed(lockDir, holder, beatAt, now, seen)) return { acquired: false, holder, reason: 'busy' };
     opts.beforeClear?.();
-    if (!clearIfStill(lockDir, holder, { now })) {
+    if (!clearIfStill(lockDir, holder, { now, alive })) {
       const again = readInfo(lockDir);
       if (again && judge(again, readBeat(lockDir), now, alive, staleMs) === 'busy') return { acquired: false, holder: again, reason: 'busy' };
     }

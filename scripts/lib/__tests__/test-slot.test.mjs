@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { judge, tryAcquire, release, commandFor, heartbeat, DEFAULT_LOCK_DIR, DEFAULT_STALE_MS } from '../test-slot.mjs';
+import { judge, tryAcquire, release, commandFor, heartbeat, DEFAULT_LOCK_DIR, DEFAULT_STALE_MS, CONFIRM_MIN_MS, CONFIRM_MAX_MS } from '../test-slot.mjs';
 
 const dirs = [];
 const lockPath = () => {
@@ -47,13 +47,47 @@ describe('test-slot', () => {
     expect(tryAcquire(lock, {}, { alive: (p) => p !== 999999 }).acquired).toBe(true);
   });
 
-  it('a run past the stale time keeps its slot while it beats, and loses it when the beat stops', () => {
+  it('a run past the stale time keeps its slot while it beats; a silent one is cleared only on a second look', () => {
     const lock = lockPath();
     expect(tryAcquire(lock, {}, { now: 1000 }).acquired).toBe(true);
-    heartbeat(lock); // beat is "now" in real time
+    heartbeat(lock);
     const later = Date.now() + 60 * 60 * 1000;
-    expect(tryAcquire(lock, {}, { now: later, alive: () => true, staleMs: 2 * 60 * 60 * 1000 }).acquired).toBe(false);
-    expect(tryAcquire(lock, {}, { now: later, alive: () => true }).acquired).toBe(true); // beat is an hour old: stale
+    const seen = new Map();
+    const live = { alive: () => true, seen };
+    expect(tryAcquire(lock, {}, { ...live, now: later, staleMs: 2 * 60 * 60 * 1000 }).acquired).toBe(false); // still beating
+    expect(tryAcquire(lock, {}, { ...live, now: later }).acquired).toBe(false); // silent: first look only notes it
+    expect(tryAcquire(lock, {}, { ...live, now: later + CONFIRM_MIN_MS }).acquired).toBe(true); // second look: cleared
+  });
+
+  it('after a sleep (a long gap between looks) the first look no longer counts, so a woken holder keeps its slot', () => {
+    const lock = lockPath();
+    tryAcquire(lock, {}, { now: 1000 });
+    const later = Date.now() + 60 * 60 * 1000;
+    const seen = new Map();
+    const live = { alive: () => true, seen };
+    expect(tryAcquire(lock, {}, { ...live, now: later }).acquired).toBe(false);
+    heartbeat(lock); // the holder woke and beat
+    expect(tryAcquire(lock, {}, { ...live, now: later + CONFIRM_MAX_MS + 1 }).acquired).toBe(false);
+  });
+
+  it('a crashed takeover gate is cleared, and a waiter that judged an old gate cannot remove a newer one', () => {
+    const lock = lockPath();
+    const gate = `${lock}.takeover`;
+    seed(lock, { pid: 999999, startedAt: 1 });
+    fs.mkdirSync(gate);
+    fs.writeFileSync(path.join(gate, 'owner'), JSON.stringify({ pid: 999998, at: 1, n: 1 })); // crashed owner
+    const alive = (p) => p !== 999999 && p !== 999998;
+    tryAcquire(lock, {}, { alive }); // clears the crashed gate (not yet the lock)
+    expect(fs.existsSync(gate)).toBe(false);
+    expect(tryAcquire(lock, { cwd: 'X' }, { alive }).acquired).toBe(true);
+
+    // A fresh live gate (another waiter inside) is left alone.
+    release(lock);
+    seed(lock, { pid: 999999, startedAt: 1 });
+    fs.mkdirSync(gate);
+    fs.writeFileSync(path.join(gate, 'owner'), JSON.stringify({ pid: process.pid, at: Date.now(), n: 2 }));
+    expect(tryAcquire(lock, {}, { alive }).acquired).toBe(false);
+    expect(fs.existsSync(gate)).toBe(true);
   });
 
   it('two takers that saw the same dead holder cannot both get the slot', () => {

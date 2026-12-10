@@ -4,7 +4,7 @@
  * npm run test:slot -- --cmd <command> [args]   any other heavy local command (tsc, pytest, a build)
  *
  * Takes the machine-wide slot (one heavy local run at a time), queues if another lane has it, and frees it
- * on exit. The holder beats every minute; a dead holder, or one silent for LYRA_SLOT_STALE_MIN (default 5), never
+ * on exit. The holder beats every 20 s; a dead holder, or one silent for LYRA_SLOT_STALE_MIN (default 5), never
  * blocks, while a long legitimate run keeps its slot. The lock is ~/.cache/lyra/test-slot (LYRA_SLOT_DIR overrides);
  * `cat ~/.cache/lyra/test-slot/info.json` says who holds it. LYRA_SLOT_WAIT_MIN (default 60) is how long this run will queue before giving
  * up with exit 3. CI on the pull request is still the evidence for the full suite.
