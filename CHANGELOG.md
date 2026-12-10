@@ -16,7 +16,6 @@ Train 23: honest messages, send results, phone sizes and paper figures.
 - /checkin leaves the Telegram menu while the check-in is switched off, and the check-in card no longer asks again on a second device once your account has answered.
 - Disconnecting Telegram in settings now also takes the chat off your record, as STOP does, and a STOP is recorded against the latest message logged for you on that channel.
 - The morning guide and daily read keep their Open in Lyra link when the vote buttons cannot be used.
-- On a phone, no text is under 11px and no checkbox, radio button or link is under 28px; the small company badges no longer carry a letter too small to read.
 - The nightly retention step also removes market-move records older than 90 days, once that table exists. It stays off until the prune switch is on.
 - A saved plan level is no longer dated by a later edit, so after a share split it is checked rather than shown as if it were in new shares.
 - Four labels say what the figure is: the calendar callout counts high and medium importance, the Updates page says when a newer US session may have closed, Fear and Greed is labelled as the crypto index, and an unrated finding shows NR in the drawer.
