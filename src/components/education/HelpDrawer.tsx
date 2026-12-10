@@ -49,9 +49,13 @@ export function HelpDrawer({ title, subtitle, intro, terms, footnote, ariaLabel 
         onClick={() => setOpen(true)}
         aria-label={ariaLabel ?? title}
         title={ariaLabel ?? title}
-        className="grid h-5 w-5 max-sm:h-[28px] max-sm:w-[28px] shrink-0 place-items-center rounded-full border border-line-strong text-ink-3 transition hover:border-line-hair hover:text-ink"
+        className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-line-strong text-ink-3 transition hover:border-line-hair hover:text-ink max-md:-m-2 max-md:h-11 max-md:w-11 max-md:border-0"
       >
-        <HelpCircle size={12} />
+        {/* On a phone the button is a 44px target; the ring it draws stays 28px, and the negative
+            margin keeps the row the height it was. */}
+        <span className="grid place-items-center rounded-full max-md:h-[28px] max-md:w-[28px] max-md:border max-md:border-line-strong">
+          <HelpCircle size={12} />
+        </span>
       </button>
 
       <DetailDrawer open={open} onClose={() => setOpen(false)} title={title} subtitle={subtitle}>

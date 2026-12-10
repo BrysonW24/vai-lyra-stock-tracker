@@ -1,0 +1,388 @@
+// @vitest-environment jsdom
+/**
+ * Running setup a second time must never destroy what is saved (board row 494).
+ *
+ * The questionnaire starts every run from blanks. Its finish step used to write those blanks as the
+ * truth: the device's book and watchlist were replaced by the questionnaire's (often empty) lists,
+ * the saved answers and money figures by this run's defaults, the alert mode by the default one, and
+ * on an account the whole book by whatever was typed. Each test below finishes a second run and
+ * reads what is left.
+ */
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadAlertPrefs, saveAlertPrefsOnDevice } from '@/lib/alert-prefs';
+import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
+import { loadLocalWatchlist, saveLocalWatchlist } from '@/lib/local-watchlist';
+import { createInitialOnboardingState, DEFAULT_ALERTS, type OnboardingState } from '@/lib/onboarding';
+import { saveOnboardingProgress } from '@/lib/onboarding-progress';
+import { loadOnboardingSummary, saveOnboardingSummary, type OnboardingSummary } from '@/lib/onboarding-summary';
+
+let configured = false;
+/** Whether the signed-in account carries the "finished setup" mark. */
+let accountOnboarded = false;
+const updateUser = vi.fn(async () => ({ error: null }));
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+vi.mock('@/lib/supabase/client', () => ({
+  isSupabaseConfigured: () => configured,
+  createSupabaseBrowserClient: () => ({
+    auth: {
+      updateUser,
+      getSession: async () => ({ data: { session: { user: { user_metadata: { onboarded: accountOnboarded } } } } }),
+    },
+  }),
+}));
+
+import OnboardingPage from '@/app/onboarding/page';
+
+interface Write {
+  method: string;
+  url: string;
+  body: Record<string, unknown>;
+}
+const writes: Write[] = [];
+/** What GET /api/onboarding answers: the account's saved profile. */
+let savedProfile: Record<string, unknown> | null = null;
+/** The tickers the account's book holds. Null: the page cannot read the book (the endpoint still can). */
+let heldOnAccount: string[] = [];
+let bookReadable = true;
+
+const SAVED: OnboardingSummary = {
+  onboarded: true,
+  tradedBefore: 'yes',
+  portfolioCount: 2,
+  watchlistCount: 1,
+  experienceLevel: 'advanced',
+  riskComfort: 'conservative',
+  profile: { tradedBefore: 'yes', experienceLevel: 'advanced', riskComfort: 'conservative' },
+  capital: { baseCurrency: 'NZD', cashAvailable: 25000 },
+};
+const BOOK = [
+  { symbol: 'BHP.AX', quantity: 10, averageBuyPrice: 40.5 },
+  { symbol: 'CBA.AX', quantity: 3, averageBuyPrice: 90 },
+];
+
+beforeEach(() => {
+  const store = new Map<string, string>();
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) },
+  });
+  configured = false;
+  accountOnboarded = false;
+  savedProfile = null;
+  heldOnAccount = [];
+  bookReadable = true;
+  writes.length = 0;
+  updateUser.mockClear();
+  document.cookie = 'lyra_onboarded=; path=/; max-age=0';
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET';
+    if (method !== 'GET') writes.push({ method, url, body: JSON.parse(String(init?.body ?? '{}')) });
+    if (method === 'GET' && url === '/api/onboarding') return { ok: true, status: 200, json: async () => ({ ok: true, profile: savedProfile }) };
+    if (method === 'GET' && url === '/api/portfolio') {
+      return { ok: bookReadable, status: bookReadable ? 200 : 500, json: async () => (bookReadable ? { ok: true, held: heldOnAccount } : { ok: false }) };
+    }
+    if (method === 'PUT' && url === '/api/portfolio') {
+      // The endpoint's own rule: a held ticker is left alone and named back, the others are added.
+      const sent = (JSON.parse(String(init?.body)).holdings as Array<{ symbol: string }>).map((holding) => holding.symbol);
+      const alreadyHeld = sent.filter((symbol) => heldOnAccount.includes(symbol));
+      const added = sent.filter((symbol) => !heldOnAccount.includes(symbol));
+      heldOnAccount = [...heldOnAccount, ...added];
+      return { ok: true, status: 200, json: async () => ({ ok: true, inserted: added.length, skipped: [], added, alreadyHeld }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ ok: true, inserted: 1, skipped: [] }) };
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  delete (navigator as unknown as Record<string, unknown>).serviceWorker;
+  window.history.replaceState(null, '', '/');
+});
+
+/** Opens the questionnaire on its last step with `typed` as everything this run entered, and finishes it. */
+async function finishRun(typed: Partial<OnboardingState> = {}) {
+  saveOnboardingProgress({
+    state: { ...createInitialOnboardingState('full_setup'), completedSteps: [1, 2, 3, 4, 5, 6, 7, 8], ...typed },
+    currentStep: 9,
+    phase: 'questionnaire',
+    savedAt: '2026-12-10T00:00:00Z',
+  });
+  // Plain /onboarding resumes the saved checkpoint. (`?replay=1` is "Change my setup", which since
+  // #351 opens the list of single questions, not the whole flow.) A full second run still happens
+  // when a run is resumed, or when an account's browser does not carry the finished mark.
+  window.history.replaceState(null, '', '/onboarding');
+  render(<OnboardingPage />);
+  fireEvent.click(await screen.findByText('Open command centre'));
+}
+/** A browser that has granted Push: a service worker, a push manager and a granted Notification. */
+function grantPush() {
+  Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: {} });
+  vi.stubGlobal('PushManager', class {});
+  vi.stubGlobal('Notification', { permission: 'granted' });
+}
+const finishedOnDevice = () => waitFor(() => expect(document.cookie).toContain('lyra_onboarded=1'));
+const finishedOnAccount = () => waitFor(() => expect(updateUser).toHaveBeenCalled());
+const to = (url: string) => writes.filter((write) => write.url === url);
+
+describe('a second run of setup on a device (Solo)', () => {
+  beforeEach(() => {
+    saveLocalHoldings(BOOK);
+    saveLocalWatchlist([{ symbol: 'AMD' }]);
+    saveOnboardingSummary(SAVED);
+    saveAlertPrefsOnDevice({ mode: 'quiet' });
+  });
+
+  it('finished with nothing typed: the saved book of two holdings and the watchlist survive', async () => {
+    await finishRun();
+    await finishedOnDevice();
+    expect(loadLocalHoldings()).toEqual(BOOK);
+    expect(loadLocalWatchlist().map((item) => item.symbol)).toEqual(['AMD']);
+  });
+
+  it('finished with one holding typed: the book ends with three', async () => {
+    await finishRun({ portfolio: [{ symbol: 'NVDA', quantity: 2, averageBuyPrice: 100 }] });
+    await finishedOnDevice();
+    expect(loadLocalHoldings().map((holding) => holding.symbol)).toEqual(['BHP.AX', 'CBA.AX', 'NVDA']);
+    expect(loadOnboardingSummary()?.portfolioCount).toBe(3);
+  });
+
+  it('a typed ticker already on this device keeps its saved shares and price; a new one is added', async () => {
+    await finishRun({
+      portfolio: [
+        { symbol: 'BHP.AX', quantity: 999, averageBuyPrice: 1 },
+        { symbol: 'NVDA', quantity: 2, averageBuyPrice: 100 },
+      ],
+    });
+    await finishedOnDevice();
+    const book = loadLocalHoldings();
+    expect(book.find((holding) => holding.symbol === 'BHP.AX')).toMatchObject({ quantity: 10, averageBuyPrice: 40.5 });
+    expect(book.map((holding) => holding.symbol)).toEqual(['BHP.AX', 'CBA.AX', 'NVDA']);
+  });
+
+  it('when the only typed ticker is already on this device, the book is not written at all', async () => {
+    await finishRun({ portfolio: [{ symbol: 'CBA.AX', quantity: 999, averageBuyPrice: 1 }] });
+    await finishedOnDevice();
+    expect(loadLocalHoldings()).toEqual(BOOK);
+  });
+
+  it('the holdings step says a typed ticker is already on this device, asks for no figures, and lets the reader go on', async () => {
+    saveOnboardingProgress({
+      state: { ...createInitialOnboardingState('full_setup'), completedSteps: [1, 2, 3, 4], portfolio: [{ symbol: 'BHP.AX' }, { symbol: 'AMD', quantity: 2, averageBuyPrice: 100 }] },
+      currentStep: 5,
+      phase: 'questionnaire',
+      savedAt: '2026-12-10T00:00:00Z',
+    });
+    window.history.replaceState(null, '', '/onboarding');
+    render(<OnboardingPage />);
+
+    const note = await screen.findByText('You already hold BHP. Change it in Portfolio.');
+    expect(note.className).toContain('text-xs');
+    // One pair of boxes, for AMD: the ticker already on the device has none to fill in.
+    expect(screen.getAllByPlaceholderText('Qty').filter((box) => !box.closest('.hidden'))).toHaveLength(1);
+    expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('finished with one watchlist name typed: it is added to the saved list', async () => {
+    await finishRun({ watchlist: [{ symbol: 'MSFT' }] });
+    await finishedOnDevice();
+    expect(loadLocalWatchlist().map((item) => item.symbol)).toEqual(['AMD', 'MSFT']);
+  });
+
+  it('finished with nothing answered: the saved answers, money figures and alert mode are unchanged', async () => {
+    await finishRun();
+    await finishedOnDevice();
+    const summary = loadOnboardingSummary();
+    expect(summary?.profile).toEqual(SAVED.profile);
+    expect(summary?.experienceLevel).toBe('advanced');
+    expect(summary?.riskComfort).toBe('conservative');
+    expect(summary?.capital).toEqual(SAVED.capital);
+    expect(summary?.portfolioCount).toBe(2);
+    expect(loadAlertPrefs().mode).toBe('quiet');
+  });
+
+  it('one question answered this run changes that answer and keeps the others', async () => {
+    await finishRun({ profile: { riskComfort: 'aggressive' } });
+    await finishedOnDevice();
+    expect(loadOnboardingSummary()?.profile).toEqual({ tradedBefore: 'yes', experienceLevel: 'advanced', riskComfort: 'aggressive' });
+    expect(loadOnboardingSummary()?.capital).toEqual(SAVED.capital);
+  });
+});
+
+describe('a first run on a device', () => {
+  it('keeps holdings added while looking around, when setup is finished with nothing typed', async () => {
+    saveLocalHoldings(BOOK);
+    await finishRun();
+    await finishedOnDevice();
+    expect(loadLocalHoldings()).toEqual(BOOK);
+  });
+
+  it('still saves what was entered', async () => {
+    await finishRun({ portfolio: [{ symbol: 'NVDA', quantity: 2, averageBuyPrice: 100 }], profile: { riskComfort: 'balanced' }, capital: { baseCurrency: 'AUD' } });
+    await finishedOnDevice();
+    expect(loadLocalHoldings().map((holding) => holding.symbol)).toEqual(['NVDA']);
+    expect(loadOnboardingSummary()).toMatchObject({ onboarded: true, portfolioCount: 1, riskComfort: 'balanced', capital: { baseCurrency: 'AUD' } });
+    // Solo delivers nothing in the background, and a first run says so.
+    expect(loadAlertPrefs().mode).toBe('muted');
+  });
+});
+
+describe('a second run of setup on an account', () => {
+  beforeEach(() => {
+    configured = true;
+    accountOnboarded = true;
+    savedProfile = { riskComfort: 'conservative', experienceLevel: 'advanced' };
+    saveAlertPrefsOnDevice({ mode: 'muted' });
+  });
+
+  it('finished with nothing typed: no holdings, answers or alert choices are sent, and the alert mode stays', async () => {
+    await finishRun();
+    await finishedOnAccount();
+    expect(to('/api/portfolio')).toEqual([]);
+    expect(to('/api/onboarding')).toEqual([]);
+    expect(to('/api/notifications')).toEqual([]);
+    expect(loadAlertPrefs().mode).toBe('muted');
+  });
+
+  it('finished with one holding typed: only that holding is sent, to the endpoint that adds', async () => {
+    await finishRun({ portfolio: [{ symbol: 'NVDA', quantity: 2, averageBuyPrice: 100 }] });
+    await finishedOnAccount();
+    expect(to('/api/portfolio')).toHaveLength(1);
+    expect(to('/api/portfolio')[0].method).toBe('PUT');
+    expect((to('/api/portfolio')[0].body.holdings as unknown[]).length).toBe(1);
+    expect(to('/api/onboarding')).toEqual([]);
+  });
+
+  it('a typed ticker the account already holds is not sent, so its lots are left alone; the new one is', async () => {
+    heldOnAccount = ['NVDA'];
+    await finishRun({
+      portfolio: [
+        { symbol: 'NVDA', quantity: 1, averageBuyPrice: 500 },
+        { symbol: 'AMD', quantity: 2, averageBuyPrice: 100 },
+      ],
+    });
+    await finishedOnAccount();
+    expect(to('/api/portfolio')).toHaveLength(1);
+    expect((to('/api/portfolio')[0].body.holdings as Array<{ symbol: string }>).map((holding) => holding.symbol)).toEqual(['AMD']);
+  });
+
+  it('when the only typed ticker is already held, nothing is sent to the book at all', async () => {
+    heldOnAccount = ['NVDA'];
+    await finishRun({ portfolio: [{ symbol: 'NVDA', quantity: 1, averageBuyPrice: 500 }] });
+    await finishedOnAccount();
+    expect(to('/api/portfolio')).toEqual([]);
+  });
+
+  it('when the book cannot be read, the endpoint leaves the held ticker alone and the reader is told before finishing', async () => {
+    heldOnAccount = ['NVDA'];
+    bookReadable = false;
+    await finishRun({
+      portfolio: [
+        { symbol: 'NVDA', quantity: 1, averageBuyPrice: 500 },
+        { symbol: 'AMD', quantity: 2, averageBuyPrice: 100 },
+      ],
+    });
+    const notice = await screen.findByRole('alert');
+    expect(notice.textContent).toContain('You already hold NVDA, so it was left as it is. Change it in Portfolio.');
+    expect(updateUser).not.toHaveBeenCalled();
+
+    // The second tap finishes, and sends neither the held ticker nor the one already added.
+    fireEvent.click(screen.getByText('Open command centre'));
+    await finishedOnAccount();
+    expect(to('/api/portfolio')).toHaveLength(1);
+  });
+
+  it('the holdings step says a typed ticker is already held, asks for no figures, and lets the reader go on', async () => {
+    heldOnAccount = ['NVDA'];
+    saveOnboardingProgress({
+      state: { ...createInitialOnboardingState('full_setup'), completedSteps: [1, 2, 3, 4], portfolio: [{ symbol: 'NVDA' }, { symbol: 'AMD', quantity: 2, averageBuyPrice: 100 }] },
+      currentStep: 5,
+      phase: 'questionnaire',
+      savedAt: '2026-12-10T00:00:00Z',
+    });
+    window.history.replaceState(null, '', '/onboarding');
+    render(<OnboardingPage />);
+
+    const note = await screen.findByText('You already hold NVDA. Change it in Portfolio.');
+    expect(note.className).toContain('text-xs');
+    // One pair of boxes, for AMD: the held ticker has none to fill in.
+    expect(screen.getAllByPlaceholderText('Qty').filter((box) => !box.closest('.hidden'))).toHaveLength(1);
+    expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('a run that only switched Push off, on a browser that has granted it, saves that', async () => {
+    grantPush();
+    await finishRun({ alerts: { ...DEFAULT_ALERTS, pushEnabled: false } });
+    await finishedOnAccount();
+    expect(to('/api/onboarding')).toHaveLength(1);
+    expect((to('/api/onboarding')[0].body.alerts as Record<string, unknown>).pushEnabled).toBe(false);
+    expect(to('/api/onboarding')[0].body.profile).toBeUndefined();
+  });
+
+  it('the Push switch moved in the alerts step is saved, though the switch ends where the step opens', async () => {
+    grantPush();
+    saveOnboardingProgress({
+      state: { ...createInitialOnboardingState('full_setup'), completedSteps: [1, 2, 3, 4, 5, 6, 7] },
+      currentStep: 8,
+      phase: 'questionnaire',
+      savedAt: '2026-12-10T00:00:00Z',
+    });
+    window.history.replaceState(null, '', '/onboarding');
+    render(<OnboardingPage />);
+    const push = await screen.findByRole('switch', { name: /iPhone push alerts/i });
+    expect(push.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(push);
+    await waitFor(() => expect(push.getAttribute('aria-checked')).toBe('false'));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(await screen.findByText('Open command centre'));
+
+    await finishedOnAccount();
+    expect((to('/api/onboarding')[0].body.alerts as Record<string, unknown>).pushEnabled).toBe(false);
+  });
+
+  it('another alert changed on a browser that has not granted Push: the choices are sent without Push', async () => {
+    await finishRun({ alerts: { ...DEFAULT_ALERTS, pushEnabled: false, macroAlerts: true } });
+    await finishedOnAccount();
+    const sent = to('/api/onboarding')[0].body.alerts as Record<string, unknown>;
+    expect(sent.macroAlerts).toBe(true);
+    expect('pushEnabled' in sent).toBe(false);
+  });
+
+  it('one question answered: only that answer is sent, with no blanks, money or alert defaults', async () => {
+    await finishRun({ profile: { riskComfort: 'aggressive', experienceLevel: undefined } });
+    await finishedOnAccount();
+    expect(to('/api/onboarding')).toHaveLength(1);
+    const body = to('/api/onboarding')[0].body;
+    expect(body.profile).toEqual({ riskComfort: 'aggressive' });
+    expect(body.capital).toBeUndefined();
+    expect(body.alerts).toBeUndefined();
+    expect(body.strategy).toBeUndefined();
+    expect(body.completionPct).toBeUndefined();
+    expect(loadAlertPrefs().mode).toBe('muted');
+  });
+
+  it('is recognised by the saved answers alone, when the session does not carry the mark', async () => {
+    accountOnboarded = false;
+    await finishRun();
+    await finishedOnAccount();
+    expect(to('/api/onboarding')).toEqual([]);
+  });
+});
+
+describe('a first run on an account', () => {
+  it('still saves the answers, money and alert choices it shows', async () => {
+    configured = true;
+    await finishRun({ profile: { riskComfort: 'balanced' }, capital: { baseCurrency: 'AUD' } });
+    await finishedOnAccount();
+    const body = to('/api/onboarding')[0].body;
+    expect(body.profile).toEqual({ riskComfort: 'balanced' });
+    expect(body.capital).toEqual({ baseCurrency: 'AUD' });
+    expect(body.alerts).toBeTruthy();
+    expect(body.strategy).toBeTruthy();
+    expect(typeof body.completionPct).toBe('number');
+  });
+});

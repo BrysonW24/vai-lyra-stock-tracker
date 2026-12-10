@@ -137,6 +137,12 @@ export function RatingPrompt() {
           )}
 
           <div className="mt-2 flex items-center justify-end gap-2">
+            {/* Why Send does nothing yet, in words: a reader on a keyboard or a screen reader reaches it. */}
+            {stars === 0 && (
+              <p id="rating-send-why" className="mr-auto text-xs text-ink-3">
+                Pick a star to send.
+              </p>
+            )}
             <button type="button" onClick={snooze} className="rounded-cell px-2.5 py-1 text-[11px] text-ink-3 hover:text-ink-2">
               Maybe later
             </button>
@@ -144,8 +150,14 @@ export function RatingPrompt() {
             <button
               type="button"
               onClick={submit}
-              disabled={stars === 0}
-              className={`${ctaGradientClass} disabled:opacity-40`}
+              // aria-disabled, not disabled: a natively disabled button leaves the tab order, so a
+              // keyboard reader never reaches it and a screen reader hears "dimmed" with no reason.
+              // submit() refuses the click until a star is picked; the line above says why.
+              aria-disabled={stars === 0}
+              aria-describedby={stars === 0 ? 'rating-send-why' : undefined}
+              // Before a star is picked: a flat grey button with readable grey words. Fading the
+              // gradient left white on pale teal, about 2 to 1, which read as a broken button.
+              className={`${ctaGradientClass} aria-disabled:cursor-not-allowed aria-disabled:border aria-disabled:border-line aria-disabled:bg-panel-deep aria-disabled:bg-none aria-disabled:text-ink-dim aria-disabled:hover:brightness-100`}
             >
               Send
             </button>

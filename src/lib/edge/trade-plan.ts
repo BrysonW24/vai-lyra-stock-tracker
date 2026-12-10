@@ -266,6 +266,16 @@ export function buildTradePlan(input: TradePlanInput): TradePlan {
 }
 
 /**
+ * The plan as it may leave the engine: the expectancy figures only when they come from measured
+ * history. Anything that hands the plan object itself on (the AI tool) passes it through this, so
+ * an illustrative base rate never reaches a reader or a model as a number.
+ */
+export function withMeasuredExpectancyOnly(plan: TradePlan): TradePlan {
+  if (plan.provenance === 'measured') return plan;
+  return { ...plan, expectancy: null, expectancyNetPct: null };
+}
+
+/**
  * A plain-English, research-only rendering of a plan - used for the AI tool citation and the
  * copy-paste trade ticket. No advice verbs; every line is a computed fact.
  */
@@ -285,8 +295,12 @@ export function renderTradePlanText(plan: TradePlan): string {
     lines.push(`- Reward-to-risk to target: ${plan.rMultipleToTarget} to 1 (needs a ${plan.breakEvenWinRatePct}% win rate to break even).`);
   }
   lines.push(`- Round-trip friction: ${plan.cost.roundTripCost} (${plan.cost.breakEvenMovePct}% of the position must be recovered before any profit).`);
-  if (plan.expectancy) {
-    lines.push(`- Expectancy (${plan.provenance}): ${plan.expectancy.expectedValuePct}% per trade gross, ${plan.expectancyNetPct}% net of friction.`);
+  // A figure only from measured history, the same rule as the screen: an illustrative base rate
+  // printed to the clipboard reads as a precise expected return Lyra has not earned.
+  if (plan.expectancy && plan.provenance === 'measured') {
+    lines.push(`- Expectancy (measured): ${plan.expectancy.expectedValuePct}% per trade gross, ${plan.expectancyNetPct}% net of friction.`);
+  } else {
+    lines.push('- Expectancy: not enough history yet.');
   }
   if (plan.flags.length > 0) {
     lines.push(`- Flags: ${plan.flags.join(', ')}.`);

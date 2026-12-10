@@ -163,10 +163,14 @@ export function formatOutcomeSummary(dist: OutcomeDistribution | null): string {
   const core = `${sampleText}: median 20-day return ${returnText} (${winRateText}).`;
   const prefix = dist.provenance === 'measured' ? '' : 'Illustrative (no measured history yet): ';
 
+  // A figure only from measured history, the same rule as the trade plan: otherwise the summary
+  // still names expectancy (so a win rate is not read as edge on its own) but gives no number.
   const exp = expectancyFromOutcome(dist);
-  const expText = exp
-    ? ` Expectancy about ${computeExpectancy(exp).expectedValuePct}% per trade.`
-    : '';
+  const expText = !exp
+    ? ''
+    : dist.provenance === 'measured'
+      ? ` Expectancy about ${computeExpectancy(exp).expectedValuePct}% per trade.`
+      : ' Expectancy: not enough history yet.';
 
   return `${prefix}${core}${expText}`;
 }

@@ -9,7 +9,7 @@ import { loadDemoCarryover, saveDemoCarryover } from '@/lib/demo-carryover';
 import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, saveLocalWatchlist } from '@/lib/local-watchlist';
 import type { AlertPreferences, OnboardingState } from '@/lib/onboarding';
-import { classifySaveResponse } from '@/lib/onboarding-save';
+import { classifySaveResponse, heldOnDevice } from '@/lib/onboarding-save';
 import { loadOnboardingSummary, saveOnboardingSummary } from '@/lib/onboarding-summary';
 import { syncOperatorProfile } from '@/lib/sync-onboarding';
 
@@ -89,22 +89,26 @@ async function saveToAccount(beat: Beat, state: OnboardingState, added: Set<stri
   return failed.length ? [`holdings for ${failed.join(', ')}`] : [];
 }
 
-/** Entered rows replace the same ticker; every other row on the device stays. */
-function merged<T extends { symbol: string }>(kept: T[], entered: T[]): T[] {
+/** Entered rows replace the same ticker; every other row stays. Setup adds to a book, never replaces it. */
+export function merged<T extends { symbol: string }>(kept: T[], entered: T[]): T[] {
   const symbols = new Set(entered.map((row) => upper(row.symbol)));
   return [...kept.filter((row) => !symbols.has(upper(row.symbol))), ...entered];
 }
 
 function saveToDevice(beat: Beat, state: OnboardingState, demoTour: boolean): string[] {
   if (beat === 'holdings' && state.portfolio.length > 0) {
-    const entered = state.portfolio.map((h) => ({
+    // A ticker already on this device is left alone: the book has one row per ticker, so writing
+    // it would replace the saved shares and price. Its row said so; it is changed in Portfolio.
+    const book = loadLocalHoldings();
+    const held = heldOnDevice(book);
+    const entered = state.portfolio.filter((h) => !held.has(upper(h.symbol))).map((h) => ({
       symbol: h.symbol,
       quantity: h.quantity || 1,
       averageBuyPrice: h.averageBuyPrice || 0,
       purchaseDate: h.purchaseDate,
       notes: h.notes,
     }));
-    if (!saveLocalHoldings(merged(loadLocalHoldings(), entered))) return ['your portfolio on this device'];
+    if (entered.length > 0 && !saveLocalHoldings(merged(book, entered))) return ['your portfolio on this device'];
   }
   if (beat === 'watchlist' && state.watchlist.length > 0) {
     const entered = state.watchlist.map((w) => ({ symbol: w.symbol, targetBuyPrice: w.targetBuyPrice, notes: w.notes }));

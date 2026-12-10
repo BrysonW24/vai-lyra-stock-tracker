@@ -20,9 +20,9 @@ afterEach(() => {
 });
 
 function fill(symbol: string, shares: string, price: string) {
-  fireEvent.change(screen.getByPlaceholderText('NVDA'), { target: { value: symbol } });
-  fireEvent.change(screen.getByPlaceholderText('10'), { target: { value: shares } });
-  fireEvent.change(screen.getByPlaceholderText('120.50'), { target: { value: price } });
+  fireEvent.change(screen.getByPlaceholderText('e.g. NVDA'), { target: { value: symbol } });
+  fireEvent.change(screen.getByPlaceholderText('e.g. 10'), { target: { value: shares } });
+  fireEvent.change(screen.getByPlaceholderText('e.g. 120.50'), { target: { value: price } });
 }
 const submit = () => fireEvent.click(screen.getByText('Log trade'));
 
@@ -41,12 +41,12 @@ describe('LogTradeForm', () => {
     render(<LogTradeForm />);
     fill('', '0', '');
     submit();
-    const shares = screen.getByPlaceholderText('10');
+    const shares = screen.getByPlaceholderText('e.g. 10');
     expect(shares.getAttribute('aria-invalid')).toBe('true');
     const id = shares.getAttribute('aria-describedby')!;
     expect(document.getElementById(id)!.textContent).toContain('shares');
-    expect(screen.getByPlaceholderText('NVDA').getAttribute('aria-invalid')).toBe('true');
-    expect(screen.getByPlaceholderText('120.50').getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByPlaceholderText('e.g. NVDA').getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByPlaceholderText('e.g. 120.50').getAttribute('aria-invalid')).toBe('true');
   });
 
   it('refuses an oversell beside the shares field, and a never-held sale beside the ticker', async () => {
@@ -57,13 +57,13 @@ describe('LogTradeForm', () => {
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'sell' } });
     fill('NVDA', '50', '100');
     submit();
-    await waitFor(() => expect(screen.getByPlaceholderText('10').getAttribute('aria-invalid')).toBe('true'));
-    expect(document.getElementById(screen.getByPlaceholderText('10').getAttribute('aria-describedby')!)!.textContent).toContain('hold 10');
+    await waitFor(() => expect(screen.getByPlaceholderText('e.g. 10').getAttribute('aria-invalid')).toBe('true'));
+    expect(document.getElementById(screen.getByPlaceholderText('e.g. 10').getAttribute('aria-describedby')!)!.textContent).toContain('hold 10');
     expect(loadLocalTradeLogs()).toHaveLength(1);
 
     fill('AAPL', '1', '100');
     submit();
-    await waitFor(() => expect(screen.getByPlaceholderText('NVDA').getAttribute('aria-invalid')).toBe('true'));
+    await waitFor(() => expect(screen.getByPlaceholderText('e.g. NVDA').getAttribute('aria-invalid')).toBe('true'));
     expect(loadLocalTradeLogs()).toHaveLength(1);
   });
 
