@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.177.7',
+    date: '2026-12-10',
+    title: 'A missed RBA rate alert now says why',
+    highlights: [
+      'On a Reserve Bank decision day the alert now records, for each reader, whether it reached them, was already sent, was held back by their settings, or failed.',
+      'If it reaches nobody, the run now fails and says which of those it was, instead of showing green with nothing sent.',
+    ],
+  },
+  {
     version: '0.177.6',
     date: '2026-12-10',
     title: 'The RBA rate alert reads the decision, and a miss now shows red',

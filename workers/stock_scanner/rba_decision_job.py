@@ -197,14 +197,45 @@ def compose_decision_alert(
     return title, "\n".join(lines)
 
 
+def classify_dispatch(result) -> str:
+    """One word for what a dispatch did: 'reached', 'deduped', 'failed' or 'suppressed'.
+    'suppressed' = the router accepted it and then held it back (the reader's mute, relevance
+    floor, no connected channel); 'failed' = the dispatch itself errored."""
+    if not result.ok:
+        return "failed"
+    if result.deduped:
+        return "deduped"
+    return "reached" if result.reached_someone else "suppressed"
+
+
+def nobody_reached_line(outcomes: dict[str, str]) -> Optional[str]:
+    """The ERROR line for a decision day on which no reader was reached, or None when someone
+    was. Names which of failed / suppressed / deduped it was (worst first when mixed), or that
+    there was nobody to send to."""
+    if any(kind == "reached" for kind in outcomes.values()):
+        return None
+    if not outcomes:
+        return "RBA decision alert reached NOBODY: no readers (no active accounts and no DEFAULT_USER_ID)."
+    counts = {kind: sum(1 for k in outcomes.values() if k == kind) for kind in ("failed", "suppressed", "deduped")}
+    worst = next(kind for kind in ("failed", "suppressed", "deduped") if counts[kind])
+    meaning = {
+        "failed": "the dispatch itself errored (see the per-reader lines above)",
+        "suppressed": "it was accepted then held back by the reader's own settings (mute, relevance floor or no connected channel)",
+        "deduped": "it was already sent earlier today, so this firing sent nothing new",
+    }[worst]
+    tally = ", ".join(f"{n} {kind}" for kind, n in counts.items() if n)
+    return f"RBA decision alert reached NOBODY ({tally}): {meaning}."
+
+
 def run(now: datetime | None = None, sleep=None) -> int:
     """Gate on the seeded calendar, poll for the statement, dispatch. Returns sends."""
     return execute(now=now, sleep=sleep)[0]
 
 
-def execute(now: datetime | None = None, sleep=None) -> tuple[int, bool]:
-    """run(), plus whether the decision text was read: (sends, unparsed). `unparsed` is True
-    only when a decision day's whole polling window ended without a readable statement."""
+def execute(now: datetime | None = None, sleep=None) -> tuple[int, bool, Optional[str]]:
+    """run(), plus (sends, unparsed, nobody_line). `unparsed` is True only when a decision day's
+    whole polling window ended without a readable statement. `nobody_line` is the error line when
+    a decision day's dispatch reached no reader, else None."""
     import time
 
     if now is None:
@@ -216,7 +247,7 @@ def execute(now: datetime | None = None, sleep=None) -> tuple[int, bool]:
 
     if today_iso not in RBA_DECISION_DATES:
         LOGGER.info("Not an RBA decision day (%s Sydney) - exiting clean", today_iso)
-        return 0, False
+        return 0, False, None
     if now_sydney.time() < DECISION_TIME:
         # Too early: the fallback below alerts even when the statement cannot be read, and that is
         # only honest once the decision has actually been announced. The cron fires at both UTC
@@ -225,12 +256,12 @@ def execute(now: datetime | None = None, sleep=None) -> tuple[int, bool]:
             "RBA decision day, but it is %s Sydney - before the 2:30pm announcement. Exiting clean.",
             now_sydney.strftime("%H:%M"),
         )
-        return 0, False
+        return 0, False, None
 
     settings = load_settings()
     if not settings.notification_dispatch_enabled:
         LOGGER.info("Notification dispatch unconfigured - decision job is a no-op")
-        return 0, False
+        return 0, False, None
     repo = SupabaseRepository(settings)
 
     decision: Optional[ParsedDecision] = None
@@ -254,6 +285,7 @@ def execute(now: datetime | None = None, sleep=None) -> tuple[int, bool]:
         user_ids = [settings.default_user_id]
 
     sent = 0
+    outcomes: dict[str, str] = {}
     for user_id in user_ids:
         result = dispatch_notification(
             settings,
@@ -273,14 +305,33 @@ def execute(now: datetime | None = None, sleep=None) -> tuple[int, bool]:
             notification_type="macro_event",
             url="/calendar",
         )
-        if result.reached_someone:
+        kind = classify_dispatch(result)
+        outcomes[user_id] = kind
+        # Per reader: the outcome flags only. Never the message text, and the reader is an
+        # opaque account id (no email).
+        LOGGER.info(
+            "RBA dispatch: user=%s outcome=%s ok=%s deduped=%s delivered_channels=%s error=%s",
+            user_id,
+            kind,
+            result.ok,
+            result.deduped,
+            (result.response or {}).get("deliveredChannels"),
+            result.error_message,
+        )
+        if kind == "reached":
             sent += 1
     LOGGER.info("RBA decision alert: parsed=%s sent=%s", decision is not None, sent)
-    return sent, decision is None
+    return sent, decision is None, nobody_reached_line(outcomes)
 
 
 def main() -> None:
-    _sent, unparsed = execute()
+    _sent, unparsed, nobody = execute()
+    failed = False
+    if nobody:
+        # A decision day on which no reader was reached must not end green (the 8 Dec run
+        # logged sent=0 and passed).
+        LOGGER.error(nobody)
+        failed = True
     if unparsed:
         # The fallback alert has already gone out ("decision is out", no number). Fail the run on
         # top of it so a missed read shows red in Actions instead of green (8 Dec 2026: green,
@@ -289,6 +340,8 @@ def main() -> None:
             "RBA decision NOT PARSED: the statement was not read in the whole polling window. "
             "Check the fetch, the media-release index markup and parse_decision_statement."
         )
+        failed = True
+    if failed:
         sys.exit(1)
 
 

@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.177.7] - 2026-12-10
+
+A missed RBA rate alert now says why.
+
+### Changed
+
+- On a Reserve Bank decision day the alert now records, for each reader, whether it reached them, was already sent, was held back by their settings, or failed.
+- If it reaches nobody, the run now fails and says which of those it was, instead of showing green with nothing sent.
+
 ## [0.177.6] - 2026-12-10
 
 The RBA rate alert reads the decision, and a miss now shows red.
@@ -3905,7 +3914,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.6...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.7...HEAD
+[0.177.7]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.6...v0.177.7
 [0.177.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.177.6
 [0.176.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.6...v0.176.0
 [0.175.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.5...v0.175.6
