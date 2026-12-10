@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.82',
+    date: '2026-12-10',
+    title: 'Trade plan and Solo profile say what is wrong under the box',
+    highlights: [
+      'Trade plan: a stop above the entry, a target below it, a risk outside 0.1 to 5%, a max position outside 1 to 100% or an impossible price now gets one plain sentence under the row saying what to type. The plan shows no figures until the boxes are right, and no longer calls a wrong-side stop "No stop set".',
+      'Solo profile: an email that is not an email is no longer saved with a tick. The box says "That does not look like an email address" and what to type; the name is capped at 60 characters.',
+      'Every trade plan label is tied to its box for screen readers.',
+    ],
+  },
+  {
     version: '0.179.0',
     date: '2026-12-10',
     title: 'Train 23: honest messages, send results, phone sizes and paper figures',

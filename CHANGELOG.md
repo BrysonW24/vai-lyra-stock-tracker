@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.179.82] - 2026-12-10
+
+Trade plan and Solo profile say what is wrong under the box.
+
+### Changed
+
+- Trade plan: a stop above the entry, a target below it, a risk outside 0.1 to 5%, a max position outside 1 to 100% or an impossible price now gets one plain sentence under the row saying what to type. The plan shows no figures until the boxes are right, and no longer calls a wrong-side stop "No stop set".
+- Solo profile: an email that is not an email is no longer saved with a tick. The box says "That does not look like an email address" and what to type; the name is capped at 60 characters.
+- Every trade plan label is tied to its box for screen readers.
+
 ## [0.179.0] - 2026-12-10
 
 Train 23: honest messages, send results, phone sizes and paper figures.
@@ -3961,7 +3971,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.82...HEAD
+[0.179.82]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.179.82
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49
 [0.178.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.0
