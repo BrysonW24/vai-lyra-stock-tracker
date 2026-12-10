@@ -1,0 +1,177 @@
+"""Read each tracked manager's latest 13F-HR from SEC EDGAR into investor_filings (board row 391).
+
+Run: python -m workers.investor_filings.main        (daily on weekdays; does nothing without a new filing)
+
+The roster (manager id, firm, CIK) is content/investors.jsonl. For each manager the job reads the
+SEC submissions list, takes the two newest 13F-HR filings, parses their information tables, and stores
+the newer one with each position's change against the older. A quarter already stored is not read
+again. SEC asks for a declared User-Agent and at most ten requests a second; calls here are spaced.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+import urllib.request
+from pathlib import Path
+from typing import Any, Callable
+
+from workers.investor_filings.parse import aggregate, build_positions, parse_info_table, tidy_name
+from workers.stock_scanner.config import load_settings
+from workers.stock_scanner.logger import get_logger
+from workers.stock_scanner.supabase_repo import SupabaseRepository
+
+LOGGER = get_logger("investor_filings")
+
+DEFAULT_UA = "Lyra research audit (contact: research@vivacityai.com.au)"
+ROSTER = Path(__file__).resolve().parents[2] / "content" / "investors.jsonl"
+SUBMISSIONS = "https://data.sec.gov/submissions/CIK{cik:010d}.json"
+ARCHIVE = "https://www.sec.gov/Archives/edgar/data/{cik}/{acc}/"
+OPENFIGI = "https://api.openfigi.com/v3/mapping"
+PAUSE_SECONDS = 0.25
+FIGI_BATCH = 10
+FIGI_PAUSE_SECONDS = 2.6  # 25 requests a minute without a key
+
+
+def user_agent() -> str:
+    return os.environ.get("SEC_USER_AGENT", DEFAULT_UA)
+
+
+def http_get(url: str, timeout: int = 60) -> bytes:
+    time.sleep(PAUSE_SECONDS)
+    req = urllib.request.Request(url, headers={"User-Agent": user_agent()})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - fixed SEC hosts
+        return resp.read()
+
+
+def roster() -> list[dict[str, Any]]:
+    rows = [json.loads(line) for line in ROSTER.read_text().splitlines() if line.strip()]
+    return [r for r in rows if r.get("cik")]
+
+
+def latest_13f(submissions: dict[str, Any], count: int = 2) -> list[dict[str, str]]:
+    """The newest `count` original 13F-HR filings: {accession, filing_date, period_end, form}."""
+    recent = submissions.get("filings", {}).get("recent", {})
+    found = []
+    for i, form in enumerate(recent.get("form", [])):
+        if form == "13F-HR":
+            found.append({"accession": recent["accessionNumber"][i], "filing_date": recent["filingDate"][i], "period_end": recent["reportDate"][i], "form": form})
+    found.sort(key=lambda f: f["period_end"], reverse=True)
+    return found[:count]
+
+
+def info_table_xml(cik: int, accession: str, get: Callable[[str], bytes] = http_get) -> str:
+    base = ARCHIVE.format(cik=cik, acc=accession.replace("-", ""))
+    index = json.loads(get(base + "index.json"))
+    xmls = [i for i in index["directory"]["item"] if i["name"].lower().endswith(".xml") and i["name"].lower() != "primary_doc.xml"]
+    if not xmls:
+        raise RuntimeError(f"{accession}: no information table in the filing")
+    biggest = max(xmls, key=lambda i: int(i.get("size") or 0))
+    return get(base + biggest["name"]).decode("utf-8", errors="replace")
+
+
+def figi_symbols(cusips: list[str], post: Callable[[list[dict[str, str]]], list[Any]] | None = None) -> dict[str, str]:
+    """US ticker per CUSIP from OpenFIGI. A CUSIP with no listing is absent: it shows by name only."""
+    def default_post(jobs: list[dict[str, str]]) -> list[Any]:
+        time.sleep(FIGI_PAUSE_SECONDS)
+        req = urllib.request.Request(OPENFIGI, data=json.dumps(jobs).encode(), headers={"Content-Type": "application/json", "User-Agent": user_agent()})
+        with urllib.request.urlopen(req, timeout=30) as resp:  # noqa: S310 - fixed host
+            return json.load(resp)
+
+    post = post or default_post
+
+    def ask(batch: list[str], us_only: bool) -> None:
+        jobs = [{"idType": "ID_CUSIP", "idValue": c, **({"exchCode": "US"} if us_only else {})} for c in batch]
+        try:
+            answers = post(jobs)
+        except Exception as exc:  # noqa: BLE001 - a failed lookup leaves those names unlabelled, never wrong
+            LOGGER.warning("OpenFIGI lookup failed: %s", type(exc).__name__)
+            return
+        for cusip, answer in zip(batch, answers):
+            data = (answer or {}).get("data") or []
+            pool = data if us_only else [d for d in data if d.get("exchCode") == "US"]
+            ticker = next((d.get("ticker") for d in pool if d.get("securityType") in ("Common Stock", "ADR", "REIT", "ETP") and d.get("ticker")), None)
+            if ticker:
+                out[cusip] = ticker
+
+    out: dict[str, str] = {}
+    for i in range(0, len(cusips), FIGI_BATCH):
+        ask(cusips[i:i + FIGI_BATCH], True)
+    # Some foreign-incorporated names list in the US under a CUSIP the US-only search misses.
+    missed = [c for c in cusips if c not in out]
+    for i in range(0, len(missed), FIGI_BATCH):
+        ask(missed[i:i + FIGI_BATCH], False)
+    return out
+
+
+def build_row(manager: dict[str, Any], filing: dict[str, str], current: str, previous: str | None, known: dict[str, str], post=None) -> dict[str, Any]:
+    cur = aggregate(parse_info_table(current, filing["period_end"]))
+    prev = aggregate(parse_info_table(previous, "2023-01-01")) if previous else None
+    built = build_positions(cur, prev)
+    wanted = sorted({p["cusip"] for p in built["positions"] + built["options"]} - set(known))
+    symbols = {**known, **figi_symbols(wanted, post)}
+    for item in built["positions"] + built["options"]:
+        item["symbol"] = symbols.get(item["cusip"])
+        item["name"] = tidy_name(item["name"])
+    return {
+        "manager_id": manager["id"], "period_end": filing["period_end"], "cik": str(manager["cik"]), "accession": filing["accession"],
+        "form": filing["form"], "filing_date": filing["filing_date"],
+        "shares_value_usd": built["shares_value_usd"], "positions": built["positions"], "options": built["options"],
+    }
+
+
+def run(client: Any, get: Callable[[str], bytes] = http_get, post=None) -> dict[str, int]:
+    stored = client.table("investor_filings").select("manager_id,period_end,accession,positions").execute().data or []
+    have = {(r["manager_id"], r["period_end"]) for r in stored}
+    known = {p["cusip"]: p["symbol"] for r in stored for p in (r.get("positions") or []) if p.get("symbol")}
+    counts = {"managers": 0, "written": 0, "current": 0, "failed": 0}
+    for manager in roster():
+        counts["managers"] += 1
+        try:
+            filings = latest_13f(json.loads(get(SUBMISSIONS.format(cik=int(manager["cik"])))))
+            if not filings:
+                counts["failed"] += 1
+                continue
+            newest = filings[0]
+            if (manager["id"], newest["period_end"]) in have:
+                counts["current"] += 1
+                continue
+            current = info_table_xml(int(manager["cik"]), newest["accession"], get)
+            previous = info_table_xml(int(manager["cik"]), filings[1]["accession"], get) if len(filings) > 1 else None
+            row = build_row(manager, newest, current, previous, known, post)
+            client.table("investor_filings").upsert(row, on_conflict="manager_id,period_end").execute()
+            known.update({p["cusip"]: p["symbol"] for p in row["positions"] if p.get("symbol")})
+            counts["written"] += 1
+        except Exception as exc:  # noqa: BLE001 - one manager failing must not stop the rest
+            LOGGER.warning("13F for %s failed: %s", manager["id"], type(exc).__name__)
+            counts["failed"] += 1
+    return counts
+
+
+def table_missing(client: Any) -> bool:
+    try:
+        client.table("investor_filings").select("manager_id").limit(1).execute()
+        return False
+    except Exception as exc:  # noqa: BLE001 - only "no such table" means "not applied yet"
+        if getattr(exc, "code", "") == "PGRST205":
+            return True
+        raise
+
+
+def main() -> None:
+    repo = SupabaseRepository(load_settings())
+    if not repo.enabled:
+        print("::notice::investor filings skipped: the database is not set, so there is nothing to store.")
+        return
+    if table_missing(repo.client):
+        print("::notice::investor_filings does not exist yet (migration 091 not applied), so nothing was recorded.")
+        return
+    counts = run(repo.client)
+    LOGGER.info("Investor filings: %s", counts)
+    if counts["failed"] > counts["managers"] // 2:
+        raise SystemExit(f"investor filings: more than half the managers failed ({counts})")
+
+
+if __name__ == "__main__":
+    main()

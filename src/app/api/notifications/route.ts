@@ -46,6 +46,7 @@ interface PreferenceRow {
   paper_bot_alerts?: boolean | null;
   order_approval_alerts?: boolean | null;
   watchlist_movement_alerts?: boolean | null;
+  level_alerts?: boolean | null;
   portfolio_movement_alerts?: boolean | null;
   macro_alerts?: boolean | null;
   theme_alerts?: boolean | null;
@@ -163,6 +164,7 @@ function coercePrefs(
     paperTradeAlerts: prefs.paper_bot_alerts ?? DEFAULT_NOTIFICATION_PREFERENCES.paperTradeAlerts,
     orderApprovalAlerts: prefs.order_approval_alerts ?? DEFAULT_NOTIFICATION_PREFERENCES.orderApprovalAlerts,
     watchlistMovementAlerts: prefs.watchlist_movement_alerts ?? DEFAULT_NOTIFICATION_PREFERENCES.watchlistMovementAlerts,
+    levelAlerts: prefs.level_alerts ?? DEFAULT_NOTIFICATION_PREFERENCES.levelAlerts,
     portfolioMovementAlerts: prefs.portfolio_movement_alerts ?? DEFAULT_NOTIFICATION_PREFERENCES.portfolioMovementAlerts,
     macroAlerts: prefs.macro_alerts ?? DEFAULT_NOTIFICATION_PREFERENCES.macroAlerts,
     themeAlerts: prefs.theme_alerts ?? DEFAULT_NOTIFICATION_PREFERENCES.themeAlerts,
@@ -273,6 +275,7 @@ export async function PATCH(request: NextRequest) {
     if (hasOwn(preferences, 'paperTradeAlerts')) patch.paper_bot_alerts = Boolean(preferences.paperTradeAlerts);
     if (hasOwn(preferences, 'orderApprovalAlerts')) patch.order_approval_alerts = Boolean(preferences.orderApprovalAlerts);
     if (hasOwn(preferences, 'watchlistMovementAlerts')) patch.watchlist_movement_alerts = Boolean(preferences.watchlistMovementAlerts);
+    if (hasOwn(preferences, 'levelAlerts')) patch.level_alerts = Boolean(preferences.levelAlerts);
     if (hasOwn(preferences, 'portfolioMovementAlerts')) patch.portfolio_movement_alerts = Boolean(preferences.portfolioMovementAlerts);
     if (hasOwn(preferences, 'macroAlerts')) patch.macro_alerts = Boolean(preferences.macroAlerts);
     if (hasOwn(preferences, 'themeAlerts')) patch.theme_alerts = Boolean(preferences.themeAlerts);

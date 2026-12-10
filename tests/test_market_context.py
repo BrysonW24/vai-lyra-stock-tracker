@@ -20,16 +20,16 @@ class TestRegimeClassification:
         )
         assert regime == "risk_off"
 
-    def test_risk_off_low_fear_greed(self):
-        """Regime is risk_off when Fear & Greed < 30."""
+    def test_a_low_crypto_fear_greed_does_not_make_a_stock_regime_risk_off(self):
+        """The Fear & Greed index is the crypto one: it must not move the stock regime (row 412)."""
         regime = _classify_regime(
             sp500_change=1.0,
             nasdaq_change=1.0,
             dow_change=1.0,
             vix_price=15.0,
-            fear_greed=25,
+            fear_greed=5,
         )
-        assert regime == "risk_off"
+        assert regime == "neutral"
 
     def test_risk_off_two_indices_down(self):
         """Regime is risk_off when 2+ indices are down."""
@@ -43,7 +43,7 @@ class TestRegimeClassification:
         assert regime == "risk_off"
 
     def test_risk_on_all_conditions_met(self):
-        """Regime is risk_on when VIX < 15, F&G > 70, and all indices green."""
+        """Regime is risk_on when VIX < 15 and no index is down, whatever the crypto index says."""
         regime = _classify_regime(
             sp500_change=1.5,
             nasdaq_change=2.0,
@@ -75,16 +75,17 @@ class TestRegimeClassification:
         )
         assert regime == "neutral"
 
-    def test_risk_on_fails_if_fear_greed_low(self):
-        """Regime is not risk_on if Fear & Greed <= 70."""
-        regime = _classify_regime(
-            sp500_change=1.5,
-            nasdaq_change=2.0,
-            dow_change=1.0,
-            vix_price=12.0,
-            fear_greed=70,
-        )
-        assert regime == "neutral"
+    def test_risk_on_does_not_wait_for_the_crypto_index(self):
+        """A calm stock market is risk_on even when the crypto Fear & Greed reads fear or is missing."""
+        for crypto in (10, 70, None):
+            regime = _classify_regime(
+                sp500_change=1.5,
+                nasdaq_change=2.0,
+                dow_change=1.0,
+                vix_price=12.0,
+                fear_greed=crypto,
+            )
+            assert regime == "risk_on"
 
     def test_neutral_mixed_conditions(self):
         """Regime is neutral with mixed conditions."""
