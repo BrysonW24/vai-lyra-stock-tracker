@@ -437,7 +437,7 @@
         "src/lib/mark-price.ts"
       ],
       "chains": [
-        "data-integrity"
+        "data-integrity `src/lib/score-bands.ts` `src/lib/watch-rule-reason.ts`"
       ]
     },
     {
