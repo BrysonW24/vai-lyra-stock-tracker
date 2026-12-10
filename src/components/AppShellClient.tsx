@@ -61,6 +61,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { DashboardData } from '@/types/scanner';
+import { LegalLinks } from '@/components/LegalLinks';
 import { useRelativeTime } from '@/lib/use-relative-time';
 import { scanFreshness, STALE_AFTER_HOURS } from '@/lib/scan-freshness';
 import { APP_VERSION } from '@/lib/version';
@@ -79,6 +80,7 @@ import { ViewModeToggle } from '@/components/simple/ViewModeToggle';
 import { DEFAULT_VIEW_MODE, SHORT_NAV_HREFS, SHORT_NAV_NAMES, SIMPLE_NAV_HREFS, SIMPLE_NAV_NAMES, type ViewMode } from '@/lib/view-mode';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { openLauncher } from '@/lib/launcher-events';
+import { BRIEFING_NAV_LABEL } from '@/lib/nav-labels';
 
 // The full section map, grouped BY JOB (what you're trying to do), not by data type. A slim set of
 // daily-drivers (`primary`) stays permanently on the rail / bottom bar; everything else lives one
@@ -107,7 +109,7 @@ const navItems: NavItem[] = [
   { href: '/wire', label: 'Live Wire', short: 'Wire', icon: Rss, bucket: 'discover' },
   { href: '/findings', label: 'Findings', short: 'Find', icon: Telescope, bucket: 'discover' },
   // RESEARCH - dig into the evidence
-  { href: '/briefing', label: 'AI Briefing', short: 'Brief', icon: Radio, bucket: 'research' },
+  { href: '/briefing', label: BRIEFING_NAV_LABEL, short: 'Brief', icon: Radio, bucket: 'research' },
   { href: '/updates', label: 'Updates', short: 'Updates', icon: Sunrise, bucket: 'research' },
   { href: '/intelligence', label: 'Intelligence', short: 'Intel', icon: Newspaper, bucket: 'research' },
   { href: '/filings', label: 'Filings & Evidence', short: 'Filings', icon: FileText, bucket: 'research' },
@@ -563,8 +565,9 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
           {data.unavailable && needsLiveData(pathname) ? <DataUnavailable what="your book and the latest scan" /> : children}
         </main>
 
-        <footer className="border-t border-line px-3 py-2 text-[10px] text-ink-dim md:px-5">
-          Research only - not financial advice. Lyra never trades for you.
+        <footer className="flex flex-wrap items-center gap-x-2 border-t border-line px-3 py-2 text-[10px] text-ink-dim md:px-5">
+          <span>Research only - not financial advice. Lyra never trades for you.</span>
+          <LegalLinks className="inline-flex min-h-11 items-center px-2 underline underline-offset-2 transition hover:text-ink" />
         </footer>
       </div>
 

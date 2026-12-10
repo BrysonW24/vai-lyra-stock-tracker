@@ -20,6 +20,8 @@ export interface AiStatusFacts {
   /** The house holds an OpenAI key / a Google key. Reported to signed-in callers only. */
   hostedOpenAi?: boolean;
   sharedGoogle?: boolean;
+  /** The server answers open-first: the free pool leads even for a reader entitled to the house key. */
+  openFirst?: boolean;
 }
 
 export type Answerer = 'hosted' | 'free' | 'none';
@@ -27,6 +29,7 @@ export type Answerer = 'hosted' | 'free' | 'none';
 export function whoAnswers(status: AiStatusFacts | null | undefined, provider: string | null | undefined): Answerer {
   if (!status) return 'none';
   const houseHoldsProvider = (provider === 'openai' && status.hostedOpenAi === true) || (provider === 'google' && status.sharedGoogle === true);
-  if (status.authenticated === true && status.aiIncluded === true && houseHoldsProvider) return 'hosted';
+  const openFirst = status.openFirst === true && status.freeAvailable === true;
+  if (status.authenticated === true && status.aiIncluded === true && houseHoldsProvider && !openFirst) return 'hosted';
   return status.freeAvailable === true ? 'free' : 'none';
 }

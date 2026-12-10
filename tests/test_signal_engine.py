@@ -103,3 +103,25 @@ def test_calculate_signal_assigns_lifecycle_upgrade_from_previous_watchlist() ->
     assert signal.lifecycle_state == "upgraded"
     assert signal.previous_signal_score == 66
     assert signal.signal_score_delta is not None
+
+
+def test_average_words_name_the_bars_not_days() -> None:
+    """Row 534: the scanner's averages are n bars of the scan timeframe. On 1h bars a 200 is about
+    31 trading days, so the words must say hours, never a 200-day average."""
+    from workers.stock_scanner.signal_engine import average_words
+
+    assert average_words(200, "1h") == "200-hour average (about 31 trading days)"
+    assert average_words(50, "1h") == "50-hour average (about 8 trading days)"
+    assert average_words(200, "1d") == "200-day average"
+    assert average_words(200, "daily") == "200-day average"
+    assert average_words(200, "15m") == "200-bar average (15m bars)"
+
+
+def test_hourly_scan_trend_reasons_say_hours() -> None:
+    current = snapshot(rsi=46.0, histogram=-0.45, volume=1300.0, volume_ratio=1.3)
+    score, signal = calculate_signal(Ticker("AMD", "AMD", "Advanced Micro Devices"), current, None, None, settings())
+
+    text = str(score) + str(signal.explanation)
+    assert "200-hour average (about 31 trading days)" in text
+    assert "200-day" not in text
+    assert "period SMA" not in text

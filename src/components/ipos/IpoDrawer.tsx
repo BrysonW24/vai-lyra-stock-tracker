@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { SourceLink } from '@/components/SourceLink';
 import { ArrowUpRight } from 'lucide-react';
 import { DetailDrawer } from '@/components/DetailDrawer';
 import { SourceFavicon } from '@/components/SourceFavicon';
@@ -136,6 +137,8 @@ export function IpoDrawer({ ipo, source = 'sample', onClose }: IpoDrawerProps) {
           No model scenario - this listing has no tracked reference price yet, so no range is modelled.
         </p>
       )}
+
+      {source !== 'sample' && ipo.source && <SourceLink name={ipo.source.name} href={ipo.source.url} readAt={ipo.source.readAt} />}
 
       <Link href={`/ipos/${ipo.symbol}`} className="inline-flex min-h-[44px] items-center gap-1 rounded-cell border border-line-strong bg-panel px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-ink-2 transition hover:text-ink">
         Full deep-dive <ArrowUpRight size={12} />

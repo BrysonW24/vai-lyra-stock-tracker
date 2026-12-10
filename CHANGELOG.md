@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.193.238] - 2026-12-11
+## [0.195.238] - 2026-12-11
 
 Welcome page follows dark mode, and no text on it is under 12px.
 
@@ -14,6 +14,33 @@ Welcome page follows dark mode, and no text on it is under 12px.
 
 - The welcome page used to stay light in dark mode. Its page, text, panels and borders now take the dark theme colours, and stay as they were in light.
 - Every text on the welcome page is now 12px or larger. The smallest labels were 8.5px.
+
+## [0.195.0] - 2026-12-11
+
+Train 39.
+
+### Changed
+
+- Investor changes say when a quarter is missing: When the filing a manager's changes are compared with is more than a quarter older, the card says so.
+- Change my setup rows open their question: Each of the seven rows in Change my setup (What you own, Names to watch, Markets and company sizes, Goal and risk, How you pick a name, Money to invest, Alerts) now opens its own question when tapped; before, the address changed but the list stayed on screen and nothing could be changed without reloading.
+- Honest track record and simulation wording: The track record shows 12,688 with a comma, says when Strong has not beaten Watchlist, and explains that counts overlap.
+- Home lists show three each on a phone: Home shows three items in each list (news, contract awards, government-backed small caps and themes) instead of five or all of them, so the page stays short on a phone. Each list keeps its link to the full page.
+- Watchlist rows show the day's change
+- An empty IPO page points back to Calendar: When no IPO listings have synced, the IPO page now offers a Back to Calendar button instead of ending there, and says when the feed was last checked if that time is known. It never shows a time it does not have.
+- A page for a stock you hold, even when Lyra does not score it: Opening a stock you hold that Lyra does not scan no longer says only that it is not in the current scan. The page now says you hold it, with your shares, your average cost, its live price and your gain, and still says plainly that it has no score.
+- AI Briefing is marked paused in the menu: The menu entry for the AI Briefing now says it is paused. The page and its past briefings are still there to read.
+
+## [0.194.0] - 2026-12-11
+
+Train 38.
+
+### Changed
+
+- Landing page tells the truth about your book, drops the hosting list, and adds Disclaimer and Support: The Solo line now reads Your book stays in this browser. It goes to our server only when you use the AI chat or the daily brief, matching the privacy page.
+- Migration headers say what is live (097, 098): The headers of migrations 097 and 098 now say they are applied to the live database. Words only; the SQL is unchanged.
+- Open models answer first, the house key is a counted fall-back: Free open models now answer first; the house key only steps in when they cannot, and each use is counted.
+- Fundamentals, calendar events, IPOs and live awards carry their source: Every Fundamentals row, and each calendar event, IPO and live government award, now shows the Source line: who it came from, the day it was read in your zone, and a button to the original page. Rows kept before the source was stored show nothing rather than a guess.
+- A stored scan says which bars its averages count: When prices cannot be re-read and a stock page shows the last hourly scan, a line under Price vs moving averages says those averages count hourly bars, not days: the 200 covers about 31 trading days.
 
 ## [0.193.0] - 2026-12-11
 
@@ -4245,8 +4272,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.193.238...HEAD
-[0.193.238]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.193.0...v0.193.238
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.238...HEAD
+[0.195.238]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.0...v0.195.238
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
