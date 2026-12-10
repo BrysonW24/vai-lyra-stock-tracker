@@ -6,8 +6,7 @@ import { useRouter } from 'next/navigation';
 import { accountSave } from '@/lib/account-save';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { Search } from 'lucide-react';
-import { UNIVERSE_TICKERS } from '@/lib/universe';
-import { SOLO_NOT_SCORED_SHORT } from '@/lib/solo-not-scored';
+import { outsideScan, SOLO_NOT_SCORED_SHORT } from '@/lib/solo-not-scored';
 import { SuggestionNote } from '@/components/SuggestionNote';
 import { useUniverseSearch } from '@/lib/use-universe-search';
 import { addLocalWatchItem } from '@/lib/local-watchlist';
@@ -92,7 +91,7 @@ export function AddWatchRuleForm() {
         }
         setStatus({
           type: 'success',
-          message: `Watching ${formData.symbol} - saved on this device.${UNIVERSE_TICKERS.some((t) => t.symbol === formData.symbol.toUpperCase().trim()) ? '' : ` ${SOLO_NOT_SCORED_SHORT}`}`,
+          message: `Watching ${formData.symbol} - saved on this device.${outsideScan(formData.symbol) ? ` ${SOLO_NOT_SCORED_SHORT}` : ''}`,
         });
       } else if (!result.ok) {
         setStatus({
