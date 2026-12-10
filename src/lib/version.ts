@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.21',
+    date: '2026-12-10',
+    title: 'Older share splits are checked for a holding with no purchase date',
+    highlights: [
+      'A holding saved with no purchase date is now checked against share splits of any age, not only the last year, so an old split no longer shows as a false loss.',
+      'Where Lyra cannot tell whether the saved price is from before the split, it says the split is unchecked instead of showing a loss.',
+      "While splits load or cannot be read, a holding's weight and the portfolio total now say so instead of showing a figure from before the split.",
+    ],
+  },
+  {
     version: '0.179.20',
     date: '2026-12-10',
     title: 'A holding saved with no price paid is counted for a share split',

@@ -96,3 +96,9 @@ def test_a_lot_with_no_price_and_no_date_is_left_unchecked():
 def test_a_lot_with_a_buy_date_and_a_stop_is_converted_not_skipped():
     (counted,) = adjust(position(None))
     assert (counted.quantity, counted.stop_loss_price) == (100, 30)
+
+
+def test_an_undated_holding_is_checked_against_a_split_of_any_age():
+    # 2024 split, undated record: 400 against 120 today is neither a new-share price nor a clean 10x.
+    assert adjust(position(400, bought=None)) == []
+    assert adjust(position(115, bought=None))[0].quantity == 10

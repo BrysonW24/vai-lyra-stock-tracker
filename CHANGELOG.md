@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.179.21] - 2026-12-10
+
+Older share splits are checked for a holding with no purchase date.
+
+### Changed
+
+- A holding saved with no purchase date is now checked against share splits of any age, not only the last year, so an old split no longer shows as a false loss.
+- Where Lyra cannot tell whether the saved price is from before the split, it says the split is unchecked instead of showing a loss.
+
 ## [0.179.20] - 2026-12-10
 
 A holding saved with no price paid is counted for a share split.
@@ -3945,7 +3954,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.20...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.21...HEAD
+[0.179.21]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.20...v0.179.21
 [0.179.20]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.20
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49
 [0.178.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.0
