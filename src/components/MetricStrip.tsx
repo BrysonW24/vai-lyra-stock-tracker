@@ -111,7 +111,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
   const scanDetail = runFailed
     ? `Scan ${runStatus} · ${formatNumber(data.latestRun.tickersScanned, 0)} tickers`
     : scanStale
-      ? `Stale · expected hourly`
+      ? `Stale · expected about twice an hour`
       : `${formatNumber(data.latestRun.tickersScanned, 0)} · ${scanTimeframe(data)}`;
 
   // The sectors the scanned names really span, read from the scores on this screen.
@@ -191,7 +191,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
           ]
         : [
             { label: scanStale ? (runFailed ? 'Scan failed' : 'Scan stale') : 'Scan', value: ago(data.latestRun.finishedAt), detail: scanDetail, tone: scanTone, detailTone: scanStale ? scanTone : undefined },
-            { label: 'Cadence', value: scanTimeframe(data), detail: 'Hourly · market hrs', tone: 'text-blue-info' },
+            { label: 'Cadence', value: scanTimeframe(data), detail: 'Scans about twice an hour · scores daily', tone: 'text-blue-info' },
             { label: 'Coverage', value: formatNumber(data.latestRun.tickersScanned, 0), detail: coverage, tone: 'text-ink-title', detailTone: coverage.length > 14 ? 'text-ink-3 max-sm:tracking-tighter' : undefined },
           ],
     },

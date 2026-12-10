@@ -123,6 +123,9 @@ test.describe('someone already set up', () => {
 
   test('opens a ticker and says so honestly for one it does not scan', async ({ page }) => {
     await page.goto('/tickers/NVDA');
+    // The indicator detail sits under "More detail": closed on arrival, one tap to open.
+    await expect(page.getByText(/current metrics/i)).toBeHidden();
+    await page.getByTestId('ticker-more').locator('summary').click();
     await expect(page.getByText(/current metrics/i)).toBeVisible();
     await page.goto('/tickers/ZZZZQQ');
     await expect(page.getByText('ZZZZQQ is not in the current scan')).toBeVisible();
