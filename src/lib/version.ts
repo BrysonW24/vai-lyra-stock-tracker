@@ -27,8 +27,9 @@ export const RELEASES: Release[] = [
     date: '2026-12-10',
     title: 'The scan cadence says what is true: every 30 minutes, scored on daily bars',
     highlights: [
-      'The Cadence tile reads "Every 30 min" and the header chip reads "Scanned 14 min ago", with "scores daily bars" behind it. Nothing says "1H timeframe" any more, because nothing is measured hourly.',
-      'A visitor with no account sees Mode "No account - Sign in for alerts" on the Full home, not the device default Live.',
+      'The Cadence tile reads "Every 30 min" with "Hourly bars for alerts · daily bars for scores", because that is what an account does: the scan stores hourly bars that alerts use, and the score on screen is recomputed on daily bars. Solo says daily only.',
+      'The header chip reads "Scanned 14 min ago" and the lessons no longer say Lyra scores on the hourly candle.',
+      'The Mode tile says "No account / Sign in for alerts" for a signed-out visitor, not Live.',
     ],
   },
   {

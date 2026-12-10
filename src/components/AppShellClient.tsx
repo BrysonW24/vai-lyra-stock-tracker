@@ -1,5 +1,7 @@
 'use client';
 
+import { ACCOUNT_BARS_NOTE } from '@/lib/format';
+
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { DualLauncher } from '@/components/DualLauncher';
@@ -430,7 +432,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               }
               return (
                 <span
-                  title={`Live · Last scan ${ago(data.latestRun.finishedAt)} · scores daily bars`}
+                  title={`Live · Last scan ${ago(data.latestRun.finishedAt)} · Scans about every 30 minutes. ${ACCOUNT_BARS_NOTE}`}
                   className="hidden items-center gap-1.5 rounded-cell border border-positive/40 bg-positive-tint px-2 py-1.5 text-[11px] font-medium text-positive sm:flex"
                 >
                   <span className="relative flex h-2 w-2">

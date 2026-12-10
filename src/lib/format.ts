@@ -57,12 +57,17 @@ export function formatCompactCurrency(value: number): string {
 }
 
 /**
- * The bar size behind the scores: daily, in Solo and in a database build alike (the scan runs about every
- * 30 minutes, but it scores daily bars). Nothing is measured hourly, so "1H" is never named as the timeframe.
+ * The bar size the scan itself stores. Solo has no scan: it scores daily bars in the browser ('1D'). An
+ * account's worker scans about every 30 minutes and stores the run's own timeframe (hourly bars, '1H', by
+ * default) - the bars alerts use. The score the screens show is recomputed on daily bars when prices can be
+ * read (see ACCOUNT_BARS_NOTE), so name this only as what the scan stores, never as what the score is.
  */
-export function scanTimeframe(_data?: { mode?: string; latestRun: { timeframe: string } }): string {
-  return '1D';
+export function scanTimeframe(data: { mode?: string; latestRun: { timeframe: string } }): string {
+  return data.mode === 'solo' ? '1D' : data.latestRun.timeframe.toUpperCase();
 }
+
+/** The one true sentence about which bars an account's numbers come from. Used wherever both are on screen. */
+export const ACCOUNT_BARS_NOTE = 'Alerts use the hourly scan; the score shown is recomputed on daily bars.';
 
 export function relativeTime(isoDate: string | null): string {
   if (!isoDate) {
@@ -138,7 +143,7 @@ export function displaySymbol(symbol: string): string {
   return symbol.replace(/\.AX$/i, '');
 }
 
-/** How often a setup score moves. Without a database nothing runs hourly - scores come from daily bars. */
+/** How often a setup score moves. Without a database nothing is scanned - scores come from daily bars. */
 export function scoreCadence(noDatabase: boolean): string {
-  return noDatabase ? 'Recomputed from daily prices.' : 'Recomputed hourly.';
+  return noDatabase ? 'Recomputed from daily prices.' : 'Scanned about twice an hour; the score shown is recomputed on daily bars.';
 }

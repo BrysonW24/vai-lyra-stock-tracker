@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** Row 381: the cadence says what is true (scans about every 30 minutes, scores daily bars), no "1H"; a signed-out visitor's Mode is not Live. */
+/** Row 381: each mode says which bars are true (an account stores hourly bars for alerts and shows daily-bar scores; Solo is daily only); a signed-out visitor's Mode is not Live. */
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,12 +16,11 @@ afterEach(cleanup);
 const data = { mode: 'supabase', portfolio: [], signals: [], watchlist: [], latestRun: { timeframe: '1h', finishedAt: '2026-12-07T09:00:00Z', tickersScanned: 9 } } as unknown as DashboardData;
 
 describe('Full home cadence and mode', () => {
-  it('says every 30 minutes and daily bars, never a 1H timeframe', () => {
+  it('says every 30 minutes, hourly bars for alerts and daily bars for scores', () => {
     session.current = { user: 'u1' };
     const text = render(<MetricStrip data={data} />).container.textContent ?? '';
     expect(text).toContain('Every 30 min');
-    expect(text).toContain('scores daily bars');
-    expect(text).not.toMatch(/\b1H\b/);
+    expect(text).toContain('Hourly bars for alerts · daily bars for scores');
   });
 
   it('shows a signed-out visitor "No account", not the device default Live', async () => {

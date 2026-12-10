@@ -58,8 +58,8 @@ describe('Solo promises nothing it cannot do', () => {
     expect(screen.getByText('Notify at')).toBeTruthy();
   });
 
-  it('names daily bars everywhere: the scan is frequent, the scoring is daily', () => {
+  it('names the true bars per mode: Solo daily, an account the run\'s own stored timeframe', () => {
     expect(scanTimeframe({ mode: 'solo', latestRun: { timeframe: '1h' } })).toBe('1D');
-    expect(scanTimeframe({ mode: 'supabase', latestRun: { timeframe: '1h' } })).toBe('1D');
+    expect(scanTimeframe({ mode: 'supabase', latestRun: { timeframe: '1h' } })).toBe('1H');
   });
 });
