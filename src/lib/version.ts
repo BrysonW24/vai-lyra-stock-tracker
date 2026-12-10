@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.178.6',
+    date: '2026-12-10',
+    title: 'The paper bot proposal counts against the shared AI budget',
+    highlights: [
+      'When the paper bot proposes a trade on the shared AI key, the call now counts against the daily budget, as the paper bot command already did.',
+      'If the budget is used up, the proposal stops before any AI call is made. Your own key is not counted.',
+    ],
+  },
+  {
     version: '0.176.0',
     date: '2026-12-07',
     title: 'Share splits counted in chat and marked where unchecked',
