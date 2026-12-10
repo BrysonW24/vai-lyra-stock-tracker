@@ -138,10 +138,10 @@ def _describe_name(contract: dict[str, Any], event: dict[str, Any], verb: str, s
     line = f"{float(event['threshold_pct']):g}%"
     symbol = event["subject"]
     if event["kind"] == "name_move":
-        return f"{symbol} {verb} {size} {when}, from {figure['previous_close']:.2f} to {figure['close']:.2f}. That is past the {line} line for one day."
+        return f"{symbol} moved {size} in one session ({verb} from {figure['previous_close']:.2f} to {figure['close']:.2f}) {when}; Lyra flags {line} or more."
     window = event["evidence"]["window_sessions"]
     return (f"{symbol} closed {size} below its highest close of the last {window} sessions {when} ({figure['close']:.2f} against {event['evidence']['high_close']:.2f}). "
-            f"This is the first session past the {line} line.")
+            f"Lyra flags {line} or more, and this is the first session past it.")
 
 
 def _describe_scheduled(event: dict[str, Any], when: str) -> str:

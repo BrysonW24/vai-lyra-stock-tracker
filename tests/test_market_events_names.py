@@ -77,11 +77,11 @@ def test_the_reason_lines_say_what_happened_and_never_why() -> None:
     move = detect_name("NVDA", closes_for([100, 100, 91.9]), RULES, "2026-11-01")[0]
     move.update(thread_day=1)
     text = describe(CONTRACT, move, {"NVDA"})
-    assert text == "NVDA fell 8.1% on Wednesday 4 November, from 100.00 to 91.90. That is past the 8% line for one day. On your list: NVDA."
+    assert text == "NVDA moved 8.1% in one session (fell from 100.00 to 91.90) on Wednesday 4 November; Lyra flags 8% or more. On your list: NVDA."
     values = [100.0] * 19 + [90.0, 84.0]
     draw = [e for e in detect_name("NVDA", closes_for(values), RULES, "2026-11-01") if e["kind"] == "drawdown"][0]
     draw.update(thread_day=1)
-    assert "16.0% below its highest close of the last 20 sessions" in describe(CONTRACT, draw)
+    assert "16.0% below its highest close of the last 20 sessions" in describe(CONTRACT, draw) and "Lyra flags 15% or more" in describe(CONTRACT, draw)
     assert not any(word in text.lower() for word in ("because", "should", "buy", "sell"))
 
 
@@ -112,10 +112,10 @@ def test_earnings_and_ex_dividend_rows_are_for_the_shared_universe_only() -> Non
 
 class Query:
     def __init__(self, store, name):
-        self.store, self.name, self.deleted, self.window = store, name, False, None
+        self.store, self.name, self.deleted, self.window, self.filters = store, name, False, None, []
 
     def select(self, *_): return self
-    def eq(self, *a): self.store.setdefault("filters", []).append(a); return self
+    def eq(self, *a): self.store.setdefault("filters", []).append(a); self.filters.append(a); return self
     def neq(self, *a): self.store.setdefault("neq", []).append(a); return self
     def gte(self, *_): return self
     def lte(self, *_): return self
@@ -126,6 +126,7 @@ class Query:
 
     def execute(self):
         rows = self.store.get("tables", {}).get(self.name, [])
+        rows = [r for r in rows if all(r.get(key, value) == value for key, value in self.filters)]
         if self.window:
             rows = rows[self.window[0]:self.window[1] + 1]
         return type("R", (), {"data": rows})()
@@ -152,3 +153,28 @@ def test_only_the_scanned_universe_is_read_for_name_moves() -> None:
     events = job.name_events(client, CONTRACT, NOW)
     assert [e["id"] for e in events] == ["name_move:NVDA:2026-12-07"]
     assert ("is_active", True) in client.store["filters"] and ("scan_enabled", True) in client.store["filters"]
+
+
+def test_a_name_only_a_reader_added_never_enters_market_events() -> None:
+    """Added names sit in stock_tickers with scanning off: no move, drawdown or scheduled row may be made for them."""
+    added = "PRIVATE"
+    candles = [{**row, "symbol": added} for row in history([100, 100, 91.9], start=date(2026, 12, 3))]
+    tables = {
+        "stock_tickers": [{"symbol": added, "is_active": True, "scan_enabled": False}, {"symbol": "NVDA", "is_active": True, "scan_enabled": True}],
+        "stock_candles": candles,
+        "company_events": [{**EARN, "ticker": added}],
+        "dividends": [{**DIV, "symbol": added}],
+        "market_events": [],
+    }
+    client = Client(tables)
+    assert job.name_events(client, CONTRACT, NOW) == []
+    now = datetime(2026, 12, 9, 22, 0, tzinfo=timezone.utc)
+    job.write_scheduled(client, CONTRACT, now)
+    written = client.store.get("written", [])
+    assert all(added not in row["id"] and added not in (row["tickers"] or []) for row in written)
+    assert {row["subject"] for row in written} == {"fomc-decision"}  # dates for everyone, nothing about the added name
+
+
+def test_no_scheduled_row_goes_out_without_a_source_name_and_link() -> None:
+    rows = scheduled_events(date(2026, 12, 9), "t", 1, [EARN], [{**DIV, "source_name": None, "source_url": None}], {"NVDA", "KO"})
+    assert rows and all(row["source_name"] and row["source_url"] and row["read_at"] for row in rows)

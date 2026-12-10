@@ -69,4 +69,5 @@ def scheduled_events(
         symbol, day = item.get("symbol"), str(item.get("ex_date") or "")[:10]
         if symbol and symbol in universe and day in window:
             out.append(_row(f"ex-dividend:{symbol}", day, region_of(symbol), [symbol], f"{symbol} goes ex-dividend", item.get("source_name") or "Yahoo Finance dividend history", item.get("source_url") or f"https://finance.yahoo.com/quote/{symbol}/history/", str(item.get("read_at") or read_at), amount=item.get("amount"), currency=item.get("currency")))
-    return out
+    # No row without where it came from.
+    return [row for row in out if row["source_name"] and row["source_url"]]
