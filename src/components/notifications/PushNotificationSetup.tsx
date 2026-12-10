@@ -829,6 +829,7 @@ export function PushNotificationSetup() {
             </p>
             <div className="divide-y divide-line/50">
               <ToggleRow label="Watchlist trigger alerts" checked={prefs.watchlistMovementAlerts} onChange={(checked) => updatePrefs({ watchlistMovementAlerts: checked })} />
+              <ToggleRow label="Your level alerts (when a price crosses a level you set)" checked={prefs.levelAlerts} onChange={(checked) => updatePrefs({ levelAlerts: checked })} />
             </div>
           </div>
 

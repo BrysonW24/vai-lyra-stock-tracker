@@ -35,6 +35,13 @@ describe('the message budget', () => {
     expect(routeNotification(level, { ...unchosen, muteAll: true }, noon).deliver).toBe(false);
   });
 
+  it('is on by default and has its own switch (row 320)', () => {
+    expect(DEFAULT_NOTIFICATION_PREFERENCES.levelAlerts).toBe(true);
+    expect(routeNotification(level, { ...unchosen, levelAlerts: false }, noon)).toEqual({ deliver: false, reason: DROP_REASONS.levelAlertsDisabled });
+    // The switch is only for this alert: the watchlist and per-stock switches do not decide it.
+    expect(routeNotification(level, { ...unchosen, levelAlerts: true, watchlistMovementAlerts: false }, noon).deliver).toBe(true);
+  });
+
   it('words it as the reader rule, with no instruction', () => {
     const text = buildTelegramTextForEvent(level);
     expect(text).toContain('level you set');
