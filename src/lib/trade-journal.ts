@@ -6,9 +6,10 @@
  * browsers and a database without that table keep them in this browser, under a key per account.
  */
 
+import { todayHere } from '@/lib/today-here';
+
 export interface TradeReason {
   tradeLogId: string;
-import { todayHere } from '@/lib/today-here';
   reason: string;
   /** The engine's reading when the reason was written; null when written more than a day later. */
   engineScore: number | null;
