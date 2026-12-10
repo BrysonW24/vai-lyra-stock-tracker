@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { composeStory, renderStoryText, sourcesLine } from '../compose';
 import { guardJoinedSentences } from '../guard';
+import { previousUsClose } from '../load';
 import { buildFacts, type StoryInputs, type StorySignal } from '../build-facts';
 
 const NOW = new Date('2026-12-10T08:00:00Z'); // 7pm in Sydney, Thursday 10 December
@@ -266,5 +267,21 @@ describe('a short function word is still allowed', () => {
     const facts = buildFacts(base({ snapshot: snapshot({ sp500ChangePct: -2.1 }) }));
     const f = facts.find((x) => x.kind === 'index_move')!;
     expect(guardJoinedSentences([{ text: `${f.text} It is the S&P 500.`, factIds: [f.id] }], facts).rejected).toEqual([]);
+  });
+});
+
+describe('a headline from the session itself is told after the close, in any reader zone', () => {
+  const during = { headline: 'Wall Street slides as yields jump', source: 'Reuters', url: 'https://example.com/a', at: '2026-12-10T20:00:00Z' }; // 15:00 New York, Thursday
+  const before = { ...during, headline: 'Old news about yields', at: '2026-12-09T15:00:00Z' }; // before Wednesday close
+  it.each([
+    ['18:30 New York, Thursday', '2026-12-10T23:30:00Z'],
+    ['08:00 Sydney, Friday', '2026-12-10T21:00:00Z'],
+  ])('at %s', (_name, iso) => {
+    const now = new Date(iso);
+    const snap = snapshot({ sp500ChangePct: -2, capturedAt: '2026-12-10T21:05:00Z' });
+    const facts = buildFacts(base({ now, snapshot: snap, headlines: [during, before], previousCloseAt: previousUsClose(now) }));
+    const told = facts.filter((f) => f.kind === 'headline').map((f) => f.text);
+    expect(told.some((x) => x.includes('Wall Street slides'))).toBe(true);
+    expect(told.some((x) => x.includes('Old news'))).toBe(false);
   });
 });

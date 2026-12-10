@@ -8,38 +8,59 @@ export type StoryPayload = Omit<StoryInputs, 'now' | 'timeZone'> & { now: string
 
 const upper = (s: string): string => s.toUpperCase();
 
+/** US cash-market holidays (NYSE full closes) for 2026 and 2027. Outside this list only weekends are skipped. */
+const US_MARKET_HOLIDAYS = new Set([
+  '2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25',
+  '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18', '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24',
+]);
+const NY = 'America/New_York';
+
+function nyParts(d: Date): { date: string; minutes: number; weekday: string } {
+  const f = new Intl.DateTimeFormat('en-US', { timeZone: NY, hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short' }).formatToParts(d);
+  const get = (t: string) => f.find((p) => p.type === t)?.value ?? '';
+  return { date: `${get('year')}-${get('month')}-${get('day')}`, minutes: (Number(get('hour')) % 24) * 60 + Number(get('minute')), weekday: get('weekday') };
+}
+
+const isTradingDay = (date: string): boolean => {
+  const [y, m, d] = date.split('-').map(Number);
+  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return dow !== 0 && dow !== 6 && !US_MARKET_HOLIDAYS.has(date);
+};
+
+const shiftDay = (date: string, by: number): string => {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + by)).toISOString().slice(0, 10);
+};
+
+/** 16:00 New York on `date`, as an instant: 20:00Z in daylight time, 21:00Z otherwise. */
+function closeOn(date: string): Date {
+  const [y, m, d] = date.split('-').map(Number);
+  for (const hourUtc of [20, 21]) {
+    const candidate = new Date(Date.UTC(y, m - 1, d, hourUtc));
+    if (nyParts(candidate).minutes === 16 * 60) return candidate;
+  }
+  return new Date(Date.UTC(y, m - 1, d, 21));
+}
+
 /**
- * The most recent US cash close (16:00 New York) at or before `now`, as an ISO instant. Weekends are
- * skipped; exchange holidays are not known here, so on one the instant can be a day early - which only
- * makes the headline window wider, never narrower. Used so a headline from before the last close is not
- * told as the reason for today's move.
+ * The cutoff for headlines: the US close BEFORE the session the story describes. The session
+ * described is the one now running or most recently closed (from 09:30 New York on a trading day;
+ * before that, on a weekend or on a holiday, the last completed one). Headlines that could explain
+ * its moves were published during it or after the close before it, so a headline older than that
+ * close cannot be told as the reason. After today's close the session is today's and the cutoff is
+ * yesterday's close; on a Monday morning in Sydney the session is Friday's and the cutoff Thursday's.
+ * Holidays are known for 2026 and 2027 only; beyond that only weekends are skipped.
  */
 export function previousUsClose(now: Date): string {
-  const zone = 'America/New_York';
-  const parts = (d: Date) => {
-    const f = new Intl.DateTimeFormat('en-US', { timeZone: zone, hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', weekday: 'short' }).formatToParts(d);
-    const get = (t: string) => f.find((p) => p.type === t)?.value ?? '';
-    return { date: `${get('year')}-${get('month')}-${get('day')}`, hour: Number(get('hour')) % 24, weekday: get('weekday') };
-  };
-  const closeOn = (date: string): Date => {
-    // 16:00 New York is 20:00Z in daylight time and 21:00Z otherwise: take the one that reads 16 there.
-    const [y, m, d] = date.split('-').map(Number);
-    for (const hourUtc of [20, 21]) {
-      const candidate = new Date(Date.UTC(y, m - 1, d, hourUtc));
-      if (parts(candidate).hour === 16) return candidate;
-    }
-    return new Date(Date.UTC(y, m - 1, d, 21));
-  };
-  let cursor = new Date(now.getTime());
-  for (let i = 0; i < 10; i += 1) {
-    const p = parts(cursor);
-    if (p.weekday !== 'Sat' && p.weekday !== 'Sun') {
-      const close = closeOn(p.date);
-      if (close.getTime() <= now.getTime()) return close.toISOString();
-    }
-    cursor = new Date(cursor.getTime() - 86_400_000);
+  const p = nyParts(now);
+  let session = p.date;
+  if (!isTradingDay(session) || p.minutes < 9 * 60 + 30) {
+    session = shiftDay(session, -1);
+    while (!isTradingDay(session)) session = shiftDay(session, -1);
   }
-  return closeOn(parts(now).date).toISOString();
+  let before = shiftDay(session, -1);
+  while (!isTradingDay(before)) before = shiftDay(before, -1);
+  return closeOn(before).toISOString();
 }
 
 export function snapshotForStory(snapshot: MarketContextSnapshot): StorySnapshot {
@@ -84,7 +105,7 @@ export function catalystsForStory(calendar: CalendarDataset | null): StoryCataly
   }));
 }
 
-/** Only an http(s) link is kept: a headline with no safe page to open cannot be traced, so it is not told. */
+/** Only an https link is kept: a headline with no safe page to open cannot be traced, so it is not told. */
 export function headlinesForStory(rows: Array<{ title: string | null; source: string | null; url: string | null; published_at: string | null }>): StoryHeadline[] {
   const out: StoryHeadline[] = [];
   for (const row of rows) {
@@ -92,7 +113,7 @@ export function headlinesForStory(rows: Array<{ title: string | null; source: st
     if (!title || !source || !url || !at) continue;
     try {
       const parsed = new URL(url);
-      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') continue;
+      if (parsed.protocol !== 'https:') continue;
     } catch {
       continue;
     }

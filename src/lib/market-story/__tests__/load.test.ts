@@ -1,29 +1,37 @@
 import { describe, expect, it } from 'vitest';
 import { headlinesForStory, payloadForStory, previousUsClose } from '@/lib/market-story/load';
 
-describe('previousUsClose', () => {
-  it('is 16:00 New York the same weekday once the market has closed (winter: 21:00Z)', () => {
-    expect(previousUsClose(new Date('2026-12-10T23:30:00Z'))).toBe('2026-12-10T21:00:00.000Z');
+describe('previousUsClose: the close BEFORE the session being described', () => {
+  const cut = (iso: string) => previousUsClose(new Date(iso));
+  it('after the close, the session is today and the cutoff is yesterday close (winter 21:00Z)', () => {
+    expect(cut('2026-12-10T23:30:00Z')).toBe('2026-12-09T21:00:00.000Z'); // 18:30 New York, Thursday
+    expect(cut('2026-12-10T21:00:00Z')).toBe('2026-12-09T21:00:00.000Z'); // 08:00 Friday in Sydney, still Thursday's session
   });
-  it('is the day before while the market is still open or before it opens', () => {
-    expect(previousUsClose(new Date('2026-12-10T15:00:00Z'))).toBe('2026-12-09T21:00:00.000Z');
+  it('before the open the session is the last completed one: the same cutoff', () => {
+    expect(cut('2026-12-10T13:00:00Z')).toBe('2026-12-08T21:00:00.000Z'); // 08:00 New York Thursday: describes Wednesday, cutoff Tuesday
+    expect(cut('2026-12-10T15:00:00Z')).toBe('2026-12-09T21:00:00.000Z'); // 10:00 New York, the session is running
   });
-  it('skips the weekend: Saturday and Monday morning both give Friday', () => {
-    expect(previousUsClose(new Date('2026-12-12T03:00:00Z'))).toBe('2026-12-11T21:00:00.000Z');
-    expect(previousUsClose(new Date('2026-12-14T14:00:00Z'))).toBe('2026-12-11T21:00:00.000Z');
+  it('a weekend and a Monday morning in Sydney describe Friday: the cutoff is Thursday close', () => {
+    expect(cut('2026-12-12T03:00:00Z')).toBe('2026-12-10T21:00:00.000Z');
+    expect(cut('2026-12-13T21:00:00Z')).toBe('2026-12-10T21:00:00.000Z'); // Monday 08:00 Sydney
+    expect(cut('2026-12-14T14:00:00Z')).toBe('2026-12-10T21:00:00.000Z'); // Monday 09:00 New York, before the open
+  });
+  it('skips a US market holiday: the day after Thanksgiving describes Wednesday, cutoff Tuesday', () => {
+    expect(cut('2026-11-27T01:00:00Z')).toBe('2026-11-24T21:00:00.000Z'); // Thursday 20:00 NY (holiday)
+    expect(cut('2026-11-30T15:00:00Z')).toBe('2026-11-27T21:00:00.000Z'); // Monday after: session Monday, cutoff Friday
   });
   it('is 20:00Z in daylight time', () => {
-    expect(previousUsClose(new Date('2026-07-09T23:30:00Z'))).toBe('2026-07-09T20:00:00.000Z');
+    expect(cut('2026-07-09T23:30:00Z')).toBe('2026-07-08T20:00:00.000Z');
   });
 });
 
 describe('headlinesForStory', () => {
   const row = { title: 'NVIDIA beats', source: 'Reuters', url: 'https://example.com/a', published_at: '2026-12-10T01:00:00Z' };
-  it('keeps a headline with an http(s) link', () => {
+  it('keeps a headline with an https link', () => {
     expect(headlinesForStory([row])).toEqual([{ headline: 'NVIDIA beats', source: 'Reuters', url: 'https://example.com/a', at: '2026-12-10T01:00:00Z' }]);
   });
-  it('drops a headline with no link, a script link, or a missing outlet or time: it cannot be traced', () => {
-    expect(headlinesForStory([{ ...row, url: null }, { ...row, url: 'javascript:alert(1)' }, { ...row, source: null }, { ...row, published_at: null }])).toEqual([]);
+  it('drops a headline with no link, an http or script link, or a missing outlet or time: it cannot be traced', () => {
+    expect(headlinesForStory([{ ...row, url: null }, { ...row, url: 'http://example.com/a' }, { ...row, url: 'javascript:alert(1)' }, { ...row, source: null }, { ...row, published_at: null }])).toEqual([]);
   });
 });
 
