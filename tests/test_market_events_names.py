@@ -77,7 +77,7 @@ def test_the_reason_lines_say_what_happened_and_never_why() -> None:
     move = detect_name("NVDA", closes_for([100, 100, 91.9]), RULES, "2026-11-01")[0]
     move.update(thread_day=1)
     text = describe(CONTRACT, move, {"NVDA"})
-    assert text == "NVDA fell 8.1% on Wednesday 9 December, from 100.00 to 91.90. That is past the 8% line for one day. On your list: NVDA."
+    assert text == "NVDA fell 8.1% on Wednesday 4 November, from 100.00 to 91.90. That is past the 8% line for one day. On your list: NVDA."
     values = [100.0] * 19 + [90.0, 84.0]
     draw = [e for e in detect_name("NVDA", closes_for(values), RULES, "2026-11-01") if e["kind"] == "drawdown"][0]
     draw.update(thread_day=1)
@@ -101,7 +101,7 @@ def test_scheduled_events_appear_the_day_before_and_the_day_itself_from_sources_
 
 def test_earnings_and_ex_dividend_rows_are_for_the_shared_universe_only() -> None:
     rows = scheduled_events(date(2026, 12, 9), "t", 1, [EARN, {**EARN, "ticker": "PRIV", "event_id": "x"}], [DIV, {**DIV, "symbol": "PRIV"}], {"NVDA", "KO"})
-    assert sorted(r["subject"] for r in rows) == ["earnings:NVDA", "ex-dividend:KO"]
+    assert sorted(r["subject"] for r in rows if r["subject"] != "fomc-decision") == ["earnings:NVDA", "ex-dividend:KO"]  # the 9th is also a Fed day
     by = {r["subject"]: r for r in rows}
     assert by["ex-dividend:KO"]["read_at"] == DIV["read_at"] and by["ex-dividend:KO"]["source_name"] == DIV["source_name"]
     assert by["earnings:NVDA"]["kind"] == "scheduled" and by["earnings:NVDA"]["direction"] is None
@@ -147,8 +147,8 @@ def test_the_job_writes_scheduled_rows_and_drops_an_earnings_date_the_company_mo
 
 
 def test_only_the_scanned_universe_is_read_for_name_moves() -> None:
-    candles = history([100, 100, 91.9])
+    candles = history([100, 100, 91.9], start=date(2026, 12, 3))  # 3, 4 and 7 December
     client = Client({"stock_tickers": [{"symbol": "NVDA"}], "stock_candles": candles})
     events = job.name_events(client, CONTRACT, NOW)
-    assert [e["id"] for e in events] == ["name_move:NVDA:2026-11-04"]
+    assert [e["id"] for e in events] == ["name_move:NVDA:2026-12-07"]
     assert ("is_active", True) in client.store["filters"] and ("scan_enabled", True) in client.store["filters"]
