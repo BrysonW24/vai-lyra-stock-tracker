@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.181.49] - 2026-12-10
+
+Times are in your own zone, never UTC.
+
+### Changed
+
+- The Updates page, the SEC fundamentals note, the community boards and the AI's headline and source dates no longer print UTC. A time shows in your browser's zone, or as Sydney time named until the page loads.
+- A new account defaults to Australia/Sydney, not UTC, so its message times follow Sydney until you change it.
+
 ## [0.181.0] - 2026-12-10
 
 Train 25: ticker pages lead with the score, honest alert and scan wording.
@@ -3988,7 +3997,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.49...HEAD
+[0.181.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.49
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0

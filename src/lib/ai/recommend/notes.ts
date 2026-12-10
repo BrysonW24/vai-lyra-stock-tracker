@@ -55,7 +55,7 @@ export function contextFor(theme: string, facts: ThemeFact[], nowMs: number): st
     .map((fact) => {
       const changes = [change(fact.value, fact.priorValue, 'quarter'), change(fact.value, fact.yearAgoValue, 'year')].filter(Boolean);
       const moved = changes.length ? `; ${changes.join(', ')}` : '';
-      return `${fact.measure}: ${fact.value} ${fact.unit} for ${fact.period}${moved}. Source: ${fact.sourceName}, ${day(fact.published, 'UTC')} (${fact.sourceUrl}).`;
+      return `${fact.measure}: ${fact.value} ${fact.unit} for ${fact.period}${moved}. Source: ${fact.sourceName}, ${day(fact.published, 'Australia/Sydney')} (${fact.sourceUrl}).`;
     });
   return lines.length ? lines : [NO_FIGURE];
 }
@@ -97,7 +97,7 @@ export function cuesFor(card: ContextCard, events: MarketEvent[], options: CueOp
 
   const held = new Map((card.holdings ?? []).map((holding) => [holding.symbol, holding]));
   const watched = new Set(card.follows.watch ?? []);
-  const timeZone = card.timeZone ?? 'UTC';
+  const timeZone = card.timeZone ?? 'Australia/Sydney';
   const out: Cue[] = [];
 
   for (const event of [...events].sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))) {

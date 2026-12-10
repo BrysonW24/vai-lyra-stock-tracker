@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.49',
+    date: '2026-12-10',
+    title: 'Times are in your own zone, never UTC',
+    highlights: [
+      'The Updates page, the SEC fundamentals note, the community boards and the AI\'s headline and source dates no longer print UTC. A time shows in your browser\'s zone, or as Sydney time named until the page loads.',
+      'A new account defaults to Australia/Sydney, not UTC, so its message times follow Sydney until you change it.',
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-12-10',
     title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',

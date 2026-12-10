@@ -83,7 +83,7 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
         <h1 className={pageTitleClass}>Fundamentals</h1>
         <p className="text-xs leading-relaxed text-ink-muted">
           Latest annual figures from SEC EDGAR, in US dollars, as each company filed them
-          {oldestRead ? `. Read from SEC ${date(oldestRead.slice(0, 10))} (UTC) or later` : ''}. Every row names its fiscal year and filing date.
+          {oldestRead ? `. Read from SEC ${date(oldestRead.slice(0, 10))} or later` : ''}. Every row names its fiscal year and filing date.
         </p>
         <p className="text-[11px] leading-relaxed text-ink-3">
           Quality is Lyra&apos;s blend, from 0 to {QUALITY_MAX}: revenue growth 40% (counted up to 50%), gross margin 30%, free cash flow margin 30%. Filings carry no share price,

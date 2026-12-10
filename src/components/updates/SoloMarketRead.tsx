@@ -5,7 +5,7 @@ import { sessionLabel } from '@/lib/updates/view';
 import { pageTitleClass, panelClass } from '@/lib/ui';
 import { FigureGrid } from '@/components/updates/MarketReadView';
 
-const READ_AT = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' });
+import { LocalTime } from '@/components/LocalTime';
 
 /** Solo's read: figures this copy worked out itself. `read` undefined means still working. */
 export function SoloMarketReadView({ read }: { read: PublishedRead | null | undefined }) {
@@ -25,7 +25,7 @@ export function SoloMarketReadView({ read }: { read: PublishedRead | null | unde
       ) : (
         <>
           <h2 className="text-sm font-semibold text-ink">US session of {sessionLabel(read.session)}</h2>
-          <p className="text-[11px] text-ink-3">Yahoo Finance daily prices, worked out {READ_AT.format(new Date(read.publishedAt))} UTC.</p>
+          <p className="text-[11px] text-ink-3">Yahoo Finance daily prices, worked out <LocalTime iso={read.publishedAt} />.</p>
           <FigureGrid figures={read.figures} />
         </>
       )}
