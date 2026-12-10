@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.188.83',
+    date: '2026-12-11',
+    title: 'Buttons that are waiting on you say what they need',
+    highlights: [
+      'Send feedback, Unlock, adding a fact to memory, saving a trade reason and each step of adding a holding now say in words what they wait for, and can still be reached with the keyboard.',
+    ],
+  },
+  {
     version: '0.188.0',
     date: '2026-12-11',
     title: 'Train 32: your own today, phone fixes, a shared Source link',

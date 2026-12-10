@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import {
   OUTCOME_DAYS,
   REASON_MAX,
@@ -49,6 +49,7 @@ async function readingNow(symbol: string): Promise<{ score: number | null; statu
 
 function Entry({ trade, saved, onSave, onRemove }: { trade: Trade; saved?: TradeReason; onSave: (text: string) => Promise<void>; onRemove: () => Promise<void> }) {
   const [text, setText] = useState('');
+  const whyId = useId();
   const [busy, setBusy] = useState(false);
   const [series, setSeries] = useState<PriceSeries | null | undefined>(undefined);
   const due = !!saved && OUTCOME_DAYS.some((days) => outcomeAfter(null, trade.created_at, days).state !== 'not-yet');
@@ -95,13 +96,22 @@ function Entry({ trade, saved, onSave, onRemove }: { trade: Trade; saved?: Trade
           />
           <button
             type="button"
-            className="rounded-cell border border-line-strong px-2.5 text-[11px] text-ink-2 disabled:opacity-40"
-            disabled={busy || !cleanReason(text)}
-            onClick={() => run(() => onSave(cleanReason(text)))}
+            className="rounded-cell border border-line-strong px-2.5 text-[11px] text-ink-2 disabled:opacity-40 aria-disabled:opacity-40 max-md:min-h-11 max-md:text-xs"
+            disabled={busy}
+            aria-disabled={!cleanReason(text)}
+            aria-describedby={!cleanReason(text) ? whyId : undefined}
+            onClick={() => {
+              if (cleanReason(text)) void run(() => onSave(cleanReason(text)));
+            }}
           >
             Save
           </button>
         </div>
+        {!cleanReason(text) && (
+          <p id={whyId} className="mt-1 text-xs text-ink-3">
+            Write a reason to save it.
+          </p>
+        )}
       </li>
     );
   }
