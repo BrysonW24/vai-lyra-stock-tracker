@@ -58,11 +58,14 @@ class _TickerScan:
 
 
 def split_adjusted(positions, items, prices, split_history, user_id, now=None):
-    """A reader's holdings and levels adjusted for splits as of the READER's calendar day, not the UTC day."""
-    today = reader_date(now, user_id)
+    """A reader's holdings and levels adjusted for splits as of this instant, which each name reads on
+    its own exchange session (splits.session_today): not the UTC day and not the reader's date. A
+    split dated the 10th in New York is not in effect at 00:30 on the 10th in Sydney, and the web app
+    says the same. `user_id` is kept for callers; the reader's date is for display only."""
+    moment = now or datetime.now(timezone.utc)
     return (
-        adjust_positions_for_splits(positions, prices, split_history, today),
-        adjust_watchlist_for_splits(items, split_history, today, prices),
+        adjust_positions_for_splits(positions, prices, split_history, moment),
+        adjust_watchlist_for_splits(items, split_history, moment, prices),
     )
 
 def _scan_ticker(repository: SupabaseRepository, provider, settings, ticker: Ticker) -> _TickerScan:

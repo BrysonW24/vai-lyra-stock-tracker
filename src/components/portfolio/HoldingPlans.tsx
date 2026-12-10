@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatCurrency } from '@/lib/format';
 import { readLevel, type SplitHistory } from '@/lib/level-splits';
 import { isBlank, loadDevicePlans, normalisePlan, PLAN_REASON_MAX, datedLevel, saveDevicePlan, type HoldingPlan, type PlanRead } from '@/lib/holding-plans';
@@ -19,7 +19,26 @@ interface Draft {
   reviewDate: string;
 }
 
-const field = 'w-full rounded-cell border border-line bg-chrome px-2 py-1.5 text-xs text-ink';
+// 16px on a phone so iOS does not zoom the page when a box takes focus.
+const field = 'mt-1 w-full rounded-cell border border-line bg-chrome px-2 py-2 text-base text-ink md:py-1.5 md:text-xs';
+const fieldError = 'mt-1 text-xs text-negative';
+
+type FieldErrors = Partial<Record<'reason' | 'level' | 'reviewDate', string>>;
+
+/** What is wrong with the draft, in the reader's words, or nothing. */
+function check(draft: Draft, stored: HoldingPlan | undefined, todayIso: string): FieldErrors {
+  const errors: FieldErrors = {};
+  const level = draft.level.trim();
+  if (level !== '' && !(Number(level) > 0)) errors.level = 'Your level must be a price above 0.';
+  // A date already saved may stay; a new one has to be today or later.
+  if (draft.reviewDate && todayIso && draft.reviewDate < todayIso && draft.reviewDate !== stored?.reviewDate) {
+    errors.reviewDate = 'That review date has passed. Pick today or a later day.';
+  }
+  if (!stored && !draft.reason.trim() && level === '' && !draft.reviewDate) {
+    errors.reason = 'Nothing to save yet. Fill in at least one box, or press Cancel.';
+  }
+  return errors;
+}
 
 /** "Why you own it, your level, your review date" for each holding - the person's own words. */
 export function HoldingPlans({
@@ -28,12 +47,15 @@ export function HoldingPlans({
   todayIso,
   onRead,
   splitHistory,
+  openRequest,
 }: {
   holdings: Held[];
   solo: boolean;
   todayIso: string;
   onRead?: (read: PlanRead) => void;
   splitHistory?: (symbol: string) => SplitHistory;
+  /** Opens the editor for a holding from outside this panel; a new `n` asks again. */
+  openRequest?: { symbol: string; n: number } | null;
 }) {
   const [plans, setPlans] = useState<Map<string, Stored>>(new Map());
   const [owner, setOwner] = useState<string | null>(null);
@@ -42,6 +64,45 @@ export function HoldingPlans({
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [saved, setSaved] = useState<{ symbol: string; text: string } | null>(null);
+  const panel = useRef<HTMLElement>(null);
+  const firstField = useRef<HTMLTextAreaElement>(null);
+  const openers = useRef(new Map<string, HTMLButtonElement>());
+  const returnTo = useRef<string | null>(null);
+  const editingSymbol = draft?.symbol ?? null;
+
+  function open(symbol: string) {
+    const plan = plans.get(symbol);
+    setError(null);
+    setFieldErrors({});
+    setSaved(null);
+    setDraft({ symbol, reason: plan?.reason ?? '', level: plan?.level?.toString() ?? '', reviewDate: plan?.reviewDate ?? '' });
+  }
+
+  function close(symbol: string) {
+    returnTo.current = symbol;
+    setDraft(null);
+  }
+
+  // Opening puts the keyboard in the first box; closing hands it back to the button that opened it.
+  useEffect(() => {
+    if (editingSymbol) {
+      firstField.current?.focus();
+    } else if (returnTo.current) {
+      openers.current.get(returnTo.current)?.focus();
+      returnTo.current = null;
+    }
+  }, [editingSymbol]);
+
+  const requested = openRequest?.n;
+  useEffect(() => {
+    if (!openRequest || state !== 'ready' || !holdings.some((h) => h.symbol === openRequest.symbol)) return;
+    open(openRequest.symbol);
+    panel.current?.scrollIntoView?.({ block: 'nearest' });
+    // Only a new request opens the editor; the holdings and plans it reads are current when it fires.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requested, state]);
 
   useEffect(() => {
     let live = true;
@@ -77,6 +138,9 @@ export function HoldingPlans({
   async function save(next: Draft) {
     const plan = normalisePlan(next);
     if (!plan) return;
+    const wrong = check(next, plans.get(next.symbol), todayIso);
+    setFieldErrors(wrong);
+    if (Object.keys(wrong).length > 0) return;
     setSaving(true);
     setError(null);
     try {
@@ -103,7 +167,8 @@ export function HoldingPlans({
         }
         return updated;
       });
-      setDraft(null);
+      setSaved({ symbol: plan.symbol, text: isBlank(plan) ? 'Plan removed.' : account ? 'Plan saved to your account.' : 'Plan saved on this device.' });
+      close(plan.symbol);
     } catch {
       setError('Could not save your plan. Try again.');
     } finally {
@@ -114,11 +179,13 @@ export function HoldingPlans({
   const held = [...new Map(holdings.map((h) => [h.symbol, h])).values()];
 
   return (
-    <section className="terminal-panel rounded-panel p-3" aria-label="Your plan for each holding">
+    <section ref={panel} className="terminal-panel scroll-mt-24 rounded-panel p-3" aria-label="Your plan for each holding">
       <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Your plan for each holding</h2>
+      {/* Never a bare heading: while the plans load the card says so. */}
+      {state === 'loading' && <p className="mt-2 text-xs text-ink-3">Reading your saved plans.</p>}
       {state === 'unreadable' && <p className="mt-2 text-xs text-negative">Could not load your saved plans. Reload to try again.</p>}
       {state === 'ready' && (deviceOnly || [...plans.values()].some((p) => p.onDevice)) && (
-        <p className="mt-1 text-[11px] text-ink-3">{deviceOnly ? 'Saved on this device only.' : 'Plans marked "this device" are saved on this device only.'}</p>
+        <p className="mt-1 text-[11px] max-md:text-xs text-ink-3">{deviceOnly ? 'Saved on this device only.' : 'Plans marked "this device" are saved on this device only.'}</p>
       )}
       {state === 'ready' && (
         <div className="mt-3 space-y-3">
@@ -135,12 +202,13 @@ export function HoldingPlans({
                   {!editing && (
                     <button
                       type="button"
-                      className="min-h-8 text-accent"
-                      aria-label={`${plan ? 'Edit' : 'Add'} plan for ${symbol}`}
-                      onClick={() => {
-                        setError(null);
-                        setDraft({ symbol, reason: plan?.reason ?? '', level: plan?.level?.toString() ?? '', reviewDate: plan?.reviewDate ?? '' });
+                      ref={(node) => {
+                        if (node) openers.current.set(symbol, node);
+                        else openers.current.delete(symbol);
                       }}
+                      className="min-h-11 min-w-11 rounded-cell px-2 text-sm font-semibold text-accent underline-offset-2 hover:underline md:min-h-8 md:text-xs"
+                      aria-label={`${plan ? 'Edit' : 'Add'} plan for ${symbol}`}
+                      onClick={() => open(symbol)}
                     >
                       {plan ? 'Edit' : 'Add plan'}
                     </button>
@@ -161,32 +229,102 @@ export function HoldingPlans({
                     )}
                   </div>
                 )}
+                {!editing && saved?.symbol === symbol && (
+                  <p role="status" className="mt-1 text-xs text-positive">
+                    {saved.text}
+                  </p>
+                )}
                 {editing && draft && (
                   <form
-                    className="mt-2 space-y-2"
+                    noValidate
+                    className="mt-2 space-y-3"
+                    aria-label={`Plan for ${symbol}`}
+                    onKeyDown={(event) => {
+                      if (event.key !== 'Escape') return;
+                      event.stopPropagation();
+                      close(symbol);
+                    }}
                     onSubmit={(event) => {
                       event.preventDefault();
                       void save(draft);
                     }}
                   >
-                    <label className="block text-[11px] text-ink-3">
-                      Why you own it
-                      <textarea className={field} rows={3} maxLength={PLAN_REASON_MAX} value={draft.reason} onChange={(e) => setDraft({ ...draft, reason: e.target.value })} />
-                    </label>
-                    <label className="block text-[11px] text-ink-3">
-                      Your level (price)
-                      <input className={field} type="number" inputMode="decimal" min="0" step="any" value={draft.level} onChange={(e) => setDraft({ ...draft, level: e.target.value })} />
-                    </label>
-                    <label className="block text-[11px] text-ink-3">
-                      Review date
-                      <input className={field} type="date" value={draft.reviewDate} onChange={(e) => setDraft({ ...draft, reviewDate: e.target.value })} />
-                    </label>
-                    {error && <p className="text-[11px] text-negative">{error}</p>}
-                    <div className="flex gap-3 text-xs">
-                      <button type="submit" disabled={saving} className="min-h-8 font-semibold text-accent disabled:opacity-40">
+                    <div>
+                      <label htmlFor={`plan-reason-${symbol}`} className="block text-xs text-ink-2">
+                        Why you own it
+                      </label>
+                      <textarea
+                        id={`plan-reason-${symbol}`}
+                        ref={firstField}
+                        className={field}
+                        rows={3}
+                        maxLength={PLAN_REASON_MAX}
+                        aria-invalid={fieldErrors.reason ? true : undefined}
+                        aria-describedby={fieldErrors.reason ? `plan-reason-${symbol}-error` : undefined}
+                        value={draft.reason}
+                        onChange={(e) => setDraft({ ...draft, reason: e.target.value })}
+                      />
+                      {fieldErrors.reason && (
+                        <p id={`plan-reason-${symbol}-error`} role="alert" className={fieldError}>
+                          {fieldErrors.reason}
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <label htmlFor={`plan-level-${symbol}`} className="block text-xs text-ink-2">
+                        Your level{currency ? ` (${currency})` : ''}
+                      </label>
+                      <input
+                        id={`plan-level-${symbol}`}
+                        className={field}
+                        type="number"
+                        inputMode="decimal"
+                        step="any"
+                        aria-invalid={fieldErrors.level ? true : undefined}
+                        aria-describedby={`plan-level-${symbol}-${fieldErrors.level ? 'error' : 'hint'}`}
+                        value={draft.level}
+                        onChange={(e) => setDraft({ ...draft, level: e.target.value })}
+                      />
+                      {fieldErrors.level ? (
+                        <p id={`plan-level-${symbol}-error`} role="alert" className={fieldError}>
+                          {fieldErrors.level}
+                        </p>
+                      ) : (
+                        <p id={`plan-level-${symbol}-hint`} className="mt-1 text-xs text-ink-3">
+                          The price where you would look at it again.
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <label htmlFor={`plan-review-${symbol}`} className="block text-xs text-ink-2">
+                        Review date
+                      </label>
+                      <input
+                        id={`plan-review-${symbol}`}
+                        className={field}
+                        type="date"
+                        min={todayIso || undefined}
+                        aria-invalid={fieldErrors.reviewDate ? true : undefined}
+                        aria-describedby={fieldErrors.reviewDate ? `plan-review-${symbol}-error` : undefined}
+                        value={draft.reviewDate}
+                        onChange={(e) => setDraft({ ...draft, reviewDate: e.target.value })}
+                      />
+                      {fieldErrors.reviewDate && (
+                        <p id={`plan-review-${symbol}-error`} role="alert" className={fieldError}>
+                          {fieldErrors.reviewDate}
+                        </p>
+                      )}
+                    </div>
+                    {error && (
+                      <p role="alert" className="text-xs text-negative">
+                        {error}
+                      </p>
+                    )}
+                    <div className="flex items-center gap-2">
+                      <button type="submit" disabled={saving} className="min-h-11 rounded-cell border border-line-strong bg-panel px-4 text-sm font-semibold text-ink-title transition hover:border-accent hover:text-accent disabled:opacity-40 md:min-h-8 md:text-xs">
                         Save plan
                       </button>
-                      <button type="button" className="min-h-8 text-ink-3" onClick={() => setDraft(null)}>
+                      <button type="button" className="min-h-11 rounded-cell px-3 text-sm text-ink-2 underline-offset-2 hover:underline md:min-h-8 md:text-xs" onClick={() => close(symbol)}>
                         Cancel
                       </button>
                     </div>

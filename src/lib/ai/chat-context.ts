@@ -8,6 +8,7 @@ import { isPriced, totalsByCurrency, NO_COST, hasCost, splitCaveat, gainNotes } 
 import { tradingCurrency } from '@/lib/fx';
 import type { DashboardData } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
+import { SAMPLE_MACRO_LINE, scanBasisLine, screenLine } from '@/lib/ai/scan-basis';
 import { strongSetups } from '@/lib/strong-setups';
 import { derivePrimeSetups } from '@/lib/prime-setups';
 import { deriveCatalystRadar } from '@/lib/catalysts';
@@ -322,7 +323,7 @@ export function buildGrounding(
   now: Date,
   market?: MarketContextSnapshot,
   /** The reader's context card gives each holding's value and weight, so this block does not. */
-  { cardOwnsBook = false }: { cardOwnsBook?: boolean } = {},
+  { cardOwnsBook = false, screen = null }: { cardOwnsBook?: boolean; screen?: string | null } = {},
 ): string {
   const sigBy = new Map(data.signals.map((s) => [s.symbol, s]));
   const lines: string[] = [];
@@ -332,7 +333,10 @@ export function buildGrounding(
   // hallucination pressure on exactly the questions the product invites. The source tag
   // is part of the contract: when the snapshot is the bundled sample, the model must say
   // so rather than present demo numbers as today's market.
-  if (market) {
+  // A sample market strip never reaches the model: with no figures it cannot quote them (row 561).
+  if (market && market.source !== 'live') {
+    lines.push(SAMPLE_MACRO_LINE);
+  } else if (market) {
     const pct = (v: number | null) => (v === null ? null : `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`);
     const macroBits = [
       `regime ${market.regime.replace('_', ' ')}`,
@@ -342,12 +346,11 @@ export function buildGrounding(
       market.sp500ChangePct !== null ? `S&P500 ${pct(market.sp500ChangePct)}` : null,
       market.nasdaqChangePct !== null ? `Nasdaq ${pct(market.nasdaqChangePct)}` : null,
     ].filter(Boolean);
-    lines.push(
-      market.source === 'live'
-        ? `MACRO (live hourly snapshot): ${macroBits.join(', ')}.`
-        : `MACRO (SAMPLE values - live capture not yet available; if asked about today's market, say these are sample numbers): ${macroBits.join(', ')}.`,
-    );
+    lines.push(`MACRO (live hourly snapshot): ${macroBits.join(', ')}.`);
   }
+  lines.push(scanBasisLine(data.latestRun?.finishedAt, now));
+  const where = screenLine(screen);
+  if (where) lines.push(where);
 
   if (data.portfolio.length > 0) {
     const book = totalsByCurrency(data.portfolio)
@@ -399,6 +402,11 @@ export function buildGrounding(
       ? `STRONG SETUPS (${strong.length}, every name the engine calls a strong setup - the same count Updates shows): ${strong.map((s) => `${s.symbol} score ${s.score}`).join(', ')}`
       : 'STRONG SETUPS: none on the scan right now.',
   );
+
+  // Every scanned name, so "is NVDA covered?" is answered from the list and never from what fell outside the top eight.
+  const scannedSymbols = [...new Set(data.signals.map((s) => s.symbol))].sort().slice(0, 200);
+  if (scannedSymbols.length > 0) lines.push(`SCANNED SYMBOLS (${scannedSymbols.length}): ${scannedSymbols.join(', ')}. A name on this list IS on the scan; only a name missing from it is not covered.`);
+
   const prime = derivePrimeSetups(data.signals).prime;
   if (prime.length > 0) {
     lines.push('PRIME SETUPS (a stricter subset of the strong setups: strong + a score floor + momentum confirming now; not the full list of strong names):');
