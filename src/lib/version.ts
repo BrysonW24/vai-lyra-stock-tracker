@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.3',
+    date: '2026-12-10',
+    title: 'Cybersecurity page no longer names GlobalFoundries',
+    highlights: [
+      'The trusted-foundry description on the cybersecurity theme named GlobalFoundries, a chip foundry that now sits on the semiconductors theme only. It now says DMEA-accredited fabs in the US.',
+    ],
+  },
+  {
     version: '0.195.0',
     date: '2026-12-11',
     title: 'Train 39: all seven Change my setup rows, watchlist and nav fixes, honest wording, three-item Home lists',
