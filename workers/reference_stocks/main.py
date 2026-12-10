@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 from urllib.parse import urlparse
 
-from workers.finnhub_http import FinnhubError, finnhub_get
+from workers.finnhub_http import FinnhubError, FinnhubKeyRefused, finnhub_get
 from workers.stock_scanner.config import load_settings
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.supabase_repo import SupabaseRepository
@@ -30,6 +30,9 @@ EXCHANGES = {"US": "", "AU": ".AX"}
 # Profile calls per run (about 54 a minute): 2,400 is about 45 minutes.
 BATCH = int(os.environ.get("REFERENCE_STOCKS_BATCH", "2400"))
 COMMON = "Common Stock"
+# The ASX's own listed-companies file is a fallback for names Finnhub will not list. OFF until the founder
+# has confirmed the ASX website terms allow storing the names and codes: set REFERENCE_STOCKS_ASX_FILE=1.
+ASX_FALLBACK_ON = os.environ.get("REFERENCE_STOCKS_ASX_FILE", "") == "1"
 
 
 def domain_of(url: str | None) -> str | None:
@@ -82,6 +85,7 @@ def listed(
     get=finnhub_get,
     refused: dict[str, str] | None = None,
     asx: Callable[[], dict[str, str]] = asx_listed,
+    asx_fallback: bool | None = None,
 ) -> dict[str, str]:
     """Every common stock listed on the exchanges above, as {symbol: name}.
 
@@ -91,9 +95,12 @@ def listed(
     """
     found: dict[str, str] = {}
     refused = refused if refused is not None else {}
+    asx_fallback = ASX_FALLBACK_ON if asx_fallback is None else asx_fallback
     for exchange, suffix in EXCHANGES.items():
         try:
             rows = get("stock/symbol", {"exchange": exchange}, api_key, timeout=60) or []
+        except FinnhubKeyRefused:
+            raise  # the key itself is refused: every exchange will be, and nothing may be written
         except FinnhubError as exc:
             refused[exchange] = str(exc)
             LOGGER.warning("Finnhub refused the %s symbol list (%s)", exchange, exc)
@@ -102,7 +109,7 @@ def listed(
             if row.get("type") != COMMON or not row.get("symbol"):
                 continue
             found[symbol_of(str(row["symbol"]), suffix)] = str(row.get("description") or row["symbol"]).title()
-    if "AU" in refused or not any(s.endswith(".AX") for s in found):
+    if asx_fallback and ("AU" in refused or not any(s.endswith(".AX") for s in found)):
         try:
             from_asx = asx()
             found.update(from_asx)
@@ -175,10 +182,10 @@ def stored_rows(client: Any) -> list[dict[str, Any]]:
             return rows
 
 
-def run(client: Any, api_key: str, priority: set[str], get=finnhub_get, batch: int = BATCH, now: datetime | None = None, asx: Callable[[], dict[str, str]] = asx_listed) -> dict[str, int]:
+def run(client: Any, api_key: str, priority: set[str], get=finnhub_get, batch: int = BATCH, now: datetime | None = None, asx: Callable[[], dict[str, str]] = asx_listed, asx_fallback: bool | None = None) -> dict[str, int]:
     now = now or datetime.now(timezone.utc)
     refused: dict[str, str] = {}
-    symbols = listed(api_key, get, refused, asx)
+    symbols = listed(api_key, get, refused, asx, asx_fallback)
     # A name listed only by the ASX file (Finnhub refused the ASX) would be refused a profile too:
     # it is stored by name and code alone, and no profile call is spent on it.
     unprofilable = {s for s in symbols if s.endswith(".AX")} if "AU" in refused else set()
@@ -227,7 +234,10 @@ def main() -> None:
     if table_missing(repo.client):
         print("::notice::reference_stocks does not exist yet (migration 089 not applied), so nothing was recorded.")
         return
-    counts = run(repo.client, api_key, known_symbols())
+    try:
+        counts = run(repo.client, api_key, known_symbols())
+    except FinnhubKeyRefused as exc:
+        raise SystemExit(f"reference stocks: key refused, nothing written ({exc})") from None
     LOGGER.info(
         "Reference stocks: listed=%s written=%s skipped=%s failed=%s exchanges_refused=%s",
         counts["listed"], counts["written"], counts["skipped"], counts["failed"], counts["refused"],

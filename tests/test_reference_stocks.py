@@ -131,7 +131,7 @@ def test_the_asx_file_is_read_from_its_header_row():
 
 def test_a_refused_exchange_is_named_and_the_others_still_fill():
     refused = {}
-    out = listed("k", refusing("AU"), refused, asx=lambda: {"14D.AX": "1414 Degrees Limited"})
+    out = listed("k", refusing("AU"), refused, asx=lambda: {"14D.AX": "1414 Degrees Limited"}, asx_fallback=True)
     assert out == {"NVDA": "Nvidia Corp", "14D.AX": "1414 Degrees Limited"}
     assert "AU" in refused and "HTTP 401" in refused["AU"]
 
@@ -141,7 +141,7 @@ def test_us_still_fills_when_au_is_refused_and_the_asx_file_is_down():
         raise OSError("no network")
 
     refused = {}
-    assert listed("k", refusing("AU"), refused, asx=down) == {"NVDA": "Nvidia Corp"}
+    assert listed("k", refusing("AU"), refused, asx=down, asx_fallback=True) == {"NVDA": "Nvidia Corp"}
     assert list(refused) == ["AU"]
 
 
@@ -161,8 +161,25 @@ def test_run_stores_asx_names_without_spending_profile_calls_on_them():
         return inner(path, params, key, **kw)
 
     client = Client()
-    counts = run(client, "k", {"NVDA"}, get=get, batch=10, now=NOW, asx=lambda: {"14D.AX": "1414 Degrees Limited"})
+    counts = run(client, "k", {"NVDA"}, get=get, batch=10, now=NOW, asx=lambda: {"14D.AX": "1414 Degrees Limited"}, asx_fallback=True)
     assert ("stock/profile2", "14D.AX") not in calls
     by = {row["symbol"]: row for row in client.t.written}
     assert by["14D.AX"]["exchange"] == "ASX" and by["14D.AX"]["market_cap_m"] is None
     assert counts["refused"] == 1 and counts["failed"] == 0 and by["NVDA"]["market_cap_m"] == 4500000.0
+
+
+def test_the_asx_fallback_is_off_unless_switched_on():
+    assert listed("k", refusing("AU"), {}, asx=lambda: {"14D.AX": "x"}) == {"NVDA": "Nvidia Corp"}
+
+
+def test_a_refused_key_stops_the_run_and_writes_nothing():
+    import pytest
+    from workers.finnhub_http import FinnhubKeyRefused
+
+    def get(path, params, key, **kw):
+        raise FinnhubKeyRefused("stock/symbol: HTTP 401 - the Finnhub key was refused")
+
+    client = Client()
+    with pytest.raises(FinnhubKeyRefused):
+        run(client, "k", set(), get=get, batch=5, now=NOW)
+    assert client.t.written == []
