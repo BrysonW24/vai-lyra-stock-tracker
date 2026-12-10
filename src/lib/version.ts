@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.83',
+    date: '2026-12-11',
+    title: 'The Economy page link no longer breaks its sentence',
+    highlights: [
+      'On Charts, the Economy page link on the Economy, Markets and Commodities tabs sits on its sentence\'s own line, with no tall gap, and is still easy to tap.',
+    ],
+  },
+  {
     version: '0.195.0',
     date: '2026-12-11',
     title: 'Train 39: all seven Change my setup rows, watchlist and nav fixes, honest wording, three-item Home lists',
