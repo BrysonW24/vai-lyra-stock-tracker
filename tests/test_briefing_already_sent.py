@@ -28,3 +28,28 @@ def test_failed_dispatch_logs_at_warning_and_routine_at_info(caplog):
         log_dispatch_outcome(logger, "x", "u", DispatchResult(attempted=True, ok=False, error_message="boom"))
         log_dispatch_outcome(logger, "x", "u", DispatchResult(attempted=True, ok=True, deduped=True))
     assert [r.levelname for r in caplog.records] == ["WARNING", "INFO"]
+
+
+def _outcome(**over):
+    from workers.stock_scanner.ai_briefing import day_outcome
+
+    base = dict(reason="resend", note=None, briefing_exists=True, briefing_delivered=False, already_sent=False, researched=True, operator_error=None)
+    return day_outcome(**{**base, **over})
+
+
+def test_an_all_deduped_rerun_is_recorded_success_with_the_day_closed():
+    assert _outcome(already_sent=True) == ("success", None, True)
+
+
+def test_a_briefing_that_reached_nobody_is_still_failed_and_open():
+    status, error, done = _outcome()
+    assert (status, done) == ("failed", False) and error
+
+
+def test_other_outcomes_are_unchanged():
+    assert _outcome(briefing_delivered=True) == ("success", None, True)
+    assert _outcome(briefing_exists=False, researched=True, reason="ok") == ("success", None, True)
+    assert _outcome(briefing_exists=False, researched=False, reason="budget", note="spent") == ("skipped", "spent", True)
+    assert _outcome(briefing_exists=False, researched=False, reason="billing", note="no credit")[2] is False
+    # an external failure never closes the day, even with the already-sent flag
+    assert _outcome(already_sent=True, reason="billing")[2] is False
