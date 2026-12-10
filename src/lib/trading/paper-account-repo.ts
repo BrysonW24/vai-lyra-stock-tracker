@@ -325,7 +325,7 @@ export async function persistCloseIfAuthed(symbol: string, exitPrice: number, ex
   }
 }
 
-async function readPersistedSummary(
+export async function readPersistedSummary(
   supabase: ServerClient,
   userId: string,
   account: { id: string; starting_cash: number },
