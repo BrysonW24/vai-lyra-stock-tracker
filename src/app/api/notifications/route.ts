@@ -8,6 +8,7 @@ import { sendTelegramMessage } from '@/lib/notifications/telegram';
 import { sendWhatsAppMessage } from '@/lib/notifications/whatsapp';
 import { isValidSlackWebhook, sendSlackMessage } from '@/lib/notifications/slack';
 import { validTimezone } from '@/lib/timezone';
+import { unlinkChat } from '@/lib/people/link';
 
 /**
  * Notification-channel write API. Saves where a user wants alerts delivered (Telegram
@@ -433,6 +434,14 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ ok: false, error: 'channelType must be telegram, whatsapp, or slack' }, { status: 400 });
     }
 
+    // The chat is read first: once the channel is off, nothing here says which chat it was.
+    const chats =
+      body.channelType === 'telegram'
+        ? (((await supabase.from('notification_channels').select('destination').eq('user_id', user.id).eq('channel_type', 'telegram')).data as { destination?: unknown }[] | null) ?? [])
+            .map((row) => String(row.destination ?? '').trim())
+            .filter(Boolean)
+        : [];
+
     const { error } = await supabase
       .from('notification_channels')
       .update({ is_active: false })
@@ -442,6 +451,9 @@ export async function DELETE(request: NextRequest) {
     if (error) {
       return NextResponse.json({ ok: false, error: error.message || 'Failed to remove channel' }, { status: 400 });
     }
+
+    // STOP takes the chat off the person's record; disconnecting here does the same. It never fails the disconnect.
+    for (const chat of new Set(chats)) await unlinkChat(chat).catch(() => false);
 
     await supabase.from('user_alert_preferences').upsert(
       {

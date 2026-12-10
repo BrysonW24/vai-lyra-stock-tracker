@@ -274,7 +274,7 @@ export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null
                     aria-expanded={!isCollapsed}
                     aria-label={isCollapsed ? `Expand ${signal.symbol}` : `Collapse ${signal.symbol}`}
                     title={isCollapsed ? `Expand ${signal.symbol}` : `Collapse ${signal.symbol}`}
-                    className="grid h-7 w-7 place-items-center rounded-cell border border-line-strong bg-panel text-ink-3 transition hover:text-ink"
+                    className="grid h-7 w-7 place-items-center max-sm:min-w-[28px] rounded-cell border border-line-strong bg-panel text-ink-3 transition hover:text-ink"
                   >
                     <ChevronDown size={14} className={`transition-transform ${isCollapsed ? '' : 'rotate-180'}`} />
                   </button>

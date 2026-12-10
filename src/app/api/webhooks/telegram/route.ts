@@ -59,6 +59,7 @@ import { answerCallbackQuery, editMessageReplyMarkup, sendChatAction, sendTelegr
 import { accountAnswer, UNREAD_ACCOUNT } from '@/lib/notifications/telegram-account-replies';
 import { menuFor } from '@/lib/notifications/telegram-menu';
 import { parseActionData, runAction } from '@/lib/notifications/telegram-actions';
+import { recordStopped } from '@/lib/messaging/log';
 import { record as recordInLedger, typeForGenerator, METRICS, type Metric } from '@/lib/messaging/ledger';
 import { readerForChat, recordFeedback, type FeedbackOutcome } from '@/lib/feedback/store';
 import { generationFromMarkup, nextStep, NOTE_REPLY, parseFeedbackData } from '@/lib/feedback/telegram-feedback';
@@ -311,7 +312,10 @@ async function endForChat(ctx: ReplyContext, circleNote: string | null, member: 
   // The linked record's own link to this chat (078). Nothing there yet is not a failure.
   const unlinked = await unlinkChat(ctx.chatId, undefined, failed);
   if (ended) await recordInLedger({ type: 'briefing', channel: 'telegram', metric: 'stopped' });
-  if (disconnected) await recordInLedger({ type: 'alert', channel: 'telegram', metric: 'stopped' });
+  if (disconnected) {
+    await recordInLedger({ type: 'alert', channel: 'telegram', metric: 'stopped' });
+    await recordStopped(ctx.client, disconnected, 'telegram');
+  }
   console.info(JSON.stringify({ at: 'telegram.webhook', event: 'stop', ended, disconnected: Boolean(disconnected), circle: circleNote !== null }));
   // A STOP that could not be read or saved never claims it worked, nor that there was nothing to end.
   // The unlinked record alone does not show the chat is disconnected, so it is not claimed here.

@@ -174,6 +174,16 @@ jobs:
         if: ${{ !cancelled() }}
         run: python -m workers.stock_scanner.digest_job
 
+      # A cross-check that the scheduled jobs ran at all: GitHub silently skips or drops a cron, and a
+      # job that never started cannot report its own failure. Reads stock_scanner_runs; red when the
+      # hourly scanner or morning guide has no run inside its window. Not slot-level, and it cannot see
+      # a GitHub-wide outage (this job would not run either) - that needs an external heartbeat.
+      - name: Check the scheduled jobs ran
+        if: ${{ !cancelled() }}
+        env:
+          ENABLE_MORNING_GUIDE: ${{ vars.ENABLE_MORNING_GUIDE || 'true' }}
+        run: python -m workers.stock_scanner.schedule_watch || echo "schedule_watch" >> "$RUNNER_TEMP/worker-failures"
+
       # Retention, after tonight's outcomes are measured and the digest has read its week. OFF unless
       # the repository variable PRUNE_OLD_ROWS is set: 'dry-run' prints counts, 'on' deletes.
       # Deleting cannot be undone, so only the founder sets it.

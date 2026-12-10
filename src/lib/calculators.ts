@@ -30,8 +30,10 @@ export function calculateCompoundInterest(
   const rateDecimal = annualRatePercent / 100;
   const periodRate = rateDecimal / compoundingPeriodsPerYear;
   const totalPeriods = compoundingPeriodsPerYear * years;
-  const contributionsPerYear = 12; // always monthly contributions
-  const contributionPerPeriod = monthlyContribution * (compoundingPeriodsPerYear / contributionsPerYear);
+  // Contributions are always monthly money: a period of N months receives N months of it, so
+  // quarterly gets 3x the monthly amount and annual 12x. Total contributed is the same for every frequency.
+  const monthsPerPeriod = 12 / compoundingPeriodsPerYear;
+  const contributionPerPeriod = monthlyContribution * monthsPerPeriod;
 
   const periodBalances: CompoundInterestResult['periodBalances'] = [];
   let balance = principal;
@@ -44,15 +46,12 @@ export function calculateCompoundInterest(
     balance += contributionPerPeriod;
     totalContributed += contributionPerPeriod;
 
-    // Record every month for charting (convert period back to months)
-    const monthIndex = period;
-    if (monthIndex % (compoundingPeriodsPerYear / 12 || 1) === 0) {
-      periodBalances.push({
-        period: Math.floor(monthIndex / (compoundingPeriodsPerYear / 12)),
-        balance: Math.round(balance * 100) / 100,
-        interest: Math.round((balance - totalContributed) * 100) / 100,
-      });
-    }
+    // One chart point per compounding period; `period` counts months so the axis reads the same for every frequency.
+    periodBalances.push({
+      period: Math.round(period * monthsPerPeriod),
+      balance: Math.round(balance * 100) / 100,
+      interest: Math.round((balance - totalContributed) * 100) / 100,
+    });
   }
 
   const totalInterest = balance - totalContributed;
@@ -306,8 +305,9 @@ export function calculateDCA(
 export interface ProfitTargetResult {
   targetPrice: number;
   breakEvenPrice: number;
-  riskRewardRatio: number;
-  winRateRequired: number; // percentage for break-even
+  /** null when no stop is set (a 0% stop is no stop, not a free trade). */
+  riskRewardRatio: number | null;
+  winRateRequired: number | null; // percentage for break-even; null with no stop
   profitAtTarget: number;
   profitPercentAtTarget: number;
 }
@@ -336,15 +336,16 @@ export function calculateProfitTarget(
   const lossRisk = stopLossPercent;
 
   // Win rate needed = risk / (profit + risk)
-  const winRateRequired = (lossRisk / (winProfit + lossRisk)) * 100;
+  const hasStop = lossRisk > 0;
+  const winRateRequired = hasStop ? (lossRisk / (winProfit + lossRisk)) * 100 : null;
 
-  const riskRewardRatio = winProfit > 0 ? winProfit / lossRisk : 0;
+  const riskRewardRatio = !hasStop ? null : winProfit > 0 ? winProfit / lossRisk : 0;
 
   return {
     targetPrice: Math.round(targetPrice * 100) / 100,
     breakEvenPrice: Math.round(breakEvenPrice * 100) / 100,
-    riskRewardRatio: Math.round(riskRewardRatio * 100) / 100,
-    winRateRequired: Math.round(winRateRequired * 100) / 100,
+    riskRewardRatio: riskRewardRatio === null ? null : Math.round(riskRewardRatio * 100) / 100,
+    winRateRequired: winRateRequired === null ? null : Math.round(winRateRequired * 100) / 100,
     profitAtTarget: Math.round(profitAtTarget * 100) / 100,
     profitPercentAtTarget: Math.round(profitPercentAtTarget * 100) / 100,
   };

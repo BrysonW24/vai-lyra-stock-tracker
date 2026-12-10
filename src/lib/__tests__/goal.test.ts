@@ -51,3 +51,24 @@ describe('computeGoalProgress', () => {
     expect(g.pace).toBe('unknown');
   });
 });
+
+describe('the goal sentence agrees with the figures beside it', () => {
+  it('writes the same full amounts as the tiles, not $k roundings', () => {
+    const g = computeGoalProgress({ equity: 1000, investedBasis: 0, cashAvailable: 1000 });
+    expect(g.remaining).toBe(1500);
+    expect(g.subline).toContain('$1,500.00 to go');
+    expect(g.subline).not.toContain('$2k');
+    expect(g.headline).toContain('$1,000.00 of $2,500.00');
+  });
+
+  it('writes them in the base currency', () => {
+    const g = computeGoalProgress({ equity: 1000, investedBasis: 0, cashAvailable: 1000, currency: 'AUD' });
+    expect(g.subline).toContain('A$1,500.00 to go');
+  });
+
+  it('shows no return, not a zero one, when nothing is held', () => {
+    const g = computeGoalProgress({ equity: 1000, investedBasis: 0, cashAvailable: 1000 });
+    expect(g.returnKnown).toBe(false);
+    expect(g.noReturn).toBe('No positions yet');
+  });
+});

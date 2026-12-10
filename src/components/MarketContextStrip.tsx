@@ -59,7 +59,7 @@ export function MarketContextStrip({ data }: MarketContextStripProps) {
     if (data.btcPrice !== null)
       out.push({ key: 'btc', label: 'BTC', value: `$${formatNumber(data.btcPrice)}`, change: pct(data.btcChangePct), changeTone: tone(data.btcChangePct), href: 'https://finance.yahoo.com/quote/BTC-USD/' });
     if (data.fearGreedIndex !== null)
-      out.push({ key: 'fg', label: 'Fear & Greed', value: String(data.fearGreedIndex), change: data.fearGreedLabel || '-', changeTone: 'text-ink-3', href: 'https://edition.cnn.com/markets/fear-and-greed' });
+      out.push({ key: 'fg', label: 'Crypto Fear & Greed', value: String(data.fearGreedIndex), change: data.fearGreedLabel || '-', changeTone: 'text-ink-3', href: 'https://alternative.me/crypto/fear-and-greed-index/' });
     return out;
   }, [data]);
 

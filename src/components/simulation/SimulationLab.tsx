@@ -34,7 +34,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
   const [availableCash, setAvailableCash] = useState(5000);
   const [ticker, setTicker] = useState('AMD');
   const [tradeAmount, setTradeAmount] = useState(2000);
-  const [entryPrice, setEntryPrice] = useState(174.22);
+  const [entryPrice, setEntryPrice] = useState(() => signals.find((signal) => signal.symbol === 'AMD')?.close ?? 0);
   const [stopPercent, setStopPercent] = useState(6);
   const [targetPercent, setTargetPercent] = useState(14);
   const [holdingPeriodDays, setHoldingPeriodDays] = useState(21);
@@ -375,7 +375,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
             <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Exposure impact</h2>
             <div className="mt-3 grid grid-cols-2 gap-1.5 md:grid-cols-2">
               {[
-                ['Position weight', formatPercent(analysis.riskReward.positionWeightPercent, 1), 'text-ink-title'],
+                ['Position weight (share of your cash)', formatPercent(analysis.riskReward.positionWeightPercent, 1), 'text-ink-title'],
                 ['Total portfolio exposure', formatPercent(analysis.exposure.totalExposureAfterTrade, 1), 'text-blue-focus'],
               ].map(([label, value, tone]) => (
                 <div key={label}>
@@ -384,6 +384,11 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
                 </div>
               ))}
             </div>
+            {tradeAmount > availableCash && (
+              <p role="alert" className="mt-2 text-xs text-negative">
+                This trade is larger than your cash, so it needs money you have not entered. The weight is over 100% of your cash.
+              </p>
+            )}
           </div>
 
           {/* Scenario Table */}
