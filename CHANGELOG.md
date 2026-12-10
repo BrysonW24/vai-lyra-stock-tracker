@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.183.42] - 2026-12-11
+
+Phone screens: words you can read, nothing cut short.
+
+### Changed
+
+- Home "Setups turning up" shows the word Today beside each percent instead of a bare red number. The trade log says "buy or sell" and points to the form above when it is empty. Findings cards wrap their titles and summaries in full, and their status badges no longer bend into ovals; Emerging Winners badges stay on one line. The city in the context bar wraps instead of cutting to "S..". Investors says plainly when no manager holds a small cap, rather than a bare zero.
+
 ## [0.183.0] - 2026-12-10
 
 Train 27: your own day, a reference stock list, marked samples, honest reads.
@@ -4045,7 +4053,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.42...HEAD
+[0.183.42]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.183.42
 [0.183.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.183.0
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
 [0.181.27]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.27

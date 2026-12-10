@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.183.42',
+    date: '2026-12-11',
+    title: 'Phone screens: words you can read, nothing cut short',
+    highlights: [
+      'Home "Setups turning up" shows the word Today beside each percent instead of a bare red number. The trade log says "buy or sell" and points to the form above when it is empty. Findings cards wrap their titles and summaries in full, and their status badges no longer bend into ovals; Emerging Winners badges stay on one line. The city in the context bar wraps instead of cutting to "S..". Investors says plainly when no manager holds a small cap, rather than a bare zero.',
+    ],
+  },
+  {
     version: '0.183.0',
     date: '2026-12-10',
     title: 'Train 27: your own day, a reference stock list, marked samples, honest reads',

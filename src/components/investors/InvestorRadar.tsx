@@ -99,6 +99,12 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
         ))}
       </div>
 
+      {smallCapMoves === 0 && (
+        <p className="text-xs leading-snug text-ink-2">
+          None of these managers disclosed a small cap in their latest filing, so there is no overlap to show yet. The count is zero, not missing.
+        </p>
+      )}
+
       {investors.map((inv) => (
         <section className="terminal-panel rounded-panel p-3" key={inv.id}>
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
