@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.178.39',
+    date: '2026-12-10',
+    title: 'Today is your day on the calendar and the CGT badge',
+    highlights: [
+      'The calendar, review dates and the 12-month CGT badge now count today in your own time zone, not UTC, so a Sydney morning is no longer a day behind.',
+    ],
+  },
+  {
     version: '0.177.0',
     date: '2026-12-10',
     title: 'Share splits reach your price levels; no setup events without an account; tiles fit a phone',

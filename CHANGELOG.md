@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.178.39] - 2026-12-10
+
+Today is your day on the calendar and the CGT badge.
+
+### Changed
+
+- The calendar, review dates and the 12-month CGT badge now count today in your own time zone, not UTC, so a Sydney morning is no longer a day behind.
+
 ## [0.177.0] - 2026-12-10
 
 Share splits reach your price levels; no setup events without an account; tiles fit a phone.
@@ -3909,7 +3917,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.39...HEAD
+[0.178.39]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.39
 [0.177.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.177.0
 [0.176.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.6...v0.176.0
 [0.175.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.5...v0.175.6
