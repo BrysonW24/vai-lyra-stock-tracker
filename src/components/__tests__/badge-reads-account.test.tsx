@@ -34,6 +34,20 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('alert badge when the account read fails', () => {
+  it.each([
+    ['offline', () => Promise.reject(new Error('offline'))],
+    ['non-JSON', () => Promise.resolve({ json: async () => { throw new Error('not json'); } })],
+    ['a demo reply', () => Promise.resolve({ json: async () => ({ demo: true }) })],
+  ])('stays neutral, never a green Live, on %s', async (_name, reply) => {
+    vi.stubGlobal('fetch', vi.fn(reply));
+    render(<AlertStatusBadge />);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.getByText('Alerts')).toBeTruthy();
+    expect(screen.queryByText('Live')).toBeNull();
+  });
+});
+
 describe('alert badge on a fresh load', () => {
   it('shows a neutral placeholder, never Live, before the account read returns', async () => {
     render(<AlertStatusBadge />);

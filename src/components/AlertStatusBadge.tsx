@@ -27,16 +27,17 @@ export function AlertStatusBadge() {
     const client = isSupabaseConfigured() ? createSupabaseBrowserClient() : null;
     if (!client) return;
     let live = true;
-    const done = () => {
-      if (live) setSettled(true);
-    };
     void client.auth
       .getSession()
       .then(async ({ data }) => {
-        if (live && data.session) await readAccountSnooze();
+        if (!live) return;
+        // Signed out: there is no account to read, the device value is all there is.
+        if (!data.session) return setSettled(true);
+        // A failed, offline or demo reply is not an answer: the badge stays neutral rather than
+        // settle on a device default (Live) that may be wrong for this account.
+        if (await readAccountSnooze()) setSettled(true);
       })
-      .catch(() => undefined)
-      .then(done);
+      .catch(() => undefined);
     return () => {
       live = false;
     };
@@ -66,7 +67,7 @@ export function AlertStatusBadge() {
     <button
       type="button"
       onClick={() => window.dispatchEvent(new Event(OPEN_ACCOUNT_MENU_EVENT))}
-      title={pending ? 'Alerts: checking your account' : `Alerts: ${statusLabel} - tap to change`}
+      title={pending ? 'Alerts: could not read your account yet' : `Alerts: ${statusLabel} - tap to change`}
       className={`flex shrink-0 items-center gap-1.5 rounded-cell border px-2 py-1.5 text-[11px] font-medium transition hover:brightness-110 ${meta.tone}`}
     >
       <span className="relative flex h-1.5 w-1.5">
