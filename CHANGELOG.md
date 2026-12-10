@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.179.13] - 2026-12-10
+
+Logging a trade by sentence: "we bought", "10 NVDA at $180 a pop".
+
+### Changed
+
+- Typing "We bought $500 of NVDA" or "I also bought $500 of NVDA" now gives a log-trade card instead of going to chat.
+- "I bought 10 NVDA at $180 a pop" (or apiece, each, per share) now reaches a card as 10 shares at $180 each, $1,800 in all, rather than being read as a $180 buy.
+- Hedged or hypothetical wording - "are we sure", "pretend", "should I have", "let's say" - still never produces a card.
+
 ## [0.179.0] - 2026-12-10
 
 Train 23: honest messages, send results, phone sizes and paper figures.
@@ -3961,7 +3971,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.13...HEAD
+[0.179.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.179.13
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49
 [0.178.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.0

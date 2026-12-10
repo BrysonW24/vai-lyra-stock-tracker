@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.13',
+    date: '2026-12-10',
+    title: 'Logging a trade by sentence: "we bought", "10 NVDA at $180 a pop"',
+    highlights: [
+      'Typing "We bought $500 of NVDA" or "I also bought $500 of NVDA" now gives a log-trade card instead of going to chat.',
+      '"I bought 10 NVDA at $180 a pop" (or apiece, each, per share) now reaches a card as 10 shares at $180 each, $1,800 in all, rather than being read as a $180 buy.',
+      'Hedged or hypothetical wording - "are we sure", "pretend", "should I have", "let\'s say" - still never produces a card.',
+    ],
+  },
+  {
     version: '0.179.0',
     date: '2026-12-10',
     title: 'Train 23: honest messages, send results, phone sizes and paper figures',
