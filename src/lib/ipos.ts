@@ -78,6 +78,8 @@ export interface IpoCompany {
   /** Absent when no reference price exists (live rows with missing offer price) -
    *  the model cannot seed a scenario from nothing (2026-08-14 audit). */
   modelEstimate?: IpoModelEstimate;
+  /** Where the stored row was read from and when (migration 095); absent on seed and older rows. */
+  source?: { name: string; url: string | null; readAt: string | null };
 }
 
 export type IpoSeed = Omit<IpoCompany, 'modelEstimate'>;
