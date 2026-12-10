@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.183.70] - 2026-12-11
+
+Simple home lists the names you watch, and What's new opens on the last five releases.
+
+### Changed
+
+- Simple home has a new block under Your book, "Names you watch": each name on your watchlist on one line, with its price, today's move, how Lyra reads it (the status and the score behind it) and how far the price is from the level you set.
+- A name Lyra reads a price for but does not score says "Not scored by Lyra, price only". A name with no price says so. Nothing is shown before it has been read.
+- What's new opens on the last five releases. "Older releases" brings in 25 more at a time, and the search still looks through every release. The page used to list all of them at once.
+
 ## [0.183.0] - 2026-12-10
 
 Train 27: your own day, a reference stock list, marked samples, honest reads.
@@ -4045,7 +4055,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.70...HEAD
+[0.183.70]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.183.70
 [0.183.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.183.0
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
 [0.181.27]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.27

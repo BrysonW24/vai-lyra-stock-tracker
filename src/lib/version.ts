@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.183.70',
+    date: '2026-12-11',
+    title: 'Simple home lists the names you watch, and What\'s new opens on the last five releases',
+    highlights: [
+      'Simple home has a new block under Your book, "Names you watch": each name on your watchlist on one line, with its price, today\'s move, how Lyra reads it (the status and the score behind it) and how far the price is from the level you set.',
+      'A name Lyra reads a price for but does not score says "Not scored by Lyra, price only". A name with no price says so. Nothing is shown before it has been read.',
+      'What\'s new opens on the last five releases. "Older releases" brings in 25 more at a time, and the search still looks through every release. The page used to list all of them at once.',
+    ],
+  },
+  {
     version: '0.183.0',
     date: '2026-12-10',
     title: 'Train 27: your own day, a reference stock list, marked samples, honest reads',
