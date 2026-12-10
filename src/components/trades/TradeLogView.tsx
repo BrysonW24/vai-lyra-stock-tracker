@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { formatCurrency } from '@/lib/format';
+import { currencyForSymbol } from '@/lib/symbols';
 import { TradeJournal } from '@/components/trades/TradeJournal';
 import { SOLO_TRADE_SENT } from '@/lib/solo-trade-words';
 import {
@@ -149,8 +150,8 @@ export function TradeLogView() {
                         {Math.round(log.quantity_delta * 100) / 100} sh
                       </span>
                     </td>
-                    <td className="px-2.5 py-1.5 text-right align-top font-mono text-ink-2 max-md:order-4 max-md:p-0 max-md:before:text-ink-dim max-md:before:content-['Cash_out_']">{formatCurrency(log.notional_value)}</td>
-                    <td className="px-2.5 py-1.5 text-right align-top font-mono text-ink-3 max-md:order-4 max-md:p-0 max-md:before:text-ink-dim max-md:before:content-['Fill_']">{formatCurrency(log.fill_price)}</td>
+                    <td className="px-2.5 py-1.5 text-right align-top font-mono text-ink-2 max-md:order-4 max-md:p-0 max-md:before:text-ink-dim max-md:before:content-['Cash_out_']">{formatCurrency(log.notional_value, currencyForSymbol(log.symbol))}</td>
+                    <td className="px-2.5 py-1.5 text-right align-top font-mono text-ink-3 max-md:order-4 max-md:p-0 max-md:before:text-ink-dim max-md:before:content-['Fill_']">{formatCurrency(log.fill_price, currencyForSymbol(log.symbol))}</td>
                     <td className="px-2.5 py-1.5 text-right align-top max-md:order-2 max-md:ml-auto max-md:p-0">
                       <span className={applied ? 'text-positive' : 'text-ink-dim line-through'}>{applied ? 'applied' : 'undone'}</span>
                     </td>

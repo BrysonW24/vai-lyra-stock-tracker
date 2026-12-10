@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.178.34',
+    date: '2026-12-10',
+    title: 'Your goal card and trade plan speak your own currency',
+    highlights: [
+      'The goal card writes the same full amounts as the figures beside it, in your currency, instead of rounded $k figures.',
+      'With no holdings the goal card says No positions yet, not a +$0.00 return.',
+      'On the trade plan, an Australian-dollar account starts with a blank entry price and a note to enter a converted price, instead of sizing a US-dollar price as Australian dollars.',
+      'The trade log writes Australian-listed trades in Australian dollars.',
+    ],
+  },
+  {
     version: '0.177.0',
     date: '2026-12-10',
     title: 'Share splits reach your price levels; no setup events without an account; tiles fit a phone',

@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.178.34] - 2026-12-10
+
+Your goal card and trade plan speak your own currency.
+
+### Changed
+
+- The goal card writes the same full amounts as the figures beside it, in your currency, instead of rounded $k figures.
+- With no holdings the goal card says No positions yet, not a +$0.00 return.
+- On the trade plan, an Australian-dollar account starts with a blank entry price and a note to enter a converted price, instead of sizing a US-dollar price as Australian dollars.
+- The trade log writes Australian-listed trades in Australian dollars.
+
 ## [0.177.0] - 2026-12-10
 
 Share splits reach your price levels; no setup events without an account; tiles fit a phone.
@@ -3909,7 +3920,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.34...HEAD
+[0.178.34]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.34
 [0.177.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.177.0
 [0.176.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.6...v0.176.0
 [0.175.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.5...v0.175.6
