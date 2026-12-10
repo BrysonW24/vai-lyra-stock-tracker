@@ -13,7 +13,7 @@ from workers.stock_scanner.alert_engine import (
     watchlist_alert_decisions,
 )
 from workers.stock_scanner.reader_day import reader_date
-from workers.stock_scanner.candle_persistence import candles_to_persist, previous_signal_time
+from workers.stock_scanner.candle_persistence import candles_to_persist, exchange_zone, previous_signal_time
 from workers.stock_scanner.config import load_settings
 from workers.stock_scanner.indicators import calculate_indicators
 from workers.stock_scanner.log_safety import describe_error
@@ -58,11 +58,14 @@ class _TickerScan:
 
 
 def split_adjusted(positions, items, prices, split_history, user_id, now=None):
-    """A reader's holdings and levels adjusted for splits as of the READER's calendar day, not the UTC day."""
-    today = reader_date(now, user_id)
+    """A reader's holdings and levels adjusted for splits as of this instant, which each name reads on
+    its own exchange session (splits.session_today): not the UTC day and not the reader's date. A
+    split dated the 10th in New York is not in effect at 00:30 on the 10th in Sydney, and the web app
+    says the same. `user_id` is kept for callers; the reader's date is for display only."""
+    moment = now or datetime.now(timezone.utc)
     return (
-        adjust_positions_for_splits(positions, prices, split_history, today),
-        adjust_watchlist_for_splits(items, split_history, today, prices),
+        adjust_positions_for_splits(positions, prices, split_history, moment),
+        adjust_watchlist_for_splits(items, split_history, moment, prices),
     )
 
 def _scan_ticker(repository: SupabaseRepository, provider, settings, ticker: Ticker) -> _TickerScan:
@@ -96,7 +99,8 @@ def _scan_ticker(repository: SupabaseRepository, provider, settings, ticker: Tic
     # The indicators need the whole lookback; the database only needs what changed since
     # the last scan. See candle_persistence for the rule (and the outage that forced it).
     previous_signal = repository.get_previous_signal(ticker.symbol, timeframe, latest.candle_time)
-    candles_saved = repository.save_candles(candles_to_persist(candles, previous_signal_time(previous_signal)))
+    stored_through = previous_signal_time(repository.get_latest_signal_time(ticker.symbol, timeframe, latest.candle_time))
+    candles_saved = repository.save_candles(candles_to_persist(candles, stored_through, zone=exchange_zone(ticker.symbol)))
     indicators_saved = repository.save_indicator(latest)
     score, signal = calculate_signal(ticker, latest, previous, two_periods_ago, settings, previous_signal)
     repository.save_signal_score(score)

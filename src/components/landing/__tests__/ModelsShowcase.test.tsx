@@ -5,7 +5,7 @@ import { ModelsShowcase } from '../ModelsShowcase';
 
 /**
  * The landing modelling section is a public product claim - so the render pins the substance:
- * all six models appear, the CTA routes to the in-app /models catalogue, and the not-switched-on +
+ * all six models appear, there is no link into the account-only /models catalogue, and the not-switched-on +
  * research-not-advice framing is visible (the landing must never promise more than the app states).
  */
 
@@ -34,10 +34,10 @@ describe('ModelsShowcase', () => {
     }
   });
 
-  it('routes the CTA to the in-app /models catalogue', () => {
+  it('has no link to /models: that page needs an account, so a visitor would bounce to the top', () => {
     render(<ModelsShowcase />);
-    const cta = screen.getByRole('link', { name: /explore the models/i });
-    expect(cta.getAttribute('href')).toBe('/models');
+    expect(screen.queryByRole('link', { name: /explore the models/i })).toBeNull();
+    expect(document.querySelectorAll('a[href="/models"]')).toHaveLength(0);
   });
 
   it('keeps the not-switched-on and research-not-advice framing visible', () => {

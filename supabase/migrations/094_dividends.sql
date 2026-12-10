@@ -2,7 +2,7 @@
 -- Board row 524 (dividends were the one source with no feed at all). One row per name per ex-dividend
 -- date, read nightly from the price provider's dividend history (no key, no cost). Every row keeps where
 -- it came from and when it was read (row 525): source_name, source_url, read_at.
--- NOT APPLIED. Safe to re-run.
+-- Applied to the live database on 11 Dec 2026. Safe to re-run.
 
 create table if not exists public.dividends (
   symbol      text not null,

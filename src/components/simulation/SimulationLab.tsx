@@ -27,6 +27,9 @@ interface SimulationLabProps {
   soloMode?: boolean;
 }
 
+/** Where Lyra's own resolved signals sit; an assumption above it is flagged on the page (row 433, V4-063). */
+export const MEASURED_WIN_RATE_PCT = 50;
+
 export function SimulationLab({ portfolio, signals, soloMode = false }: SimulationLabProps) {
   const [activePortfolio, setActivePortfolio] = useState(portfolio);
   const [activeCurrency, setActiveCurrency] = useState('USD');
@@ -172,8 +175,8 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
           ['Portfolio size', activePortfolio.length.toString(), 'text-blue-focus'],
         ].map(([label, value, tone]) => (
           <div className="terminal-panel rounded-cell p-2" key={label}>
-            <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{label}</p>
-            <p className={`numeric mt-0.5 truncate font-mono text-sm font-semibold md:text-base ${tone}`}>{value}</p>
+            <p className="text-[9px] uppercase tracking-[0.12em] text-ink-3 max-md:text-xs md:truncate">{label}</p>
+            <p className={`numeric mt-0.5 font-mono text-sm font-semibold md:truncate md:text-base ${tone}`}>{value}</p>
           </div>
         ))}
       </section>
@@ -185,6 +188,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
           {/* Trade Setup */}
           <div className="terminal-panel rounded-panel p-3">
             <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Trade setup</h2>
+            <p className="mt-1 text-xs leading-snug text-ink-3">The numbers below start as an example, not a plan for you. Change them to your own.</p>
             <div className="mt-3 grid gap-2">
               <label className="grid gap-1">
                 <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Available cash</span>
@@ -318,6 +322,11 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
                 />
               </label>
             </div>
+            {winRateAssumption > MEASURED_WIN_RATE_PCT && (
+              <p role="note" className="mt-2 text-xs leading-snug text-accent">
+                {winRateAssumption}% is your assumption. Lyra&apos;s signals have resolved near {MEASURED_WIN_RATE_PCT}% (see Track record), so a higher figure makes the projection look better than anything measured.
+              </p>
+            )}
           </div>
         </aside>
 
@@ -338,15 +347,15 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
           {/* Position Sizing */}
           <div className="terminal-panel rounded-panel p-3">
             <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Position sizing</h2>
-            <div className="mt-3 grid grid-cols-3 gap-1.5 md:grid-cols-3">
+            <div className="mt-3 grid grid-cols-2 gap-1.5 min-[400px]:grid-cols-3">
               {[
                 ['Shares', formatNumber(analysis.sizing.shares, 2), 'text-ink-title'],
                 ['Stop price', cur(analysis.sizing.stopPrice), 'text-negative'],
                 ['Target price', cur(analysis.sizing.targetPrice), 'text-positive'],
               ].map(([label, value, tone]) => (
                 <div key={label}>
-                  <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{label}</p>
-                  <p className={`numeric mt-0.5 truncate font-mono text-sm font-semibold md:text-base ${tone}`}>{value}</p>
+                  <p className="text-[9px] uppercase tracking-[0.12em] text-ink-3 max-md:text-xs md:truncate">{label}</p>
+                  <p className={`numeric mt-0.5 font-mono text-sm font-semibold md:truncate md:text-base ${tone}`}>{value}</p>
                 </div>
               ))}
             </div>
@@ -363,8 +372,8 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
                 ['Risk % capital', formatPercent(analysis.riskReward.riskPercent), toneClass(-1)],
               ].map(([label, value, tone]) => (
                 <div key={label}>
-                  <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{label}</p>
-                  <p className={`numeric mt-0.5 truncate font-mono text-sm font-semibold md:text-base ${tone}`}>{value}</p>
+                  <p className="text-[9px] uppercase tracking-[0.12em] text-ink-3 max-md:text-xs md:truncate">{label}</p>
+                  <p className={`numeric mt-0.5 font-mono text-sm font-semibold md:truncate md:text-base ${tone}`}>{value}</p>
                 </div>
               ))}
             </div>
@@ -379,8 +388,8 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
                 ['Total portfolio exposure', formatPercent(analysis.exposure.totalExposureAfterTrade, 1), 'text-blue-focus'],
               ].map(([label, value, tone]) => (
                 <div key={label}>
-                  <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{label}</p>
-                  <p className={`numeric mt-0.5 truncate font-mono text-sm font-semibold md:text-base ${tone}`}>{value}</p>
+                  <p className="text-[9px] uppercase tracking-[0.12em] text-ink-3 max-md:text-xs md:truncate">{label}</p>
+                  <p className={`numeric mt-0.5 font-mono text-sm font-semibold md:truncate md:text-base ${tone}`}>{value}</p>
                 </div>
               ))}
             </div>
@@ -449,8 +458,8 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
                 [`EV per trade (${activeCurrency})`, cur(assumptionEv), toneClass(assumptionEv)],
               ].map(([label, value, tone]) => (
                 <div key={label}>
-                  <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{label}</p>
-                  <p className={`numeric mt-0.5 truncate font-mono text-sm font-semibold md:text-base ${tone}`}>{value}</p>
+                  <p className="text-[9px] uppercase tracking-[0.12em] text-ink-3 max-md:text-xs md:truncate">{label}</p>
+                  <p className={`numeric mt-0.5 font-mono text-sm font-semibold md:truncate md:text-base ${tone}`}>{value}</p>
                 </div>
               ))}
             </div>

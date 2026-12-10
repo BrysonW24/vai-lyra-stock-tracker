@@ -2,6 +2,7 @@ import { AppShell } from '@/components/AppShell';
 import { TickerDetail } from '@/components/TickerDetail';
 import { TickerChartView } from '@/components/TickerChartView';
 import { TickerNotScanned } from '@/components/TickerNotScanned';
+import { ResearchSummary } from '@/components/tickers/ResearchSummary';
 import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
 import { getDashboardData } from '@/lib/data';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
@@ -13,6 +14,12 @@ interface TickerPageProps {
     symbol: string;
   }>;
   searchParams: Promise<{ view?: string }>;
+}
+
+/** The tab is named for the stock: "NVDA · Lyra". */
+export async function generateMetadata({ params }: TickerPageProps) {
+  const { symbol } = await params;
+  return { title: decodeURIComponent(symbol).toUpperCase() };
 }
 
 export default async function TickerPage({ params, searchParams }: TickerPageProps) {
@@ -36,6 +43,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
         <TickerNotScanned
           symbol={symbol}
           retired={retired}
+          accountLots={(data.portfolio ?? []).filter((row) => row.symbol.toUpperCase() === symbol.toUpperCase()).map((row) => ({ quantity: row.quantity, averagePrice: row.averagePrice }))}
           scannedCount={data.signals.length}
           examples={data.signals.slice(0, 6).map((s) => ({ symbol: s.symbol, companyName: s.companyName }))}
         />
@@ -69,6 +77,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
             pageMode: data.mode,
           }}
         />
+        <ResearchSummary symbol={signal.symbol} />
       </div>
     </AppShell>
   );

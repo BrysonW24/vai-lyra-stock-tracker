@@ -152,7 +152,7 @@ export function GettingStartedBanner() {
           <p className="mt-0.5 text-[11px] leading-4 text-ink-2">Finish setup to make every signal personal to your book.</p>
         </div>
         <Link
-          href="/onboarding"
+          href="/onboarding?replay=1"
           className="inline-flex shrink-0 items-center justify-center gap-2 rounded-cell border border-accent bg-accent-tint/80 px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:bg-accent-tint"
         >
           <Compass size={14} /> Refine setup

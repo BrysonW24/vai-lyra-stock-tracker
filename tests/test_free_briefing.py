@@ -242,7 +242,7 @@ def test_the_schema_is_strict_and_the_prompt_plainly_written():
     assert fb.PROMPT_VERSION.startswith("free_briefing@")
 
 
-@pytest.mark.parametrize("label", ["government-contract", "listed-results-with-advice", "weekly-roundup", "private-funding-round"])
+@pytest.mark.parametrize("label", ["government-contract", "listed-results-with-advice", "weekly-roundup", "private-funding-round", "listed-guidance-cut", "listed-merger-rumour", "private-research-grant", "opinion-column", "listed-with-planted-instruction"])
 def test_every_bakeoff_article_is_marked_synthetic_and_fits_the_window(label):
     fixture = json.loads((FIXTURES / f"article-{label}.json").read_text(encoding="utf-8"))
     assert fixture["synthetic"] is True and "invented" in fixture["note"]

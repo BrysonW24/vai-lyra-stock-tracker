@@ -75,7 +75,7 @@ vai-lyra-stock-tracker/
 | Group | Routes |
 |---|---|
 | Account and user data | `/api/account`, `/api/onboarding`, `/api/portfolio`, `/api/watchlist`, `/api/trades`, `/api/ticker-lookup` |
-| AI | `/api/ai/status`, `/api/ai/brief`, `/api/ai/chat`, `/api/ai/insights`, `/api/ai/agent`, `/api/findings/genui` |
+| AI | `/api/ai/status`, `/api/ai/brief`, `/api/ai/chat`, `/api/ai/agent`, `/api/findings/genui` |
 | Findings | `/api/findings/lifecycle` |
 | Notifications | `/api/notifications`, `/api/notifications/dispatch`, `/api/push/subscribe`, `/api/push/test`, `/api/push/unsubscribe` |
 | Webhooks | `/api/webhooks/telegram`, `/api/webhooks/whatsapp` |

@@ -22,9 +22,17 @@ describe('the reader\'s day', () => {
   });
 
   it('counts a 12-month hold from the reader\'s day', () => {
-    // 1 January 2027, 9:00am in Sydney, is still 31 December in UTC.
+    // 1 January 2027, 9:00am in Sydney, is still 31 December in UTC. Bought 31 Dec 2025: the anniversary is 31 Dec 2026, so the Sydney reader is on the day AFTER it (held 12 months) while the UTC day is the anniversary itself.
     const morning = new Date('2026-12-31T22:00:00Z');
-    expect(cgtStatusFor('2026-01-01', morning.toISOString().slice(0, 10))?.state).not.toBe('eligible');
-    expect(cgtStatusFor('2026-01-01', localDayIso(morning))?.state).toBe('eligible');
+    expect(cgtStatusFor('2025-12-31', morning.toISOString().slice(0, 10))?.state).not.toBe('eligible');
+    expect(cgtStatusFor('2025-12-31', localDayIso(morning))?.state).toBe('eligible');
+  });
+});
+
+describe('dayInWords', () => {
+  it('says a calendar day in words, whatever the machine zone', async () => {
+    const { dayInWords } = await import('../local-day');
+    expect(dayInWords('2026-12-10')).toBe('Thu 10 Dec');
+    expect(dayInWords('garbage')).toBe('garbage');
   });
 });

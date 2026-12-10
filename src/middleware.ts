@@ -32,7 +32,7 @@ import { rememberDestination, resumeDestination } from '@/lib/auth/return-to';
 // land there too.
 // /updates is public on purpose: it is where Lyra's free market read is published (v0.142.0), the same
 // read for everyone, written with no account anywhere in the loop - a link to it must simply work.
-const PUBLIC_PREFIXES = ['/auth', '/api/auth', '/welcome', '/privacy', '/support', '/subscribe', '/terms', '/transparency', '/updates', '/whats-new'];
+const PUBLIC_PREFIXES = ['/auth', '/api/auth', '/welcome', '/privacy', '/disclaimer', '/support', '/subscribe', '/terms', '/transparency', '/updates', '/whats-new'];
 // Browser-install assets must never be caught by the first-run gate. A redirect here makes the
 // manifest invalid and prevents service-worker registration for the exact fresh visitor who needs
 // the install flow.
@@ -145,6 +145,17 @@ export async function middleware(request: NextRequest) {
   const onboarded = Boolean(user?.user_metadata?.onboarded);
   if (user && !onboarded && !isPublic && !pathname.startsWith('/onboarding')) {
     return rememberDestination(request, NextResponse.redirect(new URL('/onboarding', request.url)));
+  }
+
+  // An account that has finished setup does not get the whole questionnaire again from a plain
+  // /onboarding link (board row 494): it starts from blanks, not from what they saved. Single
+  // questions (?beat=...) and an explicit ?replay=1 still open, as they do on Solo above.
+  const explicitSetup = request.nextUrl.searchParams.has('beat') || request.nextUrl.searchParams.get('replay') === '1';
+  if (user && onboarded && pathname.startsWith('/onboarding') && !explicitSetup) {
+    const home = NextResponse.redirect(new URL('/', request.url));
+    // Carry over anything set on the way here (a refreshed session, the cleared demo cookie).
+    for (const cookie of response.cookies.getAll()) home.cookies.set(cookie);
+    return home;
   }
 
   return user && !isPublic && !pathname.startsWith('/onboarding') ? resumeDestination(request, response) : response;

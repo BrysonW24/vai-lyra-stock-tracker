@@ -2629,16 +2629,15 @@
   {
     "symbol": "GFS",
     "name": "GlobalFoundries",
-    "theme": "cybersecurity",
+    "theme": "semiconductors",
     "nodes": [
-      "cyber-trusted-foundry",
       "semi-foundries"
     ],
     "sizeBucket": "large",
     "exposure": "supplier",
-    "whyItMatters": "Operates the leading DMEA-accredited Trusted Foundry fabs in Vermont and New York, making it the anchor of secure onshore chip supply for US defence and security-critical systems. Trusted fabrication is the deepest upstream link in the cybersecurity trust chain.",
+    "whyItMatters": "One of the largest contract chip makers outside Asia, with fabs in Vermont, New York, Germany and Singapore, specialising in mature-node chips for autos, industrial and communications. Onshore capacity is the reason US defence and secure-systems buyers use it, but it is a foundry business first.",
     "evidence": 80,
-    "evidenceSummary": "Disclosed 1.5B USD CHIPS Act award, DMEA Trusted Foundry accreditation, and announced US capacity expansion plans on public record.",
+    "evidenceSummary": "Disclosed 1.5B USD CHIPS Act award and announced US capacity expansion plans on public record.",
     "financialQuality": 68,
     "liquidity": 80,
     "crowding": 30,

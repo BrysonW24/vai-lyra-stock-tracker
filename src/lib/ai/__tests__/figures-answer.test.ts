@@ -33,8 +33,8 @@ describe('figuresOnlyAnswer', () => {
     const answer = figuresOnlyAnswer('How are NVDA and AMD looking after that fall?', DATA, BRIEF);
     expect(answer.split('\n')).toEqual([
       FIGURES_ONLY_LEADS.used_up,
-      '- NVDA: score 82 (+6), strong setup, -4.4% on the day, RSI 41, volume 1.3x',
-      '- AMD: score 48 (-37), weakening, -17.3% on the day, RSI 41, volume 1.3x',
+      '- NVDA: score 82 (+6), strong setup, -4.4% on the day, RSI 41, volume 1.34x',
+      '- AMD: score 48 (-37), weakening, -17.3% on the day, RSI 41, volume 1.34x',
       FIGURES_ONLY_CLOSE,
     ]);
   });

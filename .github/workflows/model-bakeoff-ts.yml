@@ -1,0 +1,52 @@
+name: Model bake-off (chat and smart money)
+
+# The TypeScript half of the open-model bake-off: Lyra's REAL chat prompt (CHAT_ANSWER, the chat
+# grounding over the demo dashboard) and REAL smart-money extraction prompt, scored by the production
+# checks. See tests/bakeoff-live/chat-and-smart-money.test.ts. The Python half (market read and
+# briefing item) is model-bakeoff.yml.
+#
+# MANUAL ONLY, and ask before dispatching. FREE KEY ONLY: the sole secret passed is GROQ_API_KEY. No
+# database address, no Telegram or email credentials, no house-model key: nothing here can write to a
+# reader table or send a message, and the provider's error body is never read or logged. With no
+# house key the summary says "house arm not run: no key" and the quality comparison is "not measured".
+on:
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: Groq models, comma separated
+        type: string
+        default: openai/gpt-oss-120b,openai/gpt-oss-20b
+
+permissions:
+  contents: read
+
+concurrency:
+  group: model-bakeoff-ts
+  cancel-in-progress: false
+
+jobs:
+  bakeoff:
+    name: chat and smart money, free Groq models
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci
+      - name: Run the cases
+        env:
+          BAKEOFF_LIVE: '1'
+          BAKEOFF_TS_TARGETS: ${{ inputs.targets }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: npx vitest run tests/bakeoff-live
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: bakeoff-ts
+          path: bakeoff-ts-results.json
+          if-no-files-found: warn
