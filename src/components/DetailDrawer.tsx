@@ -85,14 +85,14 @@ export function DetailDrawer({ open, onClose, title, subtitle, badge, children }
           <div className="min-w-0">
             {badge}
             <p className="truncate text-sm font-semibold text-ink">{title}</p>
-            {subtitle && <p className="mt-0.5 truncate font-mono text-[11px] text-ink-3">{subtitle}</p>}
+            {subtitle && <p className="mt-0.5 truncate font-mono text-[11px] text-ink-3 max-md:text-xs">{subtitle}</p>}
           </div>
           <button
             ref={closeRef}
             onClick={onClose}
             type="button"
             aria-label="Close"
-            className="grid h-8 w-8 shrink-0 place-items-center rounded border border-line-strong text-ink-3 transition hover:text-ink"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded border border-line-strong text-ink-3 transition hover:text-ink max-md:h-11 max-md:w-11"
           >
             <X size={15} />
           </button>

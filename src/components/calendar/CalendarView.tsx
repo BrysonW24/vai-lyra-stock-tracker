@@ -82,7 +82,7 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
                 calendar is the sample set - a risk alert must never imply a confirmed
                 date it does not have (2026-08-11 audit). */}
             {source === 'sample' && (
-              <span className="rounded-full border border-accent-border bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] normal-case tracking-[0.12em] text-accent">
+              <span className="rounded-full border border-accent-border bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs normal-case tracking-[0.12em] text-accent">
                 Sample dates
               </span>
             )}
@@ -110,7 +110,7 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
                   className={`rounded-cell border px-3 py-1 font-mono text-xs ${eventRiskClass(risk)}`}
                 >
                   <span className="font-semibold">{signal.symbol}</span>
-                  {days !== null && <span className="ml-2 text-[10px]">in {days}d</span>}
+                  {days !== null && <span className="ml-2 text-[10px] max-md:text-xs">in {days}d</span>}
                 </div>
               );
             })}
@@ -163,7 +163,7 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
 
           <div className="text-right text-xs text-ink-3">
             {filteredEvents.length} event{filteredEvents.length !== 1 ? 's' : ''} upcoming
-            <span className="block font-mono text-[9px] uppercase tracking-[0.1em] text-ink-dim">
+            <span className="block font-mono text-[9px] max-md:text-xs uppercase tracking-[0.1em] text-ink-dim">
               {source === 'sample' ? 'Sample set - not live events' : updatedAt ? `Last synced ${updatedAt.slice(0, 10)}` : 'Sync date not recorded'}
             </span>
           </div>
@@ -224,7 +224,7 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
                               </div>
                               <div className="min-w-0 flex-1">
                                 <p className="text-[13px] font-medium leading-snug text-ink">{event.title}</p>
-                                <p className="text-[11px] text-ink-3">{eventTypeLabel(event.type)}</p>
+                                <p className="text-[11px] max-md:text-xs text-ink-3">{eventTypeLabel(event.type)}</p>
                               </div>
                             </div>
                           </div>
@@ -238,7 +238,7 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
                                 might act on carries its own chip (2026-08-11 audit). */}
                             <div className="flex items-center gap-1.5">
                               {source === 'sample' && (
-                                <span className="rounded-full border border-accent-border bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-accent">
+                                <span className="rounded-full border border-accent-border bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-accent">
                                   Sample
                                 </span>
                               )}
@@ -283,6 +283,8 @@ function MonthCalendar({
   const MIN_OFFSET = 0;
   const MAX_OFFSET = 6; // current month plus six forward
   const [monthOffset, setMonthOffset] = useState(0);
+  // A day shows two events; "+N more" opens the rest of that day in its cell.
+  const [openDay, setOpenDay] = useState<string | null>(null);
 
   // Parse the ISO day into LOCAL year/month/day components: local getters on a
   // UTC-midnight instant put the today-highlight on yesterday's cell for every user
@@ -323,7 +325,7 @@ function MonthCalendar({
           <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">
             Calendar grid
             {source === 'sample' && (
-              <span className="rounded-full border border-accent-border bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] normal-case tracking-[0.12em] text-accent">
+              <span className="rounded-full border border-accent-border bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs normal-case tracking-[0.12em] text-accent">
                 Sample dates
               </span>
             )}
@@ -391,12 +393,12 @@ function MonthCalendar({
                             </div>
                             {dayEvents && dayEvents.length > 0 && (
                               <div className="mt-1 space-y-1">
-                                {dayEvents.slice(0, 2).map((event) => (
+                                {(openDay === dateStr ? dayEvents : dayEvents.slice(0, 2)).map((event) => (
                                   <button
                                     type="button"
                                     key={event.id}
                                     onClick={() => onSelectEvent(event)}
-                                    className={`flex w-full items-center gap-1 truncate rounded border px-1 py-0.5 text-left text-[10px] font-semibold transition hover:brightness-125 ${eventTypeClass(event.type)}`}
+                                    className={`flex w-full items-center gap-1 truncate rounded border px-1 py-0.5 text-left text-[10px] font-semibold transition hover:brightness-125 max-md:min-h-11 max-md:px-2 max-md:text-xs ${eventTypeClass(event.type)}`}
                                     title={`${event.title} - ${eventTypeLabel(event.type)}`}
                                   >
                                     <span className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${eventTypeDot(event.type)}`} />
@@ -404,7 +406,14 @@ function MonthCalendar({
                                   </button>
                                 ))}
                                 {dayEvents.length > 2 && (
-                                  <div className="text-[10px] text-ink-3">+{dayEvents.length - 2} more</div>
+                                  <button
+                                    type="button"
+                                    aria-expanded={openDay === dateStr}
+                                    onClick={() => setOpenDay(openDay === dateStr ? null : dateStr)}
+                                    className="flex w-full items-center whitespace-nowrap rounded px-1 text-left text-[10px] text-ink-3 transition hover:text-ink max-md:min-h-11 max-md:px-2 max-md:text-xs"
+                                  >
+                                    {openDay === dateStr ? 'Show fewer' : `+${dayEvents.length - 2} more`}
+                                  </button>
                                 )}
                               </div>
                             )}
