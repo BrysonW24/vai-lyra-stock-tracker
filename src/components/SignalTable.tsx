@@ -339,7 +339,7 @@ export function SignalTable({
                 <td className={`${rowPadding} ${toneClass(signal.priceChange1d)}`}>{formatSignedPercent(signal.priceChange1d)}</td>
                 <td className={`${rowPadding} text-lg font-semibold text-ink`}>{signal.score}</td>
                 <td className={`${rowPadding} ${toneClass(signal.scoreDelta)}`}>{formatSignedNumber(signal.scoreDelta, 0)}</td>
-                <td className={rowPadding}><StatusBadge status={signal.status} /></td>
+                <td className={rowPadding}><StatusBadge status={signal.status} signal={signal} /></td>
                 <td className={`${rowPadding} text-accent`}>{stateLabel(signal.actionState, direct)}</td>
                 <td className={rowPadding}>{formatNumber(signal.rsi)}</td>
                 <td className={`${rowPadding} ${toneClass(signal.rsiDelta)}`}>{trendArrow(signal.rsiDelta)} {formatSignedNumber(signal.rsiDelta)}</td>
@@ -388,7 +388,7 @@ export function SignalTable({
                 <div className="flex items-center gap-1.5">
                   <TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={16} />
                   <span className="font-mono text-sm font-semibold text-ink">{signal.symbol}</span>
-                  <StatusBadge status={signal.status} />
+                  <StatusBadge status={signal.status} signal={signal} />
                   <span className="ml-auto truncate text-[10px] text-accent">{stateLabel(signal.actionState, direct)}</span>
                 </div>
                 <p className="mt-0.5 truncate font-mono text-[10px] text-ink-2">
