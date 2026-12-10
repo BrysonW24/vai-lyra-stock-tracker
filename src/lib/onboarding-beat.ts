@@ -4,11 +4,11 @@
  * only the answered section is written, and a book is added to, never replaced.
  */
 import { accountSave } from '@/lib/account-save';
-import { resolveOnboardingAlertMode, saveAlertPrefsWithStatus } from '@/lib/alert-prefs';
+import { hasStoredAlertPrefs, resolveOnboardingAlertMode, saveAlertPrefsWithStatus } from '@/lib/alert-prefs';
 import { loadDemoCarryover, saveDemoCarryover } from '@/lib/demo-carryover';
 import { loadLocalHoldings, saveLocalHoldings } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, saveLocalWatchlist } from '@/lib/local-watchlist';
-import type { OnboardingState } from '@/lib/onboarding';
+import type { AlertPreferences, OnboardingState } from '@/lib/onboarding';
 import { classifySaveResponse, heldOnDevice, holdingsToSave, noCountFailure } from '@/lib/onboarding-save';
 import { loadOnboardingSummary, saveOnboardingSummary } from '@/lib/onboarding-summary';
 import { syncOperatorProfile } from '@/lib/sync-onboarding';
@@ -21,6 +21,13 @@ interface SaveBeatOptions {
   demoTour: boolean;
   /** Holdings already added by an earlier attempt, so a retry does not add them twice. */
   added: Set<string>;
+  /**
+   * The Money or Alerts question was left exactly as it opened on a saved answer (or on one that
+   * could not be read): nothing is written, so Continue cannot put blanks or defaults over it.
+   */
+  untouched?: boolean;
+  /** The alert choices as the question opened, to tell whether this visit moved the alert mode. */
+  openedAlerts?: AlertPreferences;
 }
 
 const upper = (symbol: string) => symbol.toUpperCase().trim();
@@ -144,18 +151,31 @@ function saveToDevice(beat: Beat, state: OnboardingState, demoTour: boolean): st
 
 /** Returns what did not save, in the words shown to the user. Empty means it all landed. */
 export async function saveOnboardingBeat(beat: Beat, state: OnboardingState, options: SaveBeatOptions): Promise<string[]> {
+  if (options.untouched && (beat === 'capital' || beat === 'alerts')) return [];
   const failed = options.demoTour ? [] : await saveToAccount(beat, state, options.added);
   if (options.localMode) failed.push(...saveToDevice(beat, state, options.demoTour));
 
   if (beat === 'alerts' && state.alerts) {
-    const mode = resolveOnboardingAlertMode({
-      localMode: options.localMode,
-      strongSetupAlerts: state.alerts.strongSetupAlerts,
-      watchlistTriggerAlerts: state.alerts.watchlistTriggerAlerts,
-      portfolioRiskAlerts: state.alerts.portfolioRiskAlerts,
-      dailyDigest: state.alerts.dailyDigest,
-    });
-    if (!saveAlertPrefsWithStatus({ mode }) && options.localMode) failed.push('your alert preferences on this device');
+    const modeOf = (alerts: AlertPreferences) =>
+      resolveOnboardingAlertMode({
+        localMode: options.localMode,
+        strongSetupAlerts: alerts.strongSetupAlerts,
+        watchlistTriggerAlerts: alerts.watchlistTriggerAlerts,
+        portfolioRiskAlerts: alerts.portfolioRiskAlerts,
+        dailyDigest: alerts.dailyDigest,
+      });
+    const mode = modeOf(state.alerts);
+    // A mode already on this device (Muted from the top bar, say) stands unless this visit's choices
+    // move the alerts to a different one. Solo's screen offers no choice, so it never moves it.
+    const keepsSavedMode = hasStoredAlertPrefs() && modeOf(options.openedAlerts ?? state.alerts) === mode;
+    if (!keepsSavedMode && !saveAlertPrefsWithStatus({ mode }) && options.localMode) failed.push('your alert preferences on this device');
   }
   return failed;
 }
+
+/**
+ * Where "Change my setup" goes. Plain /onboarding sends anyone who has finished setup back home
+ * (middleware), so the button needs the replay address; the page then opens on the reader's own
+ * saved answers and book.
+ */
+export const CHANGE_SETUP_HREF = '/onboarding?replay=1';

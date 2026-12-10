@@ -87,6 +87,15 @@ export function loadAlertPrefs(): AlertPrefs {
   return ALERT_DEFAULTS;
 }
 
+/** Whether this device holds alert settings the reader (or a past setup) put there, not just the defaults. */
+export function hasStoredAlertPrefs(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.localStorage.getItem(KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Commit a prefs patch outside React (onboarding finish seeds the demo prefs this way -
  * previously onboarding alert choices went nowhere in demo mode). Read-modify-write against

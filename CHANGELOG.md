@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.186.133] - 2026-12-11
+## [0.187.133] - 2026-12-11
 
 Setup cannot add the same holding twice, and a holding with no price is kept.
 
@@ -15,6 +15,50 @@ Setup cannot add the same holding twice, and a holding with no price is kept.
 - Two setup runs on one account at the same moment (two tabs, a double press) could both add the same ticker. The check and the save are now one step under a per-account lock, so the second run sees the first run's holdings as already held. Lots of one ticker are untouched. This needs migration 098; until it is applied, setup saves the old way and logs that it did.
 - In setup on an account, a holding with a share count and no price is now saved with no cost, the same as ticking "I don't know my cost" in Portfolio. Before, it was sent as a price of 0 and refused, or refused as incomplete.
 - A price of 0, or a word in the price box, is still refused and named: that is a free position or a typo, not a missing cost.
+
+## [0.187.78] - 2026-12-11
+
+Setup boxes that say what they did, and a share count that is never made up.
+
+### Changed
+
+- The money boxes in setup keep what you type. 12.34 stays 12.34 (it used to become 1,234), and a minus sign, a stray comma, a third decimal place or a figure over a billion is refused with the reason under the box. The sign in front follows your account currency, and the empty box shows "e.g. 5000" in place of a figure that looked filled in.
+- The RSI and volume boxes on the strategy step say "Highest allowed is 100" or "The low must be under the high" and keep the rule that was in force, where they used to change the figure without a word.
+- The strategy step names no match until you have answered two of its questions, and asks how much up-and-down you can sit through in place of what growth you are targeting. If you said you are new to this, setup skips the step and uses the standard strategy.
+- A holding row with no share count is no longer saved as one share. The row says what is missing, and setup names the row and does not finish until it is filled in or removed.
+- The paper trading step of the tour shows one card that reads as a proposal. The green "Approve fill" that looked like a button, and the journal of example gains, are gone.
+
+## [0.187.76] - 2026-12-11
+
+Running setup again never replaces what you saved.
+
+### Changed
+
+- Running the setup questions a second time adds to your portfolio and watchlist. It used to replace them: finishing with nothing typed emptied a book saved on the device, and on an account one typed holding switched off every other holding.
+- A second run writes only the questions you answer in it. Your saved answers, money figures, strategy and alert mode stay as they are unless you change them.
+- An account that has finished setup is taken home from a plain setup link instead of being walked through the whole questionnaire from blanks. "Complete your profile" and "Answer again" now open the one question, on your saved answers.
+- On an account, setup now only adds holdings. A ticker you already hold is left exactly as it is, every lot of it: its row in setup reads "You already hold NVDA. Change it in Portfolio." and asks for no figures. Before, typing a held ticker replaced all its lots with one, which lost the cost of a second lot.
+- The "Guided setup" button in the top bar and the setup links on Learn, the goal panel and the trade plan now open setup for an account that has finished it, instead of bouncing home.
+- A second run where the only change is the Push switch is now saved, on a browser that has granted Push. On a browser that has not, changing another alert no longer writes Push as off over your saved choice.
+- The same now holds with no account: a ticker already saved on this device keeps its share count and price when it is typed into setup again, on the full run and when the holdings question is answered on its own. The row says "You already hold NVDA. Change it in Portfolio."
+
+## [0.187.0] - 2026-12-11
+
+Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens.
+
+### Changed
+
+- The top bar fits a phone and Change my setup works: the wand opens a short list where you pick one answer to change and each saves only that answer, the search hint reads Search ticker, switched-off alerts read Alerts off in plain grey, and the setup screens can no longer write blanks or defaults over a saved answer.
+- Lyra works from the keyboard: the first Tab press is Skip to content, the focused control has a 2px blue ring, the Explore menu and Quick tour keep Tab inside and close on Escape, and a screen reader no longer hears each company named twice.
+- The questions about you: a chosen answer is a solid blue button with a tick, there is one Continue button, the risk answer says what it changes, and opened on their own the questions no longer show a progress bar for a journey you are not on.
+- The Explore menu opens on six pages in Simple view, each with a line on what it is for, the first page is called Home everywhere, and the menu's buttons and tiles are at least 44px high on a phone.
+- Simple home lists the names you watch, each with its price, today's move, how Lyra reads it and how far the price is from your level, and What's new opens on the last five releases.
+- Simple home no longer flashes not priced while a price is still being read: the book says Reading the price, then either the price or Could not read it, and shows Not priced yet instead of $0.00.
+- Strategy Lab no longer slides sideways on a tablet: the wide matches table scrolls inside its own box.
+- Solo counts a flat day the same way as the written read, a move under 0.05% is flat, and no move is ever shown as -0.0%.
+- Add holding says which box is wrong in a plain sentence, saves nothing until the boxes are right, and its boxes are full-size tap targets with no text under 12px on a phone.
+- Score changes say which two reads they compare on the home board and the Charts page, since the previous trading day or since the last scan, and a name shown with sample figures says so.
+- Trade plan: your own names come first, stop, target, risk and max position each have a plain sentence, it says Add a stop to see this instead of a dash, and it no longer prints an expected return worked out from placeholder history.
 
 ## [0.186.0] - 2026-12-11
 
@@ -4109,8 +4153,11 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.133...HEAD
-[0.186.133]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.186.133
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.133...HEAD
+[0.187.133]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.78...v0.187.133
+[0.187.78]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.76...v0.187.78
+[0.187.76]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.187.76
+[0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0
 [0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0
 [0.185.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.185.0
 [0.184.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.184.0

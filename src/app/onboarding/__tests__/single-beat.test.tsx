@@ -51,6 +51,8 @@ beforeEach(() => {
     if (url !== '/api/activation' && init?.method) {
       calls.push({ url, method: init?.method ?? 'GET', body: JSON.parse(String(init?.body ?? '{}')) });
     }
+    // Reading the saved answers: nothing saved yet, so each question here is a first answer.
+    if (!init?.method) return { ok: true, status: 200, json: async () => ({ ok: true, profile: null, capital: null, alerts: null }) };
     const ok = url !== failing;
     return { ok, status: ok ? 200 : 500, json: async () => (ok ? { ok: true } : { ok: false, error: 'down' }) };
   });
