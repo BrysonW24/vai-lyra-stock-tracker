@@ -8,7 +8,7 @@ import type {
   WatchlistRow,
 } from '@/types/scanner';
 import type { LocalHolding } from '@/lib/local-portfolio';
-import { inNewShares, type HoldingSplit } from '@/lib/holding-splits';
+import { inNewShares, splitNote, type HoldingSplit } from '@/lib/holding-splits';
 import { dayChangeOf } from '@/lib/day-change';
 import { readLevel, type SplitHistory } from '@/lib/level-splits';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
@@ -128,6 +128,7 @@ export function buildLocalPortfolioHoldings(
       currency: currencyForSymbol(holding.symbol, quote?.currency),
       retired: quote?.retired === true,
       splitCheck,
+      splitNote: splitNote(recorded.symbol, recorded.quantity, split) ?? undefined,
     };
   });
 
@@ -142,6 +143,7 @@ export function buildLocalPortfolioHoldings(
       currency,
       retired,
       splitCheck,
+      splitNote: note,
     }) => {
       const signalStatus = (signal?.status ?? 'no_signal') as SignalStatus;
       const rsi = signal?.rsi ?? 0;
@@ -170,6 +172,7 @@ export function buildLocalPortfolioHoldings(
         riskState,
         ...(retired ? { retired } : {}),
         ...(splitCheck ? { splitCheck } : {}),
+        ...(note ? { splitNote: note } : {}),
         suggestedAction: retired ? 'No longer covered' : signal ? RISK_READ[riskState] : 'Price only',
         brokerageFee: holding.brokerageFee ?? null,
         explanation: signal?.explanation ?? {

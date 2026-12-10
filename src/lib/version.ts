@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.2',
+    date: '2026-12-10',
+    title: 'A holding says whether its figures are split-adjusted',
+    highlights: [
+      "A holding bought before a share split now carries a line saying so: the shares and price are counted in today's shares and your saved record is unchanged, or that Lyra cannot tell and shows no value. A record already in today's shares shows nothing extra.",
+    ],
+  },
+  {
     version: '0.195.0',
     date: '2026-12-11',
     title: 'Train 39: all seven Change my setup rows, watchlist and nav fixes, honest wording, three-item Home lists',
