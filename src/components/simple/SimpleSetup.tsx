@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Check, ArrowRight } from 'lucide-react';
+import { Check, ArrowRight, ChevronDown } from 'lucide-react';
 import type { SetupStatus } from '@/lib/setup-status';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
 import { loadOnboardingSummary, ONBOARDING_SUMMARY_CHANGED_EVENT } from '@/lib/onboarding-summary';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
+import { SKELETON } from '@/components/phone/Figure';
 
 /**
  * Progressive setup - onboarding AFTER the look around, not before it.
@@ -79,57 +80,60 @@ export function SimpleSetup({ status }: { status: SetupStatus }) {
   ].filter((i) => !soloMode || i.id !== 'alerts');
 
   const doneCount = items.filter((i) => i.done).length;
+  // Solo keeps the answers in this browser. Until they have been read, a count would say
+  // "0 of 3 done" to someone who finished setup long ago (phone standard 3a).
+  if (soloMode && local === null) {
+    return (
+      <div aria-busy="true" className="flex min-h-11 items-center justify-between gap-3 rounded-panel border border-line px-4">
+        <span data-skeleton className={`block h-4 w-32 ${SKELETON}`} />
+        <span data-skeleton className={`block h-3 w-16 ${SKELETON}`} />
+        <span className="sr-only">Loading</span>
+      </div>
+    );
+  }
   // Fully set up: the block disappears rather than lingering as a green wall.
   if (doneCount === items.length) return null;
-  const next = items.find((i) => !i.done);
 
+  // One line until the reader opens it: the home page leads with the market, not with admin.
   return (
-    <section className="overflow-hidden rounded-panel border border-accent-border/50 bg-accent-tint/40">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-4 pt-3">
-        <h2 className="text-[15px] font-semibold text-ink-title">Finish setting up</h2>
-        <span className="font-mono text-[11px] tabular-nums text-ink-3">
-          {doneCount} of {items.length} done
+    <details className="group overflow-hidden rounded-panel border border-accent-border/50 bg-accent-tint/40">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 [&::-webkit-details-marker]:hidden">
+        <span className="text-base font-semibold text-ink-title">Finish setting up</span>
+        <span className="flex shrink-0 items-center gap-2 text-ink-2">
+          <span className="font-mono text-xs tabular-nums">
+            {doneCount} of {items.length} done
+          </span>
+          <ChevronDown size={16} aria-hidden className="transition-transform group-open:rotate-180" />
         </span>
-      </div>
-      <p className="px-4 pt-1 text-[12px] leading-relaxed text-ink-2">
-        Have a look around first - none of this is required. Each one takes about a minute and makes
-        every read yours.
+      </summary>
+      <p className="border-t border-line/70 px-4 pt-3 text-sm leading-relaxed text-ink-2">
+        None of this is required. Each one takes about a minute and makes every read yours.
       </p>
 
       <ul className="mt-3 divide-y divide-line/70 border-t border-line/70">
         {items.map((item) => (
           <li key={item.id}>
             {item.done ? (
-              <div className="flex items-center gap-3 px-4 py-2.5">
+              <div className="flex min-h-11 items-center gap-3 px-4 py-2.5">
                 <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-positive/50 bg-positive-tint text-positive">
-                  <Check size={12} strokeWidth={3} />
+                  <Check size={12} strokeWidth={3} aria-hidden />
                 </span>
-                <span className="text-[13px] text-ink-3 line-through decoration-ink-dim/60">{item.label}</span>
+                <span className="text-base text-ink-3 line-through decoration-ink-dim/60">{item.label}</span>
+                <span className="sr-only">done</span>
               </div>
             ) : (
-              <Link href={item.href} className="flex items-center gap-3 px-4 py-2.5 transition hover:bg-panel/60">
+              <Link href={item.href} className="flex min-h-11 items-center gap-3 px-4 py-2.5 transition hover:bg-panel/60">
                 <span className="h-5 w-5 shrink-0 rounded-full border border-line-strong bg-panel" />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] font-medium text-ink-title">{item.label}</span>
-                  <span className="block text-[11px] leading-snug text-ink-3">{item.why}</span>
+                  <span className="block text-base font-medium text-ink-title">{item.label}</span>
+                  <span className="block text-sm leading-snug text-ink-2">{item.why}</span>
                 </span>
-                <ArrowRight size={14} className="shrink-0 text-ink-dim" />
+                <ArrowRight size={16} className="shrink-0 text-ink-3" aria-hidden />
               </Link>
             )}
           </li>
         ))}
       </ul>
-
-      {next && (
-        <div className="border-t border-line/70 px-4 py-3">
-          <Link
-            href={next.href}
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-cell border border-accent-border bg-accent-tint px-4 text-[13px] font-semibold text-accent transition hover:brightness-110"
-          >
-            {next.label} <ArrowRight size={14} />
-          </Link>
-        </div>
-      )}
-    </section>
+    </details>
   );
 }
