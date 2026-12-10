@@ -23,10 +23,11 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.188.202',
+    version: '0.188.203',
     date: '2026-12-11',
-    title: 'Fundamentals, calendar events and IPOs carry their source',
+    title: 'Fundamentals, calendar events, IPOs and live awards carry their source',
     highlights: [
+      'Each live government award shows its Source line: the agency source, the day it was read in your zone and a button to the award\'s own record; example awards stay as they were.',
       'A calendar event and an IPO opened from the live board now show the stored Source line: who it came from, the day it was read in your zone, and a button to the original page.',
       'Every row on Fundamentals now has the Source line: SEC EDGAR, the day it was read in your zone, and a button that opens the company\'s filings at SEC.',
     ],

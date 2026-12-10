@@ -42,3 +42,19 @@ describe('row 579 - the stored source link and read time reach the screens', () 
     expect(document.querySelector('a[data-source-link="link"]')?.getAttribute('href')).toBe('https://finnhub.io/e/1');
   });
 });
+
+describe('row 579 - live government awards', () => {
+  it('a live award carries Source with the read day, an example award does not pretend to', async () => {
+    const { GovAwardsView } = await import('@/components/gov/GovAwardsView');
+    const base = { region: 'US' as const, kind: 'contract' as const, agency: 'DoD', recipient: 'X', tickers: [], theme: 't', amount: '$1M', date: '2026-12-01', summary: 's', why: 'w' };
+    const awards = [
+      { ...base, id: 'usa-lmt-1', source: { name: 'USAspending', domain: 'usaspending.gov', url: 'https://www.usaspending.gov/award/1' } },
+      { ...base, id: 'us-sample', source: { name: 'SAM.gov', domain: 'sam.gov', url: 'https://sam.gov/' } },
+    ];
+    render(<GovAwardsView awards={awards} source="mixed" fetchedAt="2026-12-10T02:00:00Z" liveAwardCount={1} />);
+    const links = [...document.querySelectorAll('a[data-source-link="link"]')];
+    expect(links).toHaveLength(1);
+    expect(links[0].getAttribute('href')).toBe('https://www.usaspending.gov/award/1');
+    expect(links[0].textContent).toContain('read');
+  });
+});
