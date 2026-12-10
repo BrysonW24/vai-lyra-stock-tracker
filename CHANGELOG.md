@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.181.51] - 2026-12-10
+
+A shared Source link, ready to wire onto every figure.
+
+### Changed
+
+- A new Source link component: the source's name, when it was read (in your own zone) and a button that opens the original page or article in a new tab. It only links real web addresses, and says "no link stored" instead of pointing nowhere. Screens adopt it as each source's address is listed.
+
 ## [0.181.49] - 2026-12-10
 
 Times are in your own zone, never UTC.
@@ -3997,7 +4005,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.49...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.51...HEAD
+[0.181.51]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.49...v0.181.51
 [0.181.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.49
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0

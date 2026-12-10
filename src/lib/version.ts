@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.51',
+    date: '2026-12-10',
+    title: 'A shared Source link, ready to wire onto every figure',
+    highlights: [
+      'A new Source link component: the source\'s name, when it was read (in your own zone) and a button that opens the original page or article in a new tab. It only links real web addresses, and says "no link stored" instead of pointing nowhere. Screens adopt it as each source\'s address is listed.',
+    ],
+  },
+  {
     version: '0.181.49',
     date: '2026-12-10',
     title: 'Times are in your own zone, never UTC',
