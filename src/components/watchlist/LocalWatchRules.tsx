@@ -114,7 +114,7 @@ export function SoloWatchlistMetrics({ signals }: { signals: SignalRow[] }) {
   const metrics = [
     ['Watching', String(items.length), 'text-ink'],
     ['With targets', String(withTargets), 'text-accent'],
-    ['Approaching', String(approaching), 'text-accent'],
+    ['Approaching', String(approaching), 'text-accent', 'Approaching: the price is within 5% above the target price you set.'],
     ['Triggered', String(triggered), triggered ? 'text-positive' : 'text-ink-3'],
     ['Storage', 'Device', 'text-blue-info'],
     ['Delivery', 'Off', 'text-ink-3'],
@@ -122,8 +122,8 @@ export function SoloWatchlistMetrics({ signals }: { signals: SignalRow[] }) {
 
   return (
     <section className="grid grid-cols-3 gap-1.5 md:grid-cols-4 xl:grid-cols-6">
-      {metrics.map(([label, value, tone]) => (
-        <div className="terminal-panel rounded-cell p-2" key={label}>
+      {metrics.map(([label, value, tone, hint]) => (
+        <div className="terminal-panel rounded-cell p-2" key={label} title={hint}>
           <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">
             {label}
           </p>

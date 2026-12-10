@@ -726,6 +726,7 @@
         "src/lib/gradient.ts",
         "src/lib/nav-prefs.ts",
         "src/lib/research-queue.ts",
+        "src/lib/saved-price-since.ts",
         "src/lib/scan-freshness.ts",
         "src/lib/surfaces.ts",
         "src/lib/theme.ts",

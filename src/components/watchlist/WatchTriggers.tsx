@@ -96,10 +96,10 @@ export function WatchTriggers(props: Props) {
                 <td className="px-3 py-2">{formatCurrency(item.currentPrice, currencyForSymbol(item.symbol))}</td>
                 <td className="px-3 py-2">{formatPercent(item.distanceToTarget)}</td>
                 <td className="px-3 py-2">
-                  {item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span>
+                  {item.scanned === false ? '-' : <>{item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span></>}
                 </td>
                 <td className="px-3 py-2">
-                  <StatusBadge status={item.signalStatus} />
+                  {item.scanned === false ? <span className="text-ink-3">Not scored yet</span> : <StatusBadge status={item.signalStatus} />}
                 </td>
                 <td className="px-3 py-2 text-accent">{triggerWord(item)}</td>
                 <td className="px-3 py-2">{formatNumber(item.rsi)}</td>
@@ -131,7 +131,7 @@ export function WatchTriggers(props: Props) {
               <div className="text-right font-mono">
                 <p className="text-[8px] uppercase tracking-[0.12em] text-ink-dim">Setup</p>
                 <p>
-                  {item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span>
+                  {item.scanned === false ? '-' : <>{item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span></>}
                 </p>
                 <p className="text-xs text-accent">{triggerWord(item)}</p>
               </div>

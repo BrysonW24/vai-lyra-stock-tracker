@@ -23,6 +23,9 @@ export default async function WatchlistPage() {
   const watchlist = soloMode ? [] : data.watchlist;
   const approaching = watchlist.filter((item) => item.triggerState === 'approaching').length;
   const triggered = watchlist.filter((item) => item.triggerState === 'triggered').length;
+  // Only this reader's own names: the last run's global counts (names tracked, alerts sent across
+  // every account) are not theirs and are left off.
+  const scoredCount = watchlist.filter((item) => item.scanned !== false).length;
   const bestScore = Math.max(...watchlist.map((item) => item.signalScore), 0);
 
   return (
@@ -34,15 +37,12 @@ export default async function WatchlistPage() {
         <section className="grid grid-cols-3 gap-1.5 md:grid-cols-4 xl:grid-cols-6">
           {[
             ['Watching', watchlist.length.toString(), 'text-ink'],
-            ['Approaching', approaching.toString(), 'text-accent'],
+            ['Approaching', approaching.toString(), 'text-accent', 'Approaching: the setup score is within 10 points of your target score, or has reached it while one of your other conditions (price, RSI, MACD or volume) is not yet met.'],
             ['Triggered', triggered.toString(), triggered > 0 ? 'text-positive' : 'text-ink-3'],
             ['Best setup', bestScore.toString(), 'text-ink'],
-            ['Tracked', data.latestRun.watchlistOverlaysCreated.toString(), 'text-blue-focus'],
-            // Engine truth from the latest run - this tile used to hardcode 'Off', which was
-            // simply false for anyone with alerts configured.
-            ['Alerts sent', data.latestRun.alertsSent.toString(), data.latestRun.alertsSent > 0 ? 'text-positive' : 'text-ink-3'],
-          ].map(([label, value, tone]) => (
-            <div className="terminal-panel rounded-cell p-2" key={label}>
+            ['Scored', scoredCount.toString(), 'text-blue-focus'],
+          ].map(([label, value, tone, hint]) => (
+            <div className="terminal-panel rounded-cell p-2" key={label} title={hint}>
               <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{label}</p>
               <p className={`numeric mt-0.5 truncate font-mono text-sm font-semibold md:text-base ${tone}`}>{value}</p>
             </div>

@@ -6,6 +6,18 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.181.73] - 2026-12-10
+
+Your own watchlist counts, a saved price that survives a split, a setup step that says it once.
+
+### Changed
+
+- The account watchlist tiles count your own names (Scored) instead of the last run's totals across every account; the global alerts-sent tile is gone.
+- A watched name that has no score yet shows a dash and Not scored yet, not 0 +0 and a Watchlist Setup badge.
+- The Approaching tile names its rule when you hover it, on both the account and the device watchlist. On an account that is a score within 10 points of your target, or one that has reached it while another of your conditions is not yet met.
+- The saved list reads your saved price in today's shares, so a split since you saved a name no longer reads as a big fall. Until the split history is read, no price change is shown. If that history cannot be read, the row says the price change is not checked.
+- The last setup step no longer repeats the Coverage line: the Ready line says what to do next.
+
 ## [0.181.0] - 2026-12-10
 
 Train 25: ticker pages lead with the score, honest alert and scan wording.
@@ -3988,7 +4000,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.73...HEAD
+[0.181.73]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.73
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0
