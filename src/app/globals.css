@@ -256,6 +256,20 @@ textarea {
 :root[data-theme='light'] .bg-\[\#0f2417\] { background-color: rgb(var(--lyra-positive-rgb) / 0.1); }
 :root[data-theme='light'] .bg-\[\#260f12\],
 :root[data-theme='light'] .bg-\[\#2b1214\] { background-color: rgb(var(--lyra-negative-rgb) / 0.1); }
+
+/* Fixed dark fills that had no light value. They stayed near-black in light while the words on
+ * them took their light colour, so the education Next button read 2.49 to 1. Each gets the light
+ * fill its siblings already have, at rest and under the pointer. A new literal dark fill needs a
+ * line here: chip-contrast.test.tsx fails on one that has none. */
+:root[data-theme='light'] .bg-\[\#23180b\] { background-color: rgb(var(--lyra-accent-rgb) / 0.1); }
+:root[data-theme='light'] .hover\:bg-\[\#2a1f0f\]:hover { background-color: rgb(var(--lyra-accent-rgb) / 0.16); }
+:root[data-theme='light'] .bg-\[\#070b10\] { background-color: rgb(var(--lyra-well-rgb) / 1); }
+:root[data-theme='light'] .hover\:bg-\[\#0d141c\]:hover,
+:root[data-theme='light'] .hover\:bg-\[\#101720\]:hover,
+:root[data-theme='light'] .hover\:bg-\[\#151c25\]:hover { background-color: rgb(var(--lyra-well-rgb) / 1); }
+:root[data-theme='light'] .hover\:bg-\[\#11193a\]:hover { background-color: rgb(var(--lyra-blue-focus-rgb) / 0.14); }
+:root[data-theme='light'] .from-\[\#2e2010\] { --tw-gradient-from: rgb(var(--lyra-accent-rgb) / 0.18) var(--tw-gradient-from-position); }
+:root[data-theme='light'] .to-\[\#191108\] { --tw-gradient-to: rgb(var(--lyra-accent-rgb) / 0.08) var(--tw-gradient-to-position); }
 :root[data-theme='light'] .bg-\[\#0d1530\],
 :root[data-theme='light'] .bg-\[\#0f1a2c\] { background-color: rgb(var(--lyra-blue-tint-rgb) / 1); }
 :root[data-theme='light'] .border-\[\#263241\] { border-color: rgb(var(--lyra-line-rgb) / 1); }
