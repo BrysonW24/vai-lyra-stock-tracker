@@ -102,7 +102,7 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
         {PILOT_OPENING}{' '}
         {solo
           ? `Without an account, Lyra scores ${SOLO_SCORED}; others show price only. The account scan covers more US names across sectors.`
-          : `Lyra continuously scans ${count ? `${count} ` : ''}US (NASDAQ/NYSE) names${sectors && byCategory ? ` across ${sectors} sector${sectors === 1 ? '' : 's'}` : ''} - hourly.${unread}`}{' '}
+          : `Lyra continuously scans ${count ? `${count} ` : ''}US (NASDAQ/NYSE) names${sectors && byCategory ? ` across ${sectors} sector${sectors === 1 ? '' : 's'}` : ''} - about twice an hour.${unread}`}{' '}
         Next you&apos;ll add the names that are actually yours - any ticker, US or ASX, priced live on demand.
       </p>
 
@@ -158,7 +158,7 @@ export function MarketUniverseSelector({ onNext }: MarketUniverseSelectorProps) 
         <span className="font-semibold text-ink-3">How it works:</span>{' '}
         {solo
           ? 'Names outside the few Solo scores - your holdings or watchlist, US or ASX - get a live price only, with no signal or alert.'
-          : `${byCategory ? 'The sectors above are' : 'US names are'} scanned hourly out of the box. Anything else you add - your holdings or watchlist, US or ASX - is priced live on demand, not scanned hourly.`}
+          : `${byCategory ? 'The sectors above are' : 'US names are'} scanned about twice an hour out of the box. Anything else you add - your holdings or watchlist, US or ASX - is priced live on demand, not scanned on that schedule.`}
       </p>
 
       <button
