@@ -3,7 +3,8 @@ import { asReturningVisitor, expect } from './support';
 
 /**
  * Measured in the page, inside <main>: a label wider than its box (cut with an ellipsis, clamped,
- * or spilling out of it), and a button or link drawn under 44px high. Serialised into the browser
+ * or spilling out of it), and a button or link drawn under 44px high. CI runs this on Linux fonts,
+ * which are wider than a phone's, so a label that only just fits on a phone fails here. Serialised into the browser
  * by page.evaluate, so it must stay self-contained.
  */
 export function measureFit(tapFloor: number) {
@@ -31,8 +32,21 @@ export function measureFit(tapFloor: number) {
     if ((!own && !ellipsis && !clamped) || !clean(el.textContent) || !visible(el)) continue;
     // An inline box has no width of its own to be wider than.
     if (el.clientWidth === 0) continue;
-    if (el.scrollWidth > el.clientWidth + 1) cut.push(`${el.scrollWidth}px in ${el.clientWidth}px "${clean(el.textContent).slice(0, 40)}"`);
-    else if (clamped && el.scrollHeight > el.clientHeight + 1) cut.push(`clamped "${clean(el.textContent).slice(0, 40)}"`);
+    const said = clean(el.textContent).slice(0, 40);
+    if (ellipsis || clamped || style.overflowX !== 'visible') {
+      // The box hides what does not fit: scrollWidth is the width the text wanted.
+      if (el.scrollWidth > el.clientWidth + 1) cut.push(`${el.scrollWidth}px in ${el.clientWidth}px "${said}"`);
+      else if (clamped && el.scrollHeight > el.clientHeight + 1) cut.push(`clamped "${said}"`);
+      continue;
+    }
+    // Nothing is hidden, so text that does not fit spills out of the box. Measure the text itself:
+    // on touch a button or link narrower than 44px carries a wider transparent hit area
+    // (globals.css, pointer: coarse), and scrollWidth would count that area as overflow.
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const text = range.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    if (text.right > box.right + 1 || text.left < box.left - 1) cut.push(`${Math.round(text.width)}px in ${Math.round(box.width)}px "${said}"`);
   }
 
   const short: string[] = [];

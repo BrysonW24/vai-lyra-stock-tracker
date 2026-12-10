@@ -85,6 +85,8 @@ describe('44px targets on a phone', () => {
     expect(container.querySelectorAll('button').length).toBeGreaterThan(4);
     expect(smallTargets(container)).toEqual([]);
     expect(classesOf(screen.getByPlaceholderText(/Add a scanned ticker/))).toEqual(expect.arrayContaining(['max-md:h-11', 'max-md:text-base']));
+    // The heading row wraps, so the button cannot squeeze the heading into a column narrower than a word.
+    expect(classesOf(screen.getByText('Ticker selector').parentElement?.parentElement as Element)).toContain('max-md:flex-wrap');
   });
 
   it('Economy: the section chips and the fold headers, with figures or with none', () => {

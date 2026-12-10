@@ -76,7 +76,8 @@ export function ComparisonLab({ data }: { data: DashboardData }) {
     <div className="space-y-3 pb-20 md:pb-0">
       {/* Ticker picker - search the scanned set, with a one-tap "use my portfolio" */}
       <section className="terminal-panel overflow-hidden rounded-panel">
-        <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
+        {/* On a phone the button drops under the heading instead of squeezing it into a column narrower than one word. */}
+        <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2 max-md:flex-wrap">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Ticker selector</p>
             <p className="mt-0.5 text-[10px] text-ink-2">Any name in the current scan - up to 6</p>
