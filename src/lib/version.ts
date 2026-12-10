@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.194.81',
+    date: '2026-12-11',
+    title: 'Held-back emerging-winner cards read clearly',
+    highlights: [
+      'On Emerging winners, cards filtered out by the risk gates are no longer faded; a dashed edge marks them, so their text stays readable.',
+    ],
+  },
+  {
     version: '0.194.0',
     date: '2026-12-11',
     title: 'Train 38: a true privacy line, honest provenance, stored-scan wording, open models first',
