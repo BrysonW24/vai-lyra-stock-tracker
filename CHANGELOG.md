@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.188.136] - 2026-12-11
+
+Full home on a laptop is shorter and holds still.
+
+### Changed
+
+- On a laptop the Markets and AU Macro figures stand still, each shown once and in full, instead of sliding past; phones keep the moving tape.
+- Holdings momentum opens with every name closed (name, score and one line); a click opens its charts, and on a laptop the closed names sit two by two.
+- The Ask Lyra pill keeps its label instead of switching to Feedback every 30 seconds, and every page on a laptop ends with a clear strip so the pill never covers the last button.
+
 ## [0.188.0] - 2026-12-11
 
 Train 32: your own today, phone fixes, a shared Source link.
@@ -4127,7 +4137,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.136...HEAD
+[0.188.136]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.188.136
 [0.188.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.188.0
 [0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0
 [0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0

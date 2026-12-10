@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.188.136',
+    date: '2026-12-11',
+    title: 'Full home on a laptop is shorter and holds still',
+    highlights: [
+      'On a laptop the Markets and AU Macro figures stand still, each shown once and in full, instead of sliding past; phones keep the moving tape.',
+      'Holdings momentum opens with every name closed (name, score and one line); a click opens its charts, and on a laptop the closed names sit two by two.',
+      'The Ask Lyra pill keeps its label instead of switching to Feedback every 30 seconds, and every page on a laptop ends with a clear strip so the pill never covers the last button.',
+    ],
+  },
+  {
     version: '0.188.0',
     date: '2026-12-11',
     title: 'Train 32: your own today, phone fixes, a shared Source link',
