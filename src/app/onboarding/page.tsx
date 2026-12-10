@@ -1,19 +1,23 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   createInitialOnboardingState,
   SETUP_PATHS,
   OnboardingState,
+  DEFAULT_ALERTS,
+  type AlertPreferences,
+  type CapitalContext,
   SetupPath,
   WatchlistItem,
   calculateSetupCompleteness,
   effectiveStepsFor,
   type AlertPreferences,
 } from '@/lib/onboarding';
-import { accountSave } from '@/lib/account-save';
-import { loadSavedProfile } from '@/lib/saved-profile';
+import { accountSave, onDemoTour } from '@/lib/account-save';
+import { loadSavedProfile, loadSavedSetup } from '@/lib/saved-profile';
+import { getPushSupportStatus } from '@/lib/push/client';
 import { syncOperatorProfile } from '@/lib/sync-onboarding';
 import { saveLocalHoldings, loadLocalHoldings } from '@/lib/local-portfolio';
 import { saveLocalWatchlist, loadLocalWatchlist } from '@/lib/local-watchlist';
@@ -36,8 +40,10 @@ import {
 } from '@/lib/onboarding-save';
 import { merged, saveOnboardingBeat, type Beat } from '@/lib/onboarding-beat';
 import { loadOnboardingSummary, saveOnboardingSummary } from '@/lib/onboarding-summary';
+import Link from 'next/link';
 import { loadOnboardingProgress, saveOnboardingProgress, clearOnboardingProgress } from '@/lib/onboarding-progress';
 import { isSupabaseConfigured, createSupabaseBrowserClient } from '@/lib/supabase/client';
+import { ChangeSetupMenu } from '@/components/onboarding/ChangeSetupMenu';
 import { OnboardingShell } from '@/components/onboarding/OnboardingShell';
 import { WelcomeHero } from '@/components/onboarding/WelcomeHero';
 import { OperatorProfileForm } from '@/components/onboarding/OperatorProfileForm';
@@ -79,6 +85,62 @@ const BEAT_STEPS: Record<Beat, number> = {
 /** The question after each one, in the order the setup checklist lists them. None means home. */
 const NEXT_BEAT: Partial<Record<Beat, Beat>> = { holdings: 'watchlist', watchlist: 'profile' };
 
+/** One answer as text that ignores key order and unset fields, to tell "left as it opened" from "changed". */
+const fingerprint = (answer: object | undefined) =>
+  JSON.stringify(
+    Object.entries(answer ?? {})
+      .filter(([, value]) => value !== undefined)
+      .sort(([a], [b]) => a.localeCompare(b)),
+  );
+
+/** What the Money or Alerts question opened on. `firstAnswer`: nothing was saved, so Continue saves what is shown. */
+interface OpenedAnswer {
+  beat: Beat;
+  firstAnswer: boolean;
+  shown: string;
+  alerts?: AlertPreferences;
+  /** The saved answer could not be read. Continue is refused: it would write this screen's defaults over it. */
+  unread: boolean;
+  /** Push is saved on, and shows off only because this browser has not granted it. Written back as saved. */
+  savedPush?: boolean;
+  /** The saved currency could not be read: the one shown is a stand-in, written only if the reader picks one. */
+  currencyUnread?: boolean;
+}
+
+const UNREAD_SAVED = 'Could not read your saved answers. Try again.';
+
+// The Money and Alerts questions open on the saved answer, never on blank defaults, and remember
+// what they opened on so an untouched Continue writes nothing over it.
+async function openOnSaved(beat: Beat, base: OnboardingState, opened: { current: OpenedAnswer | null }): Promise<OnboardingState> {
+  if (beat !== 'capital' && beat !== 'alerts') return base;
+  const saved = await loadSavedSetup(onDemoTour());
+  if (beat === 'capital') {
+    const capital: CapitalContext = { ...(saved.capital.state === 'saved' ? saved.capital.value : (base.capital ?? {})) };
+    // The account's currency can be saved while every money figure is unanswered, so it is read on its
+    // own. AUD is the default only when the account has none. When it cannot be read, AUD is shown as
+    // a stand-in and is not written (the form commits AUD itself when the field is empty).
+    const known = saved.currency.state === 'saved' ? saved.currency.value : saved.capital.state === 'saved' ? saved.capital.value.baseCurrency : undefined;
+    const currencyUnread = !known && saved.currency.state === 'unknown';
+    capital.baseCurrency = known ?? (currencyUnread ? 'AUD' : capital.baseCurrency || 'AUD');
+    opened.current = { beat, firstAnswer: saved.capital.state === 'none', shown: fingerprint(capital), unread: saved.capital.state === 'unknown', currencyUnread };
+    return { ...base, capital };
+  }
+  const alerts: AlertPreferences = { ...(saved.alerts.state === 'saved' ? saved.alerts.value : (base.alerts ?? DEFAULT_ALERTS)) };
+  // The panel turns Push off when this browser has not granted it; same reason. The saved choice is
+  // kept aside, so saving another switch does not write this browser's "off" over it.
+  const savedPush = saved.alerts.state === 'saved' && alerts.pushEnabled && getPushSupportStatus().permission !== 'granted';
+  if (alerts.pushEnabled && getPushSupportStatus().permission !== 'granted') alerts.pushEnabled = false;
+  opened.current = {
+    beat,
+    firstAnswer: saved.alerts.state === 'none',
+    shown: fingerprint(alerts),
+    alerts,
+    unread: saved.alerts.state === 'unknown',
+    ...(savedPush ? { savedPush: true } : {}),
+  };
+  return { ...base, alerts };
+}
+
 function logActivation(event: string, detail: { step?: number; path?: string } = {}): void {
   try {
     void accountSave('/api/activation', {
@@ -90,6 +152,18 @@ function logActivation(event: string, detail: { step?: number; path?: string } =
   } catch {
     /* telemetry must never break the flow */
   }
+}
+
+/** On the tour nothing reaches an account. Say so up front, with the way to change that. */
+function NotSignedInNotice() {
+  return (
+    <div className="rounded-cell border border-line-strong bg-panel px-3 pt-2 text-sm leading-snug text-ink-2">
+      <p>You are not signed in, so these answers are saved on this device only.</p>
+      <Link href="/auth/signup" className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-2">
+        Sign up to save them to an account
+      </Link>
+    </div>
+  );
 }
 
 export default function OnboardingPage() {
@@ -107,6 +181,21 @@ export default function OnboardingPage() {
    * checklist question, and returns home after the last one.
    */
   const [singleBeat, setSingleBeat] = useState<Beat | null>(null);
+  /** `?replay=1` ("Change my setup"): pick one answer to change, never the whole flow from blanks. */
+  const [changing, setChanging] = useState(false);
+  /** Opened from "Change my setup": the visit ends after this one question instead of moving on to the next. */
+  const onlyThisBeat = useRef(false);
+  const opened = useRef<OpenedAnswer | null>(null);
+  /** The saved Money or Alerts answer could not be read, so this visit can save nothing until it is. */
+  const [unreadSaved, setUnreadSaved] = useState(false);
+  /** Counts reads of the saved answer, so the question is drawn afresh on what a retry found. */
+  const [readAttempt, setReadAttempt] = useState(0);
+  const [rereading, setRereading] = useState(false);
+  const retryButton = useRef<HTMLButtonElement | null>(null);
+  /** Whether the reader moved the Push switch, or picked a currency, on this visit. */
+  const pushTouched = useRef(false);
+  const currencyPicked = useRef(false);
+
   const addedHoldings = useRef(new Set<string>());
   /**
    * The tickers the account already holds; null until read, or when it cannot be. The whole setup
@@ -146,6 +235,14 @@ export default function OnboardingPage() {
     if (params?.get('fresh') === '1') {
       clearOnboardingProgress();
     }
+    // ?replay=1 is "Change my setup". The questionnaire starts from blank defaults, and finishing
+    // it writes those over a saved book and saved answers - so a returning reader gets the list of
+    // single questions instead, each of which saves only its own answer.
+    if (params?.get('replay') === '1' && !params.get('beat')) {
+      setChanging(true);
+      setHydrated(true);
+      return;
+    }
     // ?beat=homescreen deep-links straight to the Add-to-Home-Screen beat - for reviewing,
     // demos and screenshots without replaying the questionnaire. Preview-only: its onDone just
     // advances homescreen -> complete and clears the checkpoint; it does NOT run handleFinish, so
@@ -170,11 +267,15 @@ export default function OnboardingPage() {
         setSingleBeat(beat as Beat);
         setHydrated(true);
       };
+      onlyThisBeat.current = params?.get('only') === '1';
       // The profile question opens on the saved answers, so Next cannot replace them unseen.
       if (beat === 'profile') {
         void loadSavedProfile().then((saved) => show(saved ? { ...base, profile: saved } : base));
       } else {
-        show(base);
+        void openOnSaved(beat as Beat, base, opened).then((loaded) => {
+          setUnreadSaved(Boolean(opened.current?.unread));
+          show(loaded);
+        });
       }
       return;
     }
@@ -233,6 +334,9 @@ export default function OnboardingPage() {
     }
   }, [hydrated, state, currentStep, phase]);
 
+  if (hydrated && changing) {
+    return <ChangeSetupMenu soloMode={!isSupabaseConfigured()} />;
+  }
   if (!hydrated || !state) {
     return null;
   }
@@ -276,7 +380,17 @@ export default function OnboardingPage() {
     logActivation('path_chosen', { path });
   };
 
+  // Nothing is known of the saved answer, so what is on screen is this page's defaults: saving one
+  // changed switch would write every default over the saved row. Continue points at "Try again".
+  const refusedUnread = () => {
+    if (!singleBeat || opened.current?.beat !== singleBeat || !opened.current.unread) return false;
+    retryButton.current?.focus();
+    retryButton.current?.scrollIntoView?.({ block: 'center' });
+    return true;
+  };
+
   const handleNext = () => {
+    if (refusedUnread()) return;
     // Position-based within the effective (possibly disqualifier-trimmed) step list.
     const idx = effectiveSteps.indexOf(currentStep);
     const next = idx >= 0 ? effectiveSteps[idx + 1] ?? null : null;
@@ -352,7 +466,25 @@ export default function OnboardingPage() {
   // One deferred question: save that answer only, then on to the next question, or home after the
   // last one - no Add-to-Home-Screen lesson, no success interstitial.
   const finishBeat = async (beat: Beat, demoTour: boolean, localMode: boolean) => {
-    const failed = await saveOnboardingBeat(beat, state, { localMode, demoTour, added: addedHoldings.current });
+    const was = opened.current?.beat === beat ? opened.current : null;
+    if (refusedUnread()) return;
+    const shownNow = beat === 'capital' ? fingerprint(state.capital) : beat === 'alerts' ? fingerprint(state.alerts) : '';
+    let toSave = state;
+    if (beat === 'alerts' && state.alerts && was?.savedPush && !pushTouched.current) {
+      toSave = { ...state, alerts: { ...state.alerts, pushEnabled: true } };
+    }
+    if (beat === 'capital' && state.capital && was?.currencyUnread && !currencyPicked.current) {
+      const capital = { ...state.capital };
+      delete capital.baseCurrency;
+      toSave = { ...state, capital };
+    }
+    const failed = await saveOnboardingBeat(beat, toSave, {
+      localMode,
+      demoTour,
+      added: addedHoldings.current,
+      untouched: Boolean(was && !was.firstAnswer && was.shown === shownNow),
+      openedAlerts: was?.alerts,
+    });
     if (shouldBlockCompletion(failed)) {
       setSaveError(`We could not save ${failed.join(', ')}. Your entries are kept - check your connection and tap Continue to retry.`);
       return;
@@ -361,7 +493,7 @@ export default function OnboardingPage() {
     if (localMode) stampDeviceOnboarded();
     clearOnboardingProgress();
     logActivation('beat_completed', { step: currentStep });
-    const next = NEXT_BEAT[beat];
+    const next = onlyThisBeat.current ? undefined : NEXT_BEAT[beat];
     if (!next) {
       router.replace('/');
       return;
@@ -376,6 +508,23 @@ export default function OnboardingPage() {
     setCurrentStep(BEAT_STEPS[next]);
   };
 
+  // Reads the saved answer again after a failed read. What the reader typed stays only if the read
+  // fails again; once it works the question opens on the saved answer, as it would have.
+  const retryRead = async () => {
+    if (!singleBeat || !state || rereading) return;
+    setRereading(true);
+    try {
+      const loaded = await openOnSaved(singleBeat, state, opened);
+      pushTouched.current = false;
+      currencyPicked.current = false;
+      setUnreadSaved(Boolean(opened.current?.unread));
+      setState(loaded);
+      setReadAttempt((attempt) => attempt + 1);
+    } finally {
+      setRereading(false);
+    }
+  };
+
   const handleFinish = async () => {
     if (isSaving) return;
     setIsSaving(true);
@@ -386,7 +535,7 @@ export default function OnboardingPage() {
     // demo tour skips cloud writes entirely (the local persistence below is the demo's truth)
     // and completes like the unconfigured demo does. A signed-in user never carries this cookie
     // through onboarding, so live saves are unaffected.
-    const demoTour = typeof document !== 'undefined' && /(?:^|;\s*)lyra_demo=1(?:;|$)/.test(document.cookie);
+    const demoTour = onDemoTour();
     const localMode = !isSupabaseConfigured() || demoTour;
 
     if (singleBeat) {
@@ -792,7 +941,10 @@ export default function OnboardingPage() {
         return (
           <CapitalContextForm
             capital={state.capital || {}}
-            onChange={(capital) => setState({ ...state, capital })}
+            onChange={(capital) => {
+              if (capital.baseCurrency !== state.capital?.baseCurrency) currencyPicked.current = true;
+              setState({ ...state, capital });
+            }}
             onNext={handleNext}
           />
         );
@@ -802,6 +954,7 @@ export default function OnboardingPage() {
           <AlertPreferencePanel
             alerts={state.alerts!}
             onChange={(alerts) => {
+              if (alerts.pushEnabled !== state.alerts?.pushEnabled) pushTouched.current = true;
               // The step switches Push off by itself where it is not granted; with it granted (turning
               // it on is what grants it) a move of the switch is the reader's own.
               if (alerts.pushEnabled !== state.alerts?.pushEnabled && pushIsGranted()) pushChanged.current = true;
@@ -831,6 +984,10 @@ export default function OnboardingPage() {
     }
   };
 
+  // Said before the answers are given, not after the save (audit V4-020). Read after mount so the
+  // server and the first client paint agree.
+  const unsavedNotice = hydrated && isSupabaseConfigured() && onDemoTour();
+
   const getVisual = () => {
     switch (currentStep) {
       case 1:
@@ -851,11 +1008,30 @@ export default function OnboardingPage() {
       totalSteps={totalStepsInPath}
       canGoBack={true}
       onBack={handleBack}
+      single={singleBeat !== null}
+      notice={unsavedNotice ? <NotSignedInNotice /> : undefined}
       visual={getVisual()}
       mobileVisual={currentStep === 1 || currentStep === 3 /* Welcome + Market Universe have headroom for a compact strip */}
     >
       <SceneSlider sceneIndex={stepIndex}>
-        {renderStep()}
+        {singleBeat === 'holdings' && !isSupabaseConfigured() && (
+          <p className="mb-3 text-sm leading-snug text-ink-2">Adding a ticker you already hold replaces its shares and price.</p>
+        )}
+        {singleBeat && unreadSaved && (
+          <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-sm leading-snug text-negative-soft">
+            <span>{UNREAD_SAVED}</span>
+            <button
+              ref={retryButton}
+              type="button"
+              onClick={() => void retryRead()}
+              disabled={rereading}
+              className="min-h-[44px] rounded-cell border border-negative/40 px-3 text-sm font-semibold text-ink-title disabled:opacity-60"
+            >
+              {rereading ? 'Reading' : 'Try again'}
+            </button>
+          </div>
+        )}
+        <Fragment key={readAttempt}>{renderStep()}</Fragment>
         {singleBeat && saveError && (
           <p role="alert" className="mt-3 rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-[12px] leading-snug text-negative-soft">
             {saveError}

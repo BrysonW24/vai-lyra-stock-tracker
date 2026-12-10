@@ -91,6 +91,8 @@ type PortfolioPositionRecord = {
   purchase_date: string | null;
   notes: string | null;
   is_active: boolean | null;
+  /** When the lot was last edited (quantity, price). */
+  updated_at?: string | null;
 };
 
 type PortfolioOverlayRecord = {
@@ -397,7 +399,10 @@ function mapPortfolio(
       const cost = position.average_buy_price * position.quantity + (position.brokerage_fee ?? 0);
       // Same freshness rule as the symbol overlay above: an old overlay with no shared signal is price-only.
       const lotRecord = overlayByLot.get(position.id) ?? null;
-      const lotOverlay = signal || isRecent(lotRecord) ? lotRecord : null;
+      // A lot edited after the scan that wrote its overlay (a quantity change, say) has a value the overlay
+      // does not know: price x quantity until the next scan rewrites it, shared signal or not.
+      const editedSince = lotRecord != null && position.updated_at != null && Date.parse(lotRecord.candle_time) < Date.parse(position.updated_at);
+      const lotOverlay = (signal || isRecent(lotRecord)) && !editedSince ? lotRecord : null;
       const marketValue = lotOverlay?.market_value ?? currentPrice * position.quantity;
       // No cost saved: no gain, whatever the overlay worked out from a zero cost.
       const costed = position.average_buy_price > 0;

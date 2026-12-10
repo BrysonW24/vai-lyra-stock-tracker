@@ -49,6 +49,12 @@ export const SIMPLE_NAV_HREFS = ['/', '/portfolio', '/intelligence', '/awards', 
 export const SHORT_NAV_COOKIE = 'lyra_short_nav';
 export const SHORT_NAV_HREFS = ['/', '/portfolio', '/watchlist'] as const;
 
+/**
+ * One name per page: the first page is "Home" in Simple view (its heading, the phone bar), so the
+ * rail and the Explore menu call it that too. Full view's first page is the Command desk.
+ */
+export const SIMPLE_NAV_NAMES: Readonly<Record<string, string>> = { '/': 'Home' };
+
 /** Where the short bar calls a page something plainer than the rest of the app does. */
 export const SHORT_NAV_NAMES: Readonly<Record<string, string>> = { '/': 'Today' };
 
