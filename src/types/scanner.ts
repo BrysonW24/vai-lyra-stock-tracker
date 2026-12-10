@@ -165,6 +165,10 @@ export interface WatchlistRow {
   /** Explicit buy-price target, or null when the rule watches on signal score only (never
    *  the current price masquerading as a target - the 2026-07-27 audit V4 fix). */
   targetBuyZone: number | null;
+  /** Set when a share split touches the level (level-splits.ts). */
+  levelNote?: string;
+  /** The level could not be checked: no trigger and no distance, and targetBuyZone is what was typed. */
+  levelUnchecked?: boolean;
   currentPrice: number;
   distanceToTarget: number;
   signalScore: number;

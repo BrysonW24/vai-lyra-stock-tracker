@@ -23,7 +23,8 @@ const createSupabaseServerClient = vi.fn();
 vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: () => createSupabaseServerClient() }));
 vi.mock('@/lib/live-signals', () => ({ applyLiveSignals: async (signals: unknown) => signals }));
 const lookupMarketQuote = vi.fn();
-vi.mock('@/lib/market/corporate-actions', () => ({ readHoldingActions: async () => ({}) }));
+const readActions = vi.fn(async (_symbol: string): Promise<unknown> => ({ splits: [] }));
+vi.mock('@/lib/market/corporate-actions', () => ({ readHoldingActions: async () => ({}), readActions: (symbol: string) => readActions(symbol) }));
 vi.mock('@/lib/market/quote', () => ({ lookupMarketQuote: (symbol: string) => lookupMarketQuote(symbol) }));
 
 import { getDashboardData } from '@/lib/data';
@@ -141,6 +142,40 @@ describe('getDashboardData in live mode', () => {
     tables.portfolio_signal_overlay = { data: [scoredOverlay('2020-01-02T00:00:00Z')], error: null };
     const [holding] = (await getDashboardData()).portfolio;
     expect(holding).toMatchObject({ scanned: false, signalScore: 0 });
+  });
+
+  it('reads a watch level set before a share split in the new shares, or not at all', async () => {
+    const row = { id: 'w1', symbol: 'CBA.AX', target_price: 1000, target_signal_score: null, notes: null, is_active: true };
+    const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    readActions.mockResolvedValue({ splits: [{ date: ago(10).slice(0, 10), factor: 10, label: '10-for-1' }] });
+    lookupMarketQuote.mockResolvedValue({ valid: true, price: 110, currency: 'AUD' });
+
+    // Set before the split: $1,000 is $100 in today's shares.
+    tables.watchlist_items = { data: [{ ...row, created_at: ago(40), updated_at: ago(40) }], error: null };
+    let [watch] = (await getDashboardData()).watchlist;
+    expect(watch.targetBuyZone).toBe(100);
+    expect(watch.distanceToTarget).toBeCloseTo(10, 5);
+    expect(watch.levelNote).toContain('reads your level as');
+
+    // Set after it: as typed.
+    tables.watchlist_items = { data: [{ ...row, created_at: ago(40), updated_at: ago(2) }], error: null };
+    [watch] = (await getDashboardData()).watchlist;
+    expect(watch.targetBuyZone).toBe(1000);
+    expect(watch.levelNote).toBeUndefined();
+
+    // No date at all: not checked.
+    tables.watchlist_items = { data: [row], error: null };
+    [watch] = (await getDashboardData()).watchlist;
+    expect(watch).toMatchObject({ levelUnchecked: true, triggerState: 'not_ready', alertStatus: 'Not checked' });
+    expect(watch.distanceToTarget).toBeNaN();
+    expect(watch.levelNote).toContain('set before a share split');
+
+    // History unreadable: not checked.
+    readActions.mockResolvedValue(null);
+    [watch] = (await getDashboardData()).watchlist;
+    expect(watch.levelUnchecked).toBe(true);
+    expect(watch.levelNote).toContain('unavailable');
+    readActions.mockResolvedValue({ splits: [] });
   });
 
   it('prices an unscanned watchlist name and measures distance to its target', async () => {

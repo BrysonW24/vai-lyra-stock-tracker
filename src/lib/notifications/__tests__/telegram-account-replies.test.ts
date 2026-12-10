@@ -22,6 +22,8 @@ describe('/why /level /goal /week /when', () => {
     const { db, reply } = ask('level', 'nvda $120', () => ({ data: [{ symbol: 'NVDA' }] }));
     expect(await reply).toContain('your NVDA level is $120.00');
     expect(db.calls[0]).toMatchObject({ table: 'watchlist_items', op: 'update', payload: { target_price: 120 } });
+    // Dated, so a level read across a share split knows when it was set.
+    expect(db.calls[0].payload).toHaveProperty('updated_at');
     expect(JSON.stringify(db.calls[0])).toContain('u1');
   });
 

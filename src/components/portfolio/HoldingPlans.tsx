@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { formatCurrency } from '@/lib/format';
-import { isBlank, loadDevicePlans, normalisePlan, PLAN_REASON_MAX, saveDevicePlan, type HoldingPlan, type PlanRead } from '@/lib/holding-plans';
+import { readLevel, type SplitHistory } from '@/lib/level-splits';
+import { isBlank, loadDevicePlans, normalisePlan, PLAN_REASON_MAX, datedLevel, saveDevicePlan, type HoldingPlan, type PlanRead } from '@/lib/holding-plans';
 
 interface Held {
   symbol: string;
@@ -21,7 +22,19 @@ interface Draft {
 const field = 'w-full rounded-cell border border-line bg-chrome px-2 py-1.5 text-xs text-ink';
 
 /** "Why you own it, your level, your review date" for each holding - the person's own words. */
-export function HoldingPlans({ holdings, solo, todayIso, onRead }: { holdings: Held[]; solo: boolean; todayIso: string; onRead?: (read: PlanRead) => void }) {
+export function HoldingPlans({
+  holdings,
+  solo,
+  todayIso,
+  onRead,
+  splitHistory,
+}: {
+  holdings: Held[];
+  solo: boolean;
+  todayIso: string;
+  onRead?: (read: PlanRead) => void;
+  splitHistory?: (symbol: string) => SplitHistory;
+}) {
   const [plans, setPlans] = useState<Map<string, Stored>>(new Map());
   const [owner, setOwner] = useState<string | null>(null);
   const [deviceOnly, setDeviceOnly] = useState(solo);
@@ -82,7 +95,11 @@ export function HoldingPlans({ holdings, solo, todayIso, onRead }: { holdings: H
       setPlans((current) => {
         const updated = new Map(current);
         if (isBlank(plan)) updated.delete(plan.symbol);
-        else updated.set(plan.symbol, { ...plan, onDevice: !account });
+        // The account stamps every save; the device keeps the date of an unchanged level.
+        else {
+          const dated = account ? { ...plan, levelSetAt: new Date().toISOString() } : datedLevel(plan, current.get(plan.symbol));
+          updated.set(plan.symbol, { ...dated, onDevice: !account });
+        }
         return updated;
       });
       setDraft(null);
@@ -132,6 +149,9 @@ export function HoldingPlans({ holdings, solo, todayIso, onRead }: { holdings: H
                   <div className="mt-1 space-y-0.5 text-xs leading-5 text-ink-2">
                     {plan.reason && <p className="whitespace-pre-wrap break-words">{plan.reason}</p>}
                     {plan.level !== null && <p>Your level: {formatCurrency(plan.level, currency)}</p>}
+                    {plan.level !== null && splitHistory && (
+                      <p className="text-sm text-accent empty:hidden">{readLevel(symbol, plan.level, plan.levelSetAt, splitHistory(symbol)).note}</p>
+                    )}
                     {plan.reviewDate && (
                       <p className={todayIso && plan.reviewDate <= todayIso ? 'text-accent' : undefined}>
                         Review date: {plan.reviewDate}

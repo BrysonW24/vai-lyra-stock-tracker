@@ -1,6 +1,6 @@
 /** The account book, read across share splits before any screen or answer uses it. */
 import { holdingSplit, inNewShares, splitNote } from '@/lib/holding-splits';
-import { readHoldingActions } from '@/lib/market/corporate-actions';
+import { readActions, readHoldingActions, type CorporateActions } from '@/lib/market/corporate-actions';
 import { lookupMarketQuote } from '@/lib/market/quote';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
 import type { PortfolioHolding } from '@/types/scanner';
@@ -62,4 +62,16 @@ export async function withSplits(
     }),
   );
   return changed ? withPortfolioWeights(rows) : portfolio;
+}
+
+/** Split history for the names a reader has a level on; a name not answered in time is null. */
+export async function splitHistories(symbols: string[], nowMs: number = Date.now()): Promise<Map<string, CorporateActions | null>> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), BUDGET_MS);
+  });
+  const entries = await Promise.all(
+    [...new Set(symbols)].map(async (symbol) => [symbol, await Promise.race([readActions(symbol, nowMs).catch(() => null), late])] as const),
+  ).finally(() => clearTimeout(timer));
+  return new Map(entries);
 }

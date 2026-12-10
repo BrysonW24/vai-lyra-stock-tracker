@@ -6,6 +6,20 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.177.0] - 2026-12-10
+
+Share splits reach your price levels; no setup events without an account; tiles fit a phone.
+
+### Changed
+
+- Without an account, setup no longer sends the app setup-step events
+- Without an account, opening a ticker, theme or candidate no longer sends the app opening event
+- On a narrow screen the summary tiles wrap or step down a size, so values, gains and labels are no longer cut off.
+- When share splits could not be read, the Largest tile names no holding.
+- A watch or plan price level set before a share split is now read in the new shares, and the screen says so. Your saved number is not changed.
+- Where Lyra cannot tell when a level was set, or cannot read the split history, it does not check the level: no trigger and no distance, and it asks you to set the level again.
+- A watch price set before a share split now reaches Ask Lyra in the new shares. Where it cannot be checked, Lyra says so and gives no distance from it.
+
 ## [0.176.0] - 2026-12-07
 
 Share splits counted in chat and marked where unchecked.
@@ -3895,7 +3909,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...HEAD
+[0.177.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.177.0
 [0.176.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.6...v0.176.0
 [0.175.6]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.5...v0.175.6
 [0.175.5]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.175.4...v0.175.5

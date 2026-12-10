@@ -80,7 +80,8 @@ function sanitiseSoloContext(input: unknown): SoloDeviceContext | null {
           const row = item as Record<string, unknown>;
           const symbol = String(row.symbol ?? '').toUpperCase().trim();
           const targetBuyPrice = boundedNumber(row.targetBuyPrice, 0.000001, 100_000_000);
-          return SYMBOL_RE.test(symbol) ? { symbol, ...(targetBuyPrice ? { targetBuyPrice } : {}) } : null;
+          const level = row.level === 'adjusted' || row.level === 'before_split' || row.level === 'unavailable' ? row.level : null;
+          return SYMBOL_RE.test(symbol) ? { symbol, ...(targetBuyPrice ? { targetBuyPrice } : {}), ...(level ? { level } : {}) } : null;
         })
         .filter((item): item is SoloDeviceContext['watchlist'][number] => item !== null)
     : [];

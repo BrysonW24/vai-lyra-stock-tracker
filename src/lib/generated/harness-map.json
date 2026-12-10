@@ -470,6 +470,8 @@
         "src/lib/sec/",
         "src/lib/holding-splits.ts",
         "src/lib/holding-splits-server.ts",
+        "src/lib/level-splits.ts",
+        "src/lib/use-split-history.ts",
         "src/lib/request-holding-actions.ts",
         "src/lib/request-quote.ts",
         "src/app/api/holdings"

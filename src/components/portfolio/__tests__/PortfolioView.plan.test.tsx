@@ -7,6 +7,7 @@ import type { DashboardData } from '@/types/scanner';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('@/lib/use-solo-quotes', () => ({ useSoloQuotes: () => ({}) }));
+vi.mock('@/lib/use-split-history', () => ({ useSplitHistory: () => () => ({ splits: [] }) }));
 
 beforeEach(() => {
   const store = new Map<string, string>();

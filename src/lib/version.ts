@@ -23,6 +23,20 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.177.0',
+    date: '2026-12-10',
+    title: 'Share splits reach your price levels; no setup events without an account; tiles fit a phone',
+    highlights: [
+      'Without an account, setup no longer sends the app setup-step events',
+      'Without an account, opening a ticker, theme or candidate no longer sends the app opening event',
+      'On a narrow screen the summary tiles wrap or step down a size, so values, gains and labels are no longer cut off.',
+      'When share splits could not be read, the Largest tile names no holding.',
+      'A watch or plan price level set before a share split is now read in the new shares, and the screen says so. Your saved number is not changed.',
+      'Where Lyra cannot tell when a level was set, or cannot read the split history, it does not check the level: no trigger and no distance, and it asks you to set the level again.',
+      'A watch price set before a share split now reaches Ask Lyra in the new shares. Where it cannot be checked, Lyra says so and gives no distance from it.',
+    ],
+  },
+  {
     version: '0.176.0',
     date: '2026-12-07',
     title: 'Share splits counted in chat and marked where unchecked',
