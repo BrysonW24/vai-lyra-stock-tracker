@@ -26,10 +26,12 @@ const fieldError = 'mt-1 text-xs text-negative';
 type FieldErrors = Partial<Record<'reason' | 'level' | 'reviewDate', string>>;
 
 /** What is wrong with the draft, in the reader's words, or nothing. */
-function check(draft: Draft, stored: HoldingPlan | undefined, todayIso: string): FieldErrors {
+function check(draft: Draft, stored: HoldingPlan | undefined, todayIso: string, levelHalfTyped = false): FieldErrors {
   const errors: FieldErrors = {};
   const level = draft.level.trim();
-  if (level !== '' && !(Number(level) > 0)) errors.level = 'Your level must be a price above 0.';
+  // A number box holds '' for a half-typed value such as "1e": that is not a blank level.
+  if (levelHalfTyped && level === '') errors.level = 'Your level must be a price above 0. Finish the number, or clear the box for no level.';
+  else if (level !== '' && !(Number(level) > 0)) errors.level = 'Your level must be a price above 0.';
   // A date already saved may stay; a new one has to be today or later.
   if (draft.reviewDate && todayIso && draft.reviewDate < todayIso && draft.reviewDate !== stored?.reviewDate) {
     errors.reviewDate = 'That review date has passed. Pick today or a later day.';
@@ -71,12 +73,14 @@ export function HoldingPlans({
   const openers = useRef(new Map<string, HTMLButtonElement>());
   const returnTo = useRef<string | null>(null);
   const editingSymbol = draft?.symbol ?? null;
+  const levelHalfTyped = useRef(false);
 
   function open(symbol: string) {
     const plan = plans.get(symbol);
     setError(null);
     setFieldErrors({});
     setSaved(null);
+    levelHalfTyped.current = false;
     setDraft({ symbol, reason: plan?.reason ?? '', level: plan?.level?.toString() ?? '', reviewDate: plan?.reviewDate ?? '' });
   }
 
@@ -138,7 +142,7 @@ export function HoldingPlans({
   async function save(next: Draft) {
     const plan = normalisePlan(next);
     if (!plan) return;
-    const wrong = check(next, plans.get(next.symbol), todayIso);
+    const wrong = check(next, plans.get(next.symbol), todayIso, levelHalfTyped.current);
     setFieldErrors(wrong);
     if (Object.keys(wrong).length > 0) return;
     setSaving(true);
@@ -283,7 +287,10 @@ export function HoldingPlans({
                         aria-invalid={fieldErrors.level ? true : undefined}
                         aria-describedby={`plan-level-${symbol}-${fieldErrors.level ? 'error' : 'hint'}`}
                         value={draft.level}
-                        onChange={(e) => setDraft({ ...draft, level: e.target.value })}
+                        onChange={(e) => {
+                          levelHalfTyped.current = e.target.validity?.badInput === true;
+                          setDraft({ ...draft, level: e.target.value });
+                        }}
                       />
                       {fieldErrors.level ? (
                         <p id={`plan-level-${symbol}-error`} role="alert" className={fieldError}>
