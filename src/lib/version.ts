@@ -29,6 +29,7 @@ export const RELEASES: Release[] = [
     highlights: [
       'The awards page no longer shows example awards that named real companies with made-up figures. It lists only live federal awards from USAspending.gov.',
       'With no live awards, it says what will appear there, where it comes from, when it last checked, and that Australian awards are not connected yet.',
+      'Home and the awards feed no longer mix example awards in with live ones: the server returns only live USAspending awards, or none.',
     ],
   },
   {

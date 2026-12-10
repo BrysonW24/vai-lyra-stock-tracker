@@ -4,6 +4,7 @@ import { ArrowRight } from 'lucide-react';
 import type { DashboardData } from '@/types/scanner';
 import type { IntelligenceItem } from '@/lib/intelligence';
 import type { GovAward } from '@/lib/gov-awards';
+import type { GovAwardsProvenance } from '@/lib/ingestion/usaspending';
 import type { LifecycleCandidate } from '@/lib/small-cap-lifecycle';
 import type { Theme } from '@/lib/world-radar';
 import type { SetupStatus } from '@/lib/setup-status';
@@ -52,7 +53,7 @@ export interface SimpleHomeProps {
   news: IntelligenceItem[];
   newsSource: 'live' | 'sample' | 'unavailable';
   awards: GovAward[];
-  awardsSource: 'live' | 'mixed' | 'sample';
+  awardsSource: GovAwardsProvenance;
   /** Small caps whose backing profile names a government body. */
   govBackedCaps: LifecycleCandidate[];
   /** Top themes by authored research score, highest first. */
@@ -190,7 +191,7 @@ export function SimpleHome({
         href="/awards"
         linkLabel="All awards"
         label={
-          awardsSource === 'live' ? null : (
+          awardsSource === 'live' || awardsSource === 'none' ? null : (
             <DataLabel kind="sample" phrase={awardsSource === 'mixed' ? 'Some of this is example data' : 'Example data'} />
           )
         }
