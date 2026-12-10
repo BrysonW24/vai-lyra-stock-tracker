@@ -141,24 +141,43 @@ class EmergingWinnerRepo:
         in demo mode. Includes id + payload so features@T can be rebuilt."""
         if not self.client:
             return []
-        res = (
-            self.client.table("emerging_winner_predictions")
+        from workers.stock_scanner.supabase_repo import every_row
+
+        return every_row(
+            lambda: self.client.table("emerging_winner_predictions")
             .select("id, symbol, predicted_at, probability, winner_similarity, ordinal_stage, "
                     "stage_label, completeness, payload")
             .order("predicted_at", desc=True)
-            .limit(limit)
-            .execute()
+            .order("id"),
+            limit,
         )
-        return list(res.data or [])
+
+    def fetch_predictions_before(self, cutoff_iso: str) -> list[dict]:
+        """Every prediction made on or before `cutoff_iso`, oldest first, WITHOUT the heavy payload: what
+        outcome maturation needs (id, symbol, predicted_at). Paged, so it sees the whole ledger."""
+        if not self.client:
+            return []
+        from workers.stock_scanner.supabase_repo import every_row
+
+        return every_row(
+            lambda: self.client.table("emerging_winner_predictions")
+            .select("id, symbol, predicted_at")
+            .lte("predicted_at", cutoff_iso)
+            .order("predicted_at")
+            .order("id")
+        )
 
     def fetch_outcomes(self, limit: int = 5000) -> list[dict]:
         """Matured first-touch outcomes (the label side). [] in demo mode."""
         if not self.client:
             return []
-        res = (
-            self.client.table("emerging_winner_outcomes")
+        from workers.stock_scanner.supabase_repo import every_row
+
+        return every_row(
+            lambda: self.client.table("emerging_winner_outcomes")
             .select("prediction_id, symbol, horizon_days, forward_return_pct, barrier_hit")
-            .limit(limit)
-            .execute()
+            .order("prediction_id")
+            .order("horizon_days"),
+            limit,
+            fail_if_truncated=True,  # a short list of matured outcomes would re-mature (overwrite) them
         )
-        return list(res.data or [])
