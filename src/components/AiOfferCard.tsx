@@ -76,7 +76,7 @@ export function AiOfferCard() {
         >
           <X size={13} />
         </button>
-        <div className="flex items-start gap-2.5 pr-7">
+        <div className="flex items-start gap-2.5 pr-11 sm:pr-7">
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-cell border border-pending/30 bg-blue-tint text-pending">
             <Sparkles size={15} />
           </span>
