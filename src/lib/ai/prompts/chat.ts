@@ -97,7 +97,7 @@ function tickerWords(text: string): string[] {
 }
 
 /** True when every known ticker a follow-up names is one the reader has mentioned or holds. */
-function namesOnlyAllowedTickers(question: string, allowed: ReadonlySet<string>): boolean {
+export function namesOnlyAllowedTickers(question: string, allowed: ReadonlySet<string>): boolean {
   return tickerWords(question).every((word) => allowed.has(word));
 }
 
