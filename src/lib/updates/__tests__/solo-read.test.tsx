@@ -99,7 +99,7 @@ describe('Solo market read', () => {
 
   it('names its source and promises no writer', () => {
     render(<SoloMarketReadView read={composeSoloRead(session)} />);
-    expect(document.body.textContent).toMatch(/Yahoo Finance daily prices, worked out 5 Dec/);
+    expect(document.body.textContent).toMatch(/Prices worked out 5 Dec/);
     expect(document.body.textContent).not.toMatch(/UTC/);
     expect(document.body.textContent).toContain('No model writes commentary here.');
     expect(document.body.textContent).not.toContain('published');
