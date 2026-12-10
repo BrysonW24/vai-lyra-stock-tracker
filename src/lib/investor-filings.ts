@@ -25,7 +25,7 @@ export interface FilingRow {
   options: OptionLine[] | null;
 }
 
-const ACTIONS: Record<string, InvestorAction> = { new: 'new', increase: 'increase', reduce: 'reduce', exit: 'exit', hold: 'hold', unknown: 'listed' };
+const ACTIONS: Record<string, InvestorAction> = { new: 'new', increase: 'increase', reduce: 'reduce', exit: 'exit', options_only: 'sold_options', hold: 'hold', unknown: 'listed' };
 
 /** One manager's newest filing as the page's Investor shape. The roster supplies the words; the filing supplies every number and date. */
 export function investorFromFiling(roster: Investor, filing: FilingRow): Investor {
@@ -34,13 +34,17 @@ export function investorFromFiling(roster: Investor, filing: FilingRow): Investo
   const moves: InvestorMove[] = (filing.positions ?? []).map((p) => {
     const beside = optionFor(p.cusip)
       .filter((o) => o.pct_of_shares_book != null)
-      .map((o) => `${o.kind} options on it worth ${o.pct_of_shares_book!.toFixed(1)}% of the shares book`);
+      .map((o) => `${o.kind} options over shares worth ${o.pct_of_shares_book!.toFixed(1)}% of its share book`);
+    // A name with no shares left but options still reported is not "exited": the book holds calls or puts on it.
+    const kinds = [...new Set(optionFor(p.cusip).map((o) => o.kind))];
+    const soldButOptions = p.action === 'options_only' || (p.action === 'exit' && kinds.length > 0);
     return {
       symbol: p.symbol ?? '',
       name: p.name,
-      action: ACTIONS[p.action] ?? 'listed',
+      action: soldButOptions ? 'sold_options' : (ACTIONS[p.action] ?? 'listed'),
+      ...(soldButOptions && kinds.length ? { optionsHeld: kinds.map((k) => `${k}s`).join(' and ') } : {}),
       ...(p.weight_pct != null ? { weightPct: Math.round(p.weight_pct * 1000) / 1000 } : {}),
-      ...(beside.length ? { note: `Also reports ${beside.join(' and ')} - not counted in the weight.` } : {}),
+      ...(beside.length ? { note: `Also reports ${beside.join(' and ')}. That is the value of the shares the options cover, not what the options cost, and it is not counted in the weight.` } : {}),
     };
   });
   const shown: InvestorOption[] = options

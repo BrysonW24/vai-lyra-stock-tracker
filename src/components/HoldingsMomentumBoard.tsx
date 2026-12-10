@@ -12,6 +12,7 @@ import { HoldingSetupSlide } from '@/components/HoldingSetupSlide';
 import { HoldingIntelSlide, type HoldingIntel } from '@/components/HoldingIntelSlide';
 import { formatCompactCurrency, formatCurrency, formatSignedNumber, formatSignedPercent, toneClass } from '@/lib/format';
 import { loadLocalHoldings } from '@/lib/local-portfolio';
+import { SAMPLE_READ_NOTE, sinceRead } from '@/components/tickers/ScanDeltaPanel';
 
 interface HoldingsMomentumBoardProps {
   holdings: PortfolioHolding[];
@@ -30,12 +31,18 @@ function amountSpent(holding: PortfolioHolding): number {
   return holding.quantity * holding.averagePrice;
 }
 
-function readLine(scoreDelta: number, histDelta: number): string {
+/**
+ * One line on how the score moved. `since` names the two reads being compared (sinceRead): the
+ * previous trading day for a daily read, the last scan only for a stored hourly scan. An empty
+ * `since` is a sample row, which compares nothing: the line says that and describes no change.
+ */
+export function readLine(scoreDelta: number, histDelta: number, since: string): string {
+  if (!since) return SAMPLE_READ_NOTE;
   const pressureFading = histDelta > 0;
-  if (scoreDelta >= 3 && pressureFading) return 'Strengthening - score rising and downward pressure easing.';
-  if (scoreDelta >= 3) return 'Setup score grinding higher since the last scan.';
-  if (scoreDelta <= -3) return 'Cooling off - score has slipped since the last scan.';
-  return 'Holding steady - little change since the last scan.';
+  if (scoreDelta >= 3 && pressureFading) return `Strengthening - score rising and downward pressure easing ${since}.`;
+  if (scoreDelta >= 3) return `Setup score grinding higher ${since}.`;
+  if (scoreDelta <= -3) return `Cooling off - score has slipped ${since}.`;
+  return `Holding steady - little change ${since}.`;
 }
 
 export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null, pageMode = 'demo' }: HoldingsMomentumBoardProps) {
@@ -351,7 +358,7 @@ export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null
               </div>
               )}
 
-              <p className="mt-1 text-[11px] leading-snug text-ink-2">{readLine(signal.scoreDelta, signal.histDelta)}</p>
+              <p className="mt-1 text-[11px] leading-snug text-ink-2">{readLine(signal.scoreDelta, signal.histDelta, sinceRead(signal, pageMode === 'solo'))}</p>
             </div>
           );
         })}

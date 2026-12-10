@@ -332,7 +332,7 @@ export default async function OverviewPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       <span className="font-mono text-sm font-semibold text-ink">{signal.symbol}</span>
-                      <StatusBadge status={signal.status} />
+                      <StatusBadge status={signal.status} signal={signal} />
                     </div>
                     <p className="mt-0.5 truncate font-mono text-[10px] text-ink-2">
                       RSI {formatNumber(signal.rsi)}{trendArrow(signal.rsiDelta)} | Hist {formatNumber(signal.macdHistogram, 2)}{trendArrow(signal.histDelta)} | Vol {formatNumber(signal.volumeRatio, 2)}x | Low {formatPercent(signal.distanceFromLow)}
@@ -374,7 +374,7 @@ export default async function OverviewPage() {
                     <td className="px-3 py-2">{formatNumber(signal.macdHistogram, 2)}{trendArrow(signal.histDelta)}</td>
                     <td className="px-3 py-2">{formatNumber(signal.volumeRatio, 2)}x</td>
                     <td className="px-3 py-2">{formatPercent(signal.distanceFromLow)}</td>
-                    <td className="px-3 py-2"><StatusBadge status={signal.status} /></td>
+                    <td className="px-3 py-2"><StatusBadge status={signal.status} signal={signal} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -388,6 +388,8 @@ export default async function OverviewPage() {
   return (
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
+        {/* The page's one main heading (audit V4-154). Read out, not drawn. */}
+        <h1 className="sr-only">Command</h1>
         <ProductTour />
 
         {setupStatus.signedIn ? <SetupChecklist status={setupStatus} /> : <GettingStartedBanner />}

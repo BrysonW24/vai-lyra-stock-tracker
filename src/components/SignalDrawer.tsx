@@ -1,5 +1,6 @@
 'use client';
 
+import { risingNote } from '@/lib/prime-setups';
 import Link from 'next/link';
 import { TrackRecordLink } from '@/components/track-record/TrackRecordLink';
 import { bumpAiUsage } from '@/lib/usage-store';
@@ -199,12 +200,13 @@ export function SignalDrawer({ signal: snapshot, onClose }: { signal: SignalRow 
       badge={
         <span className="mb-1 inline-flex items-center gap-1.5">
           <TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={16} />
-          <StatusBadge status={signal.status} />
+          <StatusBadge status={signal.status} signal={signal} />
           <span className={`font-mono text-[11px] ${toneClass(signal.scoreDelta)}`}>{formatSignedNumber(signal.scoreDelta, 0)}</span>
         </span>
       }
     >
       <p className="text-[11px] leading-snug text-ink-2">{HELP.score}</p>
+      {risingNote(signal) && <p className="text-xs leading-snug text-ink-2">{risingNote(signal)}</p>}
 
       <p className="font-mono text-[10px] text-ink-dim">
         {fresh
