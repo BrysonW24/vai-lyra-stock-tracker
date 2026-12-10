@@ -6,6 +6,25 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.199.0] - 2026-12-11
+
+Train 43.
+
+### Changed
+
+- Setup Back and the bar editor say why they wait: On the first setup step, Back says there is nothing to go back to yet.
+- The learning path on the Education page follows the theme, so an opened lesson stays readable in light: Opening a lesson on the Education learning path turned its header black and hid the title in the light theme, because the panel used fixed dark colours. It now uses the theme colours, so a lesson is readable in both.
+- /today says each thing once and names the setup properly
+- Settings: the name list never says Unknown: On the settings page a sector, industry or exchange Lyra does not have is a dash in the table and left off the phone card, in place of the word Unknown.
+- The after-setup tour is four screens and no longer sells the trading bot or the six-model engine: The tour on the activation page was six screens and spent two of them on the Live Trading Bot and the six-model engine, which a new reader cannot use yet. It is now four (market, momentum, console, ready) and says Tour 1 of 4.
+- The watch rule form and your watch rules show what a name costs now: The watch rule form now checks the ticker before saving: letters, numbers, dots and dashes, up to ten, with a sentence under the box saying what to type. A typo no longer becomes a name on your watchlist.
+- Solo story names its real source: On Solo the market story no longer says Lyra scan, which Solo never runs. Its lines name the price service the figures come from, and the Drew on line says the same.
+- Track record: every horizon says how long was followed and how many setups: Each track record figure now reads "after 20 trading days, 34 setups", and a horizon no setup has reached shows no rate, only that none has been followed that long yet.
+- The Simple / Full switch says once what each view holds: The first time you see the Simple / Full switch, a short note under it says Simple shows the essentials and Full adds every research page, the detailed tables and a menu bar you can arrange. It closes for good on Got it or when you pick a view, and the settings page shows the switch without it.
+- The tile strip says what its figures are as of: The strip of tiles on Home no longer says As of last scan, which Solo never runs. It says the session the figures are from, such as As of close, Wed 9 Dec, read from the newest price time, and shows nothing when there is no time.
+- Company logos are served from Lyra, not a third-party favicon service: A ticker with a stored logo shows it from Lyra; one without shows its letter badge. No logo request leaves your browser for a third party.
+- A CI check fails any commit that carries merge-conflict markers (row 611)
+
 ## [0.198.0] - 2026-12-11
 
 Train 42.
