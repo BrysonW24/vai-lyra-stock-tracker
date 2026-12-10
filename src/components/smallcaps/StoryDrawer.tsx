@@ -47,7 +47,7 @@ function MiniBar({ label, value }: { label: string; value: number }) {
   const pct = Math.min(100, Math.abs(value));
   return (
     <div className="flex items-center gap-1">
-      <span className="w-[52px] shrink-0 max-md:w-24 md:truncate text-[8px] max-md:text-xs uppercase tracking-[0.08em] text-ink-3">{label}</span>
+      <span className="w-[52px] shrink-0 max-md:w-28 md:truncate text-[8px] max-md:text-xs uppercase tracking-[0.08em] text-ink-3">{label}</span>
       <span className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-panel">
         <span className={`absolute inset-y-0 left-0 rounded-full ${barTone(value)}`} style={{ width: `${pct}%` }} />
       </span>
