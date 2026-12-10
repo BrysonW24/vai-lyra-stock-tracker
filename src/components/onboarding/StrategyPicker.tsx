@@ -302,6 +302,15 @@ export function StrategyPicker({ value, onChange, onNext }: StrategyPickerProps)
   );
 }
 
+/**
+ * Audit V4-092: distanceFromLow is already a percent in strategy.ts (12 = within 12% of the low), so
+ * it is shown and saved as that number. A choice saved before this fix was a fraction (0.12); it is
+ * read back as the percent it meant. The box only takes whole percents, so no real choice is under 1.
+ */
+export function distancePercent(value: number): number {
+  return value > 0 && value < 1 ? Math.round(value * 100) : value;
+}
+
 function buildRuleSummary(strategy: Strategy, overrides: StrategyOverrides): string {
   const parts: string[] = [];
 
@@ -332,8 +341,8 @@ function buildRuleSummary(strategy: Strategy, overrides: StrategyOverrides): str
 
   const distRule = strategy.rules.find((r) => r.field === 'distanceFromLow');
   if (distRule && distRule.operator === 'lte') {
-    const maxDist = overrides.distanceFromLowMax ?? (distRule.value as number);
-    parts.push(`within ${(maxDist * 100).toFixed(0)}% of low`);
+    const maxDist = distancePercent(overrides.distanceFromLowMax ?? (distRule.value as number));
+    parts.push(`within ${maxDist.toFixed(0)}% of low`);
   }
 
   return parts.length > 0 ? parts.join(' · ') : 'No active rules';
@@ -467,12 +476,12 @@ function renderThresholdControls(
   }
 
   if (distRule && distRule.operator === 'lte') {
-    const val = (overrides.distanceFromLowMax as number) ?? (distRule.value as number);
+    const val = distancePercent((overrides.distanceFromLowMax as number) ?? (distRule.value as number));
     controls.push(
       <div key="distance" className="space-y-2">
         <label className="block text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">How close to its recent low (%)</label>
-        <NumberField label="How close to its recent low, percent" value={Math.round(val * 100)} min={0} max={50} onCommit={(v) => onChange('distanceFromLowMax', v / 100)} className="w-full rounded-cell border border-line-strong bg-well px-2 py-1 font-mono text-xs text-ink" />
-        <p className="text-[10px] text-ink-3">within {(val * 100).toFixed(0)}% of its recent low</p>
+        <NumberField label="How close to its recent low, percent" value={Math.round(val)} min={0} max={50} onCommit={(v) => onChange('distanceFromLowMax', v)} className="w-full rounded-cell border border-line-strong bg-well px-2 py-1 font-mono text-xs text-ink" />
+        <p className="text-[10px] text-ink-3">within {val.toFixed(0)}% of its recent low</p>
       </div>,
     );
   }
