@@ -25,14 +25,22 @@ import {
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useSplitHistory } from '@/lib/use-split-history';
 import { bookTotals } from '@/lib/portfolio-totals';
+import { sinceRead } from '@/components/tickers/ScanDeltaPanel';
 
 /**
  * Real factor card - replaces the fabricated 7-point score sparkline (2026-08-11 audit).
  * The five mini bars ARE the score: each factor's server-computed points as a share of its
- * max (R=RSI, M=MACD, P=price location, T=trend, V=volume), plus the real scan-over-scan
- * delta. Nothing here is interpolated or invented.
+ * max (R=RSI, M=MACD, P=price location, T=trend, V=volume), plus the real change in score
+ * between two reads. Which two (the previous trading day, or the last scan for a row that kept
+ * the stored hourly scan) is said in words on the figure. Nothing here is interpolated or invented.
  */
-function FactorCard({ signal }: { signal: SignalRow }) {
+export function scoreChangeWords(signal: SignalRow, solo: boolean): string {
+  const since = sinceRead(signal, solo);
+  if (signal.scoreDelta === 0) return `Score ${signal.score}, unchanged ${since}`;
+  return `Score ${signal.score}, ${signal.scoreDelta > 0 ? 'up' : 'down'} ${Math.abs(signal.scoreDelta)} ${since}`;
+}
+
+function FactorCard({ signal, solo }: { signal: SignalRow; solo: boolean }) {
   const factors = buildScoreBreakdown(signal.scoreBreakdown);
   return (
     <Link
@@ -43,8 +51,14 @@ function FactorCard({ signal }: { signal: SignalRow }) {
       <div className="flex items-center gap-1.5">
         <TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={14} />
         <span className="truncate font-mono text-[11px] font-semibold text-ink">{signal.symbol}</span>
-        <span className={`ml-auto shrink-0 font-mono text-[10px] tabular-nums ${toneClass(signal.scoreDelta)}`}>
-          {signal.score} {formatSignedNumber(signal.scoreDelta, 0)}
+        <span
+          className={`ml-auto shrink-0 font-mono text-[10px] tabular-nums ${toneClass(signal.scoreDelta)}`}
+          title={scoreChangeWords(signal, solo)}
+        >
+          <span aria-hidden="true">
+            {signal.score} {formatSignedNumber(signal.scoreDelta, 0)}
+          </span>
+          <span className="sr-only">{scoreChangeWords(signal, solo)}</span>
         </span>
       </div>
       <div className="flex h-7 items-end gap-1" title={factors.map((f) => `${f.label} ${f.value}/${f.max}`).join(' · ')}>
@@ -184,7 +198,7 @@ export function ChartsView({ data }: { data: DashboardData }) {
           <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Holdings - score factors</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
             {holdingSignals.map((s) => (
-              <FactorCard key={s.symbol} signal={s} />
+              <FactorCard key={s.symbol} signal={s} solo={soloMode} />
             ))}
           </div>
         </section>
@@ -195,7 +209,7 @@ export function ChartsView({ data }: { data: DashboardData }) {
           <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Watchlist - score factors</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
             {watchSignals.map((s) => (
-              <FactorCard key={s.symbol} signal={s} />
+              <FactorCard key={s.symbol} signal={s} solo={soloMode} />
             ))}
           </div>
         </section>

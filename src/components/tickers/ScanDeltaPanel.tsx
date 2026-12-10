@@ -46,6 +46,15 @@ export function isDailyRead(signal: SignalRow, solo: boolean): boolean {
   return solo || signal.scoredOn === 'daily';
 }
 
+/**
+ * The words for "compared with what", for any sentence about a row's score, RSI or histogram
+ * change: the previous trading day for a daily read, the last scan only for a row that kept the
+ * stored hourly scan. One place, so a screen cannot say "since the last scan" about a daily read.
+ */
+export function sinceRead(signal: SignalRow, solo: boolean): string {
+  return isDailyRead(signal, solo) ? 'since the previous trading day' : 'since the last scan';
+}
+
 export function ScanDeltaPanel({ signal, solo = false }: { signal: SignalRow; solo?: boolean }) {
   const daily = isDailyRead(signal, solo);
   return (
