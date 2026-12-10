@@ -217,14 +217,14 @@ export function HoldingsMomentumBoard({ holdings, signals, tickers, intel = null
             type="button"
             onClick={toggleAll}
             title={allCollapsed ? 'Expand every holding' : 'Collapse every holding'}
-            className="rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-[11px] text-ink-2 transition hover:text-ink"
+            className="min-h-[44px] rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-ink-2 transition hover:text-ink sm:min-h-0"
           >
             {allCollapsed ? 'Expand all' : 'Collapse all'}
           </button>
           <button
             type="button"
             onClick={resetSlots}
-            className="rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-[11px] text-ink-2 transition hover:text-ink"
+            className="min-h-[44px] rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-ink-2 transition hover:text-ink sm:min-h-0"
           >
             Reset
           </button>

@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.191.139',
+    date: '2026-12-11',
+    title: 'Home: Expand all and Reset are readable and easy to tap on a phone',
+    highlights: [
+      'The Expand all / Collapse all and Reset buttons above your holdings on Home are 12px text, no longer 11px, and 44px tall on a phone so they are easy to tap.',
+    ],
+  },
+  {
     version: '0.191.0',
     date: '2026-12-11',
     title: 'Train 35: setup that never replaces what you saved, a truthful privacy page, readable examples, phone fixes',
