@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.184.91] - 2026-12-11
+
+Settings on Solo opens with what this build scores, and Account says how to pick an emoji.
+
+### Changed
+
+- On a Solo build, Settings now opens by saying how many names are scored daily and why, and lists those; the names this build cannot score sit behind "Show the names not scored in this build" instead of filling the page.
+- The "Backend truth" panel on Settings is now headed "Where your data lives" and links to Account settings.
+- On Account, the display name example is "e.g. Sam", and the emoji hint says what to do: select the circle to pick any emoji from your keyboard.
+
 ## [0.184.0] - 2026-12-11
 
 Train 28: your own day everywhere, honest chat, typed calculators, safer Solo.
@@ -4067,7 +4077,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.91...HEAD
+[0.184.91]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.184.91
 [0.184.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.184.0
 [0.183.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.183.0
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0

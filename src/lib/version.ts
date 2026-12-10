@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.184.91',
+    date: '2026-12-11',
+    title: 'Settings on Solo opens with what this build scores, and Account says how to pick an emoji',
+    highlights: [
+      'On a Solo build, Settings now opens by saying how many names are scored daily and why, and lists those; the names this build cannot score sit behind "Show the names not scored in this build" instead of filling the page.',
+      'The "Backend truth" panel on Settings is now headed "Where your data lives" and links to Account settings.',
+      'On Account, the display name example is "e.g. Sam", and the emoji hint says what to do: select the circle to pick any emoji from your keyboard.',
+    ],
+  },
+  {
     version: '0.184.0',
     date: '2026-12-11',
     title: 'Train 28: your own day everywhere, honest chat, typed calculators, safer Solo',
