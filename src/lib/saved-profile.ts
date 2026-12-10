@@ -5,6 +5,7 @@
 import { loadDemoCarryover } from '@/lib/demo-carryover';
 import type { AlertPreferences, CapitalContext, OperatorProfile } from '@/lib/onboarding';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
+import { onDemoTour } from '@/lib/account-save';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 
 function fromDevice(): OperatorProfile | null {
@@ -18,7 +19,8 @@ function fromDevice(): OperatorProfile | null {
 }
 
 export async function loadSavedProfile(): Promise<OperatorProfile | null> {
-  if (!isSupabaseConfigured()) return fromDevice();
+  // On the tour the account would answer 401 (audit V4-020), so it is not asked.
+  if (!isSupabaseConfigured() || onDemoTour()) return fromDevice();
   try {
     const res = await fetch('/api/onboarding', { cache: 'no-store' });
     // Signed out on a deploy with accounts: the demo tour, which keeps its answers on the device.
