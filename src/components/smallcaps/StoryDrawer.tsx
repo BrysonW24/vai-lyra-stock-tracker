@@ -47,11 +47,11 @@ function MiniBar({ label, value }: { label: string; value: number }) {
   const pct = Math.min(100, Math.abs(value));
   return (
     <div className="flex items-center gap-1">
-      <span className="w-[52px] shrink-0 truncate text-[8px] uppercase tracking-[0.08em] text-ink-3">{label}</span>
+      <span className="w-[52px] shrink-0 max-md:w-24 md:truncate text-[8px] max-md:text-xs uppercase tracking-[0.08em] text-ink-3">{label}</span>
       <span className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-panel">
         <span className={`absolute inset-y-0 left-0 rounded-full ${barTone(value)}`} style={{ width: `${pct}%` }} />
       </span>
-      <span className={`numeric w-6 shrink-0 text-right font-mono text-[9px] font-semibold ${value < 0 ? 'text-negative-soft' : 'text-ink-title'}`}>
+      <span className={`numeric w-6 shrink-0 text-right font-mono text-[9px] max-md:text-xs font-semibold ${value < 0 ? 'text-negative-soft' : 'text-ink-title'}`}>
         {value}
       </span>
     </div>
@@ -78,7 +78,7 @@ function StageSpine({ stage }: { stage: LifecycleStage }) {
           </div>
         );
       })}
-      <span className="ml-1 font-mono text-[9px] uppercase tracking-[0.1em] text-ink-title">{LIFECYCLE_LABEL[stage]}</span>
+      <span className="ml-1 font-mono text-[9px] max-md:text-xs uppercase tracking-[0.1em] text-ink-title">{LIFECYCLE_LABEL[stage]}</span>
     </div>
   );
 }
@@ -86,7 +86,7 @@ function StageSpine({ stage }: { stage: LifecycleStage }) {
 function RawPill({ rm }: { rm: RawMaterial }) {
   return (
     <span
-      className={`inline-flex items-center gap-0.5 rounded px-1 py-px font-mono text-[8px] ${
+      className={`inline-flex items-center gap-0.5 rounded px-1 py-px font-mono text-[8px] max-md:text-xs ${
         rm.aiLinked ? 'bg-accent-tint text-accent' : 'bg-panel text-ink-3'
       }`}
       title={rm.from ? `${rm.name} - ${rm.from}` : rm.name}
@@ -131,13 +131,13 @@ export function StoryDrawer({ candidate: c, position }: StoryDrawerProps) {
       <div className="flex items-center gap-2">
         <TickerLogo symbol={c.symbol} companyName={c.name} size={16} />
         <span className="font-mono text-[12px] font-semibold text-ink">{c.symbol}</span>
-        <span className="min-w-0 flex-1 truncate text-[10px] text-ink-3">{c.name}</span>
-        <span className="shrink-0 text-[10px]" title={c.themeName}>{c.themeEmoji}</span>
+        <span className="min-w-0 flex-1 md:truncate text-[10px] max-md:text-xs text-ink-3">{c.name}</span>
+        <span className="shrink-0 text-[10px] max-md:text-xs" title={c.themeName}>{c.themeEmoji}</span>
         <span className={`numeric shrink-0 font-mono text-lg font-semibold ${scoreTone(e.total)}`}>{e.total}</span>
       </div>
 
       {/* Story line + lifecycle spine */}
-      <p className="text-[10px] leading-snug text-ink-title">{c.whyNow}</p>
+      <p className="text-[10px] max-md:text-xs leading-snug text-ink-title">{c.whyNow}</p>
       <StageSpine stage={c.stage} />
 
       {/* Emergence sub-scores as micro-bars (two columns to stay compact) */}
@@ -153,27 +153,27 @@ export function StoryDrawer({ candidate: c, position }: StoryDrawerProps) {
       {/* Upside asymmetry - a deterministic MODEL estimate of shape, never a price target */}
       <div className="rounded border border-line bg-panel-deep p-1.5">
         <div className="mb-1 flex items-center gap-1">
-          <p className="text-[8px] font-semibold uppercase tracking-[0.12em] text-ink-3">Upside asymmetry</p>
-          <span className={`ml-auto font-mono text-[9px] font-semibold ${UPSIDE_TIER_TONE[u.tier]}`}>{UPSIDE_TIER_LABEL[u.tier]}</span>
+          <p className="text-[8px] max-md:text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">Upside asymmetry</p>
+          <span className={`ml-auto font-mono text-[9px] max-md:text-xs font-semibold ${UPSIDE_TIER_TONE[u.tier]}`}>{UPSIDE_TIER_LABEL[u.tier]}</span>
         </div>
         <div className="grid grid-cols-3 gap-1 text-center">
           <div className="rounded bg-panel py-1">
-            <p className="text-[7px] uppercase tracking-[0.1em] text-ink-3">Bear</p>
-            <p className="numeric font-mono text-[11px] font-semibold text-negative-soft">{u.bearMultiple}x</p>
+            <p className="text-[7px] max-md:text-xs uppercase tracking-[0.1em] text-ink-3">Bear</p>
+            <p className="numeric font-mono text-[11px] max-md:text-xs font-semibold text-negative-soft">{u.bearMultiple}x</p>
           </div>
           <div className="rounded bg-panel py-1">
-            <p className="text-[7px] uppercase tracking-[0.1em] text-ink-3">Base</p>
-            <p className="numeric font-mono text-[11px] font-semibold text-ink-title">{u.baseMultiple}x</p>
+            <p className="text-[7px] max-md:text-xs uppercase tracking-[0.1em] text-ink-3">Base</p>
+            <p className="numeric font-mono text-[11px] max-md:text-xs font-semibold text-ink-title">{u.baseMultiple}x</p>
           </div>
           <div className="rounded bg-panel py-1">
-            <p className="text-[7px] uppercase tracking-[0.1em] text-ink-3">Bull</p>
-            <p className="numeric font-mono text-[11px] font-semibold text-positive">{u.bullMultiple}x</p>
+            <p className="text-[7px] max-md:text-xs uppercase tracking-[0.1em] text-ink-3">Bull</p>
+            <p className="numeric font-mono text-[11px] max-md:text-xs font-semibold text-positive">{u.bullMultiple}x</p>
           </div>
         </div>
-        <p className="mt-1 font-mono text-[9px] text-ink-2">
+        <p className="mt-1 font-mono text-[9px] max-md:text-xs text-ink-2">
           +{Math.round(u.impliedUpsidePct)}% base upside vs -{Math.round(u.downsideRiskPct)}% downside · {u.asymmetryRatio}:1 asymmetry
         </p>
-        <p className="mt-0.5 text-[8px] leading-snug text-ink-dim">
+        <p className="mt-0.5 text-[8px] max-md:text-xs leading-snug text-ink-dim">
           Deterministic model estimate of payoff shape from disclosed factors - not a price target, forecast, or proven return.
         </p>
       </div>
@@ -181,12 +181,12 @@ export function StoryDrawer({ candidate: c, position }: StoryDrawerProps) {
       {/* Backing story - dense rows */}
       {c.backing.sources.length > 0 && (
         <div className="rounded border border-line bg-panel-deep p-1.5">
-          <p className="mb-1 text-[8px] font-semibold uppercase tracking-[0.12em] text-ink-3">Backing</p>
+          <p className="mb-1 text-[8px] max-md:text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">Backing</p>
           <ul className="space-y-0.5">
             {c.backing.sources.map((s, i) => (
-              <li key={`${s.kind}-${s.name}-${i}`} className="flex items-start gap-1 text-[9px] leading-snug text-ink-2">
+              <li key={`${s.kind}-${s.name}-${i}`} className="flex items-start gap-1 text-[9px] max-md:text-xs leading-snug text-ink-2">
                 <span className="mt-px shrink-0">{BACKER_ICON[s.kind]}</span>
-                <span className="line-clamp-2"><span className="font-semibold text-ink-title">{s.name}</span> {s.detail}</span>
+                <span className="md:line-clamp-2"><span className="font-semibold text-ink-title">{s.name}</span> {s.detail}</span>
               </li>
             ))}
           </ul>
@@ -196,17 +196,17 @@ export function StoryDrawer({ candidate: c, position }: StoryDrawerProps) {
       {/* Value-chain position - where it sits, across themes, with raw materials beneath */}
       {position && position.positions.length > 0 && (
         <div className="rounded border border-line bg-panel-deep p-1.5">
-          <p className="mb-1 text-[8px] font-semibold uppercase tracking-[0.12em] text-ink-3">
+          <p className="mb-1 text-[8px] max-md:text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">
             Chain position{position.positions.length > 1 ? ' (cross-theme)' : ''}
           </p>
           <ul className="space-y-1">
             {position.positions.map((p) => (
-              <li key={`${p.themeSlug}-${p.node.id}`} className="text-[9px] leading-snug">
-                <div className="flex items-center gap-1">
-                  <span className="font-mono text-[8px] uppercase tracking-[0.1em] text-ink-dim">{p.tierLabel}</span>
-                  <span className="truncate font-semibold text-ink-title">{p.node.name}</span>
-                  <span className="shrink-0 font-mono text-[8px] text-accent" title="Bottleneck score">btl {p.node.bottleneck}</span>
-                  <span className="ml-auto shrink-0 truncate text-[8px] text-ink-3">{p.themeName}</span>
+              <li key={`${p.themeSlug}-${p.node.id}`} className="text-[9px] max-md:text-xs leading-snug">
+                <div className="flex items-center gap-1 max-md:flex-wrap">
+                  <span className="font-mono text-[8px] max-md:text-xs uppercase tracking-[0.1em] text-ink-dim">{p.tierLabel}</span>
+                  <span className="md:truncate font-semibold text-ink-title">{p.node.name}</span>
+                  <span className="shrink-0 font-mono text-[8px] max-md:text-xs text-accent" title="Bottleneck score">btl {p.node.bottleneck}</span>
+                  <span className="ml-auto shrink-0 md:truncate text-[8px] max-md:text-xs text-ink-3">{p.themeName}</span>
                 </div>
                 {p.node.commodities.length > 0 && (
                   <div className="mt-0.5 flex flex-wrap gap-0.5">
@@ -220,7 +220,7 @@ export function StoryDrawer({ candidate: c, position }: StoryDrawerProps) {
           </ul>
           {position.rawMaterials.length > 0 && (
             <div className="mt-1.5 border-t border-line pt-1.5">
-              <p className="mb-0.5 text-[8px] font-semibold uppercase tracking-[0.12em] text-accent">Raw materials beneath</p>
+              <p className="mb-0.5 text-[8px] max-md:text-xs font-semibold uppercase tracking-[0.12em] text-accent">Raw materials beneath</p>
               <div className="flex flex-wrap gap-0.5">
                 {position.rawMaterials.map((rm) => (
                   <RawPill key={rm.name} rm={rm} />
@@ -235,7 +235,7 @@ export function StoryDrawer({ candidate: c, position }: StoryDrawerProps) {
       {c.risks.length > 0 && (
         <div className="flex items-start gap-1">
           <AlertTriangle size={9} className="mt-0.5 shrink-0 text-negative-soft" />
-          <p className="text-[9px] leading-snug text-ink-3">{c.risks.join(' · ')}</p>
+          <p className="text-[9px] max-md:text-xs leading-snug text-ink-3">{c.risks.join(' · ')}</p>
         </div>
       )}
 
@@ -244,20 +244,20 @@ export function StoryDrawer({ candidate: c, position }: StoryDrawerProps) {
         <button
           type="button"
           onClick={() => document.getElementById('chain-explorer')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-          className="inline-flex items-center gap-1 max-sm:min-h-8 rounded border border-positive/40 bg-positive-tint px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-positive transition hover:bg-positive/15"
+          className="inline-flex items-center gap-1 max-md:min-h-11 rounded border border-positive/40 bg-positive-tint px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs uppercase tracking-[0.1em] text-positive transition hover:bg-positive/15"
           title="Jump to the end-to-end value chain with this name highlighted"
         >
           Trace the full chain <ArrowDown size={9} />
         </button>
         <Link
           href={`/tickers/${c.symbol}`}
-          className="rounded border border-blue-info/40 bg-blue-tint max-sm:inline-flex max-sm:min-h-8 max-sm:items-center px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-blue-info transition hover:bg-blue/15"
+          className="rounded border border-blue-info/40 bg-blue-tint max-md:inline-flex max-md:min-h-11 max-md:items-center px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs uppercase tracking-[0.1em] text-blue-info transition hover:bg-blue/15"
         >
           Ticker detail {'->'}
         </Link>
         <Link
           href={`/themes/${c.theme}`}
-          className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-ink-2 transition max-sm:inline-flex max-sm:min-h-8 max-sm:items-center hover:text-ink-title"
+          className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs uppercase tracking-[0.1em] text-ink-2 transition max-md:inline-flex max-md:min-h-11 max-md:items-center hover:text-ink-title"
         >
           Theme dossier {'->'}
         </Link>
