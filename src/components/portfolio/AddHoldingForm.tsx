@@ -3,7 +3,8 @@
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { accountSave } from '@/lib/account-save';
-import { addLocalHolding } from '@/lib/local-portfolio';
+import { addLocalHolding, loadLocalHoldings } from '@/lib/local-portfolio';
+import { mergeLots } from '@/lib/merge-lots';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { Search } from 'lucide-react';
 import { SuggestionNote } from '@/components/SuggestionNote';
@@ -46,10 +47,15 @@ export function AddHoldingForm() {
   // Nothing is marked wrong before the first try to add. After it, each sentence clears as its box is fixed.
   const [tried, setTried] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  // A name already in the book: ask whether the new shares are added to it or replace it.
+  const [pending, setPending] = useState<{ held: number } | null>(null);
+  // A number box holds '' for a half-typed value such as "1e" (validity.badInput). That is not a blank: remember it.
+  const badInput = useRef<Record<string, boolean>>({});
   /** What is wrong with the boxes. With "I don't know my cost" ticked the price box is off, so it is never wrong. */
   const check = () => {
     const found = holdingProblems(formData, localToday());
     if (noCost) delete found.averageBuyPrice;
+    if (!found.brokerageFee && badInput.current.brokerageFee && formData.brokerageFee.trim() === '') found.brokerageFee = 'Fees cannot be below 0. Enter the amount, or leave it empty.';
     return found;
   };
   const problems = tried ? check() : {};
@@ -68,10 +74,11 @@ export function AddHoldingForm() {
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
+    badInput.current[name] = e.target.validity?.badInput === true;
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>, decision?: 'add' | 'replace') => {
     e.preventDefault();
     const found = check();
     const firstWrong = ORDER.find((name) => found[name]);
@@ -82,6 +89,15 @@ export function AddHoldingForm() {
       form.current?.querySelector<HTMLInputElement>(`[name="${firstWrong}"]`)?.focus();
       return;
     }
+    // Solo: a name already held asks before anything is changed.
+    if (canSkipCost && !decision) {
+      const held = loadLocalHoldings().find((h) => h.symbol === formData.symbol.trim().toUpperCase());
+      if (held) {
+        setPending({ held: held.quantity });
+        return;
+      }
+    }
+    setPending(null);
     setStatus({ type: 'loading' });
 
     try {
@@ -101,10 +117,14 @@ export function AddHoldingForm() {
         if (result.demo) {
           // Demo mode (no Supabase): persist locally so the holding shows in the book.
           const feeInput = parseFloat(formData.brokerageFee);
+          const typedQuantity = Number(formData.quantity);
+          const typedPrice = noCost ? 0 : Number(formData.averageBuyPrice);
+          const held = loadLocalHoldings().find((h) => h.symbol === formData.symbol.trim().toUpperCase());
+          const lot = decision === 'add' && held ? mergeLots({ quantity: held.quantity, averageBuyPrice: held.averageBuyPrice }, { quantity: typedQuantity, averageBuyPrice: typedPrice }) : { quantity: typedQuantity, averageBuyPrice: typedPrice };
           const saved = addLocalHolding({
             symbol: formData.symbol,
-            quantity: parseFloat(formData.quantity) || 1,
-            averageBuyPrice: noCost ? 0 : parseFloat(formData.averageBuyPrice) || 0,
+            quantity: lot.quantity,
+            averageBuyPrice: lot.averageBuyPrice,
             brokerageFee: Number.isFinite(feeInput) && feeInput > 0 ? feeInput : undefined,
             purchaseDate: formData.purchaseDate || undefined,
             notes: formData.notes || undefined,
@@ -127,7 +147,7 @@ export function AddHoldingForm() {
 
       setStatus({
         type: 'success',
-        message: `Added ${formData.symbol}`,
+        message: decision === 'add' ? `Added ${formData.quantity} more ${formData.symbol}` : decision === 'replace' ? `Replaced your ${formData.symbol} with ${formData.quantity}` : `Added ${formData.symbol}`,
       });
 
       setNoCost(false);
@@ -158,7 +178,7 @@ export function AddHoldingForm() {
   };
 
   return (
-    <form ref={form} onSubmit={handleSubmit} noValidate className="grid gap-2">
+    <form ref={form} onSubmit={(e) => void handleSubmit(e)} noValidate className="grid gap-2">
       <div>
       <label className="grid gap-1 relative">
         <span className={LABEL}>Ticker</span>
@@ -313,6 +333,22 @@ export function AddHoldingForm() {
       >
         {status.type === 'loading' ? 'Adding...' : 'Add holding'}
       </button>
+      {pending && (
+        <div role="group" aria-label="This name is already in your book" className="grid gap-2 rounded-cell border border-accent-border/60 bg-accent-tint/50 p-2 text-sm text-ink-title">
+          <p>You hold {pending.held} {formData.symbol.trim().toUpperCase()}. Add {formData.quantity} more, or replace with {formData.quantity}?</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="min-h-[44px] rounded-cell border border-accent-border bg-accent-tint px-3 text-xs font-semibold text-accent" onClick={(e) => void handleSubmit(e as unknown as React.FormEvent<HTMLFormElement>, 'add')}>
+              Add {formData.quantity} more
+            </button>
+            <button type="button" className="min-h-[44px] rounded-cell border border-line-strong bg-panel px-3 text-xs font-semibold text-ink-2" onClick={(e) => void handleSubmit(e as unknown as React.FormEvent<HTMLFormElement>, 'replace')}>
+              Replace with {formData.quantity}
+            </button>
+            <button type="button" className="min-h-[44px] px-3 text-xs text-ink-3" onClick={() => setPending(null)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
       {status.message && (
         <p
           role={status.type === 'error' ? 'alert' : 'status'}

@@ -17,7 +17,7 @@ export interface RunLike {
 }
 
 export interface PickedRun<T extends RunLike> {
-  /** The newest run that is not `running`, or the newest of all when none has finished. */
+  /** The newest run that is neither `running` nor `skipped`, or the newest of all when none qualifies. */
   record: T | null;
   /** A scan started within `RUNNING_MAX_HOURS` has not finished. */
   scanning: boolean;
@@ -30,6 +30,7 @@ export function pickLatestRun<T extends RunLike>(records: readonly T[], now: num
     const started = Date.parse(r.started_at);
     return Number.isFinite(started) && now - started <= RUNNING_MAX_HOURS * 3_600_000;
   });
-  const finished = records.find((r) => r.status !== 'running');
+  // Passes over a running row (not finished) and a skipped one (a market-hours-guard night that scanned nothing).
+  const finished = records.find((r) => r.status !== 'running' && r.status !== 'skipped');
   return { record: finished ?? records[0] ?? null, scanning };
 }

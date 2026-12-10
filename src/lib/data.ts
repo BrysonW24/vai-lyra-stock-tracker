@@ -705,8 +705,8 @@ export async function getDashboardData(): Promise<DashboardData> {
         .select(RUN_COLUMNS)
         .eq('job_name', SCANNER_JOB_NAME)
         .order('started_at', { ascending: false })
-        // A few, not one: the newest may be a scan still running, and the tiles read the newest finished one.
-        .limit(5),
+        // Several, not one: the newest may be a scan still running, and a run the market-hours guard skipped scanned nothing; both are passed over below.
+        .limit(10),
       // The explicit owner filter changes nothing a signed-in user can see (RLS is owner-only) -
       // it lets the read use the (user_id, created_at) index instead of sorting the whole table.
       (userId ? alertsQuery.eq('user_id', userId) : alertsQuery).order('created_at', { ascending: false }).limit(20),
