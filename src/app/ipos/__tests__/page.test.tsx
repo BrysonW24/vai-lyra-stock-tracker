@@ -23,6 +23,19 @@ describe('/ipos with an empty live table', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('is not a dead end: it links back to Calendar, and claims no check time it does not have (V4-057)', async () => {
+    getIposLive.mockResolvedValue({ ipos: [], source: 'stale', updatedAt: null });
+    render(await IposPage());
+    expect(screen.getByRole('link', { name: 'Back to Calendar' }).getAttribute('href')).toBe('/calendar');
+    expect(screen.queryByText(/Last checked/)).toBeNull();
+  });
+
+  it('says when the feed was last checked when that time is known', async () => {
+    getIposLive.mockResolvedValue({ ipos: [], source: 'stale', updatedAt: new Date(Date.now() - 2 * 3600_000).toISOString() });
+    render(await IposPage());
+    expect(screen.getByText(/Last checked .+\./)).toBeTruthy();
+  });
+
   it('reads as unavailable when the read failed', async () => {
     getIposLive.mockResolvedValue({ ipos: [], source: 'unavailable', updatedAt: null });
     render(await IposPage());

@@ -903,6 +903,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `daily-read.yml` | 3b |  |
 | `free-daily-read.yml` | 3f |  |
 | `model-bakeoff.yml` | 3f, 8 | hand-started; its scorecards are read by a person |
+| `model-bakeoff-ts.yml` | 3f, 8 | hand-started; the chat and smart-money half of the bake-off, free Groq key only, its results file is read by a person |
 | `morning-guide.yml` | 3e |  |
 | `reader-guide.yml` | 3i | skipped until the repository variable ENABLE_READER_GUIDE or ENABLE_SCHEDULED_UPDATES is true |
 | `delivery-canary.yml` | 3j | skipped until the repository variable ENABLE_DELIVERY_CANARY is true |
@@ -969,10 +970,11 @@ means no code reads it back. A pull request opened before this check is covered 
 | `market_context_snapshots` | 6 |  |
 | `holding_plans` | none | a person's own notes on their holdings, shown back to them on the portfolio page; no job reads them |
 | `world_sessions` | 6 | the world board and circle reads take these first |
-| `market_events` | 6 | open half-loop: written when switched on, no message job reads it yet |
+| `market_events` | 6 | open half-loop: written when switched on, no message job reads it yet. Kinds: index and chip moves, a scanned name's one-day move (8%) or first close 15% under its 20-session high, and the day before a rate decision, earnings or ex-dividend (migration 097 widens the kind check; only the shared scanned universe, never a name a reader added) |
 | `gov_awards` | 7 | the daily 13:00 UTC cron `/api/ingestion/gov-awards` keeps the live USAspending awards it read, each with its award-record link; open half-loop: the Government page still reads the live fetch, not this table |
 | `investor_filings` | 7 | `investor-filings.yml` reads each tracked manager's newest SEC 13F-HR (share lines apart from options, real filing date); the Investor Radar page reads it, keeping the hand-typed list, labelled, for a manager with no stored filing |
 | `reference_stocks` | 7 | weekly: `reference-stocks.yml` profiles a batch of Finnhub names (oldest first), rows are rewritten in place; read by `/api/reference/stocks` for the type-ahead (bundled seed until migration 089 is applied); logos and size sorting read it next |
+| `crossover_signals` | 7 | nightly: `workers/crossover` finds names (and themes) that two or more independent families (awards, market moves, news, the scan) are unusually active on, each against the name's own history, and rewrites one row per crossover with its sources and links; open half-loop: no screen ranks by it yet and no back-test reads it against `signal_outcomes` |
 | `dividends` | 7 | nightly: `workers/dividends` reads each tracked name's dividend history (no key) into one row per ex-date with source name, URL and time read; open half-loop: no screen reads it yet (portfolio dividends panel is the intended reader) |
 | `company_events` | 7 |  |
 | `event_risks` | 7 | written, never read |

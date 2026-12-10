@@ -56,6 +56,8 @@ export interface IpoCompany {
   category: IpoCategory;
   status: IpoStatus;
   offerPrice: number;
+  /** Top of the offer range when the IPO is priced as a range; undefined for a single price. */
+  offerPriceHigh?: number;
   sharesOfferedM: number; // millions of shares
   proceedsUsdM: number; // capital raised, $M
   valuationUsdM: number; // implied market cap, $M
@@ -76,6 +78,8 @@ export interface IpoCompany {
   /** Absent when no reference price exists (live rows with missing offer price) -
    *  the model cannot seed a scenario from nothing (2026-08-14 audit). */
   modelEstimate?: IpoModelEstimate;
+  /** Where the stored row was read from and when (migration 095); absent on seed and older rows. */
+  source?: { name: string; url: string | null; readAt: string | null };
 }
 
 export type IpoSeed = Omit<IpoCompany, 'modelEstimate'>;
@@ -124,6 +128,11 @@ function buildEstimate(s: IpoSeed): IpoModelEstimate | undefined {
 }
 
 /** Seed -> full IpoCompany with the deterministic research scenario attached. */
+/** "$14.00 - $16.00" for a range, "$15.00" for a single price: a range is never shown as its low end. */
+export function offerPriceLabel(ipo: Pick<IpoCompany, 'offerPrice' | 'offerPriceHigh'>, money: (n: number) => string): string {
+  return ipo.offerPriceHigh !== undefined && ipo.offerPriceHigh > ipo.offerPrice ? `${money(ipo.offerPrice)} - ${money(ipo.offerPriceHigh)}` : money(ipo.offerPrice);
+}
+
 export function hydrateIpoSeed(seed: IpoSeed): IpoCompany {
   return { ...seed, modelEstimate: buildEstimate(seed) };
 }

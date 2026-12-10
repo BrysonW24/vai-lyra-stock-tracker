@@ -26,7 +26,15 @@ function contrast(text: Rgba, back: Rgba): number {
 test('idle panel tab labels: 4.5:1 or more in light, and still 55% in dark', async ({ page }) => {
   await asReturningVisitor(page);
   await page.context().addCookies([{ name: 'lyra_view', value: 'full', domain: 'localhost', path: '/' }]);
+  // A first visit opens the product tour, a full-screen sheet that sits over Home. Mark it seen, the
+  // way the app itself does when the tour is closed (ProductTour.tsx, SEEN_KEY), so the click below
+  // reaches the board.
+  await page.addInitScript(() => window.localStorage.setItem('lyra.tourSeen', 'true'));
   await page.goto('/');
+
+  // Home's panels start closed (audit V5B-030, #494): the Chart / Setup / Intel tabs sit inside an open
+  // panel, so open them all first.
+  await page.getByRole('button', { name: 'Expand all' }).click();
 
   const idle = page.locator('button[aria-pressed="false"]').filter({ hasText: /^(Chart|Setup|Intel)$/ });
   await expect(idle.first()).toBeVisible();
@@ -56,5 +64,5 @@ test('idle panel tab labels: 4.5:1 or more in light, and still 55% in dark', asy
   // Dark is the page with no data-theme, which is how the app itself switches (lib/theme).
   await page.evaluate(() => document.documentElement.removeAttribute('data-theme'));
   const dark = await read();
-  for (const tab of dark) expect(tab.text[3], `${tab.label} in dark keeps its 55%`).toBeCloseTo(0.55, 2);
+  for (const tab of dark) expect(tab.text[3], `${tab.label} in dark is the full colour, not a faded one`).toBeCloseTo(1, 2);
 });

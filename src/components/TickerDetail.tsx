@@ -10,9 +10,11 @@ import { ScanDeltaPanel, isDailyRead } from '@/components/tickers/ScanDeltaPanel
 import { SaveButton } from '@/components/research/SaveButton';
 import { ShareButton } from '@/components/native/ShareButton';
 import { MetricHelp } from '@/components/education/MetricHelp';
+import { SessionOpenNote } from '@/components/tickers/SessionOpenNote';
 import { PriceAsOfTile } from '@/components/PriceAsOfTile';
 import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
 import { stateLabel } from '@/lib/portfolio-actions';
+import { isStoredRead, STORED_BARS_LINE } from '@/lib/bar-basis';
 
 interface TickerDetailProps {
   signal: SignalRow;
@@ -116,6 +118,7 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
             </div>
             <PriceAsOfTile daily={isDailyRead(signal, solo)} sample={signal.sample === true} lastUpdated={signal.lastUpdated} final={signal.priceFinal === true} />
           </div>
+          <SessionOpenNote open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} />
         </div>
       </div>
 
@@ -149,7 +152,7 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Current metrics</p>
-                  <p className="mt-1 text-[10px] leading-snug text-ink-dim">Tap the ? on any metric for what it means and a link into the academy.</p>
+                  <p className="mt-1 text-[10px] leading-snug text-ink-dim">Select the ? on any metric for what it means and a link into the academy.</p>
                   <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 font-mono text-xs">
                     <span className="inline-flex items-center gap-1 text-ink-3">RSI <MetricHelp moduleId="rsi" /></span>
                     <span className="text-right text-ink-title">{formatNumber(signal.rsi)} {trendArrow(signal.rsiDelta)} {formatSignedNumber(signal.rsiDelta)}</span>
@@ -170,6 +173,7 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
                     <MetricBar label="50MA" value={signal.priceVsSma50} />
                     <MetricBar label="200MA" value={signal.priceVsSma200} />
                   </div>
+                  {isStoredRead(signal) && <p className="mt-2 text-xs leading-snug text-ink-2">{STORED_BARS_LINE}</p>}
                 </div>
               </div>
             </section>

@@ -22,7 +22,7 @@
 import type { DashboardData, SignalRow } from '@/types/scanner';
 import type { DailyBrief } from '@/lib/daily-brief';
 import { extractSymbols } from '@/lib/ai/question-signals';
-import { formatSignedNumber, formatSignedPercent } from '@/lib/format';
+import { formatSignedNumber, formatSignedPercent, formatVolumeRatio } from '@/lib/format';
 
 const STATUS_WORDS: Record<string, string> = {
   strong_setup: 'strong setup',
@@ -60,7 +60,7 @@ function signalLine(signal: SignalRow): string {
   const status = STATUS_WORDS[signal.status] ?? signal.status.replace(/_/g, ' ');
   return (
     `- ${signal.symbol}: score ${Math.round(signal.score)} (${formatSignedNumber(signal.scoreDelta, 0)}), ${status}, ` +
-    `${formatSignedPercent(signal.priceChange1d)} on the day, RSI ${Math.round(signal.rsi)}, volume ${signal.volumeRatio.toFixed(1)}x`
+    `${formatSignedPercent(signal.priceChange1d)} on the day, RSI ${Math.round(signal.rsi)}, volume ${formatVolumeRatio(signal.volumeRatio)}`
   );
 }
 

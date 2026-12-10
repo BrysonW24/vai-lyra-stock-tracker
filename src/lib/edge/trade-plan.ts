@@ -227,9 +227,13 @@ export function buildTradePlan(input: TradePlanInput): TradePlan {
   if (input.outcome) {
     expectancy = computeExpectancy(input.outcome);
     expectancyNetPct = round2(expectancy.expectedValuePct - cost.breakEvenMovePct);
+    // A claim about the average outcome is made only from measured history, the same rule as the
+    // figure: on illustrative rates there is no negative-expectancy flag and no note.
     if (expectancy.edge === 'negative') {
-      flags.push('negative-expectancy');
-      notes.push('On these base rates the setup has negative expectancy before costs - the average outcome loses money.');
+      if (provenance === 'measured') {
+        flags.push('negative-expectancy');
+        notes.push('On measured history the setup has negative expectancy before costs - the average outcome loses money.');
+      }
     } else if (expectancy.edge === 'positive' && expectancyNetPct <= 0) {
       flags.push('cost-exceeds-edge');
       notes.push('The gross edge is positive but round-trip friction wipes it out - after costs there is nothing left for this account size.');

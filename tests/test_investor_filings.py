@@ -112,7 +112,7 @@ def fake_get(url, timeout=60):
 def test_a_new_filing_is_stored_with_its_real_dates_and_a_stored_quarter_is_not_read_again(monkeypatch):
     monkeypatch.setattr("workers.investor_filings.main.roster", lambda: [{"id": "m1", "cik": 1}])
     post = lambda jobs: [{"data": [{"ticker": "T", "securityType": "Common Stock"}]} for _ in jobs]
-    monkeypatch.setattr("workers.investor_filings.main.figi_symbols", lambda c, p=None: {x: "T" for x in c})
+    monkeypatch.setattr("workers.investor_filings.main.figi_symbols", lambda c, p=None, classes=None: {x: "T" for x in c})
     client = Client()
     assert run(client, fake_get, post)["written"] == 1
     row = client.written[0]
@@ -124,7 +124,7 @@ def test_a_new_filing_is_stored_with_its_real_dates_and_a_stored_quarter_is_not_
 
 def test_an_amended_quarter_is_read_again_when_its_accession_changed(monkeypatch):
     monkeypatch.setattr("workers.investor_filings.main.roster", lambda: [{"id": "m1", "cik": 1}])
-    monkeypatch.setattr("workers.investor_filings.main.figi_symbols", lambda c, p=None: {x: "T" for x in c})
+    monkeypatch.setattr("workers.investor_filings.main.figi_symbols", lambda c, p=None, classes=None: {x: "T" for x in c})
     again = Client(stored=[{"manager_id": "m1", "period_end": "2026-09-30", "accession": "an-older-accession", "positions": []}])
     assert run(again, fake_get, None)["written"] == 1
 
@@ -202,3 +202,57 @@ def test_name_key_keeps_holdings_and_group_significant_but_ignores_legal_form_an
     assert _name_key("IREN LIMITED") == _name_key("IREN Ltd") == "IREN"
     assert _name_key("Seagate Technology Hldngs Pl") == _name_key("Seagate Technology Holdings plc")
     assert _name_key("NEBIUS GROUP N.V.") == _name_key("Nebius Group N.V.")
+
+
+def test_stmicroelectronics_a_ny_registered_share_is_its_ticker_via_openfigi():
+    # OpenFIGI answers STM for CUSIP 861012102 with securityType "NY Reg Shrs", which was not accepted.
+    def post(jobs):
+        return [{"data": [{"ticker": "STM", "exchCode": "US", "securityType": "NY Reg Shrs"}]}][: len(jobs)]
+    assert figi_symbols(["861012102"], post) == {"861012102": "STM"}
+
+
+def test_one_issuer_with_several_lines_in_the_sec_list_is_one_company_but_two_companies_stay_dropped():
+    import json
+    from workers.investor_filings.main import name_symbols, _name_key
+
+    # Real shapes of the SEC list: common + a foreign ordinary / warrant / preferred under one CIK.
+    sec = {
+        "0": {"cik_str": 932787, "ticker": "STM", "title": "STMicroelectronics N.V."},
+        "1": {"cik_str": 1109354, "ticker": "BRKR", "title": "BRUKER CORP"},
+        "2": {"cik_str": 1936258, "ticker": "NAMS", "title": "NewAmsterdam Pharma Co N.V."},
+        "3": {"cik_str": 932787, "ticker": "STMEF", "title": "STMicroelectronics N.V."},
+        "4": {"cik_str": 1109354, "ticker": "BRKRP", "title": "BRUKER CORP"},
+        "5": {"cik_str": 1936258, "ticker": "NAMSW", "title": "NewAmsterdam Pharma Co N.V."},
+        "6": {"cik_str": 1, "ticker": "DUP1", "title": "Same Name Inc"},
+        "7": {"cik_str": 2, "ticker": "DUP2", "title": "Same Name Corp"},
+    }
+    by_name = name_symbols(lambda url: json.dumps(sec).encode())
+    assert by_name[_name_key("STMicroelectronics N V")] == "STM"  # the 13F spells the legal form "N V"
+    assert by_name[_name_key("Stmicroelectronics")] == "STM"
+    assert by_name[_name_key("NewAmsterdam Pharma Company")] == "NAMS"  # "Company" is the SEC's "Co"
+    assert by_name[_name_key("BRUKER CORP")] == "BRKR"  # not BRKRP, the preferred line
+    assert _name_key("Same Name Inc") not in by_name  # two different filers with one name: never guessed
+
+
+def test_a_cusip_that_is_not_the_common_share_keeps_the_issuer_ticker_but_is_marked_with_its_class():
+    # 116794207 is not Bruker's common CUSIP (116794108): OpenFIGI knows it only as a bond (checked live).
+    from workers.investor_filings.main import describe_class
+
+    bond = {"ticker": "BRKR 6.375 09/01/28", "exchCode": "NASDAQ/NGS", "securityType": "PUBLIC", "name": "BRUKER CORP"}
+    classes: dict[str, str] = {}
+    assert figi_symbols(["116794207"], lambda jobs: [{"data": [bond]} for _ in jobs], classes) == {}
+    assert classes == {"116794207": "a bond or note"}
+    assert describe_class({"ticker": "XYZ-P", "securityType": "Preference"}) == "Preference"
+
+    manager = {"id": "scion", "cik": 1649339}
+    filing = {"accession": "0000000001-26-000002", "form": "13F-HR", "filing_date": "2026-11-16", "period_end": "2026-09-30"}
+    xml = table(line("BRUKER CORP", "116794207", 1_000_000, 10_000), line("APPLE INC", "037833100", 5_000_000, 20_000))
+    by_name = {"BRUKER": "BRKR"}
+
+    def post(jobs):
+        return [{"data": [bond]} if j["idValue"] == "116794207" else {"data": [{"ticker": "AAPL", "exchCode": "US", "securityType": "Common Stock"}]} for j in jobs]
+
+    row = build_row(manager, filing, xml, None, {}, post, by_name)
+    brkr = next(p for p in row["positions"] if p["cusip"] == "116794207")
+    assert brkr["symbol"] == "BRKR" and brkr["symbol_via"] == "name" and brkr["share_class"] == "a bond or note"
+    assert "share_class" not in next(p for p in row["positions"] if p["cusip"] == "037833100")
