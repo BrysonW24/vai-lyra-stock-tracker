@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.184.16',
+    date: '2026-12-11',
+    title: 'Chat and Updates name the same strong setups',
+    highlights: [
+      'Ask Lyra now names every name the engine calls a strong setup, the same list and count the Updates page shows, instead of only the stricter prime few. Both read one shared rule.',
+    ],
+  },
+  {
     version: '0.184.0',
     date: '2026-12-11',
     title: 'Train 28: your own day everywhere, honest chat, typed calculators, safer Solo',
