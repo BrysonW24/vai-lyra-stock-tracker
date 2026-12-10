@@ -279,6 +279,9 @@ class _FakeQuery:
     def limit(self, *_a, **_k):
         return self
 
+    def range(self, *_a, **_k):
+        return self
+
     def insert(self, row, **_k):
         self._insert = row
         return self
@@ -528,6 +531,9 @@ class _RecordingQuery:
         return self._col(column, foreign_table)
 
     def limit(self, *_a, **_k):
+        return self
+
+    def range(self, *_a, **_k):
         return self
 
     def update(self, row, **_k):

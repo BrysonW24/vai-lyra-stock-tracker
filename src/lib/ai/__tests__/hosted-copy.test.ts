@@ -36,8 +36,11 @@ describe('aiHostingCopy - honest hosted-vs-BYOK copy', () => {
       expect(free.headerSubtitle).toMatch(/nothing to set up/i);
       expect(free.panelSubtitle).toMatch(/Cloudflare or Groq/);
       expect(free.panelSubtitle).toMatch(/daily allowance/i);
-      expect(free.openaiOptgroupLabel).toBe('Your own key');
-      expect(free.headerSubtitle + free.panelSubtitle).not.toMatch(/hosted beta|[—–]/);
+      expect(free.openaiOptgroupLabel).toBe('Free by default');
+      expect(free.openaiOptionLabel).toMatch(/free open model/i);
+      expect(free.openaiKeyNote).toMatch(/optional/i);
+      expect(free.openaiKeyNote).not.toMatch(/no hosted key/i);
+      expect(free.headerSubtitle + free.panelSubtitle + free.openaiKeyNote).not.toMatch(/hosted beta|[—–]/);
     }
     expect(aiHostingCopy(false, false)).toEqual(aiHostingCopy(false));
   });
