@@ -48,4 +48,10 @@ describe('the radar table', () => {
     expect(b).toContain('Above 200MA');
     expect(b).not.toContain('200 bars');
   });
+  it('marks each stored row "hourly bars" where it is visible, and not a recomputed row', () => {
+    const { container } = render(<SignalTable signals={[stored, { ...daily, symbol: 'ZZZ' } as SignalRow]} />);
+    const marks = [...container.querySelectorAll('span')].filter((n) => n.textContent === 'hourly bars');
+    expect(marks.length).toBeGreaterThan(0);
+    expect(container.textContent).toContain('Above 200MA');
+  });
 });

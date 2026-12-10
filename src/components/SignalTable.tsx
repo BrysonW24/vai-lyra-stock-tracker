@@ -1,6 +1,6 @@
 'use client';
 
-import { averageName, averageTip, isStoredRead, RSI_STORED_TIP } from '@/lib/bar-basis';
+import { averageName, averageTip, isStoredRead, RSI_STORED_TIP, STORED_ROW_NOTE } from '@/lib/bar-basis';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ArrowUpRight, Info, ListFilter, Pin, Rows3, Search } from 'lucide-react';
@@ -87,6 +87,15 @@ const filterLabels: Array<{ value: FilterMode; label: string }> = [
   { value: 'above_200', label: 'Above 200MA' },
   { value: 'delta_gt_8', label: 'Delta > 8' },
 ];
+
+/** Visible on a phone, where a tooltip never shows: this row is the last hourly scan, so its averages and RSI count hourly bars. */
+function HourlyMark() {
+  return (
+    <span className="rounded border border-line-strong bg-panel px-1 text-xs font-normal leading-tight text-ink-3" title={STORED_ROW_NOTE}>
+      hourly bars
+    </span>
+  );
+}
 
 export function SignalTable({
   signals,
@@ -347,6 +356,7 @@ export function SignalTable({
                   <Link prefetch={false} href={`/tickers/${signal.symbol}`} className="group inline-flex items-center gap-1.5">
                     <TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={16} />
                     {signal.symbol}
+                    {isStoredRead(signal, solo) && <HourlyMark />}
                     <ArrowUpRight className="opacity-0 transition group-hover:opacity-100" size={12} />
                   </Link>
                 </td>
@@ -404,6 +414,7 @@ export function SignalTable({
                 <div className="flex items-center gap-1.5">
                   <TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={16} />
                   <span className="font-mono text-sm font-semibold text-ink">{signal.symbol}</span>
+                  {isStoredRead(signal, solo) && <HourlyMark />}
                   <StatusBadge status={signal.status} />
                   <span className="ml-auto truncate text-[10px] text-accent">{stateLabel(signal.actionState, direct)}</span>
                 </div>
