@@ -32,7 +32,7 @@ export function SmartMoneyCard({ items = SMART_MONEY, live = false }: { items?: 
           <p className="mt-0.5 text-[10px] text-ink-2">Small caps catching government + big-tech/AI money - news-driven</p>
         </div>
         {live ? (
-          <span className="shrink-0 rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-ink-2">As of last scan</span>
+          <span className="shrink-0 rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-xs uppercase tracking-[0.12em] text-ink-2">As of last scan</span>
         ) : (
           <span className="shrink-0 rounded border border-accent-border bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-accent">Sample</span>
         )}
@@ -52,7 +52,7 @@ export function SmartMoneyCard({ items = SMART_MONEY, live = false }: { items?: 
                 <span className="font-mono text-sm font-semibold text-ink">{item.ticker}</span>
                 <span className="sm:truncate text-[10px] text-ink-3">{item.company}</span>
               </div>
-              <span className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] ${BACKER_STYLE[item.backer]}`}>
+              <span className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-xs uppercase tracking-[0.1em] ${BACKER_STYLE[item.backer]}`}>
                 {BACKER_KIND[item.backer]} · {item.backerName}
               </span>
             </div>
