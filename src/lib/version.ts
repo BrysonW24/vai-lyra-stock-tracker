@@ -23,11 +23,40 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.181.48',
+    version: '0.182.32',
     date: '2026-12-10',
-    title: 'The ticker setup read no longer calls a zero-score trend constructive',
+    title: 'The trend word follows both the score and the sign',
     highlights: [
       'On a ticker page the trend line now reads weak, mixed or constructive from the same trend score, so "Trend 0/15" and "-33.9% vs 200MA" no longer sit beside "constructive trend". A factor that is not in band says what Lyra wanted ("wants reset band 35-50").',
+      'The ticker page names a trend "weak", "mixed" or "constructive" from how much of its 15 points it earned, and never says "constructive" beside a price that sits below its average: a high trend score with the price under the line reads "holding near its average".',
+    ],
+  },
+  {
+    version: '0.182.0',
+    date: '2026-12-10',
+    title: 'Train 26: SEC 13F filings, stock-only regime, level alert switch, one-a-day reads',
+    highlights: [
+      'The Investor Radar page reads each manager\'s real 13F filing from the SEC: the true filing date and quarter, share positions and what changed since the quarter before. Share lines are kept apart from option lines, which are listed beside the positions and never counted in a weight. Until the filings are loaded a manager keeps the old hand-typed list, labelled as typed by hand. Needs migration 091.',
+      'The market regime (risk on, neutral, risk off) is worked out from stock measures only, the VIX and how many of the three US indexes are down, not the Fear and Greed figure, which is a crypto index; that figure is still shown, labelled Crypto Fear and Greed and linked to its source.',
+      'Alert settings have a switch for the your-level alert, on by default; switching it off stops only that alert. Needs migration 090 (adds the level_alerts column); until it is applied the alert stays on and the switch does not save.',
+      'A watchlist name is approaching when its price is above the level you set and within 5% of it, on Solo and on an account and in every message that says so; the Approaching tile says the rule when you hover it.',
+      'The morning guide, evening read and operator briefing go through one counted path, at most one of each a day, outside the alert limit; a repeat on the same day is not sent, a forced re-run still goes out, and a no-read-tonight note does not use up the day\'s read.',
+      'Solo Updates says A newer US session may have closed since this one when the session it worked out is older than the last US close.',
+      'Ask Lyra\'s follow-up questions always become tappable chips, the raw FOLLOW_UPS line is never shown, and chips no longer name a stock you have not mentioned or hold.',
+      'Simple home opens with up to three names that are setting up, then your book; on Solo your book and the setup count wait for this device and prices instead of flashing No holdings yet or $0.00; government awards read as sentences with US$ on US amounts, and text is 12px or larger with full-size tap targets.',
+      'Solo no longer shows a Last Alert column; Home and Prime setups call the engine tag closing in and keep Watch for your own list; signal events carry the time of the bar they happened on; the AU macro strip tags seeded figures sample and every change states its unit and period.',
+      'On Solo, the Trades page has a Log a trade form (bought or sold, ticker, shares, price) that writes the same device log, holdings and cash with the same Undo, and refuses a sale bigger than what you hold, with the reason beside the field.',
+      'The calendar footer says Newest event added instead of Last synced, since the date was when the newest row was first written. Migration 092 takes the public and anon execute grant off the two trade functions so only a signed-in account can call them; nothing was exposed.',
+    ],
+  },
+  {
+    version: '0.181.27',
+    date: '2026-12-10',
+    title: 'Investor Radar now reads the SEC filings',
+    highlights: [
+      "The Investor Radar page reads each manager's real 13F filing from the SEC: the true filing date and quarter, share positions and what changed since the quarter before. It was a hand-typed list that was two quarters out of date.",
+      'Share lines are kept apart from option lines, so a manager holding almost no shares of a name but large put options no longer shows as holding most of the book. Option lines are listed beside the positions and never counted in a weight.',
+      'Until the filings are loaded, a manager keeps the old hand-typed list, labelled as typed by hand.',
     ],
   },
   {

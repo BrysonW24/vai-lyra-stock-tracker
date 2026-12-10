@@ -131,6 +131,8 @@ The block maxes are 25 + 30 + 15 + 15 + 15 = 100 exactly, so the `min(..., 100)`
 
 Note that even the strongest label is `buy_review` - "a human should review this" - never "buy". That is deliberate.
 
+On a watchlist name with a price level you set, "approaching" means the price is above that level and within 5% of it. It is the same rule in the worker, in Solo and on your account, and the score plays no part in it. A level set before a share split cannot be checked, so it is shown as unchecked and is never approaching or missed.
+
 ## A fully worked example
 
 Hypothetical ticker ACME, 1-hour candles, close at $42.10. (Every number here is invented to illustrate the math - this is not a real stock or a real signal.)

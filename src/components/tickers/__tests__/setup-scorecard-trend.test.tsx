@@ -12,6 +12,11 @@ describe('trend word follows the trend score', () => {
   it.each([[0, 'weak trend'], [50, 'mixed trend'], [95, 'constructive trend']])('a factor at %i percent of its max reads %s', (pct, word) => {
     expect(reading(sig, 'trendScore', pct).band).toBe(word);
   });
+  it('a strong trend score with the price below the average is not called constructive', () => {
+    const below = { ...sig, priceVsSma200: -3.2 } as unknown as SignalRow;
+    expect(reading(below, 'trendScore', 67).band).toBe('holding near its average');
+    expect(reading({ ...sig, priceVsSma200: 4 } as unknown as SignalRow, 'trendScore', 67).band).toBe('constructive trend');
+  });
   it('renders a weak trend, never constructive, for 0 of 15', () => {
     const signal = { ...sig, score: 40, status: 'no_signal', scoreBreakdown: { rsiScore: 25, macdScore: 10, priceLocationScore: 15, trendScore: 0, volumeScore: 0 } } as unknown as SignalRow;
     const { container } = render(<SetupScorecard signal={signal} />);
