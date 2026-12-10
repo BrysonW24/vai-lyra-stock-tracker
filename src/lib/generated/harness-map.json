@@ -4,7 +4,7 @@
     "HARNESS.md"
   ],
   "stats": {
-    "sections": 41,
+    "sections": 43,
     "chains": 16,
     "gates": 10,
     "layers": 5
@@ -416,6 +416,7 @@
       "section": "Supabase access layers",
       "paths": [
         "src/lib/supabase/",
+        "src/lib/merge-lots.ts",
         "src/lib/cache.ts",
         "src/lib/today-here.ts",
         "src/lib/data.ts",
@@ -564,7 +565,9 @@
         "workers/fundamentals_worker/",
         "workers/intelligence_worker/",
         "workers/dividends/",
-        "supabase/migrations/094_dividends.sql"
+        "supabase/migrations/094_dividends.sql",
+        "workers/crossover/",
+        "supabase/migrations/101_crossover_signals.sql"
       ],
       "chains": [
         "data-integrity"
@@ -784,6 +787,93 @@
         "public/",
         "src/lib/launcher-events.ts",
         "src/lib/solo-not-scored.ts"
+      ],
+      "chains": [
+        "ux-surface"
+      ]
+    },
+    {
+      "section": "Feature pages",
+      "paths": [
+        "src/app/account/",
+        "src/app/awards/",
+        "src/app/story/",
+        "src/app/briefing/",
+        "src/app/calculators/",
+        "src/app/calendar/",
+        "src/app/charts/",
+        "src/app/commodities/",
+        "src/app/comparison/",
+        "src/app/education/",
+        "src/app/filings/",
+        "src/app/flows/",
+        "src/app/fundamentals/",
+        "src/app/graph/",
+        "src/app/holdings/",
+        "src/app/intelligence/",
+        "src/app/investors/",
+        "src/app/ipos/",
+        "src/app/paper/",
+        "src/app/paper-bot/",
+        "src/app/plan/",
+        "src/app/portfolio/",
+        "src/app/privacy/",
+        "src/app/radar/",
+        "src/app/saved/",
+        "src/app/settings/",
+        "src/app/simulation/",
+        "src/app/small-caps/",
+        "src/app/smart-money/",
+        "src/app/strategy-lab/",
+        "src/app/supply-chain/",
+        "src/app/support/",
+        "src/app/terms/",
+        "src/app/themes/",
+        "src/app/tickers/",
+        "src/app/trades/",
+        "src/app/trading/",
+        "src/app/transparency/",
+        "src/app/twin/",
+        "src/app/usage/",
+        "src/app/watchlist/",
+        "src/app/wire/",
+        "src/app/today/"
+      ],
+      "chains": [
+        "ux-surface"
+      ]
+    },
+    {
+      "section": "Component estate + shared UI libs",
+      "paths": [
+        "src/components/",
+        "src/lib/brand.ts",
+        "src/lib/chunk-reload.ts",
+        "src/lib/calculators.ts",
+        "src/lib/chart-pack.ts",
+        "src/lib/command-layout.ts",
+        "src/lib/education.ts",
+        "src/lib/flags.ts",
+        "src/lib/focus-trap.ts",
+        "src/lib/format.ts",
+        "src/lib/gradient.ts",
+        "src/lib/nav-prefs.ts",
+        "src/lib/research-queue.ts",
+        "src/lib/saved-price-since.ts",
+        "src/lib/scan-freshness.ts",
+        "src/lib/surfaces.ts",
+        "src/lib/theme.ts",
+        "src/lib/ticker-logos.ts",
+        "src/lib/use-relative-time.ts",
+        "src/lib/ui.ts",
+        "src/lib/view-mode.ts",
+        "src/lib/usage.ts",
+        "src/lib/usage-store.ts",
+        "src/lib/native/",
+        "public/",
+        "src/lib/launcher-events.ts",
+        "src/lib/solo-not-scored.ts",
+        "src/lib/today.ts"
       ],
       "chains": [
         "ux-surface"
