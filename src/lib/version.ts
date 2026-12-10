@@ -33,6 +33,7 @@ export const RELEASES: Release[] = [
       'On an account, setup now only adds holdings. A ticker you already hold is left exactly as it is, every lot of it: its row in setup reads "You already hold NVDA. Change it in Portfolio." and asks for no figures. Before, typing a held ticker replaced all its lots with one, which lost the cost of a second lot.',
       'The "Guided setup" button in the top bar and the setup links on Learn, the goal panel and the trade plan now open setup for an account that has finished it, instead of bouncing home.',
       'A second run where the only change is the Push switch is now saved, on a browser that has granted Push. On a browser that has not, changing another alert no longer writes Push as off over your saved choice.',
+      'The same now holds with no account: a ticker already saved on this device keeps its share count and price when it is typed into setup again, on the full run and when the holdings question is answered on its own. The row says "You already hold NVDA. Change it in Portfolio."',
     ],
   },
   {

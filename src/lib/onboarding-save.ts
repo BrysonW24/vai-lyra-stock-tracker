@@ -94,6 +94,18 @@ export function alertsAnswered(alerts: AlertPreferences | undefined, push: { gra
   return comparable(alerts) !== comparable(DEFAULT_ALERTS);
 }
 
+/**
+ * Whether this browser has granted Push. Asked while saving, so it reads only the permission and
+ * never throws: a browser missing any part of Push has not granted it.
+ */
+export function pushIsGranted(): boolean {
+  try {
+    return typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && Notification.permission === 'granted';
+  } catch {
+    return false;
+  }
+}
+
 const upperSymbol = (symbol: string) => symbol.toUpperCase().trim();
 
 /**
@@ -110,6 +122,14 @@ export async function loadHeldTickers(): Promise<Set<string> | null> {
   } catch {
     return null;
   }
+}
+
+/**
+ * The tickers in a book kept on this device. A device keeps one row per ticker, so setup cannot add
+ * a second lot there: a typed ticker already on the device is left alone, as on an account.
+ */
+export function heldOnDevice(book: ReadonlyArray<{ symbol: string }>): Set<string> {
+  return new Set(book.map((holding) => upperSymbol(holding.symbol)));
 }
 
 /** The typed holdings setup may send: not a ticker already held, and not one an earlier try of this run added. */
