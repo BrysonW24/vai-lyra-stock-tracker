@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.27',
+    date: '2026-12-10',
+    title: 'Investor Radar now reads the SEC filings',
+    highlights: [
+      "The Investor Radar page reads each manager's real 13F filing from the SEC: the true filing date and quarter, share positions and what changed since the quarter before. It was a hand-typed list that was two quarters out of date.",
+      'Share lines are kept apart from option lines, so a manager holding almost no shares of a name but large put options no longer shows as holding most of the book. Option lines are listed beside the positions and never counted in a weight.',
+      'Until the filings are loaded, a manager keeps the old hand-typed list, labelled as typed by hand.',
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-12-10',
     title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',
