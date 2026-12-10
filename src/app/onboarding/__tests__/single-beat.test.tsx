@@ -164,6 +164,31 @@ describe('answering one setup question later', () => {
     expect(loadLocalWatchlist().map((w) => w.symbol)).toEqual(['AMD']);
   });
 
+  it('Solo holdings: a typed ticker already on this device is said to be held and keeps its saved shares and price', async () => {
+    configured = false;
+    saveLocalHoldings([{ symbol: 'CBA.AX', quantity: 3, averageBuyPrice: 90 }]);
+    saveOnboardingProgress({
+      state: {
+        ...createInitialOnboardingState('full_setup'),
+        portfolio: [
+          { symbol: 'CBA.AX', quantity: 999, averageBuyPrice: 1 },
+          { symbol: 'NVDA', quantity: 2, averageBuyPrice: 100 },
+        ],
+      },
+      currentStep: 5,
+      phase: 'questionnaire',
+      savedAt: '2026-12-07T00:00:00Z',
+    });
+    window.history.replaceState(null, '', '/onboarding?beat=holdings');
+    render(<OnboardingPage />);
+    expect(await screen.findByText('You already hold CBA. Change it in Portfolio.')).toBeTruthy();
+    fireEvent.click(await screen.findByText(/^continue$/i));
+    await movedTo('watchlist');
+    const book = loadLocalHoldings();
+    expect(book.find((h) => h.symbol === 'CBA.AX')).toMatchObject({ quantity: 3, averageBuyPrice: 90 });
+    expect(book.map((h) => h.symbol)).toEqual(['CBA.AX', 'NVDA']);
+  });
+
   it('goes on to each next question and goes home only after the last', async () => {
     configured = false;
     await answer('holdings');
