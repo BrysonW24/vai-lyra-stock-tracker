@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.188.11] - 2026-12-11
+
+Ask Lyra says what RSI band Lyra wants.
+
+### Changed
+
+- Ask Lyra can now say what the score rewards - an RSI of 35 to 50, a falling but improving MACD, a price near its low, enough volume - and says whether each name's RSI is inside the band.
+
 ## [0.189.0] - 2026-12-11
 
 Train 33: one write per exchange day, honest Solo charts, plain words, a market story, chat trades.
@@ -4141,7 +4149,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.11...HEAD
+[0.188.11]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.188.11
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
 [0.188.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.188.0
 [0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0

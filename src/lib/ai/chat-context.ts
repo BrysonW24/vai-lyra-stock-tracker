@@ -12,6 +12,7 @@ import { strongSetups } from '@/lib/strong-setups';
 import { derivePrimeSetups } from '@/lib/prime-setups';
 import { deriveCatalystRadar } from '@/lib/catalysts';
 import { plainStatus } from '@/lib/ai/plain-signal-words';
+import { NEAR_LOW_PCT, RSI_BAND, VOLUME_CONFIRMS, rsiBandWord } from '@/lib/reading-words';
 import { formatCurrency, formatSignedNumber, formatSignedPercent } from '@/lib/format';
 import { THEME_COMPANIES, getTheme, getNodesForTheme } from '@/lib/world-radar';
 import { buildEmergenceShortlist, LIFECYCLE_LABEL } from '@/lib/small-cap-lifecycle';
@@ -380,9 +381,14 @@ export function buildGrounding(
   }
 
   const topSignals = [...data.signals].sort((a, b) => b.score - a.score).slice(0, 8);
+  // What Lyra wants, from the same constants the scorecard uses, so the answer to "what RSI do you want?" and the
+  // page under it cannot disagree. Each RSI below is printed to one decimal with whether it is inside the band.
+  lines.push(
+    `SCORING BANDS: the score rewards an RSI between ${RSI_BAND.low} and ${RSI_BAND.high} (the reset band), a MACD histogram that is still negative but improving, a price within ${NEAR_LOW_PCT}% of its 60-bar low, and a volume ratio of at least ${VOLUME_CONFIRMS}. State these as what Lyra looks for, never as a prediction.`,
+  );
   lines.push('TOP SIGNALS:');
   for (const s of topSignals) {
-    lines.push(`- ${s.symbol}: score ${s.score} ${formatSignedNumber(s.scoreDelta, 0)}, RSI ${Math.round(s.rsi)}, MACD ${s.macdState}, vol ${s.volumeRatio.toFixed(1)}x, ${plainStatus(s.status)}`);
+    lines.push(`- ${s.symbol}: score ${s.score} ${formatSignedNumber(s.scoreDelta, 0)}, RSI ${s.rsi.toFixed(1)} (${rsiBandWord(s.rsi).text}), MACD ${s.macdState}, vol ${s.volumeRatio.toFixed(1)}x, ${plainStatus(s.status)}`);
   }
 
   // Every name the engine calls a strong setup - the same list and count the Updates page shows. The

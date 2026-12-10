@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.188.11',
+    date: '2026-12-11',
+    title: 'Ask Lyra says what RSI band Lyra wants',
+    highlights: [
+      'Ask Lyra can now say what the score rewards - an RSI of 35 to 50, a falling but improving MACD, a price near its low, enough volume - and says whether each name\'s RSI is inside the band.',
+    ],
+  },
+  {
     version: '0.189.0',
     date: '2026-12-11',
     title: 'Train 33: one write per exchange day, honest Solo charts, plain words, a market story, chat trades',
