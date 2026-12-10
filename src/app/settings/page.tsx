@@ -27,7 +27,7 @@ export default async function SettingsPage() {
                 <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">View and navigation</h2>
               </div>
               <div className="mt-3 space-y-3">
-                <ViewModeToggle mode={viewMode} />
+                <ViewModeToggle mode={viewMode} hint={false} />
                 <ShortNavToggle on={shortNav} />
               </div>
             </div>
