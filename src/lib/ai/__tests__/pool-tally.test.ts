@@ -101,3 +101,18 @@ describe('the operator alert names Sydney time, not UTC', () => {
     expect(sydneyTime(Date.parse('2026-07-10T08:42:00Z'))).toBe('Fri, 10 July, 6:42 pm Sydney time');
   });
 });
+
+describe('the tally buckets by the Sydney day', () => {
+  beforeEach(() => resetPoolTallyForTests());
+  it('counts 11:30pm Sydney (12:30 UTC the same day) and 9am Sydney the next morning (22:00 UTC) on different days', async () => {
+    await countPool('answered', Date.parse('2026-12-07T12:30:00Z'));
+    await countPool('answered', Date.parse('2026-12-07T22:00:00Z'));
+    const tally = await loadPoolTally(2, Date.parse('2026-12-08T01:00:00Z'));
+    expect(tally?.days.map((d) => [d.date, d.answered])).toEqual([['2026-12-08', 1], ['2026-12-07', 1]]);
+  });
+
+  it('lists seven distinct days across a daylight-saving change', async () => {
+    const tally = await loadPoolTally(7, Date.parse('2026-04-06T02:00:00Z'));
+    expect(new Set(tally?.days.map((d) => d.date)).size).toBe(7);
+  });
+});

@@ -25,9 +25,10 @@ export const RELEASES: Release[] = [
   {
     version: '0.181.16',
     date: '2026-12-10',
-    title: 'The free-pool alert says Sydney time',
+    title: 'The free-pool alert and panel use Sydney time',
     highlights: [
       'The Telegram line that says the free model pool could not answer now gives the time in Sydney time instead of a bare UTC date.',
+      'The /ai-ops free-pool panel now counts and labels its days as Sydney days, not UTC days.',
     ],
   },
   {

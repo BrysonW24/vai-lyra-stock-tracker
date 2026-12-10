@@ -8,11 +8,12 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [0.181.16] - 2026-12-10
 
-The free-pool alert says Sydney time.
+The free-pool alert and panel use Sydney time.
 
 ### Changed
 
 - The Telegram line that says the free model pool could not answer now gives the time in Sydney time instead of a bare UTC date.
+- The /ai-ops free-pool panel now counts and labels its days as Sydney days, not UTC days.
 
 ## [0.181.0] - 2026-12-10
 

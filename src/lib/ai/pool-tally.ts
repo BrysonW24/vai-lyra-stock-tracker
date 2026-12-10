@@ -25,10 +25,17 @@ const ALERT_TIMEOUT_MS = 3_000;
 const memory = new Map<string, number>();
 const alertedInMemory = new Set<string>();
 
-const day = (nowMs: number) => new Date(nowMs).toISOString().slice(0, 10);
+/** The tally's day is the operator's own day: Sydney, not UTC. 'en-CA' formats as YYYY-MM-DD. */
+const SYDNEY_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney', year: 'numeric', month: '2-digit', day: '2-digit' });
+const day = (nowMs: number) => SYDNEY_DAY.format(new Date(nowMs));
+/** The calendar date `back` days before a YYYY-MM-DD date - by date, so a 23 or 25 hour day never skips or repeats one. */
+const daysBefore = (date: string, back: number): string => {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d - back)).toISOString().slice(0, 10);
+};
 const tallyKey = (date: string) => `pool:day:${date}`;
 
-/** When it happened, in the operator's own zone (Sydney). The tally's day bucket stays UTC underneath. */
+/** When it happened, in the operator's own zone (Sydney). */
 export function sydneyTime(nowMs: number): string {
   return `${new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(nowMs))} Sydney time`;
 }
@@ -82,7 +89,7 @@ export async function loadPoolTally(days = 7, nowMs: number = Date.now()): Promi
   try {
     const out: PoolDay[] = [];
     for (let back = 0; back < days; back += 1) {
-      const date = day(nowMs - back * 86_400_000);
+      const date = daysBefore(day(nowMs), back);
       const counts: PoolDay = { date, answered: 0, could_not_answer: 0, over_daily_ceiling: 0 };
       const fields = ['answered', 'could_not_answer', 'over_daily_ceiling'] as const;
       if (shared) {
