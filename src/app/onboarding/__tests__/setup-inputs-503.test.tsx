@@ -321,7 +321,7 @@ describe('a holding with no price is saved with no cost, never as 0', () => {
       phase: 'questionnaire',
       savedAt: '2026-12-10T00:00:00Z',
     });
-    window.history.replaceState(null, '', '/onboarding?replay=1');
+    window.history.replaceState(null, '', '/onboarding');
     render(<OnboardingPage />);
     fireEvent.click(await screen.findByText('Open command centre'));
     await waitFor(() => expect(writes.some((write) => write.url === '/api/portfolio')).toBe(true));
