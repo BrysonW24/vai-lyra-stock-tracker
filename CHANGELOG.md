@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.194.180] - 2026-12-11
+
+The watch rule form and your watch rules show what a name costs now.
+
+### Changed
+
+- The watch rule form now checks the ticker before saving: letters, numbers, dots and dashes, up to ten, with a sentence under the box saying what to type. A typo no longer becomes a name on your watchlist.
+- The Buy under box on the watch rule form says what the name costs now and when it was read (Sydney time), says plainly when no price is available, and says when your level is already above the price.
+- Each row in your Solo watch rules shows what the name costs now beside its level, using the same price read as the rest of the page.
+
 ## [0.194.0] - 2026-12-11
 
 Train 38.
@@ -4248,7 +4258,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.194.180...HEAD
+[0.194.180]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.194.0...v0.194.180
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0

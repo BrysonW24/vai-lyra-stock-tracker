@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.194.180',
+    date: '2026-12-11',
+    title: 'The watch rule form and your watch rules show what a name costs now',
+    highlights: [
+      'The watch rule form now checks the ticker before saving: letters, numbers, dots and dashes, up to ten, with a sentence under the box saying what to type. A typo no longer becomes a name on your watchlist.',
+      'The Buy under box on the watch rule form says what the name costs now and when it was read (Sydney time), says plainly when no price is available, and says when your level is already above the price.',
+      'Each row in your Solo watch rules shows what the name costs now beside its level, using the same price read as the rest of the page.',
+    ],
+  },
+  {
     version: '0.194.0',
     date: '2026-12-11',
     title: 'Train 38: a true privacy line, honest provenance, stored-scan wording, open models first',
