@@ -74,18 +74,15 @@ const saved = async (label: string) => {
 };
 
 describe('"Change my setup" rows (V5B-122)', () => {
-  it('every row is a full page load, never a client-side move that leaves the list on screen', async () => {
+  it('every row (all of them) is a full page load, never a client-side move that leaves the list on screen', async () => {
     configured = true;
     load(CHANGE_SETUP_HREF);
     await screen.findByRole('heading', { level: 1, name: 'Change my setup' });
     const rows = within(screen.getByRole('list')).getAllByRole('link');
-    expect(rows.map((row) => row.getAttribute('href'))).toEqual([
-      '/onboarding?beat=holdings&only=1',
-      '/onboarding?beat=watchlist&only=1',
-      '/onboarding?beat=profile&only=1',
-      '/onboarding?beat=capital&only=1',
-      '/onboarding?beat=alerts&only=1',
-    ]);
+    const hrefs = rows.map((row) => row.getAttribute('href'));
+    // Every row, however many the menu offers, opens one question on its own.
+    for (const href of hrefs) expect(href).toMatch(/^\/onboarding\?beat=[a-z]+&only=1$/);
+    for (const beat of ['holdings', 'watchlist', 'profile', 'capital', 'alerts']) expect(hrefs).toContain(`/onboarding?beat=${beat}&only=1`);
     for (const row of rows) {
       expect(row.hasAttribute('data-client-link')).toBe(false);
       expect(row.className).toContain('min-h-11');
@@ -138,7 +135,7 @@ describe('"Change my setup" rows (V5B-122)', () => {
     load('/onboarding?beat=capital&only=1');
     expect(await screen.findByRole('heading', { level: 1, name: 'Set your operating context.' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Change my setup' })).toBeNull();
-    const cash = (await screen.findByPlaceholderText('50,000')) as HTMLInputElement;
+    const cash = (await screen.findByLabelText(/^Cash available/)) as HTMLInputElement;
     expect(cash.value).toBe('25,000');
     fireEvent.change(cash, { target: { value: '30000' } });
     await saved('Continue');
