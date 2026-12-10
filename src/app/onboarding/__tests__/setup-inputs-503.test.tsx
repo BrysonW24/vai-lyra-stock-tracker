@@ -256,7 +256,7 @@ describe('a holding with no share count is never saved as one share', () => {
       phase: 'questionnaire',
       savedAt: '2026-12-10T00:00:00Z',
     });
-    window.history.replaceState(null, '', '/onboarding?replay=1');
+    window.history.replaceState(null, '', '/onboarding');
     render(<OnboardingPage />);
     fireEvent.click(await screen.findByText('Open command centre'));
   }
