@@ -187,7 +187,7 @@ export async function buildContextCard(client: SupabaseClient, userId: string, d
   const levelled = (watch ?? []).filter((row) => row.alert_enabled !== false && positive(row.target_price) !== null).map((row) => text(row.symbol).toUpperCase());
   for (const symbol of new Set([...lots.keys(), ...levelled.filter(Boolean)])) if (!(await deps.retired(symbol))) listed.push(symbol);
   const actions = listed.length ? await deps.splits(listed, nowMs).catch(() => ({}) as Record<string, HoldingActions | null>) : {};
-  const today = todayHere(new Date(nowMs));
+  const today = todayHere(new Date(nowMs), text(alerts?.[0]?.timezone) || null);
 
   const rates = new Map<string, Promise<number | null>>();
   const toReader = (from: string): Promise<number | null> => {
