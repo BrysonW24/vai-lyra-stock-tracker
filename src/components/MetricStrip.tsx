@@ -88,7 +88,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
   const highestRisk = byDelta[0];
   const secondRisk = byDelta[1];
 
-  // The strongest riser among the names closing in, from the same function the card uses.
+  // The strongest riser among ALL scanned names closing in (not only the reader's own watchlist), from the same function the card uses.
   const nearTrigger = closing.approaching[0]?.signal;
 
   const book = bookTotals(data.portfolio);
@@ -130,8 +130,8 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
       faces: [
         { label: 'Strong', value: strong.toString(), detail: `${closingCount} closing in / ${invalidations} risk`, tone: 'text-positive' },
         nearTrigger
-          ? { label: 'Near', value: nearTrigger.symbol, detail: `score ${nearTrigger.score} ${formatSignedNumber(nearTrigger.scoreDelta, 0)}`, tone: 'text-accent' }
-          : { label: 'Near', value: '-', detail: 'None close', tone: 'text-ink-3' },
+          ? { label: 'Top riser', value: nearTrigger.symbol, detail: `score ${nearTrigger.score} ${formatSignedNumber(nearTrigger.scoreDelta, 0)}`, tone: 'text-accent' }
+          : { label: 'Top riser', value: '-', detail: 'None rising', tone: 'text-ink-3' },
         { label: 'Risk', value: invalidations.toString(), detail: highestRisk ? `${highestRisk.symbol} ${formatSignedNumber(highestRisk.scoreDelta, 0)}` : 'None', tone: invalidations > 0 ? 'text-negative' : 'text-positive' },
       ],
     },

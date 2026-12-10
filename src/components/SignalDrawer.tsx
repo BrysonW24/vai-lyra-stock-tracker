@@ -199,7 +199,7 @@ export function SignalDrawer({ signal: snapshot, onClose }: { signal: SignalRow 
       badge={
         <span className="mb-1 inline-flex items-center gap-1.5">
           <TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={16} />
-          <StatusBadge status={signal.status} />
+          <StatusBadge status={signal.status} signal={signal} />
           <span className={`font-mono text-[11px] ${toneClass(signal.scoreDelta)}`}>{formatSignedNumber(signal.scoreDelta, 0)}</span>
         </span>
       }

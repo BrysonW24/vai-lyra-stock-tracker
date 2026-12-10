@@ -9,7 +9,8 @@ vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams()
 
 import { MetricStrip } from '@/components/MetricStrip';
 import { PrimeSetupsBoard } from '@/components/PrimeSetupsBoard';
-import { derivePrimeSetups } from '@/lib/prime-setups';
+import { derivePrimeSetups, risingNote } from '@/lib/prime-setups';
+import { StatusBadge } from '@/components/StatusBadge';
 
 afterEach(cleanup);
 
@@ -37,17 +38,40 @@ describe('closing in: one definition', () => {
     const strip = render(<MetricStrip data={data} />).container.textContent ?? '';
     expect(strip).toContain(`${closingInTotal} closing in`);
     expect(strip).toContain(names[0]);
-    expect(strip).not.toContain('None close');
+    expect(strip).not.toContain('None rising');
     cleanup();
     const card = render(<PrimeSetupsBoard signals={data.signals} />).container.textContent ?? '';
     for (const name of names) expect(card).toContain(name);
     expect(card).not.toContain('CCC');
   });
 
-  it('with nothing closing in, the tile says 0 and the Near tile says none close', () => {
+  it('with nothing closing in, the tile says 0 and the Top riser tile says none rising', () => {
     const quiet = { ...data, signals: [C] } as DashboardData;
     const strip = render(<MetricStrip data={quiet} />).container.textContent ?? '';
     expect(strip).toContain('0 closing in');
-    expect(strip).toContain('None close');
+    expect(strip).toContain('None rising');
+  });
+});
+
+describe('the Top riser tile and the No Signal wording', () => {
+  it('a name outside the reader\'s book (empty watchlist and portfolio) can be the Top riser, and the tile is named for what it is', () => {
+    const strip = render(<MetricStrip data={data} />).container.textContent ?? '';
+    expect(data.watchlist).toHaveLength(0);
+    expect(strip).toContain('Top riser');
+    expect(strip).not.toContain('Near');
+  });
+
+  it('one helper: the card row and the status badge both explain a No Signal name that is closing in', () => {
+    // AAA is no_signal and closing in (oversold turn); CCC is a watchlist row that is not gaining.
+    expect(risingNote(A, true)).toBe('Rising, not a setup yet');
+    expect(risingNote(A)).toBe('No signal yet - rising');
+    expect(risingNote(C)).toBeNull();
+    const card = render(<PrimeSetupsBoard signals={data.signals} />).container.textContent ?? '';
+    expect(card).toContain('Rising, not a setup yet');
+    cleanup();
+    const badge = render(<StatusBadge status={A.status} signal={A} />).container.textContent ?? '';
+    expect(badge).toBe('No signal yet - rising');
+    cleanup();
+    expect(render(<StatusBadge status={C.status} signal={C} />).container.textContent).toBe('Watchlist Setup');
   });
 });
