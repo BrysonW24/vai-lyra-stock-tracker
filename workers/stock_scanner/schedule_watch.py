@@ -9,8 +9,14 @@ What it can and cannot see: it catches a job that stopped firing for a day or mo
 GitHub-wide outage (this job would not run either), and it is not a per-slot check. That needs a heartbeat
 from outside GitHub - a choice for the founder, not made here.
 
-Windows: the hourly scanner runs round the clock, so 27 hours; the morning guide follows the US trading week
-(no send over a weekend or a US holiday), so 80 hours - which catches a multi-day stop, not a single missed day.
+Windows: the hourly scanner runs round the clock, so it must have a row inside 27 hours. The morning guide
+is different: it fires Mon-Fri at 21:41 UTC (the Sydney morning after a US session) and writes its row only
+after it has decided there is something to send, so a US market holiday (NYSE_HOLIDAYS, the calendar the guide
+itself uses) leaves no row, and so can a quiet day. It is therefore judged against its EXPECTED slots, not a
+fixed window: the weekdays that are not NYSE holidays. It is overdue only when its newest row is older than the
+second-newest expected slot - one missed or quiet day, or one holiday the table does not know yet, never trips
+it, while a two-day stop does. A Friday holiday weekend (last row Thursday, check Monday night) and a Monday
+holiday are both green.
 
 Run: python -m workers.stock_scanner.schedule_watch   (.github/workflows/nightly-maintenance.yml)
 """
@@ -24,35 +30,49 @@ from typing import Any
 
 from workers.stock_scanner.config import load_settings
 from workers.stock_scanner.logger import get_logger
+from workers.stock_scanner.morning_guide import NYSE_HOLIDAYS
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
 LOGGER = get_logger("stock_scanner.schedule_watch")
 
 TIGHT = timedelta(hours=27)
-LOOSE = timedelta(hours=80)  # a weekend, plus a US holiday's missing session, with margin
+GUIDE_SLOT = (21, 41)  # UTC, the first morning-guide cron (.github/workflows/morning-guide.yml)
+GUIDE_GRACE = timedelta(hours=3)  # the later retries run by 23:13; a slot counts as due after this
+GUIDE_MARGIN = timedelta(hours=1)
 
-LOOKBACK = timedelta(hours=120)
+LOOKBACK = timedelta(hours=168)
 
 
-def windows(now: datetime, guide_enabled: bool) -> dict[str, timedelta]:
-    """How far back each watched job must have a run, as of `now`. The scanner is hourly, round the
-    clock and weekends too, so a day without a row is a real gap. The morning guide follows the US
-    trading week, so a weekend or a US holiday legitimately leaves days with nothing sent: it gets the
-    long window, and a short outage of it is not seen here."""
-    out = {"hourly_stock_scanner": TIGHT}
-    if guide_enabled:
-        out["morning_guide"] = LOOSE
+def guide_slots(now: datetime, count: int = 2) -> list[datetime]:
+    """The newest `count` morning-guide slots that are due (past their retries) as of `now`: Mon-Fri,
+    not an NYSE holiday. Newest first."""
+    out: list[datetime] = []
+    day = now.astimezone(timezone.utc).date()
+    for _ in range(14):
+        slot = datetime(day.year, day.month, day.day, *GUIDE_SLOT, tzinfo=timezone.utc)
+        if day.weekday() < 5 and day not in NYSE_HOLIDAYS and slot + GUIDE_GRACE <= now:
+            out.append(slot)
+            if len(out) == count:
+                break
+        day -= timedelta(days=1)
     return out
 
 
 def overdue(last_started: dict[str, datetime | None], now: datetime, guide_enabled: bool = True) -> list[str]:
-    """One line per watched job with no run inside its window; empty when all are fine."""
+    """One line per watched job with no run where one is expected; empty when all are fine."""
     lines: list[str] = []
-    for job, window in windows(now, guide_enabled).items():
-        last = last_started.get(job)
-        if last is None or now - last > window:
-            seen = "no run in the last 5 days" if last is None else f"last run {int((now - last).total_seconds() // 3600)}h ago"
-            lines.append(f"{job}: {seen}, expected one within {int(window.total_seconds() // 3600)}h")
+    last = last_started.get("hourly_stock_scanner")
+    if last is None or now - last > TIGHT:
+        seen = "no run in the last 5 days" if last is None else f"last run {int((now - last).total_seconds() // 3600)}h ago"
+        lines.append(f"hourly_stock_scanner: {seen}, expected one within {int(TIGHT.total_seconds() // 3600)}h")
+    if guide_enabled:
+        slots = guide_slots(now)
+        if len(slots) == 2:
+            floor = slots[1] - GUIDE_MARGIN
+            last = last_started.get("morning_guide")
+            if last is None or last < floor:
+                seen = "no run in the last 5 days" if last is None else f"last run {int((now - last).total_seconds() // 3600)}h ago"
+                lines.append(f"morning_guide: {seen}, expected one since {slots[1]:%a %d %b %H:%M} UTC (two sessions back)")
     return lines
 
 
@@ -75,7 +95,7 @@ def run(now: datetime | None = None) -> int:
     rows = (
         client.table("stock_scanner_runs")
         .select("job_name,started_at")
-        .in_("job_name", list(windows(now, guide_enabled)))
+        .in_("job_name", ["hourly_stock_scanner", "morning_guide"] if guide_enabled else ["hourly_stock_scanner"])
         .gte("started_at", (now - LOOKBACK).isoformat())
         .order("started_at", desc=True)
         .limit(500)
@@ -92,7 +112,7 @@ def run(now: datetime | None = None) -> int:
     problems = overdue(last, now, guide_enabled)
     for line in problems:
         LOGGER.error("schedule watch: %s", line)
-    LOGGER.info("schedule watch: watched=%d overdue=%d", len(windows(now, guide_enabled)), len(problems))
+    LOGGER.info("schedule watch: watched=%d overdue=%d", 2 if guide_enabled else 1, len(problems))
     return 1 if problems else 0
 
 
