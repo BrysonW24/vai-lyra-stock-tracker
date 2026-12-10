@@ -269,7 +269,7 @@ This helps configure the dashboard and default alerts.
 ## Screen title
 
 ```text
-How do you operate in the market?
+A few questions about you
 ```
 
 ## Fields

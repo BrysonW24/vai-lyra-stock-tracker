@@ -61,14 +61,14 @@ describe('the card words', () => {
 
   it('on a held name with an earlier date, says the top-up keeps that date and that the fee is added to the holding\'s fees', () => {
     const text = willRecord(action, { purchaseDate: '2026-11-03' });
-    expect(text).toContain('You already hold AMD from Tue 3 Nov; this top-up keeps that date.');
+    expect(text).toContain('You already hold AMD from Tue 3 Nov, so that holding keeps its earlier date.');
     expect(text).toContain('added to the fees on this holding');
-    expect(text).not.toContain('dated Wed 9 Dec');
+    expect(text).toContain('dated Wed 9 Dec');
   });
 
   it('on a held name with a later date, the typed earlier day is used and no keep-date sentence is shown', () => {
     const text = willRecord(action, { purchaseDate: '2026-12-20' });
     expect(text).toContain('dated Wed 9 Dec');
-    expect(text).not.toContain('keeps that date');
+    expect(text).not.toContain('keeps its earlier date');
   });
 });

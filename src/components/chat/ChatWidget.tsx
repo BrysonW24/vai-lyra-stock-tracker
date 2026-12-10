@@ -12,7 +12,7 @@ import { addLocalHolding, loadLocalHoldings, removeLocalHolding } from '@/lib/lo
 import { dayLabel } from '@/lib/local-day';
 import { addLocalTradeLog, undoLocalTradeLog, LOCAL_TRADE_ID_PREFIX } from '@/lib/local-trades';
 import { NOT_COVERED } from '@/lib/request-quote';
-import { containFocus, registerDialog } from '@/lib/focus-trap';
+import { useModalDialog } from '@/components/useModalDialog';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { loadSavedPrompts, toggleSavedPrompt } from '@/lib/saved-prompts';
 import type { ChatProfile } from '@/lib/ai/chat-context';
@@ -46,11 +46,11 @@ const figure = (n: number, digits = 4) => n.toLocaleString('en-US', { maximumFra
 export function willRecord(action: ProposedAction, held?: { purchaseDate?: string; fee?: number } | null): string {
   if (action.typedShares && action.typedPrice) {
     const base = `Records ${figure(action.typedShares, 4)} shares at $${figure(action.typedPrice)}`;
-    // A name already held keeps the EARLIER of its own day and the typed one (the account's rule, migration 093).
+    // The trade row is always written with the TYPED day; a held name keeps the EARLIER of its own day and the typed one (migration 093).
     const keepsHeld = Boolean(held?.purchaseDate && action.typedDate && action.typedDate > held.purchaseDate);
-    const day = keepsHeld ? "with today's date" : action.typedDate ? `dated ${dayLabel(action.typedDate)}` : "with today's date";
+    const day = action.typedDate ? `dated ${dayLabel(action.typedDate)}` : "with today's date";
     const fee = action.typedFee ? `, plus a $${figure(action.typedFee, 2)} fee${held ? ' (added to the fees on this holding)' : ''}` : '';
-    const note = keepsHeld ? ` You already hold ${action.symbol} from ${dayLabel(held!.purchaseDate!)}; this top-up keeps that date.` : '';
+    const note = keepsHeld ? ` You already hold ${action.symbol} from ${dayLabel(held!.purchaseDate!)}, so that holding keeps its earlier date.` : '';
     return `${base}${fee}, ${day}.${note}`;
   }
   const amount = `Records $${figure(action.notional ?? 0, 2)} with today's date`;
@@ -286,34 +286,10 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages, status]);
 
-  // Dialog lifecycle: move focus IN on open and return it on close (aria-modal without
-  // this strands screen readers on the inert launcher behind the backdrop), register in
-  // the dialog stack, and stop the page behind from scrolling. Keyed on [open] only so a
-  // re-render cannot re-capture in-dialog focus as the restore target.
-  useEffect(() => {
-    if (!open) return;
-    const previousFocus = document.activeElement as HTMLElement | null;
-    closeBtnRef.current?.focus();
-    const unregister = sheetRef.current ? registerDialog(sheetRef.current) : undefined;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      unregister?.();
-      document.body.style.overflow = previousOverflow;
-      previousFocus?.focus?.();
-    };
-  }, [open]);
-
-  // Esc closes (parity with every other drawer); Tab is contained inside the sheet.
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-      containFocus(sheetRef.current, e);
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  // Dialog lifecycle (shared with every other panel that covers the page): focus moves in on
+  // open and back to the launcher on close, Tab stays inside the sheet, Escape closes, and the
+  // page behind stops scrolling.
+  useModalDialog({ open, container: sheetRef, initialFocus: closeBtnRef, onEscape: onClose });
 
   // Still waiting for the /api/ai/status response (fetch in-flight). Without a key of their own
   // everyone waits for it now - no-account mode included - because it says whether the free pool is on.
