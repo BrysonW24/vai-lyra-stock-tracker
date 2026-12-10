@@ -1,15 +1,24 @@
 // @vitest-environment jsdom
 /** The header badge reads the account on load: no account menu has to be opened first. */
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const session = vi.hoisted(() => ({ current: { user: 'u1' } as { user: string } | null }));
+const session = vi.hoisted(() => ({ current: { user: 'u1' } as { user: string } | null, authListener: null as null | (() => void) }));
 vi.mock('@/lib/supabase/client', () => ({
   isSupabaseConfigured: () => true,
-  createSupabaseBrowserClient: () => ({ auth: { getSession: async () => ({ data: { session: session.current } }) } }),
+  createSupabaseBrowserClient: () => ({
+    auth: {
+      getSession: async () => ({ data: { session: session.current } }),
+      onAuthStateChange: (cb: () => void) => {
+        session.authListener = cb;
+        return { data: { subscription: { unsubscribe: () => { session.authListener = null; } } } };
+      },
+    },
+  }),
 }));
 
 import { AlertStatusBadge } from '@/components/AlertStatusBadge';
+import { loadAlertPrefs, readAccountSnooze } from '@/lib/alert-prefs';
 
 const calls: { url: string; method?: string; body?: string }[] = [];
 let account = { perStockPings: false, alertMode: 'live', timezone: 'Australia/Sydney' };
@@ -93,5 +102,56 @@ describe('alert badge on a fresh load', () => {
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(screen.getByText('Alerts')).toBeTruthy();
     expect(screen.queryByText('Live')).toBeNull();
+  });
+});
+
+describe('a reply with a snooze and no preferences', () => {
+  it('applies and saves the snooze on this device and counts as an answer', async () => {
+    const until = new Date(Date.now() + 3_600_000).toISOString();
+    vi.stubGlobal('fetch', vi.fn(async () => ({ json: async () => ({ snoozedUntil: until }) })));
+    expect(await readAccountSnooze()).toBe(true);
+    expect(loadAlertPrefs().mutedUntil).toBe(Date.parse(until));
+  });
+});
+
+describe('a neutral badge recovers and explains itself', () => {
+  const failing = () => vi.stubGlobal('fetch', vi.fn(async () => ({ json: async () => ({}) })));
+
+  it('re-reads on window focus after a failed read', async () => {
+    failing();
+    render(<AlertStatusBadge />);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByText('Alerts')).toBeTruthy();
+    vi.stubGlobal('fetch', vi.fn(async () => ({ json: async () => ({ snoozedUntil: null, preferences: account }) })));
+    act(() => void window.dispatchEvent(new Event('focus')));
+    await waitFor(() => expect(screen.getByText('Not set')).toBeTruthy());
+  });
+
+  it('updates when the reader signs in without a reload', async () => {
+    session.current = null;
+    render(<AlertStatusBadge />);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByText('Alerts')).toBeTruthy();
+    session.current = { user: 'u1' };
+    act(() => session.authListener?.());
+    await waitFor(() => expect(screen.getByText('Not set')).toBeTruthy());
+  });
+
+  it('a tap says why: sign in when signed out', async () => {
+    session.current = null;
+    render(<AlertStatusBadge />);
+    await new Promise((r) => setTimeout(r, 20));
+    fireEvent.click(screen.getByRole('button'));
+    expect(screen.getByRole('status').textContent).toBe('Sign in to set up alerts');
+  });
+
+  it('a tap says why and retries when the read failed', async () => {
+    failing();
+    render(<AlertStatusBadge />);
+    await new Promise((r) => setTimeout(r, 20));
+    const before = (fetch as unknown as { mock: { calls: unknown[] } }).mock.calls.length;
+    fireEvent.click(screen.getByRole('button'));
+    expect(screen.getByRole('status').textContent).toBe('Could not read your alert settings. Tap to retry.');
+    await waitFor(() => expect((fetch as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBeGreaterThan(before));
   });
 });

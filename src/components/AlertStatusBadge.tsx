@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ALERT_MODES, readAccountSnooze, useAlertPrefs } from '@/lib/alert-prefs';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
 
@@ -17,34 +17,41 @@ export function AlertStatusBadge() {
   const { prefs, activeMode, statusLabel, isMuted } = useAlertPrefs();
   // An account with no chosen mode sends no single-stock pings: neutral, not Live green.
   const unset = !prefs.modeChosen && !isMuted;
-  // Until the account read returns, the device default (Live) is a guess, not a fact: show a neutral
-  // placeholder rather than a brief green Live that may be wrong.
-  const [settled, setSettled] = useState(soloMode);
-  const [signedOut, setSignedOut] = useState(false);
-  // The account decides what is sent: read it once where the badge lives, so a fresh load or a new
-  // device does not say Live for an account with no pings, and the device zone reaches quiet hours.
-  useEffect(() => {
+  // Until the account answers, the device default (Live) is a guess, not a fact: stay neutral.
+  // 'signed-out' and 'failed' are different reasons for the same neutral badge, and both can change
+  // without a reload: signing in, coming back to the tab, or the network returning.
+  const [state, setState] = useState<'checking' | 'signed-out' | 'failed' | 'ok'>(soloMode ? 'ok' : 'checking');
+  const [reason, setReason] = useState(false);
+  const check = useCallback(async () => {
     // Signed in only: a signed-out visitor has no account to read, and the call would be a 401.
     const client = isSupabaseConfigured() ? createSupabaseBrowserClient() : null;
     if (!client) return;
-    let live = true;
-    void client.auth
-      .getSession()
-      .then(async ({ data }) => {
-        if (!live) return;
-        // Signed out: there is no account to read, the device value is all there is.
-        // A visitor with no account has no alerts: stay neutral ("Alerts"), never the device default Live.
-        if (!data.session) return setSignedOut(true);
-        // A failed, offline or demo reply is not an answer: the badge stays neutral rather than
-        // settle on a device default (Live) that may be wrong for this account.
-        if (await readAccountSnooze()) setSettled(true);
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
+    try {
+      const { data } = await client.auth.getSession();
+      if (!data.session) return setState('signed-out');
+      // A failed, offline or demo reply is not an answer: stay neutral rather than settle on Live.
+      setState((await readAccountSnooze()) ? 'ok' : 'failed');
+    } catch {
+      setState('failed');
+    }
   }, []);
-  const pending = !settled || signedOut;
+  useEffect(() => {
+    if (soloMode) return;
+    void check();
+    const again = () => void check();
+    window.addEventListener('focus', again);
+    window.addEventListener('online', again);
+    const client = createSupabaseBrowserClient();
+    const sub = client?.auth.onAuthStateChange?.(() => void check());
+    return () => {
+      window.removeEventListener('focus', again);
+      window.removeEventListener('online', again);
+      sub?.data?.subscription?.unsubscribe();
+    };
+  }, [check, soloMode]);
+  const signedOut = state === 'signed-out';
+  const pending = state !== 'ok';
+  const whyText = signedOut ? 'Sign in to set up alerts' : 'Could not read your alert settings. Tap to retry.';
   const meta = unset || pending
     ? { dot: '#8b93a1', tone: 'border-line-strong bg-panel text-ink-2' }
     : (ALERT_MODES.find((m) => m.value === activeMode) ?? ALERT_MODES[0]);
@@ -65,20 +72,34 @@ export function AlertStatusBadge() {
     );
   }
 
+  const onTap = () => {
+    if (!pending) return window.dispatchEvent(new Event(OPEN_ACCOUNT_MENU_EVENT));
+    // A neutral badge says why on tap (a phone has no hover), and a failed read tries again.
+    setReason(true);
+    window.setTimeout(() => setReason(false), 6000);
+    if (state === 'failed') void check();
+  };
   return (
-    <button
-      type="button"
-      onClick={() => window.dispatchEvent(new Event(OPEN_ACCOUNT_MENU_EVENT))}
-      title={signedOut ? 'Alerts: sign in to set up alerts' : pending ? 'Alerts: could not read your account yet' : `Alerts: ${statusLabel} - tap to change`}
-      className={`flex shrink-0 items-center gap-1.5 rounded-cell border px-2 py-1.5 text-[11px] font-medium transition hover:brightness-110 ${meta.tone}`}
-    >
-      <span className="relative flex h-1.5 w-1.5">
-        {!isMuted && !unset && !pending && (
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-60" style={{ background: meta.dot }} />
-        )}
-        <span className="relative inline-flex h-1.5 w-1.5 rounded-full" style={{ background: meta.dot }} />
-      </span>
-      {pending ? 'Alerts' : statusLabel}
-    </button>
+    <span className="relative">
+      <button
+        type="button"
+        onClick={onTap}
+        title={pending ? `Alerts: ${whyText}` : `Alerts: ${statusLabel} - tap to change`}
+        className={`flex shrink-0 items-center gap-1.5 rounded-cell border px-2 py-1.5 text-xs font-medium transition hover:brightness-110 max-sm:min-h-11 ${meta.tone}`}
+      >
+        <span className="relative flex h-1.5 w-1.5">
+          {!isMuted && !unset && !pending && (
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-60" style={{ background: meta.dot }} />
+          )}
+          <span className="relative inline-flex h-1.5 w-1.5 rounded-full" style={{ background: meta.dot }} />
+        </span>
+        {pending ? 'Alerts' : statusLabel}
+      </button>
+      {pending && reason && (
+        <span role="status" className="absolute right-0 top-full z-50 mt-1 w-56 rounded-cell border border-line-strong bg-panel px-2 py-1.5 text-xs text-ink-2 shadow-lg">
+          {whyText}
+        </span>
+      )}
+    </span>
   );
 }
