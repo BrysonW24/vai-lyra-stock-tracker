@@ -123,6 +123,46 @@ describe('the boxes on a phone', () => {
   });
 });
 
+const classesOf = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
+/** Font size in px on a phone, from the size classes an element carries. The page font is 15px. */
+const SIZES: Record<string, number> = { xs: 12, sm: 13.125, base: 15, lg: 16.875, xl: 18.75, '2xl': 22.5 };
+function phoneSize(el: Element): number | null {
+  const classes = classesOf(el);
+  const phone = classes.map((cls) => cls.match(/^max-(?:sm|md):text-(xs|sm|base|lg|xl|2xl)$/)).find(Boolean);
+  if (phone) return SIZES[phone[1]];
+  for (const cls of classes) {
+    const px = cls.match(/^text-\[(\d+(?:\.\d+)?)px\]$/);
+    if (px) return Number(px[1]);
+    const named = cls.match(/^text-(xs|sm|base|lg|xl|2xl)$/);
+    if (named) return SIZES[named[1]];
+  }
+  return null;
+}
+/** Every piece of text under `root` that would paint under 12px on a phone, as "words (size)". */
+function textUnder12(root: Element): string[] {
+  const small: string[] = [];
+  for (const el of root.querySelectorAll('*')) {
+    const words = [...el.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent?.trim() ?? '').join(' ').trim();
+    if (!words) continue;
+    let size: number | null = null;
+    for (let at: Element | null = el; at && size === null; at = at.parentElement) size = phoneSize(at);
+    if (size !== null && size < 12) small.push(`${words} (${size}px)`);
+  }
+  return small;
+}
+
+describe('add holding text on a phone', () => {
+  it('has no text under 12px, empty or with every box wrong', () => {
+    const { container } = render(<AddHoldingForm />);
+    expect(textUnder12(container)).toEqual([]);
+    expect(container.querySelectorAll('[class*="max-md:text-xs"]').length).toBeGreaterThan(0);
+    // The sentences under the boxes count too.
+    add();
+    expect(screen.getAllByRole('alert').length + container.querySelectorAll('[id][class*="text-"]').length).toBeGreaterThan(0);
+    expect(textUnder12(container)).toEqual([]);
+  });
+});
+
 describe('holdingProblems', () => {
   const ok = { symbol: 'BHP.AX', quantity: '10', averageBuyPrice: '41.2', brokerageFee: '', purchaseDate: '' };
   it('passes a right entry, with or without the optional boxes', () => {

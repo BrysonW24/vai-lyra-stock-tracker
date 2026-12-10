@@ -11,7 +11,7 @@ import { FIELD_INVALID_CLASS, FieldError, fieldErrorProps } from '@/components/f
 import { holdingProblems, type HoldingFields } from '@/components/forms/checks';
 
 const FIELD = 'h-8 rounded-cell border border-line-strong bg-panel px-2 font-mono text-[13px] text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30 transition-all max-md:h-11 max-md:text-base';
-const LABEL = 'text-[10px] uppercase tracking-[0.14em] text-ink-3 max-md:text-[11px]';
+const LABEL = 'text-[10px] uppercase tracking-[0.14em] text-ink-3 max-md:text-xs';
 /** The order the boxes sit in, so the first wrong one takes the cursor. */
 const ORDER: Array<keyof HoldingFields> = ['symbol', 'quantity', 'averageBuyPrice', 'brokerageFee', 'purchaseDate'];
 
@@ -189,8 +189,8 @@ export function AddHoldingForm() {
                 <TickerLogo symbol={s.symbol} companyName={s.name} size={20} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-[11px] font-bold text-ink">{s.symbol}</span>
-                    <span className="truncate text-[9px] text-ink-dim">{s.name}</span>
+                    <span className="font-mono text-[11px] max-md:text-xs font-bold text-ink">{s.symbol}</span>
+                    <span className="truncate text-[9px] max-md:text-xs text-ink-dim">{s.name}</span>
                   </div>
                 </div>
               </button>
