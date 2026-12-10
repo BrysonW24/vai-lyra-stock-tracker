@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.193.141',
+    date: '2026-12-11',
+    title: 'The Simple / Full switch says once what each view holds',
+    highlights: [
+      'The first time you see the Simple / Full switch, a short note under it says Simple shows the essentials and Full adds every research page, the detailed tables and a menu bar you can arrange. It closes for good on Got it or when you pick a view, and the settings page shows the switch without it.',
+    ],
+  },
+  {
     version: '0.193.0',
     date: '2026-12-11',
     title: 'Train 37: one total across currencies, a Today page, readable buttons and tips, data honesty',

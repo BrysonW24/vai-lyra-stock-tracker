@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.193.141] - 2026-12-11
+
+The Simple / Full switch says once what each view holds.
+
+### Changed
+
+- The first time you see the Simple / Full switch, a short note under it says Simple shows the essentials and Full adds every research page, the detailed tables and a menu bar you can arrange. It closes for good on Got it or when you pick a view, and the settings page shows the switch without it.
+
 ## [0.193.0] - 2026-12-11
 
 Train 37.
@@ -4236,7 +4244,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.193.141...HEAD
+[0.193.141]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.193.0...v0.193.141
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
