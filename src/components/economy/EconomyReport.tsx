@@ -42,7 +42,7 @@ function IndicatorRow({ indicator }: { indicator: EconomyIndicator }) {
   );
 }
 
-function SourceList({ indicators }: { indicators: EconomyIndicator[] }) {
+export function SourceList({ indicators }: { indicators: EconomyIndicator[] }) {
   return (
     <details className="group mt-3 rounded-cell border border-line bg-well/40 px-3 py-2">
       <summary className="cursor-pointer select-none text-[12px] font-medium text-ink-3 transition hover:text-ink-2 max-md:py-3.5">
@@ -63,7 +63,7 @@ function SourceList({ indicators }: { indicators: EconomyIndicator[] }) {
                 href={i.sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex shrink-0 items-center gap-0.5 text-ink-2 underline-offset-2 hover:text-accent hover:underline max-md:min-h-11"
+                className="inline-flex shrink-0 items-center gap-0.5 text-ink-2 underline-offset-2 hover:text-accent hover:underline max-lg:min-h-11"
               >
                 {i.agency} release <ArrowUpRight size={11} />
               </a>

@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.114',
+    date: '2026-12-11',
+    title: 'Ticker and release links are easy to tap on a tablet',
+    highlights: [
+      'On a tablet-width screen the ticker links in the Signal Radar table and the "ABS release" links on the economy page are now 44px high, so they are easy to tap. Desktop rows keep their size.',
+    ],
+  },
+  {
     version: '0.195.0',
     date: '2026-12-11',
     title: 'Train 39: all seven Change my setup rows, watchlist and nav fixes, honest wording, three-item Home lists',
