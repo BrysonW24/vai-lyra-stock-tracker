@@ -3,7 +3,7 @@
 -- any figure or item can link back to the original. Adds source_name, source_url, read_at to the four
 -- tables that had none, and stores government awards (they were fetched live and never kept).
 -- Old rows stay NULL (their origin was never recorded; they are not back-filled with a guess).
--- NOT APPLIED. Safe to re-run.
+-- Applied to the live database on 11 Dec 2026. Safe to re-run.
 
 alter table public.company_events        add column if not exists source_name text;
 alter table public.company_events        add column if not exists source_url  text;

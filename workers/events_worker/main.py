@@ -11,7 +11,7 @@ Demo-safe: works with ZERO API keys. Flips live when FINNHUB_API_KEY env is set.
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from workers.events_worker.event_risk_engine import event_risk_for_ticker
@@ -125,7 +125,7 @@ def run_events_worker(settings: Settings, repo: SupabaseRepository) -> dict[str,
         }
 
 
-def _persist_events_to_supabase(repo: SupabaseRepository, events: list) -> None:
+def _persist_events_to_supabase(repo: SupabaseRepository, events: list, window_days: int = 30) -> None:
     """
     Persist calendar events to Supabase table `company_events`.
     Guarded: if client is None, return silently.
@@ -159,6 +159,36 @@ def _persist_events_to_supabase(repo: SupabaseRepository, events: list) -> None:
     if records:
         upsert_with_provenance(repo.client, "company_events", records, "event_id")
         logger.info(f"Persisted {len(records)} calendar events to Supabase")
+    # A company that moves its earnings date gets a NEW event id (the id carries the date), so the old
+    # row would sit on the calendar beside the new one. Within the window this pull covered, drop the
+    # upcoming earnings rows the pull no longer lists. Only after a non-empty pull: an empty or failed
+    # pull must never wipe the calendar.
+    if records:
+        removed = drop_moved_earnings(repo.client, {r["event_id"] for r in records if r["event_type"] == "earnings"}, window_days)
+        if removed:
+            logger.info(f"Dropped {removed} upcoming earnings rows the latest pull no longer lists")
+
+
+def drop_moved_earnings(client, kept_ids: set[str], window_days: int = 30, today: date | None = None) -> int:
+    """Delete upcoming earnings rows inside [today, today + window] whose id is not in `kept_ids`."""
+    if not kept_ids:
+        return 0
+    start = today or datetime.now(timezone.utc).date()
+    end = start + timedelta(days=window_days)
+    stored = (
+        client.table("company_events")
+        .select("event_id")
+        .eq("event_type", "earnings")
+        .gte("event_date", start.isoformat())
+        .lte("event_date", end.isoformat())
+        .execute()
+        .data
+        or []
+    )
+    stale = sorted({row["event_id"] for row in stored} - kept_ids)
+    for i in range(0, len(stale), 100):
+        client.table("company_events").delete().in_("event_id", stale[i : i + 100]).execute()
+    return len(stale)
 
 
 def _persist_ipos_to_supabase(repo: SupabaseRepository, ipos: list) -> None:

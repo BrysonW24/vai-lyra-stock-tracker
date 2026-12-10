@@ -313,7 +313,19 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
             </>
           )}
           {alert}
-          <button type="submit" className={primary} disabled={!ready}>
+          {/* Next waits on the reader at the first three steps; say what it waits for. */}
+          {!ready && step !== 'check' && (
+            <p id="holding-next-why" className="text-xs text-ink-3">
+              {step === 'symbol' ? 'Type a ticker symbol, like NVDA, to go on.' : step === 'quantity' ? 'Enter how many shares you hold to go on.' : 'Enter the price you paid to go on.'}
+            </p>
+          )}
+          <button
+            type="submit"
+            className={`${primary} aria-disabled:opacity-50`}
+            disabled={step === 'check' && !ready}
+            aria-disabled={!ready}
+            aria-describedby={!ready && step !== 'check' ? 'holding-next-why' : undefined}
+          >
             {step === 'check' ? (busy ? 'Saving...' : 'Save') : 'Next'}
           </button>
         </form>
