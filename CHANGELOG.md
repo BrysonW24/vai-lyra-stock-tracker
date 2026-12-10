@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.191.31] - 2026-12-11
+
+The import says which currency and columns it reads.
+
+### Changed
+
+- The holdings import now says prices are read in each stock's own currency and which columns a row needs, before you upload.
+
 ## [0.191.30] - 2026-12-11
 
 A setup link from Home opens one step and brings you back.
@@ -4185,7 +4193,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.30...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.31...HEAD
+[0.191.31]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.30...v0.191.31
 [0.191.30]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...v0.191.30
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0

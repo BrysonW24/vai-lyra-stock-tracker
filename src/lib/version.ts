@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.191.31',
+    date: '2026-12-11',
+    title: 'The import says which currency and columns it reads',
+    highlights: [
+      'The holdings import now says prices are read in each stock\'s own currency and which columns a row needs, before you upload.',
+    ],
+  },
+  {
     version: '0.191.30',
     date: '2026-12-11',
     title: 'A setup link from Home opens one step and brings you back',
