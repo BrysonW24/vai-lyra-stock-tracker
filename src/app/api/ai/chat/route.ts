@@ -268,7 +268,7 @@ export async function POST(request: NextRequest) {
         ok: true,
         text: overCash
           ? `A ${money(explicitTrade.notional, baseCurrency)} buy in ${explicitTrade.symbol} is more than your ${money(cash as number, baseCurrency)} available cash. I'll re-check on confirm - only confirm if you've topped up.`
-          : proposal ?? `I can log a ${money(explicitTrade.notional, baseCurrency)} buy in ${explicitTrade.symbol}.${detail} I'll re-price at the live quote and update your holding after you confirm.`,
+          : proposal ?? `I can log a ${money(explicitTrade.notional, baseCurrency)} buy in ${explicitTrade.symbol}.${detail} The price recorded is the latest quote at the moment you confirm, and your holding updates then.`,
         // With the book kept on the device the model cannot see it, so no chip may lead to a question about it.
         suggestions: soloContext?.withheld
           ? [`What does ${explicitTrade.symbol} do?`, `How does the scan read ${explicitTrade.symbol}?`]

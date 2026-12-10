@@ -50,7 +50,7 @@ function willRecord(action: ProposedAction): string {
   }
   const amount = `Records $${figure(action.notional ?? 0, 2)} with today's date`;
   return action.estShares && action.estPrice
-    ? `${amount}: about ${figure(action.estShares, 2)} shares at $${figure(action.estPrice)}, priced again when you confirm.`
+    ? `${amount}: about ${figure(action.estShares, 2)} shares at $${figure(action.estPrice)}, the latest quote Lyra could read; the price recorded is the quote at the moment you confirm.`
     : `${amount}. The share count is worked out from the price when you confirm.`;
 }
 
@@ -501,7 +501,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
             </span>
             <div className="leading-tight">
               <p className="text-sm font-semibold text-ink">Ask Lyra</p>
-              <p className="text-[10px] text-ink-3">{bookWithheld ? "Answers from today's market scan" : bookChoice ? 'Answers from the scan and your book' : "Answers from today's scan and your dashboard"}</p>
+              <p className="text-xs text-ink-3">{bookWithheld ? "Answers from today's market scan" : bookChoice ? 'Answers from the scan and your book' : "Answers from today's scan and your dashboard"}</p>
             </div>
           </div>
           <div className="flex items-center gap-1">
@@ -655,7 +655,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                   >
                     {m.role === 'user' ? m.content : <RichText text={m.content} />}
                     {m.role === 'assistant' && m.figuresOnly && (
-                      <p className="mt-1.5 text-[10px] text-ink-dim">Figures only - no model wrote this reply.</p>
+                      <p className="mt-1.5 text-xs text-ink-dim">Figures only - no model wrote this reply.</p>
                     )}
                     {m.role === 'assistant' && m.freeStandIn && (
                       <p className="mt-1.5 text-[10px] text-ink-dim">
@@ -684,7 +684,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                               </div>
                             )}
                             {m.action.type === 'log_trade' && <p className="mt-1 text-xs leading-snug text-ink-title">{willRecord(m.action)}</p>}
-                            <p className="mt-1 text-[9px] leading-snug text-ink-dim">You confirm; Lyra never acts on its own. Reversible - you can undo it.</p>
+                            <p className="mt-1 text-xs leading-snug text-ink-dim">You confirm; Lyra never acts on its own. Reversible - you can undo it.</p>
                             <button type="button" onClick={() => runAction(i)} disabled={m.actionStatus === 'running'} className="mt-1.5 inline-flex items-center gap-1.5 rounded-cell border border-pending/40 bg-blue-tint px-2.5 py-1 text-[11px] font-semibold text-pending transition hover:bg-blue-deep/25 disabled:opacity-50">
                               {m.actionStatus === 'running' ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Confirm
                             </button>
@@ -692,7 +692,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                           </>
                         )}
                         {m.actionStatus === 'done' && (
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                             <Check size={12} className="text-positive" />
                             <span className="text-[11.5px] text-positive">
                               {m.action.type === 'log_trade'
@@ -703,9 +703,12 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                                 : `${m.action.symbol} added to your ${m.action.type === 'add_watchlist' ? 'watchlist' : 'portfolio'}.`}
                               {m.recorded ? ` Recorded ${figure(m.recorded.shares, 4)} shares at $${figure(m.recorded.price)}.` : ''}
                             </span>
+                            {m.action.type === 'log_trade' && (
+                              <Link href="/trades" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-pending underline">Open trade log</Link>
+                            )}
                             {m.undoId && (
-                              <button type="button" onClick={() => undoAction(i)} className="ml-auto inline-flex items-center gap-1 rounded border border-negative/25 bg-negative/10 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-negative-soft transition hover:bg-negative/15">
-                                <Undo2 size={9} /> Undo
+                              <button type="button" onClick={() => undoAction(i)} className="ml-auto inline-flex min-h-[44px] items-center gap-1 rounded border border-negative/25 bg-negative/10 px-3 text-xs font-semibold text-negative-soft transition hover:bg-negative/15">
+                                <Undo2 size={12} /> Undo
                               </button>
                             )}
                           </div>

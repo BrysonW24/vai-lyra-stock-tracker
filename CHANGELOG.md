@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.187.12] - 2026-12-11
+
+Chat trade leftovers and honest track record wording.
+
+### Changed
+
+- After a chat trade there is an Open trade log link and a full-size Undo, and the confirm card says the price is the latest quote at the moment you confirm.
+- Ask Lyra no longer shows buy-review as a raw label, and its header and notes are 12px or larger.
+- The track record shows 12,688 with a comma, says when Strong has not beaten Watchlist, and the simulation says its numbers are an example and flags a win rate above the measured one.
+
 ## [0.187.0] - 2026-12-11
 
 Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens.
@@ -4117,7 +4127,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.12...HEAD
+[0.187.12]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.187.12
 [0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0
 [0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0
 [0.185.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.185.0

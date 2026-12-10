@@ -19,5 +19,26 @@ export function plainStatus(status: string): string {
 
 /** Rewrite any snake_case machine label in text as plain words, dropping the quotes it was wrapped in. */
 export function plainSignalText(text: string): string {
-  return text.replace(/(["'`“‘]?)\b([a-z]+(?:_[a-z]+)+)\b(["'`”’]?)/g, (_m, _open, label: string) => plainStatus(label));
+  return plainActionText(text.replace(/(["'`“‘]?)\b([a-z]+(?:_[a-z]+)+)\b(["'`”’]?)/g, (_m, _open, label: string) => ACTION_WORDS[label] ?? plainStatus(label)));
+}
+
+/**
+ * The scan's action states (src/types/scanner.ts ActionState) are machine names too, and a model often
+ * writes them hyphenated ("buy-review"). Only these exact names are rewritten, so a code or file name
+ * that merely contains a hyphen or an underscore is never touched.
+ */
+const ACTION_WORDS: Record<string, string> = {
+  buy_review: 'add review',
+  watch: 'watch',
+  hold: 'hold',
+  do_not_add: 'do not add',
+  trim_review: 'trim review',
+  sell_review: 'sell review',
+};
+
+const ACTION_HYPHENATED = /(?<![\w./-])(buy|do-not|trim|sell)-(review|add)(?![\w/-]|\.\w)/gi;
+
+/** "buy-review" and friends as plain words; leaves other hyphenated text alone. */
+export function plainActionText(text: string): string {
+  return text.replace(ACTION_HYPHENATED, (match) => ACTION_WORDS[match.toLowerCase().replace(/-/g, '_')] ?? match);
 }

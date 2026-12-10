@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.187.12',
+    date: '2026-12-11',
+    title: 'Chat trade leftovers and honest track record wording',
+    highlights: [
+      'After a chat trade there is an Open trade log link and a full-size Undo, and the confirm card says the price is the latest quote at the moment you confirm.',
+      'Ask Lyra no longer shows buy-review as a raw label, and its header and notes are 12px or larger.',
+      'The track record shows 12,688 with a comma, says when Strong has not beaten Watchlist, and the simulation says its numbers are an example and flags a win rate above the measured one.',
+    ],
+  },
+  {
     version: '0.187.0',
     date: '2026-12-11',
     title: 'Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens',

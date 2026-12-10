@@ -57,7 +57,7 @@ describe('ChatWidget trade card', () => {
 
   it('says about how many shares when there is a preview', async () => {
     await toCard({ notional: 500, estShares: 2.5, estPrice: 200 }, {});
-    expect(screen.getByText("Records $500 with today's date: about 2.5 shares at $200, priced again when you confirm.")).toBeTruthy();
+    expect(screen.getByText("Records $500 with today's date: about 2.5 shares at $200, the latest quote Lyra could read; the price recorded is the quote at the moment you confirm.")).toBeTruthy();
   });
 
   it('posts the fee, the day and the reader\'s zone to /api/trades (row 396)', async () => {

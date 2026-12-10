@@ -13,6 +13,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { buildContextCard, type CardHolding, type CardRule, type ContextCard } from '@/lib/ai/context-card';
 import { formatCurrency } from '@/lib/format';
 import { tradingCurrency } from '@/lib/fx';
+import { localDayIso } from '@/lib/local-day';
 import type { DashboardData } from '@/types/scanner';
 
 /** A card slower than this is left out rather than eating the model's share of the route. */
@@ -37,14 +38,25 @@ const PLAN_WORDS: Record<CardHolding['plan'], string> = {
   unpriced: 'plan not checked, no recent price',
 };
 
-function holdingLine(holding: CardHolding, currency: string, owns: boolean): string {
+/**
+ * The day a stored bar time falls on, in the reader's zone. A bar stamped at an instant (an hourly bar,
+ * 2026-12-10T22:00:00Z) is converted: that is already 11 Dec for a Sydney reader. A bar stamped at
+ * midnight UTC or with no time is a daily bar that names its own session day, kept as written.
+ */
+export function barDay(stored: string, zone: string | null | undefined): string {
+  const day = stored.slice(0, 10);
+  const instant = /T(?!00:00(:00(\.0+)?)?(Z|\+00:?00)?$)\d{2}:\d{2}/.test(stored) && !Number.isNaN(Date.parse(stored));
+  return instant ? localDayIso(new Date(stored), zone) : day;
+}
+
+function holdingLine(holding: CardHolding, currency: string, owns: boolean, zone?: string | null): string {
   if (holding.split === 'unchecked' || holding.split === 'unclear') {
     return `- ${holding.symbol}: ${holding.quantity} shares as recorded. Its value may not account for a share split, so give no value, weight, gain, stop or target for it.`;
   }
   const parts = [`${holding.quantity} shares`];
   if (owns) {
     parts.push(`worth ${formatCurrency(holding.value as number, currency)}`, `${holding.weightPct}% of the book`);
-    if (holding.price !== null) parts.push(`last close ${level(holding.symbol, holding.price)} on ${String(holding.priceAsOf).slice(0, 10)}`);
+    if (holding.price !== null) parts.push(`last close ${level(holding.symbol, holding.price)} on ${barDay(String(holding.priceAsOf), zone)}`);
   }
   if (holding.stop !== null) parts.push(`their stop ${level(holding.symbol, holding.stop)}`);
   if (holding.target !== null) parts.push(`their target ${level(holding.symbol, holding.target)}`);
@@ -93,7 +105,7 @@ export function renderContextCard(card: ContextCard): string {
 
   if (card.holdings === null) lines.push('Holdings: could not be read just now. Do not say they have none.');
   else if (card.holdings.length) {
-    lines.push(`Holdings (values in ${card.currency}):`, ...card.holdings.slice(0, MAX_LINES).map((holding) => holdingLine(holding, card.currency, owns)));
+    lines.push(`Holdings (values in ${card.currency}):`, ...card.holdings.slice(0, MAX_LINES).map((holding) => holdingLine(holding, card.currency, owns, card.timeZone)));
   }
 
   const rules = (card.openRules ?? []).map(ruleLine).filter((line): line is string => line !== null);
