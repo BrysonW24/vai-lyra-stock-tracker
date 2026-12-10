@@ -1,0 +1,91 @@
+// @vitest-environment jsdom
+/**
+ * Row 484 (V5B-048, V5B-050). On Solo, /settings opened on a 62-row "Ticker universe" table where 53
+ * rows said "not scored", beside a card headed "Backend truth". It now opens on the names that are
+ * scored, with the rest behind one fold, and says where the other settings page is. On /account the
+ * name box no longer suggests the founder's own name, and the emoji hint no longer says "Tap" on a desktop.
+ */
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AccountSettings } from '@/components/AccountSettings';
+import { SettingsPanel } from '@/components/SettingsPanel';
+import { demoDashboardData } from '@/lib/demo-data';
+import type { DashboardData } from '@/types/scanner';
+import { installMemoryStorage } from '../../../tests/setup/memory-storage';
+
+vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false, createSupabaseBrowserClient: () => null }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/settings' }));
+
+beforeEach(() => {
+  installMemoryStorage();
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('{}', { status: 200 }))));
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const scoredSymbols = (data: DashboardData) => new Set(data.signals.filter((signal) => !signal.sample).map((signal) => signal.symbol));
+const rowsIn = (el: Element) => [...el.querySelectorAll('tbody tr')];
+
+describe('/settings on Solo', () => {
+  const data = demoDashboardData;
+  const scored = data.tickers.filter((ticker) => scoredSymbols(data).has(ticker.symbol));
+  const rest = data.tickers.length - scored.length;
+
+  it('opens on the scored names, headed by how many there are', () => {
+    // The build under test has both kinds of name, or this test proves nothing.
+    expect(scored.length).toBeGreaterThan(0);
+    expect(rest).toBeGreaterThan(0);
+    const { container } = render(<SettingsPanel data={data} />);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(`${scored.length} names scored daily in this build`);
+    const first = container.querySelector('table') as HTMLTableElement;
+    expect(first.closest('details')).toBeNull();
+    expect(rowsIn(first)).toHaveLength(scored.length);
+    for (const row of rowsIn(first)) expect(row.textContent).toContain('daily');
+    expect(first.textContent).not.toContain('not scored');
+  });
+
+  it('keeps the names that are not scored behind one fold, shut until asked for', () => {
+    const { container } = render(<SettingsPanel data={data} />);
+    const folds = container.querySelectorAll('details');
+    expect(folds).toHaveLength(1);
+    const fold = folds[0];
+    expect(fold.open).toBe(false);
+    expect(fold.querySelector('summary')?.textContent?.trim()).toBe(`Show the ${rest} names not scored in this build`);
+    expect((fold.querySelector('summary') as HTMLElement).className).toContain('min-h-11');
+    expect(rowsIn(fold)).toHaveLength(rest);
+    // No name is lost: the two lists together are the whole list.
+    expect(rowsIn(container)).toHaveLength(data.tickers.length);
+  });
+
+  it('says where your data lives in plain words, and links to the other settings page', () => {
+    render(<SettingsPanel data={data} />);
+    expect(screen.getByRole('heading', { name: 'Where your data lives' })).toBeTruthy();
+    expect(screen.queryByText('Backend truth')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Account settings' }).getAttribute('href')).toBe('/account');
+  });
+});
+
+describe('/settings on an account', () => {
+  it('still lists every name in one table, with no fold', () => {
+    const data: DashboardData = { ...demoDashboardData, mode: 'supabase' };
+    const { container } = render(<SettingsPanel data={data} />);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Ticker universe');
+    expect(container.querySelectorAll('details')).toHaveLength(0);
+    expect(container.querySelectorAll('table')).toHaveLength(1);
+    expect(rowsIn(container)).toHaveLength(data.tickers.length);
+    expect(within(container.querySelector('thead') as HTMLElement).getByText('Scan')).toBeTruthy();
+  });
+});
+
+describe('/account profile hints', () => {
+  it('suggests a neutral name and does not say "Tap"', async () => {
+    render(<AccountSettings section="account" />);
+    const name = (await screen.findByLabelText('Display name')) as HTMLInputElement;
+    expect(name.placeholder).toBe('e.g. Sam');
+    expect(screen.getByText('Select the circle to pick any emoji from your keyboard.')).toBeTruthy();
+    expect(screen.getByLabelText('Pick an emoji from your keyboard')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/Bryson|Tap the circle/);
+  });
+});
