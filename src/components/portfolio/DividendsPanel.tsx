@@ -12,6 +12,7 @@ import type { Dividend } from '@/lib/market/corporate-actions';
 import { holdingsKey, requestHoldingActions, type ActionsBySymbol } from '@/lib/request-holding-actions';
 import { panelClass } from '@/lib/ui';
 import type { DashboardData } from '@/types/scanner';
+import { todayHere } from '@/lib/today-here';
 
 interface Held {
   symbol: string;
@@ -57,7 +58,7 @@ export function DividendsPanel({ data }: { data: Pick<DashboardData, 'mode' | 'p
 
   if (!held.length) return null;
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayHere();
   const yearAgo = new Date(Date.now() - 365 * DAY_MS).toISOString().slice(0, 10);
   const loaded = actions !== null && actions !== 'loading' ? actions : null;
   const readAt = loaded ? Object.values(loaded).flatMap((entry) => (entry ? [entry.readAt] : [])).sort()[0] : undefined;

@@ -4,6 +4,7 @@ import { readActions, readHoldingActions, type CorporateActions } from '@/lib/ma
 import { lookupMarketQuote } from '@/lib/market/quote';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
 import type { PortfolioHolding } from '@/types/scanner';
+import { todayHere } from '@/lib/today-here';
 
 /** The dashboard does not wait longer than this for the split history. */
 const BUDGET_MS = 3_000;
@@ -25,7 +26,7 @@ export async function withSplits(
       timer = setTimeout(() => resolve({}), BUDGET_MS);
     }),
   ]).finally(() => clearTimeout(timer));
-  const today = new Date(nowMs).toISOString().slice(0, 10);
+  const today = todayHere(new Date(nowMs));
 
   let changed = false;
   const rows = await Promise.all(

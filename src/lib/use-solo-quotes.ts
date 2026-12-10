@@ -12,6 +12,7 @@ import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfoli
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
 import { holdingsKey, requestHoldingActions } from '@/lib/request-holding-actions';
 import type { SignalRow } from '@/types/scanner';
+import { todayHere } from '@/lib/today-here';
 
 type Quote = LocalQuotes[string];
 
@@ -59,7 +60,7 @@ export function useSoloQuotes(signals: SignalRow[], enabled = true): LocalQuotes
       const next: LocalQuotes = Object.fromEntries(found.filter((entry): entry is readonly [string, Quote] => entry[1] !== null));
       const held = loadLocalHoldings();
       const actions = held.length ? await requestHoldingActions(holdingsKey(held)) : null;
-      const today = new Date().toISOString().slice(0, 10);
+      const today = todayHere();
       for (const holding of held) {
         const known = actions?.[holding.symbol];
         const entry = next[holding.symbol] ?? { currency: known?.currency ?? null };
