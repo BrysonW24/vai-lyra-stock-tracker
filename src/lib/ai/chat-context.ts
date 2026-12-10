@@ -393,6 +393,11 @@ export function buildGrounding(
       ? `STRONG SETUPS (${strong.length}, every name the engine calls a strong setup - the same count Updates shows): ${strong.map((s) => `${s.symbol} score ${s.score}`).join(', ')}`
       : 'STRONG SETUPS: none on the scan right now.',
   );
+
+  // Every scanned name, so "is NVDA covered?" is answered from the list and never from what fell outside the top eight.
+  const scannedSymbols = [...new Set(data.signals.map((s) => s.symbol))].sort().slice(0, 200);
+  if (scannedSymbols.length > 0) lines.push(`SCANNED SYMBOLS (${scannedSymbols.length}): ${scannedSymbols.join(', ')}. A name on this list IS on the scan; only a name missing from it is not covered.`);
+
   const prime = derivePrimeSetups(data.signals).prime;
   if (prime.length > 0) {
     lines.push('PRIME SETUPS (a stricter subset of the strong setups: strong + a score floor + momentum confirming now; not the full list of strong names):');

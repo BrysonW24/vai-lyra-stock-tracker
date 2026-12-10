@@ -177,7 +177,7 @@ export async function POST(request: NextRequest) {
     // Screen EVERY turn that will enter the prompt, not just the final message - an attacker
     // can otherwise bury injected instructions in an earlier or forged 'assistant' turn (only
     // the user's own text is trusted; assistant turns are model output being replayed).
-    const screenedTurns = (tradesShared ? messages : withoutTradeTurns(messages, body.timezone)).slice(-HISTORY_TURNS);
+    const screenedTurns = (tradesShared ? messages : withoutTradeTurns(messages, body.timezone, (soloContext?.holdings ?? []).map((holding) => holding.symbol))).slice(-HISTORY_TURNS);
     const injectionInHistory = screenedTurns.some((m) => detectInjectionAttempt(m.content));
     if (injectionInHistory || (last?.role === 'user' && detectInjectionAttempt(last.content))) {
       await recordAiRun({
@@ -203,7 +203,7 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const explicitTrade = last?.role === 'user' ? parseTradeLogIntent(last.content, new Date(), body.timezone) : null;
+    const explicitTrade = last?.role === 'user' ? parseTradeLogIntent(last.content, { readerZone: body.timezone, held: (soloContext?.holdings ?? []).map((holding) => holding.symbol) }) : null;
 
     // A request to LOG a sell is not supported yet - reply honestly instead of letting it fall
     // through to a generic LLM answer (research questions like "should I sell NVDA?" are NOT caught
@@ -271,7 +271,7 @@ export async function POST(request: NextRequest) {
       const estCashAfter = typeof cash === 'number' ? Math.round((cash - explicitTrade.notional) * 100) / 100 : undefined;
       const overCash = typeof cash === 'number' && explicitTrade.notional > cash;
       const proposal = typed
-        ? `I can log ${typed.typedShares} shares of ${explicitTrade.symbol} at ${money(typed.typedPrice, tradeCurrency, 4)}, your price, for ${money(explicitTrade.notional, baseCurrency)} in all${typed.typedFee ? `, plus a ${money(typed.typedFee, tradeCurrency)} fee` : ''}${typed.typedDate ? `, dated ${typed.typedDate}` : ''}.${estCashAfter !== undefined ? ` That leaves ${money(estCashAfter, baseCurrency)} cash.` : ''} Confirm and that count and price are recorded.`
+        ? `I can log ${typed.typedShares} shares of ${explicitTrade.symbol} at ${money(typed.typedPrice, tradeCurrency, 4)}, your price, for ${money(explicitTrade.notional, baseCurrency)} in all${typed.typedFee ? `, plus a ${money(typed.typedFee, tradeCurrency)} fee` : ''}.${estCashAfter !== undefined ? ` That leaves ${money(estCashAfter, baseCurrency)} cash.` : ''} Confirm and that count and price are recorded.`
         : null;
       const detail = price
         ? ` That is about ${estShares} shares at ${money(price, tradeCurrency)}${estCashAfter !== undefined ? `, leaving ${money(estCashAfter, baseCurrency)} cash` : ''}.`
