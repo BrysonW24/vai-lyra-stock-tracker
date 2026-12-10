@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.191.11] - 2026-12-11
+
+Honest track record and simulation wording.
+
+### Changed
+
+- The track record shows 12,688 with a comma, says when Strong has not beaten Watchlist, and explains that counts overlap.
+- The simulation says its numbers are an example and flags a win rate above the measured one.
+
 ## [0.191.0] - 2026-12-11
 
 Train 35: setup that never replaces what you saved, a truthful privacy page, readable examples, phone fixes.
@@ -4177,7 +4186,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.11...HEAD
+[0.191.11]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...v0.191.11
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0

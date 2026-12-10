@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.191.11',
+    date: '2026-12-11',
+    title: 'Honest track record and simulation wording',
+    highlights: [
+      'The track record shows 12,688 with a comma, says when Strong has not beaten Watchlist, and explains that counts overlap.',
+      'The simulation says its numbers are an example and flags a win rate above the measured one.',
+    ],
+  },
+  {
     version: '0.191.0',
     date: '2026-12-11',
     title: 'Train 35: setup that never replaces what you saved, a truthful privacy page, readable examples, phone fixes',
