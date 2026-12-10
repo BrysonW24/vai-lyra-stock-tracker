@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   createInitialOnboardingState,
@@ -84,7 +84,15 @@ interface OpenedAnswer {
   firstAnswer: boolean;
   shown: string;
   alerts?: AlertPreferences;
+  /** The saved answer could not be read. Continue is refused: it would write this screen's defaults over it. */
+  unread: boolean;
+  /** Push is saved on, and shows off only because this browser has not granted it. Written back as saved. */
+  savedPush?: boolean;
+  /** The saved currency could not be read: the one shown is a stand-in, written only if the reader picks one. */
+  currencyUnread?: boolean;
 }
+
+const UNREAD_SAVED = 'Could not read your saved answers. Try again.';
 
 // The Money and Alerts questions open on the saved answer, never on blank defaults, and remember
 // what they opened on so an untouched Continue writes nothing over it.
@@ -93,15 +101,28 @@ async function openOnSaved(beat: Beat, base: OnboardingState, opened: { current:
   const saved = await loadSavedSetup(onDemoTourNow());
   if (beat === 'capital') {
     const capital: CapitalContext = { ...(saved.capital.state === 'saved' ? saved.capital.value : (base.capital ?? {})) };
-    // The form commits AUD when no currency is set. Doing it here keeps that out of "did they change it".
-    if (!capital.baseCurrency) capital.baseCurrency = 'AUD';
-    opened.current = { beat, firstAnswer: saved.capital.state === 'none', shown: fingerprint(capital) };
+    // The account's currency can be saved while every money figure is unanswered, so it is read on its
+    // own. AUD is the default only when the account has none. When it cannot be read, AUD is shown as
+    // a stand-in and is not written (the form commits AUD itself when the field is empty).
+    const known = saved.currency.state === 'saved' ? saved.currency.value : saved.capital.state === 'saved' ? saved.capital.value.baseCurrency : undefined;
+    const currencyUnread = !known && saved.currency.state === 'unknown';
+    capital.baseCurrency = known ?? (currencyUnread ? 'AUD' : capital.baseCurrency || 'AUD');
+    opened.current = { beat, firstAnswer: saved.capital.state === 'none', shown: fingerprint(capital), unread: saved.capital.state === 'unknown', currencyUnread };
     return { ...base, capital };
   }
   const alerts: AlertPreferences = { ...(saved.alerts.state === 'saved' ? saved.alerts.value : (base.alerts ?? DEFAULT_ALERTS)) };
-  // The panel turns Push off when this browser has not granted it; same reason.
+  // The panel turns Push off when this browser has not granted it; same reason. The saved choice is
+  // kept aside, so saving another switch does not write this browser's "off" over it.
+  const savedPush = saved.alerts.state === 'saved' && alerts.pushEnabled && getPushSupportStatus().permission !== 'granted';
   if (alerts.pushEnabled && getPushSupportStatus().permission !== 'granted') alerts.pushEnabled = false;
-  opened.current = { beat, firstAnswer: saved.alerts.state === 'none', shown: fingerprint(alerts), alerts };
+  opened.current = {
+    beat,
+    firstAnswer: saved.alerts.state === 'none',
+    shown: fingerprint(alerts),
+    alerts,
+    unread: saved.alerts.state === 'unknown',
+    ...(savedPush ? { savedPush: true } : {}),
+  };
   return { ...base, alerts };
 }
 
@@ -138,6 +159,15 @@ export default function OnboardingPage() {
   /** Opened from "Change my setup": the visit ends after this one question instead of moving on to the next. */
   const onlyThisBeat = useRef(false);
   const opened = useRef<OpenedAnswer | null>(null);
+  /** The saved Money or Alerts answer could not be read, so this visit can save nothing until it is. */
+  const [unreadSaved, setUnreadSaved] = useState(false);
+  /** Counts reads of the saved answer, so the question is drawn afresh on what a retry found. */
+  const [readAttempt, setReadAttempt] = useState(0);
+  const [rereading, setRereading] = useState(false);
+  const retryButton = useRef<HTMLButtonElement | null>(null);
+  /** Whether the reader moved the Push switch, or picked a currency, on this visit. */
+  const pushTouched = useRef(false);
+  const currencyPicked = useRef(false);
 
   const addedHoldings = useRef(new Set<string>());
 
@@ -188,7 +218,10 @@ export default function OnboardingPage() {
       if (beat === 'profile') {
         void loadSavedProfile().then((saved) => show(saved ? { ...base, profile: saved } : base));
       } else {
-        void openOnSaved(beat as Beat, base, opened).then(show);
+        void openOnSaved(beat as Beat, base, opened).then((loaded) => {
+          setUnreadSaved(Boolean(opened.current?.unread));
+          show(loaded);
+        });
       }
       return;
     }
@@ -293,7 +326,17 @@ export default function OnboardingPage() {
     logActivation('path_chosen', { path });
   };
 
+  // Nothing is known of the saved answer, so what is on screen is this page's defaults: saving one
+  // changed switch would write every default over the saved row. Continue points at "Try again".
+  const refusedUnread = () => {
+    if (!singleBeat || opened.current?.beat !== singleBeat || !opened.current.unread) return false;
+    retryButton.current?.focus();
+    retryButton.current?.scrollIntoView?.({ block: 'center' });
+    return true;
+  };
+
   const handleNext = () => {
+    if (refusedUnread()) return;
     // Position-based within the effective (possibly disqualifier-trimmed) step list.
     const idx = effectiveSteps.indexOf(currentStep);
     const next = idx >= 0 ? effectiveSteps[idx + 1] ?? null : null;
@@ -354,8 +397,18 @@ export default function OnboardingPage() {
   // last one - no Add-to-Home-Screen lesson, no success interstitial.
   const finishBeat = async (beat: Beat, demoTour: boolean, localMode: boolean) => {
     const was = opened.current?.beat === beat ? opened.current : null;
+    if (refusedUnread()) return;
     const shownNow = beat === 'capital' ? fingerprint(state.capital) : beat === 'alerts' ? fingerprint(state.alerts) : '';
-    const failed = await saveOnboardingBeat(beat, state, {
+    let toSave = state;
+    if (beat === 'alerts' && state.alerts && was?.savedPush && !pushTouched.current) {
+      toSave = { ...state, alerts: { ...state.alerts, pushEnabled: true } };
+    }
+    if (beat === 'capital' && state.capital && was?.currencyUnread && !currencyPicked.current) {
+      const capital = { ...state.capital };
+      delete capital.baseCurrency;
+      toSave = { ...state, capital };
+    }
+    const failed = await saveOnboardingBeat(beat, toSave, {
       localMode,
       demoTour,
       added: addedHoldings.current,
@@ -383,6 +436,23 @@ export default function OnboardingPage() {
     window.history.replaceState(null, '', `/onboarding?beat=${next}`);
     setSingleBeat(next);
     setCurrentStep(BEAT_STEPS[next]);
+  };
+
+  // Reads the saved answer again after a failed read. What the reader typed stays only if the read
+  // fails again; once it works the question opens on the saved answer, as it would have.
+  const retryRead = async () => {
+    if (!singleBeat || !state || rereading) return;
+    setRereading(true);
+    try {
+      const loaded = await openOnSaved(singleBeat, state, opened);
+      pushTouched.current = false;
+      currencyPicked.current = false;
+      setUnreadSaved(Boolean(opened.current?.unread));
+      setState(loaded);
+      setReadAttempt((attempt) => attempt + 1);
+    } finally {
+      setRereading(false);
+    }
   };
 
   const handleFinish = async () => {
@@ -727,7 +797,10 @@ export default function OnboardingPage() {
         return (
           <CapitalContextForm
             capital={state.capital || {}}
-            onChange={(capital) => setState({ ...state, capital })}
+            onChange={(capital) => {
+              if (capital.baseCurrency !== state.capital?.baseCurrency) currencyPicked.current = true;
+              setState({ ...state, capital });
+            }}
             onNext={handleNext}
           />
         );
@@ -736,7 +809,10 @@ export default function OnboardingPage() {
         return (
           <AlertPreferencePanel
             alerts={state.alerts!}
-            onChange={(alerts) => setState({ ...state, alerts })}
+            onChange={(alerts) => {
+              if (alerts.pushEnabled !== state.alerts?.pushEnabled) pushTouched.current = true;
+              setState({ ...state, alerts });
+            }}
             onNext={handleNext}
           />
         );
@@ -788,7 +864,21 @@ export default function OnboardingPage() {
         {singleBeat === 'holdings' && !isSupabaseConfigured() && (
           <p className="mb-3 text-sm leading-snug text-ink-2">Adding a ticker you already hold replaces its shares and price.</p>
         )}
-        {renderStep()}
+        {singleBeat && unreadSaved && (
+          <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-sm leading-snug text-negative-soft">
+            <span>{UNREAD_SAVED}</span>
+            <button
+              ref={retryButton}
+              type="button"
+              onClick={() => void retryRead()}
+              disabled={rereading}
+              className="min-h-[44px] rounded-cell border border-negative/40 px-3 text-sm font-semibold text-ink-title disabled:opacity-60"
+            >
+              {rereading ? 'Reading' : 'Try again'}
+            </button>
+          </div>
+        )}
+        <Fragment key={readAttempt}>{renderStep()}</Fragment>
         {singleBeat && saveError && (
           <p role="alert" className="mt-3 rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-[12px] leading-snug text-negative-soft">
             {saveError}

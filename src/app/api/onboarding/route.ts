@@ -58,9 +58,16 @@ export async function GET() {
   );
   // The money and alert answers too, so each of those questions re-opens on what was saved and an
   // untouched Continue cannot write blank defaults over it (the readers are at the foot of this file).
-  const capital = await readSavedCapital(supabase, userData.user.id);
+  // The currency is handed back on its own as well: it can be saved (Account settings, or the column's
+  // own value) while every money figure is still unanswered, and the Money question must open on it.
+  const baseCurrency = await readSavedCurrency(supabase, userData.user.id);
+  const capital = await readSavedCapital(supabase, userData.user.id, baseCurrency);
   const alerts = await readSavedAlerts(supabase, userData.user.id);
-  const saved = { ...(capital !== undefined ? { capital } : {}), ...(alerts !== undefined ? { alerts } : {}) };
+  const saved = {
+    ...(capital !== undefined ? { capital } : {}),
+    ...(alerts !== undefined ? { alerts } : {}),
+    ...(baseCurrency !== undefined ? { baseCurrency } : {}),
+  };
   return NextResponse.json({ ok: true, profile: Object.keys(profile).length ? profile : null, ...saved });
 }
 
@@ -212,11 +219,23 @@ const toNumber = (value: unknown): number | undefined => {
   return Number.isFinite(parsed) ? parsed : undefined;
 };
 
+/** The account's saved currency. `undefined`: the read failed ("not known"). `null`: the column is empty. */
+async function readSavedCurrency(supabase: ServerClient, userId: string): Promise<string | null | undefined> {
+  const currency = await supabase.from('profiles').select('base_currency').eq('id', userId).maybeSingle();
+  if (currency.error) return undefined;
+  const saved = (currency.data ?? {}) as unknown as Record<string, unknown>;
+  return typeof saved.base_currency === 'string' && saved.base_currency ? saved.base_currency : null;
+}
+
 /**
  * The saved money answer. Read apart from the profile, so a column missing here cannot fail the
  * profile read. `undefined`: the read failed ("not known"). `null`: never answered.
  */
-async function readSavedCapital(supabase: ServerClient, userId: string): Promise<CapitalContext | null | undefined> {
+async function readSavedCapital(
+  supabase: ServerClient,
+  userId: string,
+  baseCurrency: string | null | undefined,
+): Promise<CapitalContext | null | undefined> {
   const money = await supabase
     .from('operator_profiles')
     .select('cash_available, monthly_contribution, max_position_size_pct, default_trade_amount, primary_outcome, simulation_enabled')
@@ -235,15 +254,7 @@ async function readSavedCapital(supabase: ServerClient, userId: string): Promise
   };
   if (Object.values(answer).every((value) => value === undefined)) return null;
 
-  // The currency column defaults to USD, so it is only the reader's own once they have answered the
-  // money question, which saves it.
-  const currency = await supabase.from('profiles').select('base_currency').eq('id', userId).maybeSingle();
-  const saved = (currency.data ?? {}) as unknown as Record<string, unknown>;
-  return {
-    ...answer,
-    simulationEnabled: row.simulation_enabled === true,
-    baseCurrency: !currency.error && typeof saved.base_currency === 'string' && saved.base_currency ? saved.base_currency : undefined,
-  };
+  return { ...answer, simulationEnabled: row.simulation_enabled === true, baseCurrency: baseCurrency ?? undefined };
 }
 
 /** The saved alert choices, as the POST above writes them. `undefined`: the read failed. `null`: none saved. */
