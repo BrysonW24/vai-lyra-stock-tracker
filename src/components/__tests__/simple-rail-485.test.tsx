@@ -60,7 +60,7 @@ describe('the Simple rail (row 485)', () => {
     expect(rail()).not.toContain('/awards');
     expect(rail()).not.toContain('/small-caps');
     const labels = Array.from(document.querySelectorAll('aside nav a'), (el) => el.textContent?.trim());
-    expect(labels).toEqual(expect.arrayContaining(['Watchlist', 'Signal Radar']));
+    expect(labels).toEqual(expect.arrayContaining(['Watchlist', 'Radar']));
   });
 
   it('keeps Gov Awards and Small Caps one menu away', () => {
