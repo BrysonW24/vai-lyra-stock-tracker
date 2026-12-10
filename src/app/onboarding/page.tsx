@@ -14,7 +14,7 @@ import {
   calculateSetupCompleteness,
   effectiveStepsFor,
 } from '@/lib/onboarding';
-import { accountSave } from '@/lib/account-save';
+import { accountSave, onDemoTour } from '@/lib/account-save';
 import { loadSavedProfile, loadSavedSetup } from '@/lib/saved-profile';
 import { getPushSupportStatus } from '@/lib/push/client';
 import { syncOperatorProfile } from '@/lib/sync-onboarding';
@@ -22,6 +22,7 @@ import { saveLocalHoldings, loadLocalHoldings } from '@/lib/local-portfolio';
 import { saveLocalWatchlist, loadLocalWatchlist } from '@/lib/local-watchlist';
 import { saveAlertPrefsWithStatus, resolveOnboardingAlertMode, type AlertMode } from '@/lib/alert-prefs';
 import { classifySaveResponse, shouldBlockCompletion } from '@/lib/onboarding-save';
+import Link from 'next/link';
 import { saveOnboardingBeat, type Beat } from '@/lib/onboarding-beat';
 import { saveOnboardingSummary } from '@/lib/onboarding-summary';
 import { loadOnboardingProgress, saveOnboardingProgress, clearOnboardingProgress } from '@/lib/onboarding-progress';
@@ -68,8 +69,6 @@ const BEAT_STEPS: Record<Beat, number> = {
 /** The question after each one, in the order the setup checklist lists them. None means home. */
 const NEXT_BEAT: Partial<Record<Beat, Beat>> = { holdings: 'watchlist', watchlist: 'profile' };
 
-const onDemoTourNow = () => typeof document !== 'undefined' && /(?:^|;\s*)lyra_demo=1(?:;|$)/.test(document.cookie);
-
 /** One answer as text that ignores key order and unset fields, to tell "left as it opened" from "changed". */
 const fingerprint = (answer: object | undefined) =>
   JSON.stringify(
@@ -90,7 +89,7 @@ interface OpenedAnswer {
 // what they opened on so an untouched Continue writes nothing over it.
 async function openOnSaved(beat: Beat, base: OnboardingState, opened: { current: OpenedAnswer | null }): Promise<OnboardingState> {
   if (beat !== 'capital' && beat !== 'alerts') return base;
-  const saved = await loadSavedSetup(onDemoTourNow());
+  const saved = await loadSavedSetup(onDemoTour());
   if (beat === 'capital') {
     const capital: CapitalContext = { ...(saved.capital.state === 'saved' ? saved.capital.value : (base.capital ?? {})) };
     // The form commits AUD when no currency is set. Doing it here keeps that out of "did they change it".
@@ -116,6 +115,18 @@ function logActivation(event: string, detail: { step?: number; path?: string } =
   } catch {
     /* telemetry must never break the flow */
   }
+}
+
+/** On the tour nothing reaches an account. Say so up front, with the way to change that. */
+function NotSignedInNotice() {
+  return (
+    <div className="rounded-cell border border-line-strong bg-panel px-3 pt-2 text-sm leading-snug text-ink-2">
+      <p>You are not signed in, so these answers are saved on this device only.</p>
+      <Link href="/auth/signup" className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-2">
+        Sign up to save them to an account
+      </Link>
+    </div>
+  );
 }
 
 export default function OnboardingPage() {
@@ -395,7 +406,7 @@ export default function OnboardingPage() {
     // demo tour skips cloud writes entirely (the local persistence below is the demo's truth)
     // and completes like the unconfigured demo does. A signed-in user never carries this cookie
     // through onboarding, so live saves are unaffected.
-    const demoTour = onDemoTourNow();
+    const demoTour = onDemoTour();
     const localMode = !isSupabaseConfigured() || demoTour;
 
     if (singleBeat) {
@@ -761,6 +772,10 @@ export default function OnboardingPage() {
     }
   };
 
+  // Said before the answers are given, not after the save (audit V4-020). Read after mount so the
+  // server and the first client paint agree.
+  const unsavedNotice = hydrated && isSupabaseConfigured() && onDemoTour();
+
   const getVisual = () => {
     switch (currentStep) {
       case 1:
@@ -781,6 +796,8 @@ export default function OnboardingPage() {
       totalSteps={totalStepsInPath}
       canGoBack={true}
       onBack={handleBack}
+      single={singleBeat !== null}
+      notice={unsavedNotice ? <NotSignedInNotice /> : undefined}
       visual={getVisual()}
       mobileVisual={currentStep === 1 || currentStep === 3 /* Welcome + Market Universe have headroom for a compact strip */}
     >

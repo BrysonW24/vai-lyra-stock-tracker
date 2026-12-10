@@ -23,6 +23,18 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.182.74',
+    date: '2026-12-10',
+    title: 'The questions about you: a chosen answer you can see, one Continue button, and what the risk answer changes',
+    highlights: [
+      'A chosen answer is now a solid blue button with white text and a tick, the same for every question. It was pale blue, teal, olive or amber text on a near-white tint, a different colour for each question.',
+      'The step is titled "A few questions about you" in place of "How do you operate in the market?", and it ends on the same solid Continue button as every other setup step, not a pale amber "Next: Market universe".',
+      'Under the risk choices Lyra now says what the answer changes: for example "Conservative: Lyra flags a holding for review at a 6% fall or a 12% gain." The figures are read from the same levels the portfolio cards use.',
+      'Opening the questions on their own, from the home checklist or from "Change my setup", no longer shows a progress bar, ten progress dots and a "0/1" counter for a journey you are not on. The arrow at the top is named "Back to Lyra".',
+      'On the tour of an account build, where you are not signed in, the step says before you answer that your answers are saved on this device only, with a link to sign up. It no longer asks the account for saved answers it can only be refused.',
+    ],
+  },
+  {
     version: '0.182.72',
     date: '2026-12-11',
     title: 'Lyra works from the keyboard: skip to the page, see where you are, and menus that keep hold of focus',

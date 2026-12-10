@@ -36,7 +36,7 @@ test('a newcomer can finish onboarding and the book is saved', async ({ page, pr
   for (const answer of ['Intermediate', 'Long-term investor', 'Grow my portfolio', 'Weekly', 'Balanced']) {
     await button(answer).click();
   }
-  await button('Next: Market universe').click();
+  await button('Continue').click();
   await heading(/market universe/);
   await button('Continue').click();
 
