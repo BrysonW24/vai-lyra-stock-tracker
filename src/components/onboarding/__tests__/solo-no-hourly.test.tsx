@@ -30,14 +30,14 @@ describe('the scanned dot on ticker suggestions', () => {
   it('is not drawn on Solo', () => {
     account.on = false;
     suggest();
-    expect(screen.queryByTitle('Scanned hourly')).toBeNull();
+    expect(screen.queryByTitle('Scanned about twice an hour')).toBeNull();
   });
 
   it('is drawn on an account for a name the scan holds', async () => {
     account.on = true;
     scanning(['NVDA']);
     suggest();
-    expect(await screen.findByTitle('Scanned hourly')).toBeTruthy();
+    expect(await screen.findByTitle('Scanned about twice an hour')).toBeTruthy();
   });
 
   it.each(['ABBN.SW', 'AXP', 'BILL', 'CHKP', 'CLSK', 'DT', 'EBAY', 'ISRG', 'MELI', 'MRCY', 'NUWE', 'SE', 'UPST'])(
@@ -52,7 +52,7 @@ describe('the scanned dot on ticker suggestions', () => {
       fireEvent.change(input, { target: { value: symbol } });
       const row = [...view.container.querySelectorAll('button span.font-mono')].find((node) => node.textContent === symbol);
       expect(row).toBeTruthy();
-      expect(row?.closest('button')?.querySelector('[title="Scanned hourly"]')).toBeNull();
+      expect(row?.closest('button')?.querySelector('[title="Scanned about twice an hour"]')).toBeNull();
     },
   );
 
@@ -61,7 +61,7 @@ describe('the scanned dot on ticker suggestions', () => {
     scanning(null);
     suggest();
     await act(async () => {});
-    expect(screen.queryByTitle('Scanned hourly')).toBeNull();
+    expect(screen.queryByTitle('Scanned about twice an hour')).toBeNull();
   });
 });
 
