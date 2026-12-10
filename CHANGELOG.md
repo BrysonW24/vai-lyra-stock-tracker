@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.184.121] - 2026-12-11
+
+Solo counts a flat day the same way as the written read.
+
+### Changed
+
+- On the Updates page, Solo now counts a name that moved less than 0.05% as flat, the same rule the written read uses on the site with accounts. Before, the two sites could count one session differently: on 9 December one said "32 down, 1 flat" and the other "33 lower, 0 unchanged" over the same closing prices.
+- The line now reads "closed higher, lower, flat", and no move is ever shown as "-0.0%".
+- The Prime Setups guide says a climbing score is "Higher than the previous read", which is true whether the score came from daily prices or an hourly scan.
+
 ## [0.184.0] - 2026-12-11
 
 Train 28: your own day everywhere, honest chat, typed calculators, safer Solo.
@@ -4067,7 +4077,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.121...HEAD
+[0.184.121]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.184.121
 [0.184.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.184.0
 [0.183.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.183.0
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0

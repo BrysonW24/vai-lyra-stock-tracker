@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.184.121',
+    date: '2026-12-11',
+    title: 'Solo counts a flat day the same way as the written read',
+    highlights: [
+      'On the Updates page, Solo now counts a name that moved less than 0.05% as flat, the same rule the written read uses on the site with accounts. Before, the two sites could count one session differently: on 9 December one said "32 down, 1 flat" and the other "33 lower, 0 unchanged" over the same closing prices.',
+      'The line now reads "closed higher, lower, flat", and no move is ever shown as "-0.0%".',
+      'The Prime Setups guide says a climbing score is "Higher than the previous read", which is true whether the score came from daily prices or an hourly scan.',
+    ],
+  },
+  {
     version: '0.184.0',
     date: '2026-12-11',
     title: 'Train 28: your own day everywhere, honest chat, typed calculators, safer Solo',
