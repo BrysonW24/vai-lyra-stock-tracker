@@ -1,0 +1,68 @@
+// @vitest-environment jsdom
+/** Words that said more than the figure behind them (audit v3 rows D04, C10, D27, C36). */
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { CalendarView } from '@/components/calendar/CalendarView';
+import { InvestigationDrawerStack } from '@/components/findings/InvestigationDrawerStack';
+import { MarketContextStrip } from '@/components/MarketContextStrip';
+import { MarketReadView } from '@/components/updates/MarketReadView';
+import { DEMO_FINDINGS } from '@/lib/findings/demo-findings';
+import { demoMarketContext } from '@/lib/market-context';
+import { latestClosedSession, readMayBeStale } from '@/lib/updates/view';
+
+afterEach(cleanup);
+
+describe('the calendar callout', () => {
+  it('says high or medium importance, because it counts both', () => {
+    const signals = [{ symbol: 'CRWD', status: 'watchlist_setup' }] as never;
+    const events = [{ id: 'e1', date: '2026-12-12', type: 'earnings', ticker: 'CRWD', title: 'CRWD earnings', importance: 'medium' }] as never;
+    render(<CalendarView signals={signals} events={events} source="live" updatedAt={null} todayIso="2026-12-10" />);
+    expect(screen.getByText(/upcoming high or medium importance/)).toBeTruthy();
+    expect(screen.queryByText(/upcoming high-importance/)).toBeNull();
+  });
+});
+
+describe('the latest US session', () => {
+  it('is the last weekday that has closed in New York', () => {
+    expect(latestClosedSession(new Date('2026-12-10T03:25:00Z'))).toBe('2026-12-09'); // 10:25pm on Wednesday in New York
+    expect(latestClosedSession(new Date('2026-12-09T15:00:00Z'))).toBe('2026-12-08'); // 10am: today has not closed
+    expect(latestClosedSession(new Date('2026-12-12T15:00:00Z'))).toBe('2026-12-11'); // Saturday
+    expect(latestClosedSession(new Date('2026-12-14T15:00:00Z'))).toBe('2026-12-11'); // Monday morning
+  });
+
+  it('flags a read that is behind it', () => {
+    expect(readMayBeStale('2026-12-08', new Date('2026-12-10T03:25:00Z'))).toBe(true);
+    expect(readMayBeStale('2026-12-09', new Date('2026-12-10T03:25:00Z'))).toBe(false);
+  });
+});
+
+describe('the updates page', () => {
+  const read = { kind: 'market_read', session: '2026-12-08', factsHash: 'abc', publishedAt: '2026-12-08T21:40:00Z', figures: [], prose: null, proseNote: null, writer: null } as never;
+
+  it('says when a newer session has closed than the one it shows', () => {
+    render(<MarketReadView read={read} available now={new Date('2026-12-10T03:25:00Z')} />);
+    expect(screen.getByText(/A newer US session may have closed/)).toBeTruthy();
+  });
+
+  it('says nothing extra while the read is the latest', () => {
+    render(<MarketReadView read={read} available now={new Date('2026-12-09T15:00:00Z')} />);
+    expect(screen.queryByText(/A newer US session may have closed/)).toBeNull();
+  });
+});
+
+describe('the markets strip', () => {
+  it('names the crypto index as crypto and links the index it shows', () => {
+    render(<MarketContextStrip data={{ ...demoMarketContext, source: 'live', fearGreedIndex: 5, fearGreedLabel: 'Extreme Fear' }} />);
+    const link = screen.getAllByText('Crypto Fear & Greed')[0]!.closest('a');
+    expect(link?.getAttribute('href')).toBe('https://alternative.me/crypto/fear-and-greed-index/');
+    expect(screen.queryByText('Fear & Greed')).toBeNull();
+  });
+});
+
+describe('the finding drawer', () => {
+  it('shows NR, not Total 0, for an unrated finding', () => {
+    const unrated = { ...DEMO_FINDINGS[0]!, scores: { ...DEMO_FINDINGS[0]!.scores, total: 0 } };
+    render(<InvestigationDrawerStack finding={unrated} stack={[{ type: 'finding', id: unrated.id }]} onPush={() => {}} onBack={() => {}} onClose={() => {}} />);
+    expect(screen.getByText('Total').nextElementSibling?.textContent).toBe('NR');
+  });
+});

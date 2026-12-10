@@ -470,9 +470,9 @@ export function eventBadgeLabel(event: CalendarEvent): string {
  */
 export function importanceClass(importance: EventImportance): string {
   const classes: Record<EventImportance, string> = {
-    high: 'bg-[#7f1d1d] text-[#ff6b6b]',
-    medium: 'bg-[#2a1f0f] text-[#f8c46b]',
-    low: 'bg-[#0d2115] text-[#8190a0]',
+    high: 'border-negative/40 bg-negative/10 text-negative',
+    medium: 'border-accent/40 bg-accent/10 text-accent',
+    low: 'border-line-strong bg-panel-deep text-ink-3',
   };
   return classes[importance];
 }
@@ -482,9 +482,9 @@ export function importanceClass(importance: EventImportance): string {
  */
 export function eventRiskClass(risk: EventRisk): string {
   const classes: Record<EventRisk, string> = {
-    elevated: 'bg-[#7f1d1d] text-[#ff6b6b]',
-    moderate: 'bg-[#2a1f0f] text-[#f8c46b]',
-    low: 'bg-[#0d2115] text-[#8190a0]',
+    elevated: 'border-negative/40 bg-negative/10 text-negative',
+    moderate: 'border-accent/40 bg-accent/10 text-accent',
+    low: 'border-line-strong bg-panel-deep text-ink-3',
   };
   return classes[risk];
 }

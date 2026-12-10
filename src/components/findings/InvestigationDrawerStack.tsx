@@ -191,7 +191,7 @@ function FindingBody({
                 .map(([label, v]) => (
                   <div key={label} className="rounded-cell bg-well p-1.5">
                     <p className="text-[9px] uppercase tracking-[0.1em] text-ink-3">{label}</p>
-                    <p className="numeric font-mono text-sm font-semibold tabular-nums text-ink">{v}</p>
+                    <p className="numeric font-mono text-sm font-semibold tabular-nums text-ink">{label === 'Total' && v === 0 ? 'NR' : v}</p>
                   </div>
                 ))}
             </div>

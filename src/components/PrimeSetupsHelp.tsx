@@ -33,7 +33,7 @@ export function PrimeSetupsHelp() {
         onClick={() => setOpen(true)}
         aria-label="How the 4/4 confirmation works"
         title="How the 4/4 confirmation works"
-        className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-line-strong text-ink-3 transition hover:border-line-hair hover:text-ink"
+        className="grid h-5 w-5 shrink-0 place-items-center max-sm:min-w-[28px] rounded-full border border-line-strong text-ink-3 transition hover:border-line-hair hover:text-ink"
       >
         <HelpCircle size={12} />
       </button>

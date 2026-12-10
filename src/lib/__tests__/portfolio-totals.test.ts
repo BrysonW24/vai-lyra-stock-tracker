@@ -70,7 +70,7 @@ describe('a book in two currencies', () => {
 describe('a loss in the goal subline', () => {
   it('keeps its minus sign', () => {
     const goal = computeGoalProgress({ equity: 1388.1, investedBasis: 5000, cashAvailable: 0 });
-    expect(goal.subline).toMatch(/^-\$4k \(-72\.24%\)/);
+    expect(goal.subline).toMatch(/^-\$3,611\.90 \(-72\.24%\)/);
   });
 });
 

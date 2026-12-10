@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadDeviceProfile } from '@/lib/preferences/device';
 import { CheckInCard } from '../CheckInCard';
@@ -46,5 +46,20 @@ describe('the check-in card', () => {
     fireEvent.click(screen.getByText('Not now'));
     expect(loadDeviceProfile().checkIn?.ticks).toEqual([]);
     expect(loadDeviceProfile().answers.cues).toBeUndefined();
+  });
+
+  it('stays away on a second device when the account already answered', async () => {
+    visited(5);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ok: true, stored: true, profile: { checkIn: { at: '2026-12-01T00:00:00Z', ticks: ['look'] } } }))));
+    render(<CheckInCard />);
+    await waitFor(() => expect(screen.queryByText('What would be useful from Lyra?')).toBeNull());
+    expect(loadDeviceProfile().checkIn?.ticks).toEqual(['look']);
+  });
+
+  it('still asks a signed-out reader', async () => {
+    visited(5);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 401 })));
+    render(<CheckInCard />);
+    expect(await screen.findByText('What would be useful from Lyra?')).toBeTruthy();
   });
 });

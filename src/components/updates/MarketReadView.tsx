@@ -1,7 +1,7 @@
 import { PILOT_OPENING } from '@/lib/pilot';
 import { AiGeneratedLabel } from '@/components/AiGeneratedLabel';
 import type { PublishedRead } from '@/lib/updates/store';
-import { paragraphs, sessionLabel, writerLabel } from '@/lib/updates/view';
+import { paragraphs, readMayBeStale, sessionLabel, STALE_READ_NOTE, writerLabel } from '@/lib/updates/view';
 import { pageTitleClass, panelClass, panelSoftClass } from '@/lib/ui';
 
 /**
@@ -9,7 +9,7 @@ import { pageTitleClass, panelClass, panelSoftClass } from '@/lib/ui';
  * figures it was written from. The figures are composed by code and are always there; the prose is
  * the part that can be missing, and when it is the page says why instead of leaving a gap.
  */
-export function MarketReadView({ read, available }: { read: PublishedRead | null; available: boolean }) {
+export function MarketReadView({ read, available, now = new Date() }: { read: PublishedRead | null; available: boolean; now?: Date }) {
   return (
     <section className="space-y-3">
       <header className="space-y-1">
@@ -29,6 +29,7 @@ export function MarketReadView({ read, available }: { read: PublishedRead | null
       ) : (
         <>
           <h2 className="text-sm font-semibold text-ink">US session of {sessionLabel(read.session)}</h2>
+          {readMayBeStale(read.session, now) && <p className={`${panelSoftClass} p-3 text-xs text-ink-muted`}>{STALE_READ_NOTE}</p>}
 
           {read.prose ? (
             <article className={`${panelClass} space-y-3 p-4`}>
