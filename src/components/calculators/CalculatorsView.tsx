@@ -197,6 +197,9 @@ export function CalculatorsView() {
   const posResult = ok('posAccount', 'posRisk', 'posEntry', 'posStop') ? calculatePositionSizing(posAccount, posRisk, posEntry, posStop) : null;
   // Whole shares unless the reader asks for the fraction: nobody buys 100.0000 shares.
   const posShares = posResult ? (posPartShares ? posResult.positionSizeShares : Math.floor(posResult.positionSizeShares)) : 0;
+  // The exact figure is never hidden: when whole shares are shown and the sum is not whole, a line says it.
+  const posExactShares = posResult ? posResult.positionSizeShares : 0;
+  const posRoundedDown = !posPartShares && posShares !== posExactShares;
   const cagrResult = ok('cagrStart', 'cagrEnd', 'cagrYears') ? calculateCAGR(cagrStart, cagrEnd, cagrYears) : null;
   const r72Result = cagrResult ? calculateRule72(cagrResult.annualGrowthRate * 100) : null;
 
@@ -403,7 +406,10 @@ export function CalculatorsView() {
                   </div>
                 </div>
                 {posShares === 0 && (
-                  <p className="text-xs leading-snug text-ink-2">Less than one whole share fits this risk. Tick &quot;Show part shares&quot; to see the fraction.</p>
+                  <p className="text-xs leading-snug text-ink-2">Less than one whole share fits this risk: the exact figure is {formatNumber(posExactShares, 4)}. Tick &quot;Show part shares&quot; to use it.</p>
+                )}
+                {posRoundedDown && posShares > 0 && (
+                  <p className="text-xs leading-snug text-ink-2">Rounded down to whole shares. The exact figure is {formatNumber(posExactShares, 4)}.</p>
                 )}
                 <label className="flex min-h-11 items-center gap-2 font-sans text-xs text-ink-2">
                   <input type="checkbox" checked={posPartShares} onChange={(e) => setPosPartShares(e.target.checked)} />

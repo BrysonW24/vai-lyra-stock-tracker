@@ -109,6 +109,39 @@ describe('CalculatorsView, what a wrong figure gets', () => {
     expect(answer('Shares')).toBe('71.4286');
   });
 
+  it('never hides a fraction: 12.345 shares shows as 12 with the exact figure beside it, then in full', () => {
+    render(<CalculatorsView />);
+    open('Position Size');
+    // 0.1% of $61,725 is $61.725 at risk; $5 a share between entry and stop is 12.345 shares.
+    type('Account Size', '61725');
+    type('Risk % per Trade', '0.1');
+    expect(answer('Shares')).toBe('12');
+    expect(screen.getByText('Rounded down to whole shares. The exact figure is 12.3450.')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Show part shares'));
+    expect(answer('Shares')).toBe('12.3450');
+    expect(screen.queryByText(/Rounded down to whole shares/)).toBeNull();
+  });
+
+  it('never hides a fraction: half a share shows as 0 with the exact figure in the sentence, then in full', () => {
+    render(<CalculatorsView />);
+    open('Position Size');
+    // 0.1% of $1,000 is $1 at risk; $2 a share between entry and stop is half a share.
+    type('Account Size', '1000');
+    type('Risk % per Trade', '0.1');
+    type('Stop Loss Price', '98');
+    expect(answer('Shares')).toBe('0');
+    expect(screen.getByText(/Less than one whole share fits this risk: the exact figure is 0\.5000\./)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Show part shares'));
+    expect(answer('Shares')).toBe('0.5000');
+  });
+
+  it('says nothing about rounding when the figure is already whole', () => {
+    render(<CalculatorsView />);
+    open('Position Size');
+    expect(answer('Shares')).toBe('100');
+    expect(screen.queryByText(/exact figure/)).toBeNull();
+  });
+
   it('takes a typed account size the slider cannot reach, and lands back on $50,000 with the slider', () => {
     render(<CalculatorsView />);
     open('Position Size');
