@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.182.90] - 2026-12-10
+
+Add holding says which box is wrong, in a plain sentence.
+
+### Changed
+
+- A wrong entry in Add holding used to answer "Could not save on this device. Check browser storage permissions", which blamed your browser. Each box now says what is wrong underneath it: a ticker that is not a ticker, a quantity or price of 0 or less, a fee below 0, a purchase date in the future.
+- Nothing is saved or sent until the boxes are right, and the cursor goes to the first one to fix.
+- On a phone the boxes and the Add holding button are full-size tap targets, and typing in them no longer makes an iPhone zoom the page.
+
 ## [0.182.83] - 2026-12-10
 
 Calculators take a typed figure and say what is wrong.
@@ -4009,7 +4019,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.83...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.90...HEAD
+[0.182.90]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.83...v0.182.90
 [0.182.83]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.82...v0.182.83
 [0.182.82]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.182.82
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0

@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.182.90',
+    date: '2026-12-10',
+    title: 'Add holding says which box is wrong, in a plain sentence',
+    highlights: [
+      'A wrong entry in Add holding used to answer "Could not save on this device. Check browser storage permissions", which blamed your browser. Each box now says what is wrong underneath it: a ticker that is not a ticker, a quantity or price of 0 or less, a fee below 0, a purchase date in the future.',
+      'Nothing is saved or sent until the boxes are right, and the cursor goes to the first one to fix.',
+      'On a phone the boxes and the Add holding button are full-size tap targets, and typing in them no longer makes an iPhone zoom the page.',
+    ],
+  },
+  {
     version: '0.182.83',
     date: '2026-12-10',
     title: 'Calculators take a typed figure and say what is wrong',

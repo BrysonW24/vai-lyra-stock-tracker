@@ -435,6 +435,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.182.90  2026-12-10  Add holding says which box is wrong, in a plain sentence
 0.182.83  2026-12-10  Calculators take a typed figure and say what is wrong
 0.182.82  2026-12-10  Trade plan and Solo profile say what is wrong under the box
 0.181.0  2026-12-10  Train 25: ticker pages lead with the score, honest alert and scan wording
@@ -824,7 +825,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(388 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(389 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
