@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.180.14] - 2026-12-10
+## [0.181.13] - 2026-12-10
 
 AI settings say one true thing about the free model.
 
@@ -14,6 +14,18 @@ AI settings say one true thing about the free model.
 
 - When the free open model is what answers you, the AI settings page no longer also says Solo has no hosted key. The Model box reads Free open model (or your OpenAI key), and the key box is labelled optional: leave it empty and the free model answers.
 - Once you paste a key the label changes to say your own key is in use. With no free model on a deployment the page still says a key is needed.
+
+## [0.181.0] - 2026-12-10
+
+Train 25: ticker pages lead with the score, honest alert and scan wording.
+
+### Changed
+
+- A ticker page opens with the price, the score and a plain sentence on what the score means, before the chart; the sentence names the score band and missing confirmation and risk notes stay in front. RSI, MACD, moving averages and the change since yesterday sit under More detail, and the chart indicator buttons and Pine export under Chart tools, each with an arrow.
+- On a ticker page the time shown is labelled Price read when the score was read from daily prices and Last scan when it shows the stored scan; the panel comparing two reads says which they are, Past similar setups links to the measured Track Record, and the past-signals sentence names the median and the average.
+- If your account has never been given an alert mode, the header badge and account menu say Not set instead of Live, and show a neutral Alerts label until your account has been read; your device timezone is stored when the app loads so quiet hours follow where you are.
+- The home screen says Lyra is in pilot once, not twice. Setup says the scan runs about twice an hour and that the sample scores used when prices cannot be read are written by hand; the Cadence tile now reads Scans about twice an hour, scores daily instead of Alerts hourly (the scan runs at 17 and 47 past each hour).
+- Adding to a holding you already own no longer resets its purchase date to today, so the 12-month mark is counted from your first buy. Migration 088; it takes effect once applied.
 
 ## [0.180.0] - 2026-12-10
 
@@ -3985,8 +3997,9 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.14...HEAD
-[0.180.14]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.180.14
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.13...HEAD
+[0.181.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.13
+[0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49
