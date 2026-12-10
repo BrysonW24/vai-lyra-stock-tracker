@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.184.130] - 2026-12-11
+
+Your capital says gain, not invested; idle panel tabs readable in light.
+
+### Changed
+
+- On the "Your capital" card the line under the big figure read "+$1,447.14 (+120.6%) invested", as if that were the amount you put in. It now reads "+$1,447.14 (+120.6%) gain", or "loss" when it is one, and the line below says "Up 120.6% on the $1,200.00 you put in."
+- In light mode the inactive "Setup" and "Intel" tab labels on the Home chart panels were too faint to read (2.3 to 1 against white). They are now the full colour, 5 to 1 or better. Dark mode is unchanged.
+
 ## [0.184.0] - 2026-12-11
 
 Train 28: your own day everywhere, honest chat, typed calculators, safer Solo.
@@ -4067,7 +4076,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.130...HEAD
+[0.184.130]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.184.130
 [0.184.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.184.0
 [0.183.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.183.0
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0

@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.184.130',
+    date: '2026-12-11',
+    title: 'Your capital says gain, not invested; idle panel tabs readable in light',
+    highlights: [
+      'On the "Your capital" card the line under the big figure read "+$1,447.14 (+120.6%) invested", as if that were the amount you put in. It now reads "+$1,447.14 (+120.6%) gain", or "loss" when it is one, and the line below says "Up 120.6% on the $1,200.00 you put in."',
+      'In light mode the inactive "Setup" and "Intel" tab labels on the Home chart panels were too faint to read (2.3 to 1 against white). They are now the full colour, 5 to 1 or better. Dark mode is unchanged.',
+    ],
+  },
+  {
     version: '0.184.0',
     date: '2026-12-11',
     title: 'Train 28: your own day everywhere, honest chat, typed calculators, safer Solo',
