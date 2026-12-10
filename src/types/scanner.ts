@@ -68,6 +68,8 @@ export interface SignalRow {
    * hourly scan row, kept when that recompute failed (the row is left untouched).
    */
   scoredOn?: 'daily' | 'hourly';
+  /** True when the price is a finished session's close; false or absent while that session is still open. */
+  priceFinal?: boolean;
   explanation: SignalExplanation;
   summary: {
     rsi: string;

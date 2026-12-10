@@ -12,7 +12,7 @@ import { inNewShares, type HoldingSplit } from '@/lib/holding-splits';
 import { readLevel, type SplitHistory } from '@/lib/level-splits';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
 import { currencyForSymbol } from '@/lib/symbols';
-import { DEFAULT_TARGET_SIGNAL_SCORE } from '@/lib/watchlist-rule';
+import { APPROACHING_WITHIN_PCT, DEFAULT_TARGET_SIGNAL_SCORE } from '@/lib/watchlist-rule';
 import type { LocalWatchItem } from '@/lib/local-watchlist';
 
 /** Live prices for names outside the scan, by symbol, and what a share split means for a holding. */
@@ -227,7 +227,7 @@ export function buildLocalWatchlistRows(
       ? 'invalidated'
       : priceGateMet && scoreGateMet
         ? 'triggered'
-        : distanceToTarget > 0 && distanceToTarget <= 5
+        : distanceToTarget > 0 && distanceToTarget <= APPROACHING_WITHIN_PCT
           ? 'approaching'
           : 'not_ready';
 
