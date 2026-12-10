@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.53',
+    date: '2026-12-10',
+    title: 'News and scout items link to where they were read',
+    highlights: [
+      'Every live news row on the Intelligence feed and every scout item now carries a Source line: the outlet, when it was read, and a button that opens the original article in a new tab. A row whose source gave no address says "no link stored". Sample rows show none.',
+    ],
+  },
+  {
     version: '0.181.51',
     date: '2026-12-10',
     title: 'A shared Source link, ready to wire onto every figure',

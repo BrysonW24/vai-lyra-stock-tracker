@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.181.53] - 2026-12-10
+
+News and scout items link to where they were read.
+
+### Changed
+
+- Every live news row on the Intelligence feed and every scout item now carries a Source line: the outlet, when it was read, and a button that opens the original article in a new tab. A row whose source gave no address says "no link stored". Sample rows show none.
+
 ## [0.181.51] - 2026-12-10
 
 A shared Source link, ready to wire onto every figure.
@@ -4005,7 +4013,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.51...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.53...HEAD
+[0.181.53]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.51...v0.181.53
 [0.181.51]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.49...v0.181.51
 [0.181.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.49
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
