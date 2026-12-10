@@ -98,7 +98,7 @@ first in every session.
 - **Frontend/unit:** Vitest - `npm run test` (`tests/*.test.ts` + colocated
   `src/**/__tests__/`). Route handlers get direct-invocation tests; Supabase is faked
   with thenable query fakes (see `dispatch-sweep.test.ts` for the pattern).
-- **Local runs share one slot:** lanes share one Mac, and several full suites at once pushed its load to 40. `npm run test:slot` (`scripts/test-slot.mjs`) takes a machine-wide slot (a lock directory in the OS temp dir), queues if another lane has it, caps vitest at 2 workers, and treats a dead or over-25-minute holder as stale. Use `-- --cmd <command>` for tsc, pytest or a build. CI on the pull request remains the evidence for the full suite.
+- **Local runs share one slot:** lanes share one Mac, and several full suites at once pushed its load to 40. `npm run test:slot` (`scripts/test-slot.mjs`) takes a machine-wide slot at `~/.cache/lyra/test-slot` (a fixed path under the home folder, NOT the temp dir, so sandboxed lanes with their own TMPDIR still share it; `LYRA_SLOT_DIR` overrides), queues if another lane has it, caps vitest at 2 workers, and the holder beats every minute so a dead or silent (5 min) holder is cleared while a long legitimate run keeps its slot. Clearing a dead holder is serialised, so two waiters can never both take the slot. Who holds it: `cat ~/.cache/lyra/test-slot/info.json` (pid, folder, command). Use `-- --cmd <command>` for tsc, pytest or a build. CI on the pull request remains the evidence for the full suite.
 - **Worker:** pytest - `npm run worker:test` (via `scripts/py.mjs`, venv-aware). Engine
   logic is tested against fixed candle fixtures; repos are faked (`FakeRepo` pattern in
   `test_outcome_job.py`).
