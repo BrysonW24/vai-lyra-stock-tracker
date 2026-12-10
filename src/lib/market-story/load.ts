@@ -8,10 +8,16 @@ export type StoryPayload = Omit<StoryInputs, 'now' | 'timeZone'> & { now: string
 
 const upper = (s: string): string => s.toUpperCase();
 
-/** US cash-market holidays (NYSE full closes) for 2026 and 2027. Outside this list only weekends are skipped. */
+/**
+ * US cash-market holidays (NYSE full closes) and early closes (13:00 New York), 2026 to 2028.
+ * Read from https://www.nyse.com/markets/hours-calendars on 2026-12-11 (the page lists 2026, 2027 and
+ * 2028; New Year's Day 2028 falls on a Saturday and is not observed, so Friday 31 December 2027 trades).
+ * Outside the list only weekends are skipped.
+ */
 const US_MARKET_HOLIDAYS = new Set([
   '2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25',
   '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18', '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24',
+  '2028-01-17', '2028-02-21', '2028-04-14', '2028-05-29', '2028-06-19', '2028-07-04', '2028-09-04', '2028-11-23', '2028-12-25',
 ]);
 const NY = 'America/New_York';
 
@@ -32,10 +38,10 @@ const shiftDay = (date: string, by: number): string => {
   return new Date(Date.UTC(y, m - 1, d + by)).toISOString().slice(0, 10);
 };
 
-/** Early closes (13:00 New York): the day after Thanksgiving, Christmas Eve. Same coverage as the holidays. */
-const US_MARKET_HALF_DAYS = new Set(['2026-11-27', '2026-12-24', '2027-11-26']);
-/** The last day the two lists above are known for. Past it a holiday would count as a trading day. */
-export const US_MARKET_CALENDAR_END = '2027-12-31';
+/** Early closes (13:00 New York), same source and coverage as the holidays. */
+const US_MARKET_HALF_DAYS = new Set(['2026-11-27', '2026-12-24', '2027-11-26', '2028-07-03', '2028-11-24']);
+/** The last day the two lists are known for. Past it a holiday would count as a trading day. */
+export const US_MARKET_CALENDAR_END = '2028-12-31';
 
 /** The cash close on `date` (16:00 New York, 13:00 on a half-day), as an instant. */
 function closeOn(date: string): Date {
@@ -72,6 +78,38 @@ export function previousUsClose(now: Date): string {
 /** Where the news query starts: the cutoff, less a margin for a clock that is a little off. Not a fixed number of hours. */
 export function newsSince(now: Date, marginHours = 2): string {
   return new Date(new Date(previousUsClose(now)).getTime() - marginHours * 3_600_000).toISOString();
+}
+
+export interface NewsRow { title: string | null; source: string | null; url: string | null; published_at: string | null }
+/** UTC-day windows from `since` to `now`, newest first, at most `maxDays`. */
+export function newsDayWindows(since: string, now: Date, maxDays = 10): Array<{ from: string; to: string }> {
+  const out: Array<{ from: string; to: string }> = [];
+  const floor = Date.parse(since);
+  let to = now.getTime() + 1;
+  while (to > floor && out.length < maxDays) {
+    const dayStart = Math.floor((to - 1) / 86_400_000) * 86_400_000;
+    const from = Math.max(dayStart, floor);
+    out.push({ from: new Date(from).toISOString(), to: new Date(to).toISOString() });
+    to = from;
+  }
+  return out;
+}
+
+/**
+ * Headlines for the story, a day at a time. One query for the whole window and a limit would cut a
+ * busy table at its newest rows and drop the session day that explains the move; each UTC day gets
+ * its own newest-first limit instead. Expected volume is a few dozen outlet headlines a day, so
+ * PER_DAY_LIMIT is generous; the story itself uses only a handful.
+ */
+export const NEWS_PER_DAY_LIMIT = 60;
+export async function fetchNewsByDay(
+  query: (from: string, to: string, limit: number) => Promise<NewsRow[]>,
+  since: string,
+  now: Date,
+): Promise<NewsRow[]> {
+  const days = await Promise.all(newsDayWindows(since, now).map((w) => query(w.from, w.to, NEWS_PER_DAY_LIMIT).catch(() => [] as NewsRow[])));
+  const seen = new Set<string>();
+  return days.flat().filter((row) => (row.url && !seen.has(row.url) ? (seen.add(row.url), true) : false));
 }
 
 export function snapshotForStory(snapshot: MarketContextSnapshot): StorySnapshot {

@@ -3,7 +3,7 @@ import { getDashboardData } from '@/lib/data';
 import { getMarketContextLive } from '@/lib/market-context-live';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { headlinesForStory, newsSince, payloadForStory } from '@/lib/market-story/load';
+import { fetchNewsByDay, headlinesForStory, newsSince, payloadForStory, type NewsRow } from '@/lib/market-story/load';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,15 +24,20 @@ export async function GET() {
   try {
     const supabase = await createSupabaseServerClient();
     if (supabase) {
-      // From the close before the session described - after a holiday weekend that is 96 hours back or more.
+      // From the close before the session described - after a holiday weekend that is 96 hours back or more -
+      // fetched a UTC day at a time so a busy table cannot crowd the session day out.
       const since = newsSince(now);
-      const { data: rows } = await supabase
-        .from('news_items')
-        .select('title, source, url, published_at')
-        .gte('published_at', since)
-        .order('published_at', { ascending: false })
-        .limit(150);
-      news = headlinesForStory((rows ?? []) as Parameters<typeof headlinesForStory>[0]);
+      const rows = await fetchNewsByDay(async (from, to, limit) => {
+        const { data: found } = await supabase
+          .from('news_items')
+          .select('title, source, url, published_at')
+          .gte('published_at', from)
+          .lt('published_at', to)
+          .order('published_at', { ascending: false })
+          .limit(limit);
+        return (found ?? []) as NewsRow[];
+      }, since, now);
+      news = headlinesForStory(rows);
     }
   } catch {
     news = [];
