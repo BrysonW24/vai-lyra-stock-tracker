@@ -1,4 +1,6 @@
-import { readerToday } from '@/lib/reader-today';
+import { latestDayAnywhere } from '@/lib/latest-day-anywhere';
+import { localDayIso } from '@/lib/local-day';
+import { validTimezone } from '@/lib/timezone';
 import { normaliseSymbol } from '@/lib/symbols';
 import { isTypedPair } from '@/lib/trading/trade-intent';
 import { NextRequest, NextResponse } from 'next/server';
@@ -122,7 +124,7 @@ export async function POST(request: NextRequest) {
         if (!Number.isFinite(parsed) || new Date(parsed).toISOString().slice(0, 10) !== day) {
           return NextResponse.json({ ok: false, error: 'The day must be a real date, as YYYY-MM-DD.' }, { status: 400 });
         }
-        if (day > readerToday(body.timezone)) return NextResponse.json({ ok: false, error: 'A trade cannot be dated in the future.' }, { status: 400 });
+        if (day > (validTimezone(body.timezone) ? localDayIso(new Date(), body.timezone) : latestDayAnywhere())) return NextResponse.json({ ok: false, error: 'A trade cannot be dated in the future.' }, { status: 400 });
         tradedOn = day;
       }
     }

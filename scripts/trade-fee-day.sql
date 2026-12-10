@@ -21,39 +21,53 @@ grant select on public.profiles, public.stock_tickers to authenticated;
 set role authenticated;
 select set_config('request.jwt.claim.sub', '44444444-4444-4444-4444-444444444444', false);
 
+-- The undo order guard compares created_at, which is the transaction time: every step below is its own
+-- statement (its own transaction), the way separate requests are.
+create temp table fd_ids (tag text primary key, id uuid);
+grant all on fd_ids to authenticated;
+
+-- A new lot: 5 at 120 = 600 notional, 9.50 fee, dated 2 Dec.
 do $$
-declare
-  r jsonb;
-  pos record;
-  cash numeric;
-  first_log uuid;
-  second_log uuid;
+declare r jsonb; pos record; cash numeric;
 begin
-  -- A new lot: 5 at 120 = 600 notional, 9.50 fee, dated 2 Dec.
   r := public.log_buy_trade('FEEDAY', 600, 5, 120, 'chat', null, 'USD', 9.5, date '2026-12-02');
-  first_log := (r->>'id')::uuid;
+  insert into fd_ids values ('first', (r->>'id')::uuid);
   select * into pos from public.portfolio_positions where user_id = auth.uid() and symbol = 'FEEDAY' and is_active;
   if pos.brokerage_fee <> 9.5 or pos.purchase_date <> date '2026-12-02' or pos.quantity <> 5 then
     raise exception 'new lot did not keep the fee and day: fee %, date %, qty %', pos.brokerage_fee, pos.purchase_date, pos.quantity;
   end if;
   select cash_available into cash from public.operator_profiles where user_id = auth.uid();
   if cash <> 10000 - 600 - 9.5 then raise exception 'cash after fee is %, expected 9390.5', cash; end if;
+end $$;
 
-  -- A second buy into the held lot with no date: the date stays, the fees add up.
+-- A second buy into the held lot with no date: the date stays, the fees add up.
+do $$
+declare r jsonb; pos record;
+begin
   r := public.log_buy_trade('FEEDAY', 130, 1, 130, 'chat', null, 'USD', 5, null);
-  second_log := (r->>'id')::uuid;
+  insert into fd_ids values ('second', (r->>'id')::uuid);
   select * into pos from public.portfolio_positions where user_id = auth.uid() and symbol = 'FEEDAY' and is_active;
   if pos.brokerage_fee <> 14.5 or pos.purchase_date <> date '2026-12-02' then
     raise exception 'a held lot changed its date or lost a fee: fee %, date %', pos.brokerage_fee, pos.purchase_date;
   end if;
+end $$;
 
-  -- Undo the second, then the first: the lot, fee, date and cash come back exactly.
-  perform public.undo_trade_log(second_log);
+-- Undo the second: the lot, fee and date come back exactly.
+do $$
+declare pos record;
+begin
+  perform public.undo_trade_log((select id from fd_ids where tag = 'second'));
   select * into pos from public.portfolio_positions where user_id = auth.uid() and symbol = 'FEEDAY' and is_active;
   if pos.brokerage_fee <> 9.5 or pos.quantity <> 5 or pos.purchase_date <> date '2026-12-02' then
     raise exception 'undo of the second buy did not restore the lot: fee %, qty %, date %', pos.brokerage_fee, pos.quantity, pos.purchase_date;
   end if;
-  perform public.undo_trade_log(first_log);
+end $$;
+
+-- Undo the first: the cash comes back and the lot the trade opened is closed.
+do $$
+declare cash numeric;
+begin
+  perform public.undo_trade_log((select id from fd_ids where tag = 'first'));
   select cash_available into cash from public.operator_profiles where user_id = auth.uid();
   if cash <> 10000 then raise exception 'undo did not return the cash: %', cash; end if;
   if exists (select 1 from public.portfolio_positions where user_id = auth.uid() and symbol = 'FEEDAY' and is_active) then
@@ -61,23 +75,34 @@ begin
   end if;
 end $$;
 
--- Time zone and a NULL starting fee.
+-- A reader ahead of UTC may type their own today: the function accepts up to the latest date on earth.
 do $$
-declare
-  r jsonb;
-  fee numeric;
 begin
-  -- A reader ahead of UTC may type their own today: the function accepts up to the latest date on earth.
   perform public.log_buy_trade('FEEDAY', 100, 1, 100, 'chat', null, 'USD', 0, (now() at time zone 'Etc/GMT-14')::date);
-  perform public.undo_trade_log((select id from public.user_trade_logs where user_id = auth.uid() order by created_at desc limit 1));
-  -- A lot that had no fee (NULL) before a fee buy goes back to 0 on undo, not left carrying the fee.
+end $$;
+do $$
+begin
+  perform public.undo_trade_log((select id from public.user_trade_logs where user_id = auth.uid() and status = 'applied' order by created_at desc limit 1));
+end $$;
+
+-- A lot that had no fee (NULL) before a fee buy goes back to 0 on undo, not left carrying the fee.
+do $$
+begin
   perform public.log_buy_trade('FEEDAY', 100, 1, 100, 'chat', null, 'USD', 0, null);
   update public.portfolio_positions set brokerage_fee = null where user_id = auth.uid() and symbol = 'FEEDAY' and is_active;
+end $$;
+do $$
+declare r jsonb;
+begin
   r := public.log_buy_trade('FEEDAY', 100, 1, 100, 'chat', null, 'USD', 7, null);
-  perform public.undo_trade_log((r->>'id')::uuid);
+  insert into fd_ids values ('nullfee', (r->>'id')::uuid);
+end $$;
+do $$
+declare fee numeric;
+begin
+  perform public.undo_trade_log((select id from fd_ids where tag = 'nullfee'));
   select brokerage_fee into fee from public.portfolio_positions where user_id = auth.uid() and symbol = 'FEEDAY' and is_active;
   if fee is distinct from 0 then raise exception 'undo left fee % on a lot that had none', fee; end if;
-  perform public.undo_trade_log((select id from public.user_trade_logs where user_id = auth.uid() and status = 'applied' order by created_at desc limit 1));
 end $$;
 
 -- Refusals.

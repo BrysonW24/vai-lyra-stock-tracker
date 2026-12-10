@@ -63,11 +63,22 @@ describe('POST /api/trades', () => {
   });
 
   it("decides today in the reader's zone, not UTC (a Sydney reader just after midnight)", async () => {
-    const { readerToday } = await import('@/lib/reader-today');
+    const { localDayIso } = await import('@/lib/local-day');
+    const { latestDayAnywhere } = await import('@/lib/latest-day-anywhere');
     const utcMorning = new Date('2026-12-10T20:30:00Z'); // 07:30 on 11 Dec in Sydney
-    expect(readerToday('Australia/Sydney', utcMorning)).toBe('2026-12-11');
-    expect(readerToday('America/New_York', utcMorning)).toBe('2026-12-10');
-    expect(readerToday('Not/AZone', utcMorning)).toBe('2026-12-11');
-    expect(readerToday(undefined, new Date('2026-12-10T20:30:00Z'))).toBe('2026-12-11');
+    expect(localDayIso(utcMorning, 'Australia/Sydney')).toBe('2026-12-11');
+    expect(localDayIso(utcMorning, 'America/New_York')).toBe('2026-12-10');
+    // With no usable zone the bound is the latest day anywhere on earth (UTC+14), never the UTC day.
+    expect(latestDayAnywhere(utcMorning)).toBe('2026-12-11');
+    expect(latestDayAnywhere(new Date('2026-12-10T09:59:00Z'))).toBe('2026-12-10');
+    expect(latestDayAnywhere(new Date('2026-12-10T10:00:00Z'))).toBe('2026-12-11');
+  });
+
+  it('accepts a Sydney reader typing their own today just after midnight there', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-10T20:30:00Z')); // 11 Dec in Sydney, still the 10th in UTC
+    expect((await post({ notional: 1, shares: 5, price: 120, tradedOn: '2026-12-11', timezone: 'Australia/Sydney' })).ok).toBe(true);
+    expect((await post({ notional: 1, shares: 5, price: 120, tradedOn: '2026-12-12', timezone: 'Australia/Sydney' })).ok).toBe(false);
+    vi.useRealTimers();
   });
 });
