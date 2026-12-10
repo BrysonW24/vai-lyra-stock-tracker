@@ -6,7 +6,7 @@
  * (?resume=1), and a checkpoint on a device whose setup is not marked done opens the questions:
  * where the reader left off, or the first question when the checkpoint is from the old ending.
  */
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createInitialOnboardingState } from '@/lib/onboarding';
 import { saveOnboardingProgress } from '@/lib/onboarding-progress';
@@ -65,8 +65,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const sent = (url: string) => calls.filter((call) => call.url === url);
-const counter = () => screen.getByText(/^Setup · \d+\/\d+$/).textContent;
 
 
 describe('"Set up my console" on Solo (row 595)', () => {
