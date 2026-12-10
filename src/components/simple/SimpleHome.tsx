@@ -87,12 +87,15 @@ export function SimpleHome({
   const setups = topSetups(data);
 
   return (
-    <div className="mx-auto max-w-2xl space-y-3 pb-28 xl:pb-6">
+    <div className="mx-auto max-w-2xl space-y-3 pb-28 min-[1100px]:max-w-6xl xl:pb-6">
       {/* The page's one main heading (audit V4-154). Read out, not drawn: the bar already says Home. */}
       <h1 className="sr-only">Home</h1>
       <AlertsMutedNotice alerts={setupStatus.alerts} />
       <SimpleSetup status={setupStatus} />
 
+      {/* Two columns from 1100px (audit V4-151): the book and the economy on the left, news and the rest on the right. */}
+      <div className="space-y-3 min-[1100px]:grid min-[1100px]:grid-cols-2 min-[1100px]:items-start min-[1100px]:gap-3 min-[1100px]:space-y-0">
+      <div data-column="book" className="min-w-0 space-y-3">
       <SimpleSection
         title="Setups turning up"
         hint="Beaten-down names showing an early turn, strongest first."
@@ -136,6 +139,8 @@ export function SimpleHome({
       <MarketStoryCard />
 
       {economySlot}
+      </div>
+      <div data-column="news" className="min-w-0 space-y-3">
 
       <SimpleSection
         title="What moved"
@@ -300,6 +305,8 @@ export function SimpleHome({
           </ul>
         )}
       </SimpleSection>
+      </div>
+      </div>
 
       <div className="px-1 pt-1">
         <Link

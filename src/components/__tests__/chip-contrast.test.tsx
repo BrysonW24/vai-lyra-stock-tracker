@@ -23,7 +23,11 @@ import type { SignalRow, SignalStatus } from '@/types/scanner';
 import { installMemoryStorage } from '../../../tests/setup/memory-storage';
 
 let query = '';
-vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(query) }));
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(query),
+  // EducationHub opens a help tip's topic through the router (#488).
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+}));
 vi.mock('next/link', () => ({
   default: ({ href, children, className }: { href: string; children: ReactNode; className?: string }) => (
     <a href={href} className={className}>

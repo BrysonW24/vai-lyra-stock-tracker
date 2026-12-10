@@ -132,12 +132,19 @@ describe('resolveAiCredentials and the free pool', () => {
     expect(resolveAiCredentials({ provider: 'openai' }, { authenticated: true, aiIncluded: true }).source).toBe('hosted_openai');
   });
 
-  it('takes nothing away from an entitled reader: the house key still answers first, with the pool behind it', () => {
+  it('an entitled reader is answered by the open pool first, with the house key as the stated fall-back (open-first, row 531)', () => {
     withPool();
     const creds = resolveAiCredentials({ provider: 'openai' }, { authenticated: true, aiIncluded: true, allowFreePool: true });
-    expect(creds).toMatchObject({ source: 'hosted_openai', apiKey: 'sk-hosted', poolFallback: true });
-    // On a route that did not opt in there is nothing behind the house key.
+    expect(creds).toMatchObject({ source: 'free_pool', houseFallback: { source: 'hosted_openai', apiKey: 'sk-hosted' } });
+    // On a route that did not opt in the house key answers, with nothing behind it.
     expect(resolveAiCredentials({ provider: 'openai' }, { authenticated: true, aiIncluded: true }).poolFallback).toBe(false);
+  });
+
+  it('with LYRA_OPEN_FIRST=0 the house key answers first with the pool behind it, as before', () => {
+    withPool();
+    vi.stubEnv('LYRA_OPEN_FIRST', '0');
+    const creds = resolveAiCredentials({ provider: 'openai' }, { authenticated: true, aiIncluded: true, allowFreePool: true });
+    expect(creds).toMatchObject({ source: 'hosted_openai', apiKey: 'sk-hosted', poolFallback: true });
   });
 
   it('gives the pool to a signed-in reader past their trial, and to an entitled one on a provider the house holds no key for', () => {
