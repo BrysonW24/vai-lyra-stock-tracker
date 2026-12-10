@@ -2,6 +2,7 @@ import { AppShell } from '@/components/AppShell';
 import { TickerDetail } from '@/components/TickerDetail';
 import { TickerChartView } from '@/components/TickerChartView';
 import { TickerNotScanned } from '@/components/TickerNotScanned';
+import { ResearchSummary } from '@/components/tickers/ResearchSummary';
 import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
 import { getDashboardData } from '@/lib/data';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
@@ -69,6 +70,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
             pageMode: data.mode,
           }}
         />
+        <ResearchSummary symbol={signal.symbol} />
       </div>
     </AppShell>
   );

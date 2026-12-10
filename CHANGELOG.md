@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.190.12] - 2026-12-11
+
+Research summary on the stock page.
+
+### Changed
+
+- A stock page has a Summarise the evidence button that asks the research agent for a short, sourced read of what Lyra holds on that name.
+- Two unused AI routes were removed.
+
 ## [0.190.0] - 2026-12-11
 
 Train 34: tables that fit, a simpler Radar and Portfolio on a phone, split-day levels, honest Ask Lyra.
@@ -4157,7 +4166,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.12...HEAD
+[0.190.12]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.190.12
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
 [0.188.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.188.0

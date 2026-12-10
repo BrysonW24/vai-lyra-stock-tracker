@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.190.12',
+    date: '2026-12-11',
+    title: 'Research summary on the stock page',
+    highlights: [
+      'A stock page has a Summarise the evidence button that asks the research agent for a short, sourced read of what Lyra holds on that name.',
+      'Two unused AI routes were removed.',
+    ],
+  },
+  {
     version: '0.190.0',
     date: '2026-12-11',
     title: 'Train 34: tables that fit, a simpler Radar and Portfolio on a phone, split-day levels, honest Ask Lyra',
