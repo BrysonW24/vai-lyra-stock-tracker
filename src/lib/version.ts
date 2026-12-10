@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.178.11',
+    date: '2026-12-10',
+    title: 'Check-in and Telegram disconnect tidy-ups',
+    highlights: [
+      '/checkin leaves the Telegram menu while the check-in is switched off.',
+      'The check-in card no longer asks again on a second device once your account has answered.',
+      'Disconnecting Telegram in settings now also takes the chat off your record, as STOP does.',
+    ],
+  },
+  {
     version: '0.176.0',
     date: '2026-12-07',
     title: 'Share splits counted in chat and marked where unchecked',
