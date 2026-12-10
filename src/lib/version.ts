@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.187.40',
+    date: '2026-12-11',
+    title: 'The account menu stops offering Sign out to someone who is not signed in',
+    highlights: [
+      'The account menu offers Sign out only once a session is confirmed, and says Not signed in otherwise.',
+      'The Trade Log is described as every trade you have logged, not every buy, and the Investor Radar intro no longer promises small-cap signal when the tile reads 0.',
+    ],
+  },
+  {
     version: '0.187.0',
     date: '2026-12-11',
     title: 'Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens',

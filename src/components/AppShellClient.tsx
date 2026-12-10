@@ -93,7 +93,7 @@ const navItems: NavItem[] = [
   { href: '/portfolio', label: 'Portfolio', short: 'Portfolio', icon: BriefcaseBusiness, bucket: 'desk', primary: true, gloss: 'What you own and how it is doing' },
   { href: '/watchlist', label: 'Watchlist', short: 'Watchlist', icon: Star, bucket: 'desk', primary: true, gloss: 'Names you follow, and the levels you set' },
   { href: '/plan', label: 'Trade Plan', short: 'Plan', icon: Target, bucket: 'desk', gloss: 'Size and cost for one name, from your own numbers' },
-  { href: '/trades', label: 'Trade Log', short: 'Trades', icon: ReceiptText, bucket: 'desk', gloss: 'Every buy you have logged through Lyra' },
+  { href: '/trades', label: 'Trade Log', short: 'Trades', icon: ReceiptText, bucket: 'desk', gloss: 'Every trade you have logged through Lyra' },
   { href: '/twin', label: 'Your Twin', short: 'Twin', icon: Fingerprint, bucket: 'desk', gloss: 'What Lyra has learned about how you trade' },
   // DISCOVER - find the next opportunity
   { href: '/radar', label: 'Signal Radar', short: 'Radar', icon: Radar, bucket: 'discover' },

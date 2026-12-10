@@ -99,7 +99,7 @@ export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean
   const soloMode = !isSupabaseConfigured();
   const demoTour = !soloMode && session === 'out';
   const label = name.trim() || (soloMode ? 'Your console' : demoTour ? 'Demo tour' : 'Your account');
-  const status = soloMode ? 'Solo · this device' : session === 'in' ? 'Signed in' : demoTour ? 'Not signed in' : '';
+  const status = soloMode ? 'Solo · this device' : session === 'in' ? 'Signed in' : session === 'out' ? 'Not signed in' : '';
 
   return (
     <div className="relative" ref={ref}>
@@ -241,7 +241,7 @@ export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean
           >
             <Wand2 size={15} className="text-ink-3" /> Change my setup
           </Link>
-          {isSupabaseConfigured() && session !== 'out' && (
+          {isSupabaseConfigured() && session === 'in' && (
             <button
               type="button"
               role="menuitem"
