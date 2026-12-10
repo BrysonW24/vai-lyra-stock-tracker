@@ -23,7 +23,7 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.179.31',
+    version: '0.179.32',
     date: '2026-12-10',
     title: 'Alerts say Not set until you pick a mode, and the scan is described as it runs',
     highlights: [
