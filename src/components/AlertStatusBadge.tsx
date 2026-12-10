@@ -1,11 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ALERT_MODES, readAccountSnooze, useAlertPrefs } from '@/lib/alert-prefs';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
 
 /** Fired when the badge is tapped, so the account (gecko) menu opens to the controls. */
 export const OPEN_ACCOUNT_MENU_EVENT = 'lyra:account-menu-open';
+
+/** The least time between account reads triggered by focus, reconnect or an auth change. */
+const READ_EVERY_MS = 30_000;
 
 /**
  * Header badge showing the current alert mode and its colour (Live green, Quiet blue,
@@ -22,17 +25,27 @@ export function AlertStatusBadge() {
   // without a reload: signing in, coming back to the tab, or the network returning.
   const [state, setState] = useState<'checking' | 'signed-out' | 'failed' | 'ok'>(soloMode ? 'ok' : 'checking');
   const [reason, setReason] = useState(false);
-  const check = useCallback(async () => {
+  const lastRead = useRef(0);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const check = useCallback(async (force = false) => {
+    // Every focus and auth event lands here: at most one read every 30 seconds (a tap to retry is forced).
+    const now = Date.now();
+    if (!force && now - lastRead.current < READ_EVERY_MS) return;
+    lastRead.current = now;
     // Signed in only: a signed-out visitor has no account to read, and the call would be a 401.
     const client = isSupabaseConfigured() ? createSupabaseBrowserClient() : null;
     if (!client) return;
+    // A failed refresh keeps a badge that has already settled; 'failed' is only for a first read that never answered.
+    const failed = () => setState((current) => (current === 'ok' ? 'ok' : 'failed'));
     try {
       const { data } = await client.auth.getSession();
       if (!data.session) return setState('signed-out');
       // A failed, offline or demo reply is not an answer: stay neutral rather than settle on Live.
-      setState((await readAccountSnooze()) ? 'ok' : 'failed');
+      if (await readAccountSnooze()) setState('ok');
+      else failed();
     } catch {
-      setState('failed');
+      failed();
     }
   }, []);
   useEffect(() => {
@@ -42,7 +55,8 @@ export function AlertStatusBadge() {
     window.addEventListener('focus', again);
     window.addEventListener('online', again);
     const client = createSupabaseBrowserClient();
-    const sub = client?.auth.onAuthStateChange?.(() => void check());
+    // Signing in must show at once, so an auth change is not throttled while the badge is not yet settled.
+    const sub = client?.auth.onAuthStateChange?.(() => void check(stateRef.current !== 'ok'));
     return () => {
       window.removeEventListener('focus', again);
       window.removeEventListener('online', again);
@@ -64,7 +78,7 @@ export function AlertStatusBadge() {
           window.dispatchEvent(new Event(OPEN_ACCOUNT_MENU_EVENT))
         }
         title="Solo: in-console signals only; no background notification delivery"
-        className="flex shrink-0 items-center gap-1.5 rounded-cell border border-line-strong bg-panel px-2 py-1.5 text-[11px] font-medium text-ink-2 transition hover:brightness-110"
+        className="flex shrink-0 items-center gap-1.5 rounded-cell border border-line-strong bg-panel px-2 py-1.5 text-xs font-medium text-ink-2 transition hover:brightness-110 max-sm:min-h-11"
       >
         <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-ink-3" />
         Solo
@@ -77,7 +91,7 @@ export function AlertStatusBadge() {
     // A neutral badge says why on tap (a phone has no hover), and a failed read tries again.
     setReason(true);
     window.setTimeout(() => setReason(false), 6000);
-    if (state === 'failed') void check();
+    if (state === 'failed') void check(true);
   };
   return (
     <span className="relative">

@@ -40,6 +40,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -123,8 +124,32 @@ describe('a neutral badge recovers and explains itself', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.getByText('Alerts')).toBeTruthy();
     vi.stubGlobal('fetch', vi.fn(async () => ({ json: async () => ({ snoozedUntil: null, preferences: account }) })));
+    // Within 30 seconds of the last read a focus is ignored; after that it re-reads.
+    const t = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(t + 31_000);
     act(() => void window.dispatchEvent(new Event('focus')));
     await waitFor(() => expect(screen.getByText('Not set')).toBeTruthy());
+  });
+
+  it('keeps a settled badge when a later refresh fails, and reads at most once every 30 seconds', async () => {
+    account = { perStockPings: true, alertMode: 'quiet', timezone: 'America/New_York' };
+    render(<AlertStatusBadge />);
+    await waitFor(() => expect(screen.getByText('Quiet')).toBeTruthy());
+    const fetchCount = () => (fetch as unknown as { mock: { calls: unknown[] } }).mock.calls.length;
+    const afterFirst = fetchCount();
+    // A focus straight away is throttled: no request.
+    act(() => void window.dispatchEvent(new Event('focus')));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(fetchCount()).toBe(afterFirst);
+    // Later, the API fails on refocus: the real mode label stays, never neutral Alerts.
+    const t = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(t + 31_000);
+    vi.stubGlobal('fetch', vi.fn(async () => ({ json: async () => ({}) })));
+    act(() => void window.dispatchEvent(new Event('focus')));
+    await waitFor(() => expect((fetch as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBeGreaterThan(0));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByText('Quiet')).toBeTruthy();
+    expect(screen.queryByText('Alerts')).toBeNull();
   });
 
   it('updates when the reader signs in without a reload', async () => {
