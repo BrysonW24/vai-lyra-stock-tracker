@@ -210,7 +210,9 @@ export function withPortfolioWeights(holdings: PortfolioHolding[]): PortfolioHol
 }
 
 /** The weight as shown: "40.0%", or "62.0% of USD" when two currencies are held, or "-". */
-export function weightText(holding: Pick<PortfolioHolding, 'portfolioWeight' | 'currencyWeight' | 'currency'>): string {
+export function weightText(holding: Pick<PortfolioHolding, 'portfolioWeight' | 'currencyWeight' | 'currency'> & { splitCheck?: PortfolioHolding['splitCheck'] }): string {
+  // A weight is a share of value, and value is not known until the split check is.
+  if (holding.splitCheck) return holding.splitCheck === 'pending' ? 'Checking splits' : 'split unchecked';
   const own = holding.currencyWeight;
   return own !== undefined && Number.isFinite(own) ? `${formatPercent(own)} of ${holding.currency ?? 'USD'}` : formatPercent(holding.portfolioWeight);
 }

@@ -70,11 +70,12 @@ def test_compute_outcome_flat_price(base_time, entry_candle):
         signal_score=85.0,
         entry_price=100.0,
         candles_after=candles_after,
+        horizons_bars={"1d": 2, "5d": 35, "20d": 140, "60d": 420},
     )
 
     assert result.symbol == "NVDA"
     assert result.return_1d == 0.0
-    assert result.return_5d == 0.0
+    assert result.return_5d is None  # 35 bars have not happened yet
     assert result.max_upside_pct == 0.0
     assert result.max_drawdown_pct == 0.0
 
@@ -154,6 +155,7 @@ def test_compute_outcome_downtrend_then_recovery(base_time):
         signal_score=75.0,
         entry_price=100.0,
         candles_after=candles_after,
+        horizons_bars={"1d": 6, "5d": 35, "20d": 140, "60d": 420},
     )
 
     assert result.max_drawdown_pct == pytest.approx(-4.0, abs=0.1)
@@ -199,11 +201,12 @@ def test_compute_outcome_with_none_closes(base_time):
         signal_score=78.0,
         entry_price=100.0,
         candles_after=candles_after,
+        horizons_bars={"1d": 2, "5d": 35, "20d": 140, "60d": 420},
     )
 
     # First bar is skipped (no close), 2nd bar (index 1) gets captured at 1d horizon
     assert result.return_1d == pytest.approx(2.0, abs=0.1)
-    assert result.return_5d == pytest.approx(2.0, abs=0.1)  # Same as final value
+    assert result.return_5d is None  # not enough bars yet: no stand-in from the final bar
 
 
 def test_compute_outcome_with_custom_horizons(base_time):
@@ -240,8 +243,8 @@ def test_compute_outcome_with_custom_horizons(base_time):
     assert result.return_1d is not None
     assert result.return_5d is not None
     assert result.return_20d is not None
-    # 60d horizon has no candles (only 20 candles provided), so backfill with final
-    assert result.return_60d is not None
+    # 60d horizon needs 30 bars and only 20 were provided: it stays None, never filled from the last bar
+    assert result.return_60d is None
 
 
 def test_aggregate_outcomes_single_group(base_time):
@@ -486,3 +489,22 @@ def test_aggregate_outcomes_with_none_values(base_time):
     assert dist.return_5d_median == 3.5  # only one value
     assert dist.return_1d_win_rate == 100.0
     assert dist.return_5d_win_rate == 100.0
+
+
+def test_a_young_setup_has_no_20_or_60_day_return(base_time):
+    """Default horizons: 10 hourly bars is about a day and a half. 5, 20 and 60 days are not known yet."""
+    candles_after = [
+        Candle(
+            symbol="AMD", timeframe="1h", candle_time=base_time + timedelta(hours=i + 1),
+            open=100.0, high=103.0, low=99.0, close=100.0 + i, adjusted_close=100.0 + i, volume=1, source="yfinance",
+        )
+        for i in range(10)
+    ]
+    result = compute_outcome(
+        symbol="AMD", signal_candle_time=base_time, signal_type="momentum_recovery_v1",
+        signal_status="strong_setup", signal_score=80.0, entry_price=100.0, candles_after=candles_after,
+    )
+    assert result.return_1d == pytest.approx(6.0)  # the 7th bar
+    assert result.return_5d is None
+    assert result.return_20d is None
+    assert result.return_60d is None
