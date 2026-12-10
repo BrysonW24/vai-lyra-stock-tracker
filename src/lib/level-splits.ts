@@ -5,9 +5,15 @@
  * took effect after it was set. With no set date and a split in the past year, or with no split
  * history, the level is not checked: no trigger, no "above" or "below", no distance. The saved level
  * is never rewritten. The words match the scanner's.
+ *
+ * Which day a level was set on, and which day it is now, are both read on the exchange's own session
+ * calendar (`sessionDay`), per symbol: a split dated the 11th takes effect when that exchange opens
+ * on the 11th. Not the UTC day and not New York for an ASX name. The scanner reads the set day the
+ * same way (workers/stock_scanner/splits.py, `set_day`).
  */
 import { formatCurrency } from '@/lib/format';
 import type { Split } from '@/lib/holding-splits';
+import { sessionDay } from '@/lib/saved-price-since';
 import { currencyForSymbol } from '@/lib/symbols';
 
 export interface LevelReading {
@@ -22,12 +28,18 @@ export type SplitHistory = { splits: Split[] } | null | undefined;
 
 const YEAR_MS = 365 * 86_400_000;
 
-const NEW_YORK = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
-
-/** The New York date of a stored stamp or date: a split takes effect on a New York day. */
-export function setDay(setAt: string | null | undefined): string | null {
+/**
+ * The exchange day a level was set on: the session a stored stamp belongs to on that symbol's
+ * exchange (before the open it is still the session before). A bare date is taken as that day.
+ */
+export function setDay(setAt: string | null | undefined, symbol: string): string | null {
   if (!setAt || Number.isNaN(Date.parse(setAt))) return null;
-  return setAt.length === 10 ? setAt : NEW_YORK.format(new Date(setAt));
+  return setAt.length === 10 ? setAt : sessionDay(setAt, symbol);
+}
+
+/** The exchange day whose session is the latest one for this symbol at `nowMs`. */
+export function sessionToday(symbol: string, nowMs: number = Date.now()): string {
+  return sessionDay(new Date(nowMs).toISOString(), symbol) as string;
 }
 
 /** The later of two saved dates, for a row with no stamp of its own. */
@@ -41,7 +53,7 @@ export function readLevel(
   level: number,
   setAt: string | null | undefined,
   history: SplitHistory,
-  today: string = new Date().toISOString().slice(0, 10),
+  today: string = sessionToday(symbol),
 ): LevelReading {
   if (history === undefined) return { state: 'loading', level: null, note: 'Checking for share splits before reading your level.' };
   const typed = formatCurrency(level, currencyForSymbol(symbol));
@@ -49,7 +61,7 @@ export function readLevel(
     return { state: 'unchecked', level: null, note: `${symbol}: share split history is unavailable, so your ${typed} level is not being checked.` };
   }
 
-  const set = setDay(setAt);
+  const set = setDay(setAt, symbol);
   const since = history.splits.filter(
     (split) => split.date <= today && (set ? split.date > set : Date.parse(today) - Date.parse(split.date) <= YEAR_MS),
   );

@@ -11,7 +11,7 @@
  * A section that could not be read is `null` and named in `unread`; an empty one is `[]`. The two
  * are never confused: "no holdings" and "holdings unknown" lead to different words.
  */
-import { laterDate, readLevel } from '@/lib/level-splits';
+import { laterDate, readLevel, sessionToday } from '@/lib/level-splits';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { fxRate, tradingCurrency } from '@/lib/fx';
 import { isRetired } from '@/lib/retired-symbols';
@@ -288,7 +288,7 @@ export async function buildContextCard(client: SupabaseClient, userId: string, d
     const score = positive(row.target_signal_score);
     if (price !== null) {
       const setAt = text(row.target_price_set_at) || laterDate(text(row.created_at), text(row.updated_at));
-      const reading = readLevel(symbol, price, setAt, actions[symbol] ?? null, today);
+      const reading = readLevel(symbol, price, setAt, actions[symbol] ?? null, sessionToday(symbol, nowMs));
       openRules.push({
         symbol,
         kind: 'watch_price',

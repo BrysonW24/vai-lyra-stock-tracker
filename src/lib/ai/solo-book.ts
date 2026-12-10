@@ -7,7 +7,7 @@ import { requestTickerLookup } from '@/lib/request-quote';
 import { readAcrossSplits, type SplitDoubt } from '@/lib/ai/split-reading';
 import type { LocalHolding } from '@/lib/local-portfolio';
 import type { LocalWatchItem } from '@/lib/local-watchlist';
-import { readLevel } from '@/lib/level-splits';
+import { readLevel, sessionToday } from '@/lib/level-splits';
 import type { SoloDeviceContext } from '@/lib/ai/chat-context';
 
 const BUDGET_MS = 3_000;
@@ -46,11 +46,10 @@ export async function soloWatchForModel(watched: LocalWatchItem[], nowMs: number
   const sent = watched.slice(0, 30);
   const levelled = sent.filter((item) => item.targetBuyPrice);
   const actions = levelled.length ? await actionsFor(levelled) : null;
-  const today = new Date(nowMs).toISOString().slice(0, 10);
   return sent.map(({ symbol, targetBuyPrice, levelSetAt }) => {
     // As holdings: a name the split read was not asked about (a retired one) stays as typed.
     if (!targetBuyPrice || (actions && !(symbol in actions))) return { symbol, targetBuyPrice };
-    const reading = readLevel(symbol, targetBuyPrice, levelSetAt, actions?.[symbol] ?? null, today);
+    const reading = readLevel(symbol, targetBuyPrice, levelSetAt, actions?.[symbol] ?? null, sessionToday(symbol, nowMs));
     if (reading.level === null) return { symbol, level: actions?.[symbol] ? 'before_split' : 'unavailable' };
     return { symbol, targetBuyPrice: reading.level, ...(reading.state === 'converted' ? { level: 'adjusted' as const } : {}) };
   });

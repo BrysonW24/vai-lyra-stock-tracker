@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.184.75',
+    date: '2026-12-11',
+    title: 'A level you typed is read across a share split on the exchange\'s own day',
+    highlights: [
+      'Whether a share split has happened yet to a watch level or a plan level is worked out on the session of the exchange the name trades on. It used to go by the UTC day, which is the wrong day for part of every Sydney morning.',
+      'An ASX name is read on the Sydney session. It used to be read on the New York day, so a level typed after the ASX opened on a split day could be divided as if it were set before the split.',
+      'A level typed before the exchange opens on a split day is read as set before the split, in the app and in the scanner\'s alerts alike.',
+    ],
+  },
+  {
     version: '0.184.0',
     date: '2026-12-11',
     title: 'Train 28: your own day everywhere, honest chat, typed calculators, safer Solo',

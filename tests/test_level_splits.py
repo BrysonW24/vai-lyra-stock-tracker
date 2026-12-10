@@ -8,7 +8,7 @@ from workers.stock_scanner import morning_guide as mg
 from workers.stock_scanner import reader_guide as rg
 from workers.stock_scanner.alert_engine import reader_level_decisions, watchlist_alert_decisions
 from workers.stock_scanner.models import IndicatorSnapshot, PortfolioPosition, SignalResult, WatchlistItem
-from workers.stock_scanner.splits import adjust_positions_for_splits, adjust_watchlist_for_splits, level_factor
+from workers.stock_scanner.splits import adjust_positions_for_splits, adjust_watchlist_for_splits, level_factor, set_day
 from workers.stock_scanner.watchlist_engine import calculate_watchlist_overlays
 
 TODAY = date(2026, 12, 7)
@@ -81,11 +81,26 @@ def test_with_no_date_the_level_is_unchecked_no_alert_and_no_trigger() -> None:
     assert lost.level_note == LOST
 
 
-def test_the_set_day_is_the_new_york_day() -> None:
+def test_the_set_day_is_the_session_day_on_the_names_exchange() -> None:
     splits = [("2026-11-10", 10.0)]
     # 11am on the 10th in Sydney is still the 9th in New York: before the split.
-    assert level_factor(splits, "2026-11-10T00:00:00+00:00", TODAY) == 10.0
+    assert level_factor(splits, "2026-11-10T00:00:00+00:00", TODAY, "NVDA") == 10.0
+    # 9am in New York on the 10th: the split-day session has not opened yet.
+    assert level_factor(splits, "2026-11-10T14:00:00+00:00", TODAY, "NVDA") == 10.0
+    assert level_factor(splits, "2026-11-10T15:00:00+00:00", TODAY, "NVDA") == 1.0
+    # With no symbol it reads as New York, as it always did after the open.
     assert level_factor(splits, "2026-11-10T15:00:00+00:00", TODAY) == 1.0
+
+
+def test_an_asx_name_is_read_on_the_sydney_session() -> None:
+    splits = [("2026-11-10", 10.0)]
+    # 11:30am in Sydney on the 10th, after the ASX opened on the split day (the 9th in New York).
+    assert set_day("2026-11-10T00:30:00+00:00", "BHP.AX") == "2026-11-10"
+    assert level_factor(splits, "2026-11-10T00:30:00+00:00", TODAY, "BHP.AX") == 1.0
+    # 9am in Sydney on the 10th, before the open: still the session of the 9th.
+    assert set_day("2026-11-09T22:00:00+00:00", "BHP.AX") == "2026-11-09"
+    assert level_factor(splits, "2026-11-09T22:00:00+00:00", TODAY, "BHP.AX") == 10.0
+    assert set_day("2026-11-10", "BHP.AX") == "2026-11-10"
 
 
 class Down(History):
