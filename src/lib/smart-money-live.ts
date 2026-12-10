@@ -9,15 +9,35 @@
 import { SMART_MONEY, type SmartMoneyItem } from '@/lib/smart-money';
 import { askModel } from '@/lib/ai/model';
 import { resolveAiCredentials } from '@/lib/ai/credentials';
-import { SMART_MONEY_EXTRACTION } from '@/lib/ai/prompts/smart-money';
+import { SMART_MONEY_EXTRACTION, namedInHeadlines } from '@/lib/ai/prompts/smart-money';
 import { cacheGet, cacheSet } from '@/lib/cache';
 
-interface FinnhubNews {
+export interface FinnhubNews {
   headline: string;
   summary: string;
   datetime: number;
   url: string;
   source: string;
+}
+
+/**
+ * The model reads headlines; it must not write dates. Each extracted event takes its date, outlet and link
+ * from the feed's own headline that names the company (newest first, as the feed lists them). An event no
+ * headline names is dropped: it cannot be traced to anything the feed said.
+ */
+export function stampFromFeed(items: SmartMoneyItem[], news: FinnhubNews[]): SmartMoneyItem[] {
+  const out: SmartMoneyItem[] = [];
+  for (const item of items) {
+    const origin = news.find((n) => Number.isFinite(n.datetime) && n.datetime > 0 && namedInHeadlines(item, [n.headline]));
+    if (!origin) continue;
+    out.push({
+      ...item,
+      date: new Date(origin.datetime * 1000).toISOString(),
+      source: origin.source || item.source,
+      ...(origin.url ? { url: origin.url } : {}),
+    });
+  }
+  return out;
 }
 
 /** One extraction serves every viewer for an hour: a model call must never sit behind a page view. */
@@ -42,12 +62,13 @@ export async function fetchLiveSmartMoney(): Promise<{ items: SmartMoneyItem[]; 
     const news = ((await res.json()) as FinnhubNews[]).filter((n) => n.headline && /^https?:\/\//i.test(n.url ?? '')).slice(0, 40);
     const reply = await askModel(
       SMART_MONEY_EXTRACTION,
-      { headlines: news.map((n) => n.headline), articles: news.map((n) => ({ url: n.url, source: n.source, datetime: n.datetime })) },
+      { headlines: news.map((n) => n.headline) },
       { creds, identity: 'system:smart-money' },
     );
     if (reply.ok) {
-      await cacheSet(CACHE_KEY, reply.value, CACHE_TTL_SECONDS);
-      return { items: reply.value, live: true };
+      const stamped = stampFromFeed(reply.value, news);
+      await cacheSet(CACHE_KEY, stamped, CACHE_TTL_SECONDS);
+      return { items: stamped, live: true };
     }
     // The model answered and nothing in today's headlines is a backing event: say so, never fill with examples.
     if (reply.failed === 'check' && reply.reason === 'no_grounded_rows') {

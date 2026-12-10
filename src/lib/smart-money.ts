@@ -25,7 +25,7 @@ export interface SmartMoneyItem {
   /** ISO date the catalyst surfaced. */
   date: string;
   source: string;
-  /** Link to the article the event came from. Live rows always have one; the built-in examples do not. */
+  /** The headline's own link, when the item was read from a live feed. */
   url?: string;
 }
 
