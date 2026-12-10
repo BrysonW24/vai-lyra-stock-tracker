@@ -81,7 +81,7 @@ export function tickerDomain(symbol: string): string | null {
  * try each in order and fall back to a letter badge when the list is exhausted. Empty
  * when the ticker is unknown and has no override.
  */
-export function tickerLogoSources(symbol: string, size = 32): string[] {
+export function tickerLogoSources(symbol: string, _size = 32): string[] {
   const key = symbol.toUpperCase();
   const sources: string[] = [];
   if (LOGO_OVERRIDES[key]) sources.push(LOGO_OVERRIDES[key]);
