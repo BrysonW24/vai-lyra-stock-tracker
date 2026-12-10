@@ -138,9 +138,14 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
                 className="rounded-cell border border-line bg-panel-deep px-2 py-1.5"
                 key={`${move.symbol}-${move.action}-${i}`}
               >
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 sm:flex-nowrap">
                   <span
-                    className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[12px] tracking-[0.08em] ${ACTION_CHIP[move.action]}`}
+                    data-testid="move-chip"
+                    className={`rounded border px-1.5 py-0.5 font-mono text-[12px] tracking-[0.08em] ${ACTION_CHIP[move.action]} ${
+                      move.action === 'sold_options'
+                        ? 'w-full whitespace-normal break-words sm:w-auto sm:shrink-0'
+                        : 'shrink-0'
+                    }`}
                   >
                     {move.action === 'sold_options' && move.optionsHeld ? `SHARES SOLD; ${move.optionsHeld.toUpperCase()} STILL HELD` : ACTION_LABEL[move.action]}
                   </span>
