@@ -60,7 +60,7 @@ export function LogTradeForm({ onLogged }: { onLogged?: () => void }) {
     onLogged?.();
   }
 
-  const field = 'min-h-[44px] rounded-cell border bg-panel px-2 py-1.5 text-[13px] text-ink outline-none focus:border-accent-border md:min-h-0 md:text-[12px]';
+  const field = 'min-h-[44px] rounded-cell border bg-panel px-2 py-1.5 text-[13px] text-ink outline-none focus:border-accent-border xl:min-h-0 xl:text-[12px]';
   const border = (n: FieldName) => (errors[n] ? 'border-negative' : 'border-line');
   const bind = (n: FieldName) => ({
     'aria-invalid': errors[n] ? true : undefined,
@@ -102,7 +102,7 @@ export function LogTradeForm({ onLogged }: { onLogged?: () => void }) {
         <button
           type="submit"
           disabled={busy}
-          className="mt-[18px] min-h-[44px] min-w-[44px] rounded-cell border border-accent-border bg-accent-tint px-4 py-1.5 text-[13px] font-medium text-accent disabled:opacity-60 md:min-h-0 md:text-[12px]"
+          className="mt-[18px] min-h-[44px] min-w-[44px] rounded-cell border border-accent-border bg-accent-tint px-4 py-1.5 text-[13px] font-medium text-accent disabled:opacity-60 xl:min-h-0 xl:text-[12px]"
         >
           {busy ? 'Logging...' : 'Log trade'}
         </button>
