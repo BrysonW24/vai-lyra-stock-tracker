@@ -1,3 +1,6 @@
+import { latestDayAnywhere } from '@/lib/latest-day-anywhere';
+import { localDayIso } from '@/lib/local-day';
+import { validTimezone } from '@/lib/timezone';
 import { normaliseSymbol } from '@/lib/symbols';
 import { isTypedPair } from '@/lib/trading/trade-intent';
 import { NextRequest, NextResponse } from 'next/server';
@@ -12,6 +15,11 @@ interface LogTradeRequest {
   /** The share count and price the reader typed. Sent together; the amount is their product. */
   shares?: number;
   price?: number;
+  /** A brokerage fee and the day the reader typed with that count and price (YYYY-MM-DD). Kept with the lot on an account (migration 093). */
+  fee?: number;
+  tradedOn?: string;
+  /** The reader's IANA zone (the browser's). "Today" and "the future" are decided in it, never in UTC. */
+  timezone?: string;
   rawText?: string;
   source?: string;
 }
@@ -102,6 +110,24 @@ export async function POST(request: NextRequest) {
     if (typed && !isTypedPair(typed.shares, typed.price)) {
       return NextResponse.json({ ok: false, error: 'Provide a positive share count and price.' }, { status: 400 });
     }
+    // A fee and a day only mean something with a typed count and price; sent alone they are ignored, as on Solo.
+    let fee = 0;
+    let tradedOn: string | null = null;
+    if (typed) {
+      if (body.fee !== undefined && body.fee !== null) {
+        fee = Number(body.fee);
+        if (!Number.isFinite(fee) || fee < 0) return NextResponse.json({ ok: false, error: 'A fee must be zero or more.' }, { status: 400 });
+      }
+      if (body.tradedOn) {
+        const day = String(body.tradedOn);
+        const parsed = /^\d{4}-\d{2}-\d{2}$/.test(day) ? Date.parse(`${day}T00:00:00Z`) : Number.NaN;
+        if (!Number.isFinite(parsed) || new Date(parsed).toISOString().slice(0, 10) !== day) {
+          return NextResponse.json({ ok: false, error: 'The day must be a real date, as YYYY-MM-DD.' }, { status: 400 });
+        }
+        if (day > (validTimezone(body.timezone) ? localDayIso(new Date(), body.timezone) : latestDayAnywhere())) return NextResponse.json({ ok: false, error: 'A trade cannot be dated in the future.' }, { status: 400 });
+        tradedOn = day;
+      }
+    }
     const notional = typed ? round4(typed.shares * typed.price) : Number(String(body.notional).replace(/,/g, ''));
     const rawSymbol = normaliseSymbol(String(body.symbol || ''));
     if (!rawSymbol || !Number.isFinite(notional) || notional <= 0) {
@@ -132,6 +158,9 @@ export async function POST(request: NextRequest) {
       p_raw_text: body.rawText || null,
       // The RPC rejects a cross-currency trade (cash is held in the account base currency).
       p_currency: quote.currency || 'USD',
+      // Only sent when there is one, so a deploy whose database is not on migration 093 yet still logs plain buys.
+      ...(fee > 0 ? { p_fee: round4(fee) } : {}),
+      ...(tradedOn ? { p_traded_on: tradedOn } : {}),
     });
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
 
