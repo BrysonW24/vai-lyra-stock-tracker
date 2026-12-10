@@ -903,6 +903,7 @@ means no code reads it back. A pull request opened before this check is covered 
 | `daily-read.yml` | 3b |  |
 | `free-daily-read.yml` | 3f |  |
 | `model-bakeoff.yml` | 3f, 8 | hand-started; its scorecards are read by a person |
+| `model-bakeoff-ts.yml` | 3f, 8 | hand-started; the chat and smart-money half of the bake-off, free Groq key only, its results file is read by a person |
 | `morning-guide.yml` | 3e |  |
 | `reader-guide.yml` | 3i | skipped until the repository variable ENABLE_READER_GUIDE or ENABLE_SCHEDULED_UPDATES is true |
 | `delivery-canary.yml` | 3j | skipped until the repository variable ENABLE_DELIVERY_CANARY is true |
