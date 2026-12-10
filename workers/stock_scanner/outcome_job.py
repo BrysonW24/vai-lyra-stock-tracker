@@ -33,7 +33,11 @@ from workers.stock_scanner.supabase_repo import SupabaseRepository
 
 LOGGER = get_logger("stock_scanner.outcome_job")
 
-LOOKBACK_DAYS = 90
+# Longer than the 120-day signal cut-off of scripts/prune-old-rows.sql: every setup is therefore labelled
+# several times before it can be pruned, and a night or two the job missed can never leave an old setup
+# unmeasured (which makes the prune refuse to run at all). Re-labelling is an upsert, so the longer window
+# only costs rows read, not rows written.
+LOOKBACK_DAYS = 125
 LABELED_STATUSES: tuple[str, ...] = ("strong_setup", "watchlist_setup")
 # Hourly-bar horizons, matching outcome_engine defaults (7 bars ~ 1 US trading day).
 HORIZONS_BARS = {"1d": 7, "5d": 35, "20d": 140, "60d": 420}

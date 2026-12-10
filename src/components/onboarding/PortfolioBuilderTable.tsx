@@ -1,5 +1,6 @@
 'use client';
 
+import { NO_SHARE_COUNT } from '@/lib/onboarding-save';
 import { PortfolioHolding } from '@/lib/onboarding';
 import { TickerLogo } from '@/components/TickerLogo';
 import { TickerLookupInput, type TickerLookup } from '@/components/onboarding/TickerLookupInput';
@@ -93,6 +94,8 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
                   <input
                     inputMode="decimal"
                     placeholder="Qty"
+                    aria-label={`Shares of ${h.symbol}`}
+                    aria-describedby={h.quantity != null && h.quantity > 0 ? undefined : `no-count-${idx}`}
                     value={h.quantity ?? ''}
                     onChange={(e) => update(idx, { quantity: num(e.target.value) })}
                     className="h-7 w-full rounded-cell border border-line-strong bg-well px-2 font-mono text-[12px] tabular-nums text-ink-title placeholder:text-ink-dim outline-none focus:border-accent/50"
@@ -100,11 +103,17 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
                   <input
                     inputMode="decimal"
                     placeholder="Avg buy price"
+                    aria-label={`Average buy price of ${h.symbol}`}
                     value={h.averageBuyPrice ?? ''}
                     onChange={(e) => update(idx, { averageBuyPrice: num(e.target.value) })}
                     className="h-7 w-full rounded-cell border border-line-strong bg-well px-2 font-mono text-[12px] tabular-nums text-ink-title placeholder:text-ink-dim outline-none focus:border-accent/50"
                   />
                 </div>
+                {!isHeld(h.symbol) && !(h.quantity != null && h.quantity > 0) && (
+                  <p id={`no-count-${idx}`} className="mt-1.5 text-xs leading-snug text-ink-2">
+                    {NO_SHARE_COUNT}
+                  </p>
+                )}
                 {!isHeld(h.symbol) && (cost != null || marketValue != null) && (
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 border-t border-line pt-1.5 font-mono text-[11px] tabular-nums">
                     {cost != null && (

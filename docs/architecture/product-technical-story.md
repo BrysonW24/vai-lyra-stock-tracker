@@ -284,7 +284,6 @@ Primary code paths:
 - `src/app/api/ai/chat/route.ts` - grounded chat.
 - `src/app/api/ai/agent/route.ts` - registered agents.
 - `src/app/api/ai/brief/route.ts` - daily narration.
-- `src/app/api/ai/insights/route.ts` - user-question/product insight loop.
 
 ### AI may do
 
