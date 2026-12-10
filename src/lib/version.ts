@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.194.44',
+    date: '2026-12-10',
+    title: '/today says each thing once and names the setup properly',
+    highlights: [
+      "An empty book is now said once on the Today page, not four times. A strong setup is named the way the ticker page names it: its oversold-recovery score, not a 'momentum' reading.",
+    ],
+  },
+  {
     version: '0.194.0',
     date: '2026-12-11',
     title: 'Train 38: a true privacy line, honest provenance, stored-scan wording, open models first',
