@@ -2,6 +2,10 @@ from __future__ import annotations
 
 from workers.stock_scanner.models import IndicatorSnapshot, SignalResult, WatchlistItem, WatchlistOverlay
 
+# "Approaching" means one thing everywhere (board row 413, founder ruling): the price is above the
+# reader's level but within this many percent of it. Solo's rule in src/lib/local-dashboard.ts.
+APPROACHING_PCT = 5.0
+
 
 def distance_to_target(current_price: float | None, target_price: float | None) -> float | None:
     if current_price is None or target_price is None or target_price == 0:
@@ -23,8 +27,10 @@ def watchlist_trigger_state(item: WatchlistItem, indicator: IndicatorSnapshot, s
         return "invalidated"
     if signal.signal_score >= item.target_signal_score and price_condition_met and rsi_condition_met and macd_condition_met and volume_condition_met:
         return "triggered"
-    if signal.signal_score >= item.target_signal_score - 10:
-        return "approaching"
+    if not item.target_unchecked and item.target_price and current_price is not None:
+        distance = distance_to_target(current_price, item.target_price)
+        if distance is not None and 0 < distance <= APPROACHING_PCT:
+            return "approaching"
     if item.target_price is not None and current_price is not None and current_price > item.target_price * 1.15:
         return "missed"
     return "not_ready"

@@ -177,7 +177,7 @@ After scoring every ticker, the engine derives **per-you** overlays
   *overextended* needs **both** `unrealised > 20%` **and** `rsi_14 > 70`
   (`portfolio_engine.py:6-21,44-48`).
 - **Watchlist:** `distance_to_target_price_pct` and a **trigger_state**
-  `invalidated > triggered > approaching > missed > not_ready`, where *triggered* requires the
+  `invalidated > triggered > approaching > missed > not_ready`, where *approaching* means the price is above your level but within 5% of it (the same rule in Solo), and *triggered* requires the
   score, price, RSI band, MACD-rising, and volume conditions to all hold
   (`watchlist_engine.py:12-71`).
 
