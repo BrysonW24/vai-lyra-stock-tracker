@@ -67,3 +67,9 @@ describe('a chat buy into a Solo lot', () => {
     expect(loadLocalHoldings().find((h) => h.symbol === 'BHP')?.averageBuyPrice).toBe(0);
   });
 });
+
+describe('cost basis with no holdings', () => {
+  it('says there are no holdings, not a measured zero', () => {
+    expect(costBasisText([], (v, c) => `${c}${v.toFixed(2)}`)).toBe('No holdings yet');
+  });
+});

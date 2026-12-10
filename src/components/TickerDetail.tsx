@@ -9,7 +9,8 @@ import { ScanDeltaPanel, isDailyRead } from '@/components/tickers/ScanDeltaPanel
 import { SaveButton } from '@/components/research/SaveButton';
 import { ShareButton } from '@/components/native/ShareButton';
 import { MetricHelp } from '@/components/education/MetricHelp';
-import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, relativeTime, toneClass, trendArrow } from '@/lib/format';
+import { PriceAsOfTile } from '@/components/PriceAsOfTile';
+import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
 import { stateLabel } from '@/lib/portfolio-actions';
 
 interface TickerDetailProps {
@@ -112,12 +113,7 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
               <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">Score</p>
               <p className="truncate text-sm font-semibold md:text-base">{signal.score}/100 <span className={toneClass(signal.scoreDelta)}>{formatSignedNumber(signal.scoreDelta, 0)}</span></p>
             </div>
-            <div className="rounded-cell border border-line-strong bg-panel p-2">
-              <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{isDailyRead(signal, solo) ? 'Price read' : 'Last scan'}</p>
-              <p className="truncate text-sm font-semibold md:text-base">
-                {solo && signal.sample ? 'Sample, not read' : relativeTime(signal.lastUpdated)}
-              </p>
-            </div>
+            <PriceAsOfTile daily={isDailyRead(signal, solo)} sample={signal.sample === true} lastUpdated={signal.lastUpdated} final={signal.priceFinal === true} />
           </div>
         </div>
       </div>

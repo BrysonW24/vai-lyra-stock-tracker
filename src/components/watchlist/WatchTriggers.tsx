@@ -9,6 +9,7 @@ import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, toneCl
 import { buildLocalWatchlistRows } from '@/lib/local-dashboard';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT, type LocalWatchItem } from '@/lib/local-watchlist';
 import { currencyForSymbol } from '@/lib/symbols';
+import { watchRuleReason } from '@/lib/watch-rule-reason';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useSplitHistory } from '@/lib/use-split-history';
 import type { SignalRow, WatchlistRow } from '@/types/scanner';
@@ -64,7 +65,7 @@ export function WatchTriggers(props: Props) {
               <th className="px-3 py-2">Distance</th>
               <th
                 className="px-3 py-2"
-                title="Setup score 0-100 (RSI reset + improving MACD histogram + price near 60-day low + trend + volume). 60+ watchlist, 75+ alert. A high score = a beaten-down name showing an early turn, not buying strength."
+                title="Setup score 0-100 (RSI reset + improving MACD histogram + price near 60-day low + trend + volume). 60 or more is worth watching, 75 or more is a strong setup. A high score = a beaten-down name showing an early turn, not buying strength."
               >
                 Setup
               </th>
@@ -162,7 +163,11 @@ export function TriggerExplanations(props: Props) {
               <span className="font-semibold text-ink">{item.symbol}</span>
               <span className="text-accent">{triggerWord(item)}</span>
             </div>
-            <p className="mt-1 text-xs leading-5 text-ink-2">{item.levelNote ?? item.explanation.missingConfirmation[0] ?? item.notes}</p>
+            {/* Your own rule first (price, then score); the engine's confirmation note is context after it. */}
+            <p className="mt-1 text-xs leading-5 text-ink-2">{item.levelNote ?? watchRuleReason(item) ?? item.notes}</p>
+            {!item.levelNote && item.explanation.missingConfirmation[0] && (
+              <p className="mt-0.5 text-[11px] leading-4 text-ink-3">Also: {item.explanation.missingConfirmation[0]}</p>
+            )}
           </div>
         ))}
       </div>
