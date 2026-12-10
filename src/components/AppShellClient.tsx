@@ -61,6 +61,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { DashboardData } from '@/types/scanner';
+import { LegalLinks } from '@/components/LegalLinks';
 import { useRelativeTime } from '@/lib/use-relative-time';
 import { scanFreshness, STALE_AFTER_HOURS } from '@/lib/scan-freshness';
 import { APP_VERSION } from '@/lib/version';
@@ -349,14 +350,12 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               href={item.href}
               title={item.label}
               aria-current={isActive(item.href) ? 'page' : undefined}
-              className={`group relative grid h-11 w-11 place-items-center rounded-cell transition ${
+              className={`group relative flex min-h-11 w-16 flex-col items-center justify-center gap-0.5 rounded-cell py-1 transition ${
                 isActive(item.href) ? 'bg-accent-tint text-accent ring-1 ring-accent/40' : 'hover:bg-panel'
               }`}
             >
               <item.icon size={18} style={isActive(item.href) ? undefined : { color: rampColor(i) }} className={isActive(item.href) ? undefined : 'opacity-75 transition group-hover:opacity-100'} />
-              <span className="pointer-events-none absolute left-14 z-20 hidden whitespace-nowrap rounded-cell border border-line-strong bg-panel px-2 py-1 text-xs text-ink-title shadow-xl group-hover:block group-focus-visible:block">
-                {item.label}
-              </span>
+              <span data-rail-label className="max-w-full truncate text-[11px] leading-none">{item.short}</span>
             </Link>
           ))}
           {short && (
@@ -365,12 +364,10 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               onClick={() => openLauncher('chat')}
               aria-label="Ask Lyra"
               aria-haspopup="dialog"
-              className="group relative grid h-11 w-11 shrink-0 place-items-center rounded-cell text-ink-2 transition hover:bg-panel"
+              className="group relative flex min-h-11 w-16 shrink-0 flex-col items-center justify-center gap-0.5 rounded-cell py-1 text-ink-2 transition hover:bg-panel"
             >
               <Sparkles size={18} className="text-pending opacity-75 transition group-hover:opacity-100" />
-              <span className="pointer-events-none absolute left-14 z-20 hidden whitespace-nowrap rounded-cell border border-line-strong bg-panel px-2 py-1 text-xs text-ink-title shadow-xl group-hover:block group-focus-visible:block">
-                Ask
-              </span>
+              <span data-rail-label className="max-w-full truncate text-[11px] leading-none">Ask</span>
             </button>
           )}
           <span aria-hidden className="mb-1 mt-1 h-px w-7 shrink-0 bg-line" />
@@ -380,14 +377,12 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             title={short ? exploreName : 'Explore everything'}
             aria-haspopup="dialog"
             aria-expanded={exploreOpen}
-            className={`group relative grid h-11 w-11 place-items-center rounded-cell transition ${
+            className={`group relative flex min-h-11 w-16 flex-col items-center justify-center gap-0.5 rounded-cell py-1 transition ${
               exploreActive ? 'bg-accent-tint text-accent ring-1 ring-accent/40' : 'text-ink-2 hover:bg-panel'
             }`}
           >
             <LayoutGrid size={18} className={exploreActive ? undefined : 'opacity-75 transition group-hover:opacity-100'} />
-            <span className="pointer-events-none absolute left-14 z-20 hidden whitespace-nowrap rounded-cell border border-line-strong bg-panel px-2 py-1 text-xs text-ink-title shadow-xl group-hover:block group-focus-visible:block">
-              {short ? exploreName : 'Explore everything'}
-            </span>
+            <span data-rail-label className="max-w-full truncate text-[11px] leading-none">{short ? exploreName : 'Explore'}</span>
           </button>
         </nav>
       </aside>
@@ -569,8 +564,9 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
           {data.unavailable && needsLiveData(pathname) ? <DataUnavailable what="your book and the latest scan" /> : children}
         </main>
 
-        <footer className="border-t border-line px-3 py-2 text-[10px] text-ink-dim md:px-5">
-          Research only - not financial advice. Lyra never trades for you.
+        <footer className="flex flex-wrap items-center gap-x-2 border-t border-line px-3 py-2 text-[10px] text-ink-dim md:px-5">
+          <span>Research only - not financial advice. Lyra never trades for you.</span>
+          <LegalLinks className="inline-flex min-h-11 items-center px-2 underline underline-offset-2 transition hover:text-ink" />
         </footer>
       </div>
 

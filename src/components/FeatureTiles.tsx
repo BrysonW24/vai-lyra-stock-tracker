@@ -24,7 +24,7 @@ export function PortfolioTile() {
       <div className={SHEEN} />
       <div className="mb-2.5 flex items-center justify-between">
         <p className="text-[13px] font-semibold text-[#0E1E3A]">Personal to your book</p>
-        <span className="font-mono text-[10px] text-[#5A6B82]">overlaid</span>
+        <span className="font-mono text-[10px] text-[#5A6B82]">Example</span>
       </div>
       <div className="space-y-1.5">
         {HOLDINGS.map((h) => (
@@ -48,7 +48,7 @@ export function BriefTile() {
       <div className={SHEEN} />
       <div className="mb-2 flex items-center justify-between">
         <p className="text-[13px] font-semibold text-[#0E1E3A]">Your day in 30 seconds</p>
-        <span className="font-mono text-[9px] uppercase tracking-wider text-[#5A6B82]">Daily brief</span>
+        <span className="font-mono text-[9px] uppercase tracking-wider text-[#5A6B82]">Example brief</span>
       </div>
       <svg viewBox="0 0 240 38" className="mb-2.5 h-9 w-full" aria-hidden="true">
         <defs>
@@ -79,7 +79,7 @@ export function AlertTile({ soloMode = false }: { soloMode?: boolean }) {
       <div className={SHEEN} />
       <div className="mb-2.5 flex items-center justify-between">
         <p className="text-[13px] font-semibold text-[#0E1E3A]">Only the ones that matter</p>
-        <Bell size={13} className="text-[#1E63FF]" />
+        <span className="font-mono text-[10px] text-[#5A6B82]">Example</span>
       </div>
       <div className="flex items-start gap-2 rounded-xl rounded-tl-sm border border-[#1E63FF]/15 bg-[#1E63FF]/[0.06] px-3 py-2">
         <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#1E63FF] to-[#5BC8FF] text-white">
