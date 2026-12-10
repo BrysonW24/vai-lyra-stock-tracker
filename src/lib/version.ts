@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.180.70',
+    date: '2026-12-10',
+    title: 'Simple home leads with setups, reads at a comfortable size, and never shows a figure before it is known',
+    highlights: [
+      'Simple home now opens with up to three names that are setting up (status, score, RSI and today\'s move, never cut short on a narrow phone), then your book. Finishing setup is one line you can open, not a card in the way.',
+      'On Solo, your book and the setup count wait for this device to be read and prices to arrive, instead of flashing "No holdings yet", "0 of 3 done" or "$0.00" first.',
+      'Government awards read as sentences, not capitals, with a date and "US$" on US amounts; "Part sample" now says "Some of this is example data".',
+      'An empty news block says what happens next and links to Live Wire. Text on the page is 12px or larger and every link is a full-size tap target. This applies on desktop too: Simple home is one column at every width.',
+    ],
+  },
+  {
     version: '0.180.0',
     date: '2026-12-10',
     title: 'Train 24: honest simulation, split and price figures, readable chips',

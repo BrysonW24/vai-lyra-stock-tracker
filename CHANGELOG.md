@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.180.70] - 2026-12-10
+
+Simple home leads with setups, reads at a comfortable size, and never shows a figure before it is known.
+
+### Changed
+
+- Simple home now opens with up to three names that are setting up (status, score, RSI and today's move, never cut short on a narrow phone), then your book. Finishing setup is one line you can open, not a card in the way.
+- On Solo, your book and the setup count wait for this device to be read and prices to arrive, instead of flashing "No holdings yet", "0 of 3 done" or "$0.00" first.
+- Government awards read as sentences, not capitals, with a date and "US$" on US amounts; "Part sample" now says "Some of this is example data".
+- An empty news block says what happens next and links to Live Wire. Text on the page is 12px or larger and every link is a full-size tap target. This applies on desktop too: Simple home is one column at every width.
+
 ## [0.180.0] - 2026-12-10
 
 Train 24: honest simulation, split and price figures, readable chips.
@@ -3976,7 +3987,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.70...HEAD
+[0.180.70]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.180.70
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49
