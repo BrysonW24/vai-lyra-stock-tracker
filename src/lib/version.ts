@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.143',
+    date: '2026-12-11',
+    title: 'Solo: Set up my console always opens setup',
+    highlights: [
+      'On Solo, the New here? card on Home opens setup where you left off, or at the first question, every time. Before, a device that had answered one question, or held a setup checkpoint from an older version, was sent straight back to Home and the button looked dead.',
+    ],
+  },
+  {
     version: '0.195.0',
     date: '2026-12-11',
     title: 'Train 39: all seven Change my setup rows, watchlist and nav fixes, honest wording, three-item Home lists',
