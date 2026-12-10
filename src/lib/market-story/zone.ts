@@ -5,6 +5,13 @@ export function formatInZone(iso: string, timeZone: string): string {
   return new Intl.DateTimeFormat('en-AU', { timeZone, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).format(d);
 }
 
+/** A day as the reader's own calendar names it ("Wed 9 Dec"), for an instant inside that day. */
+export function formatSessionDay(iso: string, timeZone: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('en-AU', { timeZone, weekday: 'short', day: 'numeric', month: 'short' }).format(d).replace(',', '');
+}
+
 /** A calendar date (YYYY-MM-DD) has no zone: it is the same day for everyone, so it is never shifted. */
 export function formatCalendarDate(dateISO: string): string {
   const [y, m, d] = dateISO.split('-').map(Number);

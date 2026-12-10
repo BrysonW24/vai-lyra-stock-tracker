@@ -5,6 +5,7 @@ import { Suspense } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { DailyBriefCard } from '@/components/DailyBriefCard';
+import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
 import { NextBestActions } from '@/components/NextBestActions';
 import { AiOfferCard } from '@/components/AiOfferCard';
 import { ExecutiveStrip } from '@/components/ExecutiveStrip';
@@ -235,6 +236,7 @@ export default async function OverviewPage() {
       ),
     },
     { id: 'daily-brief', node: <DailyBriefCard data={data} market={marketContext} /> },
+    { id: 'market-story', node: <MarketStoryCard /> },
     { id: 'next-best', node: <NextBestActions signals={data.signals} portfolio={data.portfolio} watchlist={data.watchlist} /> },
     { id: 'prime', node: <PrimeSetupsBoard signals={data.signals} /> },
     { id: 'countdown', node: <CatalystCountdown events={calendar?.events ?? []} calendarSource={calendar?.source ?? 'sample'} pageMode={data.mode} /> },

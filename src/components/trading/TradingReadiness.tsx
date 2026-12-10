@@ -11,6 +11,7 @@
  */
 
 import { AlertTriangle, Check, X } from 'lucide-react';
+import { LocalTime } from '@/components/LocalTime';
 import type { PreTradeCheck, PreTradeReport } from '@/lib/trading/types';
 
 export interface KillSwitchInfo {
@@ -251,7 +252,7 @@ export function TradingReadiness({ report, killSwitches, demoIntent }: TradingRe
           ))}
         </ul>
         <p className="mt-2 border-t border-line pt-2 font-mono text-[9px] text-ink-3">
-          Evaluated {report.evaluatedAt} · intent {report.intentId} · requires approval:{' '}
+          Checked <LocalTime iso={report.evaluatedAt} /> · needs your approval:{' '}
           {report.requiresApproval ? 'yes' : 'no'}
         </p>
       </section>

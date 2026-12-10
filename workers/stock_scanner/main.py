@@ -13,7 +13,7 @@ from workers.stock_scanner.alert_engine import (
     watchlist_alert_decisions,
 )
 from workers.stock_scanner.reader_day import reader_date
-from workers.stock_scanner.candle_persistence import candles_to_persist, previous_signal_time
+from workers.stock_scanner.candle_persistence import candles_to_persist, exchange_zone, previous_signal_time
 from workers.stock_scanner.config import load_settings
 from workers.stock_scanner.indicators import calculate_indicators
 from workers.stock_scanner.log_safety import describe_error
@@ -96,7 +96,8 @@ def _scan_ticker(repository: SupabaseRepository, provider, settings, ticker: Tic
     # The indicators need the whole lookback; the database only needs what changed since
     # the last scan. See candle_persistence for the rule (and the outage that forced it).
     previous_signal = repository.get_previous_signal(ticker.symbol, timeframe, latest.candle_time)
-    candles_saved = repository.save_candles(candles_to_persist(candles, previous_signal_time(previous_signal)))
+    stored_through = previous_signal_time(repository.get_latest_signal_time(ticker.symbol, timeframe, latest.candle_time))
+    candles_saved = repository.save_candles(candles_to_persist(candles, stored_through, zone=exchange_zone(ticker.symbol)))
     indicators_saved = repository.save_indicator(latest)
     score, signal = calculate_signal(ticker, latest, previous, two_periods_ago, settings, previous_signal)
     repository.save_signal_score(score)
