@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.35',
+    date: '2026-12-10',
+    title: 'Buying more of a holding keeps its purchase date',
+    highlights: [
+      'Adding to a holding you already own no longer resets its purchase date to today, so the 12-month mark is counted from your first buy. Migration 088; it takes effect once applied.',
+    ],
+  },
+  {
     version: '0.178.49',
     date: '2026-12-10',
     title: 'Setup steps show one idea at a readable size on a phone',
