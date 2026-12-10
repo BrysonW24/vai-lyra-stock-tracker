@@ -174,38 +174,57 @@ export function FeedbackWidget({ open: controlledOpen, onClose }: FeedbackWidget
                   </a>
                 )}
 
-                <textarea
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  rows={4}
-                  placeholder="What would make this more useful for you?"
-                  className="w-full resize-none rounded-cell border border-line-strong bg-panel px-3 py-2 text-[13px] leading-snug text-ink-title placeholder:text-ink-dim outline-none focus:border-blue-focus/60"
-                />
-                <input
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Email (optional - if you'd like a reply)"
-                  className="h-9 w-full rounded-cell border border-line-strong bg-panel px-3 text-[13px] text-ink-title placeholder:text-ink-dim outline-none focus:border-blue-focus/60"
-                />
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold text-ink-2">Your feedback</span>
+                  <textarea
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    rows={4}
+                    placeholder="What would make this more useful for you?"
+                    className="w-full resize-none rounded-cell border border-line-strong bg-panel px-3 py-2 text-base leading-snug text-ink-title placeholder:text-ink-dim outline-none focus:border-blue-focus/60 sm:text-[13px]"
+                  />
+                </label>
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold text-ink-2">Email, only if you want a reply (optional)</span>
+                  <input
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="h-11 w-full rounded-cell border border-line-strong bg-panel px-3 text-base text-ink-title placeholder:text-ink-dim outline-none focus:border-blue-focus/60 sm:h-9 sm:text-[13px]"
+                  />
+                </label>
 
-                <label className="flex cursor-pointer items-center gap-2 rounded-cell border border-line-strong bg-panel px-3 py-2">
+                <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-cell border border-line-strong bg-panel px-3 py-2">
                   <input
                     type="checkbox"
                     checked={botInterest}
                     onChange={(e) => setBotInterest(e.target.checked)}
                     className="h-4 w-4 shrink-0 accent-blue-focus"
                   />
-                  <span className="text-[12px] text-ink-title">I&apos;d be interested in a trading bot (paper trading)</span>
+                  <span className="text-xs text-ink-title">I&apos;d be interested in a trading bot (paper trading)</span>
                 </label>
 
                 {status === 'error' && <p className="text-[11px] text-negative">Something went wrong - please try again.</p>}
                 {status === 'notfiled' && <p className="text-[11px] text-negative">It was not filed on our board - please try again.</p>}
 
+                {/* Send waits for a message; it says so in words and stays reachable by keyboard. */}
+                {!message.trim() && (
+                  <p id="feedback-send-why" className="text-xs text-ink-3">
+                    Write your feedback above to send it.
+                  </p>
+                )}
                 <button
                   type="button"
-                  onClick={submit}
-                  disabled={!message.trim() || status === 'sending'}
-                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-cell border border-accent bg-accent-tint px-4 py-2.5 text-sm font-semibold uppercase tracking-[0.12em] text-accent transition hover:bg-accent-tint disabled:cursor-not-allowed disabled:opacity-50"
+                  onClick={() => {
+                    if (message.trim()) void submit();
+                  }}
+                  aria-disabled={!message.trim()}
+                  aria-describedby={!message.trim() ? 'feedback-send-why' : undefined}
+                  disabled={status === 'sending'}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-cell border border-accent bg-accent-tint px-4 py-2.5 text-sm font-semibold uppercase tracking-[0.12em] text-accent transition hover:bg-accent-tint disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
                 >
                   {status === 'sending' ? <Loader2 size={14} className="animate-spin" /> : 'Send feedback'}
                 </button>

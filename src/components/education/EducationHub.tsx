@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowUpRight, Search, X } from 'lucide-react';
 import type { SignalRow } from '@/types/scanner';
 import { EDUCATION_MODULES, getCategories, getModule } from '@/lib/education';
@@ -13,7 +13,13 @@ interface EducationHubProps {
 
 export function EducationHub({ signals }: EducationHubProps) {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const moduleIdParam = searchParams.get('module');
+  const detailRef = useRef<HTMLDivElement>(null);
+  // Sent here by a tip's "Learn more" with a topic named: the page used to open at the top and leave
+  // the topic far below (audit V4-120). The topic is brought into view, and a Back button returns the
+  // reader to the screen they asked from.
+  const cameForATopic = Boolean(moduleIdParam && EDUCATION_MODULES.some((m) => m.id === moduleIdParam));
 
   const [selectedModuleId, setSelectedModuleId] = useState<string>(
     moduleIdParam && EDUCATION_MODULES.some((m) => m.id === moduleIdParam)
@@ -28,6 +34,10 @@ export function EducationHub({ signals }: EducationHubProps) {
       setSelectedModuleId(moduleIdParam);
     }
   }, [moduleIdParam]);
+
+  useEffect(() => {
+    if (cameForATopic) detailRef.current?.scrollIntoView?.({ block: 'start' });
+  }, [cameForATopic, moduleIdParam]);
 
   const selectedModule = getModule(selectedModuleId);
   const categories = getCategories();
@@ -184,7 +194,17 @@ export function EducationHub({ signals }: EducationHubProps) {
 
       {/* Right Panel: Module Detail */}
       {selectedModule && (
-        <div className="terminal-panel overflow-hidden rounded-md">
+        <div ref={detailRef} className="terminal-panel scroll-mt-16 overflow-hidden rounded-md">
+          {cameForATopic && (
+            <button
+              type="button"
+              data-testid="education-back"
+              onClick={() => router.back()}
+              className="flex min-h-11 w-full items-center border-b border-[#1b2530] px-3 text-left font-mono text-xs text-[#5bc8ff] hover:text-[#dbe5ee] md:px-4"
+            >
+              ← Back to where you were
+            </button>
+          )}
           <div className="border-b border-[#1b2530] px-3 py-3 md:px-4 md:py-3.5">
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8190a0]">
               {selectedModule.category}
