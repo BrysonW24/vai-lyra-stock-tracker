@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.39',
+    date: '2026-12-10',
+    title: 'IPO page: sample rows and tiles are marked as made-up figures',
+    highlights: [
+      'When the IPO page is showing its sample set, a banner at the top says these are example figures, not real listings, and every row and tile carries an Example, made-up figures mark.',
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-12-10',
     title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',
