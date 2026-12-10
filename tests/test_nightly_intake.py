@@ -59,7 +59,7 @@ def test_live_fundamentals_now_run_when_the_key_is_set(monkeypatch) -> None:
     monkeypatch.setattr(config, "load_settings", lambda: None)
     monkeypatch.setattr(fundamentals_main, "SupabaseRepository", _Repo)
     ran = []
-    monkeypatch.setattr(fundamentals_main, "run_fundamentals_worker", lambda *_: ran.append(True))
+    monkeypatch.setattr(fundamentals_main, "run_fundamentals_worker", lambda *_: ran.append(True) or {"status": "success"})
 
     fundamentals_main.main()
 
