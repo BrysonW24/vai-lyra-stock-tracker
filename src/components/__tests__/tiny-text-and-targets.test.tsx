@@ -27,16 +27,22 @@ import { buildInvestigationGraph } from '@/lib/findings/graph';
 afterEach(cleanup);
 
 describe('the fallback logo badge', () => {
-  it.each([12, 13, 14, 16, 18, 20])('draws no letter in a %ipx badge (it would be under 11px)', (size) => {
+  // Ruling on #433: the letter paints at half the badge, and is drawn only where that is 12px or
+  // more. #415's aria-hidden badge stays exactly as it is.
+  it.each([12, 13, 14, 16, 18, 20, 22])('draws no letter in a %ipx badge (it would paint under 12px), and stays hidden from screen readers', (size) => {
     const { container } = render(<TickerLogo symbol="NVDA" size={size} />);
+    const badge = container.firstElementChild as HTMLElement;
     expect(container.textContent).toBe('');
+    expect(badge.getAttribute('aria-hidden')).toBe('true');
+    expect(badge.getAttribute('aria-label')).toBeNull();
   });
 
-  it('keeps the letter where it fits at 11px or more', () => {
-    const { container } = render(<TickerLogo symbol="NVDA" size={26} />);
-    expect(container.textContent).toBe('N');
+  it.each([24, 26, 40])('keeps the letter in a %ipx badge, painted at 12px or more, still hidden from screen readers', (size) => {
+    const { container } = render(<TickerLogo symbol="NVDA" size={size} />);
     const badge = container.firstElementChild as HTMLElement;
-    expect(parseFloat(badge.style.fontSize)).toBeGreaterThanOrEqual(11);
+    expect(container.textContent).toBe('N');
+    expect(parseFloat(badge.style.fontSize)).toBeGreaterThanOrEqual(12);
+    expect(badge.getAttribute('aria-hidden')).toBe('true');
   });
 });
 

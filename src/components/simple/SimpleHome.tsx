@@ -14,6 +14,7 @@ import { ListRow } from '@/components/phone/ListRow';
 import { TickerLogo } from '@/components/TickerLogo';
 import { awardAmount, awardDate, nameCase, sentenceCase } from '@/components/simple/award-text';
 import { SimpleBook } from '@/components/simple/SimpleBook';
+import { SimpleWatching } from '@/components/simple/SimpleWatching';
 import { SimpleSetup } from '@/components/simple/SimpleSetup';
 import { AlertsMutedNotice } from '@/components/simple/AlertsMutedNotice';
 import { SourceFavicon } from '@/components/SourceFavicon';
@@ -31,7 +32,7 @@ import { SourceFavicon } from '@/components/SourceFavicon';
  * feed says so instead of inventing one.
  *
  * Order (audit V4-013): what Lyra is for comes first - the names turning up - then the reader's own
- * book. Setup is one line until opened. Type and tap targets follow the phone standard.
+ * book and the names they watch (audit V5-027). Setup is one line until opened. Type and tap targets follow the phone standard.
  */
 
 /** The names setting up now, strong setups first, then by score. A name with no signal is not one. */
@@ -86,6 +87,8 @@ export function SimpleHome({
 
   return (
     <div className="mx-auto max-w-2xl space-y-3 pb-28 xl:pb-6">
+      {/* The page's one main heading (audit V4-154). Read out, not drawn: the bar already says Home. */}
+      <h1 className="sr-only">Home</h1>
       <AlertsMutedNotice alerts={setupStatus.alerts} />
       <SimpleSetup status={setupStatus} />
 
@@ -114,7 +117,7 @@ export function SimpleHome({
                 }
                 supportWraps
                 support={`${statusLabel(signal.status)} - score ${formatNumber(signal.score, 0)}, RSI ${formatNumber(signal.rsi, 0)}`}
-                figures={[{ figure: { kind: 'percent', value: signal.priceChange1d }, missing: 'No price today', label: 'Today' }]}
+                figures={[{ figure: { kind: 'percent', value: signal.priceChange1d }, missing: 'No price today', label: 'Today', showLabel: true }]}
               />
             ))}
           </ul>
@@ -123,6 +126,10 @@ export function SimpleHome({
 
       <SimpleSection title="Your book" hint="What you own and how it is doing." href="/portfolio" linkLabel="Open portfolio">
         <SimpleBook data={data} />
+      </SimpleSection>
+
+      <SimpleSection title="Names you watch" hint="Each name on your watchlist: its price, today's move and how Lyra reads it." href="/watchlist" linkLabel="Open watchlist">
+        <SimpleWatching data={data} />
       </SimpleSection>
 
       {economySlot}

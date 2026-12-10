@@ -27,6 +27,10 @@ export interface IntelligenceItem {
   sourceType: 'earnings' | 'press_release' | 'analyst' | 'news' | 'sec_filing' | 'industry' | 'macro';
   sourceName: string;
   sourceDomain: string;
+  /** The stored address of the article, when the source gave one. Never invented. */
+  sourceUrl?: string;
+  /** When Lyra last read it (ISO). */
+  sourceReadAt?: string;
   category: IntelligenceCategory;
   headline: string;
   summary: string; // One line

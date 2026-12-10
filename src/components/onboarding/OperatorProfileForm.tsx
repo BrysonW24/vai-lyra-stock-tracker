@@ -1,8 +1,9 @@
 'use client';
 
 import type { OperatorProfile } from '@/lib/onboarding';
+import { Check } from 'lucide-react';
 import { LyraIdle } from '@/components/onboarding/LyraIdle';
-import { gradientSelectedStyle } from '@/lib/gradient';
+import { thresholdsForRisk } from '@/lib/portfolio-actions';
 
 interface OperatorProfileFormProps {
   profile: OperatorProfile;
@@ -153,21 +154,26 @@ const BEGINNER_QUESTIONS: Question[] = [
   },
 ];
 
-export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Next: Market universe' }: OperatorProfileFormProps) {
+/**
+ * What the risk answer changes, read from the same thresholds the portfolio cards use so the two
+ * cannot drift (audit V4-019). "Experimental" has no levels of its own: it reads as Balanced.
+ */
+export function riskLine(risk: string | undefined): string {
+  if (!risk) return 'This sets how far a holding can fall or rise before Lyra flags it for review.';
+  const { cutLossPct, takeProfitPct } = thresholdsForRisk(risk);
+  const name = risk.charAt(0).toUpperCase() + risk.slice(1);
+  const same = risk === 'experimental' ? ' (the same levels as Balanced)' : '';
+  // "an 8%", "an 18%", "a 6%": the article follows how the number is said.
+  const a = (n: number) => (/^(8|11|18)/.test(String(n)) ? 'an' : 'a');
+  const fall = Math.abs(cutLossPct);
+  return `${name}: Lyra flags a holding for review at ${a(fall)} ${fall}% fall or ${a(takeProfitPct)} ${takeProfitPct}% gain${same}.`;
+}
+
+export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Continue' }: OperatorProfileFormProps) {
   // Only reveal the branch once the gate question is answered.
   const branchQuestions =
     profile.tradedBefore === 'yes' ? EXPERIENCED_QUESTIONS : profile.tradedBefore === 'no' ? BEGINNER_QUESTIONS : [];
   const activeQuestions: Question[] = [GATE_QUESTION, ...branchQuestions];
-
-  // Recompute the per-question option offsets each render so the gradient sweep
-  // stays continuous across the whole step even when the revealed branch changes.
-  const offsets: number[] = [];
-  let acc = 0;
-  for (const q of activeQuestions) {
-    offsets.push(acc);
-    acc += q.options.length;
-  }
-  const total = acc;
 
   const answeredCount = activeQuestions.filter((q) => Boolean(profile[q.key])).length;
   const allAnswered = Boolean(profile.tradedBefore) && answeredCount === activeQuestions.length;
@@ -175,7 +181,7 @@ export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Ne
   const beginnerMode = profile.tradedBefore === 'no';
   const subtitle = beginnerMode
     ? 'No jargon - these just tailor Lyra to how you like to learn.'
-    : 'Tunes your dashboard density, default timeframe and alerts.';
+    : 'So Lyra can match its reads to your style.';
 
   const selectOption = (qKey: QKey, value: string) => {
     onChange({ ...profile, [qKey]: value } as OperatorProfile);
@@ -186,37 +192,39 @@ export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Ne
   // nothing collapses, expands, or auto-scrolls out from under the user.
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-[11px] leading-snug text-ink-2">{subtitle}</p>
-        <span className="shrink-0 font-mono text-[10px] tabular-nums text-ink-3">{answeredCount}/{activeQuestions.length}</span>
-      </div>
+      {/* No "0/1" counter here (audit V4-018): the button below says how many answers are left. */}
+      <p className="text-sm leading-snug text-ink-2">{subtitle}</p>
 
       <div className="space-y-2">
-        {activeQuestions.map((q, qi) => {
+        {activeQuestions.map((q) => {
           const value = profile[q.key] as string | undefined;
           return (
             <div key={q.key}>
               <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-3">{q.prompt}</p>
               <div className="flex flex-wrap gap-1.5">
-                {q.options.map((o, oi) => {
+                {q.options.map((o) => {
                   const selected = value === o.value;
-                  const t = total > 1 ? (offsets[qi] + oi) / (total - 1) : 0;
                   return (
                     <button
                       key={o.value}
                       type="button"
                       onClick={() => selectOption(q.key, o.value)}
                       aria-pressed={selected}
-                      style={selected ? gradientSelectedStyle(t) : undefined}
-                      className={`rounded-cell border px-2.5 py-1 text-[12px] leading-tight transition max-sm:min-h-[44px] ${
-                        selected ? '' : 'border-line-strong bg-panel text-ink-2 hover:border-line-hair hover:text-ink'
+                      // One chosen look for every question: a solid fill, white text and a tick
+                      // (audit V4-088). It was a different pale colour on a pale tint per question.
+                      className={`inline-flex items-center gap-1.5 rounded-cell border px-2.5 py-1 text-[12px] leading-tight transition max-sm:min-h-[44px] ${
+                        selected
+                          ? 'border-blue-deep bg-blue-deep font-semibold text-white'
+                          : 'border-line-strong bg-panel text-ink-2 hover:border-line-hair hover:text-ink'
                       }`}
                     >
+                      {selected && <Check size={14} strokeWidth={3} aria-hidden="true" className="shrink-0" />}
                       {o.label}
                     </button>
                   );
                 })}
               </div>
+              {q.key === 'riskComfort' && <p className="mt-1.5 text-xs leading-snug text-ink-2">{riskLine(value)}</p>}
             </div>
           );
         })}
@@ -227,7 +235,8 @@ export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Ne
         disabled={!allAnswered}
         className={`min-h-[44px] w-full rounded-cell border px-4 py-2.5 text-sm font-semibold uppercase tracking-[0.12em] transition ${
           allAnswered
-            ? 'border-accent bg-accent-tint/80 text-accent hover:bg-accent-tint'
+            ? // The same solid Continue every other setup step ends on (audit V4-089).
+              'border-transparent bg-[image:var(--lyra-cta-gradient)] text-white shadow-[0_10px_24px_-10px_rgba(67,209,139,0.55)] hover:brightness-110'
             : 'cursor-not-allowed border-line bg-panel text-ink-dim'
         }`}
       >
