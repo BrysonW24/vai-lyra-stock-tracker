@@ -323,6 +323,7 @@ function formatFieldLabel(field: keyof SignalRow): string {
     lastUpdated: 'Updated',
     sample: 'Sample row',
     scoredOn: 'Scored on',
+    priceFinal: 'Price is a finished close',
     explanation: 'Explanation',
     summary: 'Summary',
   };
