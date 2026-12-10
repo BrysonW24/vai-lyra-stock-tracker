@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.182.34] - 2026-12-10
+
+The Alerts badge is honest, recovers on its own and says why it is neutral.
+
+### Changed
+
+- A failed or offline account read keeps the Alerts badge neutral instead of settling on a guessed Live, and a signed-out visitor sees neutral "Alerts", never Live.
+- After a failed read the badge re-reads when you come back to the tab or the connection returns, and signing in updates it without a reload.
+- Tapping the neutral badge says why - "Sign in to set up alerts" or "Could not read your alert settings. Tap to retry." - and retries. The badge is 44px tall on a phone with 12px text.
+
 ## [0.182.0] - 2026-12-10
 
 Train 26: SEC 13F filings, stock-only regime, level alert switch, one-a-day reads.
@@ -4017,7 +4027,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.34...HEAD
+[0.182.34]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.182.34
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
 [0.181.27]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.27
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0

@@ -11,6 +11,10 @@
  */
 export const DEFAULT_TARGET_SIGNAL_SCORE = 60;
 
+/** "Approaching" is one rule on Solo and on an account: the price is above the level the reader set and within this many percent of it. Mirrors APPROACHING_WITHIN_PCT in workers/stock_scanner/watchlist_engine.py. */
+export const APPROACHING_WITHIN_PCT = 5;
+export const APPROACHING_RULE = `Price above the level you set and within ${APPROACHING_WITHIN_PCT}% of it.`;
+
 export function resolveTargetSignalScore(raw: unknown): { value: number } | { error: string } {
   const hasExplicit = raw !== undefined && raw !== null && String(raw).trim() !== '';
   const explicit = hasExplicit ? parseFloat(String(raw)) : NaN;

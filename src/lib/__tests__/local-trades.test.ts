@@ -199,3 +199,40 @@ describe('undoLocalTradeLog', () => {
     expect(undoLocalTradeLog(log!.id)).toEqual({ ok: false, error: 'Already undone.' });
   });
 });
+
+describe('a sale is refused when it is bigger than the position (real store)', () => {
+  it('refuses selling more than held, and leaves holdings and log untouched', async () => {
+    stubQuote(100);
+    await addLocalTradeLog({ side: 'buy', symbol: 'NVDA', notional: 1000, shares: 10, price: 100 });
+    const reasons: Array<[string, string | undefined]> = [];
+    const refused = await addLocalTradeLog({
+      side: 'sell', symbol: 'NVDA', notional: 5000, shares: 50, price: 100,
+      onRefused: (r, f) => reasons.push([r, f]),
+    });
+    expect(refused).toBeNull();
+    expect(reasons[0][1]).toBe('shares');
+    expect(reasons[0][0]).toContain('hold 10');
+    expect(loadLocalHoldings().find((h) => h.symbol === 'NVDA')?.quantity).toBe(10);
+    expect(loadLocalTradeLogs()).toHaveLength(1);
+  });
+
+  it('refuses selling a name never held', async () => {
+    stubQuote(100);
+    const reasons: Array<[string, string | undefined]> = [];
+    const refused = await addLocalTradeLog({
+      side: 'sell', symbol: 'AAPL', notional: 100, shares: 1, price: 100,
+      onRefused: (r, f) => reasons.push([r, f]),
+    });
+    expect(refused).toBeNull();
+    expect(reasons[0][1]).toBe('symbol');
+    expect(loadLocalTradeLogs()).toHaveLength(0);
+  });
+
+  it('still allows selling what is held', async () => {
+    stubQuote(100);
+    await addLocalTradeLog({ side: 'buy', symbol: 'NVDA', notional: 1000, shares: 10, price: 100 });
+    const sold = await addLocalTradeLog({ side: 'sell', symbol: 'NVDA', notional: 400, shares: 4, price: 100 });
+    expect(sold).not.toBeNull();
+    expect(loadLocalHoldings().find((h) => h.symbol === 'NVDA')?.quantity).toBe(6);
+  });
+});
