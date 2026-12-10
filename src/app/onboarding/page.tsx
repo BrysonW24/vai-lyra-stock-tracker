@@ -13,7 +13,6 @@ import {
   WatchlistItem,
   calculateSetupCompleteness,
   effectiveStepsFor,
-  type AlertPreferences,
 } from '@/lib/onboarding';
 import { accountSave, onDemoTour } from '@/lib/account-save';
 import { loadSavedProfile, loadSavedSetup } from '@/lib/saved-profile';
