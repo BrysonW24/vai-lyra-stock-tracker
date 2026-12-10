@@ -28,6 +28,8 @@ export function captureInteraction(ev: InteractionEvent): void {
   const key = `${ev.eventType}:${ev.entityType ?? ''}:${ev.entityId ?? ''}`;
   if (seen.has(key)) return;
   seen.add(key);
+  // A signed-out browser sends nothing, as the privacy page says (board row 513).
+  if (!holdsSession()) return;
   try {
     const body = JSON.stringify({ ...ev, path: window.location?.pathname });
     // keepalive lets the beacon survive an immediate navigation. Errors are intentionally swallowed.
@@ -39,5 +41,24 @@ export function captureInteraction(ev: InteractionEvent): void {
     }).catch(() => {});
   } catch {
     /* never let capture break the UI */
+  }
+}
+
+/**
+ * Whether this browser holds a Supabase session: its token sits in storage under sb-<ref>-auth-token.
+ * Read synchronously, no network. Storage that cannot be listed is not proof of being signed out, so
+ * the server's own auth check stays the gate there.
+ */
+function holdsSession(): boolean {
+  try {
+    const storage = window.localStorage;
+    if (typeof storage.length !== 'number' || typeof storage.key !== 'function') return true;
+    for (let i = 0; i < storage.length; i += 1) {
+      const name = storage.key(i) ?? '';
+      if (/^sb-.+-auth-token$/.test(name) && storage.getItem(name)) return true;
+    }
+    return false;
+  } catch {
+    return true;
   }
 }
