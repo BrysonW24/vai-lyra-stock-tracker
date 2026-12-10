@@ -129,10 +129,11 @@ export function SimpleHome({
         <SimpleBook data={data} />
       </SimpleSection>
 
-      <MarketStoryCard />
       <SimpleSection title="Names you watch" hint="Each name on your watchlist: its price, today's move and how Lyra reads it." href="/watchlist" linkLabel="Open watchlist">
         <SimpleWatching data={data} />
       </SimpleSection>
+
+      <MarketStoryCard />
 
       {economySlot}
 
