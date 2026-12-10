@@ -23,7 +23,7 @@ describe('welcome wording', () => {
   it('does not call every scanned name tech on an account', () => {
     account.on = true;
     const shown = text();
-    expect(shown).toContain('US names scanned hourly');
+    expect(shown).toContain('US names scanned about twice an hour');
     expect(shown).not.toMatch(/US tech/);
   });
 
