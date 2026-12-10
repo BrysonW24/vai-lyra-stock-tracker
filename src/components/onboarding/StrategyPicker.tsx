@@ -246,7 +246,7 @@ export function StrategyPicker({ value, onChange, onNext }: StrategyPickerProps)
                     <p className={`text-sm font-semibold ${sel ? 'text-accent' : 'text-ink'}`}>{strat.name}</p>
                     <p className="mt-1 text-[11px] leading-4 text-ink-2">{PLAIN_SUMMARY[strat.name] ?? strat.description}</p>
                     <p className="mt-1.5 font-mono text-[10px] text-ink-3">
-                      {strat.winRate}% win (illustrative) · {RISK_LABEL[strat.riskLevel] ?? strat.riskLevel}
+                      Win rate not measured yet · {RISK_LABEL[strat.riskLevel] ?? strat.riskLevel}
                     </p>
                   </button>
                 );
@@ -261,19 +261,19 @@ export function StrategyPicker({ value, onChange, onNext }: StrategyPickerProps)
 
             <div className="grid gap-2 sm:grid-cols-3">
               {[
-                ['Win rate', `${selectedStrategy.backtestStats.winRate}%`, 'text-positive'],
-                ['Avg return', `${formatNumber(selectedStrategy.backtestStats.avgReturn, 1)}%`, selectedStrategy.backtestStats.avgReturn >= 0 ? 'text-positive' : 'text-negative'],
-                ['Max drawdown', `${selectedStrategy.backtestStats.maxDrawdown}%`, 'text-negative'],
+                ['Win rate', 'Not measured yet', 'text-ink-3'],
+                ['Avg return', 'Not measured yet', 'text-ink-3'],
+                ['Max drawdown', 'Not measured yet', 'text-ink-3'],
               ].map(([label, val, tone]) => (
                 <div key={label} className="rounded-cell border border-line-strong bg-well p-2.5">
                   <p className="text-[10px] uppercase tracking-[0.14em] text-ink-3">{label}</p>
-                  <p className={`mt-1 font-mono text-sm font-semibold tabular-nums ${tone}`}>{val} <span className="text-[10px] text-ink-3">illustrative</span></p>
+                  <p className={`mt-1 font-mono text-sm font-semibold tabular-nums ${tone}`}>{val}</p>
                 </div>
               ))}
             </div>
             <p className="text-[10px] leading-4 text-ink-3">
-              These figures are illustrative reference numbers, not a measured track record - no live
-              backtest has run yet. Treat them as what the strategy is aiming at, not proof of what it returns.
+              No backtest has run on this strategy yet, so Lyra shows no win rate, return or drawdown for
+              it rather than a made-up one. Its measured record appears once there is one.
             </p>
           </div>
         )}

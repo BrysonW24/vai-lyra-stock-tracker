@@ -38,7 +38,7 @@ from typing import Any
 
 from workers.stock_scanner.config import Settings
 from workers.stock_scanner.logger import get_logger
-from workers.stock_scanner.notification_dispatch import dispatch_notification
+from workers.stock_scanner.notification_dispatch import dispatch_notification, log_dispatch_outcome
 from workers.stock_scanner.rba_schedule import RBA_DECISION_DATES, SYDNEY
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
@@ -271,6 +271,7 @@ def send_macro_companions(
                 notification_type="macro_event",
                 url=companion.url,
             )
-            if result.reached_someone:
+            kind = log_dispatch_outcome(LOGGER, "macro calendar", user_id, result, kind=companion.kind)
+            if kind == "reached":
                 sent += 1
     return sent

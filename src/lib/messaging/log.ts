@@ -59,6 +59,17 @@ export async function recordMessageEvent(client: LogClient, event: { messageId: 
   }
 }
 
+/** The reader sent STOP after their latest message on this channel: that message is the one it is recorded against. */
+export async function recordStopped(client: LogClient, userId: string, channel: string): Promise<void> {
+  try {
+    const { data } = await client.from('message_log').select('id').eq('user_id', userId).eq('channel', channel).order('sent_at', { ascending: false }).limit(1).maybeSingle();
+    const messageId = (data as { id?: string } | null)?.id;
+    if (messageId) await recordMessageEvent(client, { messageId, userId, kind: 'stopped' });
+  } catch {
+    /* the log never gets in a STOP's way */
+  }
+}
+
 /** Called for every delivery the router records; only one a service accepted is logged. */
 export async function logSend(client: LogClient, delivery: { eventId: string; userId: string; channel: string; status: string }): Promise<void> {
   if (delivery.status !== 'sent') return;

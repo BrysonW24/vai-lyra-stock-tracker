@@ -32,7 +32,7 @@ export function CatalystRadarHelp() {
         onClick={() => setOpen(true)}
         aria-label="How the catalyst priority works"
         title="How the catalyst priority works"
-        className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-line-strong text-ink-3 transition hover:border-line-hair hover:text-ink"
+        className="grid h-5 w-5 shrink-0 place-items-center max-sm:min-w-[28px] rounded-full border border-line-strong text-ink-3 transition hover:border-line-hair hover:text-ink"
       >
         <HelpCircle size={12} />
       </button>

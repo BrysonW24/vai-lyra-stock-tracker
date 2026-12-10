@@ -77,7 +77,9 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
   const [symbol, setSymbol] = useState(sorted[0]?.symbol ?? '');
   const ctx = useMemo(() => sorted.find((s) => s.symbol === symbol), [sorted, symbol]);
 
-  const [entryPrice, setEntryPrice] = useState<number>(sorted[0]?.close ?? 0);
+  // The radar names are USD-quoted: for a reader whose base is not USD the entry starts blank, so a
+  // US-dollar close is never sized as if it were their own currency.
+  const [entryPrice, setEntryPrice] = useState<number>(baseCurrency.toUpperCase() !== 'USD' ? 0 : (sorted[0]?.close ?? 0));
   const [stopPrice, setStopPrice] = useState<number | ''>('');
   const [targetPrice, setTargetPrice] = useState<number | ''>('');
   const [accountSize, setAccountSize] = useState<number>(defaultAccountSize);
@@ -150,7 +152,7 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
     const nextCtx = sorted.find((s) => s.symbol === next);
     if (nextCtx?.close) {
       setEntryPrice(
-        soloMode && activeCurrency !== 'USD' ? 0 : nextCtx.close,
+        activeCurrency.toUpperCase() !== 'USD' ? 0 : nextCtx.close,
       );
       setStopPrice('');
       setTargetPrice('');
@@ -203,7 +205,7 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
         </p>
       </div>
 
-      {soloMode && activeCurrency !== 'USD' && (
+      {activeCurrency.toUpperCase() !== 'USD' && (
         <div className="rounded-cell border border-blue-focus/40 bg-blue-tint/60 px-3 py-2 text-xs text-blue-info">
           These radar names are USD-quoted. Enter an {activeCurrency}-converted
           entry price before sizing. Lyra includes estimated FX friction but
@@ -237,7 +239,7 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
             <div className="grid grid-cols-3 gap-2">
               <div>
                 <label className={labelCls}>
-                  Entry{soloMode ? ` (${activeCurrency})` : ''}
+                  Entry{soloMode || activeCurrency.toUpperCase() !== 'USD' ? ` (${activeCurrency})` : ''}
                 </label>
                 <input type="number" className={inputCls} value={entryPrice} onChange={(e) => setEntryPrice(Number(e.target.value))} />
               </div>
