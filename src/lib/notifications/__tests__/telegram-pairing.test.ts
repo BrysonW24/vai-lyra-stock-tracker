@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fakeSupabase, type Call } from '@/lib/__tests__/fake-supabase';
 import { hashPairingCode } from '../telegram';
-import { PAIRING_CHANNEL_LABEL, PAIRING_TOKEN_LENGTH, completeTelegramPairing, disconnectChat, pairedUserForChat, startTelegramPairing } from '../telegram-pairing';
+import { PAIRING_CHANNEL_LABEL, PAIRING_TOKEN_LENGTH, checkTelegramPairing, completeTelegramPairing, disconnectChat, pairedUserForChat, startTelegramPairing } from '../telegram-pairing';
 
 const NOW = new Date('2026-10-08T09:00:00Z');
 const writes = (calls: Call[]) => calls.filter((call) => call.op !== 'select');
@@ -47,6 +47,20 @@ describe('Telegram account pairing by deep link', () => {
     expect(await completeTelegramPairing(unknown.client, 'NOPE', '777', NOW)).toEqual({ outcome: 'invalid' });
     expect(await completeTelegramPairing(unknown.client, '', '777', NOW)).toEqual({ outcome: 'invalid' });
     expect(writes(unknown.calls)).toEqual([]);
+  });
+
+  it('refuses a code whose expiry was edited to a far-future time (the account can write its own code rows)', async () => {
+    const edited = fakeSupabase(() => ({ data: { id: 'code-1', user_id: 'user-1', expires_at: '2027-10-08T09:00:00.000Z', used_at: null } }));
+    expect(await completeTelegramPairing(edited.client, 'ABCDEFGHJKMNPQRSTUVW', '777', NOW)).toEqual({ outcome: 'invalid' });
+    expect(await checkTelegramPairing(edited.client, 'ABCDEFGHJKMNPQRSTUVW', '777', NOW)).toEqual({ outcome: 'invalid' });
+    expect(writes(edited.calls)).toEqual([]);
+  });
+
+  it('checks a live code without writing anything', async () => {
+    const live = fakeSupabase(() => ({ data: { id: 'code-1', user_id: 'user-1', expires_at: '2026-10-08T09:10:00.000Z', used_at: null } }));
+    expect(await checkTelegramPairing(live.client, 'ABCDEFGHJKMNPQRSTUVW', '777', NOW)).toEqual({ outcome: 'ready' });
+    expect(await checkTelegramPairing(live.client, 'ABCDEFGHJKMNPQRSTUVW', '-100200', NOW)).toEqual({ outcome: 'not_private' });
+    expect(writes(live.calls)).toEqual([]);
   });
 
   it('finds the account behind a chat and disconnects it on STOP', async () => {

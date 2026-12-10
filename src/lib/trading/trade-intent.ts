@@ -89,8 +89,8 @@ function parseStrictBuy(input: string): ParsedTradeIntent | null {
 }
 
 // "at $180" and "$180 a share" are prices. With no share count there is no amount to log.
-const PER_SHARE = String.raw`(?:each|apiece|a\s+piece|a\s+share|per\s+share)`;
-const PRICE_ONLY = new RegExp(String.raw`^(?:i\s+)?(?:just\s+)?(?:bought|purchased)\s+${TICKER}\s+(?:(?:at|@)\s*\$?\s*${NUMBER}(?:\s+${PER_SHARE})?|(?:for\s*)?\$\s*${NUMBER}\s+${PER_SHARE}|for\s+${NUMBER}\s+${PER_SHARE})${END}`, 'i');
+const PER_SHARE = String.raw`(?:each|apiece|a\s+piece|a\s+pop|a\s+share|per\s+(?:share|unit)|\/\s*(?:ea|share|unit))`;
+const PRICE_ONLY = new RegExp(String.raw`^(?:i\s+)?(?:just\s+)?(?:bought|purchased)\s+${TICKER}\s+(?:(?:at|@)\s*\$?\s*${NUMBER}(?:\s+${PER_SHARE})?|(?:for\s*)?\$\s*${NUMBER}\s*${PER_SHARE}|for\s+${NUMBER}\s+${PER_SHARE})${END}`, 'i');
 
 /** The ticker, when the reader typed a buy with a price and no amount ("I bought NVDA at $180"). */
 export function detectPriceWithoutAmount(text: string): string | null {
@@ -103,7 +103,7 @@ export function detectPriceWithoutAmount(text: string): string | null {
 const BUY_PATTERNS: RegExp[] = [
   new RegExp(String.raw`\b(?:i\s+)?(?:made|placed|logged|recorded)?\s*(?:a\s+)?(?:trade|buy|purchase|position|investment)\s+(?:of|for)?\s*${AMOUNT}\s+(?:to|into|in|of)\s+${SYMBOL}\b`, 'i'),
   new RegExp(String.raw`\b(?:i\s+)?(?:bought|purchased|added|invested|allocated|put)\s+${AMOUNT}\s+(?:to|into|in|of)?\s+${SYMBOL}\b`, 'i'),
-  new RegExp(String.raw`\b(?:i\s+)?(?:bought|purchased|added)\s+${SYMBOL}\s+(?:(?:for|with)\s*|(?=\$))${AMOUNT}(?![0-9A-Za-z]|[.,][0-9])(?!\s*(?:each|apiece|a\s+piece|a\s+share|per\s+share|\/\s*share))`, 'i'),
+  new RegExp(String.raw`\b(?:i\s+)?(?:bought|purchased|added)\s+${SYMBOL}\s+(?:(?:for|with)\s*|(?=\$))${AMOUNT}(?![0-9A-Za-z]|[.,][0-9])(?!\s*${PER_SHARE})`, 'i'),
 ];
 
 const SELL_LOG_PATTERNS: RegExp[] = [
