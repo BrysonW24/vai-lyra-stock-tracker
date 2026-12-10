@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.179.25] - 2026-12-10
+
+The stock regime no longer reads the crypto index.
+
+### Changed
+
+- The market regime (risk on, neutral, risk off) is now worked out from stock measures only: the VIX and how many of the three US indexes are down. It used to also read the Fear and Greed figure, which is a crypto index.
+- That figure is still shown, now labelled Crypto Fear and Greed and linked to its real source.
+
 ## [0.178.49] - 2026-12-10
 
 Setup steps show one idea at a readable size on a phone.
@@ -3936,7 +3945,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.25...HEAD
+[0.179.25]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.25
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49
 [0.178.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.177.0...v0.178.0
 [0.177.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.176.0...v0.177.0

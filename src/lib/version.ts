@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.179.25',
+    date: '2026-12-10',
+    title: 'The stock regime no longer reads the crypto index',
+    highlights: [
+      'The market regime (risk on, neutral, risk off) is now worked out from stock measures only: the VIX and how many of the three US indexes are down. It used to also read the Fear and Greed figure, which is a crypto index.',
+      'That figure is still shown, now labelled Crypto Fear and Greed and linked to its real source.',
+    ],
+  },
+  {
     version: '0.178.49',
     date: '2026-12-10',
     title: 'Setup steps show one idea at a readable size on a phone',
