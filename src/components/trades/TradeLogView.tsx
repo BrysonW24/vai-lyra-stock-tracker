@@ -6,6 +6,7 @@ import { formatCurrency } from '@/lib/format';
 import { LogTradeForm } from '@/components/trades/LogTradeForm';
 import { TradeJournal } from '@/components/trades/TradeJournal';
 import { SOLO_TRADE_SENT } from '@/lib/solo-trade-words';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
 import {
   loadLocalTradeLogs,
   undoLocalTradeLog,
@@ -73,6 +74,12 @@ export function TradeLogView() {
   }, []);
 
   useEffect(() => {
+    // Audit V4-111: with no database the log is this device's, so show it at once instead of
+    // waiting on a server answer that can only say "demo". A signed-in account still reads the server.
+    if (!isSupabaseConfigured()) {
+      setDemo(true);
+      setLogs(loadLocalTradeLogs());
+    }
     load();
     // Chat logs trades into the same local store - re-read when it changes.
     window.addEventListener(TRADES_CHANGED_EVENT, load);
@@ -120,7 +127,11 @@ export function TradeLogView() {
 
       {demo && (
         <div className="rounded-cell border border-accent-border/60 bg-accent-tint/60 px-2.5 py-1.5 text-[11px] text-accent">
-          Solo mode - your trade log is saved on this device; there is no account. {SOLO_TRADE_SENT}
+          <p>Your trade log stays on this device. What you type in chat goes to Lyra&apos;s server.</p>
+          <details className="mt-1" data-solo-more>
+            <summary className="inline-flex min-h-[44px] cursor-pointer items-center font-semibold underline underline-offset-2 sm:min-h-0">More</summary>
+            <p className="mt-1 text-ink-2">{SOLO_TRADE_SENT}</p>
+          </details>
         </div>
       )}
 

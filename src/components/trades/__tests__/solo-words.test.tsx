@@ -10,15 +10,26 @@ afterEach(() => {
 });
 
 describe('the Solo trade log', () => {
-  it('says the log is on the device, and what is sent where', async () => {
+  it('says the log is on the device in one line, with what is sent where behind More', async () => {
     vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => ({ ok: true, demo: true, logs: [] }) }));
-    render(<TradeLogView />);
-    const note = (await screen.findByText(/Solo mode/)).textContent ?? '';
-    expect(note).toContain('your trade log is saved on this device; there is no account.');
+    const { container } = render(<TradeLogView />);
+    const line = await screen.findByText(/Your trade log stays on this device/);
+    expect(line.textContent).toBe("Your trade log stays on this device. What you type in chat goes to Lyra's server.");
+    const more = container.querySelector('details[data-solo-more]')!;
+    expect(more.querySelector('summary')!.textContent).toBe('More');
+    const note = more.textContent ?? '';
     expect(note).toContain("To price a trade, Lyra's server is sent the ticker.");
     expect(note).toContain("A trade you log in the chat is sent to Lyra's server, where code tries to read it.");
     expect(note).toContain('If it can, the trade goes to an AI model only if you use your own key or turn on Include my book.');
     expect(note).toContain('Anything else you type in the chat, including a trade the code cannot read, is a message to the AI.');
     expect(note).not.toContain('nothing leaves');
+    expect(container.textContent).not.toContain('Solo mode');
+  });
+
+  it('shows the device log at once, without waiting on the server (V4-111)', () => {
+    vi.stubGlobal('fetch', () => new Promise(() => {}));
+    const { container } = render(<TradeLogView />);
+    expect(container.textContent).not.toContain('Loading your trade log');
+    expect(container.textContent).toContain('Your trade log stays on this device');
   });
 });
