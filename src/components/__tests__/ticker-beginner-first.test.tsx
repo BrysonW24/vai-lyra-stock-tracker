@@ -1,0 +1,51 @@
+import { describe, it, expect } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { TickerDetail } from '@/components/TickerDetail';
+import { demoDashboardData } from '@/lib/demo-data';
+
+const signal = demoDashboardData.signals[0];
+const intel = { news: [], newsSource: 'sample' as const, events: [], eventsSource: 'sample' as const, pageMode: 'supabase' as const };
+const html = renderToStaticMarkup(<TickerDetail signal={signal} intel={intel} chart={<div data-testid="chart-slot">CHART</div>} />);
+const at = (needle: string) => html.indexOf(needle);
+
+describe('ticker page is beginner-first', () => {
+  it('puts price and the plain read before the chart, and the chart before the detail', () => {
+    expect(at('ticker-plain-read')).toBeGreaterThan(-1);
+    expect(at('Price')).toBeLessThan(at('chart-slot'));
+    expect(at('ticker-plain-read')).toBeLessThan(at('chart-slot'));
+    expect(at('chart-slot')).toBeLessThan(at('ticker-more'));
+  });
+
+  it('keeps what a beginner needs to avoid a mistake in front: missing confirmation and risk notes', () => {
+    const more = at('ticker-more');
+    expect(at('Missing confirmation')).toBeLessThan(more);
+    expect(at('Risk notes')).toBeLessThan(more);
+    expect(at('Past similar setups')).toBeLessThan(more);
+  });
+
+  it('puts the indicator detail behind a native, keyboard-reachable disclosure that still holds every number', () => {
+    const more = html.slice(at('ticker-more'));
+    expect(html).toMatch(/<details[^>]*data-testid="ticker-more"/);
+    expect(more).toMatch(/<summary[^>]*><span>More detail/);
+    expect(more).toMatch(/Since (last scan|the previous day)/);
+    for (const label of ['MACD Hist', 'Volume ratio', '60D low distance', '200MA']) expect(more).toContain(label);
+  });
+
+  it('shows an arrow on the More detail summary, so it is clear that it opens', () => {
+    const summary = html.slice(at('ticker-more')).match(/<summary[\s\S]*?<\/summary>/)?.[0] ?? '';
+    expect(summary).toContain('<svg');
+    expect(summary).toContain('aria-hidden="true"');
+  });
+
+  it('places the score in its band, so a low score cannot be read as a high one', () => {
+    const read = (status: typeof signal.status, score: number) => {
+      const out = renderToStaticMarkup(<TickerDetail signal={{ ...signal, status, score }} intel={intel} />);
+      return out.match(/data-testid="ticker-plain-read"[^>]*>([\s\S]*?)<\/p>/)?.[1].replace(/<!-- -->/g, '') ?? '';
+    };
+    expect(read('no_signal', 12)).toContain('Score 12 out of 100, below the watchlist band, so Lyra reads no setup here.');
+    expect(read('strong_setup', 82)).toContain('Score 82 out of 100, in the strong setup band, the top of the scale.');
+    expect(read('watchlist_setup', 64)).toContain('in the watchlist band');
+    expect(read('no_signal', 12)).not.toContain('strong setup band');
+    expect(read('no_signal', 12)).toContain('research, not a call to buy or sell');
+  });
+});
