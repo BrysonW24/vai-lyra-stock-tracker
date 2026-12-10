@@ -40,7 +40,7 @@ export default async function RadarPage() {
               {soloMode ? (
                 <SoloWatchCount />
               ) : (
-                <span className="rounded border border-accent-border bg-accent-tint px-2 py-1 text-accent">Watch {data.watchlist.length}</span>
+                <span className="rounded border border-accent-border bg-accent-tint px-2 py-1 text-accent" title="Names you saved to your watchlist">Your list {data.watchlist.length}</span>
               )}
               <span className="rounded border border-negative/50 bg-negative/10 px-2 py-1 text-negative">Risk {weakening}</span>
             </div>

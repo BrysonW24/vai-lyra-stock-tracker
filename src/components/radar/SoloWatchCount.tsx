@@ -18,7 +18,7 @@ export function SoloWatchCount() {
 
   return (
     <span className="rounded border border-accent-border bg-accent-tint px-2 py-1 text-accent">
-      Watch {count}
+      Your list {count}
     </span>
   );
 }

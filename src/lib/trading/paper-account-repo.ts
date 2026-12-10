@@ -51,6 +51,37 @@ export function averageIn(
   return { quantity: totalQty, average_price: round2(avg) };
 }
 
+/**
+ * Realised P/L for each open buy row when a symbol is closed in full: its own price move less its
+ * entry fees, less its share of the exit fee (by quantity). The rows sum to the whole round trip.
+ */
+export function realisedForClose(
+  rows: Array<{ entry_price: number; quantity: number; fees: number | null }>,
+  exitPrice: number,
+  exitFee: number,
+): number[] {
+  const totalQty = rows.reduce((sum, r) => sum + Number(r.quantity), 0);
+  return rows.map((r) => {
+    const qty = Number(r.quantity);
+    const share = totalQty > 0 ? (exitFee * qty) / totalQty : 0;
+    return round2((exitPrice - Number(r.entry_price)) * qty - Number(r.fees ?? 0) - share);
+  });
+}
+
+/**
+ * One closed trade per full close. Each buy is its own row in paper_trades and a close stamps every
+ * open row with the same exit_time, so rows sharing a symbol and exit_time are one round trip.
+ */
+export function closedRoundTrips(rows: Array<{ symbol: string; exit_time: string | null; realised_pnl: number | null }>): number[] {
+  const trips = new Map<string, number>();
+  for (const r of rows) {
+    if (!r.exit_time) continue;
+    const key = `${r.symbol}|${r.exit_time}`;
+    trips.set(key, (trips.get(key) ?? 0) + Number(r.realised_pnl ?? 0));
+  }
+  return [...trips.values()].map(round2);
+}
+
 /** Roll persisted rows up into the shared PaperAccountSummary shape (pure). */
 export function rollupPersisted(input: {
   positions: DbPosition[];
@@ -85,6 +116,8 @@ export function rollupPersisted(input: {
         marketValue: round2(mv),
         unrealisedPnl,
         unrealisedPnlPct: cost > 0 ? round2((unrealisedPnl / cost) * 100) : 0,
+        // No scan price: the mark is the entry price, so the P/L is fees only and not a measurement.
+        ...(input.priceOf(p.symbol) ? {} : { priceMissing: true }),
       };
     });
   const unrealisedPnl = round2(totalPnl);
@@ -246,7 +279,7 @@ export async function persistFillIfAuthed(fill: PaperFill, intent: OrderIntent):
  * Persist a full close for a symbol if authed: mark the open trade rows closed (with realised P/L),
  * record the sell order, delete the position, snapshot equity. No-op in demo mode; best-effort.
  */
-export async function persistCloseIfAuthed(symbol: string, exitPrice: number, _exitFee: number): Promise<boolean> {
+export async function persistCloseIfAuthed(symbol: string, exitPrice: number, exitFee: number): Promise<boolean> {
   try {
     const auth = await resolveAuthed();
     if (!auth) return false;
@@ -264,14 +297,13 @@ export async function persistCloseIfAuthed(symbol: string, exitPrice: number, _e
       .is('exit_time', null);
     if (error) return false;
 
-    let totalQty = 0;
-    for (const t of (openTrades ?? []) as Array<{ id: string; entry_price: number; quantity: number; fees: number | null }>) {
-      const qty = Number(t.quantity);
-      totalQty += qty;
-      const realised = round2((exitPrice - Number(t.entry_price)) * qty - Number(t.fees ?? 0));
+    const open = (openTrades ?? []) as Array<{ id: string; entry_price: number; quantity: number; fees: number | null }>;
+    const totalQty = open.reduce((sum, t) => sum + Number(t.quantity), 0);
+    const realisedRows = realisedForClose(open, exitPrice, exitFee);
+    for (const [i, t] of open.entries()) {
       await supabase
         .from('paper_trades')
-        .update({ exit_time: now, exit_price: exitPrice, realised_pnl: realised, exit_reason: 'manual_close' })
+        .update({ exit_time: now, exit_price: exitPrice, realised_pnl: realisedRows[i], exit_reason: 'manual_close' })
         .eq('id', t.id);
     }
 
@@ -319,10 +351,8 @@ async function readPersistedSummary(
 
   // Fees on still-OPEN entries reduce unrealised P/L; closed entries' fees are already in realised_pnl.
   const feesBySymbol: Record<string, number> = {};
-  const closedRealisedPnls: number[] = [];
   for (const t of tradeRows) {
-    if (t.exit_time) closedRealisedPnls.push(Number(t.realised_pnl ?? 0));
-    else feesBySymbol[t.symbol] = round2((feesBySymbol[t.symbol] ?? 0) + (t.fees ?? 0));
+    if (!t.exit_time) feesBySymbol[t.symbol] = round2((feesBySymbol[t.symbol] ?? 0) + (t.fees ?? 0));
   }
 
   return rollupPersisted({
@@ -332,7 +362,7 @@ async function readPersistedSummary(
     startingCash: Number(account.starting_cash) || DEFAULT_PAPER_STARTING_CASH,
     equityCurve: ((snapRows ?? []) as Array<{ equity: number }>).map((s) => Number(s.equity)),
     fillCount: tradeRows.length,
-    closedRealisedPnls,
+    closedRealisedPnls: closedRoundTrips(tradeRows),
   });
 }
 

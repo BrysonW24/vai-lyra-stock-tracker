@@ -140,3 +140,12 @@ def test_buttons_go_live_only_when_the_app_bots_webhook_takes_taps(monkeypatch):
     fb.webhook_takes_taps.cache_clear()
     monkeypatch.setattr(fb, "webhook_takes_taps", lambda token: True)
     assert fb.buttons_live("app-bot", "app-bot") is True and fb.buttons_live("ops-bot", "app-bot") is False and fb.buttons_live("", "") is False
+
+
+def test_a_scheduled_message_keeps_open_in_lyra_when_the_vote_buttons_cannot_be_used():
+    generation_id = "0b8f1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4"
+    link = {"inline_keyboard": [[{"text": "Open in Lyra", "url": "https://lyra.example/updates"}]]}
+    assert fb.message_keyboard(generation_id, "https://lyra.example", live=False) == link
+    assert fb.message_keyboard(None, "https://lyra.example") == link, "no recorded generation, still a link"
+    assert fb.message_keyboard(generation_id, "https://lyra.example") == fb.vote_keyboard(generation_id, "https://lyra.example")
+    assert fb.message_keyboard(generation_id, "http://localhost:3000", live=False) is None, "Telegram takes only https links"

@@ -1,4 +1,5 @@
 import logging
+from dataclasses import replace
 import sys
 from datetime import date
 
@@ -72,3 +73,32 @@ def test_a_source_error_naming_the_symbol_prints_nothing(capsys, caplog):
     assert "NVDA" not in printed.out + printed.err + caplog.text
     assert "history_unread=1" in caplog.text
     assert "heard again" in caplog.text
+
+
+def test_a_lot_with_no_price_paid_converts_on_its_buy_date_alone():
+    (counted,) = adjust(position(None))
+    assert (counted.quantity, counted.average_buy_price, counted.stop_loss_price) == (100, None, 30)
+    assert adjust(position(None, bought="2025-01-02"))[0].quantity == 10
+
+
+def test_a_lot_with_no_price_and_no_date_is_left_unchecked():
+    class Recent(History):
+        def splits(self, symbol):
+            return [("2026-06-10", 10.0)]
+
+    # With a stop, the holding is kept and only its stop is unchecked (#267's rule); with none, it is withheld.
+    (kept,) = adjust(position(None, bought=None), Recent())
+    assert (kept.quantity, kept.stop_loss_price) == (10, None)
+    no_stop = replace(position(None, bought=None), stop_loss_price=None)
+    assert adjust(no_stop, Recent()) == []
+
+
+def test_a_lot_with_a_buy_date_and_a_stop_is_converted_not_skipped():
+    (counted,) = adjust(position(None))
+    assert (counted.quantity, counted.stop_loss_price) == (100, 30)
+
+
+def test_an_undated_holding_is_checked_against_a_split_of_any_age():
+    # 2024 split, undated record: 400 against 120 today is neither a new-share price nor a clean 10x.
+    assert adjust(position(400, bought=None)) == []
+    assert adjust(position(115, bought=None))[0].quantity == 10
