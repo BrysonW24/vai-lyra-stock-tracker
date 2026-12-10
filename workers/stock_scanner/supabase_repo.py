@@ -8,6 +8,7 @@ from postgrest.types import ReturnMethod
 from supabase import Client, create_client
 
 from workers.stock_scanner.config import Settings
+from workers.stock_scanner.reader_day import remember_zone
 from workers.stock_scanner.models import (
     Candle,
     IndicatorSnapshot,
@@ -476,7 +477,9 @@ class SupabaseRepository:
             .execute()
         )
         if result.data:
-            return dict(result.data[0])
+            row = dict(result.data[0])
+            remember_zone(user_id, row.get("timezone"))
+            return row
         return {}
 
     def load_ticker_alert_preferences(self, user_id: str, symbol: str) -> dict[str, Any]:

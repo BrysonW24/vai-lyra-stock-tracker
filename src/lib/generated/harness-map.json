@@ -156,6 +156,7 @@
       "section": "Worker dispatch seam",
       "paths": [
         "workers/stock_scanner/notification_dispatch.py",
+        "workers/stock_scanner/reader_day.py",
         "workers/stock_scanner/digest_job.py",
         "workers/stock_scanner/goal_standing.py"
       ],

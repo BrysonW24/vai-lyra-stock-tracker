@@ -12,6 +12,7 @@ from workers.stock_scanner.alert_engine import (
     signal_alert_decision,
     watchlist_alert_decisions,
 )
+from workers.stock_scanner.reader_day import reader_date
 from workers.stock_scanner.candle_persistence import candles_to_persist, previous_signal_time
 from workers.stock_scanner.config import load_settings
 from workers.stock_scanner.indicators import calculate_indicators
@@ -403,8 +404,8 @@ def main() -> None:
 
                 if split_history:
                     prices = {symbol: snapshot.close for symbol, snapshot in latest_by_symbol.items()}
-                    positions = adjust_positions_for_splits(positions, prices, split_history, datetime.now(timezone.utc).date())
-                    items = adjust_watchlist_for_splits(items, split_history, datetime.now(timezone.utc).date(), prices)
+                    positions = adjust_positions_for_splits(positions, prices, split_history, reader_date(user_id=user_id))
+                    items = adjust_watchlist_for_splits(items, split_history, reader_date(user_id=user_id), prices)
                 portfolio_overlays = with_readings(calculate_portfolio_overlays(positions, latest_by_symbol, overlay_signals), added)
                 watchlist_overlays = with_readings(calculate_watchlist_overlays(items, latest_by_symbol, overlay_signals), added)
 

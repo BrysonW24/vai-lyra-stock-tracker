@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.181.42] - 2026-12-10
+
+Dates in your messages are your own day, not UTC.
+
+### Changed
+
+- Alert de-duplication, the daily digest, the weekly report and the monthly, quarterly and yearly reviews now work out "today" and period ends on your own calendar, using your account timezone.
+- A Sydney reader before 11am no longer gets a message dated, or a review decided, on yesterday's UTC date. The WhatsApp summary date is yours too.
+
 ## [0.181.0] - 2026-12-10
 
 Train 25: ticker pages lead with the score, honest alert and scan wording.
@@ -3988,7 +3997,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.42...HEAD
+[0.181.42]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.42
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0

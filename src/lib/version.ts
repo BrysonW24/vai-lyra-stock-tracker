@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.42',
+    date: '2026-12-10',
+    title: 'Dates in your messages are your own day, not UTC',
+    highlights: [
+      'Alert de-duplication, the daily digest, the weekly report and the monthly, quarterly and yearly reviews now work out "today" and period ends on your own calendar, using your account timezone.',
+      'A Sydney reader before 11am no longer gets a message dated, or a review decided, on yesterday\'s UTC date. The WhatsApp summary date is yours too.',
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-12-10',
     title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',

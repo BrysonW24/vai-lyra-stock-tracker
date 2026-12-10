@@ -342,7 +342,7 @@ async function deliverChat(
   event: NotificationEvent,
   channels: ChannelRow[],
   channelType: Extract<ChannelType, 'telegram' | 'whatsapp' | 'slack'>,
-  voiceOpts: { voice: NotificationPreferences['voice']; name?: string } = { voice: 'analyst' },
+  voiceOpts: { voice: NotificationPreferences['voice']; name?: string; timezone?: string } = { voice: 'analyst' },
   // Distinguishes a sweep retry from the original attempt so the adapters' in-memory
   // idempotency dedupe does not swallow it and the delivery log shows attempt lineage.
   idempotencySuffix = '',
@@ -369,7 +369,7 @@ async function deliverChat(
   // template, not freeform text, or Meta rejects them. Map the event's structured fields into a
   // typed WhatsAppTemplateMessage via the existing builders. Freeform text is reserved for genuine
   // in-window webhook replies, which do not flow through this dispatch path. Telegram keeps text.
-  const whatsAppMessage = channelType === 'whatsapp' ? buildWhatsAppMessageForEvent(taggedEvent) : null;
+  const whatsAppMessage = channelType === 'whatsapp' ? buildWhatsAppMessageForEvent(taggedEvent, voiceOpts.timezone) : null;
   const delivered: string[] = [];
   const suppressed: string[] = [];
   const errors: string[] = [];
@@ -527,7 +527,7 @@ export async function releaseHeldEvents(supabase: SupabaseLike, userId: string, 
     };
     for (const channel of decision.channels) {
       if (channel === 'push') await deliverPush(supabase, event, releaseInput);
-      else await deliverChat(supabase, event, channels, channel, { voice: prefs.voice, name: displayName });
+      else await deliverChat(supabase, event, channels, channel, { voice: prefs.voice, name: displayName, timezone: prefs.timezone });
     }
     await supabase.from('notification_deliveries').update({ status: 'released' }).eq('event_id', eventId).eq('channel', 'held');
     released += 1;
@@ -707,7 +707,7 @@ export async function sweepNotifications(supabase: SupabaseLike, now: Date = new
           event,
           channels,
           channelType,
-          { voice: prefs.voice, name: displayName },
+          { voice: prefs.voice, name: displayName, timezone: prefs.timezone },
           RETRY_SUFFIX,
         );
         if (result.delivered.length > 0) retried += 1;
@@ -918,7 +918,7 @@ export async function dispatchNotificationEvent(
     const result =
       channel === 'push'
         ? await deliverPush(supabase, event, input)
-        : await deliverChat(supabase, event, channels, channel, { voice: prefs.voice, name: displayName });
+        : await deliverChat(supabase, event, channels, channel, { voice: prefs.voice, name: displayName, timezone: prefs.timezone });
     deliveredChannels.push(...result.delivered);
     suppressedChannels.push(...result.suppressed);
     errors.push(...result.errors);

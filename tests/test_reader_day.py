@@ -1,0 +1,73 @@
+"""Row 529: a reader's day is the reader's own calendar, never UTC. Each test fails on the UTC code."""
+
+import json
+from datetime import datetime, timezone
+from types import SimpleNamespace
+
+from workers.stock_scanner import notification_dispatch as nd
+from workers.stock_scanner import reader_day
+from workers.stock_scanner.review_job import review_targets
+
+# 23:30 UTC on Thursday 31 Dec 2026 is 10:30 on Friday 1 Jan 2027 in Sydney.
+LATE = datetime(2026, 12, 31, 23, 30, tzinfo=timezone.utc)
+SYDNEY = reader_day.zone_of("Australia/Sydney")
+
+
+def test_a_sydney_reader_is_on_the_next_calendar_day():
+    assert reader_day.reader_date(LATE, zone=SYDNEY).isoformat() == "2027-01-01"
+    assert reader_day.reader_date(LATE, zone=reader_day.zone_of("UTC")).isoformat() == "2026-12-31"
+
+
+def test_an_unknown_account_zone_falls_back_to_sydney_not_utc():
+    assert reader_day.reader_date(LATE, user_id="nobody").isoformat() == "2027-01-01"
+    assert str(reader_day.zone_of("Not/AZone")) == "Australia/Sydney"
+
+
+def test_a_remembered_account_zone_is_used():
+    reader_day.remember_zone("ny-reader", "America/New_York")
+    assert reader_day.reader_date(LATE, user_id="ny-reader").isoformat() == "2026-12-31"
+
+
+def test_reviews_are_due_on_the_readers_own_calendar():
+    # UTC says Thursday 31 Dec: last weekday of the year, so month, quarter and year fire (same set as before).
+    # The Sydney reader is already on Friday 1 Jan: December's month-end is past, so the grace window builds the
+    # December review from the reader's calendar, with the same period key.
+    utc_keys = {t.period_key for t in review_targets(LATE)}
+    sydney_keys = {t.period_key for t in review_targets(LATE, SYDNEY)}
+    assert "2026-12" in utc_keys and "2026-12" in sydney_keys
+    # Mid-December in Sydney is not yet a month-end for a reader whose UTC clock is still on the 14th.
+    early = datetime(2026, 12, 14, 23, 30, tzinfo=timezone.utc)  # Tuesday 15 Dec in Sydney
+    assert review_targets(early, SYDNEY) == []
+
+
+def test_a_review_for_the_last_weekday_follows_the_reader_not_utc():
+    # 20:00 UTC Thursday 30 Jul 2026 is Friday 31 Jul 06:00 in Sydney: the month's last weekday for the reader.
+    now = datetime(2026, 7, 30, 20, 0, tzinfo=timezone.utc)
+    assert review_targets(now) == []  # UTC: Thursday 30 Jul, not the last weekday
+    assert [t.notification_type for t in review_targets(now, SYDNEY)] == ["monthly_review"]
+
+
+def test_the_alert_dedupe_day_is_the_readers_day(monkeypatch):
+    seen = {}
+
+    class Response:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return b"{}"
+
+    def fake_urlopen(req, timeout=0):
+        seen.update(json.loads(req.data))
+        return Response()
+
+    monkeypatch.setattr(nd, "urlopen", fake_urlopen)
+    monkeypatch.setattr(nd, "reader_date", lambda now=None, user_id=None, zone=None: reader_day.reader_date(LATE, user_id=user_id))
+    settings = SimpleNamespace(notification_dispatch_url="https://x.test/n", notification_dispatch_secret="s", notification_dispatch_enabled=True)
+    nd.dispatch_notification(settings, user_id="u1", symbol="NVDA", alert_type="strong_setup", title="t", body="b", reason="r", payload={})
+    assert seen["dedupe_key"].endswith(":2027-01-01"), "the dedupe day is the Sydney day, not 2026-12-31 (UTC)"
