@@ -280,8 +280,9 @@ function Card({ result, rank, demo }: { result: EmergingWinnerResult; rank: numb
             <div className="space-y-1.5 text-[12px] text-ink-2">
               <div>
                 <Explain label={`Winner-resemblance score ${Math.round(d.winner_similarity)} / 100`}>
-                  0-100. How structurally similar this name is to the reference winner profiles. It is
-                  NOT a probability, NOT a return, and NOT a price target - it is a similarity measure.
+                  0-100. The classifier&apos;s resemblance to the reference winner profiles, on a 100 scale (a score of 23.6 is
+                  the same number as 0.236 elsewhere). It measures how closely the name resembles past winners - it is
+                  not a forecast of a return or a price target.
                 </Explain>
               </div>
               <div className="text-ink-3">
