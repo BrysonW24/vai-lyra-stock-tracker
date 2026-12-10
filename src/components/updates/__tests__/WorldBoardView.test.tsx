@@ -49,6 +49,14 @@ describe('WorldBoardView', () => {
     }
   });
 
+  it('prints each name\'s country as text, not only as a hover tip (row 552), and the read time carries no Sydney or UTC label (row 547)', () => {
+    const instruments = WORLD_INSTRUMENTS.filter((instrument) => ['005930.KS', '^SOX'].includes(instrument.symbol));
+    const snapshot = buildWorldSnapshot(new Map(instruments.map((i) => [i.symbol, bars(series([100, 101]), 'Asia/Seoul')])), NOW);
+    const { container } = render(<WorldBoardView snapshot={snapshot} />);
+    for (const { market } of instruments) expect(container.textContent).toContain(market);
+    expect(container.textContent).not.toMatch(/Sydney time|UTC/);
+  });
+
   it('renders nothing when the board could not be read', () => {
     const { container } = render(<WorldBoardView snapshot={null} />);
     expect(container.innerHTML).toBe('');

@@ -45,7 +45,7 @@ export function ExecutiveStrip({ panels }: { panels: StripPanel[] }) {
               <TickerLogo symbol={s.symbol} companyName={s.companyName} size={13} />
               <span className="truncate font-mono text-[11px] font-semibold text-ink">{s.symbol}</span>
             </div>
-            <span className="truncate font-mono text-[11px] text-ink-title">{formatCurrency(s.close)}</span>
+            <span className="whitespace-nowrap font-mono text-[11px] tracking-tight text-ink-title max-[360px]:text-[10px]">{formatCurrency(s.close)}</span>
             <span className={`font-mono text-[10px] ${toneClass(s.priceChange1d)}`}>{formatSignedPercent(s.priceChange1d)}</span>
           </button>
         ))}

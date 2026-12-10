@@ -28,6 +28,7 @@ export const RELEASES: Release[] = [
     title: 'The Solo market read says when it was worked out in your time',
     highlights: [
       'Updates on Solo said "worked out 10 Dec, 13:27 UTC", the UTC day and time. It now shows that moment in your own day and time (your device zone, Sydney until it loads), with no UTC.',
+      'The world board no longer says "read at ... Sydney time" beside a UTC time: both are in your zone. Each name on it prints its country as text, the Full-home price tiles no longer cut to "$457..." at 320, and the Prime setups reason line wraps in full.',
     ],
   },
   {
