@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
           display_name: body.displayName || null,
           email: body.email || null,
           base_currency: body.baseCurrency || 'USD',
-          timezone: body.timezone || 'UTC',
+          timezone: body.timezone || 'Australia/Sydney',
           updated_at: new Date().toISOString(),
         },
         { onConflict: 'id' },
