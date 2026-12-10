@@ -1,13 +1,18 @@
 // @vitest-environment jsdom
 /** Row 525: one Source link - name, time read, opens the original in a new tab, 44px, never a dead or unsafe link. */
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SourceLink, safeSourceUrl } from '@/components/SourceLink';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe('SourceLink', () => {
-  it('opens the original in a new tab, safely, with a 44px target and the time read', () => {
+  it('opens the original in a new tab, safely, with a 44px target and the time read in the reader\'s zone', () => {
+    // The runner is in UTC: pin the reader's zone so the test does not depend on the machine.
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ timeZone: 'Australia/Sydney' } as Intl.ResolvedDateTimeFormatOptions);
     render(<SourceLink name="SEC EDGAR" href="https://www.sec.gov/Archives/edgar/data/1/x.htm" readAt="2026-12-10T02:30:00Z" />);
     const a = screen.getByRole('link', { name: /Source: SEC EDGAR/ });
     expect(a.getAttribute('href')).toBe('https://www.sec.gov/Archives/edgar/data/1/x.htm');
@@ -15,6 +20,8 @@ describe('SourceLink', () => {
     expect(a.getAttribute('rel')).toBe('noopener noreferrer');
     expect(a.className).toContain('min-h-[44px]');
     expect(a.textContent).toContain('read');
+    expect(a.textContent).toContain('Sydney time');
+    expect(a.textContent).toMatch(/1:30/);
     expect(a.textContent).not.toMatch(/UTC/);
   });
 
