@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.188.82] - 2026-12-11
+
+Filings, Your Activity and the paper bot read clearly in both themes.
+
+### Changed
+
+- Filings now follows the light or dark theme; its labels and row lines were drawn in fixed dark colours and some were hard to read.
+- On Your Activity, the visit counts on the usage map are full-strength text on a lighter tint, so they read in both themes.
+- On the paper bot, the line saying when you are notified is drawn in full colour.
+
 ## [0.188.0] - 2026-12-11
 
 Train 32: your own today, phone fixes, a shared Source link.
@@ -4127,7 +4137,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.82...HEAD
+[0.188.82]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.188.82
 [0.188.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.188.0
 [0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0
 [0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0

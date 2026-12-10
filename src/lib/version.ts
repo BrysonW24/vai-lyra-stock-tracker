@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.188.82',
+    date: '2026-12-11',
+    title: 'Filings, Your Activity and the paper bot read clearly in both themes',
+    highlights: [
+      'Filings now follows the light or dark theme; its labels and row lines were drawn in fixed dark colours and some were hard to read.',
+      'On Your Activity, the visit counts on the usage map are full-strength text on a lighter tint, so they read in both themes.',
+      'On the paper bot, the line saying when you are notified is drawn in full colour.',
+    ],
+  },
+  {
     version: '0.188.0',
     date: '2026-12-11',
     title: 'Train 32: your own today, phone fixes, a shared Source link',
