@@ -23,7 +23,7 @@ class _Client:
 def test_rows_carry_source_name_url_and_time_read_and_drop_old_or_empty():
     rows = rows_for("CBA.AX", [(date(2026, 8, 20), 2.6), (date(2020, 1, 1), 1.0), (date(2026, 2, 1), 0.0)], "AUD", since=date(2023, 12, 10), read_at=NOW)
     assert [r["ex_date"] for r in rows] == ["2026-08-20"]
-    assert rows[0] | {"x": 1} >= {"source_name": SOURCE_NAME, "source_url": source_url("CBA.AX"), "currency": "AUD"}
+    assert rows[0].items() >= {"source_name": SOURCE_NAME, "source_url": source_url("CBA.AX"), "currency": "AUD"}.items()
     assert rows[0]["read_at"] == NOW.isoformat()
 
 
