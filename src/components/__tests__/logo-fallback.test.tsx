@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /** #326 review: with an empty logo manifest no caller prints an empty <img>; a covered ticker gets its local mark. */
 import { cleanup, render } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 afterEach(() => {
@@ -14,7 +15,7 @@ describe('empty manifest', () => {
     vi.doMock('@/lib/generated/ticker-logo-manifest.json', () => ({ default: {} }));
     const { ArtisticTradingView } = await import('@/components/ArtisticTradingView');
     const { PortfolioTile } = await import('@/components/FeatureTiles');
-    for (const View of [ArtisticTradingView, PortfolioTile] as unknown as Array<() => JSX.Element>) {
+    for (const View of [ArtisticTradingView, PortfolioTile] as unknown as Array<() => ReactElement>) {
       const { container } = render(<View />);
       const imgs = [...container.querySelectorAll('img')];
       expect(imgs.filter((i) => !i.getAttribute('src'))).toEqual([]);
