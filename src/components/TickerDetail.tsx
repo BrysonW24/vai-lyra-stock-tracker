@@ -14,6 +14,7 @@ import { SessionOpenNote } from '@/components/tickers/SessionOpenNote';
 import { PriceAsOfTile } from '@/components/PriceAsOfTile';
 import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
 import { stateLabel } from '@/lib/portfolio-actions';
+import { isStoredRead, STORED_BARS_LINE } from '@/lib/bar-basis';
 
 interface TickerDetailProps {
   signal: SignalRow;
@@ -172,6 +173,7 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
                     <MetricBar label="50MA" value={signal.priceVsSma50} />
                     <MetricBar label="200MA" value={signal.priceVsSma200} />
                   </div>
+                  {isStoredRead(signal) && <p className="mt-2 text-xs leading-snug text-ink-2">{STORED_BARS_LINE}</p>}
                 </div>
               </div>
             </section>

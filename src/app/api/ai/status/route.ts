@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getAiRuntimeStatus } from '@/lib/ai/credentials';
+import { getAiRuntimeStatus, openFirstEnabled } from '@/lib/ai/credentials';
 import { providerBreakerStatus } from '@/lib/ai/gateway';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { resolveHostedEntitlement } from '@/lib/ai/entitlement';
@@ -45,6 +45,7 @@ export async function GET() {
     ...status,
     hostedAvailable: deploymentHasKey && included,
     freeAvailable,
+    openFirst: openFirstEnabled(),
     hostedKeyOnDeployment: deploymentHasKey,
     aiIncluded: included,
     granted,
