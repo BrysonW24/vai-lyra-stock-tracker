@@ -4,6 +4,7 @@ import type { SignalRow, SignalStatus } from '@/types/scanner';
 import { StatusBadge } from '@/components/StatusBadge';
 import { OutcomeHistoryPanel } from '@/components/tickers/OutcomeHistoryPanel';
 import { TickerInsightsPanel, type TickerIntelProps } from '@/components/tickers/TickerInsightsPanel';
+import { averageName, isStoredRead, STORED_ROW_NOTE } from '@/lib/bar-basis';
 import { SetupScorecard } from '@/components/tickers/SetupScorecard';
 import { ScanDeltaPanel, isDailyRead } from '@/components/tickers/ScanDeltaPanel';
 import { SaveButton } from '@/components/research/SaveButton';
@@ -74,6 +75,7 @@ const SCORE_BAND_CLAUSE: Record<SignalStatus, string> = {
 
 export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
   const solo = intel.pageMode === 'solo';
+  const stored = isStoredRead(signal, solo);
   return (
     <section className="space-y-3">
       <div className="terminal-panel rounded-panel px-3 py-3">
@@ -120,7 +122,7 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
 
       <div className="grid gap-3 xl:grid-cols-[1.3fr_0.7fr]">
         <TickerInsightsPanel signal={signal} {...intel} />
-        <SetupScorecard signal={signal} />
+        <SetupScorecard signal={signal} solo={solo} />
       </div>
 
       <section className="terminal-panel rounded-panel p-4">
@@ -165,9 +167,10 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
                 <div>
                   <p className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Price vs moving averages <MetricHelp moduleId="moving-averages" /></p>
                   <div className="mt-3 space-y-3">
-                    <MetricBar label="20MA" value={signal.priceVsSma20} />
-                    <MetricBar label="50MA" value={signal.priceVsSma50} />
-                    <MetricBar label="200MA" value={signal.priceVsSma200} />
+                    <MetricBar label={averageName(20, stored)} value={signal.priceVsSma20} />
+                    <MetricBar label={averageName(50, stored)} value={signal.priceVsSma50} />
+                    <MetricBar label={averageName(200, stored)} value={signal.priceVsSma200} />
+                    {stored && <p className="text-[10px] leading-snug text-ink-3">{STORED_ROW_NOTE}</p>}
                   </div>
                 </div>
               </div>

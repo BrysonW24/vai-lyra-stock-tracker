@@ -28,7 +28,7 @@ describe('ticker page is beginner-first', () => {
     expect(html).toMatch(/<details[^>]*data-testid="ticker-more"/);
     expect(more).toMatch(/<summary[^>]*><span>More detail/);
     expect(more).toMatch(/Since (last scan|the previous day)/);
-    for (const label of ['MACD Hist', 'Volume ratio', '60D low distance', '200MA']) expect(more).toContain(label);
+    for (const label of ['MACD Hist', 'Volume ratio', '60D low distance', '200 bars (hourly)']) expect(more).toContain(label);
   });
 
   it('shows an arrow on the More detail summary, so it is clear that it opens', () => {

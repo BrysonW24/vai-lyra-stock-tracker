@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.188.180] - 2026-12-11
+
+A long average says which bars it counts.
+
+### Changed
+
+- When prices cannot be re-read and a row is the last hourly scan, its averages read 200, 50 and 20 bars (hourly), about 31, 8 and 3 trading days, instead of 200MA: the radar table, the ticker page, the setup read and the models lab all name the bars, and a recomputed row keeps the day wording.
+- The scanner's own reasons name the bars too: "Price is above its 200-hour average (about 31 trading days)" in place of "200-period SMA", so no stored scan reads as a 200-day average.
+
 ## [0.188.0] - 2026-12-11
 
 Train 32: your own today, phone fixes, a shared Source link.
@@ -4127,7 +4136,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.180...HEAD
+[0.188.180]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.188.180
 [0.188.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.188.0
 [0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0
 [0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0

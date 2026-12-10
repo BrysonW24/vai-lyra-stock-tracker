@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.188.180',
+    date: '2026-12-11',
+    title: 'A long average says which bars it counts',
+    highlights: [
+      'When prices cannot be re-read and a row is the last hourly scan, its averages read 200, 50 and 20 bars (hourly), about 31, 8 and 3 trading days, instead of 200MA: the radar table, the ticker page, the setup read and the models lab all name the bars, and a recomputed row keeps the day wording.',
+      'The scanner\'s own reasons name the bars too: "Price is above its 200-hour average (about 31 trading days)" in place of "200-period SMA", so no stored scan reads as a 200-day average.',
+    ],
+  },
+  {
     version: '0.188.0',
     date: '2026-12-11',
     title: 'Train 32: your own today, phone fixes, a shared Source link',

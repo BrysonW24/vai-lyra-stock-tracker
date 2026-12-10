@@ -1,5 +1,6 @@
 import type { ScoreBreakdown, SignalRow, SignalStatus } from '@/types/scanner';
 import { buildScoreBreakdown } from '@/lib/score-breakdown';
+import { averageName, isStoredRead } from '@/lib/bar-basis';
 import { formatSignedPercent } from '@/lib/format';
 import { TrackRecordLink } from '@/components/track-record/TrackRecordLink';
 
@@ -32,16 +33,16 @@ export function trendWord(pct: number, vsAverage: number): string {
 }
 
 /** The live metric + target band behind each factor, read straight off the signal. */
-export function reading(signal: SignalRow, key: keyof ScoreBreakdown, pct = 100): { metric: string; band: string } {
+export function reading(signal: SignalRow, key: keyof ScoreBreakdown, pct = 100, stored = false): { metric: string; band: string } {
   switch (key) {
     case 'rsiScore':
-      return { metric: `RSI ${signal.rsi.toFixed(1)}`, band: 'reset band 35-50' };
+      return { metric: `${stored ? 'RSI 14 (hourly bars)' : 'RSI'} ${signal.rsi.toFixed(1)}`, band: 'reset band 35-50' };
     case 'macdScore':
       return { metric: `hist ${signal.macdHistogram.toFixed(2)} · ${signal.macdState.toLowerCase()}`, band: 'negative, turning up' };
     case 'priceLocationScore':
       return { metric: `${signal.distanceFromLow.toFixed(1)}% above 60d low`, band: 'within ~10%' };
     case 'trendScore':
-      return { metric: `${formatSignedPercent(signal.priceVsSma200)} vs 200MA`, band: trendWord(pct, signal.priceVsSma200) };
+      return { metric: `${formatSignedPercent(signal.priceVsSma200)} vs ${averageName(200, stored)}`, band: trendWord(pct, signal.priceVsSma200) };
     case 'volumeScore':
       return { metric: `${signal.volumeRatio.toFixed(2)}x volume`, band: '0.8x+ confirms' };
     default:
@@ -56,7 +57,8 @@ function tone(pct: number): { bar: string; text: string; tag: string } {
   return { bar: 'bg-negative', text: 'text-negative', tag: 'missing' };
 }
 
-export function SetupScorecard({ signal }: { signal: SignalRow }) {
+export function SetupScorecard({ signal, solo = false }: { signal: SignalRow; solo?: boolean }) {
+  const stored = isStoredRead(signal, solo);
   const factors = buildScoreBreakdown(signal.scoreBreakdown);
   const verdict = VERDICT[signal.status];
   const inBand = factors.filter((f) => f.pct >= 66).length;
@@ -80,7 +82,7 @@ export function SetupScorecard({ signal }: { signal: SignalRow }) {
       <div className="space-y-2.5">
         {factors.map((f) => {
           const t = tone(f.pct);
-          const r = reading(signal, f.key, f.pct);
+          const r = reading(signal, f.key, f.pct, stored);
           // A factor that is not in band says what Lyra wanted, not the band as if it were met.
           const band = f.key === 'trendScore' || f.pct >= 66 ? r.band : `wants ${r.band}`;
           return (
