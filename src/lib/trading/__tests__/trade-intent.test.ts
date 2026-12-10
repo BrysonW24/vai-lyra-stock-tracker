@@ -114,6 +114,9 @@ describe('trade intent parser', () => {
     'I bought NVDA for $1,200 a share',
     'I bought NVDA $180.50 each',
     'I bought NVDA for $180.50 per share',
+    'I bought NVDA $180 a pop',
+    'I bought NVDA for $180 per unit',
+    'I bought NVDA $180/ea',
   ])('never takes part of the per-share figure in "%s" as an amount, and asks how much', (text) => {
     expect(parseTradeLogIntent(text)).toBeNull();
     expect(detectPriceWithoutAmount(text)).toBe('NVDA');
