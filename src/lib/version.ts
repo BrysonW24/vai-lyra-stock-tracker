@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.195',
+    date: '2026-12-11',
+    title: 'One place to add for a new reader, and a plainer findings notice',
+    highlights: [
+      'An empty portfolio shows one card and one place to add; the Add, change or import link appears once there is a book.',
+      'The findings notice is one plain sentence, and each finding card ends with the same arrow as the other cards.',
+    ],
+  },
+  {
     version: '0.195.121',
     date: '2026-12-11',
     title: 'Portfolio opens on what your book is worth, in plain words',

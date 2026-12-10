@@ -1,6 +1,7 @@
 'use client';
 
 import type { Finding } from '@/lib/findings/types';
+import { ArrowRight } from 'lucide-react';
 import { stateTone } from '@/lib/findings/types';
 
 /**
@@ -55,7 +56,7 @@ export function FindingCard({ finding, onOpen }: { finding: Finding; onOpen: (id
 
       <div className="mt-2 flex items-center justify-between">
         <span className="text-[10px] text-blue-focus">Why surfaced - {finding.whySurfaced.length} reasons</span>
-        <span className="text-[10px] text-ink-3">Open finding -&gt;</span>
+        <span className="inline-flex items-center gap-1 text-[10px] text-ink-3">Open finding <ArrowRight size={11} aria-hidden /></span>
       </div>
     </button>
   );
