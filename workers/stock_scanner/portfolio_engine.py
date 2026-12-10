@@ -26,12 +26,12 @@ def calculate_portfolio_overlays(
     latest_by_symbol: dict[str, IndicatorSnapshot],
     signal_by_symbol: dict[str, SignalResult],
 ) -> list[PortfolioOverlay]:
-    values = {
-        position.symbol: position.quantity * (latest_by_symbol[position.symbol].close or 0)
+    # Every lot counts: two lots of one name are two positions, not one value written twice.
+    total_value = sum(
+        position.quantity * (latest_by_symbol[position.symbol].close or 0)
         for position in positions
         if position.symbol in latest_by_symbol
-    }
-    total_value = sum(values.values())
+    )
     overlays: list[PortfolioOverlay] = []
 
     for position in positions:
