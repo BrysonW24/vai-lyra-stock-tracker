@@ -33,10 +33,18 @@ describe('trade plan for a signed-in reader', () => {
 
 describe('trade log', () => {
   it('writes an Australian-listed trade in dollars of its own currency', async () => {
-    const log = { id: 'a', symbol: 'CBA.AX', side: 'buy', notional_value: 1000, quantity_delta: 6, fill_price: 170, cash_delta: -1000, status: 'applied', source: 'chat', created_at: '2026-12-01T00:00:00Z', undone_at: null };
+    const log = { id: 'a', symbol: 'CBA.AX', side: 'buy', notional_value: 1000, quantity_delta: 6, fill_price: 170, cash_delta: -1000, status: 'applied', source: 'chat', created_at: '2026-12-01T00:00:00Z', undone_at: null, currency: 'AUD' };
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: true, logs: [log] })));
     render(<TradeLogView />);
     await waitFor(() => expect(document.body.textContent).toContain('A$1,000.00'));
     expect(document.body.textContent).toContain('A$170.00');
+  });
+
+  it('writes a row with no saved currency as US dollars', async () => {
+    const log = { id: 'b', symbol: 'NVDA', side: 'buy', notional_value: 500, quantity_delta: 3, fill_price: 166.5, cash_delta: -500, status: 'applied', source: 'chat', created_at: '2026-12-01T00:00:00Z', undone_at: null, currency: null };
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: true, logs: [log] })));
+    render(<TradeLogView />);
+    await waitFor(() => expect(document.body.textContent).toContain('$500.00'));
+    expect(document.body.textContent).not.toContain('A$');
   });
 });
