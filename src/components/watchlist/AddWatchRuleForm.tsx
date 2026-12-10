@@ -1,7 +1,7 @@
 'use client';
 
 import { SCORE_BANDS_SENTENCE, WATCH_SCORE } from '@/lib/score-bands';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { accountSave } from '@/lib/account-save';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
@@ -11,6 +11,8 @@ import { SuggestionNote } from '@/components/SuggestionNote';
 import { useUniverseSearch } from '@/lib/use-universe-search';
 import { addLocalWatchItem, loadLocalWatchlist } from '@/lib/local-watchlist';
 import { TickerLogo } from '@/components/TickerLogo';
+import { requestTickerLookup } from '@/lib/request-quote';
+import { formatCurrency } from '@/lib/format';
 
 export function AddWatchRuleForm() {
   const router = useRouter();
@@ -37,6 +39,39 @@ export function AddWatchRuleForm() {
 
   const query = formData.symbol.trim().toUpperCase();
   const suggestions = useUniverseSearch(query);
+  // The price the app already reads for this name, shown beside the level field (V4-108).
+  const [quote, setQuote] = useState<{ symbol: string; price: number | null; currency: string | null; readAt: Date } | null>(null);
+  const shapeOk = /^[A-Z0-9][A-Z0-9.\-]{0,9}$/.test(query);
+  useEffect(() => {
+    if (!shapeOk) return;
+    let live = true;
+    const timer = window.setTimeout(async () => {
+      let price: number | null = null;
+      let currency: string | null = null;
+      try {
+        const body = (await (await requestTickerLookup(query)).json()) as { valid?: boolean; price?: number | null; currency?: string | null };
+        if (body.valid && typeof body.price === 'number') {
+          price = body.price;
+          currency = body.currency ?? null;
+        }
+      } catch {
+        /* no price: said in words below */
+      }
+      if (live) setQuote({ symbol: query, price, currency, readAt: new Date() });
+    }, 450);
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [query, shapeOk]);
+  const priceNote = (() => {
+    if (!shapeOk || !quote || quote.symbol !== query) return null;
+    const when = quote.readAt.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Sydney' });
+    if (quote.price === null) return `No price available for ${query} right now.`;
+    const level = Number(formData.targetPrice);
+    const now = `${query} is ${formatCurrency(quote.price, quote.currency ?? 'USD')} now (read ${when} Sydney time)`;
+    return Number.isFinite(level) && level > 0 && quote.price <= level ? `${now}, already under ${level}.` : `${now}.`;
+  })();
   const showSuggestions = focused && query.length > 0 && suggestions.length > 0;
 
   function pickSuggestion(sym: string) {
@@ -215,6 +250,7 @@ export function AddWatchRuleForm() {
             value={formData.targetPrice}
             onChange={handleChange}
           />
+          {priceNote && <span data-price-note className="text-[11px] leading-snug text-ink-2">{priceNote}</span>}
           {errors.targetPrice && <span role="alert" className="text-[11px] leading-snug text-negative">{errors.targetPrice}</span>}
         </label>
         <label className="grid gap-1">
