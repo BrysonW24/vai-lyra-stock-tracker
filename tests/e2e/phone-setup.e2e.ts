@@ -53,7 +53,7 @@ test('phone fit: every setup step for a newcomer', async ({ page }) => {
     await button(answer).click();
   }
   await fits(page, 'experience');
-  await button('Next: Market universe').click();
+  await button('Continue').click();
   await heading(/market universe/);
   await fits(page, 'market universe');
   await button('Continue').click();

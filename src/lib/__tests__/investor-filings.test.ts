@@ -35,7 +35,7 @@ describe('investor filings', () => {
     expect(inv.periodEnd).toBe('2026-09-30');
     const nvda = inv.moves[0];
     expect(nvda.weightPct).toBe(0.004); // the shares are 0.004%, not the 11.5% the puts represent
-    expect(nvda.note).toMatch(/put options on it worth 11\.5% of the shares book.*not counted in the weight/);
+    expect(nvda.note).toMatch(/put options over shares worth 11\.5% of its share book.*not what the options cost.*not counted in the weight/);
     expect(inv.options?.[0]).toMatchObject({ kind: 'put', pctOfSharesBook: 11.5 });
   });
 
@@ -49,5 +49,34 @@ describe('investor filings', () => {
     expect(merged[0].periodEnd).toBe('2026-09-30');
     expect(merged[1].source).toBe('hand-typed');
     expect(merged[1].moves[0].weightPct).toBe(16.4);
+  });
+});
+
+describe('a name sold down to options', () => {
+  it('is not called exited while the filing still reports options on it', () => {
+    const row = filing({
+      positions: [
+        { cusip: 'S', symbol: 'SNDK', name: 'Sandisk', weight_pct: 0, action: 'exit' },
+        { cusip: 'G', symbol: 'GONE', name: 'Gone Inc', weight_pct: 0, action: 'exit' },
+      ],
+      options: [{ cusip: 'S', symbol: 'SNDK', name: 'Sandisk', kind: 'call', pct_of_shares_book: 34.3 }],
+    });
+    const moves = mergeFilings([roster('a')], [row])[0].moves;
+    expect(moves.find((m) => m.symbol === 'SNDK')?.action).toBe('sold_options');
+    expect(moves.find((m) => m.symbol === 'SNDK')?.note).toContain('call options');
+    expect(moves.find((m) => m.symbol === 'GONE')?.action).toBe('exit');
+  });
+
+  it('names what is still held for a worker-marked options_only position', () => {
+    const row = filing({
+      positions: [{ cusip: 'B', symbol: 'BE', name: 'Bloom Energy', weight_pct: 0, action: 'options_only' }],
+      options: [
+        { cusip: 'B', symbol: 'BE', name: 'Bloom Energy', kind: 'call', pct_of_shares_book: 73.1 },
+        { cusip: 'B', symbol: 'BE', name: 'Bloom Energy', kind: 'put', pct_of_shares_book: 5 },
+      ],
+    });
+    const move = mergeFilings([roster('a')], [row])[0].moves[0];
+    expect(move.action).toBe('sold_options');
+    expect(move.optionsHeld).toBe('calls and puts');
   });
 });
