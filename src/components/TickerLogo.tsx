@@ -41,14 +41,19 @@ export function TickerLogo({ symbol, companyName, size = 18 }: TickerLogoProps) 
   const exhausted = idx >= sources.length;
 
   if (exhausted) {
+    // The letter is decoration (the ticker is printed beside the badge, and the badge is hidden from
+    // screen readers). It paints at half the badge, so it is drawn only where that is 12px or more
+    // (a badge of 24px and up); a smaller badge is the coloured tile alone.
+    const letterPx = Math.round(size * 0.5);
+    const showLetter = letterPx >= 12;
     return (
       <span
         className="grid shrink-0 place-items-center rounded border border-line-strong font-mono font-semibold text-white"
-        style={{ width: dim, height: dim, backgroundColor: `hsl(${hueFromString(symbol)}, 55%, 32%)`, fontSize: `${Math.round(size * 0.5)}px` }}
+        style={{ width: dim, height: dim, backgroundColor: `hsl(${hueFromString(symbol)}, 55%, 32%)`, fontSize: showLetter ? `${letterPx}px` : undefined }}
         title={companyName ?? symbol}
         aria-hidden="true"
       >
-        {symbol.charAt(0)}
+        {showLetter ? symbol.charAt(0) : null}
       </span>
     );
   }
