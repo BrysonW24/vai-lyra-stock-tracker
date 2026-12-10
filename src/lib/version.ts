@@ -23,7 +23,7 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.193.142',
+    version: '0.194.142',
     date: '2026-12-11',
     title: 'Settings: the name list never says Unknown',
     highlights: [
