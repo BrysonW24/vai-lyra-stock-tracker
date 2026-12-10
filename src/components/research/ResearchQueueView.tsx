@@ -5,12 +5,16 @@ import { useEffect, useState } from 'react';
 import { Bookmark, Trash2 } from 'lucide-react';
 import { loadQueue, QUEUE_EVENT, removeSaved, updateNote, type SavedItem } from '@/lib/research-queue';
 import { TickerLogo } from '@/components/TickerLogo';
+import { priceSinceSaved } from '@/lib/saved-price-since';
+import type { Split } from '@/lib/holding-splits';
 import { formatSignedNumber, formatSignedPercent, relativeTime, toneClass } from '@/lib/format';
 
 export interface CurrentSnapshot {
   score: number;
   scoreDelta: number;
   close: number;
+  /** When the close was read. A split is counted only if it took effect by that session. */
+  closeAt?: string;
   companyName: string;
   status: string;
 }
@@ -22,6 +26,10 @@ export interface CurrentSnapshot {
  */
 export function ResearchQueueView({ current }: { current: Record<string, CurrentSnapshot> }) {
   const [items, setItems] = useState<SavedItem[] | null>(null);
+  // Split history for the saved names, read once the list is known. Until it is, no price change is
+  // shown. A name whose history could not be read is absent from the record once the read has ended.
+  const [splits, setSplits] = useState<Record<string, Split[]> | null>(null);
+  const [splitReadEnded, setSplitReadEnded] = useState(false);
 
   useEffect(() => {
     setItems(loadQueue());
@@ -29,6 +37,36 @@ export function ResearchQueueView({ current }: { current: Record<string, Current
     window.addEventListener(QUEUE_EVENT, sync);
     return () => window.removeEventListener(QUEUE_EVENT, sync);
   }, []);
+
+  const symbolKey = items ? [...new Set(items.filter((item) => item.savedPrice).map((item) => item.symbol))].sort().join(',') : null;
+  useEffect(() => {
+    if (symbolKey === null) return;
+    if (!symbolKey) {
+      setSplits({});
+      setSplitReadEnded(true);
+      return;
+    }
+    let live = true;
+    setSplitReadEnded(false);
+    fetch('/api/holdings/actions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ symbols: symbolKey.split(',') }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body: { actions?: Record<string, { splits?: Split[] } | null> } | null) => {
+        if (!live) return;
+        const next: Record<string, Split[]> = {};
+        for (const [symbol, actions] of Object.entries(body?.actions ?? {})) if (actions) next[symbol] = actions.splits ?? [];
+        setSplits(next);
+      })
+      // The request itself failed: no name's history was read.
+      .catch(() => live && setSplits({}))
+      .finally(() => live && setSplitReadEnded(true));
+    return () => {
+      live = false;
+    };
+  }, [symbolKey]);
 
   if (items === null) return <div className="terminal-panel h-32 animate-pulse rounded-panel" aria-hidden />;
 
@@ -55,7 +93,11 @@ export function ResearchQueueView({ current }: { current: Record<string, Current
         {items.map((item) => {
           const cur = current[item.symbol];
           const scoreSince = cur && item.savedScore != null ? cur.score - item.savedScore : null;
-          const priceSince = cur && item.savedPrice ? ((cur.close - item.savedPrice) / item.savedPrice) * 100 : null;
+          const history = splits?.[item.symbol] ?? null;
+          const priceSince = cur && item.savedPrice ? priceSinceSaved(item.symbol, cur.close, item.savedPrice, item.savedAt, history, cur.closeAt) : null;
+          // The split history could not be read, so a change in price may be a split. Say so; do not
+          // leave the figure out without a word, and do not show one that may be wrong.
+          const priceNotChecked = Boolean(cur && item.savedPrice) && splitReadEnded && history === null;
           return (
             <div key={item.symbol} className="px-3 py-2.5">
               <div className="flex items-center gap-2">
@@ -86,6 +128,14 @@ export function ResearchQueueView({ current }: { current: Record<string, Current
                   <>
                     {' · '}
                     <span className={toneClass(priceSince)}>{formatSignedPercent(priceSince)} price</span>
+                  </>
+                )}
+                {priceNotChecked && (
+                  <>
+                    {' · '}
+                    <span title="Lyra could not read this name's share-split history, so a change in price since you saved it might be a split. The figure is held back, not checked.">
+                      price change not checked
+                    </span>
                   </>
                 )}
               </p>
