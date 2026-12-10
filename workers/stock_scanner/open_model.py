@@ -206,15 +206,17 @@ def _status_reason(status: int) -> tuple[str, str]:
 
 def _error_code(response: Any) -> str:
     """The provider's own short error code on a refused request (for example `json_validate_failed`
-    or `context_length_exceeded`), or "". Only a short token of [a-z0-9_.-] is kept: it names the
+    or `context_length_exceeded`), or "". Only an enum-shaped name (lower-case words, no digits, 40 characters at most) is kept: it names the
     kind of refusal, never what was sent or written, so it can be logged and shown."""
     try:
         error = response.json().get("error")
         raw = error.get("code") or error.get("type") if isinstance(error, dict) else None
     except Exception:  # noqa: BLE001 - a body that is not JSON has no code
         return ""
-    code = str(raw or "").strip().lower()[:48]
-    return code if code and all(ch.isalnum() or ch in "_.-" for ch in code) else ""
+    code = str(raw or "").strip()
+    # An enum-shaped name only: lower-case words joined by _ . or -, no digits, at most 40 characters.
+    # A key, an id, a number from the request or a sentence cannot take that shape.
+    return code if len(code) <= 40 and re.fullmatch(r"[a-z]+(?:[_.-][a-z]+){0,5}", code) else ""
 
 
 def _retry_after(response: Any) -> float | None:

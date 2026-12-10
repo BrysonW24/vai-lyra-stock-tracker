@@ -308,6 +308,9 @@ def test_a_refused_request_names_the_kind_of_refusal_and_never_the_content():
     assert outcome.reason == "api_400" and outcome.note.endswith(": context_length_exceeded")
     assert SECRET_ERROR not in outcome.note
     # A code that is not a plain token (it could carry content) is dropped.
+    for odd_code in (f"bad {SECRET_ERROR}", "gsk_AbC123xyzKEYlike", "Json_Validate", "a" * 41, "limit_4096_tokens", "x" * 5 + "-" + "9"):
+        odd = {"error": {"code": odd_code}}
+        assert _call("cloudflare:@cf/google/gemma-4-26b-a4b-it", Recorder(FakeResponse(status=400, payload=odd))).note.endswith("(400)"), odd_code
     odd = {"error": {"code": f"bad {SECRET_ERROR}"}}
     assert _call("cloudflare:@cf/google/gemma-4-26b-a4b-it", Recorder(FakeResponse(status=400, payload=odd))).note.endswith("(400)")
     # No JSON body: the old note.
