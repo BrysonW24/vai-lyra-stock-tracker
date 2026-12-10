@@ -432,7 +432,6 @@
         "src/lib/portfolio-import/",
         "src/lib/ipos-demo-rows.ts",
         "src/lib/use-solo-quotes.ts",
-        "src/lib/solo-prices-reading.ts",
         "src/lib/portfolio-frame.ts",
         "src/lib/person-data.ts",
         "src/lib/trade-journal.ts",
@@ -441,7 +440,8 @@
         "src/lib/mark-price.ts",
         "src/lib/score-bands.ts",
         "src/lib/watch-rule-reason.ts",
-        "src/lib/reading-words.ts"
+        "src/lib/reading-words.ts",
+        "src/lib/solo-prices-reading.ts"
       ],
       "chains": [
         "data-integrity"
@@ -780,7 +780,8 @@
         "src/lib/usage-store.ts",
         "src/lib/native/",
         "public/",
-        "src/lib/launcher-events.ts"
+        "src/lib/launcher-events.ts",
+        "src/lib/solo-not-scored.ts"
       ],
       "chains": [
         "ux-surface"
