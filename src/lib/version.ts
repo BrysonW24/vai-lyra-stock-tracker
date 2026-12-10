@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.191.30',
+    date: '2026-12-11',
+    title: 'A setup link from Home opens one step and brings you back',
+    highlights: [
+      'Add what you own, Add a name to watch and the setup checklist open that one step and return home when it is saved, instead of running on through every setup question again.',
+    ],
+  },
+  {
     version: '0.191.0',
     date: '2026-12-11',
     title: 'Train 35: setup that never replaces what you saved, a truthful privacy page, readable examples, phone fixes',

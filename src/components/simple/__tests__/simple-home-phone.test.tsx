@@ -183,7 +183,7 @@ describe('nothing is stated before it is known (V4-127)', () => {
     expect(screen.getByText(/No holdings yet/)).toBeTruthy();
     const action = screen.getByRole('link', { name: 'Add what you own' });
     expect(action.className).toContain('min-h-11');
-    expect(action.getAttribute('href')).toBe('/onboarding?beat=holdings');
+    expect(action.getAttribute('href')).toBe('/onboarding?beat=holdings&only=1');
   });
 
   it('Solo: a saved holding shows a skeleton until its price read has ended, never $0.00 or "not priced"', () => {
