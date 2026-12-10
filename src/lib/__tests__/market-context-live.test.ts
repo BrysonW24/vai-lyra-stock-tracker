@@ -102,7 +102,7 @@ describe('getMacroContextLive', () => {
     expect(macro.liveOverlay).toEqual(['AUD/USD', 'ASX 200']);
     const aud = macro.indicators.find((i) => i.label === 'AUD/USD');
     expect(aud?.value).toBe('0.6584');
-    expect(aud?.change).toBe('-0.42%');
+    expect(aud?.change).toBe('-0.42% since the previous close');
     expect(macro.asOf).toBe('2026-07-17');
   });
 
@@ -134,7 +134,7 @@ describe('getMacroContextLive - live ABS/RBA rows', () => {
     const macro = await getMacroContextLive();
     const row = (label: string) => macro.indicators.find((i) => i.label === label);
     expect(row('Cash rate')?.value).toBe('4.60%');
-    expect(row('Cash rate')?.change).toBe('+0.24');
+    expect(row('Cash rate')?.change).toBe('+0.24 percentage points since the previous reading');
     expect(row('CPI (YoY)')?.value).toBe('4.3%');
     expect(row('CPI (YoY)')?.implication).toBe('underlying 3.6% - above the RBA 2-3% band');
     expect(row('GDP (YoY)')?.value).toBe('2.1%');
@@ -192,5 +192,15 @@ describe('getMacroContextLive - live ABS/RBA rows', () => {
     expect(rows['Cash rate']).toBeUndefined();
     expect(stance).toBeUndefined();
     expect(rows['CPI (YoY)']).toBeDefined();
+  });
+});
+
+describe('every change figure names its unit and period', () => {
+  it('seeded rows carry no bare number', async () => {
+    const { getMacroContext } = await import('../macro-context');
+    const snapshot = await getMacroContext('AU');
+    for (const i of snapshot.indicators) {
+      if (i.change) expect(i.change, i.label).toMatch(/percentage points since|since the previous close|on the previous quarter/);
+    }
   });
 });

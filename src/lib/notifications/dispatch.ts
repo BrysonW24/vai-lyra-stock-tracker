@@ -41,6 +41,7 @@ interface PreferenceRow {
   paper_bot_alerts?: boolean | null;
   order_approval_alerts?: boolean | null;
   watchlist_movement_alerts?: boolean | null;
+  level_alerts?: boolean | null;
   portfolio_movement_alerts?: boolean | null;
   macro_alerts?: boolean | null;
   theme_alerts?: boolean | null;
@@ -185,6 +186,7 @@ async function loadPreferences(
       orderApprovalAlerts: prefsRow.order_approval_alerts ?? DEFAULT_NOTIFICATION_PREFERENCES.orderApprovalAlerts,
       watchlistMovementAlerts:
         prefsRow.watchlist_movement_alerts ?? DEFAULT_NOTIFICATION_PREFERENCES.watchlistMovementAlerts,
+      levelAlerts: prefsRow.level_alerts ?? DEFAULT_NOTIFICATION_PREFERENCES.levelAlerts,
       portfolioMovementAlerts:
         prefsRow.portfolio_movement_alerts ?? DEFAULT_NOTIFICATION_PREFERENCES.portfolioMovementAlerts,
       macroAlerts: prefsRow.macro_alerts ?? DEFAULT_NOTIFICATION_PREFERENCES.macroAlerts,
