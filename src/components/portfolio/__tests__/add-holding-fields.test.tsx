@@ -174,3 +174,25 @@ describe('holdingProblems', () => {
     expect(holdingProblems({ ...ok, purchaseDate: '2026-12-11' }, '2026-12-11').purchaseDate).toBeUndefined();
   });
 });
+
+describe('add holding with "I don\'t know my cost" ticked', () => {
+  it('never marks the switched-off price box wrong, and still names the other boxes', () => {
+    render(<AddHoldingForm />);
+    fireEvent.click(screen.getByLabelText("I don't know my cost"));
+    add();
+    expect(errorOf('Ticker')).toBe('Type the ticker, like NVDA or BHP.AX.');
+    expect(errorOf('Quantity')).toBe('Enter how many shares you hold, more than 0.');
+    expect(box('Average buy price').disabled).toBe(true);
+    expect(errorOf('Average buy price')).toBeNull();
+    expect(box('Average buy price').getAttribute('aria-invalid')).not.toBe('true');
+  });
+
+  it('saves the holding with no cost once the ticker and quantity are right', async () => {
+    render(<AddHoldingForm />);
+    type('Ticker', 'NVDA');
+    type('Quantity', '3');
+    fireEvent.click(screen.getByLabelText("I don't know my cost"));
+    add();
+    await waitFor(() => expect(stored()).toEqual([expect.objectContaining({ symbol: 'NVDA', quantity: 3, averageBuyPrice: 0 })]));
+  });
+});

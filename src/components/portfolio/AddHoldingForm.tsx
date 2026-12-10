@@ -1,11 +1,13 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { accountSave } from '@/lib/account-save';
 import { addLocalHolding } from '@/lib/local-portfolio';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { Search } from 'lucide-react';
-import { searchUniverse } from '@/lib/universe';
+import { SuggestionNote } from '@/components/SuggestionNote';
+import { useUniverseSearch } from '@/lib/use-universe-search';
 import { TickerLogo } from '@/components/TickerLogo';
 import { FIELD_INVALID_CLASS, FieldError, fieldErrorProps } from '@/components/forms/FieldError';
 import { holdingProblems, type HoldingFields } from '@/components/forms/checks';
@@ -31,6 +33,10 @@ export function AddHoldingForm() {
     purchaseDate: '',
     notes: '',
   });
+  // Solo only: a holding can be kept with no cost (shown as "No cost saved", never as a free position).
+  // An account save still needs a cost, so the route is not offered there.
+  const canSkipCost = !isSupabaseConfigured();
+  const [noCost, setNoCost] = useState(false);
   const [status, setStatus] = useState<{ type: 'idle' | 'loading' | 'success' | 'error'; message?: string }>({
     type: 'idle',
   });
@@ -40,11 +46,17 @@ export function AddHoldingForm() {
   // Nothing is marked wrong before the first try to add. After it, each sentence clears as its box is fixed.
   const [tried, setTried] = useState(false);
   const form = useRef<HTMLFormElement>(null);
-  const problems = tried ? holdingProblems(formData, localToday()) : {};
+  /** What is wrong with the boxes. With "I don't know my cost" ticked the price box is off, so it is never wrong. */
+  const check = () => {
+    const found = holdingProblems(formData, localToday());
+    if (noCost) delete found.averageBuyPrice;
+    return found;
+  };
+  const problems = tried ? check() : {};
   const cls = (name: keyof HoldingFields, base = FIELD) => (problems[name] ? `${base} ${FIELD_INVALID_CLASS}` : base);
 
   const query = formData.symbol.trim().toUpperCase();
-  const suggestions = useMemo(() => searchUniverse(query), [query]);
+  const suggestions = useUniverseSearch(query);
   const showSuggestions = focused && query.length > 0 && suggestions.length > 0;
 
   function pickSuggestion(sym: string) {
@@ -61,7 +73,7 @@ export function AddHoldingForm() {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const found = holdingProblems(formData, localToday());
+    const found = check();
     const firstWrong = ORDER.find((name) => found[name]);
     if (firstWrong) {
       setTried(true);
@@ -76,7 +88,7 @@ export function AddHoldingForm() {
       const response = await accountSave('/api/portfolio', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(noCost ? { ...formData, averageBuyPrice: '' } : formData),
       });
 
       const result = (await response.json()) as {
@@ -91,8 +103,8 @@ export function AddHoldingForm() {
           const feeInput = parseFloat(formData.brokerageFee);
           const saved = addLocalHolding({
             symbol: formData.symbol,
-            quantity: parseFloat(formData.quantity),
-            averageBuyPrice: parseFloat(formData.averageBuyPrice),
+            quantity: parseFloat(formData.quantity) || 1,
+            averageBuyPrice: noCost ? 0 : parseFloat(formData.averageBuyPrice) || 0,
             brokerageFee: Number.isFinite(feeInput) && feeInput > 0 ? feeInput : undefined,
             purchaseDate: formData.purchaseDate || undefined,
             notes: formData.notes || undefined,
@@ -118,6 +130,7 @@ export function AddHoldingForm() {
         message: `Added ${formData.symbol}`,
       });
 
+      setNoCost(false);
       // Reset form
       setTried(false);
       setFormData({
@@ -191,6 +204,7 @@ export function AddHoldingForm() {
                   <div className="flex items-center gap-1.5">
                     <span className="font-mono text-[11px] max-md:text-xs font-bold text-ink">{s.symbol}</span>
                     <span className="truncate text-[9px] max-md:text-xs text-ink-dim">{s.name}</span>
+                    <SuggestionNote stock={s} />
                   </div>
                 </div>
               </button>
@@ -227,13 +241,20 @@ export function AddHoldingForm() {
           name="averageBuyPrice"
           type="number"
           step="any"
-          value={formData.averageBuyPrice}
+          value={noCost ? '' : formData.averageBuyPrice}
           onChange={handleChange}
-          required
+          disabled={noCost}
+          required={!noCost}
         />
       </label>
       <FieldError id="add-holding-averageBuyPrice-error" message={problems.averageBuyPrice} />
       </div>
+      {canSkipCost && (
+        <label className="flex min-h-[44px] items-center gap-2 text-sm text-ink-2">
+          <input type="checkbox" checked={noCost} onChange={(e) => setNoCost(e.target.checked)} className="h-4 w-4" />
+          I don&apos;t know my cost
+        </label>
+      )}
       <button
         type="button"
         onClick={() => setMore((v) => !v)}

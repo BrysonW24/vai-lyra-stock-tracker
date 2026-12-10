@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { buildTradePlan, renderTradePlanText, type TradePlanFlag } from '@/lib/edge/trade-plan';
 import type { ExpectancyInput } from '@/lib/edge/expectancy';
@@ -225,7 +226,7 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
       {!capitalOnFile && (
         <div className="rounded-cell border border-blue-focus/40 bg-blue-tint/60 px-3 py-2 text-xs text-blue-info">
           No account capital is on file, so this starts from a {formatCurrency(defaultAccountSize, activeCurrency)} example.
-          Set your available cash in settings and the plan will size against your real balance.
+          Set your available cash in <Link href="/onboarding" className="underline">guided setup</Link> and the plan will size against your real balance.
         </div>
       )}
 

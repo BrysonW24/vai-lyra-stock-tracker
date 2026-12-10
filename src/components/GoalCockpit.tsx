@@ -198,7 +198,8 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
 
         {isEmptyState && (
           <p className="mt-2 text-[11px] leading-snug text-blue-info">
-            Add your holdings and set your available cash in settings, and this cockpit tracks your goal and flags
+            Add your holdings and set your available cash in{' '}
+            <Link href="/onboarding" className="underline">guided setup</Link>, and this cockpit tracks your goal and flags
             broken setups, risk changes and open setups across your book.
           </p>
         )}
