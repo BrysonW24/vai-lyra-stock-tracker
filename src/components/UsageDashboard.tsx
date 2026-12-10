@@ -82,6 +82,12 @@ export function UsageDashboard() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
+          {/* Audit V4-076: this page is part of the reader's account, and says so. */}
+          <nav aria-label="Breadcrumb" className="text-xs text-ink-3">
+            <Link href="/account" className="inline-flex min-h-[44px] items-center text-blue-info underline underline-offset-2 sm:min-h-0">Account</Link>
+            <span aria-hidden="true"> / </span>
+            <span>Your activity</span>
+          </nav>
           <h1 className="text-lg font-semibold text-ink">Your Activity</h1>
           <p className="mt-1 text-xs text-ink-3">
             How you use Lyra - private to this device, nothing leaves your browser. Tracking since {firstSeen}.
