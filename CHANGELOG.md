@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.180.2] - 2026-12-10
+## [0.181.26] - 2026-12-10
 
 Company sizes now order the Signal Radar.
 
@@ -14,7 +14,7 @@ Company sizes now order the Signal Radar.
 
 - The company sizes you tick at setup now do something: the Signal Radar can put your chosen sizes first (then the rest by score), or sort every name by company size, largest first. Each name shows its size band.
 
-## [0.180.1] - 2026-12-10
+## [0.181.22] - 2026-12-10
 
 One reference stock list, rebuilt weekly.
 
@@ -23,6 +23,18 @@ One reference stock list, rebuilt weekly.
 - A weekly job builds one reference list of US and ASX stocks from Finnhub: symbol, name, exchange, currency, market cap and website domain.
 - The ticker search now looks names up in that list as you type, biggest company first, and finds ASX names such as CBA. Until the list is switched on it falls back to a short built-in list.
 - A name Lyra prices but does not score yet, such as an ASX name, is marked 'priced, not scored yet' in the search.
+
+## [0.181.0] - 2026-12-10
+
+Train 25: ticker pages lead with the score, honest alert and scan wording.
+
+### Changed
+
+- A ticker page opens with the price, the score and a plain sentence on what the score means, before the chart; the sentence names the score band and missing confirmation and risk notes stay in front. RSI, MACD, moving averages and the change since yesterday sit under More detail, and the chart indicator buttons and Pine export under Chart tools, each with an arrow.
+- On a ticker page the time shown is labelled Price read when the score was read from daily prices and Last scan when it shows the stored scan; the panel comparing two reads says which they are, Past similar setups links to the measured Track Record, and the past-signals sentence names the median and the average.
+- If your account has never been given an alert mode, the header badge and account menu say Not set instead of Live, and show a neutral Alerts label until your account has been read; your device timezone is stored when the app loads so quiet hours follow where you are.
+- The home screen says Lyra is in pilot once, not twice. Setup says the scan runs about twice an hour and that the sample scores used when prices cannot be read are written by hand; the Cadence tile now reads Scans about twice an hour, scores daily instead of Alerts hourly (the scan runs at 17 and 47 past each hour).
+- Adding to a holding you already own no longer resets its purchase date to today, so the 12-month mark is counted from your first buy. Migration 088; it takes effect once applied.
 
 ## [0.180.0] - 2026-12-10
 
@@ -3994,9 +4006,10 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.2...HEAD
-[0.180.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.1...v0.180.2
-[0.180.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.180.1
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.26...HEAD
+[0.181.26]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.22...v0.181.26
+[0.181.22]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.22
+[0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0
 [0.178.49]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.0...v0.178.49

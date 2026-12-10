@@ -389,6 +389,7 @@ export async function buildLiveSignal(symbol: string): Promise<Partial<SignalRow
     // '2026-06-02' stamp survived the merge and fresh reads claimed to be months stale
     // (2026-08-14 audit). Not "now": the price answer is cached for ten minutes.
     lastUpdated: ohlcv.readAt,
+    scoredOn: 'daily',
     explanation: explanationFor(snap, action),
     summary: summaryFor(snap),
   };

@@ -72,6 +72,8 @@ interface SignalTableProps {
   title?: string;
   /** In Solo, layer device-local ownership markers over the shared market scan. */
   soloPersonalize?: boolean;
+  /** Off where the page already says Lyra is in pilot beside its counts (the home tiles). */
+  pilotLine?: boolean;
 }
 
 const filterLabels: Array<{ value: FilterMode; label: string }> = [
@@ -94,6 +96,7 @@ export function SignalTable({
   watchlistSymbols = [],
   title = 'Signal Radar',
   soloPersonalize = false,
+  pilotLine = true,
 }: SignalTableProps) {
   const direct = useDirectCalls();
   const searchParams = useSearchParams();
@@ -236,7 +239,7 @@ export function SignalTable({
               terms={COLUMN_HELP}
             />
           </div>
-          <p className="mt-1 font-mono text-xs text-ink-2">{PILOT_OPENING} Showing {rows.length} of {signals.length} names</p>
+          <p className="mt-1 font-mono text-xs text-ink-2">{pilotLine ? `${PILOT_OPENING} ` : ''}Showing {rows.length} of {signals.length} names</p>
           <TrackRecordLink />
         </div>
         {!compact && (
