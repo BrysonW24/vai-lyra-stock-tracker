@@ -33,7 +33,7 @@ function SetupRow({ item, onOpen }: { item: PrimeSetup; onOpen: (s: SignalRow) =
           {risingNote(s, true) && <span className="text-xs text-ink-2">{risingNote(s, true)}</span>}
           <span className="font-mono text-xs uppercase tracking-[0.1em] text-ink-dim">{item.confirming}/4 confirming</span>
         </div>
-        <p className="truncate text-xs leading-snug text-ink-2">
+        <p className="break-words text-xs leading-snug text-ink-2">
           {item.reasons.length > 0 ? item.reasons.join(' · ') : 'Structure in place, momentum not yet confirming.'}
         </p>
       </button>

@@ -6,8 +6,10 @@ import type { SignalRow } from '@/types/scanner';
  * One place, so the scorecard and the "still missing" lists cannot disagree with the figure printed beside them.
  */
 export const RSI_BAND = { low: 35, high: 50 } as const;
-const NEAR_LOW_PCT = 10;
-const VOLUME_CONFIRMS = 0.8;
+/** % above the 60-bar low that still counts as near it. */
+export const NEAR_LOW_PCT = 10;
+/** Volume ratio at which volume confirms. */
+export const VOLUME_CONFIRMS = 0.8;
 
 export interface BandWord {
   met: boolean;
