@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { DEFAULT_VITEST_MAX_MS, judge, tryAcquire, release, commandFor, heartbeat, DEFAULT_LOCK_DIR, DEFAULT_STALE_MS, CONFIRM_MIN_MS, CONFIRM_MAX_MS } from '../test-slot.mjs';
+import { FILE_CAP_MS, SUITE_CAP_MS, CMD_CAP_MS, namesOnlyTestFiles, enqueue, dequeue, queuePosition, judge, tryAcquire, release, commandFor, heartbeat, DEFAULT_LOCK_DIR, DEFAULT_STALE_MS, CONFIRM_MIN_MS, CONFIRM_MAX_MS } from '../test-slot.mjs';
 
 const dirs = [];
 const lockPath = () => {
@@ -110,21 +110,39 @@ describe('test-slot', () => {
   });
 
   it('runs vitest capped at 2 workers with TZ=UTC set, or any command after --cmd as typed', () => {
-    expect(commandFor(['src/lib'])).toEqual({ file: 'npx', args: ['vitest', 'run', '--maxWorkers=2', 'src/lib'], env: { TZ: 'UTC' }, maxMs: DEFAULT_VITEST_MAX_MS });
-    expect(commandFor(['--cmd', 'npx', 'tsc', '--noEmit'])).toEqual({ file: 'npx', args: ['tsc', '--noEmit'], env: {}, maxMs: null });
+    expect(commandFor(['src/lib'])).toEqual({ file: 'npx', args: ['vitest', 'run', '--maxWorkers=2', 'src/lib'], env: { TZ: 'UTC' }, maxMs: SUITE_CAP_MS });
+    expect(commandFor(['--cmd', 'npx', 'tsc', '--noEmit'])).toEqual({ file: 'npx', args: ['tsc', '--noEmit'], env: {}, maxMs: CMD_CAP_MS });
     expect(() => commandFor(['--cmd'])).toThrow();
   });
 
-  it('the default vitest path is capped at 30 min; --max-minutes overrides it and 0 (typed) lifts it; --cmd has no cap', () => {
-    expect(DEFAULT_VITEST_MAX_MS).toBe(30 * 60_000);
-    expect(commandFor(['--max-minutes', '5', 'src/lib']).maxMs).toBe(300_000);
+  it('caps by kind: 5 min for named test files, 15 for a directory or the suite, 30 for --cmd; typed overrides, 0 lifts', () => {
+    expect([FILE_CAP_MS, SUITE_CAP_MS, CMD_CAP_MS]).toEqual([5 * 60_000, 15 * 60_000, 30 * 60_000]);
+    expect(commandFor(['src/lib/__tests__/a.test.ts']).maxMs).toBe(FILE_CAP_MS);
+    expect(commandFor(['a.test.ts', 'b.test.tsx', '-t', 'some name']).maxMs).toBe(FILE_CAP_MS);
+    expect(commandFor(['src/lib']).maxMs).toBe(SUITE_CAP_MS);
+    expect(commandFor(['a.test.ts', 'src/lib']).maxMs).toBe(SUITE_CAP_MS);
+    expect(commandFor([]).maxMs).toBe(SUITE_CAP_MS);
+    expect(commandFor(['--cmd', 'npx', 'tsc']).maxMs).toBe(CMD_CAP_MS);
+    expect(commandFor(['--max-minutes', '20', 'a.test.ts']).maxMs).toBe(20 * 60_000);
     expect(commandFor(['--max-minutes', '0', 'src/lib']).maxMs).toBeNull();
-    expect(commandFor(['--cmd', 'npx', 'tsc']).maxMs).toBeNull();
+    expect(commandFor(['--max-minutes', '0', '--cmd', 'x']).maxMs).toBeNull();
+    expect(namesOnlyTestFiles(['--reporter', 'dot', 'a.spec.ts'])).toBe(true);
+  });
+
+  it('a waiter knows its place among live waiters, and dead waiters do not count', () => {
+    const lock = lockPath();
+    const first = enqueue(lock, { cwd: 'a' });
+    const dead = path.join(`${lock}.queue`, '000000000000001-999999.json');
+    fs.writeFileSync(dead, '{}');
+    expect(queuePosition(first, (p) => p !== 999999)).toEqual({ position: 1, total: 1 });
+    expect(fs.existsSync(dead)).toBe(false);
+    dequeue(first);
+    expect(fs.existsSync(first)).toBe(false);
   });
 
   it('--max-minutes belongs to the slot before --cmd and to the command after it', () => {
     expect(commandFor(['--max-minutes', '10', '--cmd', 'npm', 'run', 'dev']).maxMs).toBe(600_000);
-    expect(commandFor(['--cmd', 'node', 'x.js', '--max-minutes', '10'])).toMatchObject({ args: ['x.js', '--max-minutes', '10'], maxMs: null });
+    expect(commandFor(['--cmd', 'node', 'x.js', '--max-minutes', '10'])).toMatchObject({ args: ['x.js', '--max-minutes', '10'], maxMs: CMD_CAP_MS });
     expect(() => commandFor(['--max-minutes', 'abc', '--cmd', 'x'])).toThrow();
     expect(() => commandFor(['--max-minutes', '--cmd', 'x'])).toThrow();
   });
