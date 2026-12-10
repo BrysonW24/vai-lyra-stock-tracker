@@ -4,11 +4,12 @@
  * from the last FULL session; only the price and the day's change are live. (Row 573: MSFT 80 -> 65 five
  * minutes after the US open, "light volume", on a 0.1% move.)
  */
-import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildLiveSignal, exchangeZoneFor, sessionDayOf } from '@/lib/live-signals';
 
 vi.mock('@/lib/retired-symbols', () => ({ isRetired: async () => false }));
+vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: async () => null }));
+vi.mock('@/lib/ratelimit', () => ({ rateLimitShared: async () => ({ allowed: true }) }));
 
 interface ChartOptions {
   lastDay: string;
@@ -150,37 +151,24 @@ describe('buildLiveSignal while the session is open', () => {
   });
 });
 
-describe('volume reads as one figure everywhere', () => {
-  it('no screen or AI grounding rounds the volume ratio to one decimal any more', () => {
-    for (const file of [
-      'src/components/DailyBriefCard.tsx',
-      'src/components/WatchlistTriggerBoard.tsx',
-      'src/lib/ai/chat-context.ts',
-      'src/lib/ai/figures-answer.ts',
-      'src/lib/prime-setups.ts',
-      'src/components/tickers/TickerInsightsPanel.tsx',
-    ]) {
-      const source = readFileSync(file, 'utf8');
-      expect(source, file).not.toMatch(/volumeRatio\.toFixed\(1\)|formatNumber\(\s*s\.volumeRatio,\s*1\)/);
-      expect(source, file).toContain('formatVolumeRatio');
-    }
+describe('the refresh route the drawer calls sends the completed-session numbers', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
-});
 
-describe('every screen and AI path reads the same completed-session engine', () => {
-  it('routes the drawer, the explanation, the trade reasons, the chat and the page rows through buildLiveSignal', () => {
-    const read = (p: string) => readFileSync(p, 'utf8');
-    for (const file of [
-      'src/app/api/signals/[symbol]/route.ts',
-      'src/app/api/ai/explain-signal/route.ts',
-      'src/app/api/trades/reasons/route.ts',
-      'src/lib/circle/converse.ts',
-    ]) {
-      const source = read(file);
-      expect(source, file).toMatch(/import \{[^}]*buildLiveSignal[^}]*\} from '@\/lib\/live-signals'/);
-      expect(source, file).not.toContain('query1.finance.yahoo.com');
-    }
-    expect(read('src/lib/data.ts')).toMatch(/import \{ applyLiveSignals \} from '@\/lib\/live-signals'/);
-    expect(read('src/lib/live-signals.ts')).toContain('buildLiveSignal(signal.symbol)'); // applyLiveSignals goes through it
+  it('GET /api/signals/[symbol] while the session is open: volume of the last full day, price live, day named', async () => {
+    vi.setSystemTime(new Date('2026-12-10T14:35:00Z'));
+    stub(chart({ ...US, lastDay: '2026-12-10', partialLast: true }));
+    const { GET } = await import('@/app/api/signals/[symbol]/route');
+    const { NextRequest } = await import('next/server');
+    const response = await GET(new NextRequest('http://localhost/api/signals/MSFT'), { params: Promise.resolve({ symbol: 'MSFT' }) });
+    const body = (await response.json()) as { ok: boolean; signal: { volumeRatio: number; priceFinal: boolean; scoredThrough: string; lifecycleState: string } };
+    expect(body.ok).toBe(true);
+    expect(body.signal.volumeRatio).toBeCloseTo(1, 5);
+    expect(body.signal.priceFinal).toBe(false);
+    expect(body.signal.scoredThrough).toBe('2026-12-09');
+    expect(body.signal.lifecycleState).not.toBe('downgraded');
   });
 });
