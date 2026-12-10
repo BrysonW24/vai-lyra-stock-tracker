@@ -108,7 +108,7 @@ function parseTail(rawTail: string, now: Date, zone: string): { ok: boolean; fee
 
 // Said before a trade without changing what it says: a greeting, a filler, or when it happened.
 const DAY = String.raw`(?:mon|tues|wednes|thurs|fri|satur|sun)day`;
-const WHEN = String.raw`earlier(?:\s+(?:today|this\s+(?:morning|afternoon|week)))?|today|yesterday(?:\s+(?:morning|afternoon|evening))?|tonight|this\s+(?:morning|afternoon|evening|week)|last\s+(?:night|week|month|${DAY})|on\s+${DAY}`;
+const WHEN = String.raw`earlier(?:\s+(?:today|this\s+(?:morning|afternoon|week)))?|today|yesterday(?:\s+(?:morning|afternoon|evening))?|tonight|this\s+(?:morning|afternoon|evening|week)|last\s+(?:night|week|month|${DAY})|on\s+${DAY}|${DAY}`;
 const FILLER = new RegExp(String.raw`^(?:\s*(?:so|and|but|ok|okay|hey|hi|well|also|um|then|lyra|${WHEN})\b[,!.:]?)+\s*`, 'i');
 
 /** The sentence without what may come before a trade ("ok", "hey", "this morning"). */
@@ -121,7 +121,7 @@ function withoutFiller(text: string): string {
  * words a pattern matches; a match that begins any later has other words in front ("Let's say I
  * bought...", "Perhaps I bought...") and is a message to the chat.
  */
-const LEAD = /^(?:please\s+)?(?:i(?:['’]ve|\s+have)?\s+)?(?:just\s+)?(?:(?:made|placed|logged|log|recorded|record)\s+(?:a\s+)?(?:trade:\s*)?)?/i;
+const LEAD = /^(?:please\s+)?(?:(?:i|we)(?:['’]ve|\s+have)?\s+)?(?:just\s+)?(?:(?:made|placed|logged|log|recorded|record)\s+(?:a\s+)?(?:trade:\s*)?)?/i;
 
 function startsWithTrade(sentence: string, pattern: RegExp): RegExpMatchArray | null {
   const match = sentence.match(pattern);
@@ -137,8 +137,8 @@ function isNotATrade(text: string): boolean {
   const opening = withoutFiller(text);
   return (
     /^(when|why|how|what|which|where|who|suppose|imagine|is\s+it)\b/i.test(opening) ||
-    /^(can|may|have|has|had|am|was)\s+(i|we|you|it|my)\b/i.test(opening) ||
-    /\b(if|whether|did|do|does|should|would|could|might|will|shall|maybe|wish|wished|almost|nearly|never|not|cannot|want|wanted|going\s+to|gonna|plan(?:ning)?\s+to|thinking|consider(?:ing)?|tempted)\b/i.test(text) ||
+    /^(can|may|have|has|had|am|was|are|were)\s+(i|we|you|they|it|my)\b/i.test(opening) ||
+    /\b(if|whether|did|do|does|should|would|could|might|will|shall|maybe|wish|wished|almost|nearly|never|not|cannot|want|wanted|going\s+to|gonna|plan(?:ning)?\s+to|thinking|consider(?:ing)?|tempted|pretend|pretending|hypothetically|hypothetical|assuming|assume|let['’]?s\s+say|say\s+i|supposing)\b/i.test(text) ||
     /n['’]t\b/i.test(text) ||
     /\b(dont|didnt|havent|hasnt|hadnt|wasnt|isnt|cant|wont)\b/i.test(text)
   );
@@ -166,13 +166,18 @@ const TICKER = String.raw`([A-Za-z][A-Za-z0-9]{0,5}(?:[.\-][A-Za-z]{1,3})?)`;
 const END = String.raw`(?:\s+(?:today|yesterday|this\s+morning))?\s*[.!]?$`;
 const isTicker = (word: string) => word === word.toUpperCase();
 
+/** What a price is quoted per. */
+const PER_SHARE = String.raw`(?:each|apiece|a\s+piece|a\s+pop|a\s+share|per\s+(?:share|unit)|\/\s*(?:ea|share|unit))`;
+
 /** "I bought 10 shares of NVDA at $180": the amount is the share count times the price. */
-const SHARES_AT_PRICE = new RegExp(String.raw`^(?:i\s+)?(?:just\s+)?(?:bought|purchased)\s+${NUMBER}\s+shares?\s+of\s+${TICKER}\s+(?:at|@)\s*\$?\s*${NUMBER}(?:\s+(?:each|apiece|a\s+piece|a\s+share|per\s+share))?(?:\s+(.*?))?\s*[.!]?$`, 'i');
+const SHARES_AT_PRICE = new RegExp(String.raw`^(?:(?:i|we)\s+)?(?:just\s+)?(?:bought|purchased)\s+${NUMBER}\s+shares?\s+of\s+${TICKER}\s+(?:at|@)\s*\$?\s*${NUMBER}(?:\s*${PER_SHARE})?(?:\s+(.*?))?\s*[.!]?$`, 'i');
+/** "I bought 10 NVDA at $180 a pop": the same sale with no "shares of". The per-share word is optional. */
+const COUNT_TICKER_AT_PRICE = new RegExp(String.raw`^(?:(?:i|we)\s+)?(?:just\s+)?(?:bought|purchased)\s+${NUMBER}\s+${TICKER}\s+(?:at|@)\s*\$?\s*${NUMBER}(?:\s*${PER_SHARE})?(?:\s+(.*?))?\s*[.!]?$`, 'i');
 /** "log a $500 buy of NVDA". */
 const LOG_BUY = new RegExp(String.raw`^(?:i\s+|please\s+)?(?:log|logged|record|recorded)\s+(?:a\s+)?${AMOUNT}\s+(?:buy|purchase)\s+(?:of|in)\s+${TICKER}${END}`, 'i');
 
 function parseStrictBuy(input: string, now: Date, zone: string): ParsedTradeIntent | null {
-  const shares = input.match(SHARES_AT_PRICE);
+  const shares = input.match(SHARES_AT_PRICE) ?? input.match(COUNT_TICKER_AT_PRICE);
   const logged = shares ? null : input.match(LOG_BUY);
   const symbol = shares?.[2] ?? logged?.[3];
   if (!symbol || !isTicker(symbol)) return null;
@@ -192,8 +197,7 @@ function parseStrictBuy(input: string, now: Date, zone: string): ParsedTradeInte
 }
 
 // "at $180" and "$180 a share" are prices. With no share count there is no amount to log.
-const PER_SHARE = String.raw`(?:each|apiece|a\s+piece|a\s+pop|a\s+share|per\s+(?:share|unit)|\/\s*(?:ea|share|unit))`;
-const PRICE_ONLY = new RegExp(String.raw`^(?:i\s+)?(?:just\s+)?(?:bought|purchased)\s+${TICKER}\s+(?:(?:at|@)\s*\$?\s*${NUMBER}(?:\s+${PER_SHARE})?|(?:for\s*)?\$\s*${NUMBER}\s*${PER_SHARE}|for\s+${NUMBER}\s+${PER_SHARE})${END}`, 'i');
+const PRICE_ONLY = new RegExp(String.raw`^(?:(?:i|we)\s+)?(?:just\s+)?(?:bought|purchased)\s+${TICKER}\s+(?:(?:at|@)\s*\$?\s*${NUMBER}(?:\s+${PER_SHARE})?|(?:for\s*)?\$\s*${NUMBER}\s*${PER_SHARE}|for\s+${NUMBER}\s+${PER_SHARE})${END}`, 'i');
 
 /** The ticker, when the reader typed a buy with a price and no amount ("I bought NVDA at $180"). */
 export function detectPriceWithoutAmount(text: string): string | null {
@@ -204,9 +208,9 @@ export function detectPriceWithoutAmount(text: string): string | null {
 }
 
 const BUY_PATTERNS: RegExp[] = [
-  new RegExp(String.raw`\b(?:i\s+)?(?:made|placed|logged|recorded)?\s*(?:a\s+)?(?:trade|buy|purchase|position|investment)\s+(?:of|for)?\s*${AMOUNT}\s+(?:to|into|in|of)\s+${SYMBOL}\b`, 'i'),
-  new RegExp(String.raw`\b(?:i\s+)?(?:bought|purchased|added|invested|allocated|put)\s+${AMOUNT}\s+(?:to|into|in|of)?\s+${SYMBOL}\b`, 'i'),
-  new RegExp(String.raw`\b(?:i\s+)?(?:bought|purchased|added)\s+${SYMBOL}\s+(?:(?:for|with)\s*|(?=\$))${AMOUNT}(?![0-9A-Za-z]|[.,][0-9])(?!\s*${PER_SHARE})`, 'i'),
+  new RegExp(String.raw`\b(?:(?:i|we)\s+)?(?:made|placed|logged|recorded)?\s*(?:a\s+)?(?:trade|buy|purchase|position|investment)\s+(?:of|for)?\s*${AMOUNT}\s+(?:to|into|in|of)\s+${SYMBOL}\b`, 'i'),
+  new RegExp(String.raw`\b(?:(?:i|we)\s+)?(?:bought|purchased|added|invested|allocated|put)\s+${AMOUNT}\s+(?:to|into|in|of)?\s+${SYMBOL}\b`, 'i'),
+  new RegExp(String.raw`\b(?:(?:i|we)\s+)?(?:bought|purchased|added)\s+${SYMBOL}\s+(?:(?:for|with)\s*|(?=\$))${AMOUNT}(?![0-9A-Za-z]|[.,][0-9])(?!\s*${PER_SHARE})`, 'i'),
 ];
 
 const SELL_LOG_PATTERNS: RegExp[] = [
@@ -233,10 +237,13 @@ function isPlainWord(word: string): boolean {
   return word !== word.toUpperCase() && /^(in|of|into|to|on|it|them|some|more|that|this|the|a|an|shares?|stock|another)$/i.test(word);
 }
 
+/** "I also bought", "we then bought": a filler word between the subject and the verb. */
+const withoutSubjectFiller = (sentence: string): string => sentence.replace(/^((?:please\s+)?(?:i|we)(?:['\u2019]ve|\s+have)?\s+)(?:also|then)\s+/i, '$1');
+
 /** `readerZone` is the reader's IANA zone (sent with the chat request); anything invalid falls back to Sydney. */
 export function parseTradeLogIntent(text: string, now: Date = new Date(), readerZone?: string | null): ParsedTradeIntent | null {
   const zone = validTimezone(readerZone) ?? MARKET_ZONE;
-  const input = withoutFiller(text.trim());
+  const input = withoutSubjectFiller(withoutFiller(text.trim()));
   if (!input || isNotATrade(input) || /\b(sell|sold|short|option|call|put option|live|margin)\b/i.test(input)) return null;
 
   const strict = parseStrictBuy(input, now, zone);
