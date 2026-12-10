@@ -3,6 +3,7 @@
  * means to the circle and to the account side, and which menus list it.
  */
 import table from '../../../contracts/telegram/commands.json';
+import { checkInOn } from '@/lib/preferences/check-in';
 
 export interface CommandRow {
   name: string;
@@ -22,5 +23,6 @@ export function commandMap(side: 'circle' | 'account'): ReadonlyMap<string, stri
 }
 
 export function menuFor(menu: Menu): Array<{ command: string; description: string }> {
-  return COMMANDS.filter((row) => row.menus?.includes(menu)).map((row) => ({ command: row.name, description: row.description }));
+  // A command that answers "not switched on yet" is not offered until it is.
+  return COMMANDS.filter((row) => row.menus?.includes(menu) && (row.name !== 'checkin' || checkInOn())).map((row) => ({ command: row.name, description: row.description }));
 }

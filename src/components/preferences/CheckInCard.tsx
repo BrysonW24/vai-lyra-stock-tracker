@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { accountSave } from '@/lib/account-save';
-import { CHECK_IN_ITEMS, checkInDue, type CheckInItem } from '@/lib/preferences/check-in';
+import { CHECK_IN_ITEMS, checkInDue, normaliseCheckIn, type CheckInItem } from '@/lib/preferences/check-in';
 import { loadDeviceProfile, saveDeviceProfile } from '@/lib/preferences/device';
 import { recordAnswer } from '@/lib/preferences/floor';
 import { ghostButtonClass, panelClass, primaryButtonClass } from '@/lib/ui';
@@ -15,7 +15,23 @@ export function CheckInCard() {
 
   useEffect(() => {
     const usage = getUsage();
-    setShow(checkInDue({ asked: Boolean(loadDeviceProfile().checkIn), since: usage.firstSeen, visits: usage.sessions }, Date.now()));
+    const due = checkInDue({ asked: Boolean(loadDeviceProfile().checkIn), since: usage.firstSeen, visits: usage.sessions }, Date.now());
+    setShow(due);
+    if (!due) return;
+    // An account answered once on another device is answered here too. A signed-out reader or a failed read changes nothing.
+    let live = true;
+    void fetch('/api/preferences')
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body: { profile?: { checkIn?: unknown } } | null) => {
+        const answered = normaliseCheckIn(body?.profile?.checkIn);
+        if (!live || !answered) return;
+        saveDeviceProfile({ checkIn: answered });
+        setShow(false);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
   }, []);
 
   const finish = (chosen: CheckInItem[]) => {
