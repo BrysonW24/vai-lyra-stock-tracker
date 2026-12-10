@@ -22,6 +22,7 @@ import { saveOnboardingBeat, type Beat } from '@/lib/onboarding-beat';
 import { saveOnboardingSummary } from '@/lib/onboarding-summary';
 import { loadOnboardingProgress, saveOnboardingProgress, clearOnboardingProgress } from '@/lib/onboarding-progress';
 import { isSupabaseConfigured, createSupabaseBrowserClient } from '@/lib/supabase/client';
+import { ChangeSetupMenu } from '@/components/onboarding/ChangeSetupMenu';
 import { OnboardingShell } from '@/components/onboarding/OnboardingShell';
 import { WelcomeHero } from '@/components/onboarding/WelcomeHero';
 import { OperatorProfileForm } from '@/components/onboarding/OperatorProfileForm';
@@ -91,6 +92,8 @@ export default function OnboardingPage() {
    * checklist question, and returns home after the last one.
    */
   const [singleBeat, setSingleBeat] = useState<Beat | null>(null);
+  /** `?replay=1` ("Change my setup"): pick one answer to change, never the whole flow from blanks. */
+  const [changing, setChanging] = useState(false);
   const addedHoldings = useRef(new Set<string>());
 
   // Mount: resume from a saved checkpoint if one exists (so a returning user picks up where they
@@ -102,6 +105,14 @@ export default function OnboardingPage() {
     // drop the resume checkpoint so the reveal plays again instead of resuming mid-flow.
     if (params?.get('fresh') === '1') {
       clearOnboardingProgress();
+    }
+    // ?replay=1 is "Change my setup". The questionnaire starts from blank defaults, and finishing
+    // it writes those over a saved book and saved answers - so a returning reader gets the list of
+    // single questions instead, each of which saves only its own answer.
+    if (params?.get('replay') === '1' && !params.get('beat')) {
+      setChanging(true);
+      setHydrated(true);
+      return;
     }
     // ?beat=homescreen deep-links straight to the Add-to-Home-Screen beat - for reviewing,
     // demos and screenshots without replaying the questionnaire. Preview-only: its onDone just
@@ -190,6 +201,9 @@ export default function OnboardingPage() {
     }
   }, [hydrated, state, currentStep, phase]);
 
+  if (hydrated && changing) {
+    return <ChangeSetupMenu soloMode={!isSupabaseConfigured()} />;
+  }
   if (!hydrated || !state) {
     return null;
   }

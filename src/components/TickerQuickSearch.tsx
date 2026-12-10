@@ -1,10 +1,26 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search } from 'lucide-react';
 import { searchUniverse } from '@/lib/universe';
 import { TickerLogo } from '@/components/TickerLogo';
+
+/**
+ * The hint has to fit the box (audit V4-012: it was cut to "Search a" at 375). Below Tailwind's
+ * `sm` the header has room for two words; on the narrowest phones, for one.
+ */
+const PHONE = '(max-width: 639px)';
+const NARROW = '(max-width: 359px)';
+type Room = 'narrow' | 'phone' | 'wide';
+const HINT: Record<Room, string> = { narrow: 'Search', phone: 'Search ticker', wide: 'Search a ticker - e.g. NVDA' };
+function onRoomChange(notify: () => void) {
+  const queries = [PHONE, NARROW].map((query) => window.matchMedia?.(query));
+  queries.forEach((query) => query?.addEventListener('change', notify));
+  return () => queries.forEach((query) => query?.removeEventListener('change', notify));
+}
+const room = (): Room =>
+  window.matchMedia?.(NARROW).matches ? 'narrow' : window.matchMedia?.(PHONE).matches ? 'phone' : 'wide';
 
 /**
  * Header ticker quick-search - a REAL control, not the old decorative "Search: NVDA" label
@@ -19,6 +35,8 @@ export function TickerQuickSearch() {
   const [focused, setFocused] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
+  // The server renders the desktop hint; a phone swaps to its own as it hydrates.
+  const hint = HINT[useSyncExternalStore<Room>(onRoomChange, room, () => 'wide')];
 
   const query = value.trim();
   const suggestions = useMemo(() => searchUniverse(query, 6), [query]);
@@ -55,7 +73,7 @@ export function TickerQuickSearch() {
           inputMode="search"
           autoComplete="off"
           aria-label="Search a ticker"
-          placeholder="Search a ticker - e.g. NVDA"
+          placeholder={hint}
           value={value}
           onChange={(e) => {
             setValue(e.target.value.toUpperCase());

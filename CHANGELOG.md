@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.180.71] - 2026-12-10
+
+The top bar fits a phone, and "Change my setup" works.
+
+### Changed
+
+- The wand button ("Guided setup") did nothing once setup was finished. It is now "Change my setup", it is also in the account menu so a phone has it, and it opens a short list: pick the one answer you want to change. Each one saves only that answer and adds to your book instead of replacing it.
+- On a phone the search box no longer cuts its hint to "Search a": it reads "Search ticker", and "What's new" moved into the account menu to make room. The logo, the Solo pill and the account button are full-size tap targets.
+- Alerts that are switched off read "Alerts off" in plain grey in both themes, not a red-dotted "Muted" pill that looked like a fault.
+- The sign-up nudge while you look around says "You are looking around", matching the welcome screen, with full-size buttons on a phone.
+
 ## [0.180.70] - 2026-12-10
 
 Simple home leads with setups, reads at a comfortable size, and never shows a figure before it is known.
@@ -3987,7 +3998,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.70...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.71...HEAD
+[0.180.71]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.70...v0.180.71
 [0.180.70]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.180.70
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0

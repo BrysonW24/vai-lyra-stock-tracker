@@ -146,3 +146,10 @@ export async function saveOnboardingBeat(beat: Beat, state: OnboardingState, opt
   }
   return failed;
 }
+
+/**
+ * Where "Change my setup" goes. Plain /onboarding sends anyone who has finished setup back home
+ * (middleware), so the button needs the replay address; the page then opens on the reader's own
+ * saved answers and book.
+ */
+export const CHANGE_SETUP_HREF = '/onboarding?replay=1';

@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { BellRing, BrainCircuit, LogIn, LogOut, Settings } from 'lucide-react';
+import { BellRing, BrainCircuit, LogIn, LogOut, Settings, Wand2 } from 'lucide-react';
 import { loadProfile } from '@/lib/account';
 import { ALERT_MODES, readAccountSnooze, snoozeEndLabel, useAlertPrefs } from '@/lib/alert-prefs';
 import { OPEN_ACCOUNT_MENU_EVENT } from '@/components/AlertStatusBadge';
+import { CHANGE_SETUP_HREF } from '@/lib/onboarding-beat';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { APP_VERSION, APP_VERSION_DATE, formatVersionDate } from '@/lib/version';
 
@@ -104,7 +105,7 @@ export function AccountMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Account menu"
-        className="grid h-9 w-9 place-items-center rounded-full border border-line-strong bg-panel text-lg leading-none transition hover:border-accent/60"
+        className="grid h-11 w-11 place-items-center rounded-full border border-line-strong bg-panel text-lg leading-none transition hover:border-accent/60 sm:h-9 sm:w-9"
       >
         <span aria-hidden>{avatar}</span>
       </button>
@@ -203,7 +204,7 @@ export function AccountMenu() {
             href="/account"
             role="menuitem"
             onClick={() => setOpen(false)}
-            className="flex items-center gap-2 px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink"
+            className="flex items-center gap-2 px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink max-sm:min-h-11"
           >
             <Settings size={15} className="text-ink-3" /> {soloMode ? 'Settings' : 'Account'}
           </Link>
@@ -211,7 +212,7 @@ export function AccountMenu() {
             href="/account/notifications"
             role="menuitem"
             onClick={() => setOpen(false)}
-            className="flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink"
+            className="flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink max-sm:min-h-11"
           >
             <BellRing size={15} className="text-ink-3" /> {soloMode ? 'Notification limits' : 'Notifications'}
           </Link>
@@ -219,16 +220,24 @@ export function AccountMenu() {
             href="/account/ai"
             role="menuitem"
             onClick={() => setOpen(false)}
-            className="flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink"
+            className="flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink max-sm:min-h-11"
           >
             <BrainCircuit size={15} className="text-ink-3" /> AI Settings
+          </Link>
+          <Link
+            href={CHANGE_SETUP_HREF}
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className="flex min-h-11 items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-ink-2 transition hover:bg-panel hover:text-ink"
+          >
+            <Wand2 size={15} className="text-ink-3" /> Change my setup
           </Link>
           {isSupabaseConfigured() && session !== 'out' && (
             <button
               type="button"
               role="menuitem"
               onClick={signOut}
-              className="flex w-full items-center gap-2 border-t border-line px-3 py-2.5 text-left text-sm text-negative-soft transition hover:bg-negative/10"
+              className="flex w-full items-center gap-2 border-t border-line px-3 py-2.5 text-left text-sm text-negative-soft transition hover:bg-negative/10 max-sm:min-h-11"
             >
               <LogOut size={15} /> Sign out
             </button>
@@ -238,7 +247,7 @@ export function AccountMenu() {
               href="/auth/signup"
               role="menuitem"
               onClick={() => setOpen(false)}
-              className="flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-blue-info transition hover:bg-panel"
+              className="flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-blue-info transition hover:bg-panel max-sm:min-h-11"
             >
               <LogIn size={15} /> Create a free account
             </Link>
@@ -248,10 +257,10 @@ export function AccountMenu() {
             href="/whats-new"
             role="menuitem"
             onClick={() => setOpen(false)}
-            className="flex items-center justify-between gap-2 border-t border-line px-3 py-2.5 text-[11px] text-ink-dim transition hover:bg-panel hover:text-ink-2"
+            className="flex items-center justify-between gap-2 border-t border-line px-3 py-2.5 text-[11px] text-ink-dim transition hover:bg-panel hover:text-ink-2 max-sm:min-h-11 max-sm:text-xs max-sm:text-ink-2"
           >
-            <span>What&apos;s new</span>
-            <span className="font-mono">
+            <span className="shrink-0 whitespace-nowrap">What&apos;s new</span>
+            <span className="text-right font-mono">
               v{APP_VERSION} <span className="opacity-60">· {formatVersionDate(APP_VERSION_DATE)}</span>
             </span>
           </Link>

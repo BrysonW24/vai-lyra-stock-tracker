@@ -65,6 +65,7 @@ import { BrandLogo } from '@/components/BrandLogo';
 import { DataUnavailable, needsLiveData } from '@/components/DataUnavailable';
 import { AlertStatusBadge } from '@/components/AlertStatusBadge';
 import { AccountMenu } from '@/components/AccountMenu';
+import { CHANGE_SETUP_HREF } from '@/lib/onboarding-beat';
 import { TickerQuickSearch } from '@/components/TickerQuickSearch';
 import { captureInteraction } from '@/lib/twin/capture';
 import { NavCustomizer } from '@/components/NavCustomizer';
@@ -368,11 +369,11 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
           className="glass-chrome sticky top-0 z-20 border-b border-line"
           style={{ paddingTop: 'env(safe-area-inset-top)' }}
         >
-          <div className="flex h-14 items-center gap-3 px-3 md:px-5">
+          <div className="flex h-14 items-center gap-1.5 px-3 sm:gap-3 md:px-5">
             <Link href="/" className="hidden min-w-[150px] items-center md:flex">
               <BrandLogo size={26} showWordmark />
             </Link>
-            <Link href="/" aria-label="Lyra home" className="flex min-h-11 min-w-8 shrink-0 items-center justify-center md:hidden">
+            <Link href="/" aria-label="Lyra home" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center md:hidden">
               <BrandLogo size={24} />
             </Link>
             <TickerQuickSearch />
@@ -467,12 +468,14 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               </span>
             </Link>
 
-            {/* Megaphone -> in-product changelog (Wiz pattern). Amber dot = an UNSEEN release. */}
+            {/* Megaphone -> in-product changelog (Wiz pattern). Amber dot = an UNSEEN release.
+                Not on a phone: the bar has no room for it there (it cut the search box to
+                "Search a"), and the account menu already carries "What's new". */}
             <Link
               href="/whats-new"
               title="What's new"
               aria-label="What's new"
-              className="relative grid h-11 w-11 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink sm:h-9 sm:w-9"
+              className="relative hidden h-9 w-9 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink sm:grid"
             >
               <Megaphone size={16} />
               {hasUnseenRelease && (
@@ -480,10 +483,12 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               )}
             </Link>
 
+            {/* Plain /onboarding sends a visitor who has finished setup straight back home, so
+                this button did nothing. The replay address opens it on their own answers. */}
             <Link
-              href="/onboarding"
-              title="Guided setup"
-              aria-label="Guided setup"
+              href={CHANGE_SETUP_HREF}
+              title="Change my setup"
+              aria-label="Change my setup"
               className="hidden h-9 w-9 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink sm:grid"
             >
               <Wand2 size={16} />
