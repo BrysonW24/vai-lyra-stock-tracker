@@ -23,6 +23,33 @@ import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useSplitHistory } from '@/lib/use-split-history';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
+import { AllColumnsButton, FIT_BOX, LIST_UNTIL, TABLE_FROM, hiddenColumns, showFrom, useAllColumns, useBoxRem, type ShowFrom } from '@/components/tables/fit';
+
+// Each holdings column: its fixed width, and the box width (rem) from which it has room to show
+// (0 = always). What a holder looks for first stays longest: the name, the plan, what it is worth
+// and the gain or loss always show; then what they paid, how long they have held it, the signal and
+// the action. Risk goes before those, and RSI and MACD go first of all. The columns showing at any
+// box width add up to no more than that width (the table shows from a 40rem box): 39.5rem always, 46 from 46, 53 from 54, 64 from 64,
+// 72 from 72, 77 from 77, 88.5 from 90, 95.5 from 96 and all 107.5 from 110.
+const COLUMNS = {
+  ticker: ['w-28', 0],
+  plan: ['w-48', 0],
+  weight: ['w-20', 77],
+  qty: ['w-20', 90],
+  avg: ['w-[6.5rem]', 46],
+  current: ['w-[6.5rem]', 90],
+  value: ['w-28', 0],
+  pnl: ['w-40', 0],
+  held: ['w-28', 54],
+  signal: ['w-44', 64],
+  rsi: ['w-16', 110],
+  macd: ['w-32', 110],
+  risk: ['w-28', 96],
+  action: ['w-32', 72],
+  remove: ['w-14', 0],
+} as const satisfies Record<string, readonly [string, ShowFrom]>;
+const COLUMN_FROMS = Object.values(COLUMNS).map(([, from]) => from);
+type ColumnName = keyof typeof COLUMNS;
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** Format an ISO YYYY-MM-DD purchase date as a short "5 Jun" label. */
@@ -54,6 +81,11 @@ export function PortfolioView({ data }: { data: DashboardData }) {
   const [lastTrade, setLastTrade] = useState('-');
   const [removing, setRemoving] = useState<string | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
+  const [allColumns, setAllColumns] = useAllColumns('holdings');
+  const [tableBox, tableBoxRem] = useBoxRem<HTMLDivElement>();
+  /** Header cell: width plus when it shows. Body cell: when it shows. */
+  const head = (name: ColumnName) => `px-3 py-2 ${COLUMNS[name][0]} ${showFrom(COLUMNS[name][1], allColumns)}`;
+  const cell = (name: ColumnName) => `px-3 py-2 ${showFrom(COLUMNS[name][1], allColumns)}`;
   // Client-side clock for CGT badges; set after mount to keep SSR/CSR markup identical.
   const [todayIso, setTodayIso] = useState('');
   useEffect(() => {
@@ -184,9 +216,11 @@ export function PortfolioView({ data }: { data: DashboardData }) {
 
       {holdings.length > 0 && <PortfolioFrame holdings={holdings} />}
 
-      <section className="grid gap-3 xl:grid-cols-[1fr_340px]">
+      {/* The holdings take the full width; the forms sit in a row underneath, reached by Add holding. */}
+      <section className="grid gap-3">
         <div className="terminal-panel overflow-hidden rounded-panel">
-          <div className="border-b border-line px-3 py-3">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-3 py-3">
+            <div className="min-w-0 flex-1 basis-64">
             <h1 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Portfolio holdings</h1>
             {/* Provenance copy matches the mode - Solo rows are computed on-device, not
                 middleware overlay outputs (2026-08-14 audit). */}
@@ -195,6 +229,18 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                 ? 'Values, risk and next step are worked out by the Lyra engine, not on this screen.'
                 : 'Values, risk states, and action states are computed on this device from the latest market snapshot, using the same engine rules.'}
             </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {holdings.length > 0 && <AllColumnsButton all={allColumns} onChange={setAllColumns} hidden={hiddenColumns(COLUMN_FROMS, tableBoxRem)} />}
+              {/* From a tablet up the form is below the whole table; on a phone it already follows the list. */}
+              <a
+                href="#add-holding"
+                className="hidden h-8 items-center gap-1.5 rounded-cell border border-line-strong bg-panel px-2 text-[11px] font-semibold text-ink-title transition hover:border-accent hover:text-accent md:flex"
+              >
+                <Plus size={14} aria-hidden="true" />
+                Add holding
+              </a>
+            </div>
           </div>
 
           {removeError && (
@@ -216,25 +262,27 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                 </p>
               )}
               {/* relative: keeps the header's screen-reader label inside this scroll box, not past the page edge */}
-              <div className="relative hidden overflow-x-auto md:block">
-                <table className="min-w-[1180px] text-left text-xs">
+              <div ref={tableBox} className={FIT_BOX}>
+              <div data-view="table" className={`relative ${TABLE_FROM} overflow-x-auto`}>
+                <table className={`w-full table-fixed text-left text-xs ${allColumns ? 'min-w-[108rem]' : ''}`}>
                   <thead className="bg-chrome font-mono uppercase text-ink-3">
                     <tr>
-                      <th className="px-3 py-2">Ticker</th>
-                      <th className="px-3 py-2">Your plan</th>
-                      <th className="px-3 py-2">Weight</th>
-                      <th className="px-3 py-2">Qty</th>
-                      <th className="px-3 py-2">Avg Price</th>
-                      <th className="px-3 py-2">Current</th>
-                      <th className="px-3 py-2">Market Value</th>
-                      <th className="px-3 py-2">Held</th>
-                      <th className="px-3 py-2">Signal</th>
-                      <th className="px-3 py-2">RSI</th>
-                      <th className="px-3 py-2">MACD</th>
-                      <th className="px-3 py-2">Risk</th>
-                      <th className="px-3 py-2">Action</th>
-                      <th className="px-3 py-2">Unrealised P/L</th>
-                      <th className="px-3 py-2 text-right"><span className="sr-only">Remove</span></th>
+                      <th className={head('ticker')}>Ticker</th>
+                      <th className={head('plan')}>Your plan</th>
+                      <th className={head('weight')}>Weight</th>
+                      <th className={head('qty')}>Qty</th>
+                      <th className={head('avg')}>Avg Price</th>
+                      <th className={head('current')}>Current</th>
+                      <th className={head('value')}>Market Value</th>
+                      {/* The gain or loss is the figure people look for first, so it sits beside the value. */}
+                      <th className={head('pnl')}>Unrealised P/L</th>
+                      <th className={head('held')}>Held</th>
+                      <th className={head('signal')}>Signal</th>
+                      <th className={head('rsi')}>RSI</th>
+                      <th className={head('macd')}>MACD</th>
+                      <th className={head('risk')}>Risk</th>
+                      <th className={head('action')}>Action</th>
+                      <th className={`${head('remove')} text-right`}><span className="sr-only">Remove</span></th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
@@ -246,13 +294,16 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                             {holding.symbol} <ArrowUpRight size={11} />
                           </Link>
                         </td>
-                        <td className={`min-w-[12rem] px-3 py-2 ${statusFor(holding).due ? 'text-accent' : 'text-ink-2'}`}>{statusFor(holding).text}</td>
-                        <td className="px-3 py-2">{weightText(holding)}</td>
-                        <td className="px-3 py-2">{formatQuantity(holding.quantity)}</td>
-                        <td className="px-3 py-2">{hasCost(holding) ? formatCurrency(holding.averagePrice, holding.currency) : '-'}</td>
-                        <td className="px-3 py-2">{formatCurrency(holding.currentPrice, holding.currency)}</td>
+                        <td className={`px-3 py-2 ${statusFor(holding).due ? 'text-accent' : 'text-ink-2'}`}>{statusFor(holding).text}</td>
+                        <td className={cell('weight')}>{weightText(holding)}</td>
+                        <td className={cell('qty')}>{formatQuantity(holding.quantity)}</td>
+                        <td className={cell('avg')}>{hasCost(holding) ? formatCurrency(holding.averagePrice, holding.currency) : '-'}</td>
+                        <td className={cell('current')}>{formatCurrency(holding.currentPrice, holding.currency)}</td>
                         <td className="px-3 py-2">{formatCurrency(holding.marketValue, holding.currency)}</td>
-                        <td className="px-3 py-2">
+                        <td className={`px-3 py-2 ${gainTone(holding)}`}>
+                          {hasCost(holding) ? `${formatCurrency(holding.unrealisedPnl, holding.currency)} / ${formatPercent(holding.unrealisedPnlPercent)}${splitCaveat(holding)}` : NO_COST}
+                        </td>
+                        <td className={cell('held')}>
                           {(() => {
                             const cgt = cgtStatusFor(holding.purchaseDate, todayIso);
                             if (!cgt) return <span className="text-ink-dim">-</span>;
@@ -271,26 +322,23 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                             those rows say "not scanned" instead (2026-08-11 audit). */}
                         {holding.scanned === false ? (
                           <>
-                            <td className="px-3 py-2 text-ink-dim">- <span className="text-[10px]">{holding.retired ? 'no longer covered, not priced' : 'not scanned, price only'}</span></td>
-                            <td className="px-3 py-2 text-ink-dim">-</td>
+                            <td className={`${cell('signal')} text-ink-dim`}>- <span className="text-[10px]">{holding.retired ? 'no longer covered, not priced' : 'not scanned, price only'}</span></td>
+                            <td className={`${cell('rsi')} text-ink-dim`}>-</td>
                           </>
                         ) : (
                           <>
-                            <td className="px-3 py-2">
-                              <div className="flex items-center gap-2">
+                            <td className={cell('signal')}>
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                                 <span>{holding.signalScore} <span className={toneClass(holding.scoreDelta)}>{formatSignedNumber(holding.scoreDelta, 0)}</span></span>
                                 <StatusBadge status={holding.signalStatus} />
                               </div>
                             </td>
-                            <td className="px-3 py-2">{formatNumber(holding.rsi)}</td>
+                            <td className={cell('rsi')}>{formatNumber(holding.rsi)}</td>
                           </>
                         )}
-                        <td className="px-3 py-2">{holding.macdState}</td>
-                        <td className="px-3 py-2">{holding.riskState.replaceAll('_', ' ')}</td>
-                        <td className="px-3 py-2 text-accent">{holding.scanned === false ? '-' : holding.suggestedAction}</td>
-                        <td className={`px-3 py-2 ${gainTone(holding)}`}>
-                          {hasCost(holding) ? `${formatCurrency(holding.unrealisedPnl, holding.currency)} / ${formatPercent(holding.unrealisedPnlPercent)}${splitCaveat(holding)}` : NO_COST}
-                        </td>
+                        <td className={cell('macd')}>{holding.macdState}</td>
+                        <td className={cell('risk')}>{holding.riskState.replaceAll('_', ' ')}</td>
+                        <td className={`${cell('action')} text-accent`}>{holding.scanned === false ? '-' : holding.suggestedAction}</td>
                         <td className="px-2 py-2 text-right">
                           <button
                             type="button"
@@ -309,7 +357,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                 </table>
               </div>
 
-              <div className="divide-y divide-line md:hidden">
+              <div data-view="list" className={`divide-y divide-line ${LIST_UNTIL}`}>
                 {holdings.map((holding) => (
                   <div className="relative" key={holding.id ?? holding.symbol}>
                     <Link prefetch={false} href={`/tickers/${holding.symbol}`} className="block px-3 py-2.5 pr-12">
@@ -351,12 +399,19 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                   </div>
                 ))}
               </div>
+              </div>
             </>
           )}
         </div>
 
-        <aside className="space-y-3">
-          <section className="terminal-panel rounded-panel p-3">
+        {/*
+          Under the table: the two forms side by side, and the two short per-holding cards (your plans,
+          the signal overlay) together, so a short card never sits as a strip between two tall forms.
+          Tablet: forms on the first row, the two cards on the second. Desktop: the forms in two
+          columns and the two cards stacked in the third. A phone keeps the order they are written in.
+        */}
+        <aside className={`grid items-start gap-3 md:grid-cols-2 ${holdings.length > 0 ? 'xl:grid-cols-3 xl:grid-rows-[auto_1fr]' : ''} [&>*]:min-w-0`}>
+          <section id="add-holding" className="terminal-panel scroll-mt-24 rounded-panel p-3 md:col-start-1 md:row-start-1 xl:row-span-2">
             <div className="flex items-center gap-2">
               <Plus className="text-accent" size={16} />
               <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Add holding</h2>
@@ -366,9 +421,13 @@ export function PortfolioView({ data }: { data: DashboardData }) {
             </div>
           </section>
 
-          {holdings.length > 0 && <HoldingPlans splitHistory={splitHistory} holdings={holdings} solo={soloMode} todayIso={todayIso} onRead={setPlanRead} />}
+          {holdings.length > 0 && (
+            <div data-card="plans" className="md:col-start-1 md:row-start-2 xl:col-start-3 xl:row-start-1">
+              <HoldingPlans splitHistory={splitHistory} holdings={holdings} solo={soloMode} todayIso={todayIso} onRead={setPlanRead} />
+            </div>
+          )}
 
-          <section className="terminal-panel rounded-panel p-3">
+          <section data-card="import" className="terminal-panel rounded-panel p-3 md:col-start-2 md:row-start-1 xl:row-span-2">
             <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Import from your broker</h2>
             <div className="mt-3">
               <ImportHoldings heldSymbols={holdings.map((holding) => holding.symbol)} />
@@ -376,7 +435,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
           </section>
 
           {holdings.length > 0 && (
-            <section className="terminal-panel rounded-panel p-3">
+            <section data-card="overlay" className="terminal-panel rounded-panel p-3 md:col-start-2 md:row-start-2 xl:col-start-3 xl:row-start-2">
               <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Portfolio signal overlay</h2>
               <div className="mt-3 space-y-3">
                 {holdings.map((holding) => (
