@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.81',
+    date: '2026-12-11',
+    title: 'Import Save says what it waits for',
+    highlights: [
+      'When no holding is ticked in an import, Save says to tick one, and can still be reached with the keyboard.',
+    ],
+  },
+  {
     version: '0.195.80',
     date: '2026-12-11',
     title: 'Small controls are 44px on a touch screen',

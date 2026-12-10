@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.195.81] - 2026-12-11
+
+Import Save says what it waits for.
+
+### Changed
+
+- When no holding is ticked in an import, Save says to tick one, and can still be reached with the keyboard.
+
 ## [0.195.80] - 2026-12-11
 
 Small controls are 44px on a touch screen.
@@ -4273,7 +4281,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.80...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.81...HEAD
+[0.195.81]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.80...v0.195.81
 [0.195.80]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.0...v0.195.80
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0

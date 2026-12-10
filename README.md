@@ -442,6 +442,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.195.81  2026-12-11  Import Save says what it waits for
 0.195.80  2026-12-11  Small controls are 44px on a touch screen
 0.195.0  2026-12-11  Train 39: all seven Change my setup rows, watchlist and nav fixes, honest wording, three-item Home lists
 0.194.0  2026-12-11  Train 38: a true privacy line, honest provenance, stored-scan wording, open models first
@@ -845,7 +846,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(402 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(403 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

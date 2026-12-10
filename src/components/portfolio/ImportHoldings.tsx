@@ -231,12 +231,22 @@ export function ImportHoldings({ heldSymbols }: { heldSymbols: string[] }) {
             </label>
           )}
 
+          {/* Save waits for at least one holding; it says what to do, tied to the button (row 583). */}
+          {chosen.length === 0 && (
+            <p id="import-save-why" className={`${small} text-ink-3`}>
+              {parsed.rows.length === 0 ? 'Nothing in this file reads as a holding yet - fix the lines above or pick another file.' : 'Tick at least one holding above to save it.'}
+            </p>
+          )}
           <div className="flex gap-2">
             <button
               type="button"
-              onClick={save}
-              disabled={saving || chosen.length === 0}
-              className="min-h-[44px] flex-1 rounded-cell border border-accent-border bg-accent-tint px-3 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:brightness-110 disabled:opacity-50"
+              onClick={() => {
+                if (chosen.length > 0) void save();
+              }}
+              disabled={saving}
+              aria-disabled={chosen.length === 0}
+              aria-describedby={chosen.length === 0 ? 'import-save-why' : undefined}
+              className="min-h-[44px] flex-1 rounded-cell border border-accent-border bg-accent-tint px-3 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:brightness-110 disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
             >
               {saving ? 'Saving...' : `Save ${names(chosenNames.length)}`}
             </button>
