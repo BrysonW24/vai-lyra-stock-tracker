@@ -13,11 +13,6 @@ export function isLiveAward(award: Pick<GovAward, 'id'>): boolean {
 
 const KIND_ICON: Record<GovAward['kind'], LucideIcon> = { contract: FileText, grant: Award };
 
-/** A live award is a USAspending row (its id is built as `usa-...`); every other award is a curated example. */
-export function isLiveAward(award: GovAward): boolean {
-  return award.id.startsWith('usa-');
-}
-
 /**
  * Audit V4-065: every amount names its currency. Australian amounts already read "A$"; a US amount
  * written "$3.1B" becomes "US$3.1B" so it is never read as Australian dollars beside them.
