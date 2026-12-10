@@ -9,8 +9,16 @@ afterEach(cleanup);
 const sig = { rsi: 33.7, macdHistogram: -0.12, macdState: 'Negative', distanceFromLow: 4, priceVsSma200: -33.9, volumeRatio: 0.73 } as unknown as SignalRow;
 
 describe('trend word follows the trend score', () => {
-  it.each([[0, 'weak trend'], [50, 'mixed trend'], [95, 'constructive trend']])('a factor at %i percent of its max reads %s', (pct, word) => {
+  it.each([[0, 'weak trend'], [50, 'mixed trend']])('a factor at %i percent of its max reads %s', (pct, word) => {
     expect(reading(sig, 'trendScore', pct).band).toBe(word);
+  });
+  // The engine gives 10 of 15 only up to 5% below the average, so a high score pairs with a price at or above the line,
+  // or at most a few percent under it: never a third under.
+  it('a factor at 95 percent with the price above the average reads constructive trend', () => {
+    expect(reading({ ...sig, priceVsSma200: 4 } as unknown as SignalRow, 'trendScore', 95).band).toBe('constructive trend');
+  });
+  it('a factor at 95 percent with the price 3% under the average reads holding near its average', () => {
+    expect(reading({ ...sig, priceVsSma200: -3 } as unknown as SignalRow, 'trendScore', 95).band).toBe('holding near its average');
   });
   it('a strong trend score with the price below the average is not called constructive', () => {
     const below = { ...sig, priceVsSma200: -3.2 } as unknown as SignalRow;
