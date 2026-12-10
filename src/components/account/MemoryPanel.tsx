@@ -81,10 +81,21 @@ export function MemoryPanel({ signedIn, solo }: { signedIn: boolean; solo: boole
               maxLength={280}
               className="min-h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-2.5 text-sm text-ink-title outline-none focus:border-accent"
             />
-            <button type="submit" disabled={busy || !draft.trim()} className={`${button} border-positive/40 bg-positive-tint text-positive`}>
+            <button
+              type="submit"
+              disabled={busy}
+              aria-disabled={!draft.trim()}
+              aria-describedby={!draft.trim() ? 'memory-add-why' : undefined}
+              className={`${button} border-positive/40 bg-positive-tint text-positive aria-disabled:opacity-40`}
+            >
               Add
             </button>
           </form>
+          {!draft.trim() && (
+            <p id="memory-add-why" className="text-xs text-ink-3">
+              Type something for Lyra to remember, then add it.
+            </p>
+          )}
 
           {asking ? (
             <div className="space-y-2 rounded-cell border border-line-strong p-2.5">

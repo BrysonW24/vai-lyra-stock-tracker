@@ -6,13 +6,37 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.192.30] - 2026-12-10
+## [0.193.40] - 2026-12-10
 
 Signal Radar: company sizes order the list and label each name.
 
 ### Changed
 
 - Each name on the Signal Radar now shows its size band (micro to mega) beside the company name, and the sort menu offers Company size, largest first, and My company sizes first (the sizes you ticked at setup). Sizes come from the weekly reference list, with Australian-dollar caps converted to US dollars first; a name with no cap or no rate has no band and is never guessed.
+
+## [0.193.0] - 2026-12-11
+
+Train 37.
+
+### Changed
+
+- One portfolio total across currencies: A book held in two currencies (say US shares in an Australian dollar account) now shows one total in your account currency, with the exchange rate and its date written beside it, instead of listing the other currency apart.
+- The crossover engine: when several independent sources are active on one name: A new engine counts independent source families (filings, insider buying, 13F, awards, price and volume, market events, news) that are unusually active on one name or theme in a 10-trading-day window. It lists the sources with links and never gives a direction. Nothing is shown on a screen yet.
+- Subscribe: topic buttons are easy to tap on a phone: On a phone the topic buttons on Subscribe and the Lyra link home are now 44px tall, and the Themes and Desks labels sit on their own line above their buttons, so Themes is no longer cut off.
+- Help tips stay on the screen and open the topic; the 404 page says Home and has a search: The small question-mark tips fit a phone: a tip that would run off the right edge opens to the left instead, it no longer inherits the capitals and spacing of the heading it sits in, and the question mark is a 44px tap target.
+- Data honesty fixes: dates, skipped scans, example awards, IPO unknowns, tax day: The smart money page now takes each event's date, outlet and link from the news feed's own headline, not from the model. A scan the market-hours guard skipped is no longer shown as the last scan. Example award rows are marked one by one, an IPO page with no valuation says so instead of showing $0.0B or an arbitrary top row, and a moved earnings date no longer leaves a duplicate on the calendar.
+- The broker import takes a dropped file and says what happens to it; the README model pictures say they are design art: The broker import screen takes a file dropped on it as well as one chosen, and says in plain lines that the file is read on your device and only the rows you tick are sent when you press Save, that it is a record and not tax advice, and that Lyra is in pilot so each row should be checked against your broker.
+- Filings, Your Activity and the paper bot read clearly in both themes: Filings now follows the light or dark theme; its labels and row lines were drawn in fixed dark colours and some were hard to read.
+- The Solo badge says what Solo means when you tap it; the feedback form has labels and phone-sized fields: Tapping the Solo badge in the top bar now says that everything is saved on this device and Solo sends no alerts, where before the explanation was a hover tip a phone never shows.
+- Buttons that are waiting on you say what they need: Send feedback, Unlock, adding a fact to memory, saving a trade reason and each step of adding a holding now say in words what they wait for, and can still be reached with the keyboard.
+- A Today page about your own holdings: A new page at /today, in three lines about your own holdings and watchlist: your book on the day, the events for those names today and tonight, and what needs you. It says nothing needs you only when every figure behind that is present and current. Home and the menu are unchanged.
+- Design note: any listed company can be opened: A design note (lyra-architecture/drafts/any-company.md) for finding and opening any listed company: sources per market, search, a three-tier page for names nobody follows, rate limits and what is shown when a market is not covered. No code yet.
+- Crossover: families of source unusually active on one name: A nightly job now finds names (and themes) that two or more independent families of source (federal awards, market moves, news, Lyra's own scan) are unusually active on, each measured against the name's own history, and keeps each with its sources and links. It describes attention, never direction or a forecast. No screen ranks by it yet. Needs migration 101.
+- Simple home uses two columns on a wide screen: On a screen 1100px wide or more, Simple home now shows two columns: the setups, your book, your watchlist and the economy on the left, and what moved, government awards, small caps and themes on the right. A phone still gets one column.
+- Add holding and plans never change a number you typed: A half-typed fee or plan level such as 1e is refused with a sentence, not saved as nothing.
+- The left rail names every icon: On a wide screen the left rail showed seven small pictures with no words, and the names only appeared on hover. Each icon now has its name under it: Home, Portfolio and the rest, with Explore at the bottom.
+- Migration headers say what is live: The headers of migrations 093, 094 and 095 now say they are applied to the live database instead of not applied. Words only; the SQL is unchanged.
+- Home: Expand all and Reset are readable and easy to tap on a phone: The Expand all / Collapse all and Reset buttons above your holdings on Home are 12px text, no longer 11px, and 44px tall on a phone so they are easy to tap.
 
 ## [0.192.0] - 2026-12-11
 
@@ -4220,8 +4244,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.30...HEAD
-[0.192.30]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.0...v0.192.30
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.193.40...HEAD
+[0.193.40]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.193.0...v0.193.40
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
