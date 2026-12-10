@@ -1,4 +1,4 @@
--- 087_buy_keeps_purchase_date.sql
+-- 088_buy_keeps_purchase_date.sql
 -- Board row 397 (audit v3 B19). log_buy_trade set purchase_date = current_date on EVERY buy into a
 -- held lot, so a chat-logged add of $500 turned a lot held for 707 days into "held 0d" for all of
 -- its shares, and undo_trade_log (026) did not restore the old date.
