@@ -11,6 +11,8 @@ export interface RowFigure {
   figure: Figure;
   missing: string;
   label?: string;
+  /** Show `label` as visible text beside the figure (a percent with no word is ambiguous), not only for screen readers. */
+  showLabel?: boolean;
   /** Overrides the colour the sign would give, for a figure that cannot be trusted yet. */
   tone?: Tone;
 }
@@ -58,7 +60,7 @@ export function ListRow(props: RowProps) {
         <span className="flex max-w-[55%] shrink-0 flex-col items-end text-right">
           {props.figures.map((item, i) => (
             <span key={i} className="block">
-              {item.label && <span className="sr-only">{item.label}: </span>}
+              {item.label && (item.showLabel ? <span className="mr-1 text-xs text-ink-3">{item.label}</span> : <span className="sr-only">{item.label}: </span>)}
               <FigureText figure={item.figure} missing={item.missing} tone={item.tone} />
             </span>
           ))}
