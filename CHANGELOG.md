@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.186.134] - 2026-12-11
+
+The schema check no longer fails for half of every day.
+
+### Changed
+
+- The check that builds the whole database from nothing and tests a chat buy's fee and day failed whenever the database's day was the same as the latest day on earth: from 00:00 to 10:00 UTC (11am to 9pm in Sydney), which would have turned every pull request red for those hours. Two test lots now differ by price, so they can never collide. Nothing the check proves has changed, and nothing in the app changed.
+
 ## [0.186.0] - 2026-12-11
 
 Train 30: filings in the right units, a link to every news source, honest signed-out screens, phone screens you can read.
@@ -4099,7 +4107,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.134...HEAD
+[0.186.134]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.186.134
 [0.186.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.185.0...v0.186.0
 [0.185.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.184.0...v0.185.0
 [0.184.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.183.0...v0.184.0

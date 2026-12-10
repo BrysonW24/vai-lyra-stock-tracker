@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.186.134',
+    date: '2026-12-11',
+    title: 'The schema check no longer fails for half of every day',
+    highlights: [
+      'The check that builds the whole database from nothing and tests a chat buy\'s fee and day failed whenever the database\'s day was the same as the latest day on earth: from 00:00 to 10:00 UTC (11am to 9pm in Sydney), which would have turned every pull request red for those hours. Two test lots now differ by price, so they can never collide. Nothing the check proves has changed, and nothing in the app changed.',
+    ],
+  },
+  {
     version: '0.186.0',
     date: '2026-12-11',
     title: 'Train 30: filings in the right units, a link to every news source, honest signed-out screens, phone screens you can read',
