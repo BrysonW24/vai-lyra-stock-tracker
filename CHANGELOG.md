@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.189.27] - 2026-12-10
+
+Design note: any listed company can be opened.
+
+### Changed
+
+- A design note (lyra-architecture/drafts/any-company.md) for finding and opening any listed company: sources per market, search, a three-tier page for names nobody follows, rate limits and what is shown when a market is not covered. No code yet.
+
 ## [0.189.0] - 2026-12-11
 
 Train 33: one write per exchange day, honest Solo charts, plain words, a market story, chat trades.
@@ -4141,7 +4149,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.27...HEAD
+[0.189.27]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.189.27
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
 [0.188.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.187.0...v0.188.0
 [0.187.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.186.0...v0.187.0

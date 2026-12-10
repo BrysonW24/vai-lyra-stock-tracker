@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.189.27',
+    date: '2026-12-10',
+    title: 'Design note: any listed company can be opened',
+    highlights: [
+      'A design note (lyra-architecture/drafts/any-company.md) for finding and opening any listed company: sources per market, search, a three-tier page for names nobody follows, rate limits and what is shown when a market is not covered. No code yet.',
+    ],
+  },
+  {
     version: '0.189.0',
     date: '2026-12-11',
     title: 'Train 33: one write per exchange day, honest Solo charts, plain words, a market story, chat trades',
