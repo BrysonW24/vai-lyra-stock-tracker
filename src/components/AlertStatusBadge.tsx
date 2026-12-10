@@ -27,6 +27,8 @@ export function AlertStatusBadge() {
   // without a reload: signing in, coming back to the tab, or the network returning.
   const [state, setState] = useState<'checking' | 'signed-out' | 'failed' | 'ok'>(soloMode ? 'ok' : 'checking');
   const [reason, setReason] = useState(false);
+  // Solo: the tap says what Solo means. A phone never shows the hover title (audit V4-137).
+  const [soloNote, setSoloNote] = useState(false);
   const lastRead = useRef(0);
   // The account the badge last read. A different one, or none, drops whatever the last account showed.
   const userRef = useRef<string | null>(null);
@@ -102,15 +104,30 @@ export function AlertStatusBadge() {
 
   if (soloMode) {
     return (
-      <button
-        type="button"
-        onClick={open}
-        title="Solo: in-console signals only; no background notification delivery"
-        className={`${pill} ${quiet}`}
-      >
-        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-ink-3" />
-        Solo
-      </button>
+      <span className="relative inline-flex">
+        <button
+          type="button"
+          onClick={() => setSoloNote((shown) => !shown)}
+          aria-expanded={soloNote}
+          title="Solo: in-console signals only; no background notification delivery"
+          className={`${pill} ${quiet}`}
+        >
+          <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-ink-3" />
+          Solo
+        </button>
+        {soloNote && (
+          <>
+            <span className="fixed inset-0 z-40" onClick={() => setSoloNote(false)} aria-hidden />
+            <span
+              role="status"
+              data-solo-note
+              className="absolute right-0 top-full z-50 mt-1 block w-56 max-w-[calc(100vw-1.5rem)] rounded-cell border border-line-strong bg-chrome p-2.5 text-left text-xs leading-snug text-ink-2 shadow-2xl"
+            >
+              Everything is saved on this device. Solo sends no alerts.
+            </span>
+          </>
+        )}
+      </span>
     );
   }
 
