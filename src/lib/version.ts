@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.191.33',
+    date: '2026-12-11',
+    title: 'Add holding and plans never change a number you typed',
+    highlights: [
+      'A half-typed fee or plan level such as 1e is refused with a sentence, not saved as nothing.',
+      'On Solo, adding a name you already hold asks whether to add the shares to it or replace it, and averages the cost by shares when you add.',
+    ],
+  },
+  {
     version: '0.191.0',
     date: '2026-12-11',
     title: 'Train 35: setup that never replaces what you saved, a truthful privacy page, readable examples, phone fixes',

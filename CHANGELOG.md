@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.191.33] - 2026-12-11
+
+Add holding and plans never change a number you typed.
+
+### Changed
+
+- A half-typed fee or plan level such as 1e is refused with a sentence, not saved as nothing.
+- On Solo, adding a name you already hold asks whether to add the shares to it or replace it, and averages the cost by shares when you add.
+
 ## [0.191.0] - 2026-12-11
 
 Train 35: setup that never replaces what you saved, a truthful privacy page, readable examples, phone fixes.
@@ -4177,7 +4186,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.33...HEAD
+[0.191.33]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...v0.191.33
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0

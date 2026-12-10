@@ -415,6 +415,7 @@
       "section": "Supabase access layers",
       "paths": [
         "src/lib/supabase/",
+        "src/lib/merge-lots.ts",
         "src/lib/cache.ts",
         "src/lib/today-here.ts",
         "src/lib/data.ts",
