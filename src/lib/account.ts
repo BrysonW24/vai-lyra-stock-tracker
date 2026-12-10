@@ -155,6 +155,117 @@ export const saveAgent = (value: AgentSettings) => save(KEYS.agent, value);
 /** The button that does it, named the same wherever the reader is told to press it. */
 export const CLEAR_LOCAL_LABEL = 'Clear local data (this device)';
 
+/** Every key Lyra owns in this browser starts this way. The clear goes by it; the copy goes by LOCAL_COPY_KEYS. */
+const LYRA_KEY = /^lyra[._:-]/;
+
+/**
+ * What the clear button removes, in the reader's words. The confirm sheet prints this list, so a
+ * new kind of thing kept in this browser is added here when it is added to the app.
+ */
+export const CLEAR_LOCAL_REMOVES = [
+  'Your holdings',
+  'Your watchlist',
+  'Your plan for each holding',
+  'Your trade log and the reasons you wrote',
+  'Your profile (name, email, currency, region)',
+  'Your PIN lock',
+  'Any AI key you entered',
+  'Your community voting key',
+  'Your preferences, alert settings and screen layout',
+  'Saved prompts, research notes and setup answers',
+] as const;
+
+/** What a copy leaves out, said in the sheet and in the file itself. */
+export const LOCAL_COPY_LEAVES_OUT = 'Your PIN, any AI key, any Slack link and your community voting key are left out of the copy.';
+
+/**
+ * What a copy may carry: each key by its name and, for a key that holds a secret beside ordinary
+ * settings, the fields that may go. Anything not named here is left out, so a new key or field
+ * that identifies the reader or unlocks something stays out of the file until it is added here on
+ * purpose. The clear still goes by the prefix: it removes everything, named here or not.
+ */
+const LOCAL_COPY_KEYS: Readonly<Record<string, 'all' | readonly string[]>> = {
+  'lyra.portfolio.holdings': 'all',
+  'lyra.watchlist.items': 'all',
+  'lyra.holding.plans': 'all',
+  'lyra.trades.logs': 'all',
+  'lyra.trade.reasons': 'all',
+  [KEYS.profile]: 'all',
+  // Not apiKey.
+  [KEYS.ai]: ['mode', 'provider', 'model'],
+  // Not slackWebhook.
+  [KEYS.notifications]: ['telegramEnabled', 'telegramChatId', 'whatsappPhone'],
+  [KEYS.agent]: 'all',
+  'lyra.preferences.v1': 'all',
+  'lyra.alertPrefs': 'all',
+  'lyra.notificationPrefs.v1': 'all',
+  'lyra.chartIndicators.v2': 'all',
+  'lyra.commandLayout.v1': 'all',
+  'lyra.insightMode.v1': 'all',
+  'lyra.metricStripOrder.v1': 'all',
+  'lyra.momentumSlots': 'all',
+  'lyra.nav.primaries.v1': 'all',
+  'lyra.savedPrompts.v1': 'all',
+  'lyra.researchQueue.v1': 'all',
+  'lyra.onboarding.summary': 'all',
+  'lyra.onboarding.progress': 'all',
+};
+
+export interface LocalCopy {
+  app: 'lyra';
+  kind: 'local-copy';
+  savedAt: string;
+  note: string;
+  /** Each thing this browser held, under the name it is stored by. */
+  data: Record<string, unknown>;
+}
+
+/**
+ * One file of what the reader keeps in this browser: their book, profile, settings and notes.
+ * It is built from LOCAL_COPY_KEYS, so the PIN hash, the AI key, the Slack link, the community
+ * voting key and any key nobody has named are not in it. A value that is not JSON is kept as text.
+ */
+export function buildLocalCopy(storage: Storage, now: Date = new Date()): LocalCopy {
+  const data: Record<string, unknown> = {};
+  for (const [key, allowed] of Object.entries(LOCAL_COPY_KEYS)) {
+    const raw = storage.getItem(key);
+    if (raw === null) continue;
+    let value: unknown = raw;
+    try {
+      value = JSON.parse(raw);
+    } catch {
+      /* kept as text */
+    }
+    if (allowed !== 'all') {
+      // Only the named fields of a stored object go. Anything else under this key goes nowhere.
+      if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+      const fields = value as Record<string, unknown>;
+      value = Object.fromEntries(allowed.filter((field) => field in fields).map((field) => [field, fields[field]]));
+    }
+    data[key] = value;
+  }
+  return { app: 'lyra', kind: 'local-copy', savedAt: now.toISOString(), note: LOCAL_COPY_LEAVES_OUT, data };
+}
+
+/** Hand the reader the copy as one JSON file. False when this browser would not allow it. */
+export function downloadLocalCopy(now: Date = new Date()): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const copy = buildLocalCopy(window.localStorage, now);
+    const url = URL.createObjectURL(new Blob([JSON.stringify(copy, null, 2)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `lyra-copy-${now.toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Wipe every Lyra-owned localStorage key (account, prefs, board slots, banners…). */
 export function clearAllLocalData(): void {
   if (typeof window === 'undefined') return;
@@ -162,7 +273,7 @@ export function clearAllLocalData(): void {
     const toRemove: string[] = [];
     for (let i = 0; i < window.localStorage.length; i++) {
       const key = window.localStorage.key(i);
-      if (key && /^lyra[._:-]/.test(key)) toRemove.push(key);
+      if (key && LYRA_KEY.test(key)) toRemove.push(key);
     }
     toRemove.forEach((key) => window.localStorage.removeItem(key));
     window.sessionStorage.removeItem(UNLOCK_FLAG);
