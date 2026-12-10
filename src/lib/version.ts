@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.181.17',
+    date: '2026-12-10',
+    title: 'Open models answer first',
+    highlights: [
+      'Chat, explain-signal and the daily brief now try the free open models first, even for signed-in readers who are entitled to the house key. Set LYRA_OPEN_FIRST=0 to go back to house-key-first.',
+      'The house key now answers only when the open models could not, and every such paid call is logged and counted (the new "house key used" column on /ai-ops).',
+      'The AI status the app reads now says when open models lead, so the "who answers" line stays true.',
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-12-10',
     title: 'Train 25: ticker pages lead with the score, honest alert and scan wording',

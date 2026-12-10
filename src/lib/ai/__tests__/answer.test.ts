@@ -12,7 +12,9 @@ const mocks = vi.hoisted(() => ({
   budget: vi.fn(),
   caps: vi.fn(),
   pool: vi.fn(),
+  count: vi.fn(),
 }));
+vi.mock('@/lib/ai/pool-tally', () => ({ countPool: mocks.count }));
 
 vi.mock('@/lib/ai/gateway', async (original) => ({ ...(await original<typeof import('@/lib/ai/gateway')>()), complete: mocks.complete }));
 vi.mock('@/lib/ai/budget-tracker', () => ({ chargeHostedBudgetShared: mocks.budget }));
@@ -182,5 +184,46 @@ describe('answerWith', () => {
     expect(await answerWith(creds('user'), 'ip:1', REQUEST)).toMatchObject({ ok: false, reason: 'invalid_key' });
     mocks.complete.mockResolvedValue({ ...DONE, text: '' });
     expect(await answerWith(creds('user'), 'ip:1', REQUEST)).toMatchObject({ ok: false, reason: 'empty_response' });
+  });
+});
+
+describe('open-first: the pool answers an entitled reader, the house key only stands behind it', () => {
+  const house = creds('hosted_openai');
+  const openFirst = creds('free_pool', { houseFallback: house });
+
+  beforeEach(() => {
+    Object.values(mocks).forEach((mock) => mock.mockReset());
+    mocks.complete.mockResolvedValue(DONE);
+    mocks.budget.mockResolvedValue({ decision: 'allow' });
+    mocks.caps.mockResolvedValue({ ok: true });
+    mocks.pool.mockResolvedValue({ ok: true, result: { ...DONE, provider: 'groq', model: 'openai/gpt-oss-120b', costUsd: 0 }, tried: [] });
+  });
+
+  it('answers from the pool and never touches the house key or its count', async () => {
+    expect(await answerWith(openFirst, 'user-1', REQUEST)).toMatchObject({ ok: true, via: 'free_pool' });
+    expect(mocks.complete).not.toHaveBeenCalled();
+    expect(mocks.budget).not.toHaveBeenCalled();
+    expect(mocks.count).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the house key when the pool cannot answer - and counts every such paid call', async () => {
+    mocks.pool.mockResolvedValue({ ok: false, reason: 'free_pool_exhausted', tried: [] });
+    const answer = await answerWith(openFirst, 'user-1', REQUEST);
+    expect(answer).toMatchObject({ ok: true, via: 'hosted' });
+    expect(mocks.budget).toHaveBeenCalledWith('hosted_openai', 600);
+    expect(mocks.count).toHaveBeenCalledWith('house_fallback', expect.any(Number));
+  });
+
+  it("does not spend the house key when the failure is the caller's own share being used", async () => {
+    mocks.caps.mockResolvedValue({ ok: false, reason: 'free_limit' });
+    expect(await answerWith(openFirst, 'user-1', REQUEST)).toMatchObject({ ok: false, reason: 'free_limit', via: 'free_pool' });
+    expect(mocks.complete).not.toHaveBeenCalled();
+    expect(mocks.count).not.toHaveBeenCalled();
+  });
+
+  it('a reader with no house key behind them never reaches one', async () => {
+    mocks.pool.mockResolvedValue({ ok: false, reason: 'free_pool_exhausted', tried: [] });
+    expect(await answerWith(creds('free_pool'), 'ip:1', REQUEST)).toMatchObject({ ok: false, reason: 'free_pool_exhausted' });
+    expect(mocks.complete).not.toHaveBeenCalled();
   });
 });

@@ -10,13 +10,15 @@
  */
 import { sharedStoreConfigured, upstashCommand } from '@/lib/cache';
 
-export type PoolCount = 'answered' | 'could_not_answer' | 'over_daily_ceiling';
+export type PoolCount = 'answered' | 'could_not_answer' | 'over_daily_ceiling' | 'house_fallback';
 
 export interface PoolDay {
   date: string;
   answered: number;
   could_not_answer: number;
   over_daily_ceiling: number;
+  /** Open-first: the pool could not answer an entitled reader, so the house key did (a paid call). */
+  house_fallback: number;
 }
 
 const KEEP_SECONDS = 35 * 86_400;
@@ -65,7 +67,7 @@ export async function countPool(what: PoolCount, nowMs: number): Promise<void> {
       const key = `${tallyKey(date)}:${what}`;
       memory.set(key, (memory.get(key) ?? 0) + 1);
     }
-    if (what !== 'answered') await raiseTripwire(date, what);
+    if (what !== 'answered' && what !== 'house_fallback') await raiseTripwire(date, what);
   } catch {
     // Counting is never a reason to fail an answer.
   }
@@ -78,8 +80,8 @@ export async function loadPoolTally(days = 7, nowMs: number = Date.now()): Promi
     const out: PoolDay[] = [];
     for (let back = 0; back < days; back += 1) {
       const date = day(nowMs - back * 86_400_000);
-      const counts: PoolDay = { date, answered: 0, could_not_answer: 0, over_daily_ceiling: 0 };
-      const fields = ['answered', 'could_not_answer', 'over_daily_ceiling'] as const;
+      const counts: PoolDay = { date, answered: 0, could_not_answer: 0, over_daily_ceiling: 0, house_fallback: 0 };
+      const fields = ['answered', 'could_not_answer', 'over_daily_ceiling', 'house_fallback'] as const;
       if (shared) {
         const values = (await upstashCommand(['HMGET', tallyKey(date), ...fields])) as (string | number | null)[] | null;
         fields.forEach((field, i) => (counts[field] = Number(values?.[i] ?? 0)));

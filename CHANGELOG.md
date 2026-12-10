@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.181.17] - 2026-12-10
+
+Open models answer first.
+
+### Changed
+
+- Chat, explain-signal and the daily brief now try the free open models first, even for signed-in readers who are entitled to the house key. Set LYRA_OPEN_FIRST=0 to go back to house-key-first.
+- The house key now answers only when the open models could not, and every such paid call is logged and counted (the new "house key used" column on /ai-ops).
+- The AI status the app reads now says when open models lead, so the "who answers" line stays true.
+
 ## [0.181.0] - 2026-12-10
 
 Train 25: ticker pages lead with the score, honest alert and scan wording.
@@ -3988,7 +3998,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.17...HEAD
+[0.181.17]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.17
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
 [0.180.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.179.0...v0.180.0
 [0.179.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.178.49...v0.179.0
