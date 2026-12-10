@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.195.187] - 2026-12-11
+
+The subscribe page follows dark mode.
+
+### Changed
+
+- The subscribe page used to stay one light panel on a device set to dark. Its page, text, panels and borders now take the dark theme colours, and it looks as before in light.
+- In dark, the blue links and the amber warning text use lighter shades so they stay readable on the dark page.
+
 ## [0.195.0] - 2026-12-11
 
 Train 39.
@@ -4263,7 +4272,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.191.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.187...HEAD
+[0.195.187]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.0...v0.195.187
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0

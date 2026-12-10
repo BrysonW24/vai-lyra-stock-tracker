@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.187',
+    date: '2026-12-11',
+    title: 'The subscribe page follows dark mode',
+    highlights: [
+      'The subscribe page used to stay one light panel on a device set to dark. Its page, text, panels and borders now take the dark theme colours, and it looks as before in light.',
+      'In dark, the blue links and the amber warning text use lighter shades so they stay readable on the dark page.',
+    ],
+  },
+  {
     version: '0.195.0',
     date: '2026-12-11',
     title: 'Train 39: all seven Change my setup rows, watchlist and nav fixes, honest wording, three-item Home lists',
