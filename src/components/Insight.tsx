@@ -73,7 +73,7 @@ export function Insight() {
           <button type="button" onClick={toggle} title="Switch to panel" className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-pending transition hover:text-ink">
             Insight
           </button>
-          <button type="button" onClick={toggle} aria-label="Switch insight view" className="text-ink-dim transition hover:text-ink-2">
+          <button type="button" onClick={toggle} aria-label="Switch insight view" className="inline-flex items-center justify-center text-ink-dim transition hover:text-ink-2 max-sm:min-w-[28px]">
             <Settings2 size={11} />
           </button>
         </div>
@@ -127,7 +127,7 @@ export function Insight() {
         ) : (
           <span className="ml-auto font-mono text-[9px] text-ink-dim">tap for another</span>
         )}
-        <button type="button" onClick={toggle} aria-label="Switch insight view" title="Switch view" className="text-ink-dim transition hover:text-ink-2 ml-2">
+        <button type="button" onClick={toggle} aria-label="Switch insight view" title="Switch view" className="inline-flex items-center justify-center text-ink-dim transition hover:text-ink-2 ml-2 max-sm:min-w-[28px]">
           <Settings2 size={12} />
         </button>
       </div>
