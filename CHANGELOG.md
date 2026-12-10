@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.182.15] - 2026-12-10
+
+Chat: dates in your zone, a clearer trade card, readable text.
+
+### Changed
+
+- The trade card names where its price comes from and when, in your own time zone, and says the price is checked again when you confirm. After a trade is logged there is an Open trade log link beside Undo.
+- Last-close dates the chat is given are your calendar day, not the UTC date. A label like buy_review or buy-review is shown in plain words, while file names, paths and code are left as written.
+- The chat panel text is at least 12px, and the header, disclosure, starters and screen-reader labels now have tests.
+
 ## [0.182.0] - 2026-12-10
 
 Train 26: SEC 13F filings, stock-only regime, level alert switch, one-a-day reads.
@@ -4017,7 +4027,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.15...HEAD
+[0.182.15]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.182.15
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
 [0.181.27]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.27
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0

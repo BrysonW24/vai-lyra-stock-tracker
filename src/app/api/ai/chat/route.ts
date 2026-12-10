@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { type AiProvider } from '@/lib/ai/gateway';
 import { detectInjectionAttempt } from '@/lib/ai/guardrails/injection';
 import { askModel } from '@/lib/ai/model';
-import { cardOwnsBook, loadReaderCard, renderContextCard, withoutSplitDoubt } from '@/lib/ai/card-grounding';
+import { cardOwnsBook, DEFAULT_ZONE, loadReaderCard, renderContextCard, withoutSplitDoubt } from '@/lib/ai/card-grounding';
 import { asksAboutHistory, loadReaderHistory } from '@/lib/ai/reader-history';
 import { CHAT_ANSWER, parseChatReply, readerSymbols, type ChatTurn } from '@/lib/ai/prompts/chat';
 import { withoutTradeTurns } from '@/lib/ai/trade-turns';
@@ -37,6 +37,8 @@ interface ChatRequest {
   profile?: ChatProfile;
   agentActions?: boolean;
   soloContext?: unknown;
+  /** The reader's IANA zone from their browser; anything else is ignored. */
+  timeZone?: unknown;
 }
 
 const money = (n: number, currency = 'USD', digits = 2) =>
@@ -138,6 +140,17 @@ const ROUTE_BUDGET_MS = 52_000;
 /** Number of prior turns fed into the prompt - also the number screened for injection. */
 const HISTORY_TURNS = 8;
 
+/** A real IANA zone, or null. */
+function validZone(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 64) return null;
+  try {
+    new Intl.DateTimeFormat('en-AU', { timeZone: value });
+    return value;
+  } catch {
+    return null;
+  }
+}
+
 export async function POST(request: NextRequest) {
   const routeStartedAt = Date.now();
   try {
@@ -146,6 +159,7 @@ export async function POST(request: NextRequest) {
     const { body, authenticated, aiIncluded } = guard;
     const { messages, ai, profile, agentActions } = body;
     const soloContext = sanitiseSoloContext(body.soloContext);
+    const readerZone = validZone(body.timeZone) ?? DEFAULT_ZONE;
 
     if (!ai) return NextResponse.json({ ok: false, reason: 'disabled' });
     if (!Array.isArray(messages) || messages.length === 0) return NextResponse.json({ ok: false, reason: 'empty' });
@@ -259,7 +273,7 @@ export async function POST(request: NextRequest) {
         ok: true,
         text: overCash
           ? `A ${money(explicitTrade.notional, baseCurrency)} buy in ${explicitTrade.symbol} is more than your ${money(cash as number, baseCurrency)} available cash. I'll re-check on confirm - only confirm if you've topped up.`
-          : proposal ?? `I can log a ${money(explicitTrade.notional, baseCurrency)} buy in ${explicitTrade.symbol}.${detail} I'll re-price at the live quote and update your holding after you confirm.`,
+          : proposal ?? `I can log a ${money(explicitTrade.notional, baseCurrency)} buy in ${explicitTrade.symbol}.${detail} The price is checked again when you confirm, and the card shows the price and time it used.`,
         // With the book kept on the device the model cannot see it, so no chip may lead to a question about it.
         suggestions: soloContext?.withheld
           ? [`What does ${explicitTrade.symbol} do?`, `How does the scan read ${explicitTrade.symbol}?`]
@@ -271,6 +285,7 @@ export async function POST(request: NextRequest) {
           notional: explicitTrade.notional,
           ...typed,
           estPrice: price ?? undefined,
+          estPriceAsOf: price ? (quote?.asOf ?? undefined) : undefined,
           estShares,
           estCashAfter,
         },
@@ -327,7 +342,7 @@ export async function POST(request: NextRequest) {
         tone: toneFor(profileForTone),
         limits: constraintsBlock,
         dashboard: buildGrounding(withoutSplitDoubt(data, card), new Date(), market, { cardOwnsBook: cardOwnsBook(card) }),
-        card: card ? renderContextCard(card) : '',
+        card: card ? renderContextCard(card, readerZone) : '',
         deviceBook: soloGrounding,
         history,
         docs: knowledgeBlock,
@@ -380,7 +395,7 @@ export async function POST(request: NextRequest) {
     const { action } = completion.value;
     // Last line of defence on every provider path: if a follow-up marker is still in the text, it is
     // moved into the chips and never shown. Chips never name a ticker the reader did not mention or hold.
-    const tidied = parseChatReply(completion.value.text, false, readerSymbols({ conversation: messages, deviceBook: soloGrounding, card: card ? renderContextCard(card) : '' }));
+    const tidied = parseChatReply(completion.value.text, false, readerSymbols({ conversation: messages, deviceBook: soloGrounding, card: card ? renderContextCard(card, readerZone) : '' }));
     // No machine label (watchlist_setup) reaches a reader, in the answer or in a chip.
     const finalText = plainSignalText(tidied.answer);
     const suggestions = (completion.value.suggestions.length ? completion.value.suggestions : tidied.suggestions).map(plainSignalText);

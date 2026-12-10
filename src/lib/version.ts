@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.182.15',
+    date: '2026-12-10',
+    title: 'Chat: dates in your zone, a clearer trade card, readable text',
+    highlights: [
+      'The trade card names where its price comes from and when, in your own time zone, and says the price is checked again when you confirm. After a trade is logged there is an Open trade log link beside Undo.',
+      'Last-close dates the chat is given are your calendar day, not the UTC date. A label like buy_review or buy-review is shown in plain words, while file names, paths and code are left as written.',
+      'The chat panel text is at least 12px, and the header, disclosure, starters and screen-reader labels now have tests.',
+    ],
+  },
+  {
     version: '0.182.0',
     date: '2026-12-10',
     title: 'Train 26: SEC 13F filings, stock-only regime, level alert switch, one-a-day reads',
