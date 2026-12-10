@@ -3,7 +3,8 @@ import { CalendarView } from '@/components/calendar/CalendarView';
 import { DataUnavailable, NothingSyncedYet } from '@/components/DataUnavailable';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { getDashboardData } from '@/lib/data';
-import { localDayIso, savedZone } from '@/lib/local-day';
+import { localDayIso } from '@/lib/local-day';
+import { savedZone } from '@/lib/local-day-server';
 
 export const metadata = { title: 'Calendar' };
 // Applies to the statically-cacheable DEMO render only: configured deploys are
