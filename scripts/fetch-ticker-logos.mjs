@@ -14,7 +14,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { allowedLogoUrl, judgeLogo, validTicker } from './lib/logo-checks.mjs';
+import { allowedLogoUrl, judgeLogo, readLimited, validTicker, MAX_LOGO_BYTES } from './lib/logo-checks.mjs';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const manifestPath = path.join(root, 'src/lib/generated/ticker-logo-manifest.json');
@@ -65,7 +65,11 @@ async function main() {
         console.log(`${symbol}: logo download ${img.status}`);
         continue;
       }
-      const bytes = Buffer.from(await img.arrayBuffer());
+      const bytes = await readLimited(img, MAX_LOGO_BYTES);
+      if (!bytes) {
+        console.log(`${symbol}: skipped, larger than ${MAX_LOGO_BYTES} bytes`);
+        continue;
+      }
       const verdict = judgeLogo(img.headers.get('content-type'), bytes);
       if (!verdict.ok) {
         console.log(`${symbol}: skipped, ${verdict.why}`);

@@ -37,3 +37,30 @@ export function judgeLogo(contentType, bytes) {
   const ext = rasterKind(contentType, bytes);
   return ext ? { ok: true, ext } : { ok: false, why: 'not a png, jpeg or webp image' };
 }
+
+/**
+ * The body of a response as a Buffer, or null once it passes `max` bytes: Content-Length is checked first,
+ * then the stream is counted and cancelled at the limit, so an oversized or endless body is never held.
+ */
+export async function readLimited(res, max = MAX_LOGO_BYTES) {
+  const declared = Number(res.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > max) return null;
+  if (!res.body) {
+    const all = Buffer.from(await res.arrayBuffer());
+    return all.byteLength > max ? null : all;
+  }
+  const chunks = [];
+  let total = 0;
+  const reader = res.body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks);
+}

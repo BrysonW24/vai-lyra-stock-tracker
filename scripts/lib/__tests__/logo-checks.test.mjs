@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allowedLogoUrl, judgeLogo, validTicker, MAX_LOGO_BYTES } from '../logo-checks.mjs';
+import { allowedLogoUrl, judgeLogo, readLimited, validTicker, MAX_LOGO_BYTES } from '../logo-checks.mjs';
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20)]);
 const JPG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0]);
@@ -35,5 +35,27 @@ describe('--tickers', () => {
   it('takes plain symbols and nothing that walks a path', () => {
     for (const ok of ['NVDA', 'BRK.B', 'RDS-A']) expect(validTicker(ok)).toBe(true);
     for (const bad of ['../x', 'a/b', '..', 'nvda', '', 'TOOLONGSYMBOL1', '.env']) expect(validTicker(bad)).toBe(false);
+  });
+});
+
+describe('readLimited', () => {
+  it('returns the body when it is within the limit', async () => {
+    const got = await readLimited(new Response(PNG), MAX_LOGO_BYTES);
+    expect(got?.equals(PNG)).toBe(true);
+  });
+  it('refuses on a Content-Length over the limit without reading', async () => {
+    const res = new Response(PNG, { headers: { 'content-length': String(MAX_LOGO_BYTES + 1) } });
+    expect(await readLimited(res, MAX_LOGO_BYTES)).toBeNull();
+  });
+  it('stops a streaming body that passes the limit with no Content-Length', async () => {
+    let pulls = 0;
+    const stream = new ReadableStream({
+      pull(controller) {
+        pulls += 1;
+        controller.enqueue(new Uint8Array(64 * 1024));
+      },
+    });
+    expect(await readLimited(new Response(stream), MAX_LOGO_BYTES)).toBeNull();
+    expect(pulls).toBeLessThan(10);
   });
 });
