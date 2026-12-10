@@ -28,6 +28,7 @@ const sig = (symbol: string, change: number, over: Partial<StorySignal> = {}): S
   status: 'watchlist_setup',
   priceChange1d: change,
   lastUpdated: '2026-12-10T07:00:00Z',
+  dataSource: 'live',
   ...over,
 });
 
@@ -42,10 +43,11 @@ const base = (over: Partial<StoryInputs> = {}): StoryInputs => ({
   headlines: [],
   official: [],
   crossovers: [],
+  previousCloseAt: null,
   ...over,
 });
 
-const nvdaEarnings = { id: 'nvda-q3', title: 'NVDA earnings', date: '2026-12-16', dateConfidence: 'confirmed' as const, tickers: ['NVDA'], category: 'earnings', daysUntil: 6 };
+const nvdaEarnings = { id: 'nvda-q3', title: 'NVDA earnings', date: '2026-12-16', dateConfidence: 'confirmed' as const, tickers: ['NVDA'], category: 'earnings', dataSource: 'live' as const };
 const headline = (text: string, hoursAgo = 3) => ({ headline: text, source: 'Reuters', url: 'https://example.com/a', at: new Date(NOW.getTime() - hoursAgo * 3_600_000).toISOString() });
 
 describe('golden days', () => {
@@ -166,9 +168,9 @@ describe('the join guard', () => {
   const id = (kind: string) => facts.find((f) => f.kind === kind)!.id;
 
   it('keeps a sentence that uses only its facts', () => {
-    const r = guardJoinedSentences([{ text: 'The S&P 500 slipped 2.1% today.', factIds: [id('index_move')] }], facts);
-    // the time in the fact is the reader's zone; this sentence repeats only the fact's own figures
-    expect(r.rejected.map((x) => x.reason)).not.toContain('new_name');
+    const fact = facts.find((f) => f.kind === 'index_move')!;
+    const r = guardJoinedSentences([{ text: fact.text, factIds: [fact.id] }], facts);
+    expect(r.rejected).toEqual([]);
   });
 
   it.each([
@@ -186,7 +188,52 @@ describe('the join guard', () => {
 
   it('allows a cause only when it quotes the attached headline', () => {
     const h = facts.find((f) => f.kind === 'headline')!;
-    const ok = guardJoinedSentences([{ text: `Stocks fell after “${h.quote}”.`, factIds: [h.id] }], facts);
+    const ok = guardJoinedSentences([{ text: `Reported: “${h.quote}”.`, factIds: [h.id] }], facts);
     expect(ok.rejected).toEqual([]);
+  });
+
+  it("does not let the model's own cause ride next to a real quote", () => {
+    const h = facts.find((f) => f.kind === 'headline')!;
+    const r = guardJoinedSentences([{ text: `Stocks fell because of tariffs, Reuters reported “${h.quote}”.`, factIds: [h.id] }], facts);
+    expect(r.rejected.map((x) => x.reason).length).toBe(1);
+    const own = guardJoinedSentences([{ text: `Reported: “${h.quote}” - stocks moved because of this, as reported.`, factIds: [h.id] }], facts);
+    expect(own.rejected.map((x) => x.reason)).toEqual(['cause_without_source']);
+  });
+
+  it.each([
+    ['a company the facts never name', 'Tesla jumped, as reported.'],
+    ['a new noun in lower case', 'Rate fears reported today.'],
+  ])('rejects %s', (_n, text) => {
+    const f = facts.find((x) => x.kind === 'index_move')!;
+    expect(guardJoinedSentences([{ text, factIds: [f.id] }], facts).rejected.map((x) => x.reason)).toEqual(['new_name']);
+  });
+});
+
+describe('the facts only tell what is live and in time', () => {
+  it('a headline matches a company by whole name or ticker, never by a substring', () => {
+    const signals = [sig('META', -4, { companyName: 'Meta Platforms Inc' })];
+    const none = buildFacts(base({ signals, held: ['META'], headlines: [headline('Metals slump as copper falls'), headline('Advanced economies slow')] }));
+    expect(none.filter((f) => f.kind === 'headline')).toEqual([]);
+    const some = buildFacts(base({ signals, held: ['META'], headlines: [headline('Meta Platforms faces an EU probe')] }));
+    expect(some.filter((f) => f.kind === 'headline')).toHaveLength(1);
+  });
+
+  it('a headline published before the previous close cannot explain today', () => {
+    const snap = snapshot({ sp500ChangePct: -2.1 });
+    const old = headline('Wall Street slides as yields jump', 20);
+    const closeAt = new Date(NOW.getTime() - 10 * 3_600_000).toISOString();
+    expect(buildFacts(base({ snapshot: snap, headlines: [old], previousCloseAt: closeAt })).some((f) => f.kind === 'headline')).toBe(false);
+    expect(buildFacts(base({ snapshot: snap, headlines: [headline('Wall Street slides as yields jump', 3)], previousCloseAt: closeAt })).some((f) => f.kind === 'headline')).toBe(true);
+  });
+
+  it('sample signals and catalysts make no facts', () => {
+    const facts = buildFacts(base({ signals: [sig('NVDA', -9, { dataSource: 'sample' })], catalysts: [{ ...nvdaEarnings, dataSource: 'sample' as const }] }));
+    expect(facts.some((f) => f.kind === 'name_move' || f.kind === 'catalyst' || f.kind === 'name_read')).toBe(false);
+  });
+
+  it('counts days to a catalyst on the reader calendar day, not from a stored number', () => {
+    // 2026-12-16 is six calendar days after Thu 10 Dec in Sydney.
+    const facts = buildFacts(base({ catalysts: [nvdaEarnings] }));
+    expect(facts.find((f) => f.kind === 'catalyst')?.values.daysUntil).toBe(6);
   });
 });

@@ -179,7 +179,9 @@ After scoring every ticker, the engine derives **per-you** overlays
 - **Watchlist:** `distance_to_target_price_pct` and a **trigger_state**
   `invalidated > triggered > approaching > missed > not_ready`, where *triggered* requires the
   score, price, RSI band, MACD-rising, and volume conditions to all hold
-  (`watchlist_engine.py:12-71`).
+  (`watchlist_engine.py:12-71`). *Approaching* means the price is above the level you set and within 5% of
+  it - the same on the worker, Solo and the account read; the score plays no part. A level that cannot be
+  checked (set before a share split) is never approaching or missed: it shows as unchecked.
 
 Every alert **"reason" string is an f-string** filled with those computed numbers - no AI, no
 invented values. Real examples:

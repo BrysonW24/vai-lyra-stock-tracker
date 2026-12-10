@@ -23,21 +23,40 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.181.20',
+    version: '0.182.13',
     date: '2026-12-10',
-    title: 'Market story takes the agreed crossover shape',
+    title: 'The market story guard is stricter and its facts are in time',
     highlights: [
-      'The market story reads crossovers in the shape agreed with the data lane: a name or theme, a ten-trading-day window, a count of sources, the families that were active and a link for each. It quotes the count, the families and the links, and nothing more.',
+      'A cause can now only be the outlet\'s own quoted words: a model\'s cause next to a real quote is dropped. Every new name or noun the model adds is dropped too.',
+      'Headlines match a company by its whole name or ticker, never part of a word, and only count if published after the previous close. Sample signals and catalysts make no facts, and days to a date are counted on the reader\'s calendar day.',
     ],
   },
   {
-    version: '0.181.15',
+    version: '0.182.0',
     date: '2026-12-10',
-    title: 'The market story, groundwork: facts with their sources',
+    title: 'Train 26: SEC 13F filings, stock-only regime, level alert switch, one-a-day reads',
     highlights: [
-      'Lyra can now assemble one short account of the day from stored facts - what moved, why, how it touches your names, what is next - each sentence tied to its source, with the count of sources it drew on. Nothing shows on screen yet; the Today card follows.',
-      'A reason for a move is only ever a dated, linked headline or official release, quoted in the outlet\'s own words. With none, the story says there is no clear reason in what Lyra reads.',
-      'Every time in the story is in your own time zone.',
+      'The Investor Radar page reads each manager\'s real 13F filing from the SEC: the true filing date and quarter, share positions and what changed since the quarter before. Share lines are kept apart from option lines, which are listed beside the positions and never counted in a weight. Until the filings are loaded a manager keeps the old hand-typed list, labelled as typed by hand. Needs migration 091.',
+      'The market regime (risk on, neutral, risk off) is worked out from stock measures only, the VIX and how many of the three US indexes are down, not the Fear and Greed figure, which is a crypto index; that figure is still shown, labelled Crypto Fear and Greed and linked to its source.',
+      'Alert settings have a switch for the your-level alert, on by default; switching it off stops only that alert. Needs migration 090 (adds the level_alerts column); until it is applied the alert stays on and the switch does not save.',
+      'A watchlist name is approaching when its price is above the level you set and within 5% of it, on Solo and on an account and in every message that says so; the Approaching tile says the rule when you hover it.',
+      'The morning guide, evening read and operator briefing go through one counted path, at most one of each a day, outside the alert limit; a repeat on the same day is not sent, a forced re-run still goes out, and a no-read-tonight note does not use up the day\'s read.',
+      'Solo Updates says A newer US session may have closed since this one when the session it worked out is older than the last US close.',
+      'Ask Lyra\'s follow-up questions always become tappable chips, the raw FOLLOW_UPS line is never shown, and chips no longer name a stock you have not mentioned or hold.',
+      'Simple home opens with up to three names that are setting up, then your book; on Solo your book and the setup count wait for this device and prices instead of flashing No holdings yet or $0.00; government awards read as sentences with US$ on US amounts, and text is 12px or larger with full-size tap targets.',
+      'Solo no longer shows a Last Alert column; Home and Prime setups call the engine tag closing in and keep Watch for your own list; signal events carry the time of the bar they happened on; the AU macro strip tags seeded figures sample and every change states its unit and period.',
+      'On Solo, the Trades page has a Log a trade form (bought or sold, ticker, shares, price) that writes the same device log, holdings and cash with the same Undo, and refuses a sale bigger than what you hold, with the reason beside the field.',
+      'The calendar footer says Newest event added instead of Last synced, since the date was when the newest row was first written. Migration 092 takes the public and anon execute grant off the two trade functions so only a signed-in account can call them; nothing was exposed.',
+    ],
+  },
+  {
+    version: '0.181.27',
+    date: '2026-12-10',
+    title: 'Investor Radar now reads the SEC filings',
+    highlights: [
+      "The Investor Radar page reads each manager's real 13F filing from the SEC: the true filing date and quarter, share positions and what changed since the quarter before. It was a hand-typed list that was two quarters out of date.",
+      'Share lines are kept apart from option lines, so a manager holding almost no shares of a name but large put options no longer shows as holding most of the book. Option lines are listed beside the positions and never counted in a weight.',
+      'Until the filings are loaded, a manager keeps the old hand-typed list, labelled as typed by hand.',
     ],
   },
   {

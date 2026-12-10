@@ -1,5 +1,5 @@
 import type { Fact, FactSource } from './types';
-import { formatCalendarDate, formatInZone } from './zone';
+import { daysUntilInZone, formatCalendarDate, formatInZone } from './zone';
 
 export interface StorySnapshot {
   capturedAt: string;
@@ -23,6 +23,8 @@ export interface StorySignal {
   status: string;
   priceChange1d: number;
   lastUpdated: string;
+  /** Sample data is never told as today's news: a 'sample' signal makes no fact. */
+  dataSource: 'live' | 'sample';
 }
 
 export interface StoryCatalyst {
@@ -33,8 +35,8 @@ export interface StoryCatalyst {
   dateConfidence: 'confirmed' | 'expected' | 'rumored';
   tickers: string[];
   category: string;
-  /** Whole days from today; negative = passed. */
-  daysUntil: number;
+  /** Sample catalysts are never told as dates to watch. */
+  dataSource: 'live' | 'sample';
   sources?: Array<{ name: string; domain: string }>;
 }
 
@@ -98,6 +100,8 @@ export interface StoryInputs {
   headlines: StoryHeadline[];
   official: StoryOfficialItem[];
   crossovers: StoryCrossover[];
+  /** ISO instant of the previous market close. A headline published before it cannot explain today's move. */
+  previousCloseAt: string | null;
 }
 
 export const SCAN_SOURCE: FactSource = { name: 'Lyra scan', url: '/radar' };
@@ -216,14 +220,21 @@ function nameMoveFacts(input: StoryInputs): Fact[] {
 function whyFacts(input: StoryInputs, moved: Fact[]): Fact[] {
   const movedSymbols = new Set(moved.flatMap((f) => f.symbols));
   const marketMoved = moved.some((f) => f.kind === 'index_move' || f.kind === 'cross_asset');
+  const escape = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // The whole company name (less a suffix like Inc or Corp) or the ticker, each on word boundaries:
+  // "Meta" never matches "metals" and "Advanced" never matches "advanced economies".
   const nameFor = (sym: string): string =>
-    input.signals.find((s) => s.symbol.toUpperCase() === sym)?.companyName?.split(/[\s,.]/)[0]?.toLowerCase() ?? '';
-  const mentions = (text: string): string[] => {
-    const lower = text.toLowerCase();
-    return [...movedSymbols].filter((sym) => new RegExp(`\\b${sym.toLowerCase()}\\b`).test(lower) || (nameFor(sym).length >= 4 && lower.includes(nameFor(sym))));
-  };
+    (input.signals.find((s) => s.symbol.toUpperCase() === sym)?.companyName ?? '').replace(/[,.]/g, ' ').replace(/\b(inc|corp|corporation|co|company|ltd|limited|plc|holdings|group|class [a-c])\b/gi, ' ').replace(/\s+/g, ' ').trim();
+  const mentions = (text: string): string[] =>
+    [...movedSymbols].filter((sym) => {
+      if (new RegExp(`\\b${escape(sym)}\\b`).test(text)) return true;
+      const name = nameFor(sym);
+      return name.length >= 4 && name.toUpperCase() !== sym && new RegExp(`\\b${escape(name)}\\b`, 'i').test(text);
+    });
+  const closeMs = input.previousCloseAt ? new Date(input.previousCloseAt).getTime() : null;
+  const afterClose = (iso: string) => closeMs === null || new Date(iso).getTime() >= closeMs;
   const out: Fact[] = [];
-  const fresh = input.headlines.filter((h) => ageHours(h.at, input.now) >= 0 && ageHours(h.at, input.now) <= HEADLINE_MAX_AGE_HOURS && /^https?:\/\//.test(h.url));
+  const fresh = input.headlines.filter((h) => ageHours(h.at, input.now) >= 0 && ageHours(h.at, input.now) <= HEADLINE_MAX_AGE_HOURS && afterClose(h.at) && /^https?:\/\//.test(h.url));
   for (const h of fresh) {
     const syms = mentions(h.headline);
     if (syms.length === 0 && !(marketMoved && /\b(stocks?|markets?|wall street|nasdaq|s&p|dow|fed|yields?|oil|inflation)\b/i.test(h.headline))) continue;
@@ -240,7 +251,7 @@ function whyFacts(input: StoryInputs, moved: Fact[]): Fact[] {
     });
   }
   for (const o of input.official) {
-    if (ageHours(o.at, input.now) < 0 || ageHours(o.at, input.now) > HEADLINE_MAX_AGE_HOURS || !/^https?:\/\//.test(o.url)) continue;
+    if (ageHours(o.at, input.now) < 0 || ageHours(o.at, input.now) > HEADLINE_MAX_AGE_HOURS || !afterClose(o.at) || !/^https?:\/\//.test(o.url)) continue;
     const syms = (o.symbols ?? []).map((s) => s.toUpperCase());
     const relevant = syms.length > 0 ? syms.some((s) => movedSymbols.has(s)) : marketMoved;
     if (!relevant) continue;
@@ -316,6 +327,7 @@ function nextFacts(input: StoryInputs): Fact[] {
   const { symbols } = focusSymbols(input);
   const book = new Set(symbols);
   const upcoming = input.catalysts
+    .map((c) => ({ ...c, daysUntil: daysUntilInZone(c.date, input.now, input.timeZone) }))
     .filter((c) => c.daysUntil >= 0 && c.daysUntil <= 14)
     .filter((c) => c.tickers.some((t) => book.has(t.toUpperCase())) || c.category === 'macro' || (book.size === 0 && c.dateConfidence === 'confirmed'))
     .sort((a, b) => a.daysUntil - b.daysUntil || a.id.localeCompare(b.id))
@@ -333,7 +345,8 @@ function nextFacts(input: StoryInputs): Fact[] {
 }
 
 /** Every fact the day supports, built by code from stored data. */
-export function buildFacts(input: StoryInputs): Fact[] {
+export function buildFacts(raw: StoryInputs): Fact[] {
+  const input: StoryInputs = { ...raw, signals: raw.signals.filter((s) => s.dataSource === 'live'), catalysts: raw.catalysts.filter((c) => c.dataSource === 'live') };
   const moved = [...movedFacts(input), ...nameMoveFacts(input)];
   return [...moved, ...whyFacts(input, moved), ...yoursFacts(input), ...nextFacts(input)];
 }
