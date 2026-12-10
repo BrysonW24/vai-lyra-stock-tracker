@@ -23,13 +23,25 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.193.184',
+    version: '0.194.184',
     date: '2026-12-11',
     title: 'Small controls are 44px on a touch screen',
     highlights: [
       'The "?" help buttons beside RSI, MACD Histogram, Volume Confirmation and the Model Lab ticker list are full 44px boxes; the old padding came to 41px.',
       'On a phone or tablet, the header\'s ticker search, Simple and Full, the Lyra logo and the account button reach 44px, and so do the links inside sentences: guided setup, See the app, Open Community and COSTS.md, without moving the line they sit in.',
       'The skip link is 44px when it shows, and the CSV import on Portfolio no longer hides a 1px control inside its button.',
+    ],
+  },
+  {
+    version: '0.194.0',
+    date: '2026-12-11',
+    title: 'Train 38: a true privacy line, honest provenance, stored-scan wording, open models first',
+    highlights: [
+      'Landing page tells the truth about your book, drops the hosting list, and adds Disclaimer and Support: The Solo line now reads Your book stays in this browser. It goes to our server only when you use the AI chat or the daily brief, matching the privacy page.',
+      'Migration headers say what is live (097, 098): The headers of migrations 097 and 098 now say they are applied to the live database. Words only; the SQL is unchanged.',
+      'Open models answer first, the house key is a counted fall-back: Free open models now answer first; the house key only steps in when they cannot, and each use is counted.',
+      'Fundamentals, calendar events, IPOs and live awards carry their source: Every Fundamentals row, and each calendar event, IPO and live government award, now shows the Source line: who it came from, the day it was read in your zone, and a button to the original page. Rows kept before the source was stored show nothing rather than a guess.',
+      'A stored scan says which bars its averages count: When prices cannot be re-read and a stock page shows the last hourly scan, a line under Price vs moving averages says those averages count hourly bars, not days: the 200 covers about 31 trading days.',
     ],
   },
   {
