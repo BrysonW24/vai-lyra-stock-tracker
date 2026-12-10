@@ -42,14 +42,9 @@ interface ProposedAction {
 const figure = (n: number, digits = 4) => n.toLocaleString('en-US', { maximumFractionDigits: digits });
 
 /** What Confirm will write to the trade log, said before it is pressed. */
-function willRecord(action: ProposedAction, soloMode: boolean): string {
+function willRecord(action: ProposedAction): string {
   if (action.typedShares && action.typedPrice) {
     const base = `Records ${figure(action.typedShares, 6)} shares at $${figure(action.typedPrice)}`;
-    if (!soloMode && (action.typedFee || action.typedDate)) {
-      // An account's trade log keeps the count and price and today's date; it has no fee or day field yet.
-      const unsaved = [action.typedFee ? `the $${figure(action.typedFee, 2)} fee` : '', action.typedDate ? `the date ${action.typedDate}` : ''].filter(Boolean).join(' and ');
-      return `${base}, with today's date. Your account log does not keep a fee or a past date yet, so ${unsaved} will not be saved.`;
-    }
     const day = action.typedDate ? `dated ${action.typedDate}` : "with today's date";
     return `${base}${action.typedFee ? `, plus a $${figure(action.typedFee, 2)} fee` : ''}, ${day}.`;
   }
@@ -385,7 +380,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: tradesShared ? next : withoutTradeTurns(next), ai, profile, agentActions, soloContext, timezone: deviceTimezone() }),
+        body: JSON.stringify({ messages: tradesShared ? next : withoutTradeTurns(next, deviceTimezone()), ai, profile, agentActions, soloContext, timezone: deviceTimezone() }),
       });
       const data = (await res.json()) as {
         ok?: boolean;
@@ -698,7 +693,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                                 <input type="number" min={0} step="0.01" placeholder="price" onChange={(e) => { const v = Number(e.target.value) || 0; setMessages((mm) => mm.map((x, j) => (j === i ? { ...x, price: v } : x))); }} className="min-h-[44px] w-20 rounded-cell border border-line-strong bg-panel px-1.5 py-2 font-mono text-[11px] text-ink-title outline-none" />
                               </div>
                             )}
-                            {m.action.type === 'log_trade' && <p className="mt-1 text-xs leading-snug text-ink-title">{willRecord(m.action, soloMode)}</p>}
+                            {m.action.type === 'log_trade' && <p className="mt-1 text-xs leading-snug text-ink-title">{willRecord(m.action)}</p>}
                             <p className="mt-1 text-[9px] leading-snug text-ink-dim">You confirm; Lyra never acts on its own. Reversible - you can undo it.</p>
                             <button type="button" onClick={() => runAction(i)} disabled={m.actionStatus === 'running'} className="mt-1.5 inline-flex items-center gap-1.5 rounded-cell border border-pending/40 bg-blue-tint px-2.5 py-1 text-[11px] font-semibold text-pending transition hover:bg-blue-deep/25 disabled:opacity-50">
                               {m.actionStatus === 'running' ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Confirm

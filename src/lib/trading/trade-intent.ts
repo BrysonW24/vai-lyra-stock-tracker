@@ -1,4 +1,4 @@
-import { validTimezone } from '@/lib/timezone';
+import { localDayIso } from '@/lib/local-day';
 
 export interface ParsedTradeIntent {
   side: 'buy';
@@ -18,16 +18,14 @@ const MONTH_WORDS: string[][] = [
   ['jul', 'july'], ['aug', 'august'], ['sep', 'sept', 'september'], ['oct', 'october'], ['nov', 'november'], ['dec', 'december'],
 ];
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-/** Only when the reader's own zone is unknown or invalid. */
-const MARKET_ZONE = 'Australia/Sydney';
 
 function ymd(year: number, month: number, day: number): string {
   return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
 /** Today's calendar date in the reader's zone, as numbers (the instant is passed in so tests are not clock-bound). */
-function todayParts(now: Date, zone: string): { y: number; m: number; d: number } {
-  const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now).split('-').map(Number);
+function todayParts(now: Date, zone: string | null | undefined): { y: number; m: number; d: number } {
+  const [y, m, d] = localDayIso(now, zone).split('-').map(Number);
   return { y, m, d };
 }
 
@@ -37,7 +35,7 @@ function validDay(y: number, m: number, d: number): boolean {
 }
 
 /** A day the reader named, as YYYY-MM-DD, or null when it is not a date or is in the future. */
-function parseDay(clause: string, now: Date, zone: string): string | null {
+function parseDay(clause: string, now: Date, zone: string | null | undefined): string | null {
   const t = todayParts(now, zone);
   const today = ymd(t.y, t.m, t.d);
   const text = clause.toLowerCase().replace(/^on\s+/, '').replace(/,/g, '').trim();
@@ -85,7 +83,7 @@ const FEE_BEFORE = new RegExp(String.raw`^(?:an?\s+|the\s+)?${FEE_AMOUNT}\s*(?:i
 const FEE_AFTER = new RegExp(String.raw`^(?:a\s+|the\s+)?(?:brokerage|fees?|commission)(?:\s+fees?)?\s*(?:of|was|were|:)?\s*${FEE_AMOUNT}$`, 'i');
 
 /** What may follow the price in a strict buy: a fee and/or a day, in either order. Anything else rejects the sentence. */
-function parseTail(rawTail: string, now: Date, zone: string): { ok: boolean; fee?: number; tradedOn?: string } {
+function parseTail(rawTail: string, now: Date, zone: string | null | undefined): { ok: boolean; fee?: number; tradedOn?: string } {
   const tail = rawTail.replace(/[.!]\s*$/, '').trim();
   if (!tail) return { ok: true };
   const clauses = tail.split(/\s*(?:,|;|\+|\band\b|\bplus\b|\bwith\b|\bpaying\b|\bincluding\b)\s*/i).map((c) => c.trim()).filter(Boolean);
@@ -176,7 +174,7 @@ const COUNT_TICKER_AT_PRICE = new RegExp(String.raw`^(?:(?:i|we)\s+)?(?:just\s+)
 /** "log a $500 buy of NVDA". */
 const LOG_BUY = new RegExp(String.raw`^(?:i\s+|please\s+)?(?:log|logged|record|recorded)\s+(?:a\s+)?${AMOUNT}\s+(?:buy|purchase)\s+(?:of|in)\s+${TICKER}${END}`, 'i');
 
-function parseStrictBuy(input: string, now: Date, zone: string): ParsedTradeIntent | null {
+function parseStrictBuy(input: string, now: Date, zone: string | null | undefined): ParsedTradeIntent | null {
   const shares = input.match(SHARES_AT_PRICE) ?? input.match(COUNT_TICKER_AT_PRICE);
   const logged = shares ? null : input.match(LOG_BUY);
   const symbol = shares?.[2] ?? logged?.[3];
@@ -240,9 +238,9 @@ function isPlainWord(word: string): boolean {
 /** "I also bought", "we then bought": a filler word between the subject and the verb. */
 const withoutSubjectFiller = (sentence: string): string => sentence.replace(/^((?:please\s+)?(?:i|we)(?:['\u2019]ve|\s+have)?\s+)(?:also|then)\s+/i, '$1');
 
-/** `readerZone` is the reader's IANA zone (sent with the chat request); anything invalid falls back to Sydney. */
+/** `readerZone` is the reader's IANA zone (sent with the chat request); anything invalid falls back to Sydney (localDayIso). */
 export function parseTradeLogIntent(text: string, now: Date = new Date(), readerZone?: string | null): ParsedTradeIntent | null {
-  const zone = validTimezone(readerZone) ?? MARKET_ZONE;
+  const zone = readerZone;
   const input = withoutSubjectFiller(withoutFiller(text.trim()));
   if (!input || isNotATrade(input) || /\b(sell|sold|short|option|call|put option|live|margin)\b/i.test(input)) return null;
 

@@ -164,7 +164,7 @@ export async function POST(request: NextRequest) {
     // Screen EVERY turn that will enter the prompt, not just the final message - an attacker
     // can otherwise bury injected instructions in an earlier or forged 'assistant' turn (only
     // the user's own text is trusted; assistant turns are model output being replayed).
-    const screenedTurns = (tradesShared ? messages : withoutTradeTurns(messages)).slice(-HISTORY_TURNS);
+    const screenedTurns = (tradesShared ? messages : withoutTradeTurns(messages, body.timezone)).slice(-HISTORY_TURNS);
     const injectionInHistory = screenedTurns.some((m) => detectInjectionAttempt(m.content));
     if (injectionInHistory || (last?.role === 'user' && detectInjectionAttempt(last.content))) {
       await recordAiRun({
