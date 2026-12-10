@@ -77,6 +77,8 @@ echo "migrate-from-zero: asserting the trade functions are callable by signed-in
 $PSQL -f scripts/trade-function-grants.sql
 echo "migrate-from-zero: asserting a chat buy keeps its fee and day, and undo restores them (scripts/trade-fee-day.sql)"
 $PSQL -f scripts/trade-fee-day.sql
+echo "migrate-from-zero: asserting setup adds a ticker once under its lock and leaves lots alone (scripts/add-holdings-if-absent.sql)"
+$PSQL -f scripts/add-holdings-if-absent.sql
 
 tables=$($PSQL -t -A -c "select count(*) from information_schema.tables where table_schema = 'public'")
 echo ""

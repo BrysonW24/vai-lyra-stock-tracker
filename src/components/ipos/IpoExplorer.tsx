@@ -10,6 +10,7 @@ import {
   compareIpoDates,
   ipoCategoryLabel,
   ipoStatusClass,
+  offerPriceLabel,
   type IpoCompany,
   type IpoCategory,
   type IpoStatus,
@@ -273,7 +274,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
                   </td>
                   <td className="px-3 py-2">{ipo.ipoDate}</td>
                   <td className="px-3 py-2"><span className={`rounded-full border px-2 py-0.5 text-[10px] max-md:text-xs uppercase tracking-[0.1em] ${ipoStatusClass(ipo.status)}`}>{ipo.status}</span></td>
-                  <td className="px-3 py-2">{formatCurrency(ipo.offerPrice)}</td>
+                  <td className="px-3 py-2">{offerPriceLabel(ipo, formatCurrency)}</td>
                   <td className="px-3 py-2">{billions(ipo.proceedsUsdM)}</td>
                   <td className="px-3 py-2 font-semibold text-ink">{billions(ipo.valuationUsdM)}</td>
                   <td className={`px-3 py-2 ${toneClass(ipo.returnSinceIpoPct ?? 0)}`}>{ipo.returnSinceIpoPct !== undefined ? formatSignedPercent(ipo.returnSinceIpoPct) : '-'}</td>

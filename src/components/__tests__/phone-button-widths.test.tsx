@@ -63,7 +63,7 @@ describe('buttons are at least 28px wide on a phone', () => {
   it('the holding Collapse button', () => {
     const { portfolio, signals, tickers } = demoDashboardData;
     render(<HoldingsMomentumBoard holdings={portfolio} signals={signals} tickers={tickers} />);
-    const collapse = screen.getAllByRole('button', { name: /^Collapse [A-Z.]+$/ });
+    const collapse = screen.getAllByRole('button', { name: /^(Collapse|Expand) [A-Z.]+$/ });
     expect(collapse.length).toBeGreaterThan(0);
     expect(collapse[0].className).toContain(FLOOR);
   });
