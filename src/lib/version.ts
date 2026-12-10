@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.191.172',
+    date: '2026-12-11',
+    title: 'The left rail names every icon',
+    highlights: [
+      'On a wide screen the left rail showed seven small pictures with no words, and the names only appeared on hover. Each icon now has its name under it: Home, Portfolio and the rest, with Explore at the bottom.',
+    ],
+  },
+  {
     version: '0.191.0',
     date: '2026-12-11',
     title: 'Train 35: setup that never replaces what you saved, a truthful privacy page, readable examples, phone fixes',
