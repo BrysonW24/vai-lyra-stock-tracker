@@ -1,0 +1,48 @@
+name: Investor Filings
+
+# Reads each tracked manager's latest SEC 13F-HR into investor_filings (board row 391). Filings land
+# up to 45 days after a quarter ends, so a weekday check is cheap: with nothing new it reads only the
+# eight submission lists and stops. Does nothing until migration 090 is applied.
+
+on:
+  schedule:
+    - cron: '40 3 * * 1-5'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: investor-filings
+  cancel-in-progress: false
+
+jobs:
+  read:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: Production
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-worker
+
+      - name: Read new 13F filings
+        run: python -m workers.investor_filings.main
+
+  notify:
+    needs: [read]
+    if: ${{ failure() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/notify-failure
+        with:
+          title: Lyra investor filings FAILED
+          detail: read=${{ needs.read.result }} - more than half the managers could not be read from SEC EDGAR.
+          telegram-bot-token: ${{ secrets.OPS_TELEGRAM_BOT_TOKEN }}
+          telegram-chat-id: ${{ secrets.OPS_TELEGRAM_CHAT_ID }}
+          slack-webhook: ${{ secrets.OPS_SLACK_WEBHOOK_URL }}
