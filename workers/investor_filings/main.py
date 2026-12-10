@@ -57,21 +57,27 @@ def amendment_type(primary_doc: str) -> str | None:
     return match.group(1).upper() if match else None
 
 
+class AmendmentUnreadable(Exception):
+    """An amendment's type could not be read tonight: the stored row for the manager must be left as it is."""
+
+
 def usable_amendment(cik: int, filing: dict[str, str], get: Callable[[str], bytes] = http_get) -> bool:
-    """An original, or an amendment that restates the quarter. A NEW HOLDINGS amendment lists only the
-    added lines, so using it would replace a whole book with a handful: it is ignored (and logged), as
-    is one whose type cannot be read. The original stays."""
+    """True for an original or an amendment that restates the quarter; False for one positively read as
+    NEW HOLDINGS (only the added lines, so using it would replace a whole book with a handful: ignored,
+    logged, the original stays). A failed or typeless read is not "no": it raises AmendmentUnreadable so
+    the caller keeps whatever is stored this run instead of flipping a stored restatement to the original."""
     if filing["form"] != "13F-HR/A":
         return True
     try:
         doc = get(ARCHIVE.format(cik=cik, acc=filing["accession"].replace("-", "")) + "primary_doc.xml").decode("utf-8", "replace")
     except Exception as exc:  # noqa: BLE001
-        LOGGER.warning("13F amendment type unreadable (%s): keeping the original", type(exc).__name__)
-        return False
+        raise AmendmentUnreadable(type(exc).__name__) from exc
     kind = amendment_type(doc)
+    if kind is None:
+        raise AmendmentUnreadable("no amendmentType")
     if kind == "RESTATEMENT":
         return True
-    LOGGER.info("13F-HR/A %s is %s, not a restatement: ignored, the original stays", filing["accession"], kind or "of unreadable type")
+    LOGGER.info("13F-HR/A %s is %s, not a restatement: ignored, the original stays", filing["accession"], kind)
     return False
 
 
@@ -87,8 +93,9 @@ def latest_13f(submissions: dict[str, Any], count: int = 2, accept: Callable[[di
         if form in ("13F-HR", "13F-HR/A"):
             candidates.append({"accession": recent["accessionNumber"][i], "filing_date": recent["filingDate"][i], "period_end": recent["reportDate"][i], "form": form})
     newest: dict[str, dict[str, str]] = {}
+    kept_quarters = set(sorted({c["period_end"] for c in candidates}, reverse=True)[:count])  # only these are ever fetched
     for item in sorted(candidates, key=lambda f: (f["filing_date"], f["accession"]), reverse=True):
-        if item["period_end"] in newest:
+        if item["period_end"] in newest or item["period_end"] not in kept_quarters:
             continue
         if accept is None or accept(item):
             newest[item["period_end"]] = item
@@ -178,6 +185,10 @@ def run(client: Any, get: Callable[[str], bytes] = http_get, post=None) -> dict[
             client.table("investor_filings").upsert(row, on_conflict="manager_id,period_end").execute()
             known.update({p["cusip"]: p["symbol"] for p in row["positions"] if p.get("symbol")})
             counts["written"] += 1
+        except AmendmentUnreadable as exc:
+            # Leave this manager's stored rows exactly as they are tonight; try again tomorrow.
+            LOGGER.warning("13F for %s: amendment type unreadable (%s); stored rows kept", manager["id"], exc)
+            counts["current"] += 1
         except Exception as exc:  # noqa: BLE001 - one manager failing must not stop the rest
             LOGGER.warning("13F for %s failed: %s", manager["id"], type(exc).__name__)
             counts["failed"] += 1

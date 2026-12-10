@@ -35,9 +35,6 @@ def changes_by_symbol(filings: list[dict[str, Any]]) -> dict[str, float]:
     return {s: round(sum(v) / len(v), 2) for s, v in per_manager.items()}
 
 
-BASIS = "among the managers Lyra tracks (their largest listed positions only)"
-
-
 def load_changes(client: Any) -> dict[str, float]:
     """The figures, or {} when the table is missing or unreadable (the domain stays not measured)."""
     if client is None:

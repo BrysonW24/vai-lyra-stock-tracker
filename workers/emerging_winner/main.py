@@ -150,9 +150,7 @@ def load_real_candidates(*, limit: int) -> list[tuple[str, dict]]:
                     sponsorship = None
             held_change = institutional.get(sym.upper())
             if held_change is not None:
-                from .institutional_source import BASIS
-
-                sponsorship = {**(sponsorship or {}), "institutional_ownership_change_pct": held_change, "institutional_basis": BASIS}
+                sponsorship = {**(sponsorship or {}), "institutional_ownership_change_pct": held_change}
             government = None
             name_ent = company_names.get(sym.upper()) if usaspending_on else None
             if name_ent:
