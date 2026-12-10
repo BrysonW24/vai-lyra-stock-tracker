@@ -41,3 +41,9 @@ def test_price_just_past_five_percent_is_not_approaching() -> None:
 def test_no_level_or_an_unchecked_level_is_never_approaching() -> None:
     assert _state(100.0, None, score=55.0) == "not_ready"
     assert _state(104.0, 100.0, score=55.0, unchecked=True) == "not_ready"
+
+
+def test_an_unchecked_level_is_never_missed() -> None:
+    # Price far above a level nobody could check (set before a share split): not "missed".
+    assert _state(150.0, 100.0, score=55.0, unchecked=True) == "not_ready"
+    assert _state(150.0, 100.0, score=55.0) == "missed"

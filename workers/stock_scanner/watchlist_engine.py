@@ -32,7 +32,7 @@ def watchlist_trigger_state(item: WatchlistItem, indicator: IndicatorSnapshot, s
     distance = None if item.target_unchecked else distance_to_target(current_price, item.target_price)
     if distance is not None and 0 < distance <= APPROACHING_WITHIN_PCT:
         return "approaching"
-    if item.target_price is not None and current_price is not None and current_price > item.target_price * 1.15:
+    if not item.target_unchecked and item.target_price is not None and current_price is not None and current_price > item.target_price * 1.15:
         return "missed"
     return "not_ready"
 
