@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.190.164',
+    date: '2026-12-11',
+    title: 'The strategy step says "within 12% of low", not 1200%',
+    highlights: [
+      'The strategy picker multiplied a distance-from-low rule that was already a percent, so it read "within 1200% of low". It now reads 12%, the field shows and stores a percent, and an older saved choice kept as a fraction is still read correctly.',
+    ],
+  },
+  {
     version: '0.191.0',
     date: '2026-12-11',
     title: 'Train 35: setup that never replaces what you saved, a truthful privacy page, readable examples, phone fixes',

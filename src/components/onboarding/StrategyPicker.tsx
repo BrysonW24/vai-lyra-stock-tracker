@@ -110,6 +110,14 @@ const PROFILE_QUESTIONS: ProfileQuestion[] = [
  * old name-based lookup silently returned nothing, so the whole 'waves'/default path
  * recommended no strategy. IDs are stable; names are copy.
  */
+/**
+ * The distance-from-low rule is held as a percent (12 means 12%), the same unit as the signal field it
+ * is compared with. An older saved choice may hold a fraction (0.12), so a value of 1 or less is read as one.
+ */
+export function lowDistancePct(value: number): number {
+  return Math.round(value > 0 && value <= 1 ? value * 100 : value);
+}
+
 function recommendStrategyId(o: StrategyOverrides): string {
   if (o.approach === 'day' || o.risk === 'aggressive' || o.growth === 'high') return 'breakout-watch';
   if (o.approach === 'compound' || o.risk === 'cautious' || o.growth === 'steady') return 'trend-continuation';
@@ -322,8 +330,7 @@ function buildRuleSummary(strategy: Strategy, overrides: StrategyOverrides): str
 
   const distRule = strategy.rules.find((r) => r.field === 'distanceFromLow');
   if (distRule && distRule.operator === 'lte') {
-    const maxDist = overrides.distanceFromLowMax ?? (distRule.value as number);
-    parts.push(`within ${(maxDist * 100).toFixed(0)}% of low`);
+    parts.push(`within ${lowDistancePct(overrides.distanceFromLowMax ?? (distRule.value as number))}% of low`);
   }
 
   return parts.length > 0 ? parts.join(' · ') : 'No active rules';
@@ -429,8 +436,8 @@ function renderThresholdControls(
     controls.push(
       <div key="distance" className="space-y-2">
         <label className="block text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">How close to its recent low (%)</label>
-        <NumberField value={Math.round(val * 100)} min={0} max={50} onCommit={(v) => onChange('distanceFromLowMax', v / 100)} className="w-full rounded-cell border border-line-strong bg-well px-2 py-1 font-mono text-xs text-ink" />
-        <p className="text-[10px] text-ink-3">within {(val * 100).toFixed(0)}% of its recent low</p>
+        <NumberField value={lowDistancePct(val)} min={0} max={50} onCommit={(v) => onChange('distanceFromLowMax', v)} className="w-full rounded-cell border border-line-strong bg-well px-2 py-1 font-mono text-xs text-ink" />
+        <p className="text-[10px] text-ink-3">within {lowDistancePct(val)}% of its recent low</p>
       </div>,
     );
   }
