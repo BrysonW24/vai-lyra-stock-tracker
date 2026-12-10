@@ -172,6 +172,8 @@ export interface NotificationPreferences {
   paperTradeAlerts: boolean;
   orderApprovalAlerts: boolean;
   watchlistMovementAlerts: boolean;
+  /** The "your level" alert, on a level the reader set. On unless they switch it off. */
+  levelAlerts: boolean;
   portfolioMovementAlerts: boolean;
   macroAlerts: boolean;
   /** False for a reader who never chose an alert mode: no per-stock pings, only levels they set. */
@@ -202,6 +204,7 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   paperTradeAlerts: true,
   orderApprovalAlerts: true,
   watchlistMovementAlerts: true,
+  levelAlerts: true,
   portfolioMovementAlerts: true,
   // Default ON since v0.45.0: the macro pillar (RBA/FOMC decision alerts, morning
   // companions) is core research, not chatter - 8 decision days a year, seeded from
