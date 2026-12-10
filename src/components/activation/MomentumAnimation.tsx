@@ -51,41 +51,25 @@ export function MomentumAnimation({ onComplete }: MomentumAnimationProps) {
       {/* Instrument header strip */}
       <div className="terminal-panel flex flex-wrap items-center justify-between gap-2 rounded-t-panel border-b-0 px-4 py-2.5 font-mono">
         <div className="flex items-baseline gap-2">
-          <span className="text-sm font-semibold text-ink">NVDA</span>
-          <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">NVIDIA CORP · NASDAQ</span>
+          <span className="text-base font-semibold text-ink">NVDA</span>
+          <span className="text-[11px] uppercase tracking-[0.1em] text-ink-3">NVIDIA</span>
         </div>
         <div className="flex items-baseline gap-2">
-          <span className="text-sm text-ink">172.40</span>
-          <span className="text-xs text-positive">+6.34 (+3.82%)</span>
+          <span className="text-base text-ink">172.40</span>
+          <span className="whitespace-nowrap text-xs text-positive">+3.82%</span>
         </div>
       </div>
-      <div className="terminal-panel grid grid-cols-3 gap-px rounded-b-none border-y-0 bg-line sm:grid-cols-6">
-        {[
-          ['Open', '166.1'],
-          ['High', '173.9'],
-          ['Low', '164.8'],
-          ['Vol', '1.24x'],
-          ['Regime', 'Risk-on'],
-          ['Score', '82 ↑'],
-        ].map(([k, v]) => (
-          <div key={k} className="bg-panel-deep px-3 py-1.5 font-mono">
-            <p className="text-[9px] uppercase tracking-[0.12em] text-ink-3">{k}</p>
-            <p className="text-xs text-ink-title">{v}</p>
-          </div>
-        ))}
-      </div>
-
       {/* Price panel */}
       <div className="terminal-panel rounded-t-none rounded-b-panel px-4 py-2">
         <div className="mb-2 flex items-center justify-between">
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-3">Price · 52W</p>
-          <div className="flex items-center gap-3 font-mono text-[10px]">
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Price · 52W</p>
+          <div className="flex items-center gap-3 font-mono text-[11px]">
             <span className="flex items-center gap-1 text-pending"><span className="h-0.5 w-3 bg-pending" /> Price</span>
             <span className="flex items-center gap-1 text-ink-3"><span className="h-0.5 w-3 border-t border-dashed border-ink-3" /> 50-MA</span>
           </div>
         </div>
         <div className="relative">
-          <svg viewBox="0 0 600 190" width="100%" height="140" preserveAspectRatio="none" className="w-full" shapeRendering="geometricPrecision">
+          <svg viewBox="0 0 600 190" width="100%" height="120" preserveAspectRatio="none" className="w-full" shapeRendering="geometricPrecision">
             <defs>
               <linearGradient id="momLine" x1="0" y1="0" x2="600" y2="0" gradientUnits="userSpaceOnUse">
                 <stop offset="0%" stopColor="var(--lyra-blue-focus)" />
@@ -130,7 +114,7 @@ export function MomentumAnimation({ onComplete }: MomentumAnimationProps) {
           ))}
           {/* recovery annotation */}
           <div
-            className="absolute right-8 top-1 rounded border border-positive/50 bg-positive-tint/90 px-2 py-1 font-mono text-[10px] text-positive transition-all duration-500"
+            className="absolute left-10 top-1 rounded border border-positive/50 bg-positive-tint/90 px-2 py-1 font-mono text-[11px] text-positive transition-all duration-500"
             style={{ opacity: stage >= 1 ? 1 : 0, transform: stage >= 1 ? 'translateY(0)' : 'translateY(-4px)', transitionDelay: '900ms' }}
           >
             Momentum recovering ↑
@@ -139,11 +123,11 @@ export function MomentumAnimation({ onComplete }: MomentumAnimationProps) {
       </div>
 
       {/* RSI + MACD panels */}
-      <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
+      <div className="terminal-panel mt-2 divide-y divide-line rounded-panel">
         {/* RSI */}
-        <div className="terminal-panel rounded-panel px-4 py-2 transition-all duration-500" style={{ opacity: stage >= 2 ? 1 : 0, transform: stage >= 2 ? 'translateY(0)' : 'translateY(8px)' }}>
+        <div className="px-4 py-2.5 transition-all duration-500" style={{ opacity: stage >= 2 ? 1 : 0, transform: stage >= 2 ? 'translateY(0)' : 'translateY(8px)' }}>
           <div className="mb-1.5 flex items-center justify-between font-mono">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-3">RSI (14)</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">RSI (14)</p>
             <p className="text-sm text-pending">46 <span className="text-positive">↑</span></p>
           </div>
           <div className="relative">
@@ -174,13 +158,13 @@ export function MomentumAnimation({ onComplete }: MomentumAnimationProps) {
             </span>
           ))}
           </div>
-          <p className="mt-1 font-mono text-[10px] text-ink-2">Rising from below 50 - momentum recovering.</p>
+          <p className="mt-1 font-mono text-[11px] text-ink-2">Rising from below 50 - momentum recovering.</p>
         </div>
 
         {/* MACD */}
-        <div className="terminal-panel rounded-panel px-4 py-2 transition-all duration-500" style={{ opacity: stage >= 2 ? 1 : 0, transform: stage >= 2 ? 'translateY(0)' : 'translateY(8px)', transitionDelay: '120ms' }}>
+        <div className="px-4 py-2.5 transition-all duration-500" style={{ opacity: stage >= 2 ? 1 : 0, transform: stage >= 2 ? 'translateY(0)' : 'translateY(8px)', transitionDelay: '120ms' }}>
           <div className="mb-1.5 flex items-center justify-between font-mono">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-3">MACD (12,26,9)</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">MACD (12,26,9)</p>
             <p className="text-sm text-positive">-0.03 ↑</p>
           </div>
           <svg viewBox="0 0 280 86" width="100%" height="64" className="w-full" shapeRendering="geometricPrecision">
@@ -208,23 +192,8 @@ export function MomentumAnimation({ onComplete }: MomentumAnimationProps) {
             <path d="M6,66 L60,62 L110,57 L160,54 L210,51 L274,49" fill="none" stroke="var(--lyra-accent)" strokeWidth="1.6" opacity={stage >= 2 ? 0.9 : 0} style={{ transition: 'opacity 500ms ease 400ms' }} vectorEffect="non-scaling-stroke" />
             <path d="M6,70 L60,67 L110,63 L160,60 L210,57 L274,55" fill="none" stroke="var(--lyra-pending)" strokeWidth="1.2" strokeDasharray="3 3" opacity={stage >= 2 ? 0.7 : 0} style={{ transition: 'opacity 500ms ease 500ms' }} vectorEffect="non-scaling-stroke" />
           </svg>
-          <p className="mt-1 font-mono text-[10px] text-ink-2">Histogram improving - downside pressure easing.</p>
+          <p className="mt-1 font-mono text-[11px] text-ink-2">Histogram improving - downside pressure easing.</p>
         </div>
-      </div>
-
-      {/* Signal read strip */}
-      <div
-        className="terminal-panel mt-3 flex flex-wrap items-center gap-2 rounded-panel px-4 py-2 transition-all duration-500"
-        style={{ opacity: stage >= 3 ? 1 : 0, transform: stage >= 3 ? 'translateY(0)' : 'translateY(8px)' }}
-      >
-        {['RSI 46 ↑', 'MACD hist ↑', 'Price > 50MA', 'Vol 1.24x'].map((chip) => (
-          <span key={chip} className="rounded border border-line-strong bg-chrome px-2 py-1 font-mono text-[11px] text-ink-title">{chip}</span>
-        ))}
-        <span className="text-line-hair">→</span>
-        <span className="rounded border border-positive/50 bg-positive-tint px-2.5 py-1 font-mono text-[11px] font-semibold text-positive">Buy Review</span>
-        <p className="mt-1 w-full font-mono text-[10px] leading-4 text-ink-3">
-          Momentum is turning up before price fully reacts - flagged for review, not a recommendation.
-        </p>
       </div>
     </div>
   );

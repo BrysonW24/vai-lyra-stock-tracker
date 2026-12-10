@@ -97,3 +97,17 @@ describe('the phone browser bar', () => {
     expect(document.head.querySelectorAll('meta[name="theme-color"]')).toHaveLength(1);
   });
 });
+
+describe('the installed app on the light default', () => {
+  it('draws the iPhone status bar in dark ink, not white over a light page', async () => {
+    const { metadata } = await import('@/app/layout');
+    expect(metadata.appleWebApp).toMatchObject({ statusBarStyle: 'default' });
+  });
+
+  it('starts and themes the installed app in the light colours', async () => {
+    const { readFileSync } = await import('node:fs');
+    const manifest = JSON.parse(readFileSync('public/manifest.webmanifest', 'utf8')) as { theme_color: string; background_color: string };
+    expect(manifest.theme_color).toBe(THEME_COLOR.light);
+    expect(manifest.background_color).toBe(THEME_COLOR.light);
+  });
+});

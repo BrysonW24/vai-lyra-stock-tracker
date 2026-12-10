@@ -53,6 +53,9 @@ jobs:
       - name: Run scanner
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          # The messaging ledger (workers/stock_scanner/message_ledger.py). Both unset = nothing is counted, nothing breaks.
+          UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
+          UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           DEFAULT_USER_ID: ${{ secrets.DEFAULT_USER_ID }}
           # Multi-channel notification dispatch (web push + WhatsApp). Without these the

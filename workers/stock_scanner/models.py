@@ -147,6 +147,7 @@ class PortfolioPosition:
     notes: str | None = None
     # Multi-user: which user owns this position. None in single-operator mode.
     user_id: str | None = None
+    created_at: str | None = None
 
     @property
     def cost_base(self) -> float | None:
@@ -197,6 +198,12 @@ class WatchlistItem:
     user_id: str | None = None
     # When target_price was set (migration 086); None before it is applied or for older levels.
     target_price_set_at: str | None = None
+    created_at: str | None = None
+    updated_at: str | None = None
+    # Set by splits.adjust_watchlist_for_splits, never stored: whether the level cannot be checked
+    # (then target_price is None here), and the words that say so or name the level before a split.
+    target_unchecked: bool = False
+    level_note: str = ""
 
 
 @dataclass(frozen=True)

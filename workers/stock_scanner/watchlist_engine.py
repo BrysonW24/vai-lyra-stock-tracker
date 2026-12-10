@@ -11,7 +11,7 @@ def distance_to_target(current_price: float | None, target_price: float | None) 
 
 def watchlist_trigger_state(item: WatchlistItem, indicator: IndicatorSnapshot, signal: SignalResult) -> str:
     current_price = indicator.close
-    price_condition_met = item.target_price is None or (current_price is not None and current_price <= item.target_price)
+    price_condition_met = not item.target_unchecked and (item.target_price is None or (current_price is not None and current_price <= item.target_price))
     rsi_condition_met = indicator.rsi_14 is not None and item.rsi_min <= indicator.rsi_14 <= item.rsi_max
     macd_condition_met = (
         not item.require_macd_histogram_rising
@@ -65,6 +65,8 @@ def calculate_watchlist_overlays(
                     "movement_alert_pcts": list(item.movement_alert_pcts),
                     "trigger_state": trigger_state,
                     "notes": item.notes,
+                    **({"level_note": item.level_note} if item.level_note else {}),
+                    **({"target_unchecked": True} if item.target_unchecked else {}),
                 },
             )
         )

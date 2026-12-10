@@ -32,6 +32,7 @@ from workers.stock_scanner.goal_standing import add_goal_standing
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.models import PortfolioPosition
 from workers.stock_scanner.notification_dispatch import dispatch_notification
+from workers.stock_scanner.send_queue import open_queue, queued_send
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
 LOGGER = get_logger("stock_scanner.review_job")
@@ -375,6 +376,9 @@ def send_periodic_reviews(
         LOGGER.info("No target users for periodic reviews")
         return 0
 
+    # The exactly-once queue, when ENABLE_SEND_QUEUE is on and migration 077 is applied; otherwise None.
+    client = getattr(repo, "client", None)
+    queue = open_queue(client) if client else None
     sent = 0
     unreadable = 0
     for user_id in user_ids:
@@ -401,7 +405,7 @@ def send_periodic_reviews(
             if target.notification_type == "monthly_review":
                 body = add_goal_standing(repo, settings.default_timeframe, user_id, body, now)
             dedupe_key = f"{target.notification_type}:{user_id}:{target.period_key}"
-            result = dispatch_notification(
+            result = queued_send(queue, user_id, "review", f"{target.notification_type}:{target.period_key}", now.date(), now, lambda: dispatch_notification(
                 settings,
                 user_id=user_id,
                 symbol="PORTFOLIO",
@@ -414,7 +418,9 @@ def send_periodic_reviews(
                 notification_type=target.notification_type,
                 url="/portfolio",
                 performance_pct=performance.performance_pct if performance else None,
-            )
+            ))
+            if result is None:
+                continue  # another run holds or has sent this slot
             repo.save_alert(
                 signal_id=None,
                 # Market-wide like the digest: stock_alerts.symbol is a ticker FK, so NULL.
