@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.182.62',
+    date: '2026-12-10',
+    title: 'Radar column tips say which two reads they compare',
+    highlights: [
+      'On the Signal Radar, the tips and the column guide for Delta, RSI Delta and Hist Delta now say "since the previous trading day" when the scores were read from daily prices, which is always the case in Solo and the normal case on an account. They say "since the last scan" only for rows that kept the stored hourly scan, and name both when the list holds some of each.',
+    ],
+  },
+  {
     version: '0.182.0',
     date: '2026-12-10',
     title: 'Train 26: SEC 13F filings, stock-only regime, level alert switch, one-a-day reads',

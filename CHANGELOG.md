@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.182.62] - 2026-12-10
+
+Radar column tips say which two reads they compare.
+
+### Changed
+
+- On the Signal Radar, the tips and the column guide for Delta, RSI Delta and Hist Delta now say "since the previous trading day" when the scores were read from daily prices, which is always the case in Solo and the normal case on an account. They say "since the last scan" only for rows that kept the stored hourly scan, and name both when the list holds some of each.
+
 ## [0.182.0] - 2026-12-10
 
 Train 26: SEC 13F filings, stock-only regime, level alert switch, one-a-day reads.
@@ -4017,7 +4025,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.62...HEAD
+[0.182.62]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.182.0...v0.182.62
 [0.182.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.27...v0.182.0
 [0.181.27]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.181.0...v0.181.27
 [0.181.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.180.0...v0.181.0
