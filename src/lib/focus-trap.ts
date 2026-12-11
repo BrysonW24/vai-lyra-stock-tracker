@@ -4,6 +4,7 @@
  * Shift+Tab before the first wraps to the last, and focus that escaped the container
  * (or sits on <body>) is pulled back in. Pure DOM, no React dependency, shared by
  * DetailDrawer / ChatWidget / InvestigationDrawerStack so the behavior cannot drift.
+ * New panels should use `useModalDialog` (src/components/useModalDialog.ts), which wraps this.
  */
 
 // Stack of open dialogs. Only the TOP-MOST registered dialog contains focus, so two
@@ -19,13 +20,15 @@ export function registerDialog(el: HTMLElement): () => void {
   };
 }
 
-function isTopDialog(el: HTMLElement): boolean {
+export function isTopDialog(el: HTMLElement): boolean {
   if (dialogStack.length === 0) return true; // untracked container, nothing to defer to
   if (!dialogStack.includes(el)) return false; // a registered dialog is above this one
   return dialogStack[dialogStack.length - 1] === el;
 }
 
 function isTabbable(el: HTMLElement): boolean {
+  // tabindex="-1" takes a control out of the Tab order on purpose (a click-away backdrop, say).
+  if (el.tabIndex < 0) return false;
   if (el.getAttribute('aria-hidden') === 'true' || el.closest('[aria-hidden="true"]') !== null) return false;
   // display:none / detached elements silently no-op on .focus() AFTER we preventDefault,
   // eating the keystroke - filter them out. checkVisibility where available, else offsetParent.

@@ -91,3 +91,16 @@ describe('computePortfolioActions', () => {
     expect(actions[0].kind).toBe('all_clear');
   });
 });
+
+describe('a default is called a default (V5-062)', () => {
+  const winner = mk({ symbol: 'AMD', unrealisedPnlPercent: 337.9, riskState: 'neutral', signalScore: 52, scoreDelta: 29 });
+  const detail = (riskComfort?: 'balanced') => computePortfolioActions({ holdings: [winner], riskComfort } as never).find((a) => a.kind === 'take_profit')!.detail;
+  it('with no setting of the reader\'s own, says they have not set a level and that +18% is Lyra\'s default', () => {
+    expect(detail()).toContain('You have not set a level for it');
+    expect(detail()).toContain("Lyra's default mark is +");
+    expect(detail()).not.toContain('At or past the');
+  });
+  it('with a risk setting, names it as the reader\'s own', () => {
+    expect(detail('balanced')).toContain('for your risk setting');
+  });
+});

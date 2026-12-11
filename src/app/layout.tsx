@@ -2,25 +2,26 @@ import type { Metadata, Viewport } from 'next';
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import './globals.css';
-import { BRAND_NAME, BRAND_TAGLINE } from '@/lib/brand';
+import { BRAND_NAME } from '@/lib/brand';
 import { PinGate } from '@/components/PinGate';
 import { UsageTracker } from '@/components/UsageTracker';
 import { ChunkReloadReset } from '@/components/ChunkReloadReset';
 import { NotificationEngagementBeacon } from '@/components/NotificationEngagementBeacon';
 import ExternalLinkBoundary from '@/components/native/ExternalLinkBoundary';
 import { THEME_INIT_SCRIPT, THEME_COLOR } from '@/lib/theme';
+import { CHUNK_GUARD_SCRIPT } from '@/lib/chunk-reload';
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://lyra.vivacityai.com.au'),
   // Template so every page can set a one-word title and still carry the brand -
   // 40 tabs all reading the identical brand string made history/bookmarks useless.
   title: {
-    default: `${BRAND_NAME} - ${BRAND_TAGLINE}`,
+    default: BRAND_NAME,
     template: `%s · ${BRAND_NAME}`,
   },
   description: 'Deterministic momentum, portfolio, watchlist, and market-intelligence console for US technology stocks.',
   openGraph: {
-    title: `${BRAND_NAME} - ${BRAND_TAGLINE}`,
+    title: BRAND_NAME,
     description: 'US tech signals - scored, explained, overlaid on your book. Research, not advice; alerts when your setups trigger.',
     siteName: BRAND_NAME,
     type: 'website',
@@ -28,7 +29,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary',
-    title: `${BRAND_NAME} - ${BRAND_TAGLINE}`,
+    title: BRAND_NAME,
     description: 'US tech signals - scored, explained, overlaid on your book.',
     images: ['/icons/icon-512.png'],
   },
@@ -65,6 +66,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         {/* No-FOUC theme: light is served; this takes it off before paint for someone who chose
             dark. Runs synchronously in <head>. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        {/* A deploy while a tab is open (or loading) removes that page's script files: reload once, or say so. */}
+        <script dangerouslySetInnerHTML={{ __html: CHUNK_GUARD_SCRIPT }} />
       </head>
       <body>
         <PinGate />

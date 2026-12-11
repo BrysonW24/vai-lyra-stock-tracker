@@ -1,5 +1,7 @@
 'use client';
 
+import { dayInWords } from '@/lib/local-day';
+import { deviceTimezone } from '@/lib/timezone';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { accountSave } from '@/lib/account-save';
 import { bumpAiUsage } from '@/lib/usage-store';
@@ -10,10 +12,11 @@ import { addLocalWatchItem, loadLocalWatchlist, removeLocalWatchItem } from '@/l
 import { addLocalHolding, loadLocalHoldings, removeLocalHolding } from '@/lib/local-portfolio';
 import { addLocalTradeLog, undoLocalTradeLog, LOCAL_TRADE_ID_PREFIX } from '@/lib/local-trades';
 import { NOT_COVERED } from '@/lib/request-quote';
-import { containFocus, registerDialog } from '@/lib/focus-trap';
+import { useModalDialog } from '@/components/useModalDialog';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { loadSavedPrompts, toggleSavedPrompt } from '@/lib/saved-prompts';
 import type { ChatProfile } from '@/lib/ai/chat-context';
+import { usePathname } from 'next/navigation';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import {
   aiFailureMessage,
@@ -32,10 +35,14 @@ interface ProposedAction {
   notional?: number;
   typedShares?: number;
   typedPrice?: number;
+  typedFee?: number;
+  typedDate?: string;
   estShares?: number;
   estPrice?: number;
   /** ISO instant of that price. */
   estPriceAsOf?: string;
+  /** Who the price came from, as the quote gave it. */
+  estPriceSource?: string;
 }
 
 const figure = (n: number, digits = 4) => n.toLocaleString('en-US', { maximumFractionDigits: digits });
@@ -48,13 +55,19 @@ function quoteTime(iso: string): string {
 }
 
 /** What Confirm will write to the trade log, said before it is pressed. */
-function willRecord(action: ProposedAction): string {
+export function willRecord(action: ProposedAction, held?: { purchaseDate?: string; fee?: number } | null): string {
   if (action.typedShares && action.typedPrice) {
-    return `Records ${figure(action.typedShares, 4)} shares at $${figure(action.typedPrice)}, with today's date.`;
+    const base = `Records ${figure(action.typedShares, 4)} shares at $${figure(action.typedPrice)}`;
+    // The trade row is always written with the TYPED day; a held name keeps the EARLIER of its own day and the typed one (migration 093).
+    const keepsHeld = Boolean(held?.purchaseDate && action.typedDate && action.typedDate > held.purchaseDate);
+    const day = action.typedDate ? `dated ${dayInWords(action.typedDate)}` : "with today's date";
+    const fee = action.typedFee ? `, plus a $${figure(action.typedFee, 2)} fee${held ? ' (added to the fees on this holding)' : ''}` : '';
+    const note = keepsHeld ? ` You already hold ${action.symbol} from ${dayInWords(held!.purchaseDate!)}, so that holding keeps its earlier date.` : '';
+    return `${base}${fee}, ${day}.${note}`;
   }
   const amount = `Records $${figure(action.notional ?? 0, 2)} with today's date`;
   return action.estShares && action.estPrice
-    ? `${amount}: about ${figure(action.estShares, 2)} shares at $${figure(action.estPrice)}${action.estPriceAsOf ? ` (Yahoo Finance quote, ${quoteTime(action.estPriceAsOf)})` : ''}. The price is checked again when you confirm.`
+    ? `${amount}: about ${figure(action.estShares, 2)} shares at $${figure(action.estPrice)}${action.estPriceAsOf ? ` (${action.estPriceSource ? `${action.estPriceSource} quote` : 'quote'}, ${quoteTime(action.estPriceAsOf)})` : ''}. The price is checked again when you confirm.`
     : `${amount}. The share count is worked out from the price when you confirm.`;
 }
 
@@ -221,6 +234,7 @@ const CATEGORIES: { label: string; questions: string[] }[] = [
  */
 export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   const [ai, setAi] = useState<AiSettings | null>(null);
+  const pathname = usePathname();
   const [runtime, setRuntime] = useState<AiRuntimeStatus | null>(null);
   const [profile, setProfile] = useState<ChatProfile>({});
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -285,38 +299,16 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages, status]);
 
-  // Dialog lifecycle: move focus IN on open and return it on close (aria-modal without
-  // this strands screen readers on the inert launcher behind the backdrop), register in
-  // the dialog stack, and stop the page behind from scrolling. Keyed on [open] only so a
-  // re-render cannot re-capture in-dialog focus as the restore target.
-  useEffect(() => {
-    if (!open) return;
-    const previousFocus = document.activeElement as HTMLElement | null;
-    closeBtnRef.current?.focus();
-    const unregister = sheetRef.current ? registerDialog(sheetRef.current) : undefined;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      unregister?.();
-      document.body.style.overflow = previousOverflow;
-      previousFocus?.focus?.();
-    };
-  }, [open]);
-
-  // Esc closes (parity with every other drawer); Tab is contained inside the sheet.
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-      containFocus(sheetRef.current, e);
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  // Dialog lifecycle (shared with every other panel that covers the page): focus moves in on
+  // open and back to the launcher on close, Tab stays inside the sheet, Escape closes, and the
+  // page behind stops scrolling.
+  useModalDialog({ open, container: sheetRef, initialFocus: closeBtnRef, onEscape: onClose });
 
   // Still waiting for the /api/ai/status response (fetch in-flight). Without a key of their own
   // everyone waits for it now - no-account mode included - because it says whether the free pool is on.
   const soloMode = !isSupabaseConfigured();
+  // A visitor to a deployment with accounts who has not signed in has no book to read: the sheet must not offer one.
+  const visitor = !soloMode && runtime != null && runtime.authenticated === false;
   const checkingRuntime = ai != null && !ai.apiKey?.trim() && runtime == null;
   // Answers come from the free pool when the reader has no key of their own and no house key
   // answers them first. whoAnswers() mirrors the server's resolver case for case - including the
@@ -325,7 +317,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
   // A no-account reader decides whether their device-held book goes to the free model.
   const bookChoice = usingFree && soloMode;
   const bookWithheld = bookChoice && !shareBook;
-  const categories = bookWithheld ? BOOK_FREE_CATEGORIES : CATEGORIES;
+  const categories = bookWithheld || visitor ? BOOK_FREE_CATEGORIES : CATEGORIES;
   const chooseShareBook = (value: boolean) => {
     setShareBook(value);
     saveShareBook(value);
@@ -393,7 +385,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: tradesShared ? next : withoutTradeTurns(next), ai, profile, agentActions, soloContext, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+        body: JSON.stringify({ messages: tradesShared ? next : withoutTradeTurns(next, deviceTimezone(), soloMode ? loadLocalHoldings().map((h) => h.symbol) : []), ai, profile, agentActions, soloContext, timezone: deviceTimezone(), screen: pathname ?? undefined }),
       });
       const data = (await res.json()) as {
         ok?: boolean;
@@ -446,7 +438,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
           ? { symbol }
           : type === 'add_portfolio'
             ? { symbol, quantity: msg.qty ?? 10, averageBuyPrice: msg.price ?? 0 }
-            : { side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: msg.action.typedShares, price: msg.action.typedPrice, source: 'chat' };
+            : { side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: msg.action.typedShares, price: msg.action.typedPrice, fee: msg.action.typedFee, tradedOn: msg.action.typedDate, timezone: deviceTimezone(), source: 'chat' };
       const res = await accountSave(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const data = (await res.json()) as { ok?: boolean; demo?: boolean; data?: { id?: string; quantity?: number; fillPrice?: number }; error?: string };
       let outcome: Pick<ChatMessage, 'actionStatus' | 'undoId' | 'actionError' | 'recorded'>;
@@ -467,7 +459,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
             : { actionStatus: 'failed' };
         } else {
           let refused: string | undefined;
-          const log = await addLocalTradeLog({ side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: msg.action.typedShares, price: msg.action.typedPrice, source: 'chat', onRefused: (reason) => { refused = reason; } });
+          const log = await addLocalTradeLog({ side: msg.action.side ?? 'buy', symbol, notional: msg.action.notional ?? 0, shares: msg.action.typedShares, price: msg.action.typedPrice, fee: msg.action.typedFee, tradedOn: msg.action.typedDate, source: 'chat', onRefused: (reason) => { refused = reason; } });
           // null = no notional or no live quote - refusing beats logging a made-up fill.
           outcome = log ? { actionStatus: 'done', undoId: log.id, recorded: { shares: log.quantity_delta, price: log.fill_price } } : { actionStatus: 'failed', actionError: refused };
         }
@@ -579,7 +571,9 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
               {messages.length === 0 && (
                 <div className="space-y-3">
                   <p className="text-[12px] leading-relaxed text-ink-2">
-                    {bookWithheld
+                    {visitor
+                      ? "I can read the live signals, prime setups, catalysts and the macro picture. Sign in to ask about your own holdings and watchlist. Pick a topic or ask your own - I'll only answer from what's on the dashboard."
+                      : bookWithheld
                       ? "I can read the live signals, prime setups, catalysts and the macro picture. Your own book stays on this device unless you switch on Include my book below. Pick a topic or ask your own - I'll only answer from what's on the dashboard."
                       : "I can read your holdings, watchlist, live signals, prime setups and catalysts. Pick a topic below or ask your own - I'll only answer from what's on your dashboard."}
                   </p>
@@ -699,7 +693,7 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                               <span className="text-xs font-semibold text-ink-title">
                                 {ACTION_LABEL[m.action.type]}: {m.action.symbol}
                                 {m.action.type === 'log_trade' && m.action.typedShares && m.action.typedPrice
-                                  ? ` - ${figure(m.action.typedShares, 4)} shares at $${figure(m.action.typedPrice)}`
+                                  ? ` - ${figure(m.action.typedShares, 4)} shares at $${figure(m.action.typedPrice)}${m.action.typedFee ? `, $${figure(m.action.typedFee, 2)} fee` : ''}${m.action.typedDate ? `, ${dayInWords(m.action.typedDate)}` : ''}`
                                   : m.action.type === 'log_trade' && m.action.notional ? ` - $${m.action.notional.toLocaleString()}` : ''}
                               </span>
                             </div>
@@ -711,9 +705,9 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                                 <input type="number" min={0} step="0.01" placeholder="price" onChange={(e) => { const v = Number(e.target.value) || 0; setMessages((mm) => mm.map((x, j) => (j === i ? { ...x, price: v } : x))); }} className="min-h-[44px] w-20 rounded-cell border border-line-strong bg-panel px-1.5 py-2 font-mono text-xs text-ink-title outline-none" />
                               </div>
                             )}
-                            {m.action.type === 'log_trade' && <p className="mt-1 text-xs leading-snug text-ink-title">{willRecord(m.action)}</p>}
-                            <p className="mt-1 text-xs leading-snug text-ink-dim">You confirm; Lyra never acts on its own. Reversible - you can undo it.</p>
-                            <button type="button" onClick={() => runAction(i)} disabled={m.actionStatus === 'running'} className="mt-1.5 inline-flex items-center gap-1.5 rounded-cell border border-pending/40 bg-blue-tint px-2.5 py-1 text-xs font-semibold text-pending transition hover:bg-blue-deep/25 disabled:opacity-50">
+                            {m.action.type === 'log_trade' && <p className="mt-1 text-xs leading-snug text-ink-title">{willRecord(m.action, soloMode ? (loadLocalHoldings().find((h) => h.symbol === m.action!.symbol) ?? null) : null)}</p>}
+                            <p className="mt-1 text-[9px] leading-snug text-ink-dim">You confirm; Lyra never acts on its own. Reversible - you can undo it.</p>
+                            <button type="button" onClick={() => runAction(i)} disabled={m.actionStatus === 'running'} className="mt-1.5 inline-flex items-center gap-1.5 rounded-cell border border-pending/40 bg-blue-tint px-2.5 py-1 text-[11px] font-semibold text-pending transition hover:bg-blue-deep/25 disabled:opacity-50">
                               {m.actionStatus === 'running' ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Confirm
                             </button>
                             {m.actionStatus === 'failed' && <span className="ml-2 text-xs text-negative-soft">{m.actionError ?? "Didn't go through - try again."}</span>}
@@ -732,12 +726,12 @@ export function ChatWidget({ open, onClose }: ChatWidgetProps) {
                               {m.recorded ? ` Recorded ${figure(m.recorded.shares, 4)} shares at $${figure(m.recorded.price)}.` : ''}
                             </span>
                             {m.action.type === 'log_trade' && (
-                              <Link href="/trades" className="ml-auto inline-flex items-center gap-1 rounded border border-line-strong bg-panel px-1.5 py-0.5 text-xs text-ink-2 transition hover:text-ink">
+                              <Link href="/trades" className="ml-auto inline-flex items-center justify-center gap-1 rounded border border-line-strong bg-panel px-1.5 py-0.5 text-xs text-ink-2 transition hover:text-ink max-sm:min-h-[44px] max-sm:px-3">
                                 Open trade log <ArrowUpRight size={10} />
                               </Link>
                             )}
                             {m.undoId && (
-                              <button type="button" onClick={() => undoAction(i)} className="inline-flex items-center gap-1 rounded border border-negative/25 bg-negative/10 px-1.5 py-0.5 text-xs uppercase tracking-wide text-negative-soft transition hover:bg-negative/15">
+                              <button type="button" onClick={() => undoAction(i)} className="inline-flex items-center justify-center gap-1 rounded border border-negative/25 bg-negative/10 px-1.5 py-0.5 text-xs uppercase tracking-wide text-negative-soft transition hover:bg-negative/15 max-sm:min-h-[44px] max-sm:px-3">
                                 <Undo2 size={9} /> Undo
                               </button>
                             )}

@@ -1,4 +1,5 @@
 import { listAwards } from '@/lib/gov-awards';
+import { measuredOr } from '@/lib/not-available';
 import { SMART_MONEY } from '@/lib/smart-money';
 import {
   FILING_CAVEAT,
@@ -22,8 +23,11 @@ export interface SmallCapResearchSource {
 }
 
 export interface SmallCapResearchScore {
+  /** Placeholder (50 / 45) when `technicalMeasured` is false: show "not measured", never the number. */
   technicalScore: number;
   buyerVolumeScore: number;
+  technicalMeasured: boolean;
+  buyerVolumeMeasured: boolean;
   governmentScore: number;
   evidenceScore: number;
   verticalScore: number;
@@ -161,9 +165,9 @@ function governmentHighlights(company: ScoredCompany): string[] {
 }
 
 function governmentScore(company: ScoredCompany): number {
-  const directHighlights = governmentHighlights(company).length;
   const theme = getTheme(company.theme);
-  return clamp(company.evidence * 0.55 + (theme?.policySupport ?? 50) * 0.25 + directHighlights * 15);
+  // Highlights are listed for the reader, but today's award and smart-money rows are curated examples: they must not add points.
+  return clamp(company.evidence * 0.55 + (theme?.policySupport ?? 50) * 0.25);
 }
 
 function buyerVolumeScore(signal?: SignalRow): number {
@@ -176,7 +180,8 @@ function buyerVolumeScore(signal?: SignalRow): number {
 
 function technicalScore(signal?: SignalRow): number {
   if (!signal) return 50;
-  const rsi = signal.rsi || 50;
+  // A real RSI of 0 is a reading; only a missing one stands in as neutral (row 516, C6).
+  const rsi = measuredOr(signal.rsi, 50);
   const rsiComponent = rsi >= 40 && rsi <= 65 ? 12 : rsi > 78 ? -10 : 0;
   const macdComponent = signal.histogramSlope > 0 ? 10 : signal.macdHistogram > 0 ? 6 : 0;
   return clamp(signal.score * 0.8 + rsiComponent + macdComponent);
@@ -234,18 +239,19 @@ function buildCandidate(company: ScoredCompany, signal?: SignalRow): SmallCapRes
   const evidence = clamp(company.evidence);
   const vertical = verticalScore(company);
   const risk = riskPenalty(company);
-  const totalScore = clamp(
-    company.score.total * 0.25 +
-      technical * 0.18 +
-      buyerVolume * 0.18 +
-      gov * 0.18 +
-      evidence * 0.12 +
-      vertical * 0.14 -
-      risk * 0.2,
-  );
+  // A component with no signal behind it is left out and the measured weights rescaled to 100%; no total is built from a placeholder.
+  const technicalMeasured = Boolean(signal);
+  const buyerVolumeMeasured = Boolean(signal);
+  const parts: Array<[number, number]> = [[company.score.total, 0.25], [gov, 0.18], [evidence, 0.12], [vertical, 0.14]];
+  if (technicalMeasured) parts.push([technical, 0.18]);
+  if (buyerVolumeMeasured) parts.push([buyerVolume, 0.18]);
+  const weight = parts.reduce((sum, [, w]) => sum + w, 0);
+  const totalScore = clamp(parts.reduce((sum, [v, w]) => sum + v * w, 0) / weight - risk * 0.2);
   const score = {
     technicalScore: technical,
     buyerVolumeScore: buyerVolume,
+    technicalMeasured,
+    buyerVolumeMeasured,
     governmentScore: gov,
     evidenceScore: evidence,
     verticalScore: vertical,

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { WatchlistRow } from '@/types/scanner';
-import { formatCurrency, formatSignedNumber } from '@/lib/format';
+import { formatCurrency, formatSignedNumber, formatVolumeRatio } from '@/lib/format';
 
 /**
  * Watchlist trigger board - the meaningful version. A watchlist name only "triggers"
@@ -103,7 +103,7 @@ export function WatchlistTriggerBoard({ rows }: { rows: WatchlistRow[] }) {
               <div className="px-3 py-2.5" key={item.symbol}>
                 <div className="flex items-center gap-2">
                   <TickerLogo symbol={item.symbol} companyName={item.companyName} size={14} />
-                  <Link prefetch={false} href={`/tickers/${item.symbol}`} className="font-mono text-[12px] font-semibold text-ink">
+                  <Link prefetch={false} href={`/tickers/${item.symbol}`} className="inline-flex min-h-[44px] items-center font-mono text-[12px] font-semibold text-ink sm:min-h-0">
                     {item.symbol}
                   </Link>
                   <span className="truncate text-[11px] text-ink-3">{item.companyName}</span>
@@ -130,7 +130,7 @@ export function WatchlistTriggerBoard({ rows }: { rows: WatchlistRow[] }) {
                 </div>
                 {scanned ? (
                   <p className="mt-1.5 font-mono text-[10px] text-ink-3">
-                    RSI {Math.round(item.rsi)} · MACD hist {item.macdHistogram.toFixed(2)} · Vol {item.volumeRatio.toFixed(1)}x · score{' '}
+                    RSI {Math.round(item.rsi)} · MACD hist {item.macdHistogram.toFixed(2)} · Vol {formatVolumeRatio(item.volumeRatio)} · score{' '}
                     {formatSignedNumber(item.scoreDelta, 0)} since scan
                   </p>
                 ) : (

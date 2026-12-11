@@ -1,5 +1,6 @@
 /**
- * Bot Readiness page (future-trading surface). Server-side it builds a demo NVDA
+ * Live trading, switched off (future-trading surface). Server-side it builds an example order on a
+ * made-up ticker (EXMPL: a sample never names a real company, V4-059/V4-046) as a
  * paper OrderIntent, runs it through the REAL deterministic pre-trade risk engine
  * with DEFAULT_TRADING_SETTINGS (trading disabled, no limits configured), and
  * renders the genuinely failing report. No execution path exists anywhere here -
@@ -12,16 +13,19 @@ import { getDashboardData } from '@/lib/data';
 import { ALL_KILL_SWITCHES, buildIdempotencyKey, runPreTradeChecks } from '@/lib/trading/risk-engine';
 import { DEFAULT_TRADING_SETTINGS } from '@/lib/trading/types';
 import type { KillSwitchState, OrderIntent, PreTradeContext } from '@/lib/trading/types';
+import { todayHere } from '@/lib/today-here';
+import { savedZone } from '@/lib/local-day-server';
 
-export const metadata = { title: 'Live Bot' };
+export const metadata = { title: 'Live trading (switched off)' };
 
 export default async function TradingPage() {
-  const data = await getDashboardData();
+  const [data, zone] = await Promise.all([getDashboardData(), savedZone()]);
 
   const now = new Date();
-  const isoDay = now.toISOString().slice(0, 10);
+  const isoDay = todayHere(now, zone);
   const strategyId = 'momentum_recovery';
-  const symbol = 'NVDA';
+  // A made-up ticker: an example order never sits beside a real company's name (V4-046).
+  const symbol = 'EXMPL';
   const side = 'buy' as const;
 
   // Demo paper intent - drafted by deterministic strategy logic, never by AI.

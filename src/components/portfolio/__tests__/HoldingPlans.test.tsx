@@ -62,4 +62,14 @@ describe('a plan per holding', () => {
     expect(await screen.findByText('Could not load your saved plans. Reload to try again.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Add plan for NVDA' })).toBeNull();
   });
+
+  it('says it is reading the plans while they load, so the card is never a bare heading', async () => {
+    let answer: (response: Response) => void = () => {};
+    vi.stubGlobal('fetch', () => new Promise<Response>((resolve) => (answer = resolve)));
+    render(<HoldingPlans holdings={held} solo={false} todayIso="2026-12-07" />);
+    expect(screen.getByText('Reading your saved plans.')).toBeTruthy();
+    answer(new Response(JSON.stringify({ ok: true, account: true, owner: 'u1', plans: [] })));
+    expect(await screen.findByRole('button', { name: 'Add plan for NVDA' })).toBeTruthy();
+    expect(screen.queryByText('Reading your saved plans.')).toBeNull();
+  });
 });

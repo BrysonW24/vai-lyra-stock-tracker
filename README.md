@@ -129,14 +129,21 @@ and the full design docs in [`lyra-modelling/`](./lyra-modelling/).
 
 ### The six-model deck
 
+> **Design art, not a screenshot of what runs.** These cards were drawn before the build. Where a card
+> shows a data source, that source is live only if the in-app catalogue at **/models** says so; every
+> figure printed on a card is an example, not a result (the prediction ledger is empty). The trained
+> classifier today is a **logistic regression** over the 10 domain scores, with a hand-designed
+> calibrated-logistic stand-in when no trained artifact is present. CatBoost and LightGBM, named on the
+> Model 2 card, are the planned replacement and are not built.
+
 <p align="center">
   <img src="lyra-modelling/architecture-today-and-next.svg" width="92%" alt="Lyra predictive modelling: what is built today and what comes next" />
 </p>
 
 <p align="center">
-  <img src="lyra-modelling/deck-1of7-emerging-winner-engine-overview.png" width="30%" alt="Emerging Winner Engine overview - data sources, 10-domain summary, core model stack, user output" />
+  <img src="lyra-modelling/deck-1of7-emerging-winner-engine-overview.png" width="30%" alt="Emerging Winner Engine overview design card - data sources shown are not all live, figures are examples" />
   <img src="lyra-modelling/deck-2of7-model-1-domain-score-engine.png" width="30%" alt="Model 1 - Domain Score Engine: 10 interpretable company scores from raw inputs" />
-  <img src="lyra-modelling/deck-3of7-model-2-emerging-winner-classifier.png" width="30%" alt="Model 2 - Emerging Winner Classifier: 4-stage conviction ladder with SHAP explainability" />
+  <img src="lyra-modelling/deck-3of7-model-2-emerging-winner-classifier.png" width="30%" alt="Model 2 design card - Emerging Winner Classifier: 4-stage conviction ladder (the card names CatBoost and LightGBM and SHAP; the trained model today is a logistic regression)" />
 </p>
 <p align="center">
   <img src="lyra-modelling/deck-4of7-model-3-historical-analogue-model.png" width="30%" alt="Model 3 - Historical Analogue Model: closest past winners and failures with similarity scores" />
@@ -147,7 +154,7 @@ and the full design docs in [`lyra-modelling/`](./lyra-modelling/).
   <img src="lyra-modelling/deck-7of7-model-6-timing-network-intelligence.png" width="30%" alt="Model 6 - Timing and Network Intelligence: temporal and graph challengers for when the market starts to recognise the thesis" />
 </p>
 
-### The event-model families (designed)
+### The event-model families (designed, none built)
 
 The candidate architectures for the fast-follow event model - "will this name move +20% within
 21 / 63 / 126 trading days?" Designed, not yet built; the in-app catalogue says so plainly.
@@ -435,6 +442,28 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.204.0  2026-12-11  Train 48: one book total on every surface, 44px links, honest live-trading wording
+0.203.0  2026-12-11  Train 47: undo for a removed holding, quiet logo 404s, 44px links, small honesty fixes
+0.202.0  2026-12-11  Train 46: a plain portfolio first view, one-step setup links, story counts, contrast and wording fixes
+0.201.0  2026-12-11  Train 45: prices say when they were read, a plain radar first view, charts and Home fixes
+0.200.0  2026-12-11  Train 44: Welcome follows dark mode, plain watchlist columns, plan any ticker
+0.199.0  2026-12-11  Train 43: self-hosted logos, an empty book said once, themed learning path, a CI gate for conflict markers
+0.198.0  2026-12-11  Train 42: awards show live rows only, readable buttons and contrast, company-size radar order, a quick search on unscored names
+0.197.0  2026-12-11  Train 41: the nightly digest runs again, a shorter tour, one Solo chip
+0.196.0  2026-12-11  Train 40: prices say when they were read, a running scan is flagged, a shorter tour
+0.195.0  2026-12-11  Train 39: all seven Change my setup rows, watchlist and nav fixes, honest wording, three-item Home lists
+0.194.0  2026-12-11  Train 38: a true privacy line, honest provenance, stored-scan wording, open models first
+0.193.0  2026-12-11  Train 37: one total across currencies, a Today page, readable buttons and tips, data honesty
+0.192.0  2026-12-11  Train 36: setup that only adds, labelled sign-in, honest figures, GMT days, phone and theme fixes
+0.191.0  2026-12-11  Train 35: setup that never replaces what you saved, a truthful privacy page, readable examples, phone fixes
+0.190.0  2026-12-11  Train 34: tables that fit, a simpler Radar and Portfolio on a phone, split-day levels, honest Ask Lyra
+0.189.0  2026-12-11  Train 33: one write per exchange day, honest Solo charts, plain words, a market story, chat trades
+0.188.0  2026-12-11  Train 32: your own today, phone fixes, a shared Source link
+0.187.0  2026-12-11  Train 31: setup you can change, keyboard access, a simpler Explore menu, clearer trade screens
+0.186.0  2026-12-11  Train 30: filings in the right units, a link to every news source, honest signed-out screens, phone screens you can read
+0.185.0  2026-12-11  Train 29: a source on every row, a stricter market story, your own yesterday
+0.184.0  2026-12-11  Train 28: your own day everywhere, honest chat, typed calculators, safer Solo
+0.183.0  2026-12-10  Train 27: your own day, a reference stock list, marked samples, honest reads
 0.182.0  2026-12-10  Train 26: SEC 13F filings, stock-only regime, level alert switch, one-a-day reads
 0.181.27  2026-12-10  Investor Radar now reads the SEC filings
 0.181.0  2026-12-10  Train 25: ticker pages lead with the score, honest alert and scan wording
@@ -824,7 +853,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(388 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(410 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

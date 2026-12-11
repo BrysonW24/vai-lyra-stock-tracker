@@ -8,6 +8,7 @@ import {
   type CommandSectionNode,
 } from '@/components/CommandLayout';
 import { DailyBriefCard } from '@/components/DailyBriefCard';
+import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
 import { ExecutiveStrip, type StripPanel } from '@/components/ExecutiveStrip';
 import { GoalCockpit } from '@/components/GoalCockpit';
 import { HoldingsMomentumBoard } from '@/components/HoldingsMomentumBoard';
@@ -30,7 +31,9 @@ import {
 } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useSplitHistory } from '@/lib/use-split-history';
-import { bookTotals, weightText, NO_COST, hasCost, gainTone, splitCaveat } from '@/lib/portfolio-totals';
+import { useSoloPricesReading } from '@/lib/solo-prices-reading';
+import { SKELETON } from '@/components/phone/Figure';
+import { bookTotals, isPriced, weightText, NO_COST, hasCost, gainTone, splitCaveat } from '@/lib/portfolio-totals';
 import {
   loadOnboardingSummary,
   ONBOARDING_SUMMARY_CHANGED_EVENT,
@@ -239,6 +242,10 @@ export function SoloCommandLayout({
   leading,
 }: Props) {
   const [holdings, setHoldings] = useState<PortfolioHolding[]>([]);
+  // The book lives in this browser: until it has been read, and its first prices have been read,
+  // the capital card shows a placeholder, never A$0.00 or a figure that is about to change (row 454, V4-128).
+  const [bookRead, setBookRead] = useState(false);
+  const pricesReading = useSoloPricesReading();
   const [localWatchlist, setLocalWatchlist] = useState<LocalWatchItem[]>([]);
   const [summary, setSummary] = useState<OnboardingSummary | null>(null);
 
@@ -246,10 +253,12 @@ export function SoloCommandLayout({
   const splitHistory = useSplitHistory(localWatchlist.filter((item) => item.targetBuyPrice).map((item) => item.symbol));
 
   useEffect(() => {
-    const syncPortfolio = () =>
+    const syncPortfolio = () => {
       setHoldings(
         buildLocalPortfolioHoldings(loadLocalHoldings(), sourceData.signals, quotes, { awaitSplits: true }),
       );
+      setBookRead(true);
+    };
     const syncWatchlist = () => setLocalWatchlist(loadLocalWatchlist());
     const syncSummary = () => setSummary(loadOnboardingSummary());
 
@@ -286,7 +295,7 @@ export function SoloCommandLayout({
     typeof capital?.cashAvailable === 'number' ? capital.cashAvailable : 0;
   // One currency, priced holdings only; whatever that leaves out is said beside the total.
   const baseCurrency = capital?.baseCurrency ?? 'USD';
-  const book = bookTotals(holdings, baseCurrency, cashAvailable);
+  const book = bookTotals(holdings, baseCurrency, cashAvailable, sourceData.fx ?? null);
   const inBase = book.currency === baseCurrency;
   const equity = book.value + cashAvailable;
   const goal = computeGoalProgress({
@@ -326,7 +335,13 @@ export function SoloCommandLayout({
   const replacements = new Map<string, ReactNode>([
     [
       'goal-cockpit',
-      <GoalCockpit
+      !bookRead || (pricesReading && holdings.some((holding) => !isPriced(holding) && !holding.retired)) ? (
+        <section key="solo-goal" data-capital-placeholder aria-busy="true" aria-label="Your capital" className="terminal-panel rounded-panel px-3 py-3">
+          <span data-skeleton className={`block h-4 w-24 ${SKELETON}`} />
+          <span data-skeleton className={`mt-2 block h-7 w-40 ${SKELETON}`} />
+          <span className="sr-only">Reading your book</span>
+        </section>
+      ) : <GoalCockpit
         key="solo-goal"
         goal={goal}
         actions={portfolioActions}
@@ -336,6 +351,8 @@ export function SoloCommandLayout({
         currentTarget={null}
         canSetTarget={false}
         isEmptyState={holdings.length === 0 && cashAvailable <= 0}
+        noHoldings={holdings.length === 0}
+        accountCurrency={capital?.baseCurrency ?? null}
       />,
     ],
     ['runners', <ExecutiveStrip key="solo-runners" panels={stripPanels} />],
@@ -347,6 +364,7 @@ export function SoloCommandLayout({
       'daily-brief',
       <DailyBriefCard key="solo-brief" data={personalData} market={market} />,
     ],
+    ['market-story', <MarketStoryCard key="solo-story" />],
     [
       'next-best',
       <NextBestActions

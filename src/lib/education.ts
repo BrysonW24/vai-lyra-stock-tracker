@@ -34,9 +34,9 @@ export const EDUCATION_MODULES: EducationModule[] = [
     whyItMatters:
       'MACD reveals trend changes and momentum shifts. Crosses above the signal line suggest bullish momentum; crosses below suggest weakening.',
     howConsoleUsesIt:
-      'The console tracks MACD state (bullish_above, bullish_below, bearish_above, bearish_below) as a core signal component. Momentum recovery is identified when histogram is negative but rising.',
+      'The console tracks which of four MACD states a name is in (bullish or bearish, above or below its signal line) as a core signal component. Momentum recovery is identified when histogram is negative but rising.',
     liveExampleHint:
-      'Filter for tickers in "bullish_above" MACD state on the Radar to see confirmed uptrend setups.',
+      'On the Radar, look for names that are bullish with the MACD above its signal line to see confirmed uptrend setups.',
   },
   {
     id: 'macd-histogram',
@@ -138,7 +138,7 @@ export const EDUCATION_MODULES: EducationModule[] = [
     whyItMatters:
       'Reading a fast, vertical move on a 45-second chart is mostly noise unless you are literally scalping. Confirming the same move on the 5m/15m and checking the 1h for trend is the difference between chasing a pump and acting on a real move. A simple framework by style: Scalp = 1m + 5m. Day trade = 5m + 15m + 1h. Swing / investment = 1h + 4h + daily. Use the shortest interval only to time the actual entry or trim.',
     howConsoleUsesIt:
-      'Lyra scans and scores on the hourly candle, so its signals are trend-meaningful by design rather than 45-second noise. Use the ticker detail to step through timeframes: 5m or 15m as your primary read, then the 1h to confirm the trend before you act.',
+      'Lyra scans about every 30 minutes and stores hourly candles for alerts, and the score you see is recomputed on daily candles, so its signals are trend-meaningful by design rather than 45-second noise. Use the ticker detail to step through timeframes: 5m or 15m as your primary read, then the 1h to confirm the trend before you act.',
     liveExampleHint:
       'On a sharp vertical move, check the 5m and 15m next. If RSI is still cooked, price is at or outside the upper Bollinger Band, and MACD is starting to curl down, that is a far stronger picture than anything the 45-second chart shows.',
   },
@@ -285,7 +285,7 @@ export const EDUCATION_MODULES: EducationModule[] = [
     whyItMatters:
       'Judging a candle before it closes is a classic rookie mistake. During a 5m window, a price spike from $203 to $205 can look extremely bullish. However, if sellers reject the move and push the price back down to $201.50 by the end of the 5-minute bracket, the candle closes weak with a large upper wick (a fakeout). Waiting for the close confirms if buyers actually maintained control.',
     howConsoleUsesIt:
-      'Lyra scans, evaluates, and alerts on closed hourly candles to filter out high-frequency noise and false breakouts. Use the ticker detail to view multiple timeframes: 1m for entry precision, 5m for short-term trade windows, and 1h/daily to confirm structural changes.',
+      'Lyra alerts on the hourly scan and shows scores computed on daily candles, both to filter out high-frequency noise and false breakouts. Use the ticker detail to view multiple timeframes: 1m for entry precision, 5m for short-term trade windows, and 1h/daily to confirm structural changes.',
     liveExampleHint:
       'Watch a stock making an aggressive vertical move. Switch between the 1m and 5m charts. If the 1m spikes but the 5m closes weak with a long wick, that signals immediate buying pressure but failed structural follow-through.',
   },

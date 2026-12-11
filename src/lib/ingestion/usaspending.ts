@@ -14,7 +14,7 @@
 import { withRetry } from '@/lib/ai/resilience';
 import { cached } from '@/lib/cache';
 import { getSmallCapCompanies } from '@/lib/world-radar';
-import { GOV_AWARDS, type GovAward } from '@/lib/gov-awards';
+import type { GovAward } from '@/lib/gov-awards';
 
 const USASPENDING_ENDPOINT = 'https://api.usaspending.gov/api/v2/search/spending_by_award/';
 const USASPENDING_SOURCE = { name: 'USAspending', domain: 'usaspending.gov', url: 'https://www.usaspending.gov/' } as const;
@@ -140,7 +140,8 @@ export function normaliseAward(row: UsaspendingRow, entry: WatchlistRecipient): 
     date,
     summary: description.length > 240 ? `${description.slice(0, 237)}...` : description,
     why: `Federal contract naming ${recipient} - official demand is an early, pre-consensus read on the ${entry.theme} thesis.`,
-    source: { ...USASPENDING_SOURCE },
+    // The award's own record when USAspending gave its internal id, else the source's front page.
+    source: { ...USASPENDING_SOURCE, ...(row.generated_internal_id ? { url: `https://www.usaspending.gov/award/${encodeURIComponent(row.generated_internal_id)}` } : {}) },
   };
 }
 
@@ -264,11 +265,12 @@ export function mergeAwards(live: GovAward[], sample: GovAward[]): GovAward[] {
   return [...live, ...keptSample].filter((a) => (seen.has(a.id) ? false : (seen.add(a.id), true)));
 }
 
-export type GovAwardsProvenance = 'live' | 'sample' | 'mixed';
+/** 'sample' and 'mixed' are kept for older cached payloads; resolveGovAwards returns only 'live' or 'none'. */
+export type GovAwardsProvenance = 'live' | 'sample' | 'mixed' | 'none';
 
 export interface ResolvedGovAwards {
   awards: GovAward[];
-  /** 'live' when every returned award is from USAspending, 'sample' when none are, else 'mixed'. */
+  /** 'live' when there are live awards, 'none' when there are none. */
   source: GovAwardsProvenance;
   fetchedAt: string;
   liveAwardCount: number;
@@ -277,17 +279,15 @@ export interface ResolvedGovAwards {
 }
 
 /**
- * The one call a route/UI makes: live USAspending awards merged over the curated sample, with
- * explicit provenance so the surface can DISCLOSE staleness (sample vs live) rather than present
- * placeholders as current. Fully degrades - if the live pull returns nothing, this is the sample set
- * with source 'sample'. Never throws.
+ * The one call a route/UI makes: live USAspending awards only. The curated sample names real
+ * companies with made-up figures, so it is never returned here, where callers show rows as real
+ * (audit V4-059). With no live awards this is an empty list with source 'none'. Never throws.
  */
 export async function resolveGovAwards(options: FetchAwardsOptions = {}): Promise<ResolvedGovAwards> {
   const live = await fetchLiveGovAwards(options);
-  const merged = mergeAwards(live.awards, GOV_AWARDS);
+  const merged = live.awards;
   const liveAwardCount = live.awards.length;
-  const source: GovAwardsProvenance =
-    liveAwardCount === 0 ? 'sample' : merged.length === liveAwardCount ? 'live' : 'mixed';
+  const source: GovAwardsProvenance = liveAwardCount === 0 ? 'none' : 'live';
   return {
     awards: merged,
     source,

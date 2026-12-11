@@ -40,6 +40,10 @@ html {
    below - so these stay small on mobile too. */
 ::placeholder {
   font-size: var(--lyra-type-floor);
+  /* An example, not an entry: the dim ink is 5.3 to 1 on a panel in both themes, a third of typed
+     text. Without a colour here the browser's grey was 7.3 to 1 in dark (the box looked filled in)
+     and 2.5 to 1 in light. */
+  color: var(--lyra-ink-dim);
   opacity: 1;
 }
 
@@ -95,6 +99,17 @@ input,
 select,
 textarea {
   font: inherit;
+}
+
+/* Keyboard focus (audit V4-155). The browser's own mark was a 1px amber line, about 2.4 to 1 on a
+   white card. This one is 2px with a 2px gap, in the blue the search box already uses. It sits in
+   the base layer so a control that draws its own focus mark (outline-none plus a ring or a
+   border) keeps it. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--lyra-blue-focus);
+    outline-offset: 2px;
+  }
 }
 
 ::selection {
@@ -225,7 +240,6 @@ textarea {
 :root[data-theme='light'] .text-\[\#a8b5c2\] { color: rgb(var(--lyra-ink-2-rgb) / 1); }
 :root[data-theme='light'] .text-\[\#6f7d8a\],
 :root[data-theme='light'] .text-\[\#8190a0\] { color: rgb(var(--lyra-ink-3-rgb) / 1); }
-:root[data-theme='light'] .text-\[\#5fd08a\] { color: rgb(var(--lyra-positive-rgb) / 1); }
 :root[data-theme='light'] .text-\[\#f0758a\] { color: rgb(var(--lyra-negative-soft-rgb) / 1); }
 :root[data-theme='light'] .text-\[\#7fb0ff\],
 :root[data-theme='light'] .text-\[\#8aa2ff\] { color: rgb(var(--lyra-blue-info-rgb) / 1); }
@@ -241,6 +255,20 @@ textarea {
 :root[data-theme='light'] .bg-\[\#0f2417\] { background-color: rgb(var(--lyra-positive-rgb) / 0.1); }
 :root[data-theme='light'] .bg-\[\#260f12\],
 :root[data-theme='light'] .bg-\[\#2b1214\] { background-color: rgb(var(--lyra-negative-rgb) / 0.1); }
+
+/* Fixed dark fills that had no light value. They stayed near-black in light while the words on
+ * them took their light colour, so the education Next button read 2.49 to 1. Each gets the light
+ * fill its siblings already have, at rest and under the pointer. A new literal dark fill needs a
+ * line here: chip-contrast.test.tsx fails on one that has none. */
+:root[data-theme='light'] .bg-\[\#23180b\] { background-color: rgb(var(--lyra-accent-rgb) / 0.1); }
+:root[data-theme='light'] .hover\:bg-\[\#2a1f0f\]:hover { background-color: rgb(var(--lyra-accent-rgb) / 0.16); }
+:root[data-theme='light'] .bg-\[\#070b10\] { background-color: rgb(var(--lyra-well-rgb) / 1); }
+:root[data-theme='light'] .hover\:bg-\[\#0d141c\]:hover,
+:root[data-theme='light'] .hover\:bg-\[\#101720\]:hover,
+:root[data-theme='light'] .hover\:bg-\[\#151c25\]:hover { background-color: rgb(var(--lyra-well-rgb) / 1); }
+:root[data-theme='light'] .hover\:bg-\[\#11193a\]:hover { background-color: rgb(var(--lyra-blue-focus-rgb) / 0.14); }
+:root[data-theme='light'] .from-\[\#2e2010\] { --tw-gradient-from: rgb(var(--lyra-accent-rgb) / 0.18) var(--tw-gradient-from-position); }
+:root[data-theme='light'] .to-\[\#191108\] { --tw-gradient-to: rgb(var(--lyra-accent-rgb) / 0.08) var(--tw-gradient-to-position); }
 :root[data-theme='light'] .bg-\[\#0d1530\],
 :root[data-theme='light'] .bg-\[\#0f1a2c\] { background-color: rgb(var(--lyra-blue-tint-rgb) / 1); }
 :root[data-theme='light'] .border-\[\#263241\] { border-color: rgb(var(--lyra-line-rgb) / 1); }
@@ -260,8 +288,11 @@ textarea {
   color: rgb(var(--lyra-accent-rgb) / 1);
   color: color-mix(in srgb, rgb(var(--lyra-accent-rgb)) 75%, rgb(var(--lyra-ink-rgb)));
 }
+/* The literal green #5fd08a (the themes "accelerating" pill, the Research tag) joins the mix: plain
+ * positive read 4.26 to 1 on its own 10% tint over a grey well (row 613). */
 :root[data-theme='light'] .text-positive,
-:root[data-theme='light'] .text-\[\#43d18b\] {
+:root[data-theme='light'] .text-\[\#43d18b\],
+:root[data-theme='light'] .text-\[\#5fd08a\] {
   color: rgb(var(--lyra-positive-rgb) / 1);
   color: color-mix(in srgb, rgb(var(--lyra-positive-rgb)) 75%, rgb(var(--lyra-ink-rgb)));
 }
@@ -589,8 +620,8 @@ textarea {
   }
   input[type='checkbox'],
   input[type='radio'] {
-    min-width: 24px;
-    min-height: 24px;
+    min-width: 28px;
+    min-height: 28px;
   }
 }
 
@@ -615,3 +646,4 @@ textarea {
     min-height: 28px;
   }
 }
+

@@ -4,6 +4,17 @@
     "skill chains: a new code section nobody owns",
     "skill chains: the map names a path that does not exist"
   ],
+  "scripts/lib/__tests__/release-files.test.mjs": [
+    "%s",
+    "CHANGELOG has a section for every release",
+    "CHANGELOG has the newest section exactly as `npm run release` writes it",
+    "README build history is the generated block, with a line for every release",
+    "manifest lists every content domain",
+    "package.json carries the newest version",
+    "parses the newest release",
+    "src/lib/generated/harness-map.json and public/harness-map.html",
+    "src/lib/generated/knowledge.json"
+  ],
   "src/components/__tests__/readability-floor.test.ts": [
     "keeps Tailwind xs at the floor"
   ],
@@ -37,5 +48,10 @@
     "charges the conversation to the chat, not to an IP address",
     "every module that calls the pool guards the output",
     "never reaches a paid or caller-supplied key"
+  ],
+  "src/lib/portfolio-import/__tests__/fixture-shapes.test.ts": [
+    "$file declares its header: $header",
+    "every declared header is still used by a test",
+    "finds the hand-written headers"
   ]
 }

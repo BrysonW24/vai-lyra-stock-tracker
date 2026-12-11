@@ -1,6 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { SourceLink } from '@/components/SourceLink';
+import { LocalDay } from '@/components/LocalTime';
 import { TickerLogo } from '@/components/TickerLogo';
 import { formatSignedPercent } from '@/lib/format';
 import { QUALITY_MAX, qualityScore } from '@/lib/fundamentals';
@@ -57,6 +59,13 @@ const COLUMNS: ReadonlyArray<{ label: string; value: (row: Ok) => number | null;
 
 const filedLine = (row: Ok) => `Year to ${date(row.figures.periodEnd)} · ${row.figures.form} filed ${date(row.figures.filed)}`;
 
+/** Where the figures came from: the company's own filing list at SEC, found by ticker. */
+export const secFilingsUrl = (symbol: string) =>
+  `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${encodeURIComponent(symbol)}&type=10-K&dateb=&owner=include&count=10`;
+
+/** The shared Source link, on the row where the figure appears: SEC, the filing list, when it was read (row 579). */
+const sourceOf = (row: Ok) => <SourceLink name="SEC EDGAR" href={secFilingsUrl(row.symbol)} readAt={row.readAt} className="-ml-2" />;
+
 const names = (rows: FundamentalsRow[], state: FundamentalsRow['state']) => rows.filter((row) => row.state === state).map((row) => row.symbol);
 
 export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
@@ -83,7 +92,7 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
         <h1 className={pageTitleClass}>Fundamentals</h1>
         <p className="text-xs leading-relaxed text-ink-muted">
           Latest annual figures from SEC EDGAR, in US dollars, as each company filed them
-          {oldestRead ? `. Read from SEC ${date(oldestRead.slice(0, 10))} (UTC) or later` : ''}. Every row names its fiscal year and filing date.
+          {oldestRead ? <>. Read from SEC <LocalDay iso={oldestRead} /> or later</> : ''}. Every row names its fiscal year and filing date.
         </p>
         <p className="text-[11px] leading-relaxed text-ink-3">
           Quality is Lyra&apos;s blend, from 0 to {QUALITY_MAX}: revenue growth 40% (counted up to 50%), gross margin 30%, free cash flow margin 30%. Filings carry no share price,
@@ -117,6 +126,7 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
                         {row.symbol}
                       </span>
                       <span className="block text-[10px] text-ink-3">{filedLine(row)}</span>
+                      {sourceOf(row)}
                     </th>
                     {COLUMNS.map((column) => (
                       <td key={column.label} className="px-2 py-2 text-right tabular-nums text-ink-2">
@@ -138,6 +148,7 @@ export function SecFundamentalsView({ rows }: { rows: FundamentalsRow[] }) {
                   <span className="truncate text-xs font-normal text-ink-3">{row.name}</span>
                 </h2>
                 <p className="mt-1 text-xs text-ink-3">{filedLine(row)}</p>
+                {sourceOf(row)}
                 <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
                   {COLUMNS.map((column) => (
                     <div key={column.label} className="flex justify-between gap-2">

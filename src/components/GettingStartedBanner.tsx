@@ -76,7 +76,7 @@ export function GettingStartedBanner() {
       onClick={dismiss}
       type="button"
       aria-label="Dismiss"
-      className="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded text-ink-3 transition hover:text-ink"
+      className="absolute right-0 top-0 grid h-11 w-11 place-items-center sm:right-2 sm:top-2 sm:h-7 sm:w-7 rounded text-ink-3 transition hover:text-ink"
     >
       <X size={15} />
     </button>
@@ -88,7 +88,7 @@ export function GettingStartedBanner() {
       <section className="terminal-panel glass-hero relative overflow-hidden rounded-panel p-3">
         {dismissButton}
         <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
-          <div className="min-w-0">
+          <div className="min-w-0 pr-11 sm:pr-7">
             <p className="text-sm font-semibold text-ink">New here? Let&apos;s get you oriented.</p>
             <p className="mt-0.5 max-w-2xl text-[11px] leading-4 text-ink-2">
               Set up your console to make these signals personal to what you own and watch - or, if you are new to the
@@ -97,7 +97,7 @@ export function GettingStartedBanner() {
           </div>
           <div className="flex flex-col gap-2 sm:flex-row md:shrink-0">
             <Link
-              href="/onboarding"
+              href="/onboarding?resume=1"
               className="inline-flex items-center justify-center gap-2 rounded-cell border border-accent bg-accent-tint/80 px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:bg-accent-tint"
             >
               <Compass size={14} /> Set up my console
@@ -120,7 +120,7 @@ export function GettingStartedBanner() {
       <section className="terminal-panel glass-hero relative overflow-hidden rounded-panel p-3">
         {dismissButton}
         <div className="flex flex-col gap-2.5 pr-6 md:flex-row md:items-center md:justify-between">
-          <div className="min-w-0">
+          <div className="min-w-0 pr-11 sm:pr-7">
             <p className="text-sm font-semibold text-ink">New to trading? Keep going on the basics.</p>
             <p className="mt-0.5 max-w-2xl text-[11px] leading-4 text-ink-2">
               You told us you&apos;re new to the market - your plain-English walkthrough is ready whenever you want it.
@@ -145,14 +145,14 @@ export function GettingStartedBanner() {
     <section className="terminal-panel relative overflow-hidden rounded-panel p-3">
       {dismissButton}
       <div className="flex flex-col gap-2.5 pr-6 md:flex-row md:items-center md:justify-between">
-        <div className="min-w-0">
+        <div className="min-w-0 pr-11 sm:pr-7">
           <p className="text-sm font-semibold text-ink">
             Your console · {doneCount}/{steps.length} set up
           </p>
           <p className="mt-0.5 text-[11px] leading-4 text-ink-2">Finish setup to make every signal personal to your book.</p>
         </div>
         <Link
-          href="/onboarding"
+          href="/onboarding?replay=1"
           className="inline-flex shrink-0 items-center justify-center gap-2 rounded-cell border border-accent bg-accent-tint/80 px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:bg-accent-tint"
         >
           <Compass size={14} /> Refine setup

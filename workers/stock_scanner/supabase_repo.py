@@ -8,6 +8,7 @@ from postgrest.types import ReturnMethod
 from supabase import Client, create_client
 
 from workers.stock_scanner.config import Settings
+from workers.stock_scanner.reader_day import remember_zone
 from workers.stock_scanner.models import (
     Candle,
     IndicatorSnapshot,
@@ -37,14 +38,29 @@ _PAGE_ROWS = 1000
 _WRITE_BATCH = 500
 
 
-def _every_row(query: Callable[[], Any]) -> list[dict[str, Any]]:
-    """Every row of an ordered select, page by page. `query` builds a fresh request each time."""
+def _every_row(query: Callable[[], Any], limit: int | None = None, *, fail_if_truncated: bool = False) -> list[dict[str, Any]]:
+    """Every row of an ordered select, page by page (PostgREST caps one response at 1000 rows, whatever
+    .limit() says). `query` builds a fresh request each time and MUST be ordered, or pages can overlap.
+    `limit` stops after that many rows; with `fail_if_truncated` a read that reaches `limit` while more rows
+    exist raises instead of returning a silent slice."""
     rows: list[dict[str, Any]] = []
-    while True:
-        page = query().range(len(rows), len(rows) + _PAGE_ROWS - 1).execute().data or []
+    while limit is None or len(rows) < limit:
+        end = len(rows) + _PAGE_ROWS - 1
+        if limit is not None:
+            end = min(end, limit - 1)
+        page = query().range(len(rows), end).execute().data or []
         if not page:
-            return rows
+            break
         rows.extend(page)
+        if len(page) < _PAGE_ROWS:
+            break  # a short page is the last page
+    if fail_if_truncated and limit is not None and len(rows) >= limit:
+        if query().range(len(rows), len(rows)).execute().data:
+            raise RuntimeError(f"a read reached its cap of {limit} rows and more exist; raise the cap or narrow the read")
+    return rows
+
+
+every_row = _every_row  # the public name for other workers
 
 
 # Long enough for a weekend and a holiday; older than this and the baseline is taken again.
@@ -149,16 +165,15 @@ class SupabaseRepository:
             return NASDAQ_TECH_UNIVERSE
 
         self.seed_ticker_universe_if_empty()
-        result = (
-            self.client.table("stock_tickers")
+        data = _every_row(
+            lambda: self.client.table("stock_tickers")
             .select("symbol, provider_symbol, company_name, sector, industry, category, exchange, country, currency, scan_timeframe")
             .eq("is_active", True)
             .eq("scan_enabled", True)
             .order("symbol")
-            .execute()
         )
 
-        if not result.data:
+        if not data:
             return NASDAQ_TECH_UNIVERSE
 
         return [
@@ -174,7 +189,7 @@ class SupabaseRepository:
                 currency=row.get("currency") or "USD",
                 scan_timeframe=row.get("scan_timeframe") or self.settings.default_timeframe,
             )
-            for row in result.data
+            for row in data
         ]
 
     def load_added_tickers(self, universe: set[str], *, unowned_only: bool) -> list[Ticker]:
@@ -296,6 +311,24 @@ class SupabaseRepository:
         if result.data:
             return dict(result.data[0])
         return None
+
+    def get_latest_signal_time(self, symbol: str, timeframe: str, candle_time: datetime) -> dict[str, Any] | None:
+        """The newest stored signal at OR BEFORE `candle_time` (candle_time only). Unlike get_previous_signal,
+        which is strictly before and feeds the score comparison, this is for deciding what to write: a
+        second run on the same latest bar must see the first run's row."""
+        if not self.client:
+            return None
+        result = (
+            self.client.table("stock_signals")
+            .select("candle_time")
+            .eq("symbol", symbol)
+            .eq("timeframe", timeframe)
+            .lte("candle_time", candle_time.isoformat())
+            .order("candle_time", desc=True)
+            .limit(1)
+            .execute()
+        )
+        return dict(result.data[0]) if result.data else None
 
     def load_active_user_ids(self) -> list[str]:
         """Distinct account ids with an active position or watchlist row.
@@ -476,7 +509,9 @@ class SupabaseRepository:
             .execute()
         )
         if result.data:
-            return dict(result.data[0])
+            row = dict(result.data[0])
+            remember_zone(user_id, row.get("timezone"))
+            return row
         return {}
 
     def load_ticker_alert_preferences(self, user_id: str, symbol: str) -> dict[str, Any]:
@@ -795,17 +830,16 @@ class SupabaseRepository:
         """Most recent signal row per symbol within the window (client-side dedupe)."""
         if not self.client:
             return []
-        result = (
-            self.client.table("stock_signals")
+        rows = _every_row(
+            lambda: self.client.table("stock_signals")
             .select("symbol, candle_time, signal_status, signal_score, signal_score_delta")
             .eq("timeframe", timeframe)
             .gte("candle_time", since.isoformat())
             .order("candle_time", desc=True)
-            .limit(2000)
-            .execute()
+            .order("symbol")
         )
         latest_by_symbol: dict[str, dict[str, Any]] = {}
-        for row in result.data or []:
+        for row in rows:
             symbol = str(row["symbol"])
             if symbol not in latest_by_symbol:
                 latest_by_symbol[symbol] = dict(row)

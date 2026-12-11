@@ -17,6 +17,7 @@ const ACTION_CHIP: Record<InvestorAction, string> = {
   hold: 'border-line-hair bg-panel text-ink-2',
   reduce: 'border-accent-border bg-accent-tint text-accent',
   exit: 'border-negative/40 bg-negative/10 text-negative-soft',
+  sold_options: 'border-accent-border bg-accent-tint text-accent',
   listed: 'border-line-hair bg-panel text-ink-2',
 };
 
@@ -26,6 +27,7 @@ const ACTION_LABEL: Record<InvestorAction, string> = {
   hold: 'HELD',
   reduce: 'TRIMMED',
   exit: 'EXITED',
+  sold_options: 'SHARES SOLD; OPTIONS HELD',
   listed: 'HOLDS',
 };
 
@@ -99,6 +101,12 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
         ))}
       </div>
 
+      {smallCapMoves === 0 && (
+        <p className="text-xs leading-snug text-ink-2">
+          None of these managers disclosed a small cap in their latest filing, so there is no overlap to show yet. The count is zero, not missing.
+        </p>
+      )}
+
       {investors.map((inv) => (
         <section className="terminal-panel rounded-panel p-3" key={inv.id}>
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -107,8 +115,27 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
           </div>
           <p className="mt-0.5 font-mono text-[10px] text-ink-3">
             {inv.filingType} - period ended {inv.periodEnd} - filed {inv.filingDate} -{' '}
-            {inv.source === 'sec' ? 'read from the SEC filing' : 'typed by hand'}
+            {inv.source === 'sec' && !inv.filingUrl ? 'read from the SEC filing' : inv.source === 'sec' ? null : 'typed by hand'}
           </p>
+          {inv.source === 'sec' && inv.filingUrl && (
+            <a
+              href={inv.filingUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="filing-link"
+              className="-mt-0.5 inline-flex min-h-[44px] items-center text-[12px] text-accent underline underline-offset-2"
+            >
+              read from the SEC filing (opens EDGAR)
+            </a>
+          )}
+          {inv.comparedWithPeriod && (
+            <p className="mt-0.5 text-[12px] text-ink-3">
+              A quarter is missing from our records: the changes shown are against the filing for the period ended {inv.comparedWithPeriod}, not the quarter before.
+            </p>
+          )}
+          {inv.source === 'sec' && Date.now() - new Date(`${inv.periodEnd}T00:00:00Z`).getTime() > 135 * 86_400_000 && (
+            <p className="mt-0.5 text-[12px] text-accent">Last filed {inv.filingDate}. This is the newest 13F we have, not a current picture.</p>
+          )}
           <p className="mt-1 text-[11px] leading-snug text-ink-2">{inv.strategy}</p>
 
           {inv.themes.length > 0 && (
@@ -133,11 +160,16 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
                 className="rounded-cell border border-line bg-panel-deep px-2 py-1.5"
                 key={`${move.symbol}-${move.action}-${i}`}
               >
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 sm:flex-nowrap">
                   <span
-                    className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] tracking-[0.08em] ${ACTION_CHIP[move.action]}`}
+                    data-testid="move-chip"
+                    className={`rounded border px-1.5 py-0.5 font-mono text-[12px] tracking-[0.08em] ${ACTION_CHIP[move.action]} ${
+                      move.action === 'sold_options'
+                        ? 'w-full whitespace-normal break-words sm:w-auto sm:shrink-0'
+                        : 'shrink-0'
+                    }`}
                   >
-                    {ACTION_LABEL[move.action]}
+                    {move.action === 'sold_options' && move.optionsHeld ? `SHARES SOLD; ${move.optionsHeld.toUpperCase()} STILL HELD` : ACTION_LABEL[move.action]}
                   </span>
                   {move.symbol && <TickerLogo symbol={move.symbol} companyName={move.name} size={13} />}
                   {move.symbol && <span className="shrink-0 font-mono text-[11px] font-semibold text-ink">{move.symbol}</span>}
@@ -153,20 +185,25 @@ export function InvestorRadar({ investors, themesBySlug, smallCapSymbols }: Inve
                     </span>
                   )}
                 </div>
-                {move.note && <p className="mt-1 text-[10px] leading-4 text-ink-3">{move.note}</p>}
+                {move.shareClass && (
+                  <p data-testid="share-class" className="mt-1 text-[12px] leading-5 text-accent">
+                    {move.symbol ? `${move.symbol} is the issuer's ticker: ` : ''}this line is not common shares (OpenFIGI lists this CUSIP as {move.shareClass}).
+                  </p>
+                )}
+                {move.note && <p className="mt-1 text-[12px] leading-5 text-ink-3">{move.note}</p>}
               </div>
             ))}
           </div>
 
           {inv.options && inv.options.length > 0 && (
             <div className="mt-2 rounded-cell border border-line bg-panel p-2">
-              <p className="text-[9px] uppercase tracking-[0.12em] text-ink-3">Option lines - not counted in any weight above</p>
-              <p className="mt-1 text-[10px] leading-4 text-ink-3">
+              <p className="text-[12px] uppercase tracking-[0.12em] text-ink-3">Option lines - not counted in any weight above</p>
+              <p className="mt-1 text-[12px] leading-5 text-ink-3">
                 {inv.options
                   .slice(0, 5)
-                  .map((o) => `${o.symbol || o.name} ${o.kind}s: underlying worth ${o.pctOfSharesBook.toFixed(1)}% of the shares book`)
+                  .map((o) => `${o.symbol || o.name} ${o.kind}s over shares worth ${o.pctOfSharesBook.toFixed(1)}% of the share book`)
                   .join('; ')}
-                . A 13F shows the value of what the option points at, not what was paid, and not whether it hedges a share position.
+                . A 13F lists the value of the shares the options cover, not what the options cost, and not whether they hedge shares held.
               </p>
             </div>
           )}

@@ -1,3 +1,4 @@
+import { SCORE_BANDS_SENTENCE } from '@/lib/score-bands';
 import { Cpu, Gauge, ListChecks, Radar, ShieldCheck, Sparkles, Target } from 'lucide-react';
 
 /**
@@ -82,8 +83,7 @@ export function HowLyraWorks() {
         </ul>
         <p>
           The score maps to a state:{' '}
-          <strong className="text-ink">75+ = strong setup</strong>,{' '}
-          <strong className="text-ink">60+ = watchlist</strong>, a drop of more than 8
+          <strong className="text-ink">{SCORE_BANDS_SENTENCE}</strong> A drop of more than 8
           weakens it. It is a dip / early-turn read: a high score means &quot;beaten-down name
           turning up&quot;, not a breakout to new highs.
         </p>

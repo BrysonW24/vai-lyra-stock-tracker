@@ -1,3 +1,4 @@
+import { formatVolumeRatio } from '@/lib/format';
 import type { SignalRow } from '@/types/scanner';
 
 export type PrimeTier = 'prime' | 'approaching';
@@ -14,6 +15,8 @@ export interface PrimeSetup {
 export interface PrimeSetupResult {
   prime: PrimeSetup[];
   approaching: PrimeSetup[];
+  /** Every name closing in, before the card's top-4 cut: the one count the Home tiles and the card agree on. */
+  closingInTotal: number;
 }
 
 const PRIME_SCORE = 70;
@@ -41,13 +44,37 @@ function evaluate(s: SignalRow): { confirming: number; reasons: string[] } {
   // Heavier-than-usual participation confirming the move.
   if (s.volumeRatio >= 1) {
     confirming += 1;
-    reasons.push(`Vol ${s.volumeRatio.toFixed(1)}x`);
+    reasons.push(`Vol ${formatVolumeRatio(s.volumeRatio)}`);
   }
   // Composite score still climbing.
   if (s.scoreDelta > 0) {
     confirming += 1;
   }
   return { confirming, reasons };
+}
+
+function closingInRule(s: SignalRow, confirming: number): boolean {
+  const risingMid = s.score >= APPROACH_SCORE && s.score < PRIME_FALLBACK_SCORE && s.scoreDelta > 0 && confirming >= 2;
+  const watchlistGaining = s.status === 'watchlist_setup' && s.scoreDelta > 0;
+  const oversoldTurn = s.rsi < 45 && s.rsiDelta > 0 && s.histDelta > 0;
+  return risingMid || watchlistGaining || oversoldTurn;
+}
+
+/** Whether the engine's closing-in rule marks this name as closing in (the same rule derivePrimeSetups lists by). */
+export function isClosingIn(signal: SignalRow): boolean {
+  return closingInRule(signal, evaluate(signal).confirming);
+}
+
+/** What a closing-in name with no engine status is: rising, not a setup yet. One phrase for the card, the table and the drawer. */
+export const RISING_NOTE = 'No signal yet, rising';
+/** The badge text: short, because a status badge never wraps and its column is 144px wide. */
+export const RISING_BADGE = 'Rising';
+export const RISING_NOTE_CARD = 'Rising, not a setup yet';
+
+/** The note to show beside a "No Signal" status for a name that is closing in, or null when the two do not clash. */
+export function risingNote(signal: SignalRow, card = false): string | null {
+  if (signal.status !== 'no_signal' || !isClosingIn(signal)) return null;
+  return card ? RISING_NOTE_CARD : RISING_NOTE;
 }
 
 /**
@@ -80,17 +107,11 @@ export function derivePrimeSetups(signals: SignalRow[]): PrimeSetupResult {
 
   const approaching: PrimeSetup[] = scored
     .filter((x) => !primeSymbols.has(x.signal.symbol))
-    .filter((x) => {
-      const s = x.signal;
-      const risingMid = s.score >= APPROACH_SCORE && s.score < PRIME_FALLBACK_SCORE && s.scoreDelta > 0 && x.confirming >= 2;
-      const watchlistGaining = s.status === 'watchlist_setup' && s.scoreDelta > 0;
-      const oversoldTurn = s.rsi < 45 && s.rsiDelta > 0 && s.histDelta > 0;
-      return risingMid || watchlistGaining || oversoldTurn;
-    })
+    .filter((x) => closingInRule(x.signal, x.confirming))
     .map((x) => ({ ...x, tier: 'approaching' as const }));
 
   prime.sort((a, b) => b.signal.score - a.signal.score);
   approaching.sort((a, b) => b.signal.scoreDelta - a.signal.scoreDelta);
 
-  return { prime: prime.slice(0, 4), approaching: approaching.slice(0, 4) };
+  return { prime: prime.slice(0, 4), approaching: approaching.slice(0, 4), closingInTotal: approaching.length };
 }

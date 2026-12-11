@@ -42,13 +42,13 @@ function IndicatorRow({ indicator }: { indicator: EconomyIndicator }) {
   );
 }
 
-function SourceList({ indicators }: { indicators: EconomyIndicator[] }) {
+export function SourceList({ indicators }: { indicators: EconomyIndicator[] }) {
   return (
     <details className="group mt-3 rounded-cell border border-line bg-well/40 px-3 py-2">
-      <summary className="cursor-pointer select-none text-[12px] font-medium text-ink-3 transition hover:text-ink-2">
+      <summary className="cursor-pointer select-none text-[12px] font-medium text-ink-3 transition hover:text-ink-2 max-md:py-3.5">
         Where these numbers come from
       </summary>
-      <ul className="mt-2 space-y-1.5">
+      <ul className="mt-2 space-y-1.5 max-md:space-y-0">
         {indicators.map((i) => (
           <li key={i.id} className="flex flex-wrap items-baseline justify-between gap-x-3 text-[11px] text-ink-3">
             <span className="min-w-0">
@@ -63,7 +63,7 @@ function SourceList({ indicators }: { indicators: EconomyIndicator[] }) {
                 href={i.sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex shrink-0 items-center gap-0.5 text-ink-2 underline-offset-2 hover:text-accent hover:underline"
+                className="inline-flex shrink-0 items-center gap-0.5 text-ink-2 underline-offset-2 hover:text-accent hover:underline max-md:min-h-11 md:max-lg:min-h-11"
               >
                 {i.agency} release <ArrowUpRight size={11} />
               </a>
@@ -156,10 +156,10 @@ export function EconomyReport({ read }: { read: EconomyRead }) {
             read yet. It does not fill the gap with old or made-up figures - try again shortly.
           </p>
           <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px]">
-            <a className="text-ink-2 hover:text-accent" href="https://www.abs.gov.au/statistics/economy" target="_blank" rel="noopener noreferrer">
+            <a className="inline-flex items-center text-ink-2 hover:text-accent max-md:min-h-11" href="https://www.abs.gov.au/statistics/economy" target="_blank" rel="noopener noreferrer">
               ABS economy statistics
             </a>
-            <a className="text-ink-2 hover:text-accent" href="https://www.rba.gov.au/statistics/" target="_blank" rel="noopener noreferrer">
+            <a className="inline-flex items-center text-ink-2 hover:text-accent max-md:min-h-11" href="https://www.rba.gov.au/statistics/" target="_blank" rel="noopener noreferrer">
               RBA statistics
             </a>
           </p>
@@ -182,7 +182,7 @@ export function EconomyReport({ read }: { read: EconomyRead }) {
           <p className="mt-3 text-[16px] leading-relaxed text-ink-title">{read.headline}</p>
           <div className="mt-3 flex flex-wrap gap-1.5">
             {read.questions.map((q) => (
-              <a key={q.id} href={`#${q.id}`} className="rounded-full transition hover:opacity-80">
+              <a key={q.id} href={`#${q.id}`} className="inline-flex items-center rounded-full transition hover:opacity-80 max-md:min-h-11">
                 <VerdictChip verdict={q.verdict} prefix={QUESTION_SHORT[q.id] ?? q.id} />
               </a>
             ))}
@@ -229,7 +229,7 @@ export function EconomyReport({ read }: { read: EconomyRead }) {
       </section>
 
       <details className="terminal-panel group overflow-hidden rounded-panel">
-        <summary className="cursor-pointer select-none px-4 py-3 text-[13px] font-medium text-ink-2 hover:text-ink-title">
+        <summary className="cursor-pointer select-none px-4 py-3 text-[13px] font-medium text-ink-2 hover:text-ink-title max-md:py-3.5">
           The rules Lyra reads by
         </summary>
         <div className="space-y-1.5 border-t border-line px-4 py-3 text-[12px] leading-relaxed text-ink-3">

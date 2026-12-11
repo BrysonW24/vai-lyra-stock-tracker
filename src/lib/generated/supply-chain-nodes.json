@@ -1927,7 +1927,7 @@
     "theme": "cybersecurity",
     "layer": 6,
     "name": "Trusted foundry and secure chip supply",
-    "description": "Accredited onshore fabrication of defence and security-critical chips - GlobalFoundries' DMEA-accredited Trusted Foundry fabs in Vermont and New York, plus Intel's secure-enclave programs for the DoD.",
+    "description": "Accredited onshore fabrication of defence and security-critical chips - DMEA-accredited Trusted Foundry fabs in the US, plus Intel's secure-enclave programs for the DoD.",
     "whyItMatters": "Security guarantees are only as strong as the supply chain that made the silicon, which makes accredited onshore fabs the raw upstream bottleneck of the entire trust stack.",
     "scarcity": 80,
     "bottleneck": 75,

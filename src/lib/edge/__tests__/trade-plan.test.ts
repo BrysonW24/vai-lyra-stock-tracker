@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildTradePlan, renderTradePlanText } from '../trade-plan';
+import { buildTradePlan, renderTradePlanText, withMeasuredExpectancyOnly } from '../trade-plan';
 
 const base = {
   symbol: 'DEMO',
@@ -66,11 +66,22 @@ describe('buildTradePlan cost + expectancy', () => {
     expect(p.flags).toContain('cost-drag-high');
   });
 
-  it('flags negative expectancy from the base rates', () => {
+  it('flags negative expectancy only from measured history', () => {
+    const outcome = { winRatePct: 70, avgWinPct: 2, avgLossPct: 8 };
+    const measured = buildTradePlan({ ...base, outcome, provenance: 'measured' });
+    expect(measured.expectancy?.edge).toBe('negative');
+    expect(measured.flags).toContain('negative-expectancy');
+    expect(measured.notes.some((note) => /negative expectancy/.test(note))).toBe(true);
+    expect(renderTradePlanText(measured)).toContain('negative-expectancy');
+  });
+
+  it('raises no negative-expectancy flag and no note on illustrative rates', () => {
     const p = buildTradePlan({ ...base, outcome: { winRatePct: 70, avgWinPct: 2, avgLossPct: 8 }, provenance: 'illustrative' });
     expect(p.expectancy?.edge).toBe('negative');
-    expect(p.flags).toContain('negative-expectancy');
     expect(p.provenance).toBe('illustrative');
+    expect(p.flags).not.toContain('negative-expectancy');
+    expect(p.notes.some((note) => /negative expectancy/.test(note))).toBe(false);
+    expect(renderTradePlanText(p)).not.toContain('negative-expectancy');
   });
 
   it('flags cost-exceeds-edge when friction wipes out a thin positive edge', () => {
@@ -140,5 +151,39 @@ describe('renderTradePlanText', () => {
     expect(text).toContain('research only');
     expect(text).toContain('DEMO');
     expect(text.toLowerCase()).not.toMatch(/\byou should\b|\bbuy now\b|\bsell now\b/);
+  });
+});
+
+describe('expectancy leaves the engine as a figure only from measured history', () => {
+  const outcome = { winRatePct: 60, avgWinPct: 10, avgLossPct: 5 };
+
+  it('copies "not enough history yet", and no expected return, on illustrative base rates', () => {
+    const plan = buildTradePlan({ ...base, targetPrice: 13, outcome, provenance: 'illustrative' });
+    expect(plan.expectancy).not.toBeNull();
+    const text = renderTradePlanText(plan);
+    expect(text).toContain('- Expectancy: not enough history yet.');
+    expect(text).not.toContain(`${plan.expectancy?.expectedValuePct}% per trade`);
+    expect(text).not.toMatch(/Expectancy \(illustrative\)/);
+  });
+
+  it('copies the same words when there is no history at all', () => {
+    const text = renderTradePlanText(buildTradePlan({ ...base, outcome: null }));
+    expect(text).toContain('- Expectancy: not enough history yet.');
+  });
+
+  it('copies the measured figure, gross and net of friction', () => {
+    const plan = buildTradePlan({ ...base, targetPrice: 13, outcome, provenance: 'measured' });
+    const text = renderTradePlanText(plan);
+    expect(text).toContain(`- Expectancy (measured): ${plan.expectancy?.expectedValuePct}% per trade gross, ${plan.expectancyNetPct}% net of friction.`);
+    expect(text).not.toContain('not enough history yet');
+  });
+
+  it('hands the AI tool a plan without the number unless it was measured', () => {
+    const illustrative = withMeasuredExpectancyOnly(buildTradePlan({ ...base, outcome, provenance: 'illustrative' }));
+    expect(illustrative.expectancy).toBeNull();
+    expect(illustrative.expectancyNetPct).toBeNull();
+    expect(illustrative.provenance).toBe('illustrative');
+    const measured = buildTradePlan({ ...base, outcome, provenance: 'measured' });
+    expect(withMeasuredExpectancyOnly(measured)).toBe(measured);
   });
 });

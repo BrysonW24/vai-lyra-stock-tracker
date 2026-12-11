@@ -87,6 +87,15 @@ export function loadAlertPrefs(): AlertPrefs {
   return ALERT_DEFAULTS;
 }
 
+/** Whether this device holds alert settings the reader (or a past setup) put there, not just the defaults. */
+export function hasStoredAlertPrefs(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.localStorage.getItem(KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Commit a prefs patch outside React (onboarding finish seeds the demo prefs this way -
  * previously onboarding alert choices went nowhere in demo mode). Read-modify-write against
@@ -170,7 +179,8 @@ export async function syncTimezone(zone: string): Promise<void> {
 }
 
 /** The account decides what is sent, so this device follows its snooze, whether another one set or ended it. */
-export async function readAccountSnooze(): Promise<void> {
+/** True only when the account answered with its preferences; a refusal, offline or demo reply is false. */
+export async function readAccountSnooze(): Promise<boolean> {
   const before = loadAlertPrefs().mutedUntil;
   const modeBefore = loadAlertPrefs().mode;
   try {
@@ -179,7 +189,7 @@ export async function readAccountSnooze(): Promise<void> {
       preferences?: { perStockPings?: boolean; alertMode?: string; timezone?: string };
     };
     // A refusal or a demo reply says nothing about a snooze.
-    if (state.snoozedUntil === undefined) return;
+    if (state.snoozedUntil === undefined) return false;
     const account = state.preferences;
     if (account) {
       // The account's own test: a mode counts once chosen, and Muted is a choice.
@@ -198,8 +208,10 @@ export async function readAccountSnooze(): Promise<void> {
     const until = state.snoozedUntil ? Date.parse(state.snoozedUntil) : null;
     // Left alone if the reader changed it here while the account was being read.
     if (until !== before && loadAlertPrefs().mutedUntil === before) saveAlertPrefsOnDevice({ mutedUntil: until });
+    return true;
   } catch {
     /* the device keeps what it has */
+    return false;
   }
 }
 

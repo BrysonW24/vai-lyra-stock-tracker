@@ -8,23 +8,20 @@ import { SceneSlider } from './SceneSlider';
 import { ChooseMarketAnimation } from './ChooseMarketAnimation';
 import { MomentumAnimation } from './MomentumAnimation';
 import { CommandCentreAnimation } from './CommandCentreAnimation';
-import { PaperBotAnimation } from './PaperBotAnimation';
-import { ModelsAnimation } from './ModelsAnimation';
 
-type SceneId = 'choose-market' | 'read-momentum' | 'act-console' | 'paper-bot' | 'models' | 'ready';
+type SceneId = 'choose-market' | 'read-momentum' | 'act-console' | 'ready';
 
 interface Scene {
   id: SceneId;
   step: number;
 }
 
+/** Teaches only what can be used today: the score, the watchlist and the book (audit V4-087). The bot and the six-model engine are not here. */
 const SCENES: Scene[] = [
   { id: 'choose-market', step: 1 },
   { id: 'read-momentum', step: 2 },
   { id: 'act-console', step: 3 },
-  { id: 'paper-bot', step: 4 },
-  { id: 'models', step: 5 },
-  { id: 'ready', step: 6 },
+  { id: 'ready', step: 4 },
 ];
 
 /**
@@ -92,7 +89,8 @@ export function ActivationSequence({ mode = 'outro', onDone }: { mode?: 'intro' 
       showBack
       onContinue={handleAdvanceScene}
       showContinue={!isLastScene}
-      continueLabel={currentSceneIdx === SCENES.length - 2 ? 'Finish' : 'Continue'}
+      // The last scene carries its own finish button; the step before it only moves on to it.
+      continueLabel="Continue"
     >
       <SceneSlider sceneIndex={currentSceneIdx}>
         {/* Scene 1: Choose Market */}
@@ -116,21 +114,7 @@ export function ActivationSequence({ mode = 'outro', onDone }: { mode?: 'intro' 
           />
         )}
 
-        {/* Scene 4: Paper Bot */}
-        {currentScene.id === 'paper-bot' && (
-          <PaperBotAnimation
-            onComplete={reduced ? handleAdvanceScene : undefined}
-          />
-        )}
-
-        {/* Scene 5: Models that earn their way */}
-        {currentScene.id === 'models' && (
-          <ModelsAnimation
-            onComplete={reduced ? handleAdvanceScene : undefined}
-          />
-        )}
-
-        {/* Scene 6: Ready (Final) */}
+        {/* Scene 4: Ready (Final) */}
         {currentScene.id === 'ready' && (
           <div className="text-center max-w-2xl mx-auto w-full px-4">
             <h2 className="text-3xl md:text-4xl font-semibold text-ink mb-4">

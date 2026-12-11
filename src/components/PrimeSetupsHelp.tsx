@@ -15,7 +15,7 @@ const CONDITIONS: Condition[] = [
   { icon: TrendingUp, label: 'RSI rising', rule: 'RSI ≤ 60 and ticking up', why: 'Recovering, with room left to run - not already overbought.' },
   { icon: Activity, label: 'MACD turning up', rule: 'Histogram rising', why: 'Selling pressure easing - momentum is turning higher.' },
   { icon: BarChart3, label: 'Volume confirming', rule: '≥ 1x average', why: 'Real participation behind the move, not a quiet drift.' },
-  { icon: ArrowUp, label: 'Score climbing', rule: 'Higher than last scan', why: 'The whole composite picture is improving, not just one factor.' },
+  { icon: ArrowUp, label: 'Score climbing', rule: 'Higher than the previous read', why: 'The whole composite picture is improving, not just one factor.' },
 ];
 
 /**

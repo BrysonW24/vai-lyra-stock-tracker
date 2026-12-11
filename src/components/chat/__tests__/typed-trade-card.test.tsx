@@ -59,4 +59,28 @@ describe('ChatWidget trade card', () => {
     await toCard({ notional: 500, estShares: 2.5, estPrice: 200 }, {});
     expect(screen.getByText("Records $500 with today's date: about 2.5 shares at $200. The price is checked again when you confirm.")).toBeTruthy();
   });
+
+  it('names the quote source the server gave, and says only "quote" when it gave none', async () => {
+    await toCard({ notional: 500, estShares: 2.5, estPrice: 200, estPriceAsOf: '2026-12-10T21:00:00Z', estPriceSource: 'Some Feed' }, {});
+    expect(screen.getByText(/about 2\.5 shares at \$200 \(Some Feed quote, /)).toBeTruthy();
+    cleanup();
+    await toCard({ notional: 500, estShares: 2.5, estPrice: 200, estPriceAsOf: '2026-12-10T21:00:00Z' }, {});
+    expect(screen.getByText(/about 2\.5 shares at \$200 \(quote, /)).toBeTruthy();
+    expect(document.body.textContent).not.toContain('Yahoo');
+  });
+
+  it('gives the Open trade log link and Undo a 44px hit area on a phone', async () => {
+    await toCard({ notional: 500, estShares: 2.5, estPrice: 200 }, { id: 'log-3', quantity: 2.5, fillPrice: 200 });
+    confirm();
+    const link = await screen.findByText(/Open trade log/);
+    expect(link.closest('a')?.className).toMatch(/max-sm:min-h-\[44px\]/);
+    expect(screen.getByText('Undo').closest('button')?.className).toMatch(/max-sm:min-h-\[44px\]/);
+  });
+
+  it('posts the fee, the day and the reader\'s zone to /api/trades (row 396)', async () => {
+    const saved = await toCard({ notional: 600, typedShares: 5, typedPrice: 120, typedFee: 9.5, typedDate: '2026-12-02' }, { id: 'log-3', quantity: 5, fillPrice: 120 });
+    confirm();
+    await screen.findByText(/Recorded 5 shares/);
+    expect(saved[0]).toMatchObject({ symbol: 'NVDA', shares: 5, price: 120, fee: 9.5, tradedOn: '2026-12-02', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+  });
 });

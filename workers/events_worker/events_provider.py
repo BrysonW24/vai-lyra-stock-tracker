@@ -42,6 +42,7 @@ class IpoCompany:
     shares_offered_m: float  # millions
     proceeds_usd_m: float  # capital raised, $M
     valuation_usd_m: float  # implied market cap, $M
+    offer_price_high: float | None = None  # top of a price range; None for a single price
     revenue_ttm_usd_m: float | None = None
     revenue_growth_pct: float | None = None
     gross_margin_pct: float | None = None
@@ -137,6 +138,7 @@ class FinnhubEventsProvider:
                 category="pending",  # Finnhub doesn't categorize
                 status="upcoming" if date >= today else "recent",
                 offer_price=_low_price(item.get("price")),
+                offer_price_high=_high_price(item.get("price")),
                 shares_offered_m=float(item.get("numberOfShares") or 0) / 1_000_000,
                 proceeds_usd_m=0.0,
                 valuation_usd_m=0.0,
@@ -144,6 +146,18 @@ class FinnhubEventsProvider:
                 domain="",
             )
         return list(ipos.values())
+
+
+def _high_price(raw: object) -> float | None:
+    """The top of a "14.00-16.00" range; None for a single price or anything unreadable."""
+    parts = str(raw).split("-")
+    if len(parts) != 2:
+        return None
+    try:
+        low, high = float(parts[0]), float(parts[1])
+    except ValueError:
+        return None
+    return high if high > low else None
 
 
 def _low_price(raw: object) -> float:

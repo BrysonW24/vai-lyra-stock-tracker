@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { formatCurrency } from '@/lib/format';
 import { LogTradeForm } from '@/components/trades/LogTradeForm';
@@ -37,6 +38,7 @@ interface TradeLog {
 export function TradeLogView() {
   const [logs, setLogs] = useState<TradeLog[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [signedOut, setSignedOut] = useState(false);
   const [demo, setDemo] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -50,6 +52,12 @@ export function TradeLogView() {
         // it back instead of rendering a dead-end banner over an empty table.
         setDemo(true);
         setLogs(loadLocalTradeLogs());
+        return;
+      }
+      if (res.status === 401) {
+        // Audit V4-043: signed out is not an error - say what the page holds and how to get in.
+        setSignedOut(true);
+        setLogs([]);
         return;
       }
       if (!res.ok || !data.ok) {
@@ -101,35 +109,49 @@ export function TradeLogView() {
   );
 
   if (logs === null) {
-    return <p className="text-[11px] text-ink-3">Loading your trade log...</p>;
+    return <p className="text-[11px] max-md:text-xs text-ink-3">Loading your trade log...</p>;
   }
 
   return (
     <div className="space-y-2">
       {error && (
-        <div className="rounded-cell border border-negative/40 bg-negative/10 px-2.5 py-1.5 text-[11px] text-negative-soft">{error}</div>
+        <div className="rounded-cell border border-negative/40 bg-negative/10 px-2.5 py-1.5 text-[11px] max-md:text-xs text-negative-soft">{error}</div>
       )}
 
       {demo && (
-        <div className="rounded-cell border border-accent-border/60 bg-accent-tint/60 px-2.5 py-1.5 text-[11px] text-accent">
+        <div className="rounded-cell border border-accent-border/60 bg-accent-tint/60 px-2.5 py-1.5 text-[11px] max-md:text-xs text-accent">
           Solo mode - your trade log is saved on this device; there is no account. {SOLO_TRADE_SENT}
         </div>
       )}
 
       {demo && <LogTradeForm onLogged={() => setLogs(loadLocalTradeLogs())} />}
 
-      {logs.length === 0 && !error && (
-        <p className="text-[11px] text-ink-3">
-          No trades logged yet. Tell Lyra in chat, e.g. &ldquo;I bought $5,000 of NVDA&rdquo;, and it appears here with an undo.
+      {signedOut && (
+        <div className="rounded-cell border border-line bg-panel px-3 py-2.5 text-[12px] leading-relaxed text-ink-2">
+          <p>
+            Sign in to see your trade log. Once you are signed in, every buy or sell you log - from your portfolio or by telling Lyra in chat - is listed here, newest first, with an undo.
+          </p>
+          <Link
+            href="/auth/login"
+            className="mt-2 inline-flex min-h-[44px] items-center rounded-cell border border-accent/50 bg-accent/10 px-3 text-[13px] font-semibold text-ink-title hover:bg-accent/20"
+          >
+            Sign in
+          </Link>
+        </div>
+      )}
+
+      {logs.length === 0 && !error && !signedOut && (
+        <p className="text-[11px] max-md:text-xs text-ink-3">
+          No trades logged yet. {demo ? 'Use the form above, or tell' : 'Tell'} Lyra in chat, e.g. &ldquo;I bought $5,000 of NVDA&rdquo;, and it appears here with an undo.
         </p>
       )}
 
       {logs.length > 0 && (
-        <div className="overflow-hidden rounded-cell border border-line/70">
+        <div className="overflow-hidden rounded-cell border border-line">
           {/* Under 768px each trade is a card: same cells, no second copy. */}
-          <table className="w-full border-collapse text-[11px] tabular-nums max-md:block">
+          <table className="w-full border-collapse text-[11px] max-md:text-xs tabular-nums max-md:block">
             <thead className="max-md:hidden">
-              <tr className="bg-line/30 text-[9px] uppercase tracking-[0.12em] text-ink-3">
+              <tr className="bg-line/30 text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">
                 <th className="px-2.5 py-1.5 text-left font-medium">When</th>
                 <th className="px-2.5 py-1.5 text-left font-medium">Trade</th>
                 <th className="px-2.5 py-1.5 text-right font-medium">Cash out</th>
@@ -143,7 +165,7 @@ export function TradeLogView() {
                 const when = new Date(log.created_at);
                 const applied = log.status === 'applied';
                 return (
-                  <tr key={log.id} className="border-t border-line/70 max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-3 max-md:gap-y-1 max-md:px-3 max-md:py-2">
+                  <tr key={log.id} className="border-t border-line max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-3 max-md:gap-y-1 max-md:px-3 max-md:py-2">
                     <td className="px-2.5 py-1.5 align-top text-ink-3 max-md:order-3 max-md:basis-full max-md:p-0">
                       {when.toLocaleDateString(undefined, { day: '2-digit', month: 'short' })}{' '}
                       {when.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
@@ -165,12 +187,12 @@ export function TradeLogView() {
                           type="button"
                           onClick={() => undo(log.id)}
                           disabled={busyId === log.id}
-                          className="rounded-cell border border-line-strong px-2 py-0.5 text-[10px] text-ink-2 transition hover:border-line-hair hover:text-ink disabled:opacity-40 max-md:min-h-[44px] max-md:min-w-[64px]"
+                          className="rounded-cell border border-line-strong px-2 py-0.5 text-[10px] max-md:text-xs text-ink-2 transition hover:border-line-hair hover:text-ink disabled:opacity-40 max-md:min-h-[44px] max-md:min-w-[64px]"
                         >
                           {busyId === log.id ? '...' : 'Undo'}
                         </button>
                       ) : (
-                        <span className="text-[10px] text-ink-dim/60">-</span>
+                        <span className="text-[10px] max-md:text-xs text-ink-dim">-</span>
                       )}
                     </td>
                   </tr>
@@ -183,7 +205,7 @@ export function TradeLogView() {
 
       {logs.some((log) => log.status === 'applied') && <TradeJournal trades={logs.filter((log) => log.status === 'applied')} />}
 
-      <p className="text-[10px] text-ink-dim">
+      <p className="text-[10px] max-md:text-xs text-ink-dim">
         {demo
           ? 'Undo restores the device-local holdings change and any saved Solo cash balance.'
           : 'Undo restores cash and your position.'}{' '}

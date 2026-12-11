@@ -31,6 +31,19 @@ describe('computeGoalProgress', () => {
     expect(g.progressPct).toBe(25);
   });
 
+  it('says the gain against the money put in, in words (row 566)', () => {
+    // Positions worth 2,647.14 on 1,200 put in: up 1,447.14, 120.6%.
+    const up = computeGoalProgress({ equity: 2647.14, investedBasis: 1200 });
+    expect(up.totalReturnDollars).toBe(1447.14);
+    expect(up.subline.startsWith('Up 120.6% on the $1,200.00 you put in. ')).toBe(true);
+    expect(up.subline).not.toContain('invested');
+    const down = computeGoalProgress({ equity: 900, investedBasis: 1200 });
+    expect(down.subline.startsWith('Down 25% on the $1,200.00 you put in. ')).toBe(true);
+    const level = computeGoalProgress({ equity: 1200, investedBasis: 1200 });
+    expect(level.subline.startsWith('Level with the $1,200.00 you put in. ')).toBe(true);
+    expect(computeGoalProgress({ equity: 900, investedBasis: 1200, returnDoubted: true }).subline).toContain('you put in (split unchecked). ');
+  });
+
   it('computes return on invested capital, not on cash at rest', () => {
     // equity 11,000 = 10,000 positions + 1,000 cash; invested basis 8,000 -> +2,000 (+25%).
     const g = computeGoalProgress({ equity: 11000, investedBasis: 8000, cashAvailable: 1000 });

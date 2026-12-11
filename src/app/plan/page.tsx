@@ -39,6 +39,8 @@ export default async function PlanPage() {
   }
 
   const symbols: PlanSymbolContext[] = data.signals
+    // A sample close is not a price to size a trade from.
+    .filter((s) => !s.sample)
     .slice(0, 80)
     .map((s) => {
       const company = companies.find((c) => c.symbol.toUpperCase() === s.symbol.toUpperCase());
@@ -74,6 +76,7 @@ export default async function PlanPage() {
   return (
     <AppShell data={data}>
       <TradePlanCard
+        mine={[...data.portfolio, ...data.watchlist].map((item) => item.symbol)}
         symbols={symbols}
         defaultAccountSize={defaultAccountSize}
         baseCurrency={baseCurrency}

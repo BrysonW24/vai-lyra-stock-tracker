@@ -54,7 +54,7 @@ const rail = () => Array.from(document.querySelectorAll('aside nav a'), (el) => 
 describe('the navigation a reader gets', () => {
   it('changes nothing for a reader who has not turned it on', () => {
     expect(names(shell('simple'))).toEqual(['Home', 'Watchlist', 'Portfolio', 'Updates', 'Ask', 'Explore']);
-    expect(rail()).toEqual(['/', '/portfolio', '/intelligence', '/awards', '/small-caps', '/themes']);
+    expect(rail()).toEqual(['/', '/portfolio', '/intelligence', '/watchlist', '/radar', '/themes']);
     expect(document.querySelectorAll('button[aria-label="Ask Lyra"]')).toHaveLength(1);
   });
 

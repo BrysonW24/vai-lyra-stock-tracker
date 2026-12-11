@@ -19,6 +19,8 @@ from workers.fundamentals_worker.valuation_engine import compute_valuation
 from workers.stock_scanner.config import Settings
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
+from workers.stock_scanner.provenance_columns import upsert_with_provenance
+
 logger = logging.getLogger(__name__)
 
 
@@ -187,12 +189,12 @@ def _persist_snapshot(
             "ev_to_revenue": fundamentals.ev_to_revenue,
             "eps_growth": fundamentals.eps_growth,
             "snapshot_date": snapshot_date.isoformat(),
+            "source_name": "Finnhub company profile and metrics",
+            "source_url": "https://finnhub.io/docs/api/company-basic-financials",
+            "read_at": datetime.now(timezone.utc).isoformat(),
         }
 
-        repo.client.table("fundamental_snapshots").upsert(
-            record,
-            on_conflict="symbol,snapshot_date",
-        ).execute()
+        upsert_with_provenance(repo.client, "fundamental_snapshots", record, "symbol,snapshot_date")
 
         return 1
 
@@ -254,16 +256,6 @@ def main() -> None:
     settings = load_settings()
     repo = SupabaseRepository(settings)
     if skip_without_key("Fundamentals", repo):
-        return
-    if getattr(repo, "enabled", False):
-        # A key does not make this worker work: FinnhubFundamentalsProvider asks for
-        # "company-basic-financials", which is the name of a docs page, not an endpoint (the
-        # endpoint is stock/metric, with different field names and units). Building that needs a
-        # real response to check each number against, so until then it says so and stores nothing.
-        print(
-            "::warning::Fundamentals worker skipped: the live Finnhub mapping is not built "
-            "(workers/fundamentals_worker/fundamentals_provider.py). Nothing was fetched or stored."
-        )
         return
     summary = run_fundamentals_worker(settings, repo)
     # The fatal handler in run_fundamentals_worker returns status "error", but this

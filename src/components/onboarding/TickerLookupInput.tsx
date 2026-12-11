@@ -1,9 +1,11 @@
 'use client';
 
 import { requestTickerLookup } from '@/lib/request-quote';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Search, Loader2, X } from 'lucide-react';
-import { searchUniverse } from '@/lib/universe';
+import { SuggestionNote } from '@/components/SuggestionNote';
+import { useUniverseSearch } from '@/lib/use-universe-search';
+import { ambiguousListings } from '@/lib/universe';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { TickerLogo } from '@/components/TickerLogo';
 
@@ -62,7 +64,7 @@ export function TickerLookupInput({
   }, [account]);
 
   const query = input.trim();
-  const suggestions = useMemo(() => searchUniverse(query), [query]);
+  const suggestions = useUniverseSearch(query);
   const showSuggestions = focused && query.length > 0 && suggestions.length > 0;
   const showFetchHint = focused && query.length >= 1 && suggestions.length === 0;
 
@@ -74,6 +76,15 @@ export function TickerLookupInput({
   const submit = async (symbolOverride?: string) => {
     const sym = (symbolOverride ?? input).toUpperCase().trim();
     if (!sym || loading) return;
+    if (!symbolOverride) {
+      // "bhp" is both the New York line (US dollars) and BHP.AX (Australian dollars): never pick one silently.
+      const both = ambiguousListings(sym, suggestions);
+      if (both.length) {
+        setError(`${sym} is listed in more than one place: pick ${both.map((t) => `${t.symbol} (${t.exchange ?? 'exchange not stated'}, ${t.currency ?? 'currency not stated'})`).join(' or ')}.`);
+        setFocused(true);
+        return;
+      }
+    }
     setError(null);
     setLoading(true);
     setFocused(false);
@@ -151,6 +162,8 @@ export function TickerLookupInput({
                   <TickerLogo symbol={s.symbol} companyName={s.name} size={20} />
                   <span className="font-mono text-[13px] font-semibold text-ink">{s.symbol}</span>
                   <span className="truncate text-[11px] text-ink-3">{s.name}</span>
+                  {(s.exchange || s.currency) && <span className="shrink-0 font-mono text-[11px] text-ink-3" data-testid="listing">{[s.exchange, s.currency].filter(Boolean).join(' · ')}</span>}
+                  <SuggestionNote stock={s} />
                   {scanned?.has(s.symbol) && <span className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-positive" title="Scanned about twice an hour" />}
                 </button>
               ))}

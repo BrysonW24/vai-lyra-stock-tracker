@@ -1,17 +1,23 @@
 'use client';
 
+import { TapTip } from '@/components/TapTip';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
+import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { StatusBadge } from '@/components/StatusBadge';
 import { TickerLogo } from '@/components/TickerLogo';
-import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, toneClass } from '@/lib/format';
+import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass } from '@/lib/format';
+import { NO_DAY_CHANGE } from '@/lib/day-change';
 import { buildLocalWatchlistRows } from '@/lib/local-dashboard';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT, type LocalWatchItem } from '@/lib/local-watchlist';
 import { currencyForSymbol } from '@/lib/symbols';
+import { watchRuleReason } from '@/lib/watch-rule-reason';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
+import { SOLO_NOT_SCORED_NOTE } from '@/lib/solo-not-scored';
 import { useSplitHistory } from '@/lib/use-split-history';
 import type { SignalRow, WatchlistRow } from '@/types/scanner';
+import { SCORE_BANDS_SENTENCE } from '@/lib/score-bands';
 
 interface Props {
   /** Account rows from the server; ignored in Solo, where the rules live in this browser. */
@@ -52,6 +58,9 @@ export function WatchTriggers(props: Props) {
 
   return (
     <>
+      {props.soloMode && watchlist.some((item) => item.scanned === false) && (
+        <p className="border-b border-line px-3 py-2 font-mono text-xs text-ink-3">{SOLO_NOT_SCORED_NOTE}</p>
+      )}
       <div className="hidden overflow-x-auto md:block">
         <table className="min-w-[1120px] text-left text-xs">
           <thead className="bg-chrome font-mono uppercase text-ink-3">
@@ -59,20 +68,20 @@ export function WatchTriggers(props: Props) {
               <th className="px-3 py-2">Ticker</th>
               <th className="px-3 py-2">Company</th>
               <th className="px-3 py-2">Category</th>
-              <th className="px-3 py-2">Target Zone</th>
+              <th className="px-3 py-2" title="The price, or failing that the setup score, you asked to be told about">Your level</th>
               <th className="px-3 py-2">Current</th>
+              <th className="px-3 py-2">Day</th>
               <th className="px-3 py-2">Distance</th>
-              <th
-                className="px-3 py-2"
-                title="Setup score 0-100 (RSI reset + improving MACD histogram + price near 60-day low + trend + volume). 60+ watchlist, 75+ alert. A high score = a beaten-down name showing an early turn, not buying strength."
-              >
-                Setup
+              <th className="px-3 py-2">
+                <TapTip label="Setup" overlay>
+                  Setup score 0-100 (RSI reset + improving MACD histogram + price near the 60-bar low + trend + volume). {SCORE_BANDS_SENTENCE} A high score = a beaten-down name showing an early turn, not buying strength.
+                </TapTip>
               </th>
               <th className="px-3 py-2">Status</th>
-              <th className="px-3 py-2">Trigger</th>
-              <th className="px-3 py-2">RSI</th>
-              <th className="px-3 py-2">Hist</th>
-              <th className="px-3 py-2">Vol</th>
+              <th className="px-3 py-2" title="Whether your level has been reached">Alert</th>
+              <th className="px-3 py-2" title="Relative strength index, 0-100: under 30 is oversold, over 70 overbought">RSI (0-100)</th>
+              <th className="px-3 py-2" title="The MACD histogram: above 0 the short-term trend is rising, below 0 falling">MACD trend</th>
+              <th className="px-3 py-2" title="Volume against its usual level: 1.0x is a normal day">Volume vs normal, x</th>
               <th className="px-3 py-2">Note</th>
             </tr>
           </thead>
@@ -93,13 +102,17 @@ export function WatchTriggers(props: Props) {
                     : formatCurrency(item.targetBuyZone, currencyForSymbol(item.symbol))}
                   {item.levelNote && <p className="mt-1 w-64 whitespace-normal font-sans text-[11px] leading-4 text-accent">{item.levelNote}</p>}
                 </td>
-                <td className="px-3 py-2">{formatCurrency(item.currentPrice, currencyForSymbol(item.symbol))}</td>
+                <td className="px-3 py-2">
+                  {formatCurrency(item.currentPrice, currencyForSymbol(item.symbol))}
+                  {Number.isFinite(item.currentPrice) && <PriceAsOf stamp={item.priceAsOf} symbol={item.symbol} className="block" />}
+                </td>
+                <td className="px-3 py-2">{item.dayChangePct == null ? <span className="font-sans text-ink-3">{NO_DAY_CHANGE}</span> : <span className={toneClass(item.dayChangePct)}>{formatSignedPercent(item.dayChangePct)}</span>}</td>
                 <td className="px-3 py-2">{formatPercent(item.distanceToTarget)}</td>
                 <td className="px-3 py-2">
-                  {item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span>
+                  {item.scanned === false ? '-' : <>{item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span></>}
                 </td>
                 <td className="px-3 py-2">
-                  <StatusBadge status={item.signalStatus} />
+                  {item.scanned === false ? <span className="text-ink-3">Not scored yet</span> : <StatusBadge status={item.signalStatus} />}
                 </td>
                 <td className="px-3 py-2 text-accent">{triggerWord(item)}</td>
                 <td className="px-3 py-2">{formatNumber(item.rsi)}</td>
@@ -126,12 +139,13 @@ export function WatchTriggers(props: Props) {
                       ? `score ≥${item.targetSignalScore}`
                       : formatCurrency(item.targetBuyZone, currencyForSymbol(item.symbol))}
                   </p>
+                  {Number.isFinite(item.currentPrice) && <PriceAsOf stamp={item.priceAsOf} symbol={item.symbol} />}
                 </div>
               </div>
               <div className="text-right font-mono">
                 <p className="text-[8px] uppercase tracking-[0.12em] text-ink-dim">Setup</p>
                 <p>
-                  {item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span>
+                  {item.scanned === false ? '-' : <>{item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span></>}
                 </p>
                 <p className="text-xs text-accent">{triggerWord(item)}</p>
               </div>
@@ -162,7 +176,11 @@ export function TriggerExplanations(props: Props) {
               <span className="font-semibold text-ink">{item.symbol}</span>
               <span className="text-accent">{triggerWord(item)}</span>
             </div>
-            <p className="mt-1 text-xs leading-5 text-ink-2">{item.levelNote ?? item.explanation.missingConfirmation[0] ?? item.notes}</p>
+            {/* Your own rule first (price, then score); the engine's confirmation note is context after it. */}
+            <p className="mt-1 text-xs leading-5 text-ink-2">{item.levelNote ?? watchRuleReason(item) ?? item.notes}</p>
+            {!item.levelNote && item.explanation.missingConfirmation[0] && (
+              <p className="mt-0.5 text-[11px] leading-4 text-ink-3">Also: {item.explanation.missingConfirmation[0]}</p>
+            )}
           </div>
         ))}
       </div>

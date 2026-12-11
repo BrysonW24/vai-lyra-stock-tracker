@@ -91,13 +91,13 @@ export function FindingsFeed({ findings }: { findings?: Finding[] }) {
     <div className="space-y-4 pb-28 xl:pb-6">
       <p className="text-[10px] uppercase tracking-[0.14em] text-ink-3">
         {isLive ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-positive/40 bg-positive-tint px-2 py-0.5 text-positive">
-            <span className="h-1.5 w-1.5 rounded-full bg-positive" aria-hidden />
+          <span className="inline-flex items-start gap-1.5 rounded-2xl border border-positive/40 bg-positive-tint px-2 py-0.5 text-positive">
+            <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-positive" aria-hidden />
             Live findings - projected from your alerts
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-line px-2 py-0.5 text-ink-3">
-            <span className="h-1.5 w-1.5 rounded-full bg-ink-dim" aria-hidden />
+          <span className="inline-flex items-start gap-1.5 rounded-2xl border border-line px-2 py-0.5 text-ink-3">
+            <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-ink-dim" aria-hidden />
             Demo findings - live findings appear here as the scanner surfaces setups for you
           </span>
         )}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft } from 'lucide-react';
 import { accountSave } from '@/lib/account-save';
@@ -10,7 +10,8 @@ import { formatCurrency } from '@/lib/format';
 import { addLocalHolding, loadLocalHoldings, removeLocalHolding, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { currencyForSymbol } from '@/lib/symbols';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
-import { searchUniverse } from '@/lib/universe';
+import { SuggestionNote } from '@/components/SuggestionNote';
+import { useUniverseSearch } from '@/lib/use-universe-search';
 import type { DashboardData } from '@/types/scanner';
 
 /**
@@ -87,7 +88,7 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
   const symbol = form.symbol.trim().toUpperCase();
   const quantity = toNumber(form.quantity);
   const price = toNumber(form.price);
-  const suggestions = useMemo(() => (symbol ? searchUniverse(symbol, 4) : []), [symbol]);
+  const suggestions = useUniverseSearch(symbol, 4);
   const lots = (code: string) => rows.filter((row) => row.symbol === code).length;
 
   const open = (next: Screen) => {
@@ -267,6 +268,7 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
                   <TickerLogo symbol={s.symbol} companyName={s.name} size={24} />
                   <span className="font-mono text-ink">{s.symbol}</span>
                   <span className="truncate text-xs text-ink-3">{s.name}</span>
+                  <SuggestionNote stock={s} />
                 </button>
               ))}
             </>
@@ -311,7 +313,19 @@ export function HoldingsEditor({ data }: { data: DashboardData }) {
             </>
           )}
           {alert}
-          <button type="submit" className={primary} disabled={!ready}>
+          {/* Next waits on the reader at the first three steps; say what it waits for. */}
+          {!ready && step !== 'check' && (
+            <p id="holding-next-why" className="text-xs text-ink-3">
+              {step === 'symbol' ? 'Type a ticker symbol, like NVDA, to go on.' : step === 'quantity' ? 'Enter how many shares you hold to go on.' : 'Enter the price you paid to go on.'}
+            </p>
+          )}
+          <button
+            type="submit"
+            className={`${primary} aria-disabled:opacity-50`}
+            disabled={step === 'check' && !ready}
+            aria-disabled={!ready}
+            aria-describedby={!ready && step !== 'check' ? 'holding-next-why' : undefined}
+          >
             {step === 'check' ? (busy ? 'Saving...' : 'Save') : 'Next'}
           </button>
         </form>

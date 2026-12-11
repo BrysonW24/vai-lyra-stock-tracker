@@ -512,7 +512,7 @@ def load_first_name(client: Any, user_id: str) -> str:
     return name.split()[0] if name else ""
 
 
-def load_holdings(client: Any, user_id: str, history: Any = None, today: date | None = None) -> list[Holding]:
+def load_holdings(client: Any, user_id: str, history: Any = None, today: date | datetime | None = None) -> list[Holding]:
     """`history` is the split history (splits.YahooSplits); without one the levels are as written."""
     rows = (
         client.table("portfolio_positions").select("symbol,quantity,average_buy_price,purchase_date,created_at,stop_loss_price,take_profit_price").eq("user_id", user_id).eq("is_active", True).limit(200).execute().data
@@ -534,7 +534,7 @@ def load_holdings(client: Any, user_id: str, history: Any = None, today: date | 
             say = lambda held, level: unchecked_line(held, level, ask=False)  # noqa: E731 - a stop is not told what to place
             try:
                 with quiet_source():
-                    levels = position_levels(lot, history, today or datetime.now(timezone.utc).date())
+                    levels = position_levels(lot, history, today)
             except Exception:  # noqa: BLE001 - not checked, and said so
                 levels, say = None, unread_line
             if levels is None:
@@ -553,7 +553,7 @@ def load_holdings(client: Any, user_id: str, history: Any = None, today: date | 
     return sorted(merged.values(), key=lambda h: h.symbol)
 
 
-def load_watchlist(client: Any, user_id: str, history: Any = None, today: date | None = None) -> list[WatchItem]:
+def load_watchlist(client: Any, user_id: str, history: Any = None, today: date | datetime | None = None) -> list[WatchItem]:
     # Every column, so the read works with and without migration 086's target_price_set_at.
     rows = client.table("watchlist_items").select("*").eq("user_id", user_id).eq("is_active", True).limit(200).execute().data or []
     found = {}
@@ -566,7 +566,7 @@ def load_watchlist(client: Any, user_id: str, history: Any = None, today: date |
             )
     items = list(found.values())
     if history is not None:
-        items = adjust_watchlist_for_splits(items, history, today or datetime.now(timezone.utc).date())
+        items = adjust_watchlist_for_splits(items, history, today)
     return sorted((WatchItem(i.symbol, i.target_price, i.reference_price, i.level_note, i.target_unchecked) for i in items), key=lambda w: w.symbol)
 
 
@@ -664,8 +664,9 @@ def run(now: datetime | None = None, *, quote_fn: Callable[[str, datetime], Quot
 
     user = settings.default_user_id
     history = split_history or YahooSplits()
-    holdings = load_holdings(client, user, history, now.date())
-    watchlist = load_watchlist(client, user, history, now.date())
+    # The instant, not a date: each name reads its splits on its own exchange session.
+    holdings = load_holdings(client, user, history, now)
+    watchlist = load_watchlist(client, user, history, now)
     if facts is not None:
         facts.macro = macro_for_session(load_market_snapshot(client), facts.session)
         try:

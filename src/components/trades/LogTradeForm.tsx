@@ -60,7 +60,7 @@ export function LogTradeForm({ onLogged }: { onLogged?: () => void }) {
     onLogged?.();
   }
 
-  const field = 'min-h-[44px] rounded-cell border bg-panel px-2 py-1.5 text-[13px] text-ink outline-none focus:border-accent-border md:min-h-0 md:text-[12px]';
+  const field = 'min-h-[44px] rounded-cell border bg-panel px-2 py-1.5 text-[13px] text-ink outline-none focus:border-accent-border xl:min-h-0 xl:text-[12px]';
   const border = (n: FieldName) => (errors[n] ? 'border-negative' : 'border-line');
   const bind = (n: FieldName) => ({
     'aria-invalid': errors[n] ? true : undefined,
@@ -86,23 +86,23 @@ export function LogTradeForm({ onLogged }: { onLogged?: () => void }) {
         </label>
         <label className="flex flex-col gap-1 text-[10px] text-ink-3">
           Ticker
-          <input className={`${field} ${border('symbol')} w-24 uppercase`} value={symbol} onChange={(e) => setSymbol(e.target.value)} placeholder="NVDA" autoCapitalize="characters" {...bind('symbol')} />
+          <input className={`${field} ${border('symbol')} w-24 uppercase placeholder:normal-case`} value={symbol} onChange={(e) => setSymbol(e.target.value)} placeholder="e.g. NVDA" autoCapitalize="characters" {...bind('symbol')} />
           {note('symbol')}
         </label>
         <label className="flex flex-col gap-1 text-[10px] text-ink-3">
           Shares
-          <input className={`${field} ${border('shares')} w-24`} inputMode="decimal" value={shares} onChange={(e) => setShares(e.target.value)} placeholder="10" {...bind('shares')} />
+          <input className={`${field} ${border('shares')} w-24`} inputMode="decimal" value={shares} onChange={(e) => setShares(e.target.value)} placeholder="e.g. 10" {...bind('shares')} />
           {note('shares')}
         </label>
         <label className="flex flex-col gap-1 text-[10px] text-ink-3">
           Price per share
-          <input className={`${field} ${border('price')} w-28`} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="120.50" {...bind('price')} />
+          <input className={`${field} ${border('price')} w-28`} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="e.g. 120.50" {...bind('price')} />
           {note('price')}
         </label>
         <button
           type="submit"
           disabled={busy}
-          className="mt-[18px] min-h-[44px] min-w-[44px] rounded-cell border border-accent-border bg-accent-tint px-4 py-1.5 text-[13px] font-medium text-accent disabled:opacity-60 md:min-h-0 md:text-[12px]"
+          className="mt-[18px] min-h-[44px] min-w-[44px] rounded-cell border border-accent-border bg-accent-tint px-4 py-1.5 text-[13px] font-medium text-accent disabled:opacity-60 xl:min-h-0 xl:text-[12px]"
         >
           {busy ? 'Logging...' : 'Log trade'}
         </button>

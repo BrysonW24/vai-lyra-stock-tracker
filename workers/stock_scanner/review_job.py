@@ -26,12 +26,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
+from zoneinfo import ZoneInfo
 
 from workers.stock_scanner.config import Settings
 from workers.stock_scanner.goal_standing import add_goal_standing
 from workers.stock_scanner.logger import get_logger
 from workers.stock_scanner.models import PortfolioPosition
 from workers.stock_scanner.notification_dispatch import dispatch_notification
+from workers.stock_scanner.reader_day import reader_date, reader_zone
 from workers.stock_scanner.send_queue import open_queue, queued_send
 from workers.stock_scanner.supabase_repo import SupabaseRepository
 
@@ -120,10 +122,10 @@ def _target_for_cadence(
     return None
 
 
-def review_targets(now: datetime) -> list[ReviewTarget]:
-    """Every review due at `now` (UTC). Month/quarter/year ends stack by design - on
+def review_targets(now: datetime, zone: ZoneInfo | None = None) -> list[ReviewTarget]:
+    """Every review due at `now`, on the reader's own calendar (`zone`; UTC when none is given). Month/quarter/year ends stack by design - on
     Dec 31 all three fire, each measuring its own window."""
-    today = now.astimezone(timezone.utc).date()
+    today = now.astimezone(zone or timezone.utc).date()
     targets = [
         _target_for_cadence(
             today,
@@ -362,9 +364,6 @@ def send_periodic_reviews(
     """Dispatch every due review to every opted-in user. Returns fresh (non-deduped) sends."""
     if now is None:
         now = datetime.now(timezone.utc)
-    targets = review_targets(now)
-    if not targets:
-        return 0
     if not settings.notification_dispatch_enabled:
         LOGGER.info("Notification dispatch unconfigured - review job is a no-op")
         return 0
@@ -392,6 +391,8 @@ def send_periodic_reviews(
             continue
         if not _reviews_enabled(prefs):
             continue
+        # Due on THIS reader's calendar: a Sydney reader on 1 January is past the December month-end already.
+        targets = review_targets(now, reader_zone(user_id))
         for target in targets:
             performance = portfolio_performance_for_user(repo, settings, user_id, target.window_start)
             title, body, payload = compose_review(target, performance)
@@ -405,7 +406,7 @@ def send_periodic_reviews(
             if target.notification_type == "monthly_review":
                 body = add_goal_standing(repo, settings.default_timeframe, user_id, body, now)
             dedupe_key = f"{target.notification_type}:{user_id}:{target.period_key}"
-            result = queued_send(queue, user_id, "review", f"{target.notification_type}:{target.period_key}", now.date(), now, lambda: dispatch_notification(
+            result = queued_send(queue, user_id, f"{target.notification_type}:{target.period_key}", "evening", reader_date(now, user_id), now, lambda: dispatch_notification(
                 settings,
                 user_id=user_id,
                 symbol="PORTFOLIO",

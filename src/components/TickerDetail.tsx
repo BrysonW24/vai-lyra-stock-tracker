@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { missingLine } from '@/lib/reading-words';
 import { ChevronDown } from 'lucide-react';
 import type { SignalRow, SignalStatus } from '@/types/scanner';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -9,8 +10,12 @@ import { ScanDeltaPanel, isDailyRead } from '@/components/tickers/ScanDeltaPanel
 import { SaveButton } from '@/components/research/SaveButton';
 import { ShareButton } from '@/components/native/ShareButton';
 import { MetricHelp } from '@/components/education/MetricHelp';
-import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, relativeTime, toneClass, trendArrow } from '@/lib/format';
-import { stateLabel } from '@/lib/portfolio-actions';
+import { SessionOpenNote } from '@/components/tickers/SessionOpenNote';
+import { PriceAsOfTile } from '@/components/PriceAsOfTile';
+import { FigureSource } from '@/components/FigureSource';
+import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
+import { ActionStateChip } from '@/components/ActionStateChip';
+import { isStoredRead, STORED_BARS_LINE } from '@/lib/bar-basis';
 
 interface TickerDetailProps {
   signal: SignalRow;
@@ -81,9 +86,7 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-mono text-3xl font-semibold tracking-normal text-ink">{signal.symbol}</h1>
               <StatusBadge status={signal.status} />
-              <span className="rounded border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-accent">
-                {stateLabel(signal.actionState, signal.actionState === 'do_not_add' || signal.actionState === 'hold')}
-              </span>
+              <ActionStateChip actionState={signal.actionState} className="rounded border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-accent" />
               <span className="rounded border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-ink-2">
                 {signal.lifecycleState.replaceAll('_', ' ')}
               </span>
@@ -101,24 +104,20 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
           </div>
           <div className="grid grid-cols-2 gap-1.5 text-right font-mono sm:grid-cols-4 lg:min-w-[520px]">
             <div className="rounded-cell border border-line-strong bg-panel p-2">
-              <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">Price</p>
+              <div className="flex items-center justify-end gap-1"><p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">Price</p><FigureSource id="A01" label="the price" readAt={signal.lastUpdated} sample={signal.sample === true} /></div>
               <p className="truncate text-sm font-semibold md:text-base">{formatCurrency(signal.close)}</p>
             </div>
             <div className="rounded-cell border border-line-strong bg-panel p-2">
-              <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{solo ? '1D' : '1H / 1D'}</p>
+              <div className="flex items-center justify-end gap-1"><p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{solo ? '1D' : '1H / 1D'}</p><FigureSource id="A03" label="the daily move" readAt={signal.lastUpdated} sample={signal.sample === true} /></div>
               <p className={`truncate text-sm font-semibold md:text-base ${toneClass(solo ? signal.priceChange1d : signal.priceChange1h)}`}>{solo ? '' : `${formatSignedPercent(signal.priceChange1h)} / `}{formatSignedPercent(signal.priceChange1d)}</p>
             </div>
             <div className="rounded-cell border border-line-strong bg-panel p-2">
-              <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">Score</p>
+              <div className="flex items-center justify-end gap-1"><p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">Score</p><FigureSource id="A04" label="the score" readAt={signal.lastUpdated} sample={signal.sample === true} /></div>
               <p className="truncate text-sm font-semibold md:text-base">{signal.score}/100 <span className={toneClass(signal.scoreDelta)}>{formatSignedNumber(signal.scoreDelta, 0)}</span></p>
             </div>
-            <div className="rounded-cell border border-line-strong bg-panel p-2">
-              <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{isDailyRead(signal, solo) ? 'Price read' : 'Last scan'}</p>
-              <p className="truncate text-sm font-semibold md:text-base">
-                {solo && signal.sample ? 'Sample, not read' : relativeTime(signal.lastUpdated)}
-              </p>
-            </div>
+            <PriceAsOfTile daily={isDailyRead(signal, solo)} sample={signal.sample === true} lastUpdated={signal.lastUpdated} final={signal.priceFinal === true} />
           </div>
+          <SessionOpenNote open={signal.priceFinal === false} scoredThrough={signal.scoredThrough} />
         </div>
       </div>
 
@@ -130,7 +129,7 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
       <section className="terminal-panel rounded-panel p-4">
         <div className="grid gap-5 md:grid-cols-3">
           <ExplanationList title="Triggered because" items={signal.explanation.triggeredBecause} tone="text-positive" />
-          <ExplanationList title="Missing confirmation" items={signal.explanation.missingConfirmation} tone="text-accent" />
+          <ExplanationList title="Missing confirmation" items={signal.explanation.missingConfirmation.map((line) => missingLine(line, signal))} tone="text-accent" />
           <ExplanationList title="Risk notes" items={signal.explanation.riskNotes} tone="text-negative" />
         </div>
       </section>
@@ -152,7 +151,7 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Current metrics</p>
-                  <p className="mt-1 text-[10px] leading-snug text-ink-dim">Tap the ? on any metric for what it means and a link into the academy.</p>
+                  <p className="mt-1 text-[10px] leading-snug text-ink-dim">Select the ? on any metric for what it means and a link into the academy.</p>
                   <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 font-mono text-xs">
                     <span className="inline-flex items-center gap-1 text-ink-3">RSI <MetricHelp moduleId="rsi" /></span>
                     <span className="text-right text-ink-title">{formatNumber(signal.rsi)} {trendArrow(signal.rsiDelta)} {formatSignedNumber(signal.rsiDelta)}</span>
@@ -173,6 +172,7 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
                     <MetricBar label="50MA" value={signal.priceVsSma50} />
                     <MetricBar label="200MA" value={signal.priceVsSma200} />
                   </div>
+                  {isStoredRead(signal) && <p className="mt-2 text-xs leading-snug text-ink-2">{STORED_BARS_LINE}</p>}
                 </div>
               </div>
             </section>

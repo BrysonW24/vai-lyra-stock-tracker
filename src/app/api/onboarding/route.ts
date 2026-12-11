@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { validTimezone } from '@/lib/timezone';
+import { DEFAULT_ALERTS } from '@/lib/onboarding';
 import type { OperatorProfile, CapitalContext, AlertPreferences, StrategySelection } from '@/lib/onboarding';
+import { STRONG_SCORE } from '@/lib/score-bands';
 
 /**
  * Onboarding persistence API. Saves operator profile, capital context, strategy, alert
@@ -55,7 +57,19 @@ export async function GET() {
       .filter(([, value]) => value !== null && value !== '')
       .map(([column, value]) => [column.replace(/_(\w)/g, (_, letter: string) => letter.toUpperCase()), value]),
   );
-  return NextResponse.json({ ok: true, profile: Object.keys(profile).length ? profile : null });
+  // The money and alert answers too, so each of those questions re-opens on what was saved and an
+  // untouched Continue cannot write blank defaults over it (the readers are at the foot of this file).
+  // The currency is handed back on its own as well: it can be saved (Account settings, or the column's
+  // own value) while every money figure is still unanswered, and the Money question must open on it.
+  const baseCurrency = await readSavedCurrency(supabase, userData.user.id);
+  const capital = await readSavedCapital(supabase, userData.user.id, baseCurrency);
+  const alerts = await readSavedAlerts(supabase, userData.user.id);
+  const saved = {
+    ...(capital !== undefined ? { capital } : {}),
+    ...(alerts !== undefined ? { alerts } : {}),
+    ...(baseCurrency !== undefined ? { baseCurrency } : {}),
+  };
+  return NextResponse.json({ ok: true, profile: Object.keys(profile).length ? profile : null, ...saved });
 }
 
 export async function POST(request: NextRequest) {
@@ -82,22 +96,22 @@ export async function POST(request: NextRequest) {
       const { error: profileError } = await supabase.from('operator_profiles').upsert(
         {
           user_id: user.id,
-          ...(profile
-            ? {
-                experience_level: profile.experienceLevel || null,
-                investing_style: profile.investingStyle || null,
-                preferred_timeframe: profile.preferredTimeframe || null,
-                risk_comfort: profile.riskComfort || null,
-                primary_goal: profile.primaryGoal || null,
-                // Beginner-specific fields
-                traded_before: profile.tradedBefore || null,
-                beginner_motivation: profile.beginnerMotivation || null,
-                beginner_knowledge: profile.beginnerKnowledge || null,
-                beginner_involvement: profile.beginnerInvolvement || null,
-                beginner_learning_style: profile.beginnerLearningStyle || null,
-                beginner_horizon: profile.beginnerHorizon || null,
-              }
-            : {}),
+          // Only the questions that were answered. An unanswered one is left out, so a later setup
+          // run cannot blank an answer that is already saved (board row 494).
+          ...answered({
+            experience_level: profile?.experienceLevel || undefined,
+            investing_style: profile?.investingStyle || undefined,
+            preferred_timeframe: profile?.preferredTimeframe || undefined,
+            risk_comfort: profile?.riskComfort || undefined,
+            primary_goal: profile?.primaryGoal || undefined,
+            // Beginner-specific fields
+            traded_before: profile?.tradedBefore || undefined,
+            beginner_motivation: profile?.beginnerMotivation || undefined,
+            beginner_knowledge: profile?.beginnerKnowledge || undefined,
+            beginner_involvement: profile?.beginnerInvolvement || undefined,
+            beginner_learning_style: profile?.beginnerLearningStyle || undefined,
+            beginner_horizon: profile?.beginnerHorizon || undefined,
+          }),
           ...answered({
             cash_available: capital?.cashAvailable,
             monthly_contribution: capital?.monthlyContribution,
@@ -144,8 +158,10 @@ export async function POST(request: NextRequest) {
             portfolio_risk_enabled: body.alerts.portfolioRiskAlerts,
             watchlist_trigger_enabled: body.alerts.watchlistTriggerAlerts,
             invalidation_enabled: body.alerts.signalInvalidationAlerts,
-            push_enabled: body.alerts.pushEnabled,
-            min_signal_score: body.alerts.minSignalScore ?? 75,
+            // Left out when not sent: a second run on a browser that has not granted Push shows the
+            // switch off by itself, and that must not be written over a saved "on".
+            ...(typeof body.alerts.pushEnabled === 'boolean' ? { push_enabled: body.alerts.pushEnabled } : {}),
+            min_signal_score: body.alerts.minSignalScore ?? STRONG_SCORE,
             paper_bot_alerts: body.alerts.paperBotAlerts,
             order_approval_alerts: body.alerts.orderApprovalAlerts,
             macro_alerts: body.alerts.macroAlerts,
@@ -196,4 +212,79 @@ export async function POST(request: NextRequest) {
       { status: 500 },
     );
   }
+}
+
+type ServerClient = NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>;
+
+const toNumber = (value: unknown): number | undefined => {
+  if (value === null || value === undefined || value === '') return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+};
+
+/** The account's saved currency. `undefined`: the read failed ("not known"). `null`: the column is empty. */
+async function readSavedCurrency(supabase: ServerClient, userId: string): Promise<string | null | undefined> {
+  const currency = await supabase.from('profiles').select('base_currency').eq('id', userId).maybeSingle();
+  if (currency.error) return undefined;
+  const saved = (currency.data ?? {}) as unknown as Record<string, unknown>;
+  return typeof saved.base_currency === 'string' && saved.base_currency ? saved.base_currency : null;
+}
+
+/**
+ * The saved money answer. Read apart from the profile, so a column missing here cannot fail the
+ * profile read. `undefined`: the read failed ("not known"). `null`: never answered.
+ */
+async function readSavedCapital(
+  supabase: ServerClient,
+  userId: string,
+  baseCurrency: string | null | undefined,
+): Promise<CapitalContext | null | undefined> {
+  const money = await supabase
+    .from('operator_profiles')
+    .select('cash_available, monthly_contribution, max_position_size_pct, default_trade_amount, primary_outcome, simulation_enabled')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (money.error) return undefined;
+  const row = (money.data ?? {}) as unknown as Record<string, unknown>;
+  const answer: CapitalContext = {
+    cashAvailable: toNumber(row.cash_available),
+    monthlyContribution: toNumber(row.monthly_contribution),
+    maxPositionSizePct: toNumber(row.max_position_size_pct),
+    defaultTradeAmount: toNumber(row.default_trade_amount),
+    primaryOutcome: typeof row.primary_outcome === 'string' && row.primary_outcome ? row.primary_outcome : undefined,
+    // The column defaults to false, so only `true` shows the reader chose it.
+    simulationEnabled: row.simulation_enabled === true ? true : undefined,
+  };
+  if (Object.values(answer).every((value) => value === undefined)) return null;
+
+  return { ...answer, simulationEnabled: row.simulation_enabled === true, baseCurrency: baseCurrency ?? undefined };
+}
+
+/** The saved alert choices, as the POST above writes them. `undefined`: the read failed. `null`: none saved. */
+async function readSavedAlerts(supabase: ServerClient, userId: string): Promise<AlertPreferences | null | undefined> {
+  const prefs = await supabase.from('user_alert_preferences').select('*').eq('user_id', userId).maybeSingle();
+  if (prefs.error) return undefined;
+  const row = prefs.data as unknown as Record<string, unknown> | null;
+  if (!row) return null;
+  const on = (value: unknown, fallback: boolean) => (typeof value === 'boolean' ? value : fallback);
+  return {
+    ...DEFAULT_ALERTS,
+    strongSetupAlerts: on(row.strong_setup_enabled, DEFAULT_ALERTS.strongSetupAlerts),
+    portfolioRiskAlerts: on(row.portfolio_risk_enabled, DEFAULT_ALERTS.portfolioRiskAlerts),
+    watchlistTriggerAlerts: on(row.watchlist_trigger_enabled, DEFAULT_ALERTS.watchlistTriggerAlerts),
+    signalInvalidationAlerts: on(row.invalidation_enabled, DEFAULT_ALERTS.signalInvalidationAlerts),
+    pushEnabled: on(row.push_enabled, false),
+    watchlistMovementAlerts: on(row.watchlist_movement_alerts, DEFAULT_ALERTS.watchlistMovementAlerts),
+    portfolioMovementAlerts: on(row.portfolio_movement_alerts, DEFAULT_ALERTS.portfolioMovementAlerts),
+    paperBotAlerts: on(row.paper_bot_alerts, DEFAULT_ALERTS.paperBotAlerts),
+    orderApprovalAlerts: on(row.order_approval_alerts, DEFAULT_ALERTS.orderApprovalAlerts),
+    macroAlerts: on(row.macro_alerts, DEFAULT_ALERTS.macroAlerts),
+    themeAlerts: on(row.theme_alerts, DEFAULT_ALERTS.themeAlerts),
+    // Saved as one "digest on" flag plus the hourly flag; read back the same way, so saving what was
+    // read changes nothing.
+    dailyDigest: on(row.digest_enabled, DEFAULT_ALERTS.dailyDigest),
+    hourlyDigest: on(row.hourly_digest_enabled, false),
+    minSignalScore: toNumber(row.min_signal_score) ?? DEFAULT_ALERTS.minSignalScore,
+    digestTime: typeof row.digest_time === 'string' && row.digest_time ? row.digest_time.slice(0, 5) : DEFAULT_ALERTS.digestTime,
+  };
 }

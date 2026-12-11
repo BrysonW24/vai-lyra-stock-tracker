@@ -1,9 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { buildTradePlan, renderTradePlanText, type TradePlanFlag } from '@/lib/edge/trade-plan';
 import type { ExpectancyInput } from '@/lib/edge/expectancy';
+import { FIELD_INVALID_CLASS, FieldError, fieldErrorProps } from '@/components/forms/FieldError';
+import { planProblems } from '@/components/forms/checks';
 import { formatCurrency } from '@/lib/format';
+import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
 import {
   loadLocalHoldings,
   PORTFOLIO_CHANGED_EVENT,
@@ -37,6 +41,8 @@ export interface PlanSymbolContext {
 }
 
 interface Props {
+  /** Names the reader holds or watches (account mode; Solo reads its own from this browser). */
+  mine?: readonly string[];
   symbols: PlanSymbolContext[];
   defaultAccountSize: number;
   baseCurrency: string;
@@ -69,17 +75,76 @@ const toneClass: Record<'danger' | 'warn' | 'info', string> = {
   info: 'border-blue-focus/40 bg-blue-tint/60 text-blue-info',
 };
 
-const labelCls = 'text-[11px] uppercase tracking-[0.14em] text-ink-3';
+const labelCls = 'text-[11px] max-md:text-xs uppercase tracking-[0.14em] text-ink-3';
+const glossCls = 'mt-1.5 text-xs leading-relaxed text-ink-3';
+const NO_NAMES: readonly string[] = [];
 const inputCls = 'mt-1 min-h-[44px] w-full rounded-cell border border-line-strong bg-panel px-2 py-1 font-mono text-sm text-ink focus:border-blue-focus focus:outline-none sm:min-h-0';
 
-export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defaultMaxPositionPct, crossCurrencyDefault, hasCapitalOnFile, openPositionsValue, soloMode = false }: Props) {
+export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defaultMaxPositionPct, crossCurrencyDefault, hasCapitalOnFile, openPositionsValue, soloMode = false, mine = NO_NAMES }: Props) {
   const sorted = useMemo(() => [...symbols].sort((a, b) => a.symbol.localeCompare(b.symbol)), [symbols]);
-  const [symbol, setSymbol] = useState(sorted[0]?.symbol ?? '');
+  // The reader's own names lead the list. Solo keeps them in this browser, so they are read after mount.
+  const [ownNames, setOwnNames] = useState<readonly string[]>(mine);
+  // The plan opens on the first of the reader's names, so the list and the plan agree.
+  const [lead] = useState(() => {
+    const held = new Set(mine.map((name) => name.toUpperCase()));
+    return sorted.find((s) => held.has(s.symbol.toUpperCase())) ?? sorted[0];
+  });
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!soloMode) {
+      setOwnNames(mine);
+      return;
+    }
+    const read = () => {
+      const names = [...loadLocalHoldings(), ...loadLocalWatchlist()].map((item) => item.symbol);
+      setOwnNames(names);
+      // Only on the first read, before the reader can have picked anything.
+      if (opened.current) return;
+      opened.current = true;
+      const held = new Set(names.map((name) => name.toUpperCase()));
+      const first = sorted.find((s) => held.has(s.symbol.toUpperCase()));
+      if (!first) return;
+      setSymbol(first.symbol);
+      setEntryPrice(baseCurrency.toUpperCase() !== 'USD' ? 0 : first.close);
+    };
+    read();
+    window.addEventListener(PORTFOLIO_CHANGED_EVENT, read);
+    window.addEventListener(WATCHLIST_CHANGED_EVENT, read);
+    return () => {
+      window.removeEventListener(PORTFOLIO_CHANGED_EVENT, read);
+      window.removeEventListener(WATCHLIST_CHANGED_EVENT, read);
+    };
+  }, [soloMode, mine, sorted, baseCurrency]);
+  const own = useMemo(() => new Set(ownNames.map((name) => name.toUpperCase())), [ownNames]);
+  const yours = sorted.filter((s) => own.has(s.symbol.toUpperCase()));
+  const others = sorted.filter((s) => !own.has(s.symbol.toUpperCase()));
+  const listed = new Set(sorted.map((s) => s.symbol.toUpperCase()));
+  const notScanned = [...own].filter((name) => !listed.has(name)).sort();
+  const [symbol, setSymbol] = useState(lead?.symbol ?? '');
   const ctx = useMemo(() => sorted.find((s) => s.symbol === symbol), [sorted, symbol]);
+  // Audit V4-039: any ticker can be planned, not only the scanned ones. A typed one Lyra does not
+  // score has no price, liquidity or history here, so its entry starts blank and the plan says so.
+  const [typed, setTyped] = useState('');
+  const [typedSymbol, setTypedSymbol] = useState<string | null>(null);
+  const planTyped = () => {
+    const next = typed.trim().toUpperCase();
+    if (!/^[A-Z0-9.\-]{1,12}$/.test(next)) return;
+    setTyped('');
+    if (listed.has(next)) {
+      setTypedSymbol(null);
+      onPickSymbol(sorted.find((s) => s.symbol.toUpperCase() === next)!.symbol);
+      return;
+    }
+    setTypedSymbol(next);
+    setSymbol(next);
+    setEntryPrice(0);
+    setStopPrice('');
+    setTargetPrice('');
+  };
 
   // The radar names are USD-quoted: for a reader whose base is not USD the entry starts blank, so a
   // US-dollar close is never sized as if it were their own currency.
-  const [entryPrice, setEntryPrice] = useState<number>(baseCurrency.toUpperCase() !== 'USD' ? 0 : (sorted[0]?.close ?? 0));
+  const [entryPrice, setEntryPrice] = useState<number>(baseCurrency.toUpperCase() !== 'USD' ? 0 : (lead?.close ?? 0));
   const [stopPrice, setStopPrice] = useState<number | ''>('');
   const [targetPrice, setTargetPrice] = useState<number | ''>('');
   const [accountSize, setAccountSize] = useState<number>(defaultAccountSize);
@@ -183,7 +248,14 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
   );
 
   const cur = (n: number | null) => (n === null ? '-' : formatCurrency(n, activeCurrency));
-  const planReady = Number(entryPrice) > 0;
+  // What is wrong with each box, said under it. No figure is worked out from a box that is wrong.
+  const problems = planProblems({ entry: Number(entryPrice), stop: stopPrice, target: targetPrice, account: Number(accountSize), riskPct: Number(riskPct), maxPositionPct: Number(maxPositionPct) });
+  // An entry box that is still empty is a box to fill, not a mistake: it gets the prompt, not the red line.
+  const entryEmpty = Number(entryPrice) === 0;
+  if (entryEmpty) delete problems.entry;
+  const problemCount = Object.keys(problems).length;
+  const planReady = problemCount === 0 && !entryEmpty;
+  const fieldCls = (problem?: string) => (problem ? `${inputCls} ${FIELD_INVALID_CLASS}` : inputCls);
 
   const copyTicket = async () => {
     try {
@@ -216,7 +288,7 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
       {!capitalOnFile && (
         <div className="rounded-cell border border-blue-focus/40 bg-blue-tint/60 px-3 py-2 text-xs text-blue-info">
           No account capital is on file, so this starts from a {formatCurrency(defaultAccountSize, activeCurrency)} example.
-          Set your available cash in settings and the plan will size against your real balance.
+          Set your available cash in <Link href="/onboarding?replay=1" className="underline">guided setup</Link> and the plan will size against your real balance.
         </div>
       )}
 
@@ -226,45 +298,99 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
           <div className="border-b border-line px-3 py-3 text-sm font-semibold text-ink">Your inputs</div>
           <div className="space-y-3 px-3 py-3">
             <div>
-              <label className={labelCls}>Symbol</label>
-              <select className={inputCls} value={symbol} onChange={(e) => onPickSymbol(e.target.value)}>
-                {sorted.map((s) => (
-                  <option key={s.symbol} value={s.symbol}>
-                    {s.symbol}
-                    {s.name ? ` - ${s.name}` : ''}
-                  </option>
-                ))}
+              <label className={labelCls} htmlFor="plan-symbol">Symbol</label>
+              <select id="plan-symbol" className={inputCls} value={symbol} onChange={(e) => onPickSymbol(e.target.value)}>
+                {typedSymbol && (
+                  <optgroup label="Typed by you">
+                    <option value={typedSymbol}>{typedSymbol} - not scored by Lyra</option>
+                  </optgroup>
+                )}
+                {yours.length > 0 ? (
+                  <>
+                    <optgroup label="Your names">{yours.map(symbolOption)}</optgroup>
+                    <optgroup label="Other names Lyra scans">{others.map(symbolOption)}</optgroup>
+                  </>
+                ) : (
+                  sorted.map(symbolOption)
+                )}
               </select>
+              <div className="mt-2 flex gap-2">
+                <label className="sr-only" htmlFor="plan-typed">Any other ticker</label>
+                <input
+                  id="plan-typed"
+                  className={inputCls}
+                  placeholder="Or type any ticker, e.g. BHP.AX"
+                  autoCapitalize="characters"
+                  value={typed}
+                  onChange={(e) => setTyped(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      planTyped();
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={planTyped}
+                  className="mt-1 min-h-[44px] shrink-0 rounded-cell border border-line-strong px-3 text-sm font-medium text-ink-2 hover:text-ink"
+                >
+                  Plan it
+                </button>
+              </div>
+              {typedSymbol && symbol === typedSymbol && (
+                <p className={glossCls} data-unscored>
+                  Lyra does not score {typedSymbol}, so there is no price, liquidity or history for it here. Type your own entry price; the size and cost math still works.
+                </p>
+              )}
+              {notScanned.length > 0 && (
+                <p className={glossCls} data-not-scanned>
+                  {notScanned.join(', ')} {notScanned.length === 1 ? 'is' : 'are'} not in this list: Lyra does not scan {notScanned.length === 1 ? 'it' : 'them'}. Type {notScanned.length === 1 ? 'it' : 'one'} in the box above to plan from your own entry price.
+                </p>
+              )}
             </div>
-            <div className="grid grid-cols-3 gap-2">
-              <div>
-                <label className={labelCls}>
-                  Entry{soloMode || activeCurrency.toUpperCase() !== 'USD' ? ` (${activeCurrency})` : ''}
-                </label>
-                <input type="number" className={inputCls} value={entryPrice} onChange={(e) => setEntryPrice(Number(e.target.value))} />
+            {/* The boxes of a row stay level; each row's sentences sit under the whole row, in box order. */}
+            <div>
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className={labelCls} htmlFor="plan-entry">
+                    Entry{soloMode || activeCurrency.toUpperCase() !== 'USD' ? ` (${activeCurrency})` : ''}
+                  </label>
+                  <input id="plan-entry" type="number" inputMode="decimal" min="0" className={fieldCls(problems.entry)} value={entryPrice} onChange={(e) => setEntryPrice(Number(e.target.value))} {...fieldErrorProps('plan-entry-error', problems.entry)} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="plan-stop">Stop</label>
+                  <input id="plan-stop" type="number" inputMode="decimal" min="0" className={fieldCls(problems.stop)} placeholder="none" value={stopPrice} onChange={(e) => setStopPrice(e.target.value === '' ? '' : Number(e.target.value))} {...fieldErrorProps('plan-stop-error', problems.stop)} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="plan-target">Target</label>
+                  <input id="plan-target" type="number" inputMode="decimal" min="0" className={fieldCls(problems.target)} placeholder="none" value={targetPrice} onChange={(e) => setTargetPrice(e.target.value === '' ? '' : Number(e.target.value))} {...fieldErrorProps('plan-target-error', problems.target)} />
+                </div>
               </div>
-              <div>
-                <label className={labelCls}>Stop</label>
-                <input type="number" className={inputCls} placeholder="none" value={stopPrice} onChange={(e) => setStopPrice(e.target.value === '' ? '' : Number(e.target.value))} />
-              </div>
-              <div>
-                <label className={labelCls}>Target</label>
-                <input type="number" className={inputCls} placeholder="none" value={targetPrice} onChange={(e) => setTargetPrice(e.target.value === '' ? '' : Number(e.target.value))} />
-              </div>
+              <FieldError id="plan-entry-error" message={problems.entry} />
+              <FieldError id="plan-stop-error" message={problems.stop} />
+              <FieldError id="plan-target-error" message={problems.target} />
+              <p className={glossCls}>Stop is the price below your entry where this plan ends at a loss. Target is the price above it where the plan ends at a gain. Both are optional.</p>
             </div>
-            <div className="grid grid-cols-3 gap-2">
-              <div>
-                <label className={labelCls}>Account</label>
-                <input type="number" className={inputCls} value={accountSize} onChange={(e) => setAccountSize(Number(e.target.value))} />
+            <div>
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className={labelCls} htmlFor="plan-account">Account</label>
+                  <input id="plan-account" type="number" inputMode="decimal" min="0" className={fieldCls(problems.account)} value={accountSize} onChange={(e) => setAccountSize(Number(e.target.value))} {...fieldErrorProps('plan-account-error', problems.account)} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="plan-risk">Risk %</label>
+                  <input id="plan-risk" type="number" inputMode="decimal" min="0.1" max="5" step="0.25" className={fieldCls(problems.riskPct)} value={riskPct} onChange={(e) => setRiskPct(Number(e.target.value))} {...fieldErrorProps('plan-risk-error', problems.riskPct)} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="plan-maxpos">Max pos %</label>
+                  <input id="plan-maxpos" type="number" inputMode="decimal" min="1" max="100" className={fieldCls(problems.maxPositionPct)} value={maxPositionPct} onChange={(e) => setMaxPositionPct(Number(e.target.value))} {...fieldErrorProps('plan-maxpos-error', problems.maxPositionPct)} />
+                </div>
               </div>
-              <div>
-                <label className={labelCls}>Risk %</label>
-                <input type="number" step="0.25" className={inputCls} value={riskPct} onChange={(e) => setRiskPct(Number(e.target.value))} />
-              </div>
-              <div>
-                <label className={labelCls}>Max pos %</label>
-                <input type="number" className={inputCls} value={maxPositionPct} onChange={(e) => setMaxPositionPct(Number(e.target.value))} />
-              </div>
+              <FieldError id="plan-account-error" message={problems.account} />
+              <FieldError id="plan-risk-error" message={problems.riskPct} />
+              <FieldError id="plan-maxpos-error" message={problems.maxPositionPct} />
+              <p className={glossCls}>Risk % is the share of the account you would lose if the stop is hit. Max pos % is the most of the account one position may take.</p>
             </div>
             <div className="flex flex-wrap gap-4 pt-1">
               <label className="flex items-center gap-2 text-xs text-ink-2 max-sm:min-h-[44px]">
@@ -282,17 +408,38 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
         {/* Plan */}
         <div className="terminal-panel overflow-hidden rounded-panel">
           <div className="flex items-center justify-between border-b border-line px-3 py-3">
-            <span className="text-sm font-semibold text-ink">Plan for {plan.symbol}</span>
-            <button onClick={copyTicket} className="min-h-[44px] rounded-cell border border-line-strong px-2 py-1 text-[11px] uppercase tracking-[0.12em] text-ink-2 hover:border-line-hair sm:min-h-0">
-              {copied ? 'Copied' : 'Copy ticket'}
+            <span>
+              <span className="block text-sm font-semibold text-ink">Plan for {plan.symbol}</span>
+              {/* Audit V4-040: what this card is - an example from the reader's own numbers, not an order. */}
+              <span className="block text-xs text-ink-3">Example position size, from your numbers</span>
+            </span>
+            <button type="button" onClick={copyTicket} className="min-h-[44px] rounded-cell border border-line-strong px-2 py-1 text-[11px] max-md:text-xs uppercase tracking-[0.12em] text-ink-2 hover:border-line-hair sm:min-h-0">
+              {copied ? 'Copied' : 'Copy these numbers'}
             </button>
           </div>
           {planReady ? (
             <div className="space-y-2 px-3 py-3 font-mono text-sm tabular-nums text-ink">
-            <Row label="Size" value={plan.shares > 0 ? `${plan.shares} sh = ${cur(plan.positionValue)} (${plan.positionPctOfAccount}%)` : 'below one whole share'} />
+            <Row label="Size" value={plan.shares > 0 ? `${plan.shares} ${plan.shares === 1 ? 'share' : 'shares'} = ${cur(plan.positionValue)} (${plan.positionPctOfAccount}% of account)` : 'below one whole share'} />
             <Row label="Risk budget" value={`${cur(plan.riskDollars)} (${plan.riskPercentPerTrade}%)`} />
-            <Row label="Worst case (stop hit)" value={cur(plan.worstCaseLossDollars)} tone={plan.worstCaseLossDollars !== null ? 'danger' : undefined} />
-            <Row label="Reward-to-risk" value={plan.rMultipleToTarget !== null ? `${plan.rMultipleToTarget}:1 (break-even win ${plan.breakEvenWinRatePct}%)` : '-'} />
+            <p className="font-sans text-xs leading-relaxed text-ink-3" data-worked-example>
+              With {cur(Number(accountSize) || 0)} and risk at {plan.riskPercentPerTrade}%, a stop being hit should cost no more than {cur(plan.riskDollars)}.
+            </p>
+            <Row label="Worst case (stop hit)" value={plan.worstCaseLossDollars !== null ? cur(plan.worstCaseLossDollars) : 'Add a stop to see this'} tone={plan.worstCaseLossDollars !== null ? 'danger' : undefined} muted={plan.worstCaseLossDollars === null} />
+            <Row label="Reward-to-risk" value={plan.rMultipleToTarget !== null ? `${plan.rMultipleToTarget}:1 (break-even win ${plan.breakEvenWinRatePct}%)` : 'Add a stop and a target to see this'} muted={plan.rMultipleToTarget === null} />
+            {plan.worstCaseLossDollars === null && (
+              // Audit V4-042: the missing stop is a visible prompt with a starting point, not a grey dash.
+              <div className="rounded-cell border border-accent-border/60 bg-accent-tint/60 px-3 py-2 font-sans" role="note">
+                <p className="text-sm font-semibold text-ink-title">Add a stop to see your worst case</p>
+                <p className="mt-0.5 text-xs text-ink-2">Without a stop, nothing here limits the loss. Type one above, or start from an example and change it.</p>
+                <button
+                  type="button"
+                  onClick={() => setStopPrice(Math.round(Number(entryPrice) * 0.9 * 100) / 100)}
+                  className="mt-2 inline-flex min-h-[44px] items-center rounded-cell border border-line-strong bg-panel px-3 text-sm font-medium text-ink sm:min-h-0 sm:py-1.5"
+                >
+                  Use an example stop, 10% below entry
+                </button>
+              </div>
+            )}
             {plan.portfolioHeatPct !== null && (
               <Row
                 label="Portfolio heat (after)"
@@ -306,23 +453,49 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
             {plan.expectancy && (
               <>
                 <div className="my-2 border-t border-line" />
-                <Row
-                  label={`Expectancy (${plan.provenance})`}
-                  value={`${plan.expectancy.expectedValuePct}% gross · ${plan.expectancyNetPct}% net`}
-                  tone={plan.expectancy.edge === 'negative' || (plan.expectancyNetPct ?? 0) <= 0 ? 'danger' : 'good'}
-                />
+                {plan.provenance === 'measured' ? (
+                  <Row
+                    label="Expectancy (measured)"
+                    value={`${plan.expectancy.expectedValuePct}% gross · ${plan.expectancyNetPct}% net`}
+                    tone={plan.expectancy.edge === 'negative' || (plan.expectancyNetPct ?? 0) <= 0 ? 'danger' : 'good'}
+                  />
+                ) : (
+                  // A placeholder basis is not printed as a precise expected return.
+                  <>
+                    <Row label="Expectancy" value="Not enough history yet" muted />
+                    <p className="text-right font-sans text-xs text-ink-3">
+                      <Link prefetch={false} href="/track-record" className="inline-flex min-h-11 items-center text-blue-info underline underline-offset-2 sm:min-h-0">
+                        See how past signals turned out
+                      </Link>
+                    </p>
+                  </>
+                )}
               </>
             )}
             </div>
           ) : (
             <div className="px-3 py-6 text-center">
-              <p className="text-sm font-semibold text-ink-title">
-                Enter a positive {activeCurrency} entry price
-              </p>
-              <p className="mt-1 text-xs text-ink-3">
-                Lyra will calculate the size, costs, and risk only after the
-                currency-adjusted input is complete.
-              </p>
+              {problemCount === 0 ? (
+                <>
+                  <p className="text-sm font-semibold text-ink-title">
+                    Enter a positive {activeCurrency} entry price
+                  </p>
+                  <p className="mt-1 text-xs text-ink-3">
+                    Lyra will calculate the size, costs, and risk only after the
+                    currency-adjusted input is complete.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm font-semibold text-ink-title">
+                    {problemCount === 1 ? 'One box needs fixing' : `${problemCount} boxes need fixing`}
+                  </p>
+                  <p className="mt-1 text-xs text-ink-3">
+                    Each one says what to type underneath it. The size, costs and risk appear here as soon
+                    as they are fixed. Nothing is worked out from a figure that is wrong.
+                  </p>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -331,7 +504,7 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
       {planReady && plan.flags.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {plan.flags.map((f) => (
-            <span key={f} className={`rounded border px-2 py-1 text-[11px] font-medium ${toneClass[FLAG_META[f].tone]}`}>
+            <span key={f} className={`rounded border px-2 py-1 text-[11px] max-md:text-xs font-medium ${toneClass[FLAG_META[f].tone]}`}>
               {FLAG_META[f].label}
             </span>
           ))}
@@ -349,19 +522,26 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
         </ul>
       )}
 
-      <p className="border-t border-line pt-3 text-[11px] uppercase tracking-[0.14em] text-ink-3">
+      <p className="border-t border-line pt-3 text-[11px] max-md:text-xs uppercase tracking-[0.14em] text-ink-3">
         Deterministic sizing and cost math - research only, not financial advice
       </p>
     </div>
   );
 }
 
+const symbolOption = (s: PlanSymbolContext) => (
+  <option key={s.symbol} value={s.symbol}>
+    {s.symbol}
+    {s.name ? ` - ${s.name}` : ''}
+  </option>
+);
+
 function Row({ label, value, tone, muted }: { label: string; value: string; tone?: 'danger' | 'good' | 'warn'; muted?: boolean }) {
   const valueColor =
     tone === 'danger' ? 'text-negative-soft' : tone === 'good' ? 'text-positive' : tone === 'warn' ? 'text-accent' : muted ? 'text-ink-3' : 'text-ink';
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <span className="text-[11px] uppercase tracking-[0.12em] text-ink-3">{label}</span>
+      <span className="text-[11px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">{label}</span>
       <span className={`text-right ${valueColor}`}>{value}</span>
     </div>
   );

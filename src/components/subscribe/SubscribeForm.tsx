@@ -29,10 +29,11 @@ interface SubscribeResponse {
 const POLL_MS = 3_000;
 const POLL_LIMIT_MS = 15 * 60_000;
 
-const labelClass = 'text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5A6B82]';
+const labelClass = 'text-[11px] max-md:text-xs font-semibold uppercase tracking-[0.14em] text-[#5A6B82]';
 const inputClass =
-  'w-full rounded-xl border border-[#0E1E3A]/15 bg-white/80 px-4 py-3 text-sm text-[#0E1E3A] placeholder:text-[#9AA6B6] outline-none transition focus:border-[#1E63FF] focus:ring-2 focus:ring-[#1E63FF]/20';
-const chipBase = 'rounded-full border px-3 py-1.5 text-xs font-medium transition';
+  'w-full rounded-xl border border-[#0E1E3A]/15 bg-white/80 px-4 py-3 text-sm text-[#0E1E3A] placeholder:text-[#5A6B82] outline-none transition focus:border-[#1E63FF] focus:ring-2 focus:ring-[#1E63FF]/20';
+// 44px tall on a phone (the touch floor); the words stay 12px.
+const chipBase = 'rounded-full border px-3 py-1.5 text-xs font-medium transition max-md:min-h-11';
 const chipOn = `${chipBase} border-[#1E63FF] bg-[#1E63FF] text-white shadow-[0_6px_16px_-8px_rgba(30,99,255,0.8)]`;
 const chipOff = `${chipBase} border-[#0E1E3A]/15 bg-white/70 text-[#0E1E3A] hover:border-[#1E63FF]/50`;
 const channelBase = 'flex flex-1 items-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition';
@@ -69,6 +70,7 @@ export function SubscribeForm({ telegram, email, live = false }: SubscribeFormPr
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (!available) return;
     setError(null);
     if (topics.includes('holdings') && holdings.length === 0) {
       setError('"Just my holdings" needs at least one holding - add a ticker or pick a topic.');
@@ -168,7 +170,7 @@ export function SubscribeForm({ telegram, email, live = false }: SubscribeFormPr
     <form onSubmit={submit} className="space-y-6" aria-describedby="subscribe-note">
       <div className="space-y-2">
         <label htmlFor="holdings" className={labelClass}>
-          1 · What do you hold? <span className="font-normal normal-case tracking-normal text-[#9AA6B6]">(optional)</span>
+          1 · What do you hold? <span className="font-normal normal-case tracking-normal text-[#5A6B82]">(optional)</span>
         </label>
         <input
           id="holdings"
@@ -192,7 +194,7 @@ export function SubscribeForm({ telegram, email, live = false }: SubscribeFormPr
           {(['theme', 'desk', 'holdings'] as const).map((group) => (
             <div key={group} className="flex flex-wrap items-center gap-2">
               {group !== 'holdings' && (
-                <span className="w-14 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#9AA6B6]">{group === 'theme' ? 'Themes' : 'Desks'}</span>
+                <span className="w-14 text-[10px] font-semibold max-md:w-auto max-md:basis-full max-md:text-xs uppercase tracking-[0.14em] text-[#5A6B82]">{group === 'theme' ? 'Themes' : 'Desks'}</span>
               )}
               {SUBSCRIBE_TOPICS.filter((topic) => topic.group === group).map((topic) => {
                 const on = topics.includes(topic.id);
@@ -250,11 +252,17 @@ export function SubscribeForm({ telegram, email, live = false }: SubscribeFormPr
         </p>
       )}
 
-      <button type="submit" className={ctaClass} disabled={busy || !available}>
+      <button
+        type="submit"
+        className={`${ctaClass} aria-disabled:cursor-not-allowed aria-disabled:opacity-50`}
+        disabled={busy}
+        aria-disabled={!available}
+        aria-describedby={!available ? 'subscribe-off-why' : undefined}
+      >
         {busy ? 'One moment...' : channel === 'telegram' ? 'Continue to Telegram' : 'Send me the briefing'} <ArrowRight size={16} />
       </button>
-      {!available && <p className="text-xs text-[#8a5a10]">Subscriptions are not switched on in this environment yet.</p>}
-      <p id="subscribe-note" className="text-xs leading-relaxed text-[#9AA6B6]">
+      {!available && <p id="subscribe-off-why" className="text-xs text-[#8a5a10]">Subscriptions are not switched on in this environment yet.</p>}
+      <p id="subscribe-note" className="text-xs leading-relaxed text-[#5A6B82]">
         {live ? `Sent ${BRIEFING_WHEN}.` : BRIEFING_NOT_YET} Every item is checked against the source it links to. Research, not advice - Lyra never recommends. Stop any time: reply STOP in Telegram or use the link in any email.
       </p>
     </form>

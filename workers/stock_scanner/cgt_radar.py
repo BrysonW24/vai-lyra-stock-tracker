@@ -19,7 +19,7 @@ tax advice." - Lyra describes the rule, it never advises the trade.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 
 from workers.stock_scanner.config import Settings
@@ -49,6 +49,15 @@ class CgtNotice:
     days_left: int
     gain_pct: float
     other_lots_uncosted: bool = False
+
+
+def anniversary_of(purchase: date) -> date:
+    """The same calendar date one year on (a 29 Feb purchase has its anniversary on 28 Feb). "Held 12 months"
+    shows from the DAY AFTER it, so a notice on the anniversary itself still says it is coming."""
+    try:
+        return purchase.replace(year=purchase.year + 1)
+    except ValueError:
+        return date(purchase.year + 1, 2, 28)
 
 
 def _parse_date(value: str | None) -> date | None:
@@ -82,7 +91,7 @@ def cgt_notices_for(
         if gain_pct <= 0:
             continue
 
-        anniversary = purchase + timedelta(days=CGT_HOLDING_DAYS)
+        anniversary = anniversary_of(purchase)
         days_left = (anniversary - sydney_today).days
         if FINAL_NOTICE_DAYS < days_left <= FIRST_NOTICE_DAYS:
             band = "30d"
@@ -108,13 +117,13 @@ def compose_cgt_notice(notice: CgtNotice) -> tuple[str, str]:
     """Pure composer: (title, body)."""
     when = notice.anniversary.strftime("%d %b %Y")
     if notice.days_left == 0:
-        title = f"{notice.symbol} reaches 12 months held today"
-        lead = f"{notice.symbol} reaches 12 months held today ({when})."
+        title = f"{notice.symbol} reaches its 12-month anniversary today"
+        lead = f"{notice.symbol} reaches its 12-month anniversary today ({when}); it counts as held 12 months from the day after."
     else:
         title = f"{notice.symbol} reaches 12 months held in {notice.days_left} days"
         lead = (
-            f"{notice.symbol} reaches 12 months held on {when}, "
-            f"{notice.days_left} day{'s' if notice.days_left != 1 else ''} from now."
+            f"{notice.symbol} reaches its 12-month anniversary on {when}, "
+            f"{notice.days_left} day{'s' if notice.days_left != 1 else ''} from now; it counts as held 12 months from the day after."
         )
     body = "\n".join(
         [
@@ -124,7 +133,7 @@ def compose_cgt_notice(notice: CgtNotice) -> tuple[str, str]:
             "Australian CGT rules apply a 50% discount to capital gains on assets held "
             "over 12 months. The date math is from your records; the gain is measured "
             "from stored prices.",
-            "General information, not tax advice. Verify with your accountant.",
+            "General information, not tax advice. Verify with your accountant. \"Held 12 months\" is a guide that shows from the day after the anniversary.",
         ]
     )
     return title, body

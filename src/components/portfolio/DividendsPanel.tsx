@@ -5,7 +5,8 @@
  * book is read from this browser; only ticker symbols are asked about.
  */
 import { useEffect, useState } from 'react';
-import { relativeTime } from '@/lib/format';
+import { clockTime } from '@/lib/format';
+import { localDayIso } from '@/lib/local-day';
 import { holdingSplit, splitNote } from '@/lib/holding-splits';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import type { Dividend } from '@/lib/market/corporate-actions';
@@ -25,6 +26,9 @@ const DAY_MS = 86_400_000;
 const date = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const money = (dividend: Dividend, currency: string | null) =>
   `${currency ? `${currency} ` : ''}${dividend.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
+
+/** The zone ex-dividend dates are stated in. */
+const EX_DATE_ZONE = 'America/New_York';
 
 export function DividendsPanel({ data }: { data: Pick<DashboardData, 'mode' | 'portfolio'> }) {
   const [held, setHeld] = useState<Held[]>([]);
@@ -57,8 +61,10 @@ export function DividendsPanel({ data }: { data: Pick<DashboardData, 'mode' | 'p
 
   if (!held.length) return null;
 
-  const today = new Date().toISOString().slice(0, 10);
-  const yearAgo = new Date(Date.now() - 365 * DAY_MS).toISOString().slice(0, 10);
+  // Ex-dividend dates are New York dates, so upcoming and recent split on the New York day, not the UTC day.
+  const now = new Date();
+  const today = localDayIso(now, EX_DATE_ZONE);
+  const yearAgo = localDayIso(new Date(now.getTime() - 365 * DAY_MS), EX_DATE_ZONE);
   const loaded = actions !== null && actions !== 'loading' ? actions : null;
   const readAt = loaded ? Object.values(loaded).flatMap((entry) => (entry ? [entry.readAt] : [])).sort()[0] : undefined;
   const symbols = [...new Set(held.map((h) => h.symbol))].sort();
@@ -80,10 +86,10 @@ export function DividendsPanel({ data }: { data: Pick<DashboardData, 'mode' | 'p
         <p className="text-xs text-ink-muted">Dividends and splits: data unavailable.</p>
       ) : (
         <>
-          <p className="text-[11px] leading-relaxed text-ink-3">
-            Yahoo Finance price history{readAt ? `, read ${relativeTime(readAt)}` : ''}. Amounts are per share, in today&apos;s shares.
+          <p className="text-[11px] max-md:text-xs leading-relaxed text-ink-3">
+            Yahoo Finance price history{readAt ? `, read ${clockTime(readAt)}` : ''}. Amounts are per share, in today&apos;s shares.
           </p>
-          <p className="text-[11px] leading-relaxed text-ink-muted">
+          <p className="text-[11px] max-md:text-xs leading-relaxed text-ink-muted">
             {Object.values(loaded).some((entry) => entry?.dividends.some((d) => d.exDate > today))
               ? 'This source does not list every upcoming dividend date. Those it has are marked Upcoming.'
               : 'Upcoming dividend dates are not available from this source. A dividend appears here from its ex-date.'}

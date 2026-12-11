@@ -1,4 +1,3 @@
-import Link from 'next/link';
 
 /**
  * Landing section: the modelling stack. Light Vivacity brand surface (cream/navy/electric blue)
@@ -43,7 +42,7 @@ export function ModelsShowcase() {
   return (
     <div>
       <div className="mb-7 min-w-0">
-        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#1E63FF]">The modelling stack</p>
+        <p className="font-mono text-xs uppercase tracking-[0.18em] text-[#1E63FF]">The modelling stack</p>
         <h2 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#0E1E3A] md:text-3xl">
           Six models. One honest <span className="text-[#1E63FF]">research queue</span>.
         </h2>
@@ -62,7 +61,7 @@ export function ModelsShowcase() {
             className="rounded-2xl border border-[#0E1E3A]/10 bg-white/60 p-4 shadow-sm backdrop-blur-sm"
           >
             <div className="flex items-center gap-2">
-              <span className="grid h-6 w-9 place-items-center rounded-md bg-[#1E63FF]/10 font-mono text-[11px] font-bold text-[#1E63FF]">
+              <span className="grid h-6 w-9 place-items-center rounded-md bg-[#1E63FF]/10 font-mono text-xs font-bold text-[#1E63FF]">
                 {m.key}
               </span>
               <h3 className="text-[13px] font-semibold text-[#0E1E3A]">{m.name}</h3>
@@ -73,13 +72,7 @@ export function ModelsShowcase() {
       </div>
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
-        <Link
-          href="/models"
-          className="inline-flex min-h-[44px] items-center rounded-full bg-[#0E1E3A] px-5 text-sm font-semibold text-white transition hover:bg-[#1E63FF]"
-        >
-          Explore the models
-        </Link>
-        <p className="text-[11px] text-[#5A6B82]">
+        <p className="text-xs text-[#5A6B82]">
           Research, not advice - the engine never says what to trade, and the risks are always on the card.
         </p>
       </div>

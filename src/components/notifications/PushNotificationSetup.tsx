@@ -4,6 +4,7 @@ import { AlertModeChoice, type ChoosableMode } from '@/components/notifications/
 import { saveAlertPrefsOnDevice } from '@/lib/alert-prefs';
 import { deviceTimezone } from '@/lib/timezone';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { AlertTriangle, BellRing, Check, ExternalLink, Save, Smartphone, X } from 'lucide-react';
 import { DEFAULT_NOTIFICATION_PREFERENCES, type NotificationPreferences } from '@/lib/notifications/types';
 import {
@@ -24,6 +25,7 @@ import { SlackLogo } from '@/components/SlackLogo';
 import { TelegramLogo } from '@/components/TelegramLogo';
 import { CONNECT_UNAVAILABLE } from '@/lib/notifications/chat-proof';
 import { WhatsAppLogo } from '@/components/WhatsAppLogo';
+import { STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
 
 type Channel = 'telegram' | 'whatsapp' | 'slack';
 /** The channels a person types an address for. Telegram connects by link only. */
@@ -79,6 +81,14 @@ const dangerButton =
 
 type PillTone = 'on' | 'off' | 'warn';
 
+/** The ways this page can reach a reader, in the order it sets them up. */
+const CHANNEL_NAMES = ['push', 'Telegram', 'WhatsApp', 'Slack'] as const;
+/**
+ * What an account gets a signed-out reader, in one sentence that promises only what the page does:
+ * every channel is off until its switch is turned on.
+ */
+export const ACCOUNT_GETS_YOU = `With an account you can turn on alerts by ${CHANNEL_NAMES.slice(0, -1).join(', ')} or ${CHANNEL_NAMES[CHANNEL_NAMES.length - 1]}; each one stays off until you do.`;
+
 function StatusPill({ on, label, tone }: { on: boolean; label: string; tone?: PillTone }) {
   // `tone` wins when set; otherwise derive the classic on/off from the boolean. `warn` (amber) is
   // for "a subscription exists on the account but NOT on this device" - a green tick there reads as
@@ -125,14 +135,18 @@ interface NotificationTestResult {
   routeReason?: string;
 }
 
-/** Deterministic sample event the voice wizard previews - engine-shaped, never sent. */
+/**
+ * Deterministic sample event the voice wizard previews - never sent. It is worded as the scanner words a
+ * real one (workers/stock_scanner: alert_engine.signal_alert_decision for the reason, main._route_signal_alert
+ * for the title, main._signal_dispatch_body for the body), so the preview shows what an alert really says.
+ */
 const VOICE_PREVIEW_EVENT: NotificationEvent = {
   id: 'preview',
   type: 'signal_alert',
   userId: 'preview',
-  triggerReason: 'score crossed 80 with volume 2.4x average',
-  title: 'NVDA oversold-recovery signal',
-  body: 'NVDA entered the reset band on rising volume.',
+  triggerReason: 'New strong setup.',
+  title: 'NVDA strong setup',
+  body: 'Score 78/100 (+6), RSI 42, MACD hist -0.12, vol 2.4x',
   evidenceRefs: ['signal:NVDA', 'ohlcv:NVDA:1h'],
   relatedEntityType: 'symbol',
   relatedEntityId: 'NVDA',
@@ -181,6 +195,14 @@ export function PushNotificationSetup() {
   const [snoozedUntil, setSnoozedUntil] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Signed out, nothing here can be saved: say so first and switch the controls off.
+  const [signedOut, setSignedOut] = useState(false);
+  // The controls stay off until the first load has answered: on a slow link a tap before then sent
+  // a request with nobody signed in and printed its raw error. They come on when the settings (or,
+  // on Solo, the demo answer) arrive, and stay off when the load fails, so defaults are never saved
+  // over settings that could not be read.
+  const [ready, setReady] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [testResult, setTestResult] = useState<NotificationTestResult | null>(null);
   const [telegramVerified, setTelegramVerified] = useState(false);
   // "Connect Telegram": the deep link the pair API minted; while it is set and the channel is not yet
@@ -227,10 +249,19 @@ export function PushNotificationSetup() {
     try {
       const response = await fetch('/api/notifications', { cache: 'no-store' });
       const data = (await response.json()) as NotificationApiState;
-      if (!response.ok || data.ok === false) {
-        if (!data.demo) setError(data.error || 'Could not load notification settings.');
+      if (response.status === 401) {
+        setSignedOut(true);
         return;
       }
+      if (!response.ok || data.ok === false) {
+        if (data.demo) setReady(true);
+        else {
+          setLoadFailed(true);
+          setError(data.error || 'Could not load notification settings.');
+        }
+        return;
+      }
+      setReady(true);
       setSettingsLoaded(true);
       setSnoozedUntil(data.snoozedUntil ?? null);
       if (data.preferences) {
@@ -247,6 +278,7 @@ export function PushNotificationSetup() {
       setWhatsappVerified(channelVerified(data.channels, 'whatsapp'));
       setSlackVerified(channelVerified(data.channels, 'slack'));
     } catch {
+      setLoadFailed(true);
       setError('Could not reach notification settings.');
     }
   }
@@ -482,9 +514,38 @@ export function PushNotificationSetup() {
     }
   }
 
+  // Buttons that wait on something say what, in words tied to them (row 583).
+  const enableWhy = !support.supported
+    ? 'This browser cannot receive push notifications.'
+    : !vapidPublicKey
+      ? 'Push is not set up on this server yet, so it cannot be turned on here.'
+      : null;
+  const testWhy = pushEnabled ? null : 'Turn on push on this device first, then send a test.';
+  const telegramWhy = settingsLoaded && !telegramConnect;
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-1.5">
+      {signedOut && (
+        <div role="status" className="rounded-cell border border-accent-border bg-accent-tint p-3">
+          <p className="text-sm font-semibold text-ink">Sign in to set up notifications.</p>
+          <p className="mt-1 text-xs leading-relaxed text-ink-2">{ACCOUNT_GETS_YOU}</p>
+          <p className="mt-1 text-xs leading-relaxed text-ink-2">The settings below are switched off until you do. Nothing on this page is saved or sent while you are signed out.</p>
+          <Link prefetch={false} href="/auth/login" className="mt-2 inline-flex min-h-11 items-center rounded-cell border border-line-strong bg-panel px-4 text-sm font-semibold text-ink-title transition hover:border-accent hover:text-accent">
+            Sign in
+          </Link>
+        </div>
+      )}
+      {loadFailed && !signedOut && (
+        <div role="alert" className="rounded-cell border border-negative/40 bg-negative/10 p-3">
+          <p className="text-sm font-semibold text-ink">Your notification settings could not be loaded.</p>
+          <p className="mt-1 text-xs leading-relaxed text-ink-2">The settings below are switched off so nothing is saved over them. Reload the page to try again.</p>
+        </div>
+      )}
+      {/* Dimmed only when the settings cannot be used at all; a load in progress is not dimmed, so the page does not flash. */}
+      <fieldset disabled={!ready} aria-label="Notification settings" className={`m-0 min-w-0 space-y-4 border-0 p-0 ${signedOut || loadFailed ? 'opacity-60' : ''}`}>
+      {/* The pills are the reader's own state, so they show only once it has been read. */}
+      {ready && (
+      <div data-pills className="flex flex-wrap gap-1.5">
         <StatusPill on={pushTone === 'on'} tone={pushTone} label={pushPillLabel} />
         <StatusPill
           on={prefs.telegramEnabled && telegramVerified}
@@ -499,6 +560,7 @@ export function PushNotificationSetup() {
           label={slackWebhook && !slackVerified ? 'Slack unverified' : `Slack ${prefs.slackEnabled && slackVerified ? 'on' : 'off'}`}
         />
       </div>
+      )}
 
       {settingsLoaded && (
         <AlertModeChoice
@@ -531,9 +593,13 @@ export function PushNotificationSetup() {
           {support.permission !== 'granted' ? (
             <button
               type="button"
-              onClick={enablePush}
-              disabled={!support.supported || !vapidPublicKey || busy !== null}
-              className={successButton}
+              onClick={() => {
+                if (!enableWhy) void enablePush();
+              }}
+              disabled={busy !== null}
+              aria-disabled={enableWhy !== null}
+              aria-describedby={enableWhy ? 'push-enable-why' : undefined}
+              className={`${successButton} aria-disabled:opacity-40`}
             >
               <BellRing size={13} /> {busy === 'push-enable' ? 'Enabling...' : activePushCount > 0 ? 'Enable on this device' : 'Enable push'}
             </button>
@@ -542,10 +608,29 @@ export function PushNotificationSetup() {
               <X size={13} /> {busy === 'push-disable' ? 'Disabling...' : 'Disable push'}
             </button>
           )}
-          <button type="button" onClick={sendTest} disabled={!pushEnabled || busy !== null} className={secondaryButton}>
+          <button
+            type="button"
+            onClick={() => {
+              if (!testWhy) void sendTest();
+            }}
+            disabled={busy !== null}
+            aria-disabled={testWhy !== null}
+            aria-describedby={testWhy ? 'push-test-why' : undefined}
+            className={`${secondaryButton} aria-disabled:opacity-40`}
+          >
             <BellRing size={13} /> {busy === 'test' ? 'Sending...' : 'Send test'}
           </button>
         </div>
+        {support.permission !== 'granted' && enableWhy && (
+          <p id="push-enable-why" className="text-xs leading-snug text-ink-3">
+            {enableWhy}
+          </p>
+        )}
+        {testWhy && (
+          <p id="push-test-why" className="text-xs leading-snug text-ink-3">
+            {testWhy}
+          </p>
+        )}
 
         {testResult && (
           <div className="mt-2 rounded-md border border-line-strong bg-panel p-3 text-[12px]">
@@ -595,10 +680,19 @@ export function PushNotificationSetup() {
           </p>
           {/* One tap, no chat ID: the pair API mints a deep link, Telegram sends /start from the
               person's own chat and the webhook writes the channel. */}
-          <button type="button" onClick={connectTelegram} disabled={busy !== null || !telegramConnect} className={`${secondaryButton} w-full justify-center gap-1.5`}>
+          <button
+            type="button"
+            onClick={() => {
+              if (telegramConnect) void connectTelegram();
+            }}
+            disabled={busy !== null || !settingsLoaded}
+            aria-disabled={!telegramConnect}
+            aria-describedby={telegramWhy ? 'telegram-connect-why' : undefined}
+            className={`${secondaryButton} w-full justify-center gap-1.5 aria-disabled:opacity-40`}
+          >
             <TelegramLogo size={14} /> {telegramVerified ? 'Reconnect Telegram' : 'Connect Telegram'}
           </button>
-          {settingsLoaded && !telegramConnect && <p className="mt-1.5 text-[11px] leading-snug text-accent">{CONNECT_UNAVAILABLE}</p>}
+          {telegramWhy && <p id="telegram-connect-why" className="mt-1.5 text-[11px] leading-snug text-accent max-md:text-xs">{CONNECT_UNAVAILABLE}</p>}
           {connectUrl && !telegramVerified && (
             <a
               href={connectUrl}
@@ -723,7 +817,11 @@ export function PushNotificationSetup() {
               value={prefs.minRelevanceScore}
               onChange={(event) => updatePrefs({ minRelevanceScore: Number(event.target.value) })}
               className="w-full accent-blue-focus"
+              aria-describedby="score-floor-help"
             />
+            <p id="score-floor-help" className="mt-1 text-[11px] leading-snug text-ink-3">
+              What the score means: {WATCH_SCORE} and above is a setup that is forming, {STRONG_SCORE} and above is a strong one. Lower this to hear about more, raise it to hear about fewer.
+            </p>
           </div>
           <input
             type="number"
@@ -822,6 +920,7 @@ export function PushNotificationSetup() {
           <Save size={13} /> {busy === 'prefs' ? 'Saving...' : 'Save preferences'}
         </button>
       </section>
+      </fieldset>
 
       {notice && <p className="font-mono text-[11px] text-positive">{notice}</p>}
       {error && <p className="font-mono text-[11px] text-negative">{error}</p>}

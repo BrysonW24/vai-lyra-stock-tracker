@@ -1,0 +1,157 @@
+// @vitest-environment jsdom
+/**
+ * /themes and a theme dossier on a phone (row 512, V5-047): desktop cards shrunk to fit, with 9px
+ * labels and names cut short between 640 and 768px. This reads the rendered screens: no text under
+ * 12px, nothing cut short, every control a 44px target.
+ */
+import { cleanup, fireEvent, render } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ThemeDossier } from '@/components/themes/ThemeDossier';
+import { ThemeRadar } from '@/components/themes/ThemeRadar';
+import { demoDashboardData } from '@/lib/demo-data';
+import { getCapitalEvents, getInvestorsForTheme, getNodesForTheme, getThemes, scoreThemeCompanies } from '@/lib/world-radar';
+import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }), usePathname: () => '/themes', useSearchParams: () => new URLSearchParams() }));
+vi.mock('next/link', () => ({
+  default: ({ href, children, className, title }: { href: string; children: ReactNode; className?: string; title?: string }) => (
+    <a href={href} className={className} title={title}>
+      {children}
+    </a>
+  ),
+}));
+
+beforeEach(() => {
+  installMemoryStorage();
+  vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))));
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const momentum = Object.fromEntries(demoDashboardData.signals.map((s) => [s.symbol, s.score]));
+
+/** The themes list as the page builds it. */
+function radar() {
+  const themes = getThemes();
+  const topBySlug: Record<string, { symbol: string; total: number }[]> = {};
+  const latestEventBySlug: Record<string, { summary: string; date: string } | null> = {};
+  for (const theme of themes) {
+    topBySlug[theme.slug] = scoreThemeCompanies(theme.slug, momentum).slice(0, 3).map((c) => ({ symbol: c.symbol, total: c.score.total }));
+    const latest = getCapitalEvents(theme.slug)[0];
+    latestEventBySlug[theme.slug] = latest ? { summary: latest.summary, date: latest.date } : null;
+  }
+  return render(<ThemeRadar themes={themes} topBySlug={topBySlug} latestEventBySlug={latestEventBySlug} />);
+}
+/** One theme's dossier as its page builds it, with every closed row opened. */
+function dossier(slug: string) {
+  const theme = getThemes().find((t) => t.slug === slug);
+  if (!theme) throw new Error(`no theme ${slug}`);
+  const companies = scoreThemeCompanies(slug, momentum);
+  const symbols = new Set(companies.map((c) => c.symbol));
+  const investors = getInvestorsForTheme(slug).filter((investor) => investor.moves.some((move) => symbols.has(move.symbol)));
+  const view = render(<ThemeDossier theme={theme} nodes={getNodesForTheme(slug)} companies={companies} events={getCapitalEvents(slug)} investors={investors} />);
+  return view;
+}
+/** Open the first closed row of each kind, so what a tap shows is checked too. */
+function openRows(root: Element) {
+  const closed = [...root.querySelectorAll('button[aria-expanded="false"]')];
+  if (closed[0]) fireEvent.click(closed[0]);
+  const stillClosed = [...root.querySelectorAll('button[aria-expanded="false"]')];
+  if (stillClosed.length > 0) fireEvent.click(stillClosed[stillClosed.length - 1]);
+}
+
+const classesOf = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
+/** Not drawn on a phone: `hidden`, with nothing that shows it again below 768px. */
+function hiddenOnPhone(el: Element): boolean {
+  for (let at: Element | null = el; at; at = at.parentElement) {
+    const classes = classesOf(at);
+    if (classes.includes('hidden') && !classes.some((cls) => /^sm:(block|flex|grid|inline|inline-flex|inline-block|table-cell)$/.test(cls))) return true;
+  }
+  return false;
+}
+/** Font size in px on a phone, from the size classes an element carries. The page font is 15px. */
+const SIZES: Record<string, number> = { xs: 12, sm: 13.125, base: 15, lg: 16.875, xl: 18.75, '2xl': 22.5 };
+function phoneSize(el: Element): number | null {
+  const classes = classesOf(el);
+  const phone = classes.map((cls) => cls.match(/^max-md:text-(xs|sm|base|lg|xl|2xl)$/)).find(Boolean);
+  if (phone) return SIZES[phone[1]];
+  for (const cls of classes) {
+    const px = cls.match(/^text-\[(\d+(?:\.\d+)?)px\]$/);
+    if (px) return Number(px[1]);
+    const named = cls.match(/^text-(xs|sm|base|lg|xl|2xl)$/);
+    if (named) return SIZES[named[1]];
+  }
+  return null;
+}
+/** Every piece of text under `root` that would paint under 12px on a phone, as "words (size)". */
+function textUnder12(root: Element): string[] {
+  const small: string[] = [];
+  for (const el of root.querySelectorAll('*')) {
+    const words = [...el.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent?.trim() ?? '').join(' ').trim();
+    if (!words || hiddenOnPhone(el)) continue;
+    let size: number | null = null;
+    for (let at: Element | null = el; at && size === null; at = at.parentElement) size = phoneSize(at);
+    if (size !== null && size < 12) small.push(`${words} (${size}px)`);
+  }
+  return small;
+}
+const TARGET = ['max-md:min-h-11', 'max-md:h-11', 'min-h-11', 'min-h-[44px]', 'h-11'];
+
+const cutShort = (root: Element) =>
+  [...root.querySelectorAll('*')]
+    .filter((el) => !hiddenOnPhone(el) && classesOf(el).some((cls) => cls === 'truncate' || cls === 'sm:truncate' || /^line-clamp-\d$/.test(cls)))
+    .map((el) => el.textContent);
+const smallTargets = (root: Element) =>
+  [...root.querySelectorAll('button, a[href], summary')]
+    .filter((el) => !hiddenOnPhone(el) && !classesOf(el).some((cls) => TARGET.includes(cls)))
+    .map((el) => el.textContent?.trim().slice(0, 40) || el.getAttribute('aria-label'));
+const slugs = getThemes().map((t) => t.slug);
+
+describe('/themes on a phone', () => {
+  it('has no text under 12px, cuts nothing short, and every theme card is a 44px target', () => {
+    const { container } = radar();
+    expect(container.querySelectorAll('a[href^="/themes/"]').length).toBe(slugs.length);
+    expect(textUnder12(container)).toEqual([]);
+    expect(container.querySelectorAll('[class*="max-md:text-xs"]').length).toBeGreaterThan(20);
+    expect(cutShort(container)).toEqual([]);
+    expect(smallTargets(container)).toEqual([]);
+  });
+});
+
+describe('a theme dossier on a phone', () => {
+  it.each(slugs.slice(0, 3))('%s: no text under 12px, nothing cut short, 44px rows, closed or open', (slug) => {
+    const { container } = dossier(slug);
+    expect(container.querySelectorAll('button[aria-expanded]').length).toBeGreaterThan(1);
+    expect(textUnder12(container)).toEqual([]);
+    openRows(container);
+    expect(container.querySelectorAll('button[aria-expanded="true"]').length).toBeGreaterThan(0);
+    expect(textUnder12(container)).toEqual([]);
+    expect(cutShort(container)).toEqual([]);
+    expect(smallTargets(container)).toEqual([]);
+  });
+});
+
+describe('labels and names that must fit on a phone', () => {
+  it('lists each theme card figure as a row, not three tiles across', () => {
+    const { container } = radar();
+    const threeAcross = [...container.querySelectorAll('.grid')].filter((el) => classesOf(el).includes('grid-cols-3') && !classesOf(el).includes('max-md:grid-cols-1'));
+    expect(threeAcross.map((el) => el.textContent?.slice(0, 40))).toEqual([]);
+    expect(container.querySelectorAll('.grid.grid-cols-3').length).toBeGreaterThan(3);
+  });
+
+  it('shows the dossier scores two across and gives a company name its own line', () => {
+    const { container } = dossier('agi-infrastructure');
+    const strip = [...container.querySelectorAll('section.grid')].find((el) => classesOf(el).includes('md:grid-cols-6'));
+    expect(classesOf(strip as Element)).toContain('grid-cols-2');
+    expect(classesOf(strip as Element)).not.toContain('grid-cols-3');
+    const names = [...container.querySelectorAll('button[aria-expanded] span.min-w-0')].filter((el) => classesOf(el).includes('md:truncate'));
+    expect(names.length).toBeGreaterThan(2);
+    for (const name of names) {
+      expect(classesOf(name)).toContain('max-md:basis-full');
+      expect(classesOf(name.parentElement as Element)).toContain('max-md:flex-wrap');
+    }
+  });
+});

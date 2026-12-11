@@ -16,6 +16,21 @@ def _score_delta(current_score: float, previous_score: float | None) -> float | 
     return current_score - previous_score
 
 
+# US session hours per day: how many trading days a run of hourly bars covers (row 534).
+_HOURLY_BARS_PER_DAY = 6.5
+
+
+def average_words(n: int, timeframe: str) -> str:
+    """Name an n-bar moving average by the bars it is counted in, so a stored hourly scan never
+    reads as an n-day average. The scanner's averages are n bars of the scan timeframe: on 1h bars
+    the "200" is about 31 trading days, not 200 (row 534)."""
+    if timeframe in ("1d", "daily"):
+        return f"{n}-day average"
+    if timeframe == "1h":
+        return f"{n}-hour average (about {round(n / _HOURLY_BARS_PER_DAY)} trading days)"
+    return f"{n}-bar average ({timeframe} bars)"
+
+
 def _reason(parts: list[str]) -> str:
     return "; ".join(parts) if parts else "No points awarded."
 
@@ -67,18 +82,18 @@ def calculate_score(latest: IndicatorSnapshot, previous: IndicatorSnapshot | Non
         price_reasons.append("Price is within 10% of 60-period low")
     if latest.close is not None and latest.sma_50 is not None and latest.close <= latest.sma_50 * 1.03:
         price_location_score += 5
-        price_reasons.append("Price is near or below 50-period SMA")
+        price_reasons.append(f"Price is near or below its {average_words(50, latest.timeframe)}")
 
     if latest.close is not None and latest.sma_200 is not None and latest.close >= latest.sma_200:
         trend_score += 10
-        trend_reasons.append("Price is above 200-period SMA")
+        trend_reasons.append(f"Price is above its {average_words(200, latest.timeframe)}")
     elif latest.close is not None and latest.sma_200 is not None and latest.close >= latest.sma_200 * 0.95:
         trend_score += 5
-        trend_reasons.append("Price is within 5% below 200-period SMA")
+        trend_reasons.append(f"Price is within 5% below its {average_words(200, latest.timeframe)}")
 
     if latest.sma_20 is not None and latest.sma_50 is not None and latest.sma_20 >= latest.sma_50 * 0.95:
         trend_score += 5
-        trend_reasons.append("SMA20 is within 5% of SMA50")
+        trend_reasons.append(f"The {average_words(20, latest.timeframe)} is within 5% of the {average_words(50, latest.timeframe)}")
 
     if latest.volume_ratio is not None and latest.volume_ratio >= 0.8:
         volume_score += 5
@@ -170,7 +185,9 @@ def structured_explanation(latest: IndicatorSnapshot, score: SignalScoreResult, 
     if latest.rsi_14 is not None and latest.rsi_14 < 50 and latest.rsi_delta_1 is not None and latest.rsi_delta_1 > 0:
         triggered_because.append("RSI is below 50 and rising")
     else:
-        missing_confirmation.append("RSI is not yet below 50 and rising")
+        missing_confirmation.append(
+            "RSI is below 50 but not rising yet" if latest.rsi_14 is not None and latest.rsi_14 < 50 else "RSI is not yet below 50"
+        )
 
     if latest.macd_histogram is not None and latest.macd_histogram < 0 and latest.macd_histogram_delta_1 is not None and latest.macd_histogram_delta_1 > 0:
         triggered_because.append("MACD histogram is negative but improving")

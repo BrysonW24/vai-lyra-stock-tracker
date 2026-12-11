@@ -8,14 +8,17 @@ import { isPriced, totalsByCurrency, NO_COST, hasCost, splitCaveat, gainNotes } 
 import { tradingCurrency } from '@/lib/fx';
 import type { DashboardData } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
+import { SAMPLE_MACRO_LINE, scanBasisLine, screenLine } from '@/lib/ai/scan-basis';
+import { strongSetups } from '@/lib/strong-setups';
 import { derivePrimeSetups } from '@/lib/prime-setups';
 import { deriveCatalystRadar } from '@/lib/catalysts';
 import { plainStatus } from '@/lib/ai/plain-signal-words';
-import { formatCurrency, formatSignedNumber, formatSignedPercent } from '@/lib/format';
+import { NEAR_LOW_PCT, RSI_BAND, VOLUME_CONFIRMS, rsiBandWord } from '@/lib/reading-words';
+import { formatCurrency, formatSignedNumber, formatSignedPercent, formatVolumeRatio } from '@/lib/format';
 import { THEME_COMPANIES, getTheme, getNodesForTheme } from '@/lib/world-radar';
 import { buildEmergenceShortlist, LIFECYCLE_LABEL } from '@/lib/small-cap-lifecycle';
 import { companyChainPosition } from '@/lib/value-chain';
-import { buildSignalIntelligence, topConvergence } from '@/lib/signal-intelligence';
+import { buildSignalIntelligence, topConvergence, type SignalConvergence } from '@/lib/signal-intelligence';
 import iposData from '@/lib/generated/ipos.json';
 
 /** Minimal IPO reference shape read off the compiled content layer. */
@@ -101,17 +104,37 @@ export function buildEmergenceGrounding(momentumBySymbol: Record<string, number>
  * buying, bottleneck exposure, momentum) line up. This is the deterministic "most effective data
  * points" selection made first-class to the AI so chat/brief can answer "what's converging and why".
  */
+/** A dated signal older than this is not quoted as current (row 541). */
+export const CONVERGENCE_FRESH_DAYS = 45;
+
+function plainDay(iso: string): string {
+  const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`);
+  return Number.isNaN(d.getTime()) ? iso : new Intl.DateTimeFormat('en-AU', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }).format(d);
+}
+
+/** One convergence as the chat is given it. Old or undated: the date and that it is old, never a score. */
+export function convergenceLine(c: Pick<SignalConvergence, 'entity' | 'name' | 'themeName' | 'kinds' | 'convergenceScore' | 'latestDate'>, nowMs: number): string {
+  const who = `${c.entity} (${c.name}, ${c.themeName})`;
+  if (c.latestDate !== undefined) {
+    const ageDays = (nowMs - Date.parse(c.latestDate)) / 86_400_000;
+    // An unparseable date is not known to be fresh, so it counts as old.
+    if (!(ageDays <= CONVERGENCE_FRESH_DAYS)) {
+      const known = !Number.isNaN(Date.parse(c.latestDate));
+      return `- ${who}: ${known ? `the last read I have is from ${plainDay(c.latestDate)}, which is older than ${CONVERGENCE_FRESH_DAYS} days` : 'the date of the last read is not known'}; there is no current conviction score. Do not quote one.`;
+    }
+  }
+  return `- ${who}: conviction ${c.convergenceScore}/100 from ${c.kinds.length} independent signals [${c.kinds.join(', ')}]${c.latestDate ? `, latest ${c.latestDate}` : ''}.`;
+}
+
 export function buildConvergenceGrounding(momentumBySymbol: Record<string, number> = {}, nowMs: number = Date.now()): string {
   const intel = buildSignalIntelligence(momentumBySymbol, nowMs);
-  const top = topConvergence(intel, 6, 2);
+  // A sample or seed convergence is never a reading: only names with a live signal behind them are quoted.
+  const top = topConvergence(intel, 6, 2).filter((c) => c.freshness === 'live');
   if (top.length === 0) return '';
   const lines: string[] = [
     `SIGNAL CONVERGENCE (deterministic cross-signal intelligence - ${intel.stats.dataPoints} data points across ${intel.stats.entities} names, ${intel.stats.liveDataPoints} live; research only):`,
   ];
-  for (const c of top) {
-    const kinds = c.kinds.join(', ');
-    lines.push(`- ${c.entity} (${c.name}, ${c.themeName}): conviction ${c.convergenceScore}/100 from ${c.kinds.length} independent signals [${kinds}]${c.latestDate ? `, latest ${c.latestDate}` : ''}.`);
-  }
+  for (const c of top) lines.push(convergenceLine(c, nowMs));
   return lines.join('\n');
 }
 
@@ -317,7 +340,7 @@ export function buildGrounding(
   now: Date,
   market?: MarketContextSnapshot,
   /** The reader's context card gives each holding's value and weight, so this block does not. */
-  { cardOwnsBook = false, timeZone = 'Australia/Sydney' }: { cardOwnsBook?: boolean; timeZone?: string } = {},
+  { cardOwnsBook = false, screen = null, timeZone = 'Australia/Sydney' }: { cardOwnsBook?: boolean; screen?: string | null; timeZone?: string } = {},
 ): string {
   const sigBy = new Map(data.signals.map((s) => [s.symbol, s]));
   const lines: string[] = [readTimeLine(data.latestRun?.finishedAt, timeZone)];
@@ -327,7 +350,10 @@ export function buildGrounding(
   // hallucination pressure on exactly the questions the product invites. The source tag
   // is part of the contract: when the snapshot is the bundled sample, the model must say
   // so rather than present demo numbers as today's market.
-  if (market) {
+  // A sample market strip never reaches the model: with no figures it cannot quote them (row 561).
+  if (market && market.source !== 'live') {
+    lines.push(SAMPLE_MACRO_LINE);
+  } else if (market) {
     const pct = (v: number | null) => (v === null ? null : `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`);
     const macroBits = [
       `regime ${market.regime.replace('_', ' ')}`,
@@ -337,12 +363,11 @@ export function buildGrounding(
       market.sp500ChangePct !== null ? `S&P500 ${pct(market.sp500ChangePct)}` : null,
       market.nasdaqChangePct !== null ? `Nasdaq ${pct(market.nasdaqChangePct)}` : null,
     ].filter(Boolean);
-    lines.push(
-      market.source === 'live'
-        ? `MACRO (live hourly snapshot): ${macroBits.join(', ')}.`
-        : `MACRO (SAMPLE values - live capture not yet available; if asked about today's market, say these are sample numbers): ${macroBits.join(', ')}.`,
-    );
+    lines.push(`MACRO (live hourly snapshot): ${macroBits.join(', ')}.`);
   }
+  lines.push(scanBasisLine(data.latestRun?.finishedAt, now));
+  const where = screenLine(screen);
+  if (where) lines.push(where);
 
   if (data.portfolio.length > 0) {
     const book = totalsByCurrency(data.portfolio)
@@ -376,14 +401,32 @@ export function buildGrounding(
   }
 
   const topSignals = [...data.signals].sort((a, b) => b.score - a.score).slice(0, 8);
+  // What Lyra wants, from the same constants the scorecard uses, so the answer to "what RSI do you want?" and the
+  // page under it cannot disagree. Each RSI below is printed to one decimal with whether it is inside the band.
+  lines.push(
+    `SCORING BANDS: the score rewards an RSI between ${RSI_BAND.low} and ${RSI_BAND.high} (the reset band), a MACD histogram that is still negative but improving, a price within ${NEAR_LOW_PCT}% of its 60-bar low, and a volume ratio of at least ${VOLUME_CONFIRMS}. State these as what Lyra looks for, never as a prediction.`,
+  );
   lines.push('TOP SIGNALS:');
   for (const s of topSignals) {
-    lines.push(`- ${s.symbol}: score ${s.score} ${formatSignedNumber(s.scoreDelta, 0)}, RSI ${Math.round(s.rsi)}, MACD ${s.macdState}, vol ${s.volumeRatio.toFixed(1)}x, ${plainStatus(s.status)}`);
+    lines.push(`- ${s.symbol}: score ${s.score} ${formatSignedNumber(s.scoreDelta, 0)}, RSI ${s.rsi.toFixed(1)} (${rsiBandWord(s.rsi).text}), MACD ${s.macdState}, vol ${formatVolumeRatio(s.volumeRatio)}, ${plainStatus(s.status)}`);
   }
+
+  // Every name the engine calls a strong setup - the same list and count the Updates page shows. The
+  // prime list below is a stricter subset; "which names are strong" is answered from THIS list.
+  const strong = strongSetups(data.signals, (s) => s.status).sort((a, b) => b.score - a.score);
+  lines.push(
+    strong.length > 0
+      ? `STRONG SETUPS (${strong.length}, every name the engine calls a strong setup - the same count Updates shows): ${strong.map((s) => `${s.symbol} score ${s.score}`).join(', ')}`
+      : 'STRONG SETUPS: none on the scan right now.',
+  );
+
+  // Every scanned name, so "is NVDA covered?" is answered from the list and never from what fell outside the top eight.
+  const scannedSymbols = [...new Set(data.signals.map((s) => s.symbol))].sort().slice(0, 200);
+  if (scannedSymbols.length > 0) lines.push(`SCANNED SYMBOLS (${scannedSymbols.length}): ${scannedSymbols.join(', ')}. A name on this list IS on the scan; only a name missing from it is not covered.`);
 
   const prime = derivePrimeSetups(data.signals).prime;
   if (prime.length > 0) {
-    lines.push('PRIME SETUPS (strong + confirming now):');
+    lines.push('PRIME SETUPS (a stricter subset of the strong setups: strong + a score floor + momentum confirming now; not the full list of strong names):');
     for (const p of prime) lines.push(`- ${p.signal.symbol}: ${p.confirming}/4 confirming - ${p.reasons.join(', ') || 'structure forming'}`);
   }
 

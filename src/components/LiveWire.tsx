@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { Activity, CalendarDays, Newspaper } from 'lucide-react';
 import { useRelativeTime } from '@/lib/use-relative-time';
@@ -135,7 +136,13 @@ export function LiveWire({
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-[12px] leading-snug text-ink-title">
-                  {item.ticker && <span className="font-mono font-semibold text-ink">{item.ticker} </span>}
+                  {item.ticker && (
+                    <>
+                      <Link prefetch={false} href={`/tickers/${item.ticker}`} className="font-mono font-semibold text-ink underline-offset-2 hover:underline">
+                        {item.ticker}
+                      </Link>{' '}
+                    </>
+                  )}
                   {item.text}
                 </p>
                 <p className="mt-0.5 font-mono text-[10px] text-ink-3">

@@ -1,15 +1,30 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { CheckCircle2, CircleAlert } from 'lucide-react';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
+import { emailProblem } from '@/components/forms/checks';
 import { BrandLogo } from '@/components/BrandLogo';
 
 // Inputs sit on a recessed well (PATTERNS.md); focus rings are blue-focus per the token roles.
 const inputClass =
   'w-full rounded-cell border border-line-strong bg-well px-3 py-2.5 text-sm text-ink placeholder:text-ink-dim outline-none transition focus:border-blue-focus/60 focus:ring-1 focus:ring-blue-focus/30';
+
+const LABEL = 'mb-1 block text-xs font-medium text-ink-2';
+const FIELD_ERROR = 'mt-1 text-xs leading-snug text-negative-soft';
+
+/** The service's own words for the common failures, as a sentence that says what to do. */
+export function plainAuthError(message: string, mode: 'login' | 'signup'): string {
+  const text = message.toLowerCase();
+  if (text.includes('already registered') || text.includes('already been registered')) return 'That email already has an account. Sign in instead.';
+  if (text.includes('invalid login') || text.includes('invalid credentials')) return 'That email and PIN do not match. Check both, or create an account if you are new.';
+  if (text.includes('email not confirmed')) return 'Confirm your email first: open the link we sent you, then sign in.';
+  if (text.includes('rate limit') || text.includes('too many')) return 'Too many tries. Wait a minute and try again.';
+  if (text.includes('password should be')) return 'Your PIN must be 6 digits.';
+  return mode === 'signup' ? `We could not create the account: ${message}` : message;
+}
 
 /**
  * Simple, founder-friendly auth: first name, last name, email and a 6-digit PIN.
@@ -29,14 +44,32 @@ export function AuthForm({ mode, initialError = null }: { mode: 'login' | 'signu
   const [error, setError] = useState<string | null>(initialError);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [showPin, setShowPin] = useState(false);
+  // Nothing is marked wrong before the first try; after it each sentence clears as its box is fixed.
+  const [problems, setProblems] = useState<Partial<Record<'firstName' | 'lastName' | 'email' | 'pin', string>>>({});
+  const form = useRef<HTMLFormElement>(null);
+  const pinNote = useRef('');
+
+  function check(): typeof problems {
+    const found: typeof problems = {};
+    if (mode === 'signup' && !firstName.trim()) found.firstName = 'Type your first name.';
+    if (mode === 'signup' && !lastName.trim()) found.lastName = 'Type your last name.';
+    if (!email.trim()) found.email = 'Type your email, like name@example.com.';
+    else if (emailProblem(email)) found.email = 'That does not look like an email address. Type it like name@example.com.';
+    if (pin.length < 6) found.pin = pinNote.current || 'Your PIN is 6 digits, numbers only.';
+    return found;
+  }
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
     setNotice(null);
 
-    if (pin.length < 6) {
-      setError('Your PIN must be 6 digits.');
+    const found = check();
+    setProblems(found);
+    const first = (['firstName', 'lastName', 'email', 'pin'] as const).find((name) => found[name]);
+    if (first) {
+      form.current?.querySelector<HTMLInputElement>(`[name="${first}"]`)?.focus();
       return;
     }
 
@@ -61,11 +94,11 @@ export function AuthForm({ mode, initialError = null }: { mode: 'login' | 'signu
           emailRedirectTo: `${window.location.origin}/auth/callback`,
         },
       });
-      if (signUpError) setError(signUpError.message);
+      if (signUpError) setError(plainAuthError(signUpError.message, 'signup'));
       else setNotice(`Account created. We've sent a confirmation link to ${email}. Tap it to verify, then come back and sign in with your PIN.`);
     } else {
       const { error: signInError } = await supabase.auth.signInWithPassword({ email, password: pin });
-      if (signInError) setError(signInError.message);
+      if (signInError) setError(plainAuthError(signInError.message, 'login'));
       else {
         router.push('/');
         router.refresh();
@@ -81,9 +114,10 @@ export function AuthForm({ mode, initialError = null }: { mode: 'login' | 'signu
       </Link>
       <div className="mb-5 flex flex-col items-center gap-2 text-center">
         <BrandLogo size={34} showWordmark />
-        <p className="text-xs text-ink-3">
-          {mode === 'signup' ? 'Create your operator account' : 'Sign in to your console'}
-        </p>
+        {/* The screen's one main heading; it looks as it did when it was a paragraph. */}
+        <h1 className="text-xs font-normal text-ink-3">
+          {mode === 'signup' ? 'Create your Lyra account' : 'Sign in to Lyra'}
+        </h1>
       </div>
 
       {demo && (
@@ -95,53 +129,97 @@ export function AuthForm({ mode, initialError = null }: { mode: 'login' | 'signu
         </p>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-3">
+      <form ref={form} onSubmit={handleSubmit} noValidate className="space-y-3">
         {mode === 'signup' && (
           <div className="grid grid-cols-2 gap-2">
-            <input
-              className={inputClass}
-              type="text"
-              placeholder="First name"
-              value={firstName}
-              onChange={(event) => setFirstName(event.target.value)}
-              autoComplete="given-name"
-              required
-            />
-            <input
-              className={inputClass}
-              type="text"
-              placeholder="Last name"
-              value={lastName}
-              onChange={(event) => setLastName(event.target.value)}
-              autoComplete="family-name"
-              required
-            />
+            <div>
+              <label htmlFor="auth-first-name" className={LABEL}>First name</label>
+              <input
+                id="auth-first-name"
+                name="firstName"
+                className={inputClass}
+                type="text"
+                value={firstName}
+                onChange={(event) => setFirstName(event.target.value)}
+                autoComplete="given-name"
+                aria-invalid={Boolean(problems.firstName)}
+                aria-describedby={problems.firstName ? 'auth-first-name-error' : undefined}
+              />
+              {problems.firstName && <p id="auth-first-name-error" role="alert" className={FIELD_ERROR}>{problems.firstName}</p>}
+            </div>
+            <div>
+              <label htmlFor="auth-last-name" className={LABEL}>Last name</label>
+              <input
+                id="auth-last-name"
+                name="lastName"
+                className={inputClass}
+                type="text"
+                value={lastName}
+                onChange={(event) => setLastName(event.target.value)}
+                autoComplete="family-name"
+                aria-invalid={Boolean(problems.lastName)}
+                aria-describedby={problems.lastName ? 'auth-last-name-error' : undefined}
+              />
+              {problems.lastName && <p id="auth-last-name-error" role="alert" className={FIELD_ERROR}>{problems.lastName}</p>}
+            </div>
           </div>
         )}
-        <input
-          className={inputClass}
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          autoComplete="email"
-          required
-        />
         <div>
+          <label htmlFor="auth-email" className={LABEL}>Email</label>
           <input
-            className={`${inputClass} text-center text-lg tracking-[0.5em]`}
-            type="password"
-            inputMode="numeric"
-            pattern="[0-9]*"
-            placeholder="••••••"
-            value={pin}
-            onChange={(event) => setPin(event.target.value.replace(/\D/g, '').slice(0, 6))}
-            autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-            required
+            id="auth-email"
+            name="email"
+            className={inputClass}
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            autoComplete="email"
+            aria-invalid={Boolean(problems.email)}
+            aria-describedby={problems.email ? 'auth-email-error' : undefined}
           />
-          <p className="mt-1 text-center text-[10px] text-[#6f7d8a]">
-            {mode === 'signup' ? 'Choose a 6-digit PIN' : 'Enter your 6-digit PIN'}
-          </p>
+          {problems.email && <p id="auth-email-error" role="alert" className={FIELD_ERROR}>{problems.email}</p>}
+        </div>
+        <div>
+          <label htmlFor="auth-pin" className={LABEL}>
+            {mode === 'signup' ? 'PIN (6 digits, numbers only)' : 'PIN (6 digits)'}
+          </label>
+          <div className="relative">
+            <input
+              id="auth-pin"
+              name="pin"
+              className={`${inputClass} pr-16 text-center text-lg tracking-[0.5em]`}
+              type={showPin ? 'text' : 'password'}
+              inputMode="numeric"
+              pattern="[0-9]*"
+              placeholder="••••••"
+              value={pin}
+              onChange={(event) => {
+                const typed = event.target.value;
+                const digits = typed.replace(/\D/g, '').slice(0, 6);
+                pinNote.current = digits !== typed && /\D/.test(typed) ? 'Numbers only - 6 digits.' : '';
+                setPin(digits);
+                if (pinNote.current) setProblems((prev) => ({ ...prev, pin: pinNote.current }));
+                else setProblems((prev) => ({ ...prev, pin: digits.length === 6 ? undefined : prev.pin }));
+              }}
+              autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+              aria-invalid={Boolean(problems.pin)}
+              aria-describedby={problems.pin ? 'auth-pin-error' : undefined}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPin((value) => !value)}
+              aria-pressed={showPin}
+              className="absolute right-1 top-1/2 min-h-[44px] -translate-y-1/2 px-3 text-xs font-medium text-ink-2 hover:text-ink"
+            >
+              {showPin ? 'Hide' : 'Show'}
+            </button>
+          </div>
+          {problems.pin && <p id="auth-pin-error" role="alert" className={FIELD_ERROR}>{problems.pin}</p>}
+          {mode === 'login' && (
+            <p className="mt-1 text-xs leading-snug text-ink-3">
+              Forgot your PIN? Lyra cannot reset a PIN by email yet. Create a new account with another email to carry on, or ask the person who runs this Lyra.
+            </p>
+          )}
         </div>
 
         {error && (

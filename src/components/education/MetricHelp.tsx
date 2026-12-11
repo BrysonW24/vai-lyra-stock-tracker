@@ -1,9 +1,19 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, HelpCircle } from 'lucide-react';
 import { getModule, getModuleHref } from '@/lib/education';
+
+/** Tip width in px (w-60), and the gap kept from the screen edge. */
+const TIP_WIDTH = 240;
+const EDGE_GAP = 12;
+
+/** Whether a tip opening to the right of this "?" ends inside the screen. */
+function fitsToTheRight(trigger: HTMLElement | null): boolean {
+  if (!trigger || typeof window === 'undefined') return true;
+  return trigger.getBoundingClientRect().left + TIP_WIDTH <= window.innerWidth - EDGE_GAP;
+}
 
 interface MetricHelpProps {
   /** Education module id - pulls the canonical definition so copy never drifts. */
@@ -24,6 +34,23 @@ interface MetricHelpProps {
  */
 export function MetricHelp({ moduleId, text, label, size = 12 }: MetricHelpProps) {
   const [open, setOpen] = useState(false);
+  // Which edge the tip hangs from. It opens under the "?" and runs right; with no room on the right
+  // it hangs from the "?" and runs left, so a tip never leaves the screen (audit V4-118).
+  const [alignRight, setAlignRight] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  // Escape closes the tip and puts focus back on its "?" (audit V4-117, V4-158). The tip is not a
+  // dialog - it covers nothing and Tab walks through it - so it does not trap focus.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      triggerRef.current?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
   const moduleEntry = getModule(moduleId);
   const body = text ?? moduleEntry?.definition;
   const linkLabel = label ?? moduleEntry?.title ?? 'Learn more';
@@ -33,24 +60,38 @@ export function MetricHelp({ moduleId, text, label, size = 12 }: MetricHelpProps
   return (
     <span className="relative inline-flex">
       <button
+        ref={triggerRef}
         type="button"
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          if (!open) setAlignRight(!fitsToTheRight(triggerRef.current));
+          setOpen((value) => !value);
+        }}
         aria-label={`What is ${linkLabel}`}
         aria-expanded={open}
         title={body}
-        className="grid h-4 w-4 shrink-0 place-items-center rounded-full border border-line-strong text-ink-3 transition hover:border-line-hair hover:text-ink"
+        // The drawn "?" stays small; the button around it is a 44px target (audit V4-117). The negative
+        // margin gives the padding back, so the label beside it does not move.
+        className="-m-3.5 grid shrink-0 place-items-center p-3.5 text-ink-3 transition hover:text-ink"
       >
-        <HelpCircle size={size} />
+        <span className="grid h-4 w-4 place-items-center rounded-full border border-line-strong">
+          <HelpCircle size={size} />
+        </span>
       </button>
 
+      {/* normal-case and tracking-normal: a tip opened from an uppercase, spaced heading must not
+          inherit that look (audit V4-118 saw a strip of capital letters). */}
       {open && (
         <>
           <span className="fixed inset-0 z-40" onClick={() => setOpen(false)} aria-hidden />
-          <span className="absolute left-0 top-5 z-50 block w-60 rounded-cell border border-line-strong bg-chrome p-2.5 text-left shadow-2xl">
-            <span className="block text-[11px] leading-snug text-ink-2">{body}</span>
+          <span
+            data-metric-tip
+            data-align={alignRight ? 'right' : 'left'}
+            className={`absolute top-7 z-50 block w-60 max-w-[calc(100vw-1.5rem)] rounded-cell border border-line-strong bg-chrome p-2.5 text-left normal-case tracking-normal shadow-2xl ${alignRight ? 'right-0' : 'left-0'}`}
+          >
+            <span className="block text-xs leading-snug text-ink-2">{body}</span>
             <Link
               href={getModuleHref(moduleId)}
-              className="mt-1.5 inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.1em] text-blue-info transition hover:text-blue-focus"
+              className="mt-1.5 inline-flex min-h-11 items-center gap-1 font-mono text-xs uppercase tracking-[0.1em] text-blue-info transition hover:text-blue-focus"
             >
               Learn more <ArrowUpRight size={11} />
             </Link>
