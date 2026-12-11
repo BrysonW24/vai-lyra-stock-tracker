@@ -1,4 +1,5 @@
 -- 062_preference_profiles.sql
+-- Applied to the live database (before migration tracking).
 -- What a signed-in person wants to hear about (v0.152.0): the company sizes they tick at setup, and
 -- later the rest of the profile in src/lib/preferences/profile.ts. One row per account, the whole
 -- profile as JSON, cleaned by normaliseProfile on every read and write - unknown values are dropped.
