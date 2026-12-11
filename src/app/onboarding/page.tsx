@@ -116,8 +116,10 @@ const UNREAD_SAVED = 'Could not read your saved answers. Try again.';
 // The Money and Alerts questions open on the saved answer, never on blank defaults, and remember
 // what they opened on so an untouched Continue writes nothing over it.
 async function openOnSaved(beat: Beat, base: OnboardingState, opened: { current: OpenedAnswer | null }): Promise<OnboardingState> {
-  if (beat !== 'capital' && beat !== 'alerts') return base;
+  if (beat !== 'capital' && beat !== 'alerts' && beat !== 'strategy') return base;
   const saved = await loadSavedSetup(onDemoTour());
+  // The strategy question opens on the one chosen, never on the blank starting choice.
+  if (beat === 'strategy') return saved.strategy.state === 'saved' ? { ...base, strategy: saved.strategy.value } : base;
   if (beat === 'capital') {
     const capital: CapitalContext = { ...(saved.capital.state === 'saved' ? saved.capital.value : (base.capital ?? {})) };
     // The account's currency can be saved while every money figure is unanswered, so it is read on its
