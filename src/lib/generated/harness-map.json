@@ -136,7 +136,9 @@
         "src/lib/watchlist-rule.ts",
         "src/lib/day-change.ts",
         "src/lib/twin/",
-        "src/lib/request-signal.ts"
+        "src/lib/request-signal.ts",
+        "src/lib/company-size.ts",
+        "src/lib/use-company-tiers.ts"
       ],
       "chains": [
         "signal-quality"
@@ -794,7 +796,8 @@
         "src/lib/solo-not-scored.ts",
         "src/lib/today.ts",
         "src/lib/nav-labels.ts",
-        "src/lib/latest-run.ts"
+        "src/lib/latest-run.ts",
+        "src/lib/not-available.ts"
       ],
       "chains": [
         "ux-surface"
