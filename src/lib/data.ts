@@ -497,7 +497,13 @@ function mapWatchlist(
         dayChangePct: dayChangeOf(scanned, signal?.priceChange1d, quotes.get(item.symbol)?.changePercent),
         distanceToTarget:
           reading?.state === 'as_set' ? (overlay?.distance_to_target_price_pct ?? (quoted != null ? distance : Number.NaN)) : reading?.state === 'converted' ? distance : Number.NaN,
-        signalScore: Math.round(overlay?.signal_score ?? signal?.score ?? 0),
+        // The Setup column follows the same recomputed signal as the name page. The
+        // owner's stored overlay still decides the alert, so expose that score too
+        // when its scan basis differs instead of silently showing one as the other.
+        signalScore: Math.round(signal?.score ?? overlay?.signal_score ?? 0),
+        ...(signal && overlay?.signal_score != null && Math.round(overlay.signal_score) !== Math.round(signal.score)
+          ? { alertScanScore: Math.round(overlay.signal_score) } : {}),
+        ...(!signal && overlay?.signal_score != null ? { scanScoreOnly: true } : {}),
         scoreDelta: signal?.scoreDelta ?? readings?.scoreDelta ?? 0,
         signalStatus: (overlay?.signal_status ?? signal?.status ?? 'watchlist_setup') as SignalStatus,
         triggerState,

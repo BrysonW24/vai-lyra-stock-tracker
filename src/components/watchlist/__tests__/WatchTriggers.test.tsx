@@ -3,7 +3,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WatchTriggers } from '@/components/watchlist/WatchTriggers';
-import type { SignalRow } from '@/types/scanner';
+import type { SignalRow, WatchlistRow } from '@/types/scanner';
 
 vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
 
@@ -19,6 +19,20 @@ beforeEach(() => {
     },
   });
   vi.stubGlobal('fetch', vi.fn(async () => ({ json: async () => ({ valid: true, price: 44, currency: 'AUD' }) })));
+});
+
+describe('WatchTriggers on an account (row 479)', () => {
+  it('names the stored alert scan score separately from the name-page setup score', () => {
+    const row = {
+      symbol: 'NVDA', companyName: 'Nvidia', currentPrice: 120, targetBuyZone: null,
+      targetSignalScore: 75, signalScore: 73, alertScanScore: 88, scoreDelta: 2,
+      triggerState: 'triggered', signalStatus: 'watchlist_setup', scanned: true,
+    } as unknown as WatchlistRow;
+    render(<WatchTriggers rows={[row]} signals={[]} soloMode={false} />);
+    expect(screen.getAllByText('Alert scan 88')).toHaveLength(2); // table and phone
+    expect(screen.getAllByText(/73/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('triggered').length).toBeGreaterThan(0);
+  });
 });
 afterEach(() => {
   cleanup();
