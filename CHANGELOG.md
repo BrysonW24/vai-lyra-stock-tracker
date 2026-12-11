@@ -8,7 +8,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [0.208.1] - 2026-12-11
 
-Smart Money free model extraction.
+Smart Money and Findings use free models.
 
 ### Changed
 
