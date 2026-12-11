@@ -1,54 +1,105 @@
 // @vitest-environment jsdom
 /**
  * Rows 614 and 582: the controls still under 44px on a touch screen after #593 and #603, from the
- * dark walk with touch on (V9-D020 to D028) and the /subscribe recheck. Each is a link inside a
+ * dark walk with touch on (V9-D020 to D026) and the /subscribe recheck. Each is a link inside a
  * paragraph, list item or table cell, where the global coarse-pointer hit area does not reach, or a
- * subscribe button whose box came to 41-43px.
+ * subscribe button whose box came to 41-43px. Each is rendered and its classes read.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AuthForm } from '@/components/auth/AuthForm';
+import { BriefingBody, BriefingView } from '@/components/briefing/BriefingView';
+import { NextBestActions } from '@/components/NextBestActions';
 import { SubscribeForm } from '@/components/subscribe/SubscribeForm';
+import { TickerInsightsPanel } from '@/components/tickers/TickerInsightsPanel';
+import { TrackRecordLink } from '@/components/track-record/TrackRecordLink';
+import SupportPage from '@/app/support/page';
+import TermsPage from '@/app/terms/page';
+import { briefingFromRow, type Briefing } from '@/lib/briefing';
+import { demoDashboardData } from '@/lib/demo-data';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }),
+  usePathname: () => '/',
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock('@/lib/supabase/client', () => ({ createSupabaseBrowserClient: () => ({ auth: { signUp: vi.fn(), signInWithPassword: vi.fn() } }) }));
 
 afterEach(cleanup);
 
-const src = join(__dirname, '../..');
-
-/** The opening tag of the element that holds `marker`: from the last `<` before it to its `>`. */
-function tagAround(file: string, marker: string): string {
-  const text = readFileSync(join(src, file), 'utf8');
-  const at = text.indexOf(marker);
-  expect(at, `${marker} in ${file}`).toBeGreaterThan(-1);
-  const open = text.lastIndexOf('<', at);
-  return text.slice(open, at);
+/** A touch screen gives this element a 44px target: the TAP box or the TAP_INLINE padding. */
+function reaches44OnTouch(el: Element | null): boolean {
+  expect(el).not.toBeNull();
+  const classes = Array.from(el!.classList);
+  return classes.includes('[@media(pointer:coarse)]:min-h-11') || classes.includes('[@media(pointer:coarse)]:py-[calc((44px-1lh)/2)]');
 }
 
-const coarse44 = /\$\{TAP(?:_INLINE)?\}|\[@media\(pointer:coarse\)\]:min-h-11/;
+function briefing(): Briefing {
+  return briefingFromRow({
+    finished_at: '2026-11-19T09:40:00Z',
+    payload: {
+      date: '2026-11-19',
+      items: [
+        {
+          headline: 'Nebius signs a data centre lease',
+          theme: 'semiconductors',
+          desk: 'news',
+          listed: false,
+          what_happened: 'It signed.',
+          why_it_matters: 'It matters.',
+          risks: 'Timing was not given.',
+          sources: [{ label: 'Nebius release', url: 'https://news.example/nebius' }],
+        },
+      ],
+    },
+  })!;
+}
 
 describe('links that the global hit area skips get their own (row 614)', () => {
-  const cases: [string, string, string][] = [
-    ['briefing and updates source links', 'components/briefing/BriefingView.tsx', '{source.label}'],
-    ['briefing "Updates" link', 'components/briefing/BriefingView.tsx', 'Updates\n'],
-    ['NVDA "Open the calendar"', 'components/tickers/TickerInsightsPanel.tsx', 'Open the calendar'],
-    ['"How past signals turned out" at tablet width', 'components/track-record/TrackRecordLink.tsx', 'How past signals turned out'],
-    ['/auth/login "Create an account"', 'components/auth/AuthForm.tsx', 'Create an account</Link>'],
-    ['/auth/signup "Sign in"', 'components/auth/AuthForm.tsx', 'Sign in</Link></>'],
-    ['Today "Portfolio" action link', 'components/NextBestActions.tsx', '{a.cta.label} <ArrowUpRight'],
-    ['"Sign in to save" link', 'components/NextBestActions.tsx', 'Sign in</Link> to save'],
-  ];
-  for (const [name, file, marker] of cases) {
-    it(name, () => {
-      expect(tagAround(file, marker)).toMatch(coarse44);
-    });
-  }
+  it('briefing and updates source links', () => {
+    render(<BriefingBody briefing={briefing()} />);
+    expect(reaches44OnTouch(screen.getByRole('link', { name: /Nebius release/ }))).toBe(true);
+  });
+
+  it('the briefing "Updates" link', () => {
+    const book = { signedIn: false, symbols: [] } as unknown as Parameters<typeof BriefingView>[0]['book'];
+    const { container } = render(<BriefingView briefings={[]} source="none" book={book} />);
+    expect(reaches44OnTouch(container.querySelector('a[href="/updates"]'))).toBe(true);
+  });
+
+  it('"Open the calendar" on a stock page', () => {
+    const signal = { ...demoDashboardData.signals[0], symbol: 'NVDA' };
+    render(<TickerInsightsPanel signal={signal} news={[]} newsSource="live" events={[]} eventsSource="live" pageMode="supabase" />);
+    expect(reaches44OnTouch(screen.getByRole('link', { name: 'Open the calendar' }))).toBe(true);
+  });
+
+  it('"How past signals turned out" on a touch screen at any width', () => {
+    const { container } = render(<TrackRecordLink />);
+    expect(reaches44OnTouch(container.querySelector('a'))).toBe(true);
+  });
+
+  it('"Create an account" and "Sign in" under the auth forms', () => {
+    render(<AuthForm mode="login" />);
+    expect(reaches44OnTouch(screen.getByRole('link', { name: /create an account/i }))).toBe(true);
+    cleanup();
+    render(<AuthForm mode="signup" />);
+    expect(reaches44OnTouch(screen.getByRole('link', { name: /^sign in$/i }))).toBe(true);
+  });
+
+  it("Today's action link (\"Portfolio\")", () => {
+    const { container } = render(<NextBestActions signals={[]} portfolio={[]} watchlist={[]} report />);
+    const links = Array.from(container.querySelectorAll('a[href]'));
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) expect(reaches44OnTouch(link), link.textContent ?? '').toBe(true);
+  });
 
   it('every inline link on /support and /terms', () => {
-    for (const file of ['app/support/page.tsx', 'app/terms/page.tsx']) {
-      const text = readFileSync(join(src, file), 'utf8');
-      const links = text.match(/<(?:a|Link) [^>]*className=[^>]*text-blue-info underline[^>]*>/g) ?? [];
-      expect(links.length).toBeGreaterThan(0);
-      for (const tag of links) expect(tag).toMatch(coarse44);
+    for (const Page of [SupportPage, TermsPage]) {
+      const { container } = render(<Page />);
+      const inline = Array.from(container.querySelectorAll('p a, li a, td a'));
+      expect(inline.length).toBeGreaterThan(0);
+      for (const link of inline) expect(reaches44OnTouch(link), link.textContent ?? '').toBe(true);
+      cleanup();
     }
   });
 });
