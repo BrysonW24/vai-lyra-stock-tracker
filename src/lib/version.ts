@@ -23,11 +23,21 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.196.186',
+    version: '0.197.186',
     date: '2026-12-11',
     title: 'Text is at least 12px on a tablet and the desktop too',
     highlights: [
       'The 12px reading floor now holds at every width. It used to stop at 760px, so on a tablet or a desktop the header ("Scanned", "Simple", "Full"), labels and copy on most pages painted at 11px.',
+    ],
+  },
+  {
+    version: '0.197.0',
+    date: '2026-12-11',
+    title: 'Train 41: the nightly digest runs again, a shorter tour, one Solo chip',
+    highlights: [
+      'The nightly digest sends again with the send queue on: The daily digest, the weekly report and the monthly, quarterly and yearly reviews were refused by the send queue, which only accepts a morning or evening slot, so none of them went out once the queue was switched on. They now queue as an evening slot, and the queue refuses a wrong slot in tests.',
+      'The quick tour is four short steps, opens once for every new visitor on Simple home, and comes back from the account menu: The quick tour never showed on Simple home and could not be reopened. It is now four short steps (Home, your book, setups worth a look, ask and learn) with nothing about features that are switched off, it opens once for every new visitor whether or not they finished setup, and Skip or Finish marks it seen.',
+      'One Solo chip in the top bar, and the Home and Set up tabs have names: The top bar showed two chips that both said Solo, an amber SOLO and a grey Solo. The amber one is gone; the grey Solo badge stays.',
     ],
   },
   {
