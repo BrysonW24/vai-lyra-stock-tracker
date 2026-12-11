@@ -135,7 +135,7 @@ describe('Names you watch, in Solo', () => {
     expect(screen.getByText(/No names on your watchlist yet/)).toBeTruthy();
     const action = screen.getByRole('link', { name: 'Add a name to watch' });
     expect(action.className).toContain('min-h-11');
-    expect(action.getAttribute('href')).toBe('/onboarding?beat=watchlist');
+    expect(action.getAttribute('href')).toBe('/onboarding?beat=watchlist&only=1');
   });
 
   it('shows five names and says how many more there are', () => {
