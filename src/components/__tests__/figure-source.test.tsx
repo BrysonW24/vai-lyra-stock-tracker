@@ -27,6 +27,17 @@ describe('FigureSource (row 521, D1)', () => {
     expect(screen.getByRole('note').textContent).toContain('not read from a market source');
   });
 
+  it('explains the move source and uses the available data time without promising freshness', () => {
+    const read = new Date(Date.now() - 3 * 60_000).toISOString();
+    render(<FigureSource id="A03" label="the price movement" asOf={read} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Where the price movement comes from' }));
+    const note = screen.getByRole('note');
+    expect(note.textContent).toContain('Yahoo Finance market prices');
+    expect(note.textContent).toContain('If an hourly change is shown');
+    expect(note.textContent).toMatch(/Data time\.\s*3m ago|Data time\.\s*3 min/i);
+    expect(note.textContent).not.toMatch(/fresh|live price/i);
+  });
+
   it('shows nothing for a figure with no entry', () => {
     const { container } = render(<FigureSource id="Z99" label="x" />);
     expect(container.innerHTML).toBe('');

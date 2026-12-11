@@ -102,7 +102,7 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
           <div className="grid grid-cols-2 gap-1.5 text-right font-mono sm:grid-cols-4 lg:min-w-[520px]">
             <TickerPriceTile symbol={signal.symbol} close={signal.close} stamp={signal.lastUpdated} sample={signal.sample === true} />
             <div className="rounded-cell border border-line-strong bg-panel p-2">
-              <div className="flex items-center justify-end gap-1"><p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{hasHourlyMove ? '1H / 1D' : '1D'}</p><FigureSource id="A03" label="the price moves" asOf={signal.lastUpdated} sample={signal.sample === true} /></div>
+              <div className="flex items-center justify-end gap-1"><p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{hasHourlyMove ? '1H / 1D' : '1D'}</p><FigureSource id="A03" label="the price movement" asOf={signal.lastUpdated} sample={signal.sample === true} /></div>
               <p className={`truncate text-sm font-semibold md:text-base ${toneClass(hasHourlyMove ? signal.priceChange1h : signal.priceChange1d)}`}>{hasHourlyMove ? `${formatSignedPercent(signal.priceChange1h)} / ` : ''}{formatSignedPercent(signal.priceChange1d)}</p>
             </div>
             <div className="rounded-cell border border-line-strong bg-panel p-2">

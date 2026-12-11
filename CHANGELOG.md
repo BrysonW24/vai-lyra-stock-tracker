@@ -19,6 +19,7 @@ Today totals agree, workers read every page, and explanations are clearer.
 - The Form 4 insider panel now follows the company heading, price, setup read and company figures instead of appearing before the stock is named.
 - Solo shows that message preferences stay on this device and no messages are sent.
 - When no federal award records are available, the page names the last attempted check without claiming that every source answered and nothing matched.
+- Ticker explanations describe data timestamps without promising fresh prices. Radar names its price source without treating the scan finish as a source read.
 
 ## [0.209.0] - 2026-12-11
 

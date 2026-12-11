@@ -15,6 +15,20 @@ describe('ticker move matches its read cadence', () => {
     expect(html).not.toContain('NaN');
   });
 
+  it('does not show a stale hourly value when this score was recomputed daily', () => {
+    const html = renderToStaticMarkup(<TickerDetail signal={{ ...base, scoredOn: 'daily', priceChange1h: 1.2, priceChange1d: -4 }} intel={intel} />);
+    expect(html).not.toContain('1H / 1D');
+    expect(html).not.toContain('+1.2% /');
+    expect(html).toContain('-4.0%');
+  });
+
+  it('does not promise an hourly move when the hourly value is absent', () => {
+    const html = renderToStaticMarkup(<TickerDetail signal={{ ...base, scoredOn: 'hourly', priceChange1h: Number.NaN, priceChange1d: -4 }} intel={intel} />);
+    expect(html).not.toContain('1H / 1D');
+    expect(html).not.toContain('NaN');
+    expect(html).toContain('-4.0%');
+  });
+
   it('keeps the hourly figure for a stored hourly scan', () => {
     const html = renderToStaticMarkup(<TickerDetail signal={{ ...base, scoredOn: undefined, priceChange1h: 1.2, priceChange1d: -4 }} intel={intel} />);
     expect(html).toContain('1H / 1D');
