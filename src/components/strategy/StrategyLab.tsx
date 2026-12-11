@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, TrendingUp } from 'lucide-react';
 import type { SignalRow } from '@/types/scanner';
+import { NumberField } from '@/components/onboarding/StrategyPicker';
 import {
   PRESET_STRATEGIES,
   getStrategyById,
@@ -137,26 +138,26 @@ export function StrategyLab({ signals }: StrategyLabProps) {
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="block text-[10px] text-ink-3">Min</label>
-                    <input
-                      type="number"
-                      inputMode="decimal"
-                      min="0"
-                      max="100"
+                    <NumberField
+                      label="RSI low"
                       value={thresholds.rsiMin ?? 30}
-                      onChange={(e) => setThresholds((prev) => ({ ...prev, rsiMin: parseInt(e.target.value, 10) || 0 }))}
-                      className="mt-1 w-full rounded-cell border border-line-strong bg-well px-2 py-1 font-mono text-xs text-ink placeholder:text-ink-3 focus:border-blue-focus focus:outline-none"
+                      min={0}
+                      max={100}
+                      refuse={(v) => (v >= (thresholds.rsiMax ?? 50) ? 'The low must be under the high.' : null)}
+                      onCommit={(v) => setThresholds((prev) => ({ ...prev, rsiMin: v }))}
+                      className="mt-1 w-full rounded-cell border border-line-strong bg-well px-2 py-1 font-mono text-xs text-ink focus:border-blue-focus focus:outline-none"
                     />
                   </div>
                   <div>
                     <label className="block text-[10px] text-ink-3">Max</label>
-                    <input
-                      type="number"
-                      inputMode="decimal"
-                      min="0"
-                      max="100"
+                    <NumberField
+                      label="RSI high"
                       value={thresholds.rsiMax ?? 50}
-                      onChange={(e) => setThresholds((prev) => ({ ...prev, rsiMax: parseInt(e.target.value, 10) || 100 }))}
-                      className="mt-1 w-full rounded-cell border border-line-strong bg-well px-2 py-1 font-mono text-xs text-ink placeholder:text-ink-3 focus:border-blue-focus focus:outline-none"
+                      min={0}
+                      max={100}
+                      refuse={(v) => (v <= (thresholds.rsiMin ?? 30) ? 'The high must be over the low.' : null)}
+                      onCommit={(v) => setThresholds((prev) => ({ ...prev, rsiMax: v }))}
+                      className="mt-1 w-full rounded-cell border border-line-strong bg-well px-2 py-1 font-mono text-xs text-ink focus:border-blue-focus focus:outline-none"
                     />
                   </div>
                 </div>

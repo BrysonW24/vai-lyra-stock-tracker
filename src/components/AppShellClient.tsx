@@ -1,4 +1,5 @@
 'use client';
+import { TAP } from '@/lib/tap';
 
 import { ACCOUNT_BARS_NOTE } from '@/lib/format';
 
@@ -123,6 +124,7 @@ const navItems: NavItem[] = [
   { href: '/flows', label: 'Capital Flows', short: 'Flows', icon: ArrowLeftRight, bucket: 'research' },
   { href: '/commodities', label: 'Commodities', short: 'Commod', icon: Gem, bucket: 'research' },
   { href: '/economy', label: 'Australian Economy', short: 'Economy', icon: HeartPulse, bucket: 'research' },
+  { href: '/data', label: 'Stored data', short: 'Data', icon: BarChart3, bucket: 'research', gloss: 'Market events, event risks, fundamentals and valuation figures, as stored' },
   // PRACTICE - test ideas with no real money
   { href: '/paper-bot', label: 'Paper Bot', short: 'Paper Bot', icon: Bot, bucket: 'practice', primary: true },
   { href: '/simulation', label: 'Simulation Lab', short: 'Simulate', icon: Calculator, bucket: 'practice' },
@@ -331,7 +333,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
       {/* First stop on every page (audit V4-154): past the rail and the top bar in one press. */}
       <a
         href="#main"
-        className="sr-only left-3 top-3 z-[100] rounded-cell border border-line-strong bg-panel px-4 py-3 text-sm font-semibold text-ink shadow-xl focus:not-sr-only focus:fixed"
+        className="sr-only left-3 top-3 z-[100] rounded-cell border border-line-strong bg-panel px-4 py-3 text-sm font-semibold text-ink shadow-xl focus:not-sr-only focus:fixed focus:inline-flex focus:min-h-11 focus:min-w-11 focus:items-center"
       >
         Skip to content
       </a>
@@ -395,7 +397,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
           style={{ paddingTop: 'env(safe-area-inset-top)' }}
         >
           <div className="flex h-14 items-center gap-1.5 px-3 sm:gap-3 md:px-5">
-            <Link href="/" aria-label="Lyra home" className="hidden min-w-[150px] items-center md:flex">
+            <Link href="/" aria-label="Lyra home" className={`hidden min-w-[150px] items-center md:flex ${TAP}`}>
               <BrandLogo size={26} showWordmark />
             </Link>
             <Link href="/" aria-label="Lyra home" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center md:hidden">

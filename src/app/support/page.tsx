@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { ArrowLeft, Mail } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { BRAND_NAME } from '@/lib/brand';
+import { TAP_INLINE } from '@/lib/tap';
 
 export const metadata: Metadata = {
   title: 'Support',
@@ -58,7 +59,7 @@ export default function SupportPage() {
           </div>
           <p className="mt-2 text-sm text-ink-2">
             Email{' '}
-            <a href={`mailto:${SUPPORT_EMAIL}`} className="text-blue-info underline underline-offset-2 transition hover:text-blue-focus">
+            <a href={`mailto:${SUPPORT_EMAIL}`} className={`text-blue-info underline underline-offset-2 transition hover:text-blue-focus ${TAP_INLINE}`}>
               {SUPPORT_EMAIL}
             </a>
             . We aim to reply within two business days.
@@ -102,14 +103,14 @@ export default function SupportPage() {
             If you have not created an account, your data is saved on your device. Removing the app
             removes it. Some of it is sent to our server while you use the app, such as a ticker to
             price it. The{' '}
-            <Link href="/privacy" className="text-blue-info underline underline-offset-2 transition hover:text-blue-focus">
+            <Link href="/privacy" className={`text-blue-info underline underline-offset-2 transition hover:text-blue-focus ${TAP_INLINE}`}>
               privacy policy
             </Link>{' '}
             says what is sent and when.
           </p>
           <p>
             If you have an account, email{' '}
-            <a href={`mailto:${SUPPORT_EMAIL}`} className="text-blue-info underline underline-offset-2 transition hover:text-blue-focus">
+            <a href={`mailto:${SUPPORT_EMAIL}`} className={`text-blue-info underline underline-offset-2 transition hover:text-blue-focus ${TAP_INLINE}`}>
               {SUPPORT_EMAIL}
             </a>{' '}
             from your registered address and we will delete it and confirm when it is done.
@@ -118,10 +119,10 @@ export default function SupportPage() {
 
         <Section title="More">
           <p className="flex gap-4">
-            <Link href="/privacy" className="max-sm:inline-flex max-sm:min-h-[44px] max-sm:items-center text-blue-info underline underline-offset-2 transition hover:text-blue-focus">
+            <Link href="/privacy" className={`text-blue-info underline underline-offset-2 transition hover:text-blue-focus ${TAP_INLINE}`}>
               Privacy Policy
             </Link>
-            <Link href="/terms" className="max-sm:inline-flex max-sm:min-h-[44px] max-sm:items-center text-blue-info underline underline-offset-2 transition hover:text-blue-focus">
+            <Link href="/terms" className={`text-blue-info underline underline-offset-2 transition hover:text-blue-focus ${TAP_INLINE}`}>
               Terms of Service
             </Link>
           </p>

@@ -234,7 +234,7 @@ export function SimpleHome({
                 {/* The award's OWN description - what the money is actually for. The `why`
                     field is a templated sentence that reads identically on every row, so
                     five of them stacked up is noise, not information. */}
-                <p className="mt-0.5 line-clamp-2 text-sm leading-snug text-ink-2">{sentenceCase(award.summary)}</p>
+                <p className="mt-0.5 break-words text-sm leading-snug text-ink-2">{sentenceCase(award.summary)}</p>
                 <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-2">
                   <span>{award.agency}</span>
                   {awardDate(award.date) && <span>{awardDate(award.date)}</span>}
@@ -280,7 +280,7 @@ export function SimpleHome({
                         The lifecycle engine's whyNow line is templated and reads the same
                         on every row, so it is left to the /small-caps page. */}
                     {backer ? (
-                      <p className="mt-1 line-clamp-2 text-sm leading-snug text-ink-2">
+                      <p className="mt-1 break-words text-sm leading-snug text-ink-2">
                         <span className="font-medium text-ink">{backer.name}</span>
                         {backer.detail ? ` - ${backer.detail}` : ''}
                       </p>

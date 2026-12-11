@@ -80,6 +80,8 @@ export interface WatchlistItem {
   name?: string;
   lastPrice?: number;
   currency?: string;
+  /** When that price was set by the market (ISO time), so it is never shown undated. */
+  priceAsOf?: string;
 }
 
 export interface PortfolioHolding {
@@ -92,6 +94,8 @@ export interface PortfolioHolding {
   name?: string;
   lastPrice?: number;
   currency?: string;
+  /** When that price was set by the market (ISO time), so it is never shown undated. */
+  priceAsOf?: string;
 }
 
 export interface CapitalContext {

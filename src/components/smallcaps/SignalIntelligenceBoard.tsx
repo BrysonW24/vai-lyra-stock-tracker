@@ -112,7 +112,7 @@ export function SignalIntelligenceBoard({ convergence, stats, generatedAt }: Sig
               <TickerLogo symbol={c.entity} companyName={c.name} size={13} />
               <span className="shrink-0 font-mono text-[11px] font-semibold text-ink max-md:mr-auto max-md:text-xs">{c.entity}</span>
               {/* On a phone the sentence takes its own line under the name and score, whole. */}
-              <span className="min-w-0 flex-1 text-[10px] text-ink-3 max-md:order-last max-md:basis-full max-md:text-xs md:line-clamp-1">{c.narrative}</span>
+              <span className="min-w-0 flex-1 text-[10px] text-ink-3 max-md:order-last max-md:basis-full max-md:text-xs">{c.narrative}</span>
               <span className="hidden shrink-0 items-center gap-1 sm:flex">
                 {c.kinds.map((k) => (
                   <span key={k} title={SIGNAL_KIND_LABEL[k]}>{KIND_ICON[k]}</span>

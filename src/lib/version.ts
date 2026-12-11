@@ -23,6 +23,33 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.208.0',
+    date: '2026-12-11',
+    title: 'Train 52: 44px touch targets, plainer onboarding and welcome, company figures with sources, RSI boxes that refuse bad numbers, and more',
+    highlights: [
+      'Small controls are 44px on a touch screen: The "?" help buttons beside RSI, MACD Histogram, Volume Confirmation and the Model Lab ticker list are full 44px boxes; the old padding came to 41px.',
+      'More small controls are 44px on a touch screen: The "?" rings on the radar, catalysts, themes and supply chain, and the Emerging Winner explain dot, are 44px buttons everywhere with the small ring drawn inside, so nothing beside them moves.',
+      'Import Save says what it waits for: When no holding is ticked in an import, Save says to tick one, and can still be reached with the keyboard.',
+      'The last small links and buttons reach 44px on a touch screen: On a phone or tablet, links inside sentences and lists now have a 44px target: the briefing sources and the Updates link, Open the calendar on a stock page, the track record link, Sign in and Create an account, and the links on Support and Terms.',
+      'Ask Lyra no longer invents a watchlist entry: With an empty watchlist Ask Lyra says so, and a sentence naming a scanned stock as a watchlist entry is replaced by the truth; follow-up chips no longer carry internal labels.',
+      'AI settings never contradict themselves: The AI settings page waits for what Lyra answers with before saying anything, and on the free model says a key of your own is optional.',
+      'Today says an empty book once: A signed-out Today with no holdings says so once, no longer repeats it on the goal card, and names the scan\'s setups as Lyra\'s, not your data.',
+      'The ticker page shows the company behind the chart (row 631): Company figures on every ticker page, with their source and date: Lyra reads each name\'s company figures every night, but no page showed them. The ticker page now has a Company figures panel: market cap, revenue and earnings growth, margins, P/E and price to sales, each with one plain line on what it means, the source it was read from and the day of the snapshot. A loss-making company\'s P/E reads not meaningful, and a name with no figures stored says so.',
+      'Welcome drawings keep their whole caption on a phone: Welcome drawings fit on a phone: On a 375px screen three captions under the "From signal to self-driving research" drawings were cut off (the scoring one lost "TREND 15 · VOL 15"). Each caption now sits on two centred lines inside its drawing, still at 12px, and the RISK and SIZE labels no longer run over the edges of their boxes.',
+      'The old setup tour now opens setup: The six-slide setup tour is retired: first run has been the setup questions for a while, and nothing in Lyra linked to it. An old link or bookmark to it now opens setup.',
+      'The trade log shows the fee and the day you typed: A buy logged in chat with a fee and a past date now shows that day and the full cash out (fee included) in the Trade log and journal, not today\'s date and the price alone.',
+      'Welcome page colours and quote read clearly: On the welcome page the blue highlighted words are brighter in dark mode, the green and red example figures are darker in light mode, and the sample quote wraps inside its box on any screen.',
+      'The IPO table fits a tablet; a split warning said once: On /ipos at a tablet width, the table fits its box: revenue, growth, profit and sector are in each company\'s detail (select a row), and they show as columns again on a wide screen. Company names wrap instead of being cut.',
+      'The IPO page marks blank SPAC shells and stops counting missing as zero: On the IPO page, blank SPAC units are marked as such and listed after the real companies. Pre-profit says not available instead of 0 when there are no profit figures, the sector count uses the right plural, a dash is explained once, and the sector filter lists only sectors that have a deal.',
+      'Setup boxes say what they will do: The setup ticker box no longer answers a ticker it has no match for with "Not in our list": it says "Press Add to look up" that ticker, and a price it adds shows its date ("as of 9 Dec").',
+      'The Strategy Lab refuses an RSI figure outside 0 to 100, and says why: In the Strategy Lab, an RSI low or high outside 0 to 100, or a low above the high, is refused with a sentence and the rule stays as it was.',
+      'Any company opens with its price; the scan counts say what they count',
+      'Split-era holdings explain their own figures',
+      'Labels wrap instead of being cut off on wider screens: On small caps and themes at tablet and desktop widths, factor labels like Backing, Evidence and Bottleneck, company and theme names, and research lines were cut off. They now wrap or have room, and nothing is truncated.',
+      'A Stored data page shows what Lyra keeps and how recent it is: A new Stored data page (/data) lists the market events, event risks, fundamentals and valuation tables, each with how many rows and how recent the newest read is.',
+    ],
+  },
+  {
     version: '0.207.0',
     date: '2026-12-11',
     title: 'Train 51: the price tile says which session, replay for Strategy and Markets, dividends read stored rows first, and more',

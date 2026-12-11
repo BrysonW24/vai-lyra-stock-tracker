@@ -1,5 +1,6 @@
 'use client';
 
+import { dayLabel } from '@/lib/local-day';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { formatCurrency } from '@/lib/format';
@@ -25,6 +26,10 @@ interface TradeLog {
   source: string | null;
   created_at: string;
   undone_at: string | null;
+  /** The day the reader said they bought (YYYY-MM-DD), when it was not the day it was logged. */
+  traded_on?: string;
+  /** A brokerage fee the reader typed; already inside cash_delta. */
+  fee?: number;
   /** What the trade was priced in. Null on rows from before migration 027, which were USD. */
   currency?: string | null;
 }
@@ -167,8 +172,14 @@ export function TradeLogView() {
                 return (
                   <tr key={log.id} className="border-t border-line max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-3 max-md:gap-y-1 max-md:px-3 max-md:py-2">
                     <td className="px-2.5 py-1.5 align-top text-ink-3 max-md:order-3 max-md:basis-full max-md:p-0">
-                      {when.toLocaleDateString(undefined, { day: '2-digit', month: 'short' })}{' '}
-                      {when.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+                      {log.traded_on ? (
+                        dayLabel(log.traded_on)
+                      ) : (
+                        <>
+                          {when.toLocaleDateString(undefined, { day: '2-digit', month: 'short' })}{' '}
+                          {when.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+                        </>
+                      )}
                     </td>
                     <td className="px-2.5 py-1.5 align-top max-md:order-1 max-md:p-0">
                       <span className="font-mono font-semibold text-ink">{log.side.toUpperCase()} {log.symbol}</span>
@@ -176,7 +187,7 @@ export function TradeLogView() {
                         {Math.round(log.quantity_delta * 100) / 100} sh
                       </span>
                     </td>
-                    <td className="px-2.5 py-1.5 text-right align-top font-mono text-ink-2 max-md:order-4 max-md:p-0 max-md:before:text-ink-dim max-md:before:content-['Cash_out_']">{formatCurrency(log.notional_value, log.currency ?? 'USD')}</td>
+                    <td className="px-2.5 py-1.5 text-right align-top font-mono text-ink-2 max-md:order-4 max-md:p-0 max-md:before:text-ink-dim max-md:before:content-['Cash_out_']">{formatCurrency(Math.abs(log.cash_delta), log.currency ?? 'USD')}</td>
                     <td className="px-2.5 py-1.5 text-right align-top font-mono text-ink-3 max-md:order-4 max-md:p-0 max-md:before:text-ink-dim max-md:before:content-['Fill_']">{formatCurrency(log.fill_price, log.currency ?? 'USD')}</td>
                     <td className="px-2.5 py-1.5 text-right align-top max-md:order-2 max-md:ml-auto max-md:p-0">
                       <span className={applied ? 'text-positive' : 'text-ink-dim line-through'}>{applied ? 'applied' : 'undone'}</span>

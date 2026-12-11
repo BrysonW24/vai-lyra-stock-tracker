@@ -63,6 +63,8 @@ export interface GoalProgress {
   headline: string;
   /** Plain-English second line: what would move you toward it. */
   subline: string;
+  /** The pace sentence alone (no return sentence in front), for a screen that has already said there is no book. */
+  paceLine: string;
   /** Just the return sentence ("Up 12% on the $1,200 you put in."), for a card with no goal that draws no pace. */
   returnLine: string;
 }
@@ -141,7 +143,8 @@ export function computeGoalProgress(input: GoalInput): GoalProgress {
     monthsToTargetAtContribution !== null
       ? `${fmt(remaining)} to go - about ${monthsToTargetAtContribution} month${monthsToTargetAtContribution === 1 ? '' : 's'} on your top-ups alone.`
       : `${fmt(remaining)} to go. Set a monthly top-up to see a pace to target.`;
-  const subline = `${returnBit}. ${paceBit}${goalLabel ? ` Goal: ${goalLabel}.` : ''}`;
+  const paceLine = `${paceBit}${goalLabel ? ` Goal: ${goalLabel}.` : ''}`;
+  const subline = `${returnBit}. ${paceLine}`;
 
   return {
     equity: round2(equity),
@@ -160,6 +163,7 @@ export function computeGoalProgress(input: GoalInput): GoalProgress {
     pace,
     headline,
     subline,
+    paceLine,
     returnLine: `${returnBit}.`,
   };
 }

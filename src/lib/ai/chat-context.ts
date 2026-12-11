@@ -283,7 +283,7 @@ export function buildSoloDeviceGrounding(context: SoloDeviceContext, data: Dashb
   }
 
   if (context.watchlist.length === 0) {
-    lines.push('WATCHLIST: none added on this device.');
+    lines.push("WATCHLIST: none added on this device. The names in TOP SIGNALS are the scan's, not the reader's watchlist: never call one a watchlist entry.");
   } else {
     lines.push('WATCHLIST (device-local):');
     for (const item of context.watchlist.slice(0, 30)) {
@@ -377,7 +377,9 @@ export function buildGrounding(
     lines.push('HOLDINGS: none added.');
   }
 
-  if (data.watchlist.length > 0) {
+  if (data.watchlist.length === 0) {
+    lines.push("WATCHLIST: none added. The names in TOP SIGNALS are the scan's, not the reader's watchlist: never call one a watchlist entry.");
+  } else {
     lines.push('WATCHLIST:');
     for (const w of data.watchlist.slice(0, 12)) {
       // No distance for a score-only rule or a level that could not be checked.

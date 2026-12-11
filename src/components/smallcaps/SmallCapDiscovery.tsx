@@ -76,7 +76,7 @@ function CompanyRow({ company, theme, open, onToggle }: CompanyRowProps) {
         <TickerLogo symbol={company.symbol} companyName={company.name} size={13} />
         <span className="shrink-0 font-mono text-[11px] max-md:text-xs font-semibold text-ink">{company.symbol}</span>
         {/* On a phone the name takes the line under the ticker, whole; beside the score it was squeezed to a few pixels. */}
-        <span className="min-w-0 flex-1 md:truncate text-[10px] max-md:text-xs text-ink-3 max-md:order-last max-md:basis-full">{company.name}</span>
+        <span className="min-w-0 flex-1 text-[10px] max-md:text-xs text-ink-3 max-md:order-last max-md:basis-full">{company.name}</span>
         <span className="shrink-0 text-[10px] max-md:text-xs max-md:ml-auto" title={theme.name} aria-hidden>
           {theme.emoji}
         </span>
@@ -101,7 +101,7 @@ function CompanyRow({ company, theme, open, onToggle }: CompanyRowProps) {
           <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
             {breakdown.map((cell) => (
               <div key={cell.label} className="rounded-cell border border-line-strong bg-panel p-1.5">
-                <p className="md:truncate text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">{cell.label}</p>
+                <p className="text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">{cell.label}</p>
                 <p className={`numeric mt-0.5 font-mono text-xs font-semibold ${cell.tone}`}>{cell.value}</p>
               </div>
             ))}
@@ -153,10 +153,10 @@ function ResearchCandidateRow({ candidate }: { candidate: SmallCapResearchCandid
       <div className="flex items-center gap-2">
         <TickerLogo symbol={candidate.symbol} companyName={candidate.name} size={14} />
         <div className="min-w-0 flex-1">
-          <p className="md:truncate font-mono text-[12px] font-semibold text-ink">
+          <p className="font-mono text-[12px] font-semibold text-ink">
             {candidate.symbol} <span className="font-sans text-[10px] max-md:text-xs font-normal text-ink-3">{candidate.name}</span>
           </p>
-          <p className="md:truncate text-[10px] max-md:text-xs text-ink-3">{candidate.vertical}</p>
+          <p className="text-[10px] max-md:text-xs text-ink-3">{candidate.vertical}</p>
         </div>
         <span className={`numeric font-mono text-base font-semibold ${scoreTone(candidate.score.totalScore)}`}>
           {candidate.score.totalScore}
@@ -174,7 +174,7 @@ function ResearchCandidateRow({ candidate }: { candidate: SmallCapResearchCandid
         ))}
       </div>
 
-      <p className="mt-1.5 md:line-clamp-2 text-[10px] max-md:text-xs leading-snug text-ink-2">{candidate.evidenceSummary}</p>
+      <p className="mt-1.5 text-[10px] max-md:text-xs leading-snug text-ink-2">{candidate.evidenceSummary}</p>
 
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs uppercase tracking-[0.1em] text-ink-2">
@@ -290,7 +290,7 @@ export function SmallCapDiscovery({ buckets, themesBySlug, research }: SmallCapD
             ['Flagged risky', flaggedRisky, 'text-negative-soft'],
           ] as const).map(([label, value, tone]) => (
             <div key={label} className="rounded-cell border border-line-strong bg-panel p-2 max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-3">
-              <p className="md:truncate text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">{label}</p>
+              <p className="text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">{label}</p>
               <p className={`numeric mt-0.5 font-mono text-sm font-semibold max-sm:mt-0 md:text-base ${tone}`}>{value}</p>
             </div>
           ))}

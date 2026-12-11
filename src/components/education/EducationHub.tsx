@@ -132,7 +132,7 @@ export function EducationHub({ signals }: EducationHubProps) {
           <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8190a0]">
             Filter by category
           </div>
-          <div className="grid grid-cols-4 gap-1">
+          <div className="grid grid-cols-2 gap-1 min-[420px]:grid-cols-4">
             <button
               onClick={() => setCategoryFilter(null)}
               className={`rounded px-1.5 py-1 text-center font-mono text-[11px] leading-tight transition ${

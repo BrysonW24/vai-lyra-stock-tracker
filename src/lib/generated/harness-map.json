@@ -494,7 +494,8 @@
         "src/lib/use-split-history.ts",
         "src/lib/request-holding-actions.ts",
         "src/lib/request-quote.ts",
-        "src/app/api/holdings"
+        "src/app/api/holdings",
+        "src/lib/fundamentals-live.ts"
       ],
       "chains": [
         "data-integrity"
@@ -757,7 +758,9 @@
         "src/app/watchlist/",
         "src/app/wire/",
         "src/app/today/",
-        "src/app/disclaimer/"
+        "src/app/disclaimer/",
+        "src/app/data/",
+        "src/lib/stored-tables.ts"
       ],
       "chains": [
         "ux-surface"

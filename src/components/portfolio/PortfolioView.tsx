@@ -348,6 +348,11 @@ export function PortfolioView({ data, firstView: startShort = false }: { data: D
         </section>
         {notPriced && <p className="px-1 font-mono text-[11px] max-md:text-xs text-accent">{notPriced} - left out of value, cost and P/L.</p>}
         {noCost && !pricesPending && <p className="px-1 font-mono text-[11px] max-md:text-xs text-accent">{noCost}</p>}
+        {holdings.some((h) => h.splitNote) && !pricesPending && (
+          <p className="px-1 text-[11px] max-md:text-xs text-ink-3" data-testid="split-footnote">
+            {"Cost basis, Avg Price and gain use each holding's shares and price as the note on its row says: counted in today's shares, used as saved, or left out when Lyra cannot tell."}
+          </p>
+        )}
         {/* A phone gets one stat to a row (label left, figure right, never cut); from a tablet up, tiles. */}
         {(() => {
           const statGrid = (
@@ -463,6 +468,7 @@ export function PortfolioView({ data, firstView: startShort = false }: { data: D
                             <TickerLogo symbol={holding.symbol} size={16} />
                             {holding.symbol} <ArrowUpRight size={11} />
                           </Link>
+                          {holding.splitNote && <p className="mt-1 max-w-xs whitespace-normal font-sans text-[11px] font-normal leading-4 text-ink-3" data-testid="split-note">{holding.splitNote}</p>}
                         </td>
                         <td className="px-3 py-2 text-ink-2">
                           {statusFor(holding).due ? (
@@ -558,6 +564,7 @@ export function PortfolioView({ data, firstView: startShort = false }: { data: D
                         </div>
                         <p className="shrink-0 font-mono text-[11px] max-md:text-xs text-accent">{waitingFor(holding) ? '' : holding.retired ? 'not priced' : holding.scanned === false ? 'price only' : holding.suggestedAction}</p>
                       </div>
+                      {holding.splitNote && <p className="mt-1 text-xs leading-5 text-ink-3" data-testid="split-note">{holding.splitNote}</p>}
                       {/* The reader's own plan first, then weight; gain against cost last. */}
                       <p className={`mt-1 break-words text-xs leading-5 ${statusFor(holding).due ? 'text-accent' : 'text-ink'}`}>{statusFor(holding).text}</p>
                       {waitingFor(holding) ? (

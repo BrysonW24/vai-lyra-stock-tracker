@@ -6,6 +6,7 @@ import type { IntelligenceItem, Sentiment } from '@/lib/intelligence';
 import type { CalendarEvent } from '@/lib/calendar';
 import { SourceFavicon } from '@/components/SourceFavicon';
 import { formatNumber, formatSignedNumber, formatVolumeRatio, relativeTime } from '@/lib/format';
+import { TAP_INLINE } from '@/lib/tap';
 
 const SENTIMENT_DOT: Record<Sentiment, string> = {
   positive: 'bg-positive',
@@ -129,7 +130,7 @@ export function TickerInsightsPanel({ signal, news, newsSource, events, eventsSo
           // for a name that reports on a known cycle (row 426, V4-032).
           <p className="mt-1 text-[11px] leading-snug text-ink-3">
             No earnings date for {signal.symbol} in the next {CALENDAR_AHEAD_DAYS} days of the calendar.{' '}
-            <Link prefetch={false} href="/calendar" className="text-accent underline underline-offset-2">
+            <Link prefetch={false} href="/calendar" className={`text-accent underline underline-offset-2 ${TAP_INLINE}`}>
               Open the calendar
             </Link>
           </p>
