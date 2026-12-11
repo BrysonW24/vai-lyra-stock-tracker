@@ -63,7 +63,8 @@ describe('/subscribe follows the theme (row 619)', () => {
   });
 
   it('in dark, every light colour on the page, form and error banner takes a theme token', async () => {
-    for (const params of [{}, { confirmed: '0' }, { confirmed: '1' }]) {
+    const states: Record<string, string>[] = [{}, { confirmed: '0' }, { confirmed: '1' }];
+    for (const params of states) {
       const { container, rules } = await renderSubscribe(params);
       const uses = lightUses(container);
       expect(uses.length).toBeGreaterThan(10);
