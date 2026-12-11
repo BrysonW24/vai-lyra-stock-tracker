@@ -8,7 +8,7 @@ import type { BriefingBook } from '@/lib/updates/book';
 import { itemSymbols, personalise } from '@/lib/updates/personalise';
 import { useCompanySizes } from '@/lib/updates/use-company-sizes';
 import { loadDeviceProfile } from '@/lib/preferences/device';
-import type { CapTier } from '@/lib/preferences/profile';
+import { normaliseProfile, type CapTier } from '@/lib/preferences/profile';
 import { writtenBy } from '@/lib/updates/view';
 import { pageTitleClass, panelClass, panelSoftClass, tagPillClass } from '@/lib/ui';
 import { useDeviceSymbols } from '@/components/briefing/useDeviceSymbols';
@@ -25,6 +25,28 @@ export function useBookSymbols(book: BriefingBook = { mode: 'none' }): string[] 
   const device = useDeviceSymbols(book.mode === 'device');
   if (book.mode === 'account') return book.symbols;
   return book.mode === 'device' ? device : [];
+}
+
+/** Account choices belong to the account, even on a fresh device with no local profile. */
+export function useBriefingCapTiers(mode: BriefingBook['mode']): CapTier[] {
+  const [capTiers, setCapTiers] = useState<CapTier[]>([]);
+  useEffect(() => {
+    if (mode === 'device') {
+      setCapTiers(loadDeviceProfile().capTiers);
+      return;
+    }
+    setCapTiers([]);
+    if (mode !== 'account') return;
+    let active = true;
+    fetch('/api/preferences', { cache: 'no-store' })
+      .then(async (response) => response.ok ? response.json() : null)
+      .then((body: { ok?: boolean; profile?: unknown } | null) => {
+        if (active && body?.ok) setCapTiers(normaliseProfile(body.profile).capTiers);
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [mode]);
+  return capTiers;
 }
 
 const MODEL_NAMES: Record<string, string> = {
@@ -115,10 +137,8 @@ function provenance(briefing: Briefing): string {
  * same order the reader's Telegram or email copy uses (src/lib/updates/personalise.ts mirrors the
  * worker's) - and the rest follow in their sections.
  */
-export function BriefingBody({ briefing, symbols = [] }: { briefing: Briefing; symbols?: string[] }) {
-  // The company sizes chosen on this device order the items inside each group; read after hydration.
-  const [capTiers, setCapTiers] = useState<CapTier[]>([]);
-  useEffect(() => setCapTiers(loadDeviceProfile().capTiers), []);
+export function BriefingBody({ briefing, symbols = [], capTiers = [] }: { briefing: Briefing; symbols?: string[]; capTiers?: CapTier[] }) {
+  // The account choice, or the Solo device choice, orders items inside each group.
   const itemSymbolList = useMemo(() => briefing.items.flatMap((item) => [...itemSymbols(item)]), [briefing]);
   const sizeOf = useCompanySizes(itemSymbolList, capTiers.length > 0);
   const personal = personalise(briefing.items, { holdings: symbols, topics: [], capTiers, sizeOf });
@@ -215,6 +235,7 @@ export function BriefingAge({ date }: { date: string }) {
 export function BriefingView({ briefings, source, book }: BriefingViewProps) {
   const [openDate, setOpenDate] = useState<string | null>(null);
   const symbols = useBookSymbols(book);
+  const capTiers = useBriefingCapTiers(book?.mode ?? 'none');
   const [latest, ...earlier] = briefings;
 
   return (
@@ -247,7 +268,7 @@ export function BriefingView({ briefings, source, book }: BriefingViewProps) {
               {briefingDayLabel(latest.date)}
               <BriefingAge date={latest.date} />
             </h2>
-            <BriefingBody briefing={latest} symbols={symbols} />
+            <BriefingBody briefing={latest} symbols={symbols} capTiers={capTiers} />
           </div>
 
           {earlier.length > 0 && (
@@ -270,7 +291,7 @@ export function BriefingView({ briefings, source, book }: BriefingViewProps) {
                     </button>
                     {open && (
                       <div className="pt-2">
-                        <BriefingBody briefing={briefing} symbols={symbols} />
+                        <BriefingBody briefing={briefing} symbols={symbols} capTiers={capTiers} />
                       </div>
                     )}
                   </div>
