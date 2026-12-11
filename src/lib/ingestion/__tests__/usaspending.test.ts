@@ -162,17 +162,20 @@ describe('usaspending · mergeAwards', () => {
 });
 
 describe('usaspending · resolveGovAwards (provenance)', () => {
-  it('reports source=sample when the live pull is empty', async () => {
+  it('returns no awards, never the sample, when the live pull is empty (V4-059)', async () => {
     const resolved = await resolveGovAwards({ fetchImpl: fakeFetch([], { ok: false, status: 500 }), retrySleep: noSleep });
-    expect(resolved.source).toBe('sample');
+    expect(resolved.source).toBe('none');
     expect(resolved.liveAwardCount).toBe(0);
-    expect(resolved.awards.length).toBe(GOV_AWARDS.length);
+    expect(resolved.awards).toEqual([]);
   });
 
   it('reports source=mixed when some live awards merge with retained sample', async () => {
     const resolved = await resolveGovAwards({ fetchImpl: echoFetch, now: new Date('2026-07-16T00:00:00Z') });
     expect(resolved.liveAwardCount).toBeGreaterThan(0);
-    expect(['mixed', 'live']).toContain(resolved.source);
+    expect(resolved.source).toBe('live');
+    // Every returned award is live: no sample row rides along as if real (V4-059).
+    expect(resolved.awards.every((a) => a.id.startsWith('usa-'))).toBe(true);
+    expect(resolved.awards).toHaveLength(resolved.liveAwardCount);
     // Provenance is explicit and the fetch timestamp is surfaced for staleness disclosure.
     expect(resolved.fetchedAt).toBe('2026-07-16T00:00:00.000Z');
   });

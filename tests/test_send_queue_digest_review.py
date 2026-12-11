@@ -51,7 +51,7 @@ def test_with_the_queue_on_a_second_run_sends_nothing_and_the_first_is_recorded(
     first_repo = make()
     first_repo.client = _client(rows)
     assert send(first_repo) == 1
-    assert [r["status"] for r in rows] == ["sent"] and rows[0]["kind"] == job
+    assert [r["status"] for r in rows] == ["sent"] and rows[0]["slot"] in ("morning", "evening") and rows[0]["kind"].startswith("daily_digest" if job == "digest" else "monthly_review")
     second_repo = make()
     second_repo.client = _client(rows)
     assert send(second_repo) == 0  # the slot is taken: nothing dispatched
@@ -79,9 +79,9 @@ def test_with_the_queue_off_nothing_changes(monkeypatch, job):
 def test_a_refused_send_hands_the_slot_back_for_the_next_firing():
     rows: list[dict] = []
     queue = SendQueue(_client(rows))
-    result = queued_send(queue, "u1", "digest", "daily_digest", THURSDAY.date(), THURSDAY, lambda: DispatchResult(attempted=True, ok=False, error_message="x"))
+    result = queued_send(queue, "u1", "daily_digest", "evening", THURSDAY.date(), THURSDAY, lambda: DispatchResult(attempted=True, ok=False, error_message="x"))
     assert result is not None and rows[0]["status"] == "due"
-    assert queue.claim("u1", "digest", "daily_digest", THURSDAY.date(), THURSDAY) is True  # claimable again
+    assert queue.claim("u1", "daily_digest", "evening", THURSDAY.date(), THURSDAY) is True  # claimable again
 
 
 def test_a_send_that_raises_frees_the_slot_and_still_raises():
@@ -92,10 +92,19 @@ def test_a_send_that_raises_frees_the_slot_and_still_raises():
         raise RuntimeError("down")
 
     with pytest.raises(RuntimeError):
-        queued_send(queue, "u1", "digest", "daily_digest", THURSDAY.date(), THURSDAY, boom)
+        queued_send(queue, "u1", "daily_digest", "evening", THURSDAY.date(), THURSDAY, boom)
     assert rows[0]["status"] == "due"
 
 
 def test_without_a_queue_queued_send_is_just_the_send():
     sentinel = object()
-    assert queued_send(None, "u1", "digest", "daily_digest", THURSDAY.date(), THURSDAY, lambda: sentinel) is sentinel
+    assert queued_send(None, "u1", "daily_digest", "evening", THURSDAY.date(), THURSDAY, lambda: sentinel) is sentinel
+
+
+def test_a_slot_the_table_would_refuse_is_refused_here_too():
+    """The 10 Dec nightly: the digest queued under slot 'daily_digest', the table's check allows only morning and
+    evening, and the digest failed every night once ENABLE_SEND_QUEUE was on. The in-memory table has no check."""
+    queue = SendQueue(_client([]))
+    with pytest.raises(ValueError, match="morning"):
+        queue.add("u1", "daily_digest", "daily_digest", THURSDAY.date(), THURSDAY)
+    queue.add("u1", "daily_digest", "evening", THURSDAY.date(), THURSDAY)  # the right shape is accepted

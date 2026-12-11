@@ -53,7 +53,7 @@ describe('the symbol list', () => {
       ['Other names Lyra scans', ['ADBE', 'AMD']],
     ]);
     expect(picked()).toEqual(['NVDA', '200']);
-    expect(document.querySelector('[data-not-scanned]')?.textContent).toBe('BHP.AX, CBA.AX are not in this list: Lyra does not scan them, and a plan here starts from a scanned price.');
+    expect(document.querySelector('[data-not-scanned]')?.textContent).toBe('BHP.AX, CBA.AX are not in this list: Lyra does not scan them. Type one in the box above to plan from your own entry price.');
   });
 
   it('stays one plain list when the reader has no names yet', () => {

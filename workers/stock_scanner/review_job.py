@@ -406,7 +406,7 @@ def send_periodic_reviews(
             if target.notification_type == "monthly_review":
                 body = add_goal_standing(repo, settings.default_timeframe, user_id, body, now)
             dedupe_key = f"{target.notification_type}:{user_id}:{target.period_key}"
-            result = queued_send(queue, user_id, "review", f"{target.notification_type}:{target.period_key}", reader_date(now, user_id), now, lambda: dispatch_notification(
+            result = queued_send(queue, user_id, f"{target.notification_type}:{target.period_key}", "evening", reader_date(now, user_id), now, lambda: dispatch_notification(
                 settings,
                 user_id=user_id,
                 symbol="PORTFOLIO",

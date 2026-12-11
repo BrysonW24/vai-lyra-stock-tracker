@@ -98,6 +98,8 @@ export interface ScannerRun {
   portfolioOverlaysCreated: number;
   watchlistOverlaysCreated: number;
   alertsSent: number;
+  /** A newer scan has started and not finished: every figure above is from the last finished run. */
+  scanning?: boolean;
 }
 
 export interface AlertRow {
@@ -161,6 +163,8 @@ export interface PortfolioHolding {
    *  must render them as "not scanned" - never as a measured 0 (RSI 0.0 reads as an
    *  extreme oversold reading; 2026-08-11 audit). Absent = scanned. */
   scanned?: boolean;
+  /** Stamp of the newest bar or quote behind currentPrice (row 517); absent when there is none. */
+  priceAsOf?: string | null;
   /** Lyra no longer covers the name, so the row has no price and no value. */
   retired?: boolean;
   riskState: 'low_risk' | 'neutral' | 'watch' | 'elevated_risk' | 'invalidated' | 'overextended' | 'opportunity';
@@ -196,6 +200,8 @@ export interface WatchlistRow {
    *  must render "not scanned" instead of measured-looking zeros (2026-08-14 audit).
    *  Absent = scanned. */
   scanned?: boolean;
+  /** Stamp of the newest bar or quote behind currentPrice (row 517); absent when there is none. */
+  priceAsOf?: string | null;
   rsi: number;
   macdHistogram: number;
   volumeRatio: number;

@@ -1,0 +1,75 @@
+// @vitest-environment jsdom
+/**
+ * Row 429 (audit V4-039, V4-040, V4-042): the plan page for someone new to it. Any ticker can be
+ * planned, with a note when Lyra does not score it; the result says it is an example from the
+ * reader's own numbers and works one through; a missing stop is a visible prompt with a starting
+ * point. (V4-041, the unmeasured expected return, is "Not enough history yet": plan-phone.test.tsx.)
+ */
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TradePlanCard, type PlanSymbolContext } from '@/components/plan/TradePlanCard';
+import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
+
+vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false, createSupabaseBrowserClient: () => null }));
+
+beforeEach(() => installMemoryStorage());
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const outcome = { winRatePct: 55, avgWinPct: 9, avgLossPct: 5 };
+const names: PlanSymbolContext[] = [
+  { symbol: 'AMD', name: 'Advanced Micro Devices', close: 160, status: 'strong_setup', outcome, provenance: 'illustrative' },
+  { symbol: 'NVDA', name: 'Nvidia', close: 200, status: 'strong_setup', outcome, provenance: 'illustrative' },
+];
+const card = () =>
+  render(<TradePlanCard symbols={names} defaultAccountSize={10000} baseCurrency="USD" defaultMaxPositionPct={20} crossCurrencyDefault={false} hasCapitalOnFile />);
+const symbolBox = () => screen.getByLabelText('Symbol') as HTMLSelectElement;
+const entryBox = () => screen.getByLabelText(/^Entry/) as HTMLInputElement;
+
+describe('any ticker can be planned (V4-039)', () => {
+  it('plans a ticker Lyra does not score, says so, and starts its entry blank', () => {
+    card();
+    fireEvent.change(screen.getByLabelText('Any other ticker'), { target: { value: 'bhp.ax' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Plan it' }));
+    expect(symbolBox().value).toBe('BHP.AX');
+    expect(entryBox().value).toBe('0');
+    expect(document.querySelector('[data-unscored]')?.textContent).toContain('Lyra does not score BHP.AX');
+    fireEvent.change(entryBox(), { target: { value: '40' } });
+    expect(screen.getByText('Plan for BHP.AX')).toBeTruthy();
+    expect(screen.getByText('Size')).toBeTruthy();
+  });
+
+  it('a typed ticker Lyra does scan opens at its scanned price, with no unscored note', () => {
+    card();
+    fireEvent.change(screen.getByLabelText('Any other ticker'), { target: { value: 'nvda' } });
+    fireEvent.keyDown(screen.getByLabelText('Any other ticker'), { key: 'Enter' });
+    expect(symbolBox().value).toBe('NVDA');
+    expect(entryBox().value).toBe('200');
+    expect(document.querySelector('[data-unscored]')).toBeNull();
+  });
+
+  it('the type box and its button are 44px tall', () => {
+    card();
+    expect(screen.getByLabelText('Any other ticker').className).toContain('min-h-[44px]');
+    expect(screen.getByRole('button', { name: 'Plan it' }).className).toContain('min-h-[44px]');
+  });
+});
+
+describe('the result explains itself (V4-040, V4-042)', () => {
+  it('says it is an example from the reader\'s numbers, and works the risk through with them', () => {
+    card();
+    expect(screen.getByText('Example position size, from your numbers')).toBeTruthy();
+    expect(document.querySelector('[data-worked-example]')?.textContent).toBe('With $10,000.00 and risk at 1%, a stop being hit should cost no more than $100.00.');
+  });
+
+  it('a missing stop is a visible prompt, and the example stop fills the box and shows the worst case', () => {
+    card();
+    expect(screen.getByRole('note').textContent).toContain('Add a stop to see your worst case');
+    fireEvent.click(screen.getByRole('button', { name: 'Use an example stop, 10% below entry' }));
+    expect((screen.getByLabelText('Stop') as HTMLInputElement).value).toBe('144');
+    expect(screen.queryByText('Add a stop to see your worst case')).toBeNull();
+    expect(screen.getByText('Worst case (stop hit)').parentElement?.lastElementChild?.textContent).toMatch(/^\$[\d,.]+$/);
+  });
+});

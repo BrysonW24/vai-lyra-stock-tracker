@@ -82,11 +82,11 @@ describe('row 564: plain words on the home tiles', () => {
 });
 
 describe('V5-008: the Finish button is the end of the tour', () => {
-  it('scene 5 of 6 says Continue, and only the last scene finishes', () => {
+  it('scene 3 of 4 says Continue, and only the last scene finishes', () => {
     render(<ActivationSequence mode="intro" onDone={() => {}} />);
     const button = (label: RegExp) => Array.from(document.querySelectorAll('button')).find((b) => label.test(b.textContent ?? ''));
-    for (let i = 0; i < 4; i++) fireEvent.click(button(/^Continue/)!);
-    expect(document.body.textContent).toContain('Tour 5 of 6');
+    for (let i = 0; i < 2; i++) fireEvent.click(button(/^Continue/)!);
+    expect(document.body.textContent).toContain('Tour 3 of 4');
     expect(button(/^Finish$/)).toBeUndefined();
     expect(button(/^Continue/)).toBeDefined();
   });
