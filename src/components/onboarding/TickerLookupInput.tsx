@@ -57,16 +57,16 @@ export function TickerLookupInput({
   const [error, setError] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
-  // The dot comes from the scan's own names, never from the suggestion list. Solo has no hourly scan,
-  // and until the names are read (or when they cannot be) nothing is marked.
+  // The dot comes from the current active scan switch, not the most recent stored signal. A disabled
+  // name may still have a score in history. Solo and an unreadable scan switch show no dot.
   const account = isSupabaseConfigured();
   const [scanned, setScanned] = useState<Set<string> | null>(null);
   useEffect(() => {
     if (!account) return;
     let live = true;
-    fetch('/api/names-scored')
-      .then((res) => res.json())
-      .then((body: { symbols?: string[] | null }) => live && body.symbols && setScanned(new Set(body.symbols)))
+    fetch('/api/names-scored?active=1')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body: { activeSymbols?: string[] | null } | null) => live && body?.activeSymbols && setScanned(new Set(body.activeSymbols)))
       .catch(() => {});
     return () => {
       live = false;
@@ -174,7 +174,7 @@ export function TickerLookupInput({
                   <span className="truncate text-[11px] text-ink-3">{s.name}</span>
                   {(s.exchange || s.currency) && <span className="shrink-0 font-mono text-[11px] text-ink-3" data-testid="listing">{[s.exchange, s.currency].filter(Boolean).join(' · ')}</span>}
                   <SuggestionNote stock={s} />
-                  {scanned?.has(s.symbol) && <span className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-positive" title="Scanned about twice an hour" />}
+                  {scanned?.has(s.symbol) && <span className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-positive" title="Enabled in the scan schedule at last check" />}
                 </button>
               ))}
             </div>

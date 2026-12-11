@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { getDashboardData } from '@/lib/data';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 /**
  * How many names Lyra has a score for right now - the same count the ticker page states for a name
@@ -20,13 +21,29 @@ interface Scored {
   symbols: string[];
 }
 
-export async function GET() {
+/** Current scan switch, separate from a name's last stored score. Never cache it with the hourly count. */
+async function activeScanSymbols(): Promise<string[] | null> {
+  const client = await createSupabaseServerClient();
+  if (!client) return null;
+  const { data, error } = await client.from('stock_tickers')
+    .select('symbol').eq('is_active', true).eq('scan_enabled', true).order('symbol').limit(500);
+  // A full page may be truncated by a provider cap; do not claim to know the whole active set.
+  if (error || !data || data.length === 500) return null;
+  return data.map((row) => row.symbol);
+}
+
+export async function GET(request: Request) {
+  if (new URL(request.url).searchParams.get('active') === '1') {
+    const activeSymbols = await activeScanSymbols().catch(() => null);
+    return NextResponse.json({ ok: true, activeSymbols }, { headers: { 'Cache-Control': 'private, no-store' } });
+  }
   const nothing = () => NextResponse.json({ ok: true, count: null, categories: null, symbols: null });
   try {
     const kept = await cacheGet<Scored>(KEY);
     if (kept) return NextResponse.json({ ok: true, ...kept });
     const data = await getDashboardData();
-    if (data.mode !== 'supabase' || data.signals.length === 0) return nothing();
+    if (data.mode !== 'supabase') return nothing();
+    if (data.signals.length === 0) return nothing();
     const categoryOf = new Map(data.tickers.map((ticker) => [ticker.symbol, ticker.category]));
     const categories: Record<string, number> = {};
     for (const { symbol } of data.signals) {

@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getDashboardData = vi.fn();
 vi.mock('@/lib/data', () => ({ getDashboardData: () => getDashboardData() }));
+const createSupabaseServerClient = vi.fn();
+vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: () => createSupabaseServerClient() }));
 const kept = new Map<string, unknown>();
 vi.mock('@/lib/cache', () => ({
   cacheGet: async (key: string) => kept.get(key) ?? null,
@@ -10,11 +12,19 @@ vi.mock('@/lib/cache', () => ({
 
 import { GET } from '@/app/api/names-scored/route';
 
-const count = async () => ((await (await GET()).json()) as { count: number | null }).count;
+const ordinaryRequest = () => new Request('http://localhost/api/names-scored');
+const count = async () => ((await (await GET(ordinaryRequest())).json()) as { count: number | null }).count;
+const activeBody = async () => (await (await GET(new Request('http://localhost/api/names-scored?active=1'))).json()) as { activeSymbols: string[] | null };
+const active = vi.fn();
+const eq = vi.fn(() => query);
+const query = { select: () => query, eq, order: () => query, limit: () => active() };
 
 describe('how many names are scored', () => {
   beforeEach(() => {
     getDashboardData.mockReset();
+    createSupabaseServerClient.mockReset().mockResolvedValue({ from: () => query });
+    active.mockReset().mockResolvedValue({ data: [{ symbol: 'NVDA' }], error: null });
+    eq.mockClear();
     kept.clear();
   });
 
@@ -28,6 +38,33 @@ describe('how many names are scored', () => {
     expect(await count()).toBe(2);
     expect(await count()).toBe(2);
     expect(getDashboardData).toHaveBeenCalledTimes(1);
+    expect(createSupabaseServerClient).not.toHaveBeenCalled();
+  });
+
+  it('keeps historical scored counts while removing a just-disabled name from the live badge set', async () => {
+    getDashboardData.mockResolvedValue({ mode: 'supabase', tickers: [{ symbol: 'NVDA', category: 'technology' }], signals: [{ symbol: 'NVDA' }] });
+    expect(await count()).toBe(1);
+    expect(await activeBody()).toMatchObject({ activeSymbols: ['NVDA'] });
+    active.mockResolvedValue({ data: [], error: null });
+    expect(await activeBody()).toMatchObject({ activeSymbols: [] });
+    expect(await count()).toBe(1);
+    expect(getDashboardData).toHaveBeenCalledTimes(1);
+    expect(active).toHaveBeenCalledTimes(2);
+    expect(eq).toHaveBeenCalledWith('is_active', true);
+    expect(eq).toHaveBeenCalledWith('scan_enabled', true);
+  });
+
+  it('does not claim an active name when provider state is unavailable', async () => {
+    getDashboardData.mockResolvedValue({ mode: 'supabase', tickers: [{ symbol: 'NVDA', category: 'technology' }], signals: [{ symbol: 'NVDA' }] });
+    active.mockResolvedValue({ data: null, error: { message: 'unavailable' } });
+    expect(await activeBody()).toMatchObject({ activeSymbols: null });
+    expect(createSupabaseServerClient).toHaveBeenCalledTimes(1);
+    expect(getDashboardData).not.toHaveBeenCalled();
+  });
+
+  it('can name the enabled schedule even before the first completed scan', async () => {
+    getDashboardData.mockResolvedValue({ mode: 'supabase', tickers: [{ symbol: 'NVDA' }], signals: [] });
+    expect(await activeBody()).toMatchObject({ activeSymbols: ['NVDA'] });
   });
 
   it('splits the same names by stored category, adding up to the count', async () => {
@@ -36,7 +73,7 @@ describe('how many names are scored', () => {
       tickers: [{ symbol: 'NVDA', category: 'ai_infrastructure' }, { symbol: 'AMD', category: 'semiconductor' }, { symbol: 'MU', category: 'semiconductor' }, { symbol: 'NOSIGNAL', category: 'software' }],
       signals: [{ symbol: 'NVDA' }, { symbol: 'AMD' }, { symbol: 'MU' }, { symbol: 'NEW' }],
     });
-    const body = (await (await GET()).json()) as { count: number; categories: Record<string, number> };
+    const body = (await (await GET(ordinaryRequest())).json()) as { count: number; categories: Record<string, number> };
     expect(body.count).toBe(4);
     expect((body as unknown as { symbols: string[] }).symbols).toEqual(['NVDA', 'AMD', 'MU', 'NEW']);
     expect(body.categories).toEqual({ ai_infrastructure: 1, semiconductor: 2, unknown: 1 });
