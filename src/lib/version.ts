@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.115',
+    date: '2026-12-11',
+    title: 'The radar stops logging a failed image request',
+    highlights: [
+      'Four company logos (Synopsys, Roper, Palo Alto Networks and Qualys) were requested from an address the logo service has no picture for, so the radar page logged a failed request on every load. They now use an address that has one.',
+    ],
+  },
+  {
     version: '0.195.0',
     date: '2026-12-11',
     title: 'Train 39: all seven Change my setup rows, watchlist and nav fixes, honest wording, three-item Home lists',
