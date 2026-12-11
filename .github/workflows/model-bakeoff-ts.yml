@@ -9,6 +9,8 @@ name: Model bake-off (chat and smart money)
 # database address, no Telegram or email credentials, no house-model key: nothing here can write to a
 # reader table or send a message, and the provider's error body is never read or logged. New catalog entries require a human
 # to verify free-tier eligibility and edit model-pool.json before the bake-off sends them prompts.
+# Scheduled Cloudflare runs rotate one reviewed model and use eight fixed smoke cases;
+# manual runs retain all twenty cases per selected model.
 on:
   schedule:
     - cron: '19 4 * * 1'
