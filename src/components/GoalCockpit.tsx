@@ -1,7 +1,7 @@
 import { TAP_INLINE } from '@/lib/tap';
 import Link from 'next/link';
 import { ArrowUpRight, Target, ShieldAlert, TrendingUp, TrendingDown, Sparkles, CheckCircle2, Wallet, type LucideIcon } from 'lucide-react';
-import { formatCurrency } from '@/lib/format';
+import { formatCurrency, formatPercent } from '@/lib/format';
 import type { GoalProgress, GoalPace } from '@/lib/goal';
 import type { PortfolioAction, ActionUrgency } from '@/lib/portfolio-actions';
 import type { Orientation, OrientationItem } from '@/lib/orientation';
@@ -121,7 +121,7 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
               )}
               {goal.returnKnown ? (
                 <span className={goal.returnDoubted ? 'text-ink-3' : returnPositive ? 'text-positive' : 'text-negative-soft'}>
-                  {returnPositive ? '+' : ''}{cur(goal.totalReturnDollars)} ({goal.totalReturnPct >= 0 ? '+' : ''}{goal.totalReturnPct}%) {goal.totalReturnDollars < 0 ? 'loss' : 'gain'}{goal.returnDoubted ? ' (split unchecked)' : ''}
+                  {returnPositive ? '+' : ''}{cur(goal.totalReturnDollars)} ({goal.totalReturnPct >= 0 ? '+' : ''}{formatPercent(goal.totalReturnPct)}) {goal.totalReturnDollars < 0 ? 'loss' : 'gain'}{goal.returnDoubted ? ' (split unchecked)' : ''}
                 </span>
               ) : report && isEmptyState ? null : (
                 <span>{goal.noReturn}</span>
