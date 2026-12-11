@@ -105,12 +105,12 @@ export function computeNextBestActions(
       symbol: s.symbol,
       // Named as the ticker page names it: the oversold-recovery score, not a momentum reading.
       title: `${s.symbol} scores ${Math.round(s.score)} - a strong oversold-recovery setup`,
-      detail: `${s.companyName ?? s.symbol} is not on your watchlist yet - track it to catch the trigger.`,
+      detail: `${s.companyName ?? s.symbol} is not on your watchlist yet. Add it to see when it reaches your level.`,
       cta: { label: 'Add to watchlist', addWatchlist: true },
     });
   }
 
-  // 3. Watchlist names at / approaching their target buy zone (opportunity).
+  // 3. Watchlist names at or approaching the reader's own level (opportunity).
   for (const w of watchlist) {
     if (w.triggerState === 'triggered' || w.triggerState === 'approaching') {
       const triggered = w.triggerState === 'triggered';
@@ -120,7 +120,7 @@ export function computeNextBestActions(
         tone: 'opportunity',
         priority: triggered ? 88 : 66,
         symbol: w.symbol,
-        title: `${w.symbol} is ${triggered ? 'at' : 'approaching'} its target buy zone`,
+        title: `${w.symbol} is ${triggered ? 'at' : 'approaching'} your level`,
         detail: triggered
           ? 'This is the trigger you set.'
           : `Distance ${w.distanceToTarget != null ? round1(Math.abs(w.distanceToTarget)) + '%' : 'closing'} - the setup you were waiting for is near.`,
