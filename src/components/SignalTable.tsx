@@ -387,7 +387,7 @@ export function SignalTable({
       </div>
 
       {!compact && (
-        <div role="group" aria-label="Filter the radar" className="flex gap-1 overflow-x-auto border-b border-line px-3 py-2 max-md:gap-2">
+        <div role="group" aria-label="Filter the radar" className="hidden gap-1 overflow-x-auto border-b border-line px-3 py-2 md:flex">
           {filterLabels.map((item) => (
             <button
               type="button"
@@ -405,6 +405,26 @@ export function SignalTable({
             </button>
           ))}
         </div>
+      )}
+      {!compact && (
+        <details className="border-b border-line md:hidden" data-mobile-filters>
+          <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-3 py-2 font-mono text-xs text-ink-title">
+            <ListFilter size={16} aria-hidden="true" /> Filter: {filterLabels.find((item) => item.value === filter)?.label}
+          </summary>
+          <div role="group" aria-label="Filter the radar on a phone" className="grid grid-cols-2 gap-2 px-3 pb-3">
+            {filterLabels.map((item) => (
+              <button
+                type="button"
+                aria-pressed={filter === item.value}
+                className={`min-h-11 rounded border px-3 py-2 text-left font-mono text-xs ${filter === item.value ? 'border-accent bg-accent-tint/80 text-accent' : 'border-line-strong bg-panel text-ink-3'}`}
+                onClick={() => setFilter(item.value)}
+                key={item.value}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </details>
       )}
       {!compact && (
         <p data-testid="radar-not-advice" className="border-b border-line px-3 py-2 text-xs text-ink-3">
