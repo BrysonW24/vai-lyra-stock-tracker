@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.197.147] - 2026-12-11
+
+A holding with no cost saves no fee.
+
+### Changed
+
+- In Add a holding, ticking I do not know my cost now empties and turns off the fees box and says why. A fee typed before the tick is no longer saved with a holding that has no cost. Untick it and the fee you typed comes back.
+
 ## [0.197.0] - 2026-12-11
 
 Train 41: the nightly digest runs again, a shorter tour, one Solo chip.
@@ -4287,7 +4295,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.147...HEAD
+[0.197.147]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.0...v0.197.147
 [0.197.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.0...v0.197.0
 [0.196.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.0...v0.196.0
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0

@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.197.147',
+    date: '2026-12-11',
+    title: 'A holding with no cost saves no fee',
+    highlights: [
+      'In Add a holding, ticking I do not know my cost now empties and turns off the fees box and says why. A fee typed before the tick is no longer saved with a holding that has no cost. Untick it and the fee you typed comes back.',
+    ],
+  },
+  {
     version: '0.197.0',
     date: '2026-12-11',
     title: 'Train 41: the nightly digest runs again, a shorter tour, one Solo chip',
