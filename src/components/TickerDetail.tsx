@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { missingLine } from '@/lib/reading-words';
 import { ChevronDown } from 'lucide-react';
 import type { SignalRow, SignalStatus } from '@/types/scanner';
-import { StatusBadge } from '@/components/StatusBadge';
 import { OutcomeHistoryPanel } from '@/components/tickers/OutcomeHistoryPanel';
 import { TickerInsightsPanel, type TickerIntelProps } from '@/components/tickers/TickerInsightsPanel';
 import { SetupScorecard } from '@/components/tickers/SetupScorecard';
@@ -86,11 +85,7 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-mono text-3xl font-semibold tracking-normal text-ink">{signal.symbol}</h1>
-              <StatusBadge status={signal.status} />
               <ActionStateChip actionState={signal.actionState} className="rounded border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-accent" />
-              <span className="rounded border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-ink-2">
-                {signal.lifecycleState.replaceAll('_', ' ')}
-              </span>
               <SaveButton symbol={signal.symbol} label={signal.companyName} score={signal.score} price={signal.close} />
               <ShareButton
                 title={`${signal.symbol} on Lyra`}
@@ -100,7 +95,7 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
             </div>
             <p className="mt-1 text-sm text-ink-3">{signal.companyName}</p>
             <p className="mt-2 max-w-xl text-[13px] leading-5 text-ink-2" data-testid="ticker-plain-read">
-              Score {signal.score} out of 100, {SCORE_BAND_CLAUSE[signal.status]}. This is the oversold-recovery score: higher means a more beaten-down stock that has started to turn up. It is research, not a call to buy or sell.
+              Score {signal.score} out of 100, {SCORE_BAND_CLAUSE[signal.status]}. {signal.lifecycleState !== 'unchanged' && `Since the previous scan: ${signal.lifecycleState === 'new_signal' ? 'new signal' : signal.lifecycleState}. `}This is the oversold-recovery score: higher means a more beaten-down stock that has started to turn up. It is research, not a call to buy or sell.
             </p>
           </div>
           <div className="grid grid-cols-2 gap-1.5 text-right font-mono sm:grid-cols-4 lg:min-w-[520px]">

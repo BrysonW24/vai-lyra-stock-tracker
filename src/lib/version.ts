@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.208.1',
+    date: '2026-12-11',
+    title: 'Plainer ticker verdict and wire event titles',
+    highlights: [
+      'Ticker pages keep one action verdict beside the company name and explain a change since the previous scan in the plain read.',
+      'Wire event titles show a ticker once when the title itself begins with that ticker, while keeping the ticker link.',
+    ],
+  },
+  {
     version: '0.208.0',
     date: '2026-12-11',
     title: 'Train 52: 44px touch targets, plainer onboarding and welcome, company figures with sources, RSI boxes that refuse bad numbers, and more',
