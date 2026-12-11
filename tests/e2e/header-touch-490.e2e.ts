@@ -1,0 +1,47 @@
+import { asReturningVisitor, expect, test } from './support';
+
+test('phone and tablet top bar keep their search and 44px touch controls', async ({ page }) => {
+  await asReturningVisitor(page);
+  await page.goto('/');
+  for (const [width, hint, minSearchWidth] of [
+    [320, 'Search', 44],
+    [375, 'Search ticker', 90],
+    [768, 'Search a ticker - e.g. NVDA', 180],
+  ] as const) {
+    await page.setViewportSize({ width, height: 812 });
+    await expect(page.getByRole('textbox', { name: 'Search a ticker' })).toHaveAttribute('placeholder', hint);
+    const result = await page.locator('header').evaluate((header) => {
+      const search = header.querySelector<HTMLInputElement>('input[aria-label="Search a ticker"]');
+      const controls = [...header.querySelectorAll<HTMLElement>('a, button, input')]
+        .filter((element) => {
+          const box = element.getBoundingClientRect();
+          return box.width > 0 && box.height > 0;
+        })
+        .map((element) => {
+          const box = element.getBoundingClientRect();
+          return { name: element.getAttribute('aria-label') ?? element.getAttribute('title') ?? element.textContent?.trim(), width: box.width, height: box.height };
+        });
+      return { hint: search?.placeholder, searchWidth: search?.getBoundingClientRect().width ?? 0, controls };
+    });
+    expect(result.hint).toBe(hint);
+    expect(result.searchWidth).toBeGreaterThanOrEqual(minSearchWidth);
+    expect(result.controls.filter(({ width, height }) => width < 44 || height < 44), `${width}px`).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}px overflow`).toBeLessThanOrEqual(0);
+  }
+});
+
+test('fine pointer desktop keeps compact controls and the full search hint', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, viewport: { width: 1280, height: 800 }, hasTouch: false });
+  try {
+    await context.addCookies([{ name: 'lyra_onboarded', value: '1', domain: 'localhost', path: '/' }]);
+    const page = await context.newPage();
+    await page.goto('/');
+    await expect(page.getByRole('textbox', { name: 'Search a ticker' })).toHaveAttribute('placeholder', 'Search a ticker - e.g. NVDA');
+    expect(await page.evaluate(() => matchMedia('(pointer: fine)').matches)).toBe(true);
+    const wire = await page.getByRole('link', { name: 'Live Wire' }).boundingBox();
+    expect(wire?.height).toBeLessThan(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  } finally {
+    await context.close();
+  }
+});
