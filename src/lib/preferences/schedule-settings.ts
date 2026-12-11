@@ -32,6 +32,23 @@ export const SLOT_TIMES: readonly string[] = Array.from({ length: (24 * 60) / ST
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 });
 
+const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
+/**
+ * The short list a slot offers: the hours a morning or an evening read is wanted, not all 48 half hours.
+ * A time saved earlier that is not on the list is kept as a choice, so opening the screen never changes it.
+ */
+export const SLOT_CHOICES: Record<Slot, readonly string[]> = {
+  morning: ['06:00', '07:00', '08:00', '09:00', '10:00'],
+  evening: ['17:00', '18:00', '19:00', '20:00', '21:00', '22:00'],
+};
+
+export function slotChoices(slot: Slot, current: string | null): string[] {
+  const list = [...SLOT_CHOICES[slot]];
+  if (current && !list.includes(current)) list.push(current);
+  return list.sort((a, b) => minutesOf(a) - minutesOf(b));
+}
+
 /** Monday first, as the week is read. `id` is the schedule's Sunday = 0 number. */
 export const WEEK: ReadonlyArray<{ id: number; short: string; long: string }> = [
   { id: 1, short: 'Mon', long: 'Monday' },
@@ -42,8 +59,6 @@ export const WEEK: ReadonlyArray<{ id: number; short: string; long: string }> = 
   { id: 6, short: 'Sat', long: 'Saturday' },
   { id: 0, short: 'Sun', long: 'Sunday' },
 ];
-
-const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
 /** The schedule with the reader's real quiet hours on it. Off = a zero-length window. */
 export function withQuietHours(schedule: Schedule, quiet: QuietHours): Schedule {
@@ -75,6 +90,8 @@ export type LoadResult =
       quietFrom: Home;
       /** The zone the stored times are in, when it is known. */
       storedZone: string | null;
+      /** An account deployment with no one signed in: nothing can be kept, so the screen is read-only. */
+      signedOut: boolean;
     };
 
 type Fetch = typeof fetch;
@@ -105,9 +122,11 @@ export async function loadScheduleSettings(accounts: boolean, fetcher: Fetch = f
   let timesFrom: Home = 'device';
   let quietFrom: Home = 'device';
   let storedZone: string | null = null;
+  let signedOut = false;
 
   if (accounts) {
     const [profile, notifications] = await Promise.all([call(fetcher, '/api/preferences'), call(fetcher, '/api/notifications')]);
+    signedOut = notifications.status === 401;
 
     if (succeeded(notifications)) {
       const prefs = notifications.body!.preferences as QuietHours & { timezone?: string };
@@ -143,6 +162,7 @@ export async function loadScheduleSettings(accounts: boolean, fetcher: Fetch = f
     timesFrom,
     quietFrom,
     storedZone,
+    signedOut,
   };
 }
 

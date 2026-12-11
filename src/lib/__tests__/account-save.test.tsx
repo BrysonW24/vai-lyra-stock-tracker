@@ -75,6 +75,8 @@ const saves: Array<[string, string, () => unknown]> = [
     '/api/watchlist',
     () => {
       render(<AddWatchRuleForm />);
+      // The form refuses a blank or non-ticker name before it saves, so the test names one.
+      fireEvent.change(screen.getByPlaceholderText(/start typing/i), { target: { value: 'NVDA' } });
       submit(screen.getByPlaceholderText('optional'));
     },
   ],

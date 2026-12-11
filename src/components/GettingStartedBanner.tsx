@@ -97,7 +97,7 @@ export function GettingStartedBanner() {
           </div>
           <div className="flex flex-col gap-2 sm:flex-row md:shrink-0">
             <Link
-              href="/onboarding"
+              href="/onboarding?resume=1"
               className="inline-flex items-center justify-center gap-2 rounded-cell border border-accent bg-accent-tint/80 px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:bg-accent-tint"
             >
               <Compass size={14} /> Set up my console

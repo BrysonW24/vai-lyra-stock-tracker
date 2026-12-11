@@ -159,15 +159,24 @@ export function NavCustomizer({ items, buckets, value, min, max, onChange, onRes
           </p>
           <button
             type="button"
-            onClick={onReset}
-            disabled={isDefault}
-            className={`flex items-center gap-1 rounded-cell border px-2 py-1 text-[10px] transition ${
-              isDefault ? 'border-line text-ink-dim' : 'border-line-strong text-ink-2 hover:text-ink'
+            onClick={() => {
+              if (!isDefault) onReset();
+            }}
+            aria-disabled={isDefault}
+            aria-describedby={isDefault ? 'nav-reset-why' : undefined}
+            className={`flex items-center gap-1 rounded-cell border px-2 py-1 text-[10px] transition max-md:text-xs ${
+              isDefault ? 'cursor-not-allowed border-line text-ink-dim' : 'border-line-strong text-ink-2 hover:text-ink'
             }`}
           >
             <RotateCcw size={11} /> Reset
           </button>
         </div>
+        {/* Reset waits for a change to the bar; it says so (row 583). */}
+        {isDefault && (
+          <p id="nav-reset-why" className="mb-1.5 text-[10px] text-ink-dim max-md:text-xs">
+            This is the default bar. Change it below and Reset brings it back.
+          </p>
+        )}
         <ul className="space-y-1.5">
           {order.map((href) => {
             const it = byHref.get(href);
@@ -203,10 +212,11 @@ export function NavCustomizer({ items, buckets, value, min, max, onChange, onRes
                 <button
                   type="button"
                   onClick={() => remove(href)}
-                  disabled={atMin}
+                  aria-disabled={atMin}
+                  aria-describedby={atMin ? 'nav-remove-why' : undefined}
                   aria-label={`Remove ${it.label} from your bar`}
                   className={`grid h-7 w-7 shrink-0 place-items-center rounded transition ${
-                    atMin ? 'text-ink-dim' : 'text-ink-3 hover:text-negative-soft'
+                    atMin ? 'cursor-not-allowed text-ink-dim' : 'text-ink-3 hover:text-negative-soft'
                   }`}
                 >
                   <X size={15} />
@@ -215,7 +225,11 @@ export function NavCustomizer({ items, buckets, value, min, max, onChange, onRes
             );
           })}
         </ul>
-        {atMin && <p className="mt-1 text-[10px] text-ink-dim">Keep at least {min} on your bar.</p>}
+        {atMin && (
+          <p id="nav-remove-why" className="mt-1 text-[10px] text-ink-dim max-md:text-xs">
+            Keep at least {min} on your bar. Add another below to remove one.
+          </p>
+        )}
       </div>
 
       {/* Add anything from the map, coloured by its job. */}

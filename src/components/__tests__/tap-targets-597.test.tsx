@@ -70,7 +70,7 @@ describe('the touch sizes (row 597)', () => {
 describe('help buttons are 44px boxes', () => {
   it('NVDA: What is RSI / MACD Histogram / Volume Confirmation', () => {
     for (const label of ['RSI', 'MACD Histogram', 'Volume Confirmation']) {
-      render(<MetricHelp text="A definition." label={label} />);
+      render(<MetricHelp moduleId="rsi" text="A definition." label={label} />);
       const button = screen.getByRole('button', { name: `What is ${label}` });
       hasAll(button, 'h-11 w-11 -m-[14.5px]');
       expect(classesOf(button)).not.toContain('p-3.5');
@@ -91,11 +91,14 @@ describe('the header at 768 reaches 44px on touch', () => {
     hasAll(screen.getByLabelText('Search a ticker'), TAP);
   });
 
-  it('Simple and Full', () => {
+  // Simple and Full keep main's classes (train 45). Below 640px (where the Explore drawer carries
+  // the switch) the button itself is 44px tall; from 640px on a touch screen the coarse-pointer rule in
+  // globals.css gives it a 44px hit area, measured by tests/e2e/tablet-header-641.e2e.ts.
+  it('Simple and Full are 44px tall on a phone', () => {
     render(<ViewModeToggle mode="simple" />);
-    const buttons = screen.getAllByRole('button');
-    expect(buttons.length).toBe(2);
-    for (const button of buttons) hasAll(button, TAP);
+    const pair = screen.getAllByRole('button').filter((button) => button.hasAttribute('aria-pressed'));
+    expect(pair.map((button) => button.textContent?.trim())).toEqual(['Simple', 'Full']);
+    for (const button of pair) expect(Array.from(button.classList)).toContain('max-sm:min-h-11');
   });
 
   it('the account button', () => {

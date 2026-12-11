@@ -92,11 +92,12 @@ export const RISK_READ: Record<PortfolioHolding['riskState'], string> = {
 };
 
 /**
- * The engine's state on a name. Without `direct`, each reads as what was measured: "do not add" and
- * "hold" read as steps to take, and a stored `trim_review` or `sell_review` (the engine writes
- * neither) as an order.
+ * The engine's state on a name. Without `direct`, each reads as what was measured: "buy review" is a
+ * buy prompt (row 609, V9-S039), "do not add" and "hold" read as steps to take, and a stored
+ * `trim_review` or `sell_review` (the engine writes neither) as an order.
  */
 const STATE_FACT: Partial<Record<ActionState, string>> = {
+  buy_review: 'setup open',
   do_not_add: 'weakening',
   hold: 'no signal',
   trim_review: 'extended',
@@ -110,6 +111,11 @@ export function stateLabel(state: ActionState, direct = false): string {
 const pct = (n: number) => `${n >= 0 ? '+' : ''}${Math.round(n * 10) / 10}%`;
 
 type Words = Pick<PortfolioAction, 'title' | 'detail'>;
+
+/** The only name held (however many lots), so its weight is the whole book and says nothing about spread. */
+function isWholeBook(h: PortfolioHolding, holdings: PortfolioHolding[]): boolean {
+  return holdings.every((other) => other.symbol === h.symbol) && holdings.reduce((sum, other) => sum + other.portfolioWeight, 0) >= 99.5;
+}
 
 /** "Score 62 (-8)." - nothing for a name Lyra does not score. */
 function scoreRead(h: PortfolioHolding): string {
@@ -230,7 +236,9 @@ export function computePortfolioActions(input: PortfolioActionsInput, limit = 6)
     }
 
     // 5. Concentration - one name too large for the book.
-    if (unchecked.length === 0 && h.portfolioWeight > t.maxPositionPct) {
+    // A book of one name is 100% that name by arithmetic: right after a first holding Home read a red
+    // "MSFT is 100% of your book" (board row 575). There is nothing to trim it against, so no finding.
+    if (unchecked.length === 0 && h.portfolioWeight > t.maxPositionPct && !isWholeBook(h, holdings)) {
       actions.push({
         id: `conc-${sym}`,
         kind: 'trim_concentration',
