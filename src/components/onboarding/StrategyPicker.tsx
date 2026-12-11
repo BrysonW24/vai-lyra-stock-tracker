@@ -359,7 +359,7 @@ function buildRuleSummary(strategy: Strategy, overrides: StrategyOverrides): str
  * letters silently, and take a low RSI above the high one (audit V5-021). A refused entry leaves the
  * rule as it was and says why under the box.
  */
-function NumberField({
+export function NumberField({
   value,
   onCommit,
   min,
