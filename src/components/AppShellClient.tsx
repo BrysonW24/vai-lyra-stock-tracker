@@ -487,7 +487,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               href="/wire"
               title="Live Wire - the live signal feed"
               aria-label="Live Wire"
-              className="relative grid h-11 w-11 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:border-positive/40 hover:text-positive sm:h-9 sm:w-9"
+              className={`relative grid h-11 w-11 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:border-positive/40 hover:text-positive sm:h-9 sm:w-9 ${TAP}`}
             >
               <Bell size={16} />
               <span className="absolute right-1.5 top-1.5 flex h-1.5 w-1.5">
@@ -506,7 +506,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               href="/whats-new"
               title="What's new"
               aria-label="What's new"
-              className="relative hidden h-9 w-9 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink md:grid"
+              className={`relative hidden h-9 w-9 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink md:grid ${TAP}`}
             >
               <Megaphone size={16} />
               {hasUnseenRelease && (
@@ -517,7 +517,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             {signedOut ? (
               <Link
                 href="/auth/login"
-                className="inline-flex min-h-[44px] items-center rounded-cell border border-line-strong bg-panel px-3 text-sm font-medium text-ink transition hover:text-accent sm:min-h-9"
+                className={`inline-flex min-h-[44px] items-center rounded-cell border border-line-strong bg-panel px-3 text-sm font-medium text-ink transition hover:text-accent sm:min-h-9 ${TAP}`}
               >
                 Sign in
               </Link>
@@ -529,7 +529,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               href={CHANGE_SETUP_HREF}
               title="Change my setup"
               aria-label="Change my setup"
-              className="hidden h-9 w-9 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink md:grid"
+              className={`hidden h-9 w-9 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink md:grid ${TAP}`}
             >
               <Wand2 size={16} />
             </Link>
