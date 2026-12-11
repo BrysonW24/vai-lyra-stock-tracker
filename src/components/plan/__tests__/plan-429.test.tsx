@@ -73,3 +73,10 @@ describe('the result explains itself (V4-040, V4-042)', () => {
     expect(screen.getByText('Worst case (stop hit)').parentElement?.lastElementChild?.textContent).toMatch(/^\$[\d,.]+$/);
   });
 });
+
+it('starts an AUD plan with a visibly blank entry and manual conversion instructions', () => {
+  render(<TradePlanCard symbols={names} defaultAccountSize={10000} baseCurrency="AUD" defaultMaxPositionPct={20} crossCurrencyDefault={false} hasCapitalOnFile />);
+  expect(entryBox().value).toBe('');
+  expect(screen.getByText(/Enter an AUD-converted entry price before sizing/).textContent)
+    .toMatch(/does not fetch or assume an exchange rate/);
+});

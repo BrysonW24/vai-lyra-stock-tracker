@@ -23,6 +23,12 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.212.1',
+    date: '2026-12-12',
+    title: 'Trade currency stays clear',
+    highlights: ['Trade Log keeps rows readable when a saved currency is malformed, and non-USD trade plans start with a blank entry price.'],
+  },
+  {
     version: '0.212.0',
     date: '2026-12-12',
     title: 'Watchlist reads, reader days, book recovery and clearer setup',
