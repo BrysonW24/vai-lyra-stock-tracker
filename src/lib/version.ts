@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.210.2',
+    date: '2026-12-11',
+    title: 'Alert scan status says what it measures',
+    highlights: [
+      'The account header names the last alert scan, explains that prices have separate read times, and keeps setup scores tied to daily bars.',
+    ],
+  },
+  {
     version: '0.210.1',
     date: '2026-12-11',
     title: 'Watchlist price gaps read clearly',
