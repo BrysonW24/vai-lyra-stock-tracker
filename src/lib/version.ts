@@ -24,7 +24,7 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     version: '0.212.0',
-    date: '2026-12-11',
+    date: '2026-12-12',
     title: 'Watchlist reads, reader days, book recovery and clearer setup',
     highlights: [
       'Watchlist triggers show whether a price is above or below your level, leave score-only or unavailable gaps unmeasured, and name the alert price currency.',
@@ -40,7 +40,9 @@ export const RELEASES: Release[] = [
       'Make Lyra yours starts with Learn the basics (5 min), linking to the plain-English guide without treating reading as an answered setup question.',
       'Paper Account rounds tiny gains and losses to unsigned zero, and counts a breakeven close as neutral in trade analytics while keeping it in the win-rate denominator.',
       'An account Watchlist uses the same setup score as the company page. When its personal alert ran on a different stored scan score, Watchlist names that score beside the setup value and keeps the saved alert rule intact.',
+      'Best setup shows a dash when none of the watched names has a measured score, while a real score of zero stays visible.',
       'Setup and Strategy Lab now refuse fractional RSI values in whole-number rules, explain why, and keep the previous rule instead of silently truncating the entry.',
+      'Ticker search marks a name only when its scan is currently enabled. A recently disabled name can keep its last score without being shown as actively scheduled.',
     ],
   },
   {
