@@ -63,7 +63,11 @@ export function SchedulePicker() {
     <div className="space-y-3">
       <header>
         <h1 className={pageTitleClass}>Message schedule</h1>
-        <p className={`mt-1 ${note}`}>When you want to hear from Lyra, and when you do not.</p>
+        <p className={`mt-1 ${note}`}>
+          {accounts
+            ? 'When you want to hear from Lyra, and when you do not.'
+            : 'Solo does not send messages. You can save these preferences on this device.'}
+        </p>
       </header>
 
       {loaded === null && <p className={note}>Loading your schedule...</p>}
@@ -93,7 +97,7 @@ export function SchedulePicker() {
         <fieldset disabled={loaded.signedOut} className="m-0 min-w-0 space-y-3 border-0 p-0">
           <section className={panel}>
             <h2 className={heading}>Morning and evening</h2>
-            <p className={note}>Lyra does not send at these times yet. Your choice is kept for when it does.</p>
+            {accounts && <p className={note}>Lyra does not send at these times yet. Your choice is kept for when it does.</p>}
             <p className={note} data-testid="schedule-zone">Times are in {zone.replaceAll('_', ' ')}, this device&apos;s time zone.</p>
             <div className="grid gap-3 sm:grid-cols-2">
               {(['morning', 'evening'] as const).map((slot) => (
@@ -189,11 +193,9 @@ export function SchedulePicker() {
                 ))}
               </div>
             )}
-            <p className={note}>
-              {accounts
-                ? 'Instant alerts in this window are held for your daily summary. Scheduled summaries and urgent safety messages still arrive.'
-                : 'Solo sends no messages. Your quiet hours are kept for an account.'}
-            </p>
+            {accounts && (
+              <p className={note}>Instant alerts in this window are held for your daily summary. Scheduled summaries and urgent safety messages still arrive.</p>
+            )}
           </section>
 
           <section className={panel}>
