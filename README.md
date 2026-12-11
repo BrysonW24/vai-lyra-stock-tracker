@@ -301,7 +301,7 @@ Step-by-step instructions for every stage - from first clone to your own deploye
 - **Data:** Supabase (Postgres) with row-level security; read-only on the frontend
 - **Cache:** Upstash Redis over REST (optional) - a shared read-through cache across serverless instances; falls back to an in-process map when unset, so it is never required
 - **AI:** provider/model-agnostic gateway in [`src/lib/ai/gateway.ts`](./src/lib/ai/gateway.ts)
-- **Scheduler:** GitHub Actions (hourly)
+- **Scheduler:** GitHub Actions (twice an hour, about every 30 minutes)
 - **Alerts:** Telegram Bot API, Slack incoming webhooks, WhatsApp Cloud API, Web Push
 
 ## 🏗️ Architecture - what runs where
@@ -451,6 +451,7 @@ BUILD    DATE        FEATURE THEME
 0.199.0  2026-12-11  Train 43: self-hosted logos, an empty book said once, themed learning path, a CI gate for conflict markers
 0.198.0  2026-12-11  Train 42: awards show live rows only, readable buttons and contrast, company-size radar order, a quick search on unscored names
 0.197.0  2026-12-11  Train 41: the nightly digest runs again, a shorter tour, one Solo chip
+0.197.108  2026-12-11  The scan is described as twice an hour everywhere
 0.196.0  2026-12-11  Train 40: prices say when they were read, a running scan is flagged, a shorter tour
 0.195.0  2026-12-11  Train 39: all seven Change my setup rows, watchlist and nav fixes, honest wording, three-item Home lists
 0.194.0  2026-12-11  Train 38: a true privacy line, honest provenance, stored-scan wording, open models first
