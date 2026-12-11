@@ -40,6 +40,7 @@ Today totals agree, workers read every page, and explanations are clearer.
 - My shares uses AUD-based part-of-whole bars for names and currencies, with labelled values and percentages; overlapping themes remain separate.
 - Today uses the shared state frame and opens a source, read time and deterministic-method disclosure.
 - On desktop, Ask Lyra opens as a full-height side panel with starter questions before the optional model-hosting details.
+- The tablet top bar gives its view switch and visible actions full 44px touch targets while keeping the ticker search inside the header.
 
 ## [0.209.0] - 2026-12-11
 
