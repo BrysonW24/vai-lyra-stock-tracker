@@ -8,6 +8,7 @@
  * much new setups are emphasised; experience level decides how much hand-holding (paper-test, learn)
  * surfaces.
  */
+import { STRONG_SCORE } from '@/lib/score-bands';
 export type NbaTone = 'urgent' | 'opportunity' | 'info';
 
 export interface NextAction {
@@ -92,7 +93,7 @@ export function computeNextBestActions(
 
   // 2. Strong new setups you neither hold nor watch (opportunity).
   const strong = signals
-    .filter((s) => (s.status === 'strong_setup' || s.score >= 75) && !held.has(s.symbol) && !watched.has(s.symbol))
+    .filter((s) => (s.status === 'strong_setup' || s.score >= STRONG_SCORE) && !held.has(s.symbol) && !watched.has(s.symbol))
     .sort((a, b) => b.score - a.score);
   const setupBoost = riskComfort === 'aggressive' || riskComfort === 'experimental' ? 12 : riskComfort === 'conservative' ? -12 : 0;
   for (const s of strong.slice(0, 3)) {
