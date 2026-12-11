@@ -1,3 +1,5 @@
+import { TickerMonthPrice } from '@/components/tickers/TickerMonthPrice';
+import type { DailyPriceSeries } from '@/lib/live-signals';
 import { AppShell } from '@/components/AppShell';
 import { TickerDetail } from '@/components/TickerDetail';
 import { TickerChartView } from '@/components/TickerChartView';
@@ -32,8 +34,9 @@ export async function generateMetadata({ params }: TickerPageProps) {
 export default async function TickerPage({ params, searchParams }: TickerPageProps) {
   const { symbol } = await params;
   const { view } = await searchParams;
+  const history: { series?: DailyPriceSeries } = {};
   const [data, intel, calendar] = await Promise.all([
-    getDashboardData(),
+    getDashboardData({ symbol: symbol.toUpperCase(), receive: (series) => { history.series = series; } }),
     getIntelligenceLive(),
     getCalendarEventsLive(),
   ]);
@@ -86,12 +89,15 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
         <TickerDetail
           signal={signal}
           chart={
-            <TickerChartView
-            symbol={signal.symbol}
-            exchange={exchange}
-            companyName={signal.companyName}
-            fullSetup={view === 'setup'}
-        />
+            <>
+              <TickerMonthPrice series={history.series} />
+              <TickerChartView
+                symbol={signal.symbol}
+                exchange={exchange}
+                companyName={signal.companyName}
+                fullSetup={view === 'setup'}
+              />
+            </>
           }
           intel={{
             news: intel.feed,
