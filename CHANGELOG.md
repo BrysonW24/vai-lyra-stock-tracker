@@ -8,11 +8,11 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [0.209.532] - 2026-12-11
 
-Event risk reads every signal page.
+Worker reads pass the first 1,000 rows.
 
 ### Changed
 
-- The events worker reads all ordered signal pages before choosing the newest status for each ticker, including names beyond the first 1,000 rows.
+- Events, scout, chat-gap and content-review workers page ordered reads beyond 1,000 rows, so older names and prior reviews do not silently disappear.
 
 ## [0.209.0] - 2026-12-11
 
