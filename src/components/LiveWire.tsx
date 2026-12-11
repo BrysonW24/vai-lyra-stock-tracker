@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Activity, CalendarDays, Newspaper } from 'lucide-react';
 import { useRelativeTime } from '@/lib/use-relative-time';
 import type { FeedItem, FeedKind, FeedTone } from '@/lib/feed';
+import { TAP_INLINE } from '@/lib/tap';
 
 const TONE: Record<FeedTone, string> = {
   pos: 'text-positive',
@@ -138,7 +139,8 @@ export function LiveWire({
                 <p className="text-[12px] leading-snug text-ink-title">
                   {item.ticker && (
                     <>
-                      <Link prefetch={false} href={`/tickers/${item.ticker}`} className="font-mono font-semibold text-ink underline-offset-2 hover:underline">
+                      {/* A ticker inside the sentence: 44px to tap on a touch screen without moving the line (row 614). */}
+                      <Link prefetch={false} href={`/tickers/${item.ticker}`} className={`font-mono font-semibold text-ink underline-offset-2 hover:underline ${TAP_INLINE}`}>
                         {item.ticker}
                       </Link>{' '}
                     </>
