@@ -55,8 +55,8 @@ describe('one mark each for Example, Sample and Stale (D2)', () => {
     expect(expectOneShape(container)).toEqual(['example', 'sample', 'stale', 'example', 'sample']);
   });
 
-  it('marks the IPO list Stale or Sample beside its heading, and a live list not at all', () => {
-    for (const [source, kinds] of [['stale', ['stale']], ['sample', ['sample']], ['live', []]] as const) {
+  it('marks a stale IPO list Stale beside its heading; a sample list keeps its Example marks only', () => {
+    for (const [source, kinds] of [['stale', ['stale']], ['sample', []], ['live', []]] as const) {
       const { container, unmount } = render(<IpoExplorer ipos={[]} source={source} updatedAt="2026-12-01T00:00:00Z" />);
       const heading = screen.getByRole('heading', { level: 1 });
       expect(marksIn(heading).map((mark) => mark.getAttribute('data-mark'))).toEqual([...kinds]);
