@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.202.188] - 2026-12-11
+## [0.203.188] - 2026-12-11
 
 The last small links and buttons reach 44px on a touch screen.
 
@@ -15,7 +15,7 @@ The last small links and buttons reach 44px on a touch screen.
 - On a phone or tablet, links inside sentences and lists now have a 44px target: the briefing sources and the Updates link, Open the calendar on a stock page, the track record link, Sign in and Create an account, and the links on Support and Terms.
 - The Portfolio button on Today and the subscribe form's Telegram, Email and send buttons are 44px tall.
 
-## [0.202.185] - 2026-12-11
+## [0.203.185] - 2026-12-11
 
 More small controls are 44px on a touch screen.
 
@@ -23,6 +23,20 @@ More small controls are 44px on a touch screen.
 
 - The "?" rings on the radar, catalysts, themes and supply chain, and the Emerging Winner explain dot, are 44px buttons everywhere with the small ring drawn inside, so nothing beside them moves.
 - On a phone or tablet, the Ask Lyra chevron, the Insight view switch, the Comparison remove chips and the plan's checkbox labels reach 44px.
+
+## [0.203.0] - 2026-12-11
+
+Train 47: undo for a removed holding, quiet logo 404s, 44px links, small honesty fixes.
+
+### Changed
+
+- Undo a removed holding: Removing a holding on the Portfolio page no longer deletes it at once. It leaves the list and a message offers Undo for 8 seconds; after that it is deleted. Removing a second one settles the first, and leaving the page settles a removal that is waiting.
+- The radar stops logging a failed image request: Four company logos (Synopsys, Roper, Palo Alto Networks and Qualys) were requested from an address the logo service has no picture for, so the radar page logged a failed request on every load. They now use an address that has one.
+- Models page labels wrap instead of being cut off: On the models page at desktop widths, data-source names like "Price, volume and indicator history" and the run counts like "Companies considered" were cut off. They now wrap or have room, and nothing is truncated.
+- Settings: a true alert preview and a schedule you can read: The sample alert in the notification settings now reads as a real one: "NVDA strong setup", "New strong setup." and the score line. It no longer says "score crossed 80".
+- The Economy page link no longer breaks its sentence: On Charts, the Economy page link on the Economy, Markets and Commodities tabs sits on its sentence's own line, with no tall gap, and is still easy to tap.
+- Settings says what Lyra scans: On an account the settings page is headed What Lyra scans in place of Ticker universe, says in one line how many names are scanned and how many are paused, and keeps the full list behind one fold.
+- Radar on a phone: the price is back on each row: On a phone each radar row shows the price again, beside the company name; only the name is shortened when space runs out.
 
 ## [0.202.0] - 2026-12-11
 
@@ -4380,9 +4394,10 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.202.188...HEAD
-[0.202.188]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.202.185...v0.202.188
-[0.202.185]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.202.0...v0.202.185
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.188...HEAD
+[0.203.188]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.185...v0.203.188
+[0.203.185]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.0...v0.203.185
+[0.203.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.202.0...v0.203.0
 [0.202.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.0...v0.202.0
 [0.201.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.0...v0.201.0
 [0.200.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.199.0...v0.200.0
