@@ -23,11 +23,25 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.202.201',
+    version: '0.203.201',
     date: '2026-12-11',
     title: 'Diagnose Finnhub access before refreshing reference stocks',
     highlights: [
-      'Reference Stocks checks whether Finnhub accepts the key on a separate endpoint before ruling out every exchange. A manual check can test listings and profiles without writing to the database.',
+      'The reference list uses the Finnhub AX exchange code for Australian shares. A refusal for one exchange no longer stops the other, and a manual check can verify access without writing to the database.',
+    ],
+  },
+  {
+    version: '0.203.0',
+    date: '2026-12-11',
+    title: 'Train 47: undo for a removed holding, quiet logo 404s, 44px links, small honesty fixes',
+    highlights: [
+      'Undo a removed holding: Removing a holding on the Portfolio page no longer deletes it at once. It leaves the list and a message offers Undo for 8 seconds; after that it is deleted. Removing a second one settles the first, and leaving the page settles a removal that is waiting.',
+      'The radar stops logging a failed image request: Four company logos (Synopsys, Roper, Palo Alto Networks and Qualys) were requested from an address the logo service has no picture for, so the radar page logged a failed request on every load. They now use an address that has one.',
+      'Models page labels wrap instead of being cut off: On the models page at desktop widths, data-source names like "Price, volume and indicator history" and the run counts like "Companies considered" were cut off. They now wrap or have room, and nothing is truncated.',
+      'Settings: a true alert preview and a schedule you can read: The sample alert in the notification settings now reads as a real one: "NVDA strong setup", "New strong setup." and the score line. It no longer says "score crossed 80".',
+      'The Economy page link no longer breaks its sentence: On Charts, the Economy page link on the Economy, Markets and Commodities tabs sits on its sentence\'s own line, with no tall gap, and is still easy to tap.',
+      'Settings says what Lyra scans: On an account the settings page is headed What Lyra scans in place of Ticker universe, says in one line how many names are scanned and how many are paused, and keeps the full list behind one fold.',
+      'Radar on a phone: the price is back on each row: On a phone each radar row shows the price again, beside the company name; only the name is shortened when space runs out.',
     ],
   },
   {

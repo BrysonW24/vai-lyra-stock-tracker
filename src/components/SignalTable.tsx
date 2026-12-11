@@ -526,7 +526,7 @@ export function SignalTable({
         {rows.length > 0 && (
           <p className="px-3 py-2 text-xs text-ink-3">Score out of 100, with its change in points since the last scan. Tap a name for the rest.</p>
         )}
-        {/* A phone row carries three things: the status, the score and its change. The rest is one tap away. */}
+        {/* A phone row carries the status, the price, the score and its change. The rest is one tap away. */}
         {rows.slice(0, mobileVisible).map((signal) => (
           <button
             type="button"
@@ -543,7 +543,14 @@ export function SignalTable({
                 <StatusBadge status={signal.status} signal={signal} />
                 {isStoredRead(signal, soloPersonalize || !isSupabaseConfigured()) && <HourlyBarsMark />}
               </span>
-              <span className="block truncate text-xs text-ink-3">{signal.companyName}</span>
+              {/* The price sits beside the name and is never cut; only the name gives way. */}
+              <span className="flex min-w-0 items-baseline gap-2 text-xs">
+                <span className="min-w-0 truncate text-ink-3">{signal.companyName}</span>
+                <span data-price className="shrink-0 font-mono tabular-nums text-ink-2">
+                  <span className="sr-only">Price </span>
+                  {formatCurrency(signal.close)}
+                </span>
+              </span>
             </span>
             <span className="shrink-0 text-right font-mono tabular-nums">
               <span className="block text-base font-semibold text-ink">
