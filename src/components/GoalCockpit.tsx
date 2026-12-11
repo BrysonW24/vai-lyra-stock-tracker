@@ -93,6 +93,7 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
   // No goal set: the milestone ladder is Lyra's own rung, not the reader's target. No progress, pace or
   // "to go" is drawn toward a number they never chose; the value stands alone with a way to set a goal.
   const noGoal = goal.targetIsMilestone;
+  const bookAlreadyDescribed = report && (noHoldings || isEmptyState);
   const urgentCount = actions.filter((a) => a.urgency === 'exit' || a.urgency === 'urgent').length;
 
   return (
@@ -116,14 +117,14 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
               {noGoal ? null : (
                 <>
                   of <span className="text-ink-title">{cur(goal.target)}</span> target
-                  {goal.returnKnown || !(report && isEmptyState) ? ' · ' : null}
+                  {goal.returnKnown || !bookAlreadyDescribed ? ' · ' : null}
                 </>
               )}
               {goal.returnKnown ? (
                 <span className={goal.returnDoubted ? 'text-ink-3' : returnPositive ? 'text-positive' : 'text-negative-soft'}>
                   {returnPositive ? '+' : ''}{cur(goal.totalReturnDollars)} ({goal.totalReturnPct >= 0 ? '+' : ''}{goal.totalReturnPct}%) {goal.totalReturnDollars < 0 ? 'loss' : 'gain'}{goal.returnDoubted ? ' (split unchecked)' : ''}
                 </span>
-              ) : report && isEmptyState ? null : (
+              ) : bookAlreadyDescribed ? null : (
                 <span>{goal.noReturn}</span>
               )}
             </p>
@@ -142,11 +143,11 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-panel">
               <div className="h-full rounded-full bg-gradient-to-r from-accent-border to-accent" style={{ width: `${goal.progressPct}%` }} />
             </div>
-            <p className="mt-1.5 text-[11px] leading-snug text-ink-2">{report && isEmptyState ? goal.paceLine : goal.subline}</p>
+            <p className="mt-1.5 text-[11px] leading-snug text-ink-2">{bookAlreadyDescribed ? goal.paceLine : goal.subline}</p>
           </>
         )}
         {/* No goal: no progress or pace, but what the book did against the money put in is still true. */}
-        {noGoal && !noHoldings && <p className="mt-1.5 text-[11px] leading-snug text-ink-2">{goal.returnLine}</p>}
+        {noGoal && !noHoldings && !bookAlreadyDescribed && <p className="mt-1.5 text-[11px] leading-snug text-ink-2">{goal.returnLine}</p>}
         {totalsNote && <p className="mt-1 text-[11px] leading-snug text-accent">{totalsNote}</p>}
         {otherCurrency && (
           <p data-currency-note className="mt-1 text-[11px] leading-snug text-ink-3">
