@@ -83,7 +83,6 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           heldLots={data.portfolio.filter((h) => h.symbol.toUpperCase() === signal.symbol.toUpperCase()).length}
           watching={data.watchlist.some((w) => w.symbol.toUpperCase() === signal.symbol.toUpperCase())}
         />
-        <InsiderFilingsPanel read={insiderFilings} />
         <TickerDetail
           signal={signal}
           chart={
@@ -105,6 +104,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
         />
         {/* The company behind the chart, from the nightly fundamentals read, with its source and date (row 631). */}
         <TickerFundamentals symbol={signal.symbol} />
+        <InsiderFilingsPanel read={insiderFilings} />
         <ResearchSummary symbol={signal.symbol} />
       </div>
     </AppShell>
