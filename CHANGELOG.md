@@ -41,6 +41,13 @@ Today totals agree, workers read every page, and explanations are clearer.
 - Today uses the shared state frame and opens a source, read time and deterministic-method disclosure.
 - On desktop, Ask Lyra opens as a full-height side panel with starter questions before the optional model-hosting details.
 - The tablet top bar gives its view switch and visible actions full 44px touch targets while keeping the ticker search inside the header.
+- Investigation Graph labels stay above the 11px painted minimum on tablets, including fractional SVG layouts.
+- The expanded Explore menu wraps its controls inside narrow phone drawers so Close remains reachable.
+- Today shows book return percentages to one decimal, matching Home and Portfolio for the same holdings.
+- Calendar withholds two conflicting upcoming earnings dates for one company until the source resolves them, while retaining unrelated dates.
+- Revisiting setup does not reopen the first-visit Home tour.
+- Setup scene changes follow reduced-motion preferences without sliding the old step.
+- Editing a saved profile explains the existing answers, and beginner strategy choices use plain words.
 
 ## [0.209.0] - 2026-12-11
 
