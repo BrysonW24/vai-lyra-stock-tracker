@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.203.13] - 2026-12-11
+
+Today says an empty book once.
+
+### Changed
+
+- A signed-out Today with no holdings says so once, no longer repeats it on the goal card, and names the scan's setups as Lyra's, not your data.
+
 ## [0.203.0] - 2026-12-11
 
 Train 47: undo for a removed holding, quiet logo 404s, 44px links, small honesty fixes.
@@ -4376,7 +4384,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.13...HEAD
+[0.203.13]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.0...v0.203.13
 [0.203.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.202.0...v0.203.0
 [0.202.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.0...v0.202.0
 [0.201.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.0...v0.201.0

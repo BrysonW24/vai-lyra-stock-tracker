@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.203.13',
+    date: '2026-12-11',
+    title: 'Today says an empty book once',
+    highlights: [
+      'A signed-out Today with no holdings says so once, no longer repeats it on the goal card, and names the scan\'s setups as Lyra\'s, not your data.',
+    ],
+  },
+  {
     version: '0.203.0',
     date: '2026-12-11',
     title: 'Train 47: undo for a removed holding, quiet logo 404s, 44px links, small honesty fixes',
