@@ -1,0 +1,51 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { DataMark } from '@/components/phone/DataLabel';
+import {
+  ChangeList, DateRow, EvidenceDrawer, FigureTile, LevelBar, PartOfWholeBar,
+  PriceLine, ScoreBar, StateFrame, StatusLine, type VisualState,
+} from './SharedVisuals';
+
+const now = '11 Dec 2026, 4:00 pm Sydney';
+const parts = [
+  { label: 'RSI', value: 67 }, { label: 'MACD histogram', value: 74 },
+  { label: 'Trend', value: 72 }, { label: 'Volume confirmation', value: 60 },
+  { label: 'Position vs 60-day low', value: 76 },
+];
+const states = ['ready', 'example', 'sample', 'stale', 'loading', 'empty'] as const;
+
+/** A fixture gallery, not a market page. Every value below is visibly marked as an example. */
+export function VisualShowcase() {
+  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
+  const [kind, setKind] = useState<typeof states[number]>('ready');
+  useEffect(() => {
+    const root = document.documentElement;
+    const previous = root.getAttribute('data-theme');
+    return () => { if (previous == null) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', previous); };
+  }, []);
+  useEffect(() => {
+    if (theme === 'light') document.documentElement.setAttribute('data-theme', 'light');
+    else document.documentElement.removeAttribute('data-theme');
+  }, [theme]);
+  const state: VisualState = kind === 'empty'
+    ? { kind, message: 'No example data in this state. Open the example source to begin.', action: { label: 'See the setup', href: '/welcome' } }
+    : kind === 'stale' ? { kind, updatedAt: '2026-12-04T00:00:00Z' } : { kind };
+  const frame = (title: string, body: React.ReactNode) => <StateFrame title={title} state={state}>{body}</StateFrame>;
+  return <main className="mx-auto max-w-4xl space-y-5 px-3 py-6 text-ink">
+    <header className="space-y-2"><h1 className="text-2xl font-semibold">Visual library</h1><div className="flex items-center gap-2"><DataMark kind="example" /><p className="text-sm text-ink-2">All numbers and names on this page are fabricated component examples.</p></div></header>
+    <div className="flex flex-wrap gap-3"><fieldset className="flex flex-wrap gap-1"><legend className="text-xs text-ink-2">Theme</legend>{(['dark', 'light'] as const).map((value) => <button key={value} type="button" aria-pressed={theme === value} onClick={() => setTheme(value)} className="min-h-11 rounded border border-line px-3 text-sm aria-pressed:bg-blue-tint">{value}</button>)}</fieldset><fieldset className="flex flex-wrap gap-1"><legend className="text-xs text-ink-2">State on every component</legend>{states.map((value) => <button key={value} type="button" aria-pressed={kind === value} onClick={() => setKind(value)} className="min-h-11 rounded border border-line px-3 text-sm aria-pressed:bg-blue-tint">{value}</button>)}</fieldset></div>
+    <div className="grid gap-3 md:grid-cols-2">
+      {frame('Status line', <StatusLine name="NVDA" status="Worth watching" fact="score 68/100" asOf="11 Dec, 4 pm Sydney" />)}
+      {frame('Figure tile', <FigureTile label="Book value" figure={{ kind: 'currency', value: 12500, currency: 'USD' }} missing="Not priced" asOf={now} source="Example prices" />)}
+      {frame('Level bar', <LevelBar current={104} level={100} currency="USD" asOf={now} />)}
+      {frame('Price line', <PriceLine currency="USD" level={100} points={[{ date: '1 Nov', value: 94 }, { date: '11 Nov', value: 98 }, { date: '21 Nov', value: 102 }, { date: '11 Dec', value: 104 }]} />)}
+      {frame('Score bar', <ScoreBar score={70} parts={parts} />)}
+      {frame('Part-of-whole bar', <PartOfWholeBar currency="USD" parts={[{ label: 'NVDA', value: 7000 }, { label: 'AMD', value: 3500 }, { label: 'Cash', value: 1500 }]} />)}
+      {frame('Change list', <ChangeList items={[{ name: 'NVDA', changePct: 2.3, asOf: now }, { name: 'AMD', changePct: -1.1, asOf: now }]} />)}
+      {frame('Date row', <DateRow date="12 Dec" event="Example earnings date" names={['NVDA']} source="Example source" sourceHref="/welcome" />)}
+      {frame('Evidence drawer', <EvidenceDrawer source="Example source" sourceHref="/welcome" readAt={now} computation="Illustrative score from five fabricated parts." />)}
+      {frame('State mark', <p className="text-sm text-ink-2">The mark sits in the top right of every component and describes its current state.</p>)}
+    </div>
+  </main>;
+}
