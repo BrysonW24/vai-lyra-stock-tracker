@@ -46,7 +46,7 @@ const moneyInputClass =
  * Money input. While it has focus it shows what was typed; on leaving it the figure is grouped in
  * thousands. The sign in front follows the account currency.
  */
-function MoneyInput({ value, onChange, currency }: { value?: number; onChange: (v?: number) => void; currency?: string }) {
+function MoneyInput({ value, onChange, onValidityChange, currency }: { value?: number; onChange: (v?: number) => void; onValidityChange: (invalid: boolean) => void; currency?: string }) {
   const noteId = useId();
   const [focused, setFocused] = useState(false);
   const [text, setText] = useState(plain(value));
@@ -71,20 +71,25 @@ function MoneyInput({ value, onChange, currency }: { value?: number; onChange: (
           placeholder="e.g. 5000"
           aria-invalid={why ? true : undefined}
           aria-describedby={why ? noteId : undefined}
-          value={focused ? text : grouped(value)}
+          value={why ? text : focused ? text : grouped(value)}
           onFocus={() => {
-            setText(plain(value));
+            if (!why) setText(plain(value));
             setFocused(true);
           }}
           onBlur={() => {
             setFocused(false);
-            setWhy(null);
           }}
           onChange={(e) => {
             const read = readMoney(e.target.value);
-            if (!read.ok) return setWhy(read.why);
+            setText(e.target.value);
+            if (!read.ok) {
+              setWhy(read.why);
+              onValidityChange(true);
+              return;
+            }
             setText(read.text);
-            if (read.text === '') setWhy(null);
+            setWhy(null);
+            onValidityChange(false);
             onChange(read.value);
           }}
         />
@@ -99,6 +104,10 @@ function MoneyInput({ value, onChange, currency }: { value?: number; onChange: (
 }
 
 export function CapitalContextForm({ capital, onChange, onNext }: CapitalContextFormProps) {
+  const [invalidFields, setInvalidFields] = useState<Record<string, boolean>>({});
+  const onValidityChange = (field: string) => (invalid: boolean) =>
+    setInvalidFields((current) => ({ ...current, [field]: invalid }));
+  const hasInvalidField = Object.values(invalidFields).some(Boolean);
   const handleChange = <K extends keyof CapitalContext>(key: K, value: CapitalContext[K]) => {
     onChange({ ...capital, [key]: value });
   };
@@ -136,12 +145,12 @@ export function CapitalContextForm({ capital, onChange, onNext }: CapitalContext
 
         <label className="grid content-start gap-1">
           <span className={labelClass}>Cash available</span>
-          <MoneyInput value={capital.cashAvailable} onChange={(v) => handleChange('cashAvailable', v)} currency={capital.baseCurrency} />
+          <MoneyInput value={capital.cashAvailable} onChange={(v) => handleChange('cashAvailable', v)} onValidityChange={onValidityChange('cashAvailable')} currency={capital.baseCurrency} />
         </label>
 
         <label className="grid content-start gap-1">
           <span className={labelClass}>Monthly contribution</span>
-          <MoneyInput value={capital.monthlyContribution} onChange={(v) => handleChange('monthlyContribution', v)} currency={capital.baseCurrency} />
+          <MoneyInput value={capital.monthlyContribution} onChange={(v) => handleChange('monthlyContribution', v)} onValidityChange={onValidityChange('monthlyContribution')} currency={capital.baseCurrency} />
         </label>
 
         <div className="grid content-start gap-1">
@@ -200,7 +209,7 @@ export function CapitalContextForm({ capital, onChange, onNext }: CapitalContext
         {capital.simulationEnabled && (
           <label className="grid gap-1 border-t border-line px-3 py-2">
             <span className={labelClass}>Default trade amount</span>
-            <MoneyInput value={capital.defaultTradeAmount} onChange={(v) => handleChange('defaultTradeAmount', v)} currency={capital.baseCurrency} />
+            <MoneyInput value={capital.defaultTradeAmount} onChange={(v) => handleChange('defaultTradeAmount', v)} onValidityChange={onValidityChange('defaultTradeAmount')} currency={capital.baseCurrency} />
           </label>
         )}
       </div>
@@ -208,7 +217,8 @@ export function CapitalContextForm({ capital, onChange, onNext }: CapitalContext
       <button
         type="button"
         onClick={onNext}
-        className="min-h-[44px] w-full rounded-cell bg-[image:var(--lyra-cta-gradient)] px-4 py-2.5 text-sm font-semibold uppercase tracking-[0.12em] text-white shadow-[0_10px_24px_-10px_rgba(67,209,139,0.55)] transition hover:brightness-110"
+        disabled={hasInvalidField}
+        className="min-h-[44px] w-full rounded-cell bg-[image:var(--lyra-cta-gradient)] px-4 py-2.5 text-sm font-semibold uppercase tracking-[0.12em] text-white shadow-[0_10px_24px_-10px_rgba(67,209,139,0.55)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
       >
         Continue
       </button>
