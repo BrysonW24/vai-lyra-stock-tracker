@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.201.1',
+    date: '2026-12-11',
+    title: 'Solo reads the day that just closed, the same day on every page (rows 629, 639)',
+    highlights: [
+      'Solo no longer jumps back a day after the US close: For a few hours after the close, the price service sends the finished day without its closing price. Solo used to skip that day and show the day before as the latest close, so NVDA read $125.57 and score 23 one hour and $132.82 and score 60 the next. Solo now takes the closing price the service reports for that session, checked against the day\'s own high and low, so the read stays on the day that just closed.',
+      'Every Solo page reads the same day and says which: Home, the watchlist and the market read on /updates could each read a different day after the close, so MSFT was strong on Home and no longer strong on /updates, and AMD rose 4.5% on one page and fell 6.9% on another. They now read the same session, Home names it (on the Thu 10 Dec close), and when a close truly has not come in yet the ticker page says it is reading the earlier day.',
+    ],
+  },
+  {
     version: '0.201.0',
     date: '2026-12-11',
     title: 'Train 45: prices say when they were read, a plain radar first view, charts and Home fixes',

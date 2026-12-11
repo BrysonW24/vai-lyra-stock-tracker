@@ -1,7 +1,7 @@
 import { bookTotals } from '@/lib/portfolio-totals';
 import type { DashboardData } from '@/types/scanner';
 import type { MarketContextSnapshot } from '@/lib/market-context';
-import { formatPercent, formatSignedNumber, formatSignedPercent, statusLabel } from '@/lib/format';
+import { formatPercent, formatSessionDay, formatSignedNumber, formatSignedPercent, statusLabel } from '@/lib/format';
 
 /**
  * Daily Brief - a plain-English synthesis of today's scan.
@@ -94,7 +94,8 @@ export function buildDailyBrief(data: DashboardData, market: MarketContextSnapsh
   if (topSetup) {
     lines.push({
       label: 'Lead setup',
-      text: `${topSetup.symbol} leads at ${topSetup.score}/100 (${formatSignedNumber(topSetup.scoreDelta, 0)}) - ${statusLabel(topSetup.status).toLowerCase()}.`,
+      // Names the session it read where the read knows it, so Home and /updates can be checked against each other (row 639).
+      text: `${topSetup.symbol} leads at ${topSetup.score}/100 (${formatSignedNumber(topSetup.scoreDelta, 0)}) - ${statusLabel(topSetup.status).toLowerCase()}${formatSessionDay(topSetup.scoredDay) ? `, on the ${formatSessionDay(topSetup.scoredDay)} close` : ''}.`,
       tone: topSetup.scoreDelta >= 0 ? 'pos' : 'neg',
       symbol: topSetup.symbol,
     });
