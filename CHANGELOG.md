@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.215.0] - 2026-12-12
+
+Ask Lyra checks holding details before saving.
+
+### Changed
+
+- When Ask Lyra offers to add a holding, enter a positive share quantity and buy price before confirming. The fields keep what you typed if you need to correct it.
+
 ## [0.214.0] - 2026-12-12
 
 Clearer watch alerts and ticker bar units.
@@ -4608,7 +4616,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.214.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.215.0...HEAD
+[0.215.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.214.0...v0.215.0
 [0.214.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.213.0...v0.214.0
 [0.213.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.212.0...v0.213.0
 [0.212.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.211.0...v0.212.0
