@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.208.238',
+    date: '2026-12-11',
+    title: 'Phone ticker search fits inside the header on touch',
+    highlights: [
+      'The header ticker search keeps its 44px touch input inside the phone header, so the focus ring and search field fit at narrow widths.',
+    ],
+  },
+  {
     version: '0.208.0',
     date: '2026-12-11',
     title: 'Train 52: 44px touch targets, plainer onboarding and welcome, company figures with sources, RSI boxes that refuse bad numbers, and more',
