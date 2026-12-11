@@ -12,7 +12,7 @@ Smart Money free model extraction.
 
 ### Changed
 
-- Smart Money shows linked Finnhub headlines when free AI cannot verify a backing event.
+- Smart Money shows linked Finnhub headlines when free AI cannot verify a backing event. Findings uses the free model pool for optional layouts and keeps its engine view on failure.
 
 ## [0.208.0] - 2026-12-11
 
