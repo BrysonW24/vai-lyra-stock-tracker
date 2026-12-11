@@ -3,6 +3,7 @@ import { TickerDetail } from '@/components/TickerDetail';
 import { TickerChartView } from '@/components/TickerChartView';
 import { TickerNotScanned } from '@/components/TickerNotScanned';
 import { ResearchSummary } from '@/components/tickers/ResearchSummary';
+import { TickerFundamentals } from '@/components/tickers/TickerFundamentals';
 import { YourBookOnName } from '@/components/YourBookOnName';
 import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
 import { getDashboardData } from '@/lib/data';
@@ -92,6 +93,8 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
             pageMode: data.mode,
           }}
         />
+        {/* The company behind the chart, from the nightly fundamentals read, with its source and date (row 631). */}
+        <TickerFundamentals symbol={signal.symbol} />
         <ResearchSummary symbol={signal.symbol} />
       </div>
     </AppShell>
