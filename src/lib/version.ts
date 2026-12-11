@@ -25,9 +25,10 @@ export const RELEASES: Release[] = [
   {
     version: '0.212.0',
     date: '2026-12-11',
-    title: 'Watchlist setup and alert scores name their sources',
+    title: 'Watchlist scores show their source and measured state',
     highlights: [
       'An account Watchlist uses the same setup score as the company page. When its personal alert ran on a different stored scan score, Watchlist names that score beside the setup value and keeps the saved alert rule intact.',
+      'Best setup shows a dash when none of the watched names has a measured score, while a real score of zero stays visible.',
     ],
   },
   {

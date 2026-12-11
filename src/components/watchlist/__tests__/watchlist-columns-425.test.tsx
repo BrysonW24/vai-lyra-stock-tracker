@@ -58,4 +58,15 @@ describe('the count tiles (V4-021)', () => {
     expect(screen.getByRole('note').textContent).toBe('Your names that Lyra scans and scores. The rest are priced but not scored.');
     expect(tiles[4]!.textContent).toContain('1');
   });
+
+  it('shows no Best setup for an all-unscored account list, but keeps a measured zero', () => {
+    const { rerender } = render(<WatchlistCounts rows={[{ scanned: false, signalScore: 0 }]} />);
+    const tile = () => screen.getByText('Best setup').closest('button')!;
+    expect(tile().textContent).toContain('-');
+    expect(screen.getByText('Scored').closest('button')?.textContent).toContain('0');
+    rerender(<WatchlistCounts rows={[{ scanned: false, signalScore: 99 }, { scanned: true, signalScore: 0 }]} />);
+    expect(tile().textContent).toContain('0');
+    expect(tile().textContent).not.toContain('99');
+    expect(screen.getByText('Scored').closest('button')?.textContent).toContain('1');
+  });
 });
