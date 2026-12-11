@@ -20,7 +20,7 @@ import { TickerLogo } from '@/components/TickerLogo';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
 import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatShares, toneClass, scanTimeframe } from '@/lib/format';
 import { cgtBadgeClass, cgtStatusFor } from '@/lib/cgt';
-import { loadLocalHoldings, removeLocalHolding, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
+import { loadLocalHoldings, removeLocalHolding, PORTFOLIO_CHANGED_EVENT, type LocalHolding } from '@/lib/local-portfolio';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useSoloPricesReading } from '@/lib/solo-prices-reading';
@@ -109,6 +109,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const pendingRef = useRef<{ holding: PortfolioHolding; timer: ReturnType<typeof setTimeout> } | null>(null);
   const holdings = useMemo(() => (pending ? book.filter((h) => !sameHolding(h, pending)) : book), [book, pending]);
   // Solo's book lives in this browser, so there is nothing to show until it has been read.
+  const [savedHoldings, setSavedHoldings] = useState<LocalHolding[]>([]);
   const [bookRead, setBookRead] = useState(!soloMode);
   const [planRequest, setPlanRequest] = useState<{ symbol: string; n: number } | null>(null);
   const [lastTrade, setLastTrade] = useState('-');
@@ -139,6 +140,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   useEffect(() => {
     function sync() {
       const local = loadLocalHoldings();
+      if (soloMode) setSavedHoldings(local);
       // Solo's local book is authoritative even when it is empty. Falling back to the sample
       // portfolio after a user removes/undoes their final holding makes fictitious positions
       // reappear and then leak into the AI's answer.
@@ -244,6 +246,8 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
   const reading = useSoloPricesReading();
   const waitingFor = (h: PortfolioHolding) => soloMode && reading && !isPriced(h) && !h.retired;
   const pricesPending = holdings.some(waitingFor);
+  const pendingSymbols = new Set(holdings.filter(waitingFor).map((holding) => holding.symbol));
+  const pendingCosts = savedHoldings.filter((holding) => pendingSymbols.has(holding.symbol));
   const notPriced = pricesPending ? null : unpricedNote(holdings.filter((holding) => !splitUnresolved(holding)));
   // Strong, Risky and the scan timeframe describe scanned names; a book of price-only names has none.
   const anyScanned = holdings.some((h) => h.scanned !== false && !h.retired);
@@ -328,6 +332,20 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
         <section className="terminal-panel rounded-cell p-3" aria-label="Portfolio total">
           <p className="text-[12px] uppercase tracking-[0.12em] text-ink-3">Total value</p>
           <div className="numeric mt-0.5 min-h-8 break-words font-mono text-2xl font-semibold text-ink">{pricesPending ? readingPrices : money((t) => t.value)}</div>
+          {pendingCosts.length > 0 && (
+            <div className="mt-2 space-y-1 text-xs text-ink-2">
+              <p>Saved cost as entered. Current value and gain are unavailable while prices load.</p>
+              <ul>
+                {pendingCosts.map((holding) => {
+                  const amount = holding.quantity * holding.averageBuyPrice + (holding.brokerageFee ?? 0);
+                  const currency = quotes[holding.symbol]?.currency ?? (holding.symbol.endsWith('.AX') ? 'AUD' : null);
+                  const cost = holding.averageBuyPrice <= 0 || !Number.isFinite(amount) ? NO_COST
+                    : currency ? formatCurrency(amount, currency) : `${formatNumber(amount, 2)} (currency unconfirmed)`;
+                  return <li key={holding.symbol}>{holding.symbol}: {cost}</li>;
+                })}
+              </ul>
+            </div>
+          )}
           {!pricesPending && together && Number.isFinite(together.value) && (
             <p className="mt-0.5 text-[13px] text-ink-2" data-testid="book-together">
               Together <span className="numeric font-mono font-semibold">{formatCurrency(together.value, together.currency)}</span>
