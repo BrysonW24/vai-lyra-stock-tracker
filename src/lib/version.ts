@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.210.237',
+    date: '2026-12-11',
+    title: 'The beginner guide is the first setup link',
+    highlights: [
+      'Make Lyra yours starts with Learn the basics (5 min), linking to the plain-English guide without treating reading as an answered setup question.',
+    ],
+  },
+  {
     version: '0.210.0',
     date: '2026-12-11',
     title: 'Today totals agree, workers read every page, and explanations are clearer',
