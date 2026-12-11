@@ -25,9 +25,10 @@ export const RELEASES: Release[] = [
   {
     version: '0.211.0',
     date: '2026-12-11',
-    title: 'Use saved company sizes in Briefing',
+    title: 'Saved Briefing choices and clearer Trade log answers',
     highlights: [
       'Briefing reads the company sizes saved to a signed-in account, including on a new device, and orders matching items first within their group. Solo keeps using the choice saved on its device.',
+      'Ask Lyra describes the Trade log and its labels from the page facts for a beginner, without claiming to see trades that were never logged.',
     ],
   },
   {

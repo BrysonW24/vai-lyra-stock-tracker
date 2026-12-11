@@ -406,7 +406,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
-0.211.0  2026-12-11  Use saved company sizes in Briefing
+0.211.0  2026-12-11  Saved Briefing choices and clearer Trade log answers
 0.210.0  2026-12-11  Today totals agree, workers read every page, and explanations are clearer
 0.209.0  2026-12-11  Prices with sources, tables that fit, and clearer account pages
 0.208.0  2026-12-11  Train 52: 44px touch targets, plainer onboarding and welcome, company figures with sources, RSI boxes that refuse bad numbers, and more

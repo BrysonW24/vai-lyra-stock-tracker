@@ -8,11 +8,12 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [0.211.0] - 2026-12-11
 
-Use saved company sizes in Briefing.
+Saved Briefing choices and clearer Trade log answers.
 
 ### Changed
 
 - Briefing reads the company sizes saved to a signed-in account, including on a new device, and orders matching items first within their group. Solo keeps using the choice saved on its device.
+- Ask Lyra describes the Trade log and its labels from the page facts for a beginner, without claiming to see trades that were never logged.
 
 ## [0.210.0] - 2026-12-11
 
