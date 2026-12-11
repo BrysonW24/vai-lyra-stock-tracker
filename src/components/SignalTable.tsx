@@ -495,7 +495,7 @@ export function SignalTable({
               {/* The price sits beside the name and is never cut; only the name gives way. */}
               <span className="flex min-w-0 items-baseline gap-2 text-xs">
                 <span className="min-w-0 truncate text-ink-3">{signal.companyName}</span>
-                <span className="shrink-0 font-mono tabular-nums text-ink-2">
+                <span data-price className="shrink-0 font-mono tabular-nums text-ink-2">
                   <span className="sr-only">Price </span>
                   {formatCurrency(signal.close)}
                 </span>

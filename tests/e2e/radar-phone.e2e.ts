@@ -28,7 +28,8 @@ test('/radar phone rows show the price whole beside the name at 320px', async ({
   await page.setViewportSize({ width: 320, height: 800 });
   await asReturningVisitor(page);
   await page.goto('/radar');
-  const prices = page.locator('[data-view="list"] button').getByText(/^Price /);
+  // The whole price span (its hidden "Price " label is a 1px screen-reader box, so it is never the one measured).
+  const prices = page.locator('[data-view="list"] button [data-price]');
   await expect(prices.first()).toBeVisible();
   const fits = await prices.evaluateAll((els) =>
     els.slice(0, 10).map((el) => {
