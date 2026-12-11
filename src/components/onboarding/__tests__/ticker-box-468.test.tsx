@@ -1,0 +1,114 @@
+// @vitest-environment jsdom
+/**
+ * Row 468 (audit V5B-013): the setup ticker box gave "CBA" as its own example, then met it with
+ * "Not in our list", which reads as an error, and the price it added had no date. These render the
+ * watchlist and holdings steps, type into the box, and read what is on screen.
+ *
+ * Row 499 (V5B-063) and the row 468 walk note: on a tablet the money step's boxes and buttons were 32px
+ * tall, and "Run what-if scenarios with trade amounts." was cut off with an ellipsis at 320.
+ */
+import { useState } from 'react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WatchlistBuilder } from '@/components/onboarding/WatchlistBuilder';
+import { PortfolioBuilderTable } from '@/components/onboarding/PortfolioBuilderTable';
+import { priceAsOfLabel } from '@/components/onboarding/TickerLookupInput';
+import { CapitalContextForm } from '@/components/onboarding/CapitalContextForm';
+import type { CapitalContext, PortfolioHolding, WatchlistItem } from '@/lib/onboarding';
+
+vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => false, createSupabaseBrowserClient: () => null }));
+vi.mock('@/components/TickerLogo', () => ({ TickerLogo: () => null }));
+
+// The market set this price at 4pm in Sydney on 9 Dec: 9 Dec in every zone from New York to Sydney.
+const CBA = { valid: true, symbol: 'CBA.AX', name: 'Commonwealth Bank of Australia', price: 172.73, currency: 'AUD', exchange: 'ASX', asOf: '2026-12-09T05:00:00.000Z' };
+
+beforeEach(() => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (String(url).includes('ticker-lookup')) return new Response(JSON.stringify(CBA), { status: 200 });
+      return new Response('{}', { status: 200 });
+    }),
+  );
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function Watchlist() {
+  const [list, setList] = useState<WatchlistItem[]>([]);
+  return <WatchlistBuilder watchlist={list} onChange={setList} onNext={() => {}} hideContinue />;
+}
+function Holdings() {
+  const [book, setBook] = useState<PortfolioHolding[]>([]);
+  return <PortfolioBuilderTable portfolio={book} onChange={setBook} onNext={() => {}} hideContinue />;
+}
+
+const box = () => screen.getByPlaceholderText('Search or type a ticker - NVDA, CBA, BHP.AX...');
+
+describe('the setup ticker box (V5B-013)', () => {
+  it('offers the Australian bank while CBA, its own example, is typed', () => {
+    render(<Watchlist />);
+    fireEvent.focus(box());
+    fireEvent.change(box(), { target: { value: 'cba' } });
+    const match = screen.getByRole('button', { name: /CBA\.AX.*Commonwealth Bank of Australia/ });
+    expect(match.textContent).toContain('ASX');
+    expect(screen.queryByText(/Not in our list/)).toBeNull();
+  });
+
+  it('says what Add will do for a ticker it has no match for, not that it is missing', () => {
+    render(<Watchlist />);
+    fireEvent.focus(box());
+    fireEvent.change(box(), { target: { value: 'qqqzx' } });
+    expect(document.querySelector('[data-lookup-hint]')?.textContent).toBe('Press Add to look up QQQZX.');
+    expect(screen.queryByText(/Not in our list/)).toBeNull();
+  });
+
+  it('shows the date of the price it added, on the watchlist and on the holdings step', async () => {
+    for (const Step of [Watchlist, Holdings]) {
+      render(<Step />);
+      fireEvent.change(box(), { target: { value: 'CBA.AX' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+      await waitFor(() => expect(document.querySelector('[data-price]')).toBeTruthy());
+      expect(document.querySelector('[data-price]')?.textContent).toBe('A$172.73as of 9 Dec');
+      cleanup();
+    }
+  });
+
+  it('shows no date when the lookup sent none or sent nonsense', () => {
+    expect(priceAsOfLabel(null)).toBe('');
+    expect(priceAsOfLabel('not a time')).toBe('');
+    expect(priceAsOfLabel('2026-12-09T05:00:00.000Z')).toBe('as of 9 Dec');
+  });
+});
+
+describe('the money step on a phone or tablet (V5B-063)', () => {
+  function Money() {
+    const [capital, setCapital] = useState<CapitalContext>({ simulationEnabled: true });
+    return <CapitalContextForm capital={capital} onChange={setCapital} onNext={() => {}} />;
+  }
+
+  it('makes every box, list and percentage button 44px tall below a laptop, and keeps the laptop size', () => {
+    const { container } = render(<Money />);
+    const controls = [
+      ...container.querySelectorAll('input[inputmode], select'),
+      ...['5%', '10%', '15%', '20%'].map((pct) => screen.getByRole('button', { name: pct })),
+    ];
+    // Cash, monthly, default trade amount; currency and outcome; the four percentages.
+    expect(controls.length).toBe(9);
+    for (const control of controls) {
+      const classes = control.className.split(/\s+/);
+      expect(classes, control.outerHTML.slice(0, 80)).toContain('h-11');
+      expect(classes).toContain('lg:h-8');
+      expect(classes).not.toContain('h-8');
+    }
+  });
+
+  it('shows the whole simulations line, never cut off', () => {
+    const { container } = render(<Money />);
+    const note = container.querySelector('[data-sim-note]') as HTMLElement;
+    expect(note.textContent).toBe('Run what-if scenarios with trade amounts.');
+    expect(note.className).not.toMatch(/\btruncate\b/);
+  });
+});

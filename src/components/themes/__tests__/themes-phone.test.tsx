@@ -147,10 +147,11 @@ describe('labels and names that must fit on a phone', () => {
     const strip = [...container.querySelectorAll('section.grid')].find((el) => classesOf(el).includes('md:grid-cols-6'));
     expect(classesOf(strip as Element)).toContain('grid-cols-2');
     expect(classesOf(strip as Element)).not.toContain('grid-cols-3');
-    const names = [...container.querySelectorAll('button[aria-expanded] span.min-w-0')].filter((el) => classesOf(el).includes('md:truncate'));
+    const names = [...container.querySelectorAll('button[aria-expanded] span.min-w-0')].filter((el) => classesOf(el).includes('max-md:basis-full'));
     expect(names.length).toBeGreaterThan(2);
     for (const name of names) {
-      expect(classesOf(name)).toContain('max-md:basis-full');
+      // Row 612: the name wraps at every width; it is never cut.
+      expect(classesOf(name).some((cls) => /truncate|line-clamp/.test(cls))).toBe(false);
       expect(classesOf(name.parentElement as Element)).toContain('max-md:flex-wrap');
     }
   });

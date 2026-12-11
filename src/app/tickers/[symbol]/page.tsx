@@ -3,13 +3,16 @@ import { TickerDetail } from '@/components/TickerDetail';
 import { TickerChartView } from '@/components/TickerChartView';
 import { TickerNotScanned } from '@/components/TickerNotScanned';
 import { ResearchSummary } from '@/components/tickers/ResearchSummary';
+import { TickerFundamentals } from '@/components/tickers/TickerFundamentals';
 import { YourBookOnName } from '@/components/YourBookOnName';
 import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
 import { getDashboardData } from '@/lib/data';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { isRetired } from '@/lib/retired-symbols';
-import { canReadAsxFeed, isAsxSymbol, readAsxFundamentals, readAsxQuote } from '@/lib/market/eodhd-asx';
+import { readAsxFundamentals } from '@/lib/market/eodhd-asx';
+import { listedCount } from '@/lib/scan-coverage';
+import { lookupMarketQuote } from '@/lib/market/quote';
 
 interface TickerPageProps {
   params: Promise<{
@@ -40,9 +43,12 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   // isRetired also knows the names retired by hand, which is all a copy with no database has.
   const retired = (data.retiredSymbols?.includes(symbol.toUpperCase()) ?? false) || (await isRetired(symbol));
   if (!signal || retired) {
-    const asxSymbol = symbol.toUpperCase();
-    const asxClose = !retired && isAsxSymbol(asxSymbol) && await canReadAsxFeed() ? await readAsxQuote(asxSymbol) : null;
-    const asxFundamentals = asxClose ? await readAsxFundamentals(asxSymbol) : null;
+    const quote = retired ? null : await lookupMarketQuote(symbol).catch(() => null);
+    const asxClose = quote?.valid && quote.sessionDate ? quote : null;
+    const asxFundamentals = asxClose ? await readAsxFundamentals(asxClose.symbol) : null;
+    const priceRead = quote?.valid && quote.price != null && !asxClose
+      ? { valid: true, price: quote.price, currency: quote.currency, name: quote.name, asOf: quote.asOf ?? null }
+      : null;
     return (
       <AppShell data={data}>
         <TickerNotScanned
@@ -52,6 +58,8 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           asxFundamentals={asxFundamentals}
           accountLots={(data.portfolio ?? []).filter((row) => row.symbol.toUpperCase() === symbol.toUpperCase()).map((row) => ({ quantity: row.quantity, averagePrice: row.averagePrice }))}
           scannedCount={data.signals.length}
+          listedCount={listedCount()}
+          priceRead={priceRead}
           examples={data.signals.slice(0, 6).map((s) => ({ symbol: s.symbol, companyName: s.companyName }))}
         />
       </AppShell>
@@ -91,6 +99,8 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
             pageMode: data.mode,
           }}
         />
+        {/* The company behind the chart, from the nightly fundamentals read, with its source and date (row 631). */}
+        <TickerFundamentals symbol={signal.symbol} />
         <ResearchSummary symbol={signal.symbol} />
       </div>
     </AppShell>

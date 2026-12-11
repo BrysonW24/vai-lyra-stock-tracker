@@ -3,7 +3,7 @@
  * row when signed in, this device's record otherwise. Null when there is nothing to show.
  */
 import { loadDemoCarryover } from '@/lib/demo-carryover';
-import type { AlertPreferences, CapitalContext, OperatorProfile } from '@/lib/onboarding';
+import type { AlertPreferences, CapitalContext, OperatorProfile, StrategySelection } from '@/lib/onboarding';
 import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { onDemoTour } from '@/lib/account-save';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
@@ -41,6 +41,8 @@ export type SavedAnswer<T> = { state: 'saved'; value: T } | { state: 'none' } | 
 export interface SavedSetup {
   capital: SavedAnswer<CapitalContext>;
   alerts: SavedAnswer<AlertPreferences>;
+  /** The strategy chosen; `none` when never chosen or when it could not be read (the question then opens blank). */
+  strategy: SavedAnswer<StrategySelection>;
   /**
    * The account's currency, which can be saved while every money figure is unanswered. `none`: the
    * account has none. `unknown`: it could not be read, so no currency may be written unless picked.
@@ -57,6 +59,10 @@ function answer<T extends object>(value: T | null | undefined): SavedAnswer<T> {
   return answered ? { state: 'saved', value: value as T } : NONE;
 }
 
+function strategyAnswer(value: StrategySelection | null | undefined): SavedAnswer<StrategySelection> {
+  return value && typeof value.strategyId === 'string' && value.strategyId ? { state: 'saved', value } : NONE;
+}
+
 /**
  * The saved Money and Alerts answers, for re-opening those questions on what the reader chose.
  * `demoTour` is the signed-out tour of an account build, whose answers live on this device.
@@ -68,6 +74,7 @@ export async function loadSavedSetup(demoTour: boolean): Promise<SavedSetup> {
       capital: answer(carried?.capital ?? loadOnboardingSummary()?.capital ?? null),
       // A device keeps no alert choices of its own; only a tour's carried setup holds them.
       alerts: answer(carried?.alerts ?? null),
+      strategy: strategyAnswer(carried?.strategy ?? loadOnboardingSummary()?.strategy),
       // A device's currency lives inside its money answer, nowhere else.
       currency: NONE,
     };
@@ -75,11 +82,11 @@ export async function loadSavedSetup(demoTour: boolean): Promise<SavedSetup> {
   try {
     const res = await fetch('/api/onboarding', { cache: 'no-store' });
     const body = await res.json();
-    if (!res.ok || !body?.ok) return { capital: UNKNOWN, alerts: UNKNOWN, currency: UNKNOWN };
+    if (!res.ok || !body?.ok) return { capital: UNKNOWN, alerts: UNKNOWN, currency: UNKNOWN, strategy: NONE };
     const currency: SavedAnswer<string> =
       body.baseCurrency === undefined ? UNKNOWN : typeof body.baseCurrency === 'string' && body.baseCurrency ? { state: 'saved', value: body.baseCurrency } : NONE;
-    return { capital: answer<CapitalContext>(body.capital), alerts: answer<AlertPreferences>(body.alerts), currency };
+    return { capital: answer<CapitalContext>(body.capital), alerts: answer<AlertPreferences>(body.alerts), currency, strategy: strategyAnswer(body.strategy) };
   } catch {
-    return { capital: UNKNOWN, alerts: UNKNOWN, currency: UNKNOWN };
+    return { capital: UNKNOWN, alerts: UNKNOWN, currency: UNKNOWN, strategy: NONE };
   }
 }

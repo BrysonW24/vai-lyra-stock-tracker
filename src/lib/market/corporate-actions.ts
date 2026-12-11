@@ -5,6 +5,7 @@
  * today's shares (Yahoo restates them for later splits).
  */
 import { cacheGet, cacheSet } from '@/lib/cache';
+import { env } from '@/lib/env';
 import type { Split } from '@/lib/holding-splits';
 import { canReadAsxFeed, isAsxSymbol, readAsxActions } from './eodhd-asx';
 
@@ -19,7 +20,11 @@ export interface CorporateActions {
   dividends: Dividend[];
   splits: Split[];
   readAt: string;
-  source?: string;
+  /** Where the dividends came from: the nightly stored rows, or a live read of the price history. */
+  source?: 'stored' | 'live';
+  /** False when the dividends are the stored rows and the live read for splits failed. */
+  splitsKnown?: boolean;
+  provider?: string;
 }
 
 const CHART = 'https://query1.finance.yahoo.com/v8/finance/chart/';
@@ -80,20 +85,92 @@ async function chart(symbol: string, from: number, to: number, query: string, fe
   return res.json();
 }
 
-/** Null when the source did not answer - never an empty list, which would read as "none". */
+interface StoredRow {
+  ex_date: string;
+  amount: number | string;
+  currency: string | null;
+  read_at: string;
+}
+
+/** A stored read older than this is topped up from the live source (the nightly job missed it). */
+const STORED_FRESH_DAYS = 4;
+const STORED_TIMEOUT_MS = 3_000;
+
+/**
+ * The dividends the nightly job (workers/dividends, table `dividends`) already wrote for this name,
+ * oldest first, with the time they were read. Null when there is no database, no table yet, no row for
+ * the name, or the read failed - then the caller reads live, exactly as before.
+ */
+export async function readStoredDividends(
+  symbol: string,
+  nowMs: number = Date.now(),
+  fetchImpl: typeof fetch = fetch,
+  url: string | undefined = env.NEXT_PUBLIC_SUPABASE_URL,
+  key: string | undefined = env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+): Promise<{ currency: string | null; dividends: Dividend[]; readAt: string } | null> {
+  if (!url || !key || !SYMBOL_RE.test(symbol)) return null;
+  const since = new Date(nowMs - BACK_DAYS * DAY_S * 1000).toISOString().slice(0, 10);
+  try {
+    const res = await fetchImpl(
+      `${url}/rest/v1/dividends?select=ex_date,amount,currency,read_at&symbol=eq.${encodeURIComponent(symbol)}&ex_date=gte.${since}&order=ex_date.asc&limit=500`,
+      { headers: { apikey: key, Authorization: `Bearer ${key}` }, cache: 'no-store', signal: AbortSignal.timeout(STORED_TIMEOUT_MS) },
+    );
+    if (!res.ok) return null;
+    const rows = ((await res.json()) as StoredRow[]).filter((row) => Number(row.amount) > 0 && typeof row.ex_date === 'string');
+    if (!rows.length) return null;
+    return {
+      currency: rows.find((row) => row.currency)?.currency ?? null,
+      dividends: rows.map((row) => ({ exDate: row.ex_date, amount: Number(row.amount) })),
+      readAt: rows.map((row) => row.read_at).sort().at(-1)!,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Splits alone, from the price history; null when the source did not answer. */
+async function readSplits(symbol: string, nowMs: number, fetchImpl: typeof fetch): Promise<Split[] | null> {
+  try {
+    const now = nowMs / 1000;
+    const parsed = parseActions(await chart(symbol, now - BACK_DAYS * DAY_S, now, 'interval=1mo&events=splits', fetchImpl), new Date(nowMs).toISOString());
+    return parsed ? parsed.splits : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Null when neither the stored rows nor the source answered - never an empty list, which would read as
+ * "none". The stored rows come first (with the day they were read); the live read is only the fall-back
+ * for a name with no stored row, or a stored read more than a few days old.
+ */
 export async function readActions(symbol: string, nowMs: number = Date.now(), fetchImpl: typeof fetch = fetch): Promise<CorporateActions | null> {
   if (!SYMBOL_RE.test(symbol)) return null;
   if (process.env.EODHD_ASX_FULL_HISTORY === 'true' && isAsxSymbol(symbol) && await canReadAsxFeed()) return readAsxActions(symbol, nowMs);
-  const key = `actions:v1:${symbol}`;
+  const key = `actions:v2:${symbol}`;
   const kept = await cacheGet<CorporateActions>(key);
   if (kept) return kept;
+  const stored = await readStoredDividends(symbol, nowMs, fetchImpl);
+  const fresh = stored !== null && nowMs - Date.parse(stored.readAt) < STORED_FRESH_DAYS * DAY_S * 1000;
+  if (stored && fresh) {
+    const splits = await readSplits(symbol, nowMs, fetchImpl);
+    const result: CorporateActions = { ...stored, splits: splits ?? [], source: 'stored', ...(splits ? {} : { splitsKnown: false }) };
+    // Only a complete answer is kept: a failed splits read must not be pinned for six hours.
+    if (splits) await cacheSet(key, result, TTL_SECONDS);
+    return result;
+  }
   try {
     const now = nowMs / 1000;
     const parsed = parseActions(await chart(symbol, now - BACK_DAYS * DAY_S, now + AHEAD_DAYS * DAY_S, 'interval=1mo&events=div%2Csplits', fetchImpl), new Date(nowMs).toISOString());
-    if (parsed) await cacheSet(key, parsed, TTL_SECONDS);
-    return parsed;
+    if (parsed) {
+      const live: CorporateActions = { ...parsed, source: 'live' };
+      await cacheSet(key, live, TTL_SECONDS);
+      return live;
+    }
+    return stored ? { ...stored, splits: [], source: 'stored', splitsKnown: false } : null;
   } catch {
-    return null;
+    // The live read failed: an old stored read is still better than nothing, and it carries its date.
+    return stored ? { ...stored, splits: [], source: 'stored', splitsKnown: false } : null;
   }
 }
 

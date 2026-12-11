@@ -7,6 +7,8 @@ import { formatCurrency } from '@/lib/format';
 import type { MarketQuote } from '@/lib/market/quote';
 import type { AsxFundamentals } from '@/lib/market/eodhd-asx';
 import { OwnedNotScored, type OwnedLine } from '@/components/OwnedNotScored';
+import { NotScannedPrice, type Lookup } from '@/components/NotScannedPrice';
+import { scoredOfListed } from '@/lib/scan-coverage';
 
 /**
  * Honest destination for a ticker Lyra has not scanned - shown instead of a bare 404 when a
@@ -18,6 +20,8 @@ import { OwnedNotScored, type OwnedLine } from '@/components/OwnedNotScored';
 export function TickerNotScanned({
   symbol,
   scannedCount,
+  listedCount,
+  priceRead = null,
   examples,
   retired = false,
   accountLots = [],
@@ -26,6 +30,10 @@ export function TickerNotScanned({
 }: {
   symbol: string;
   scannedCount: number;
+  /** How many names Lyra lists (it can price each); with it the page says scored-of-listed, not a bare count. */
+  listedCount?: number;
+  /** The server's own read of the name's price and when it was read, so a signed-out visitor sees it with no wait. */
+  priceRead?: Lookup | null;
   examples: { symbol: string; companyName: string }[];
   /** Lyra used to cover this symbol and switched it off - say that, with no name or price. */
   retired?: boolean;
@@ -54,8 +62,7 @@ export function TickerNotScanned({
             <>ASX · {clean} · AUD. Lyra has no score, RSI or chart for this listing.</>
           ) : (
             <>
-              We don&apos;t cover {clean} yet. Lyra only shows a score for the {scannedCount} name{scannedCount === 1 ? '' : 's'} it
-              follows, and it will not make one up for a name it has not measured. Search for another name below.
+              We don&apos;t cover {clean} yet. {listedCount && listedCount >= scannedCount ? scoredOfListed(scannedCount, listedCount) : `Lyra only shows a score for the ${scannedCount} name${scannedCount === 1 ? '' : 's'} it follows.`} It will not make a score up for a name it has not measured. Search for another name below.
             </>
           )}
         </p>
@@ -74,6 +81,7 @@ export function TickerNotScanned({
           </div>
         )}
         {!retired && <OwnedNotScored symbol={clean} accountLots={accountLots} />}
+        {!retired && <NotScannedPrice symbol={clean} accountLots={accountLots} initial={priceRead} />}
         {!retired && (
           <div className="mx-auto mt-5 max-w-sm">
             <TickerQuickSearch />

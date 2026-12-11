@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import type { IntelligenceItem, Sentiment, TickerHype } from '@/lib/intelligence';
 import { SourceFavicon } from '@/components/SourceFavicon';
+import { DataMark } from '@/components/phone/DataLabel';
 import { useRelativeTime } from '@/lib/use-relative-time';
 
 const SENTIMENT_DOT: Record<Sentiment, string> = {
@@ -62,9 +63,7 @@ export function HoldingIntelSlide({
         <p className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-3">
           Intelligence · {symbol}
           {isSample ? (
-            <span className="rounded border border-accent-border/60 bg-accent-tint px-1.5 py-0.5 text-[9px] font-medium tracking-[0.1em] text-accent">
-              Sample
-            </span>
+            <DataMark kind="sample" />
           ) : null}
         </p>
         {hype ? (

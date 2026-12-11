@@ -22,7 +22,7 @@ describe('WatchTriggers on Solo', () => {
     const { container } = render(<WatchTriggers rows={[]} signals={[]} soloMode />);
     await waitFor(() => expect(container.textContent).toContain(SOLO_NOT_SCORED_NOTE));
     expect(container.textContent).toMatch(/priced but not scored on Solo/);
-    expect(container.textContent).toMatch(/With an account, Lyra scores names you add within about an hour/);
+    expect(container.textContent).toMatch(/With an account, Lyra scores names you add within about 30 minutes/);
   });
 
   it('says nothing about scoring off Solo', () => {

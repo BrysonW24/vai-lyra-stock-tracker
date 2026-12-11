@@ -13,6 +13,11 @@ function scoredNames(): Promise<Set<string> | null> {
   return scoredPromise;
 }
 
+/** Scored names first, unscored after; keeps each group's own order. */
+export function leadWithScored<T extends { scored?: boolean }>(rows: T[]): T[] {
+  return [...rows].sort((a, b) => Number(b.scored === true) - Number(a.scored === true));
+}
+
 /**
  * Type-ahead suggestions: the bundled starter list at once, then the weekly reference list merged in
  * when it answers (a short pause after the last key). A failed or slow lookup leaves the starter list.
@@ -28,7 +33,8 @@ export function useUniverseSearch(query: string, limit = 7): UniverseTicker[] {
   }, []);
   const merged = useMerged(query, limit);
   // scored is true or false only when a live scan could say; otherwise it is left unknown and nothing is claimed.
-  return useMemo(() => (scored ? merged.map((t) => ({ ...t, scored: scored.has(t.symbol.toUpperCase()) })) : merged), [merged, scored]);
+  // Names Lyra scores lead; the ones it only prices follow (the sort is stable, so the order within each is kept).
+  return useMemo(() => (scored ? leadWithScored(merged.map((t) => ({ ...t, scored: scored.has(t.symbol.toUpperCase()) }))) : merged), [merged, scored]);
 }
 
 function useMerged(query: string, limit: number): UniverseTicker[] {

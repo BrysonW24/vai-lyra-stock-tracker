@@ -25,6 +25,9 @@ export function InterestChecklist({ value, onChange }: { value: readonly CapTier
           </label>
         ))}
       </div>
+      <p className="text-[11px] font-medium text-ink-2" role="status">
+        {value.length === 0 ? 'None chosen: you hear about every size.' : `${value.length} of ${CAP_TIERS.length} chosen`}
+      </p>
       <p className="text-[11px] leading-snug text-ink-3">Optional. {PILOT_COVERAGE}</p>
     </fieldset>
   );

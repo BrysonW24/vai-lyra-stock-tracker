@@ -197,7 +197,7 @@ export async function readAsxActions(symbol: string, nowMs: number): Promise<Hol
   const closes = Object.fromEntries(history.map(({ date, close }) => [
     date, close / splits.reduce((factor, split) => date < split.date ? factor * split.factor : factor, 1),
   ]));
-  const actions = { dividends, splits, closes, currency: 'AUD', readAt: new Date(nowMs).toISOString(), source: SOURCE };
+  const actions = { dividends, splits, closes, currency: 'AUD', readAt: new Date(nowMs).toISOString(), provider: SOURCE };
   await cacheSet(key, actions, 86_400);
   return actions;
 }

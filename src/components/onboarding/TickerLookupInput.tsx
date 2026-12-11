@@ -17,7 +17,17 @@ export interface TickerLookup {
   currency?: string | null;
   exchange?: string | null;
   changePercent?: number | null;
+  /** When the market set that price (ISO time); the lookup sends it. */
+  asOf?: string | null;
   error?: string;
+}
+
+/** "as of 9 Dec" for a looked-up price, so a price is never shown without its date. Empty when unknown. */
+export function priceAsOfLabel(asOf?: string | null): string {
+  if (!asOf) return '';
+  const when = new Date(asOf);
+  if (Number.isNaN(when.getTime())) return '';
+  return `as of ${when.toLocaleDateString('en-AU', { day: 'numeric', month: 'short' })}`;
 }
 
 interface TickerLookupInputProps {
@@ -185,7 +195,7 @@ export function TickerLookupInput({
           <X size={12} className="shrink-0" /> {error}
         </p>
       ) : showFetchHint ? (
-        <p className="text-[11px] text-ink-dim">Not in our list - press Add and we&apos;ll fetch it live by exact ticker.</p>
+        <p data-lookup-hint className="text-xs text-ink-2">Press Add to look up {query}.</p>
       ) : null}
     </div>
   );

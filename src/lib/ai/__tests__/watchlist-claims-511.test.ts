@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { buildGrounding } from '@/lib/ai/chat-context';
+import { demoDashboardData } from '@/lib/demo-data';
+import { CHAT_ANSWER } from '@/lib/ai/prompts/chat';
+import { guardWatchlistClaims, plainChips, watchlistFromGrounding } from '@/lib/ai/watchlist-claims';
+
+const NOW = new Date('2026-12-11T01:00:00Z');
+const emptyList = { ...demoDashboardData, watchlist: [] };
+
+describe('row 511: an empty watchlist is said plainly and no scan name is called a watchlist entry', () => {
+  it('the grounding says the list is empty and that the scan names are not it', () => {
+    const g = buildGrounding(emptyList, NOW);
+    expect(g).toMatch(/WATCHLIST: none added\./);
+    expect(g).toMatch(/never call one a watchlist entry/);
+    expect(watchlistFromGrounding(g)).toMatchObject({ present: true, symbols: new Set() });
+  });
+
+  it('a listed watchlist is read back from the grounding', () => {
+    const g = buildGrounding(demoDashboardData, NOW);
+    const { symbols } = watchlistFromGrounding(g);
+    expect(symbols.size).toBe(Math.min(demoDashboardData.watchlist.length, 12));
+  });
+
+  it('replaces "NVDA is the only watchlist entry" when the watchlist is empty', () => {
+    const g = buildGrounding(emptyList, NOW);
+    const top = [...g.matchAll(/^- ([A-Z][A-Z0-9.]{0,5}):/gm)].map((m) => m[1])[0];
+    const out = guardWatchlistClaims(`${top} is the only watchlist entry, but its RSI is 33.7 (below the band).`, g);
+    expect(out.wrong).toContain(top);
+    expect(out.text).toContain('Your watchlist is empty.');
+    expect(out.text).not.toContain('only watchlist entry');
+  });
+
+  it('leaves a true sentence, a denial and the scan status alone', () => {
+    const g = buildGrounding(emptyList, NOW);
+    const top = [...g.matchAll(/^- ([A-Z][A-Z0-9.]{0,5}):/gm)].map((m) => m[1])[0];
+    for (const s of [`${top} is not on your watchlist.`, `${top} reads as a watchlist setup in the scan.`, 'Your watchlist is empty.']) {
+      expect(guardWatchlistClaims(s, g)).toEqual({ text: s, wrong: [] });
+    }
+  });
+
+  it('keeps a name that really is on the watchlist and corrects one that is not', () => {
+    const g = buildGrounding(demoDashboardData, NOW);
+    const { symbols } = watchlistFromGrounding(g);
+    const onList = [...symbols][0];
+    expect(guardWatchlistClaims(`${onList} is on your watchlist.`, g).wrong).toEqual([]);
+    const notOn = [...g.matchAll(/^- ([A-Z][A-Z0-9.]{0,5}):/gm)].map((m) => m[1]).find((s) => !symbols.has(s));
+    if (notOn) expect(guardWatchlistClaims(`${notOn} is on your watchlist.`, g).text).toBe(`${notOn} is not on your watchlist.`);
+  });
+
+  it('drops a chip that carries a machine label', () => {
+    expect(plainChips(['Which watchlist-setup symbols are in the scan?', 'What does NVDA do?', 'Show strong_setup names'])).toEqual(['What does NVDA do?']);
+  });
+
+  it('the production check applies it end to end', () => {
+    const g = buildGrounding(emptyList, NOW);
+    const top = [...g.matchAll(/^- ([A-Z][A-Z0-9.]{0,5}):/gm)].map((m) => m[1])[0];
+    const raw = `${top} is the only watchlist entry.\nFOLLOW_UPS: Which watchlist-setup symbols are in the scan? || What does ${top} do?`;
+    const result = CHAT_ANSWER.check(raw, { conversation: [], actionsEnabled: false, tone: '', limits: '', dashboard: g, card: '', deviceBook: '', history: '', docs: '' } as never, { system: g, prompt: '' } as never);
+    expect(result.status).toBe('ok');
+    if (result.status === 'ok') {
+      expect(result.value.text).toContain('Your watchlist is empty.');
+      expect(result.value.suggestions.join(' ')).not.toMatch(/watchlist-setup/);
+      expect(result.flags).toContain(`watchlist_claim:${top}`);
+    }
+  });
+});

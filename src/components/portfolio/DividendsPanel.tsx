@@ -27,6 +27,9 @@ const date = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('e
 const money = (dividend: Dividend, currency: string | null) =>
   `${currency ? `${currency} ` : ''}${dividend.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
 
+/** The day a stored read was made, in the reader's own time, e.g. "11 Dec 2026". */
+const readDay = (iso: string) => new Date(iso).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Australia/Sydney' });
+
 /** The zone ex-dividend dates are stated in. */
 const EX_DATE_ZONE = 'America/New_York';
 
@@ -67,6 +70,10 @@ export function DividendsPanel({ data }: { data: Pick<DashboardData, 'mode' | 'p
   const yearAgo = localDayIso(new Date(now.getTime() - 365 * DAY_MS), EX_DATE_ZONE);
   const loaded = actions !== null && actions !== 'loading' ? actions : null;
   const readAt = loaded ? Object.values(loaded).flatMap((entry) => (entry ? [entry.readAt] : [])).sort()[0] : undefined;
+  const stored = loaded ? Object.values(loaded).some((entry) => entry?.source === 'stored') : false;
+  const sourceLabels = [...new Set(Object.values(loaded ?? {}).flatMap((entry) => entry
+    ? [entry.provider ?? (entry.source === 'stored' ? 'Dividends stored from Yahoo Finance price history' : 'Yahoo Finance price history')]
+    : []))];
   const symbols = [...new Set(held.map((h) => h.symbol))].sort();
   const notes = held.flatMap((holding) => {
     if (account) return holding.splitNote ? [holding.splitNote] : [];
@@ -87,8 +94,12 @@ export function DividendsPanel({ data }: { data: Pick<DashboardData, 'mode' | 'p
       ) : (
         <>
           <p className="text-[11px] max-md:text-xs leading-relaxed text-ink-3">
-            {[...new Set(Object.values(loaded).flatMap((entry) => entry ? [entry.source ?? 'Yahoo Finance price history'] : []))].join(' and ') || 'Dividend and split history'}{readAt ? `, read ${clockTime(readAt)}` : ''}. Amounts are per share, in today&apos;s shares.
+            {sourceLabels.join(' and ') || 'Dividend and split history'}
+            {readAt ? `, read ${stored ? readDay(readAt) : clockTime(readAt)}` : ''}. Amounts are per share, in today&apos;s shares.
           </p>
+          {Object.values(loaded).some((entry) => entry?.splitsKnown === false) && (
+            <p className="text-[11px] max-md:text-xs leading-relaxed text-ink-muted">Splits could not be read this time, so a recent split may not be shown.</p>
+          )}
           <p className="text-[11px] max-md:text-xs leading-relaxed text-ink-muted">
             {Object.values(loaded).some((entry) => entry?.dividends.some((d) => d.exDate > today))
               ? 'This source does not list every upcoming dividend date. Those it has are marked Upcoming.'

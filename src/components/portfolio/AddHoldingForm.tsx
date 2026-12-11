@@ -54,8 +54,12 @@ export function AddHoldingForm() {
   /** What is wrong with the boxes. With "I don't know my cost" ticked the price box is off, so it is never wrong. */
   const check = () => {
     const found = holdingProblems(formData, localToday());
-    if (noCost) delete found.averageBuyPrice;
-    if (!found.brokerageFee && badInput.current.brokerageFee && formData.brokerageFee.trim() === '') found.brokerageFee = 'Fees cannot be below 0. Enter the amount, or leave it empty.';
+    if (noCost) {
+      // Row 539 (V6-014): with no cost there is no fee either - the box is off and its value is not sent.
+      delete found.averageBuyPrice;
+      delete found.brokerageFee;
+    }
+    if (!noCost && !found.brokerageFee && badInput.current.brokerageFee && formData.brokerageFee.trim() === '') found.brokerageFee = 'Fees cannot be below 0. Enter the amount, or leave it empty.';
     return found;
   };
   const problems = tried ? check() : {};
@@ -104,7 +108,7 @@ export function AddHoldingForm() {
       const response = await accountSave('/api/portfolio', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(noCost ? { ...formData, averageBuyPrice: '' } : formData),
+        body: JSON.stringify(noCost ? { ...formData, averageBuyPrice: '', brokerageFee: '' } : formData),
       });
 
       const result = (await response.json()) as {
@@ -116,7 +120,7 @@ export function AddHoldingForm() {
       if (!result.ok) {
         if (result.demo) {
           // Demo mode (no Supabase): persist locally so the holding shows in the book.
-          const feeInput = parseFloat(formData.brokerageFee);
+          const feeInput = noCost ? Number.NaN : parseFloat(formData.brokerageFee);
           const typedQuantity = Number(formData.quantity);
           const typedPrice = noCost ? 0 : Number(formData.averageBuyPrice);
           const held = loadLocalHoldings().find((h) => h.symbol === formData.symbol.trim().toUpperCase());
@@ -243,6 +247,7 @@ export function AddHoldingForm() {
           placeholder="Quantity"
           name="quantity"
           type="number"
+          inputMode="decimal"
           step="any"
           value={formData.quantity}
           onChange={handleChange}
@@ -260,6 +265,7 @@ export function AddHoldingForm() {
           placeholder="Average buy price"
           name="averageBuyPrice"
           type="number"
+          inputMode="decimal"
           step="any"
           value={noCost ? '' : formData.averageBuyPrice}
           onChange={handleChange}
@@ -293,11 +299,14 @@ export function AddHoldingForm() {
           placeholder="Brokerage / fees"
           name="brokerageFee"
           type="number"
+          inputMode="decimal"
           step="any"
-          value={formData.brokerageFee}
+          value={noCost ? '' : formData.brokerageFee}
+          disabled={noCost}
           onChange={handleChange}
         />
       </label>
+      {noCost && <p className="text-xs text-ink-3" data-fee-off>With no cost saved, fees are left out too.</p>}
       <FieldError id="add-holding-brokerageFee-error" message={problems.brokerageFee} />
       </div>
       <div>

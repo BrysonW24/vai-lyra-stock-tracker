@@ -120,6 +120,9 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
   // depends on the provider they have selected below (the house may hold a key for one and not the
   // other), so it is worked out on each render rather than once.
   const [aiStatus, setAiStatus] = useState<AiStatusFacts | null>(null);
+  // True once /api/ai/status has answered or failed. Until then the lines about who answers say nothing,
+  // so a first guess ("no hosted model") is never drawn and then taken back (row 482).
+  const [statusSettled, setStatusSettled] = useState(false);
   const [ai, setAi] = useState<AiSettings>(DEFAULT_AI);
   // The free pool answers this reader when they have no key of their own and no house key comes
   // first for the provider they have selected.
@@ -188,13 +191,17 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
     fetch('/api/ai/status')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (!alive || !d) return;
+        if (!alive) return;
+        setStatusSettled(true);
+        if (!d) return;
         if (typeof d.hostedAvailable === 'boolean') setHostedAvailable(d.hostedAvailable);
         if (typeof d.trialDaysLeft === 'number') setTrialDaysLeft(d.trialDaysLeft);
         if (typeof d.freeAvailable === 'boolean') setFreeAvailable(d.freeAvailable);
         setAiStatus(d as AiStatusFacts);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (alive) setStatusSettled(true);
+      });
     return () => {
       alive = false;
     };
@@ -373,7 +380,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
     <div className="space-y-2.5">
       <div className="terminal-panel rounded-panel px-3 py-2.5">
         <h1 className={pageTitleClass}>{sectionHeader.title}</h1>
-        <p className="mt-0.5 text-[11px] leading-snug text-ink-3">{sectionHeader.subtitle}</p>
+        {section === 'ai' && !statusSettled ? null : <p className="mt-0.5 text-[11px] leading-snug text-ink-3">{sectionHeader.subtitle}</p>}
       </div>
 
       <div className={section === 'account' ? 'grid gap-2.5 lg:grid-cols-2' : 'space-y-2.5'}>
@@ -535,7 +542,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
           <Panel
             icon={BrainCircuit}
             title="AI assistance"
-            subtitle={aiHosting.panelSubtitle}
+            subtitle={statusSettled ? aiHosting.panelSubtitle : ''}
           >
             <div className="space-y-2.5">
               {trialDaysLeft > 0 && !freeAnswers && (
@@ -545,9 +552,12 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
                     : `AI is included free for ${trialDaysLeft} more ${trialDaysLeft === 1 ? 'day' : 'days'}. After that, add your own provider key below to keep AI on - your watchlist, portfolio and alerts are unaffected either way.`}
                 </div>
               )}
-              <p className="text-[11px] leading-relaxed text-ink-2" data-testid="ai-plain-line">
-                Lyra explains in plain English. {effectiveHosted ? 'No key needed.' : 'Add your own key below to turn it on.'}
-              </p>
+              {statusSettled && (
+                <p className="text-[11px] leading-relaxed text-ink-2" data-testid="ai-plain-line">
+                  Lyra explains in plain English.{' '}
+                  {freeAnswers ? 'A key of your own is optional.' : effectiveHosted ? 'No key needed.' : 'Add your own key below to turn it on.'}
+                </p>
+              )}
               <details className="rounded-cell border border-line bg-chrome p-2.5" open={!effectiveHosted || undefined}>
                 <summary className="cursor-pointer text-[12px] font-semibold text-ink-title">Advanced: choose a different AI or use your own key</summary>
                 <div className="mt-2.5 space-y-2.5">

@@ -306,7 +306,8 @@
         "src/lib/daily-brief.ts",
         "src/lib/saved-prompts.ts",
         "content/",
-        "src/lib/market-story/"
+        "src/lib/market-story/",
+        "src/lib/data-source-words.ts"
       ],
       "chains": [
         "ai-quality"
@@ -493,7 +494,8 @@
         "src/lib/use-split-history.ts",
         "src/lib/request-holding-actions.ts",
         "src/lib/request-quote.ts",
-        "src/app/api/holdings"
+        "src/app/api/holdings",
+        "src/lib/fundamentals-live.ts"
       ],
       "chains": [
         "data-integrity"
@@ -756,7 +758,9 @@
         "src/app/watchlist/",
         "src/app/wire/",
         "src/app/today/",
-        "src/app/disclaimer/"
+        "src/app/disclaimer/",
+        "src/app/data/",
+        "src/lib/stored-tables.ts"
       ],
       "chains": [
         "ux-surface"
@@ -797,7 +801,9 @@
         "src/lib/nav-labels.ts",
         "src/lib/latest-run.ts",
         "src/lib/not-available.ts",
-        "src/lib/figures/"
+        "src/lib/figures/",
+        "src/lib/tap.ts",
+        "src/lib/scan-coverage.ts"
       ],
       "chains": [
         "ux-surface"

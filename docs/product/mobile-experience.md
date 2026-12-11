@@ -95,7 +95,7 @@ From `navItems` in `src/components/AppShell.tsx`:
 | `/trading` | Bot Readiness | `/settings` | Strategy Rules |
 | `/simulation` | Simulation Lab | `/calculators` | Calculators |
 
-Off-nav surfaces: `/welcome` (landing), `/onboarding` + `/onboarding/activation` (cinematic onboarding), `/auth/login`, `/auth/signup`, `/account`, `/privacy`, `/tickers/[symbol]`, `/themes/[slug]`, `/ipos/[symbol]`.
+Off-nav surfaces: `/welcome` (landing), `/onboarding` (setup questions; `/onboarding/activation`, the old tour, redirects there), `/auth/login`, `/auth/signup`, `/account`, `/privacy`, `/tickers/[symbol]`, `/themes/[slug]`, `/ipos/[symbol]`.
 
 ## Review checklist for any UI change
 

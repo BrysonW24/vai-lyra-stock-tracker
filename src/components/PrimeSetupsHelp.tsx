@@ -33,9 +33,12 @@ export function PrimeSetupsHelp() {
         onClick={() => setOpen(true)}
         aria-label="How the 4/4 confirmation works"
         title="How the 4/4 confirmation works"
-        className="grid h-5 w-5 shrink-0 place-items-center max-sm:min-w-[28px] rounded-full border border-line-strong text-ink-3 transition hover:border-line-hair hover:text-ink"
+        // A 44px button around the 19px ring (row 605); the margin, (44 - 18.75) / 2, gives the space back.
+        className="-m-[12.625px] group grid h-11 w-11 shrink-0 place-items-center text-ink-3 transition hover:text-ink"
       >
-        <HelpCircle size={12} />
+        <span className="grid h-5 w-5 place-items-center rounded-full border border-line-strong transition group-hover:border-line-hair">
+          <HelpCircle size={12} />
+        </span>
       </button>
 
       <DetailDrawer

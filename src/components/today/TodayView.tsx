@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { GoalCockpit } from '@/components/GoalCockpit';
 import { NextBestActions } from '@/components/NextBestActions';
+import { DataMark } from '@/components/phone/DataLabel';
 import type { CalendarEvent } from '@/lib/calendar';
 import { computeGoalProgress } from '@/lib/goal';
 import { buildLocalPortfolioHoldings, buildLocalWatchlistRows } from '@/lib/local-dashboard';
@@ -135,9 +136,7 @@ export function TodayView({ data, profile, events, calendarSource, calendarUnava
         <div className="flex items-center gap-2 border-b border-line px-3 py-2">
           <h1 className="text-lg font-semibold text-ink">Today</h1>
           {data.mode === 'demo' && (
-            <span className="rounded border border-accent-border/60 bg-accent-tint px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-[0.1em] text-accent">
-              Sample book
-            </span>
+            <DataMark kind="sample" />
           )}
         </div>
         <ul className="divide-y divide-line">

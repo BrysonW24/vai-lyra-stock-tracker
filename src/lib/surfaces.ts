@@ -19,6 +19,7 @@ export const SURFACE_LABELS: Record<string, string> = {
   '/themes': 'World Radar',
   '/smart-money': 'Smart Money',
   '/investors': 'Investor Radar',
+  '/data': 'Stored data',
   '/ipos': 'IPO Radar',
   '/calendar': 'Calendar',
   '/wire': 'Live Wire',
