@@ -21,7 +21,6 @@ describe('the screens that state coverage', () => {
     expect(PILOT_LINE.startsWith(`${PILOT_OPENING} `)).toBe(true);
     for (const screen of [
       <InterestChecklist key="setup" value={[]} onChange={() => {}} />,
-      <TickerNotScanned key="ticker" symbol="ZZZZ" scannedCount={12} examples={[]} />,
       <MarketReadView key="updates" read={null} available />,
       <SoloMarketReadView key="solo-updates" read={null} />,
       <MetricStrip key="home-tiles" data={demoDashboardData} />,
@@ -31,5 +30,14 @@ describe('the screens that state coverage', () => {
       expect(render(screen).container.textContent).toContain(PILOT_OPENING);
       cleanup();
     }
+  });
+});
+
+describe('the unknown-ticker page (V4-078)', () => {
+  it('says plainly it does not cover the name, offers search, and uses neither pilot nor universe', () => {
+    const text = render(<TickerNotScanned symbol="ZZZZ" scannedCount={12} examples={[]} />).container.textContent ?? '';
+    expect(text).toContain("We don't cover ZZZZ yet");
+    expect(text).not.toMatch(/pilot|universe/i);
+    expect(document.querySelector('input')).toBeTruthy();
   });
 });

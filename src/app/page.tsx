@@ -38,7 +38,7 @@ import { computeOrientation } from '@/lib/orientation';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
 import { getUserConstraints } from '@/lib/ai/user-context';
 import { getDashboardData } from '@/lib/data';
-import { getMarketContextLive, getMacroContextLive } from '@/lib/market-context-live';
+import { getMarketContextLive, getMacroContextLive, getFxRatesLive } from '@/lib/market-context-live';
 import { getSetupStatus } from '@/lib/setup-status';
 import { getPaperAccountSummaryAuthAware } from '@/lib/trading/paper-account-repo';
 import { loadTwinAffinity } from '@/lib/twin/repo';
@@ -53,7 +53,7 @@ import { resolveGovAwards } from '@/lib/ingestion/usaspending';
 import { buildEmergenceShortlist } from '@/lib/small-cap-lifecycle';
 import { getThemes } from '@/lib/world-radar';
 
-export const metadata = { title: 'Command' };
+export const metadata = { title: 'Home' };
 
 /**
  * SIMPLE VIEW - the calm front door (founder brief 2026-09-09: the dense desk is a wall,
@@ -84,12 +84,13 @@ async function SimpleCommandPage() {
 
   return (
     <AppShell data={data} viewMode="simple">
+      <ProductTour />
       <SimpleHome
         data={data}
         news={intel?.feed ?? []}
         newsSource={intel?.source ?? 'sample'}
         awards={awards?.awards ?? []}
-        awardsSource={awards?.source ?? 'sample'}
+        awardsSource={awards?.source ?? 'none'}
         govBackedCaps={govBackedCaps}
         themes={themes}
         themeCount={allThemes.length}
@@ -115,7 +116,7 @@ export default async function OverviewPage() {
   );
   // These four are independent - fetch them concurrently instead of one-after-another
   // so the server render waits on the slowest, not the sum.
-  const [data, marketContext, macroContext, setupStatus, paperAccount, twinAffinity, constraints, calendar, intel, user] = await Promise.all([
+  const [data, marketContext, macroContext, setupStatus, paperAccount, twinAffinity, constraints, calendar, intel, user, fx] = await Promise.all([
     getDashboardData(),
     getMarketContextLive(),
     getMacroContextLive(),
@@ -130,14 +131,16 @@ export default async function OverviewPage() {
     // demo feed, which may only render on the demo tour - never against a real book.
     getIntelligenceLive().catch(() => null),
     getSessionUser().catch(() => null),
+    // The day's AUD/USD, so a book in two currencies has one total (row 297); null keeps them beside it.
+    getFxRatesLive().catch(() => null),
   ]);
 
   // Goal cockpit inputs: standing (equity = holdings + cash), return basis, and the risk/goal profile
   // that personalises the action thresholds. Deterministic; safe in demo (constraints null -> cash 0).
   const cashAvailable = typeof constraints?.cashAvailable === 'number' ? constraints.cashAvailable : 0;
-  // One currency, priced holdings only; whatever that leaves out is said beside the total.
+  // One total in the base currency (other currencies converted at the day's rate, said beside it); priced holdings only.
   const baseCurrency = constraints?.baseCurrency ?? 'USD';
-  const book = bookTotals(data.portfolio, baseCurrency, cashAvailable);
+  const book = bookTotals(data.portfolio, baseCurrency, cashAvailable, fx);
   const inBase = book.currency === baseCurrency;
   const equity = book.value + cashAvailable;
   const goal = computeGoalProgress({

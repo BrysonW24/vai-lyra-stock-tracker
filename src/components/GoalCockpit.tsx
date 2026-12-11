@@ -68,10 +68,24 @@ interface Props {
   isEmptyState?: boolean;
   /** No positions at all (cash may be entered): nothing to grade, so no pace verdict is drawn. */
   noHoldings?: boolean;
+  /** Report-only headings, for the Today page: facts, never what to do. */
+  report?: boolean;
+  /**
+   * The account's own currency. When the book is shown in another one, every figure names its
+   * currency (US$, never a bare $) and a line says the book is not converted (row 454, V4-128).
+   */
+  accountCurrency?: string | null;
 }
 
-export function GoalCockpit({ goal, actions, orientation, orientationSample = false, baseCurrency = 'USD', totalsNote = null, currentTarget = null, canSetTarget, isEmptyState, noHoldings = false }: Props) {
-  const cur = (n: number) => formatCurrency(n, baseCurrency);
+/** "US$773.00" for US dollars, the plain formatter for the rest (A$ already names itself). */
+export function namedMoney(value: number, currency: string): string {
+  const text = formatCurrency(value, currency);
+  return currency === 'USD' ? text.replace('$', 'US$') : text;
+}
+
+export function GoalCockpit({ goal, actions, orientation, orientationSample = false, baseCurrency = 'USD', totalsNote = null, currentTarget = null, canSetTarget, isEmptyState, noHoldings = false, report = false, accountCurrency = null }: Props) {
+  const otherCurrency = accountCurrency !== null && accountCurrency !== baseCurrency;
+  const cur = (n: number) => (otherCurrency ? namedMoney(n, baseCurrency) : formatCurrency(n, baseCurrency));
   const pace = PACE_META[goal.pace];
   const returnPositive = goal.totalReturnDollars >= 0;
   const lead = actions[0];
@@ -133,6 +147,11 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
         {/* No goal: no progress or pace, but what the book did against the money put in is still true. */}
         {noGoal && !noHoldings && <p className="mt-1.5 text-[11px] leading-snug text-ink-2">{goal.returnLine}</p>}
         {totalsNote && <p className="mt-1 text-[11px] leading-snug text-accent">{totalsNote}</p>}
+        {otherCurrency && (
+          <p data-currency-note className="mt-1 text-[11px] leading-snug text-ink-3">
+            Shown in {baseCurrency}, the currency of these holdings. Your account currency is {accountCurrency}; this total is not converted.
+          </p>
+        )}
         {canSetTarget && (
           <div className="mt-2 flex items-center gap-2">
             <span className="text-[10px] text-ink-dim">
@@ -146,10 +165,10 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
       {/* Flag feed - what the engine measured on your book */}
       <div className="px-3 py-2.5">
         <div className="mb-1.5 flex items-center gap-1.5">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-3">Flagged on your book</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-3">{report ? 'On your holdings' : 'Flagged on your book'}</p>
           {lead && lead.kind !== 'all_clear' && urgentCount > 0 && (
             <span className="rounded-full bg-negative-soft/15 px-1.5 py-0.5 font-mono text-[9px] text-negative-soft">
-              {urgentCount} urgent
+              {urgentCount} {report ? 'reached' : 'urgent'}
             </span>
           )}
         </div>

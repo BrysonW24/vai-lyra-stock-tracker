@@ -1,0 +1,116 @@
+// @vitest-environment jsdom
+/**
+ * Board row 455 (audit V4-117, V4-118, V4-120): the "?" tip stays on the screen and the "Learn more" link
+ * lands on the topic. Each test fails on the old code.
+ */
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MetricHelp } from '@/components/education/MetricHelp';
+import { EducationHub } from '@/components/education/EducationHub';
+
+const back = vi.fn();
+let search = '';
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ back, push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(search),
+}));
+
+afterEach(() => {
+  cleanup();
+  search = '';
+  back.mockReset();
+});
+
+function placeAt(left: number, width: number) {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+    () => ({ left, right: left + 16, top: 0, bottom: 16, width: 16, height: 16, x: left, y: 0, toJSON: () => ({}) }) as DOMRect,
+  );
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+}
+
+describe('the "?" tip stays inside the screen (V4-118)', () => {
+  beforeEach(() => vi.restoreAllMocks());
+
+  it('opens to the right when there is room', () => {
+    placeAt(20, 375);
+    render(<MetricHelp moduleId="rsi" text="RSI is a speed gauge." />);
+    fireEvent.click(screen.getByRole('button'));
+    const tip = document.querySelector('[data-metric-tip]')!;
+    expect(tip.getAttribute('data-align')).toBe('left');
+    expect(tip.className).toContain('left-0');
+  });
+
+  it('hangs from the right edge of the "?" when a tip to its right would leave the screen', () => {
+    placeAt(300, 375);
+    render(<MetricHelp moduleId="rsi" text="RSI is a speed gauge." />);
+    fireEvent.click(screen.getByRole('button'));
+    const tip = document.querySelector('[data-metric-tip]')!;
+    expect(tip.getAttribute('data-align')).toBe('right');
+    expect(tip.className).toContain('right-0');
+    expect(tip.className).not.toContain('left-0');
+  });
+
+  it('never inherits an uppercase, spaced heading, and is never wider than the screen', () => {
+    placeAt(20, 375);
+    render(<MetricHelp moduleId="rsi" text="RSI is a speed gauge." />);
+    fireEvent.click(screen.getByRole('button'));
+    const tip = document.querySelector('[data-metric-tip]')!;
+    expect(tip.className).toContain('normal-case');
+    expect(tip.className).toContain('tracking-normal');
+    expect(tip.className).toContain('max-w-[calc(100vw-1.5rem)]');
+  });
+});
+
+describe('the "?" is a 44px target and closes (V4-117)', () => {
+  beforeEach(() => vi.restoreAllMocks());
+
+  it('the button around the small glyph is padded out to 44px, with the margin given back', () => {
+    render(<MetricHelp moduleId="rsi" text="RSI is a speed gauge." />);
+    const button = screen.getByRole('button');
+    expect(button.className).toContain('p-3.5'); // 16px glyph + 2 x 14px = 44px
+    expect(button.className).toContain('-m-3.5');
+  });
+
+  it('opening a second tip closes the first: a tap outside it is the backdrop', () => {
+    placeAt(20, 375);
+    render(
+      <>
+        <MetricHelp moduleId="rsi" text="First tip." />
+        <MetricHelp moduleId="macd" text="Second tip." />
+      </>,
+    );
+    const [first] = screen.getAllByRole('button');
+    fireEvent.click(first);
+    expect(screen.getByText('First tip.')).toBeTruthy();
+    fireEvent.click(document.querySelector('.fixed.inset-0')!);
+    expect(screen.queryByText('First tip.')).toBeNull();
+  });
+
+  it('the "Learn more" link is a 44px tap target', () => {
+    placeAt(20, 375);
+    render(<MetricHelp moduleId="rsi" text="RSI is a speed gauge." />);
+    fireEvent.click(screen.getByRole('button'));
+    expect(screen.getByText(/Learn more/).closest('a')!.className).toContain('min-h-11');
+  });
+});
+
+describe('"Learn more" lands on the topic (V4-120)', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  it('scrolls the named topic into view and offers a Back button', () => {
+    search = 'module=rsi';
+    render(<EducationHub signals={[]} />);
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('education-back'));
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  it('with no topic named, nothing scrolls and there is no Back button', () => {
+    render(<EducationHub signals={[]} />);
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('education-back')).toBeNull();
+  });
+});

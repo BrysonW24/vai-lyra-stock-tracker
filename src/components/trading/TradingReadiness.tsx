@@ -91,22 +91,22 @@ function CheckRow({ check }: { check: PreTradeCheck }) {
       </span>
       <div className="min-w-0 flex-1">
         <p
-          className={`text-[11px] font-medium leading-snug ${
+          className={`text-[11px] max-md:text-xs font-medium leading-snug ${
             failedBlocking ? 'text-negative-soft' : failedWarning ? 'text-accent' : 'text-ink'
           }`}
         >
           {check.label}
         </p>
         <p
-          className={`text-[10px] leading-relaxed ${
-            failedBlocking ? 'text-negative-soft/75 [[data-theme=light]_&]:text-negative-soft' : failedWarning ? 'text-accent/75 [[data-theme=light]_&]:text-accent' : 'text-ink-3'
+          className={`text-[10px] max-md:text-xs leading-relaxed ${
+            failedBlocking ? 'text-negative-soft' : failedWarning ? 'text-accent' : 'text-ink-3'
           }`}
         >
           {check.detail}
         </p>
       </div>
       <span
-        className={`mt-0.5 shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] ${
+        className={`mt-0.5 shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs ${
           check.passed
             ? 'border-positive/30 bg-positive/10 text-positive'
             : failedBlocking
@@ -130,12 +130,12 @@ export function TradingReadiness({ report, killSwitches, demoIntent }: TradingRe
       {/* (a) Status header */}
       <section className="terminal-panel glass-hero rounded-panel p-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-sm font-semibold text-ink">Live Bot</h1>
-          <span className="rounded border border-negative-soft/50 bg-negative-soft/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-wide text-negative-soft">
+          <h1 className="text-sm font-semibold text-ink">Live trading (switched off)</h1>
+          <span className="rounded border border-negative-soft/50 bg-negative-soft/10 px-1.5 py-0.5 font-mono text-[10px] max-md:text-xs font-semibold tracking-wide text-negative-soft">
             LIVE TRADING: DISABLED
           </span>
         </div>
-        <p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-ink-2">
+        <p className="mt-1 max-w-2xl text-[11px] max-md:text-xs leading-relaxed text-ink-2">
           Live broker execution is intentionally not implemented in this build. Lyra is a research console
           first: every future order would have to come from deterministic strategy code, pass the pre-trade
           risk engine below, and receive explicit human approval. That gate is permanent - it does not get
@@ -145,19 +145,19 @@ export function TradingReadiness({ report, killSwitches, demoIntent }: TradingRe
             12px label size and every word fits its box. */}
         <div className="mt-2 grid grid-cols-3 gap-1.5">
           <div className="flex flex-col justify-between rounded-cell border border-line-strong bg-panel p-2">
-            <div className="text-[9px] uppercase tracking-[0.12em] text-ink-3">Gates met</div>
+            <div className="text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">Gates met</div>
             <p className="numeric mt-0.5 truncate font-mono text-sm font-semibold text-accent md:text-base">
               0 / {REQUIRED_GATES.length}
             </p>
           </div>
           <div className="flex flex-col justify-between rounded-cell border border-line-strong bg-panel p-2">
-            <div className="text-[9px] uppercase tracking-[0.12em] text-ink-3">Kill switches</div>
+            <div className="text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">Kill switches</div>
             <p className="numeric mt-0.5 truncate font-mono text-sm font-semibold text-blue-info md:text-base">
               {killSwitches.length} ready
             </p>
           </div>
           <div className="flex flex-col justify-between rounded-cell border border-line-strong bg-panel p-2">
-            <div className="text-[9px] uppercase tracking-[0.12em] text-ink-3">Demo intent</div>
+            <div className="text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">Demo intent</div>
             <p className="numeric mt-0.5 truncate font-mono text-sm font-semibold text-negative-soft md:text-base">
               BLOCKED
             </p>
@@ -167,10 +167,10 @@ export function TradingReadiness({ report, killSwitches, demoIntent }: TradingRe
 
       {/* (b) Required gates checklist */}
       <section className="terminal-panel rounded-panel p-3">
-        <p className="text-[9px] uppercase tracking-[0.12em] text-ink-3">
+        <p className="text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">
           Required gates before live trading
         </p>
-        <p className="mt-1 text-[11px] leading-relaxed text-ink-2">
+        <p className="mt-1 text-[11px] max-md:text-xs leading-relaxed text-ink-2">
           Every gate below must pass before execution is even considered. None has - this checklist is
           rendered honestly, nothing is pre-ticked.
         </p>
@@ -182,10 +182,10 @@ export function TradingReadiness({ report, killSwitches, demoIntent }: TradingRe
                 aria-hidden="true"
               />
               <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-medium leading-snug text-ink">{gate.label}</p>
-                <p className="text-[10px] leading-relaxed text-ink-3">{gate.requirement}</p>
+                <p className="text-[11px] max-md:text-xs font-medium leading-snug text-ink">{gate.label}</p>
+                <p className="text-[10px] max-md:text-xs leading-relaxed text-ink-3">{gate.requirement}</p>
               </div>
-              <span className="mt-0.5 shrink-0 rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] text-ink-3">
+              <span className="mt-0.5 shrink-0 rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs text-ink-3">
                 NOT MET
               </span>
             </li>
@@ -195,8 +195,8 @@ export function TradingReadiness({ report, killSwitches, demoIntent }: TradingRe
 
       {/* (c) Kill-switch panel */}
       <section className="terminal-panel rounded-panel p-3">
-        <p className="text-[9px] uppercase tracking-[0.12em] text-ink-3">Kill switches - display only</p>
-        <p className="mt-1 text-[11px] leading-relaxed text-ink-2">
+        <p className="text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">Kill switches - display only</p>
+        <p className="mt-1 text-[11px] max-md:text-xs leading-relaxed text-ink-2">
           Independent halt layers that stop activity the moment anything looks wrong. All are inactive
           because there is nothing to halt - and none can be toggled from this page.
         </p>
@@ -204,10 +204,10 @@ export function TradingReadiness({ report, killSwitches, demoIntent }: TradingRe
           {killSwitches.map((sw) => (
             <li key={sw.id} className="flex items-start gap-2 py-1.5">
               <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-medium leading-snug text-ink">{sw.label}</p>
-                <p className="text-[10px] leading-relaxed text-ink-3">{sw.description}</p>
+                <p className="text-[11px] max-md:text-xs font-medium leading-snug text-ink">{sw.label}</p>
+                <p className="text-[10px] max-md:text-xs leading-relaxed text-ink-3">{sw.description}</p>
               </div>
-              <span className="mt-0.5 shrink-0 rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] text-ink-3">
+              <span className="mt-0.5 shrink-0 rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs text-ink-3">
                 INACTIVE
               </span>
             </li>
@@ -217,12 +217,12 @@ export function TradingReadiness({ report, killSwitches, demoIntent }: TradingRe
 
       {/* (d) Pre-trade engine, live demo */}
       <section className="terminal-panel rounded-panel p-3">
-        <p className="text-[9px] uppercase tracking-[0.12em] text-ink-3">Pre-trade engine - live demo</p>
+        <p className="text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">Example order - a made-up ticker, not a real company</p>
         <h2 className="mt-1 text-[13px] font-semibold text-negative-soft">
-          This demo intent was BLOCKED by {blockedCount} checks
+          This example order was BLOCKED by {blockedCount} checks
         </h2>
-        <p className="mt-1 text-[11px] leading-relaxed text-ink-2">
-          A sample {demoIntent.symbol} paper intent was run through the real deterministic engine with the
+        <p className="mt-1 text-[11px] max-md:text-xs leading-relaxed text-ink-2">
+          An example order for {demoIntent.symbol}, a made-up ticker, was run through the real deterministic engine with the
           default settings (trading disabled, no limits configured). The engine refused it - exactly as
           designed. {passedCount} checks passed, {blockedCount} blocked, {warningCount}{' '}
           {warningCount === 1 ? 'warning' : 'warnings'}. The engine logic is real; the context readings in
@@ -230,19 +230,19 @@ export function TradingReadiness({ report, killSwitches, demoIntent }: TradingRe
           not live measurements.
         </p>
         <div className="mt-2 flex flex-wrap gap-1.5">
-          <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] text-ink-2">
+          <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs text-ink-2">
             {demoIntent.symbol}
           </span>
-          <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] uppercase text-ink-2">
+          <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs uppercase text-ink-2">
             {demoIntent.side} {demoIntent.quantity} @ {demoIntent.orderType}
           </span>
-          <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] text-ink-2">
+          <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs text-ink-2">
             ${demoIntent.notionalValue.toLocaleString()}
           </span>
-          <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] text-ink-2">
+          <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs text-ink-2">
             {demoIntent.strategyId}
           </span>
-          <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] text-ink-2">
+          <span className="rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs text-ink-2">
             {demoIntent.reasonCode}
           </span>
         </div>
@@ -251,7 +251,7 @@ export function TradingReadiness({ report, killSwitches, demoIntent }: TradingRe
             <CheckRow check={check} key={check.id} />
           ))}
         </ul>
-        <p className="mt-2 border-t border-line pt-2 font-mono text-[9px] text-ink-3">
+        <p className="mt-2 border-t border-line pt-2 font-mono text-[9px] max-md:text-xs text-ink-3">
           Checked <LocalTime iso={report.evaluatedAt} /> · needs your approval:{' '}
           {report.requiresApproval ? 'yes' : 'no'}
         </p>
@@ -259,7 +259,7 @@ export function TradingReadiness({ report, killSwitches, demoIntent }: TradingRe
 
       {/* (e) AI boundary */}
       <section className="terminal-panel rounded-panel border-pending/30 bg-pending/5 p-3">
-        <p className="text-[9px] uppercase tracking-[0.12em] text-pending">AI boundary</p>
+        <p className="text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-pending">AI boundary</p>
         <ul className="mt-2 space-y-1.5">
           {AI_BOUNDARY_POINTS.map((point) => (
             <li className="flex items-start gap-2" key={point}>
@@ -267,7 +267,7 @@ export function TradingReadiness({ report, killSwitches, demoIntent }: TradingRe
                 className="mt-1 inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-pending"
                 aria-hidden="true"
               />
-              <p className="text-[11px] leading-relaxed text-ink-2">{point}</p>
+              <p className="text-[11px] max-md:text-xs leading-relaxed text-ink-2">{point}</p>
             </li>
           ))}
         </ul>

@@ -167,6 +167,8 @@ jobs:
         run: python -m workers.dividends.main || echo "dividends" >> "$RUNNER_TEMP/worker-failures"
       - name: Scout worker (broad signal -> ideas board)
         run: python -m workers.scout.main || echo "scout" >> "$RUNNER_TEMP/worker-failures"
+      - name: Crossover (families unusually active on one name -> crossover_signals)
+        run: python -m workers.crossover.main || echo "crossover" >> "$RUNNER_TEMP/worker-failures"
 
       # These three run even when an earlier step failed: a broken outcome pass must not also
       # cost the digest and the delivery sweep. The job still ends red.

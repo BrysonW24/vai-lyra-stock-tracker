@@ -38,7 +38,9 @@ export function parseViewMode(raw: string | undefined | null): ViewMode {
  * Lives here rather than in AppShell so the drift guard in the tests can assert the REAL
  * list resolves to real routes, instead of a copy that can silently disagree with it.
  */
-export const SIMPLE_NAV_HREFS = ['/', '/portfolio', '/intelligence', '/awards', '/small-caps', '/themes'] as const;
+// Row 485: Watchlist and Radar, the two pages a new reader comes back to, in place of Gov Awards
+// and Small Caps (both still one tap away under Research and in the Explore menu).
+export const SIMPLE_NAV_HREFS = ['/', '/portfolio', '/intelligence', '/watchlist', '/radar', '/themes'] as const;
 
 /**
  * "Short navigation": a setting inside Simple view, OFF until the reader turns it on. The bar

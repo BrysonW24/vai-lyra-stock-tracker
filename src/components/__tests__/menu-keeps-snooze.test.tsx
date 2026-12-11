@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { loadAlertPrefs, saveAlertPrefsOnDevice } from '@/lib/alert-prefs';
 import { AccountMenu } from '../AccountMenu';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push() {}, refresh() {} }) }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ push() {}, refresh() {} }) }));
 vi.mock('@/lib/supabase/client', () => ({ isSupabaseConfigured: () => true, createSupabaseBrowserClient: () => null }));
 
 beforeEach(() => {

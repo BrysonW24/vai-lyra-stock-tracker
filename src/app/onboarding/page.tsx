@@ -116,6 +116,23 @@ const UNREAD_SAVED = 'Could not read your saved answers. Try again.';
 // The Money and Alerts questions open on the saved answer, never on blank defaults, and remember
 // what they opened on so an untouched Continue writes nothing over it.
 async function openOnSaved(beat: Beat, base: OnboardingState, opened: { current: OpenedAnswer | null }): Promise<OnboardingState> {
+  if (beat === 'watchlist') {
+    // The watchlist opens on the names already kept: this device's list, or the account's when signed in.
+    let kept: WatchlistItem[] = loadLocalWatchlist().map((w) => ({ symbol: w.symbol, targetBuyPrice: w.targetBuyPrice, notes: w.notes }));
+    if (isSupabaseConfigured() && !onDemoTour()) {
+      try {
+        const supabase = createSupabaseBrowserClient();
+        const { data, error } = supabase ? await supabase.from('watchlist_items').select('symbol, target_price').eq('is_active', true) : { data: null, error: true };
+        if (!error && Array.isArray(data)) {
+          kept = data.map((row: { symbol: string; target_price: number | null }) => ({ symbol: row.symbol, targetBuyPrice: row.target_price ?? undefined }));
+        }
+      } catch {
+        /* the device copy stays */
+      }
+    }
+    const have = new Set(base.watchlist.map((w) => w.symbol.toUpperCase()));
+    return { ...base, watchlist: [...base.watchlist, ...kept.filter((w) => !have.has(w.symbol.toUpperCase()))] };
+  }
   if (beat !== 'capital' && beat !== 'alerts') return base;
   const saved = await loadSavedSetup(onDemoTour());
   if (beat === 'capital') {
@@ -292,12 +309,16 @@ export default function OnboardingPage() {
       // A checkpoint saved before the questions-only first run: the tour and the welcome open on the
       // first question, the trade-snapshot explainer on the question after it, and a finished setup
       // waiting on the install lesson goes home.
-      if (saved.phase === 'homescreen' || saved.phase === 'complete') {
+      const finishedPhase = saved.phase === 'homescreen' || saved.phase === 'complete';
+      // Row 595: on a device whose setup is not marked done, that old checkpoint is not a finished
+      // setup - going home left "Set up my console" with nowhere to go. It opens the questions.
+      if (finishedPhase && (isSupabaseConfigured() || loadOnboardingSummary()?.onboarded)) {
         clearOnboardingProgress();
         goHome.current();
         return;
       }
-      const step = saved.currentStep === 6 ? 7 : QUESTION_STEPS.includes(saved.currentStep) || saved.currentStep === OLD_SUMMARY_STEP ? saved.currentStep : QUESTION_STEPS[0];
+      if (finishedPhase) clearOnboardingProgress();
+      const step = finishedPhase ? QUESTION_STEPS[0] : saved.currentStep === 6 ? 7 : QUESTION_STEPS.includes(saved.currentStep) || saved.currentStep === OLD_SUMMARY_STEP ? saved.currentStep : QUESTION_STEPS[0];
       setState(saved.state);
       setCurrentStep(step);
       setPhase('questionnaire');

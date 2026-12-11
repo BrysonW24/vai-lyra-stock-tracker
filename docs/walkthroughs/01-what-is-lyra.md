@@ -146,7 +146,7 @@ All routes live under `src/app/`; the sidebar nav (`src/components/AppShell.tsx`
 |-------|------|------------|
 | `/comparison`, `/simulation`, `/strategy-lab`, `/calculators` | Analysis tools | Compare names, simulate scenarios, tune strategy variants, position calculators. |
 | `/paper-bot` | Paper Bot | Automated paper trading (fake money) driven by the signal engine. |
-| `/trading` | Live Bot | The real-money layer - heavily gated, off by default. Research tooling first; arming is a deliberate, separate act. |
+| `/trading` | Live trading (switched off) | The real-money layer - heavily gated, switched off. Research tooling first; arming is a deliberate, separate act. |
 
 **Ticker detail, learning, meta**
 

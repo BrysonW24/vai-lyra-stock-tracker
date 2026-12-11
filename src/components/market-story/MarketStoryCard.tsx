@@ -117,7 +117,7 @@ export function MarketStoryCard({ full = false }: { full?: boolean }) {
   const story = useMemo<Story | null>(() => {
     if (loaded.state !== 'ready') return null;
     const { payload, timeZone, held, watched } = loaded;
-    return composeStory({ ...payload, now: new Date(payload.now), timeZone, held, watched });
+    return composeStory({ ...payload, solo: payload.mode === 'solo', now: new Date(payload.now), timeZone, held, watched });
   }, [loaded]);
 
   return (

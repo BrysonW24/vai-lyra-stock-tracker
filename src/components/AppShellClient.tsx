@@ -61,6 +61,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { DashboardData } from '@/types/scanner';
+import { LegalLinks } from '@/components/LegalLinks';
 import { useRelativeTime } from '@/lib/use-relative-time';
 import { scanFreshness, STALE_AFTER_HOURS } from '@/lib/scan-freshness';
 import { APP_VERSION } from '@/lib/version';
@@ -79,6 +80,7 @@ import { ViewModeToggle } from '@/components/simple/ViewModeToggle';
 import { DEFAULT_VIEW_MODE, SHORT_NAV_HREFS, SHORT_NAV_NAMES, SIMPLE_NAV_HREFS, SIMPLE_NAV_NAMES, type ViewMode } from '@/lib/view-mode';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { openLauncher } from '@/lib/launcher-events';
+import { BRIEFING_NAV_LABEL } from '@/lib/nav-labels';
 
 // The full section map, grouped BY JOB (what you're trying to do), not by data type. A slim set of
 // daily-drivers (`primary`) stays permanently on the rail / bottom bar; everything else lives one
@@ -93,7 +95,7 @@ const navItems: NavItem[] = [
   { href: '/portfolio', label: 'Portfolio', short: 'Portfolio', icon: BriefcaseBusiness, bucket: 'desk', primary: true, gloss: 'What you own and how it is doing' },
   { href: '/watchlist', label: 'Watchlist', short: 'Watchlist', icon: Star, bucket: 'desk', primary: true, gloss: 'Names you follow, and the levels you set' },
   { href: '/plan', label: 'Trade Plan', short: 'Plan', icon: Target, bucket: 'desk', gloss: 'Size and cost for one name, from your own numbers' },
-  { href: '/trades', label: 'Trade Log', short: 'Trades', icon: ReceiptText, bucket: 'desk', gloss: 'Every buy you have logged through Lyra' },
+  { href: '/trades', label: 'Trade Log', short: 'Trades', icon: ReceiptText, bucket: 'desk', gloss: 'Every trade you have logged through Lyra' },
   { href: '/twin', label: 'Your Twin', short: 'Twin', icon: Fingerprint, bucket: 'desk', gloss: 'What Lyra has learned about how you trade' },
   // DISCOVER - find the next opportunity
   { href: '/radar', label: 'Signal Radar', short: 'Radar', icon: Radar, bucket: 'discover' },
@@ -107,7 +109,7 @@ const navItems: NavItem[] = [
   { href: '/wire', label: 'Live Wire', short: 'Wire', icon: Rss, bucket: 'discover' },
   { href: '/findings', label: 'Findings', short: 'Find', icon: Telescope, bucket: 'discover' },
   // RESEARCH - dig into the evidence
-  { href: '/briefing', label: 'AI Briefing', short: 'Brief', icon: Radio, bucket: 'research' },
+  { href: '/briefing', label: BRIEFING_NAV_LABEL, short: 'Brief', icon: Radio, bucket: 'research' },
   { href: '/updates', label: 'Updates', short: 'Updates', icon: Sunrise, bucket: 'research' },
   { href: '/intelligence', label: 'Intelligence', short: 'Intel', icon: Newspaper, bucket: 'research' },
   { href: '/filings', label: 'Filings & Evidence', short: 'Filings', icon: FileText, bucket: 'research' },
@@ -127,8 +129,8 @@ const navItems: NavItem[] = [
   { href: '/track-record', label: 'Track Record', short: 'Record', icon: Trophy, bucket: 'practice' },
   { href: '/calculators', label: 'Calculators', short: 'Calc', icon: Coins, bucket: 'practice' },
   // LEARN & SET UP
-  // The Live Bot is the real-money desk, so it does not sit under "no real money" (audit V4-034).
-  { href: '/trading', label: 'Live Bot', short: 'Live Bot', icon: ShieldCheck, bucket: 'learn' },
+  // Live trading is the real-money desk, switched off, so it does not sit under "no real money" (audit V4-034, V4-046).
+  { href: '/trading', label: 'Live trading (switched off)', short: 'Live (off)', icon: ShieldCheck, bucket: 'learn' },
   { href: '/education', label: 'Education', short: 'Learn', icon: GraduationCap, bucket: 'learn' },
   { href: '/settings', label: 'Strategy Rules', short: 'Rules', icon: SlidersHorizontal, bucket: 'learn' },
   { href: '/saved', label: 'Saved', short: 'Saved', icon: Bookmark, bucket: 'learn' },
@@ -349,14 +351,12 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               href={item.href}
               title={item.label}
               aria-current={isActive(item.href) ? 'page' : undefined}
-              className={`group relative grid h-11 w-11 place-items-center rounded-cell transition ${
+              className={`group relative flex min-h-11 w-16 flex-col items-center justify-center gap-0.5 rounded-cell py-1 transition ${
                 isActive(item.href) ? 'bg-accent-tint text-accent ring-1 ring-accent/40' : 'hover:bg-panel'
               }`}
             >
               <item.icon size={18} style={isActive(item.href) ? undefined : { color: rampColor(i) }} className={isActive(item.href) ? undefined : 'opacity-75 transition group-hover:opacity-100'} />
-              <span className="pointer-events-none absolute left-14 z-20 hidden whitespace-nowrap rounded-cell border border-line-strong bg-panel px-2 py-1 text-xs text-ink-title shadow-xl group-hover:block group-focus-visible:block">
-                {item.label}
-              </span>
+              <span data-rail-label className="max-w-full truncate text-[11px] leading-none">{item.short}</span>
             </Link>
           ))}
           {short && (
@@ -365,12 +365,10 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               onClick={() => openLauncher('chat')}
               aria-label="Ask Lyra"
               aria-haspopup="dialog"
-              className="group relative grid h-11 w-11 shrink-0 place-items-center rounded-cell text-ink-2 transition hover:bg-panel"
+              className="group relative flex min-h-11 w-16 shrink-0 flex-col items-center justify-center gap-0.5 rounded-cell py-1 text-ink-2 transition hover:bg-panel"
             >
               <Sparkles size={18} className="text-pending opacity-75 transition group-hover:opacity-100" />
-              <span className="pointer-events-none absolute left-14 z-20 hidden whitespace-nowrap rounded-cell border border-line-strong bg-panel px-2 py-1 text-xs text-ink-title shadow-xl group-hover:block group-focus-visible:block">
-                Ask
-              </span>
+              <span data-rail-label className="max-w-full truncate text-[11px] leading-none">Ask</span>
             </button>
           )}
           <span aria-hidden className="mb-1 mt-1 h-px w-7 shrink-0 bg-line" />
@@ -380,14 +378,12 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             title={short ? exploreName : 'Explore everything'}
             aria-haspopup="dialog"
             aria-expanded={exploreOpen}
-            className={`group relative grid h-11 w-11 place-items-center rounded-cell transition ${
+            className={`group relative flex min-h-11 w-16 flex-col items-center justify-center gap-0.5 rounded-cell py-1 transition ${
               exploreActive ? 'bg-accent-tint text-accent ring-1 ring-accent/40' : 'text-ink-2 hover:bg-panel'
             }`}
           >
             <LayoutGrid size={18} className={exploreActive ? undefined : 'opacity-75 transition group-hover:opacity-100'} />
-            <span className="pointer-events-none absolute left-14 z-20 hidden whitespace-nowrap rounded-cell border border-line-strong bg-panel px-2 py-1 text-xs text-ink-title shadow-xl group-hover:block group-focus-visible:block">
-              {short ? exploreName : 'Explore everything'}
-            </span>
+            <span data-rail-label className="max-w-full truncate text-[11px] leading-none">{short ? exploreName : 'Explore'}</span>
           </button>
         </nav>
       </aside>
@@ -410,17 +406,13 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                 live and fresh; amber static DEMO chip on sample data; amber/red "Stale" chip
                 when the last scan failed/skipped or is older than ~2x the scan cadence, so a
                 dead cron never keeps a confident green badge. */}
-            {signedOut ? null : data.generatedFrom === 'demo' ? (
+            {signedOut ? null : data.generatedFrom === 'demo' && soloMode ? null : data.generatedFrom === 'demo' ? (
               <span
-                title={
-                  soloMode
-                    ? 'Solo mode - device-local book and settings; market scores refresh from public prices when available'
-                    : 'Demo data - illustrative sample signals, not a live market scan'
-                }
+                title="Demo data - illustrative sample signals, not a live market scan"
                 className="hidden items-center gap-1.5 rounded-cell border border-accent-border/60 bg-accent-tint px-2 py-1.5 text-[11px] font-medium text-accent sm:flex"
               >
                 <span className="inline-flex h-2 w-2 rounded-full bg-accent" />
-                {soloMode ? 'SOLO' : 'DEMO'}
+                DEMO
               </span>
             ) : data.unavailable ? (
               <span
@@ -569,8 +561,9 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
           {data.unavailable && needsLiveData(pathname) ? <DataUnavailable what="your book and the latest scan" /> : children}
         </main>
 
-        <footer className="border-t border-line px-3 py-2 text-[10px] text-ink-dim md:px-5">
-          Research only - not financial advice. Lyra never trades for you.
+        <footer className="flex flex-wrap items-center gap-x-2 border-t border-line px-3 py-2 text-[10px] text-ink-dim md:px-5">
+          <span>Research only - not financial advice. Lyra never trades for you.</span>
+          <LegalLinks className="inline-flex min-h-11 items-center px-2 underline underline-offset-2 transition hover:text-ink" />
         </footer>
       </div>
 

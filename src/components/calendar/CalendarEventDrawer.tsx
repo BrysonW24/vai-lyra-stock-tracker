@@ -1,6 +1,7 @@
 'use client';
 
 import { localDayIso } from '@/lib/local-day';
+import { SourceLink } from '@/components/SourceLink';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import type { SignalRow } from '@/types/scanner';
@@ -152,6 +153,10 @@ export function CalendarEventDrawer({
         >
           Open {event.ticker} <ArrowUpRight size={12} />
         </Link>
+      )}
+
+      {source === 'live' && event.source && (
+        <SourceLink name={event.source.name} href={event.source.url} readAt={event.source.readAt} />
       )}
 
       {macroMeta && (

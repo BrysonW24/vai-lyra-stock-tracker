@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.194.234] - 2026-12-11
+## [0.204.236] - 2026-12-11
 
 Small-cap cards say what their score means.
 
@@ -14,13 +14,180 @@ Small-cap cards say what their score means.
 
 - Opening a small-cap card now starts with its score out of 100, when its research was written and that only momentum is live from the scanner. Screen readers hear the score as out of 100 on the closed card too. The research date comes from one place, so the page note and the cards cannot disagree.
 
-## [0.192.234] - 2026-12-11
+## [0.204.0] - 2026-12-11
 
-Small-cap cards say what their score means.
+Train 48: one book total on every surface, 44px links, honest live-trading wording.
 
 ### Changed
 
-- Opening a small-cap card now starts with its score out of 100, when its research was written and that only momentum is live from the scanner. Screen readers hear the score as out of 100 on the closed card too. The research date comes from one place, so the page note and the cards cannot disagree.
+- Replaying the Watchlist question opens on the names you already keep: Changing your setup now reopens Watchlist with the names already on your list, on this device or in your account, and the count shows.
+- Ticker and release links are easy to tap on a tablet: On a tablet-width screen the ticker links in the Signal Radar table and the "ABS release" links on the economy page are now 44px high, so they are easy to tap. Desktop rows keep their size.
+- Live trading is named for what it is, and its demo order uses a made-up ticker: The /trading page, its tab and its menu entry read Live trading (switched off) in place of Live Bot.
+- Every screen shows the same book total
+
+## [0.203.0] - 2026-12-11
+
+Train 47: undo for a removed holding, quiet logo 404s, 44px links, small honesty fixes.
+
+### Changed
+
+- Undo a removed holding: Removing a holding on the Portfolio page no longer deletes it at once. It leaves the list and a message offers Undo for 8 seconds; after that it is deleted. Removing a second one settles the first, and leaving the page settles a removal that is waiting.
+- The radar stops logging a failed image request: Four company logos (Synopsys, Roper, Palo Alto Networks and Qualys) were requested from an address the logo service has no picture for, so the radar page logged a failed request on every load. They now use an address that has one.
+- Models page labels wrap instead of being cut off: On the models page at desktop widths, data-source names like "Price, volume and indicator history" and the run counts like "Companies considered" were cut off. They now wrap or have room, and nothing is truncated.
+- Settings: a true alert preview and a schedule you can read: The sample alert in the notification settings now reads as a real one: "NVDA strong setup", "New strong setup." and the score line. It no longer says "score crossed 80".
+- The Economy page link no longer breaks its sentence: On Charts, the Economy page link on the Economy, Markets and Commodities tabs sits on its sentence's own line, with no tall gap, and is still easy to tap.
+- Settings says what Lyra scans: On an account the settings page is headed What Lyra scans in place of Ticker universe, says in one line how many names are scanned and how many are paused, and keeps the full list behind one fold.
+- Radar on a phone: the price is back on each row: On a phone each radar row shows the price again, beside the company name; only the name is shortened when space runs out.
+
+## [0.202.0] - 2026-12-11
+
+Train 46: a plain portfolio first view, one-step setup links, story counts, contrast and wording fixes.
+
+### Changed
+
+- Portfolio opens on what your book is worth, in plain words: Portfolio opens on the total, the gain or loss since you bought with a line saying that is before tax and price only, and each holding by name, plan, share of the book, value, gain and time held; cost, quantity, signal, RSI, MACD, risk and action are behind More columns and More about your book.
+- Migration headers match the live database: Migrations 062, 087, 089 and 091 now say they are applied to the live database. Words only, no change to the database.
+- Cybersecurity page no longer names GlobalFoundries: The trusted-foundry description on the cybersecurity theme named GlobalFoundries, a chip foundry that now sits on the semiconductors theme only. It now says DMEA-accredited fabs in the US.
+- The market story counts each source once: Home no longer says Drew on 5 sources when Yahoo Finance supplied two of them; each outlet is counted once. The latest-headlines note is shown once, not twice.
+- The accelerating pill reads clearly in light: On Themes, the green accelerating pill and the Research tag are a step darker in the light theme, so they read clearly on every background.
+- No buy prompt outside recommendation mode: The chip beside a ticker's status no longer says "buy review" when recommendation mode is off: it says "setup open", the reading the engine made. "Do not add" and "hold" there now read "weakening" and "no signal" too.
+- A setup link from Home opens one step and brings you back: Add what you own, Add a name to watch and the setup checklist open that one step and return home when it is saved, instead of running on through every setup question again.
+- The account menu stops offering Sign out to someone who is not signed in: The account menu offers Sign out only once a session is confirmed, and says Not signed in otherwise.
+
+## [0.201.0] - 2026-12-11
+
+Train 45: prices say when they were read, a plain radar first view, charts and Home fixes.
+
+### Changed
+
+- Tap a figure to see where it comes from: On a stock page the price, the daily move and the score each have a small i: tap it to see the source, how the number is worked out, how old it can be and when it was read. Sample figures say they were not read from a market source.
+- The portfolio says when each price is from: Each price in your portfolio now says what session it is from, the same way the watchlist does: a time in the exchange's zone while the market is open, the close and its day otherwise, and stale when it is more than a trading day old.
+- Solo: Set up my console always opens setup: On Solo, the New here? card on Home opens setup where you left off, or at the first question, every time. Before, a device that had answered one question, or held a setup checkpoint from an older version, was sent straight back to Home and the button looked dead.
+- The price chart opens on the price, and Solo says where your book lives in one line: The full price chart on a ticker page opens without TradingView's drawing toolbar, so a new reader meets the price first. A Drawing tools button beside the intervals brings it back for anyone who wants it.
+- Migration 088 header says it is live
+- Charts with no holdings is one clear card: With no holdings, the Charts Portfolio tab shows one card that says what will appear and links to adding a holding, instead of two empty panels and a blank area.
+- The home screen drops its empty strips and reads each figure once: Big moments with nothing loaded says "No dates loaded yet. This is not a sign the calendar is clear." instead of a note about when the list was last curated.
+- The home capital card waits for your prices and names its currency: On Solo the Your capital card shows a placeholder until your book and its first prices have been read, so it never flashes A$0.00 first.
+- The radar opens on a short list: Signal Radar opens on ticker, price, the day's move, score and status, with one plain line on what score and status mean; RSI, MACD, averages and the rest are behind More columns, and the choice is remembered on this device.
+
+## [0.200.0] - 2026-12-11
+
+Train 44: Welcome follows dark mode, plain watchlist columns, plan any ticker.
+
+### Changed
+
+- Held-back emerging-winner cards read clearly: On Emerging winners, cards filtered out by the risk gates are no longer faded; a dashed edge marks them, so their text stays readable.
+- Welcome page follows dark mode, and no text on it is under 12px: The welcome page used to stay light in dark mode. Its page, text, panels and borders now take the dark theme colours, and stay as they were in light.
+- Watchlist: plain column names, and counts only once there is something to count: The watchlist table says Your level, Alert, RSI (0-100), MACD trend and Volume vs normal, x in place of Target Zone, Trigger, RSI, Hist and Vol, and each column explains itself when you point at it.
+- Plan any ticker, a watchlist that explains itself, plain release notes, Watchlist and Radar on the Simple rail: Trade plan: type any ticker, scanned or not. One Lyra does not score says so and starts from your own entry price. The result says it is an example from your numbers and works the risk through in a sentence, and a missing stop is a visible prompt with an example stop 10% below entry.
+
+## [0.199.0] - 2026-12-11
+
+Train 43: self-hosted logos, an empty book said once, themed learning path, a CI gate for conflict markers.
+
+### Changed
+
+- Setup Back and the bar editor say why they wait: On the first setup step, Back says there is nothing to go back to yet.
+- The learning path on the Education page follows the theme, so an opened lesson stays readable in light: Opening a lesson on the Education learning path turned its header black and hid the title in the light theme, because the panel used fixed dark colours. It now uses the theme colours, so a lesson is readable in both.
+- /today says each thing once and names the setup properly
+- Settings: the name list never says Unknown: On the settings page a sector, industry or exchange Lyra does not have is a dash in the table and left off the phone card, in place of the word Unknown.
+- The after-setup tour is four screens and no longer sells the trading bot or the six-model engine: The tour on the activation page was six screens and spent two of them on the Live Trading Bot and the six-model engine, which a new reader cannot use yet. It is now four (market, momentum, console, ready) and says Tour 1 of 4.
+- The watch rule form and your watch rules show what a name costs now: The watch rule form now checks the ticker before saving: letters, numbers, dots and dashes, up to ten, with a sentence under the box saying what to type. A typo no longer becomes a name on your watchlist.
+- Solo story names its real source: On Solo the market story no longer says Lyra scan, which Solo never runs. Its lines name the price service the figures come from, and the Drew on line says the same.
+- Track record: every horizon says how long was followed and how many setups: Each track record figure now reads "after 20 trading days, 34 setups", and a horizon no setup has reached shows no rate, only that none has been followed that long yet.
+- The Simple / Full switch says once what each view holds: The first time you see the Simple / Full switch, a short note under it says Simple shows the essentials and Full adds every research page, the detailed tables and a menu bar you can arrange. It closes for good on Got it or when you pick a view, and the settings page shows the switch without it.
+- The tile strip says what its figures are as of: The strip of tiles on Home no longer says As of last scan, which Solo never runs. It says the session the figures are from, such as As of close, Wed 9 Dec, read from the newest price time, and shows nothing when there is no time.
+- Company logos are served from Lyra, not a third-party favicon service: A ticker with a stored logo shows it from Lyra; one without shows its letter badge. No logo request leaves your browser for a third party.
+- A CI check fails any commit that carries merge-conflict markers (row 611)
+
+## [0.198.0] - 2026-12-11
+
+Train 42: awards show live rows only, readable buttons and contrast, company-size radar order, a quick search on unscored names.
+
+### Changed
+
+- A reading that is missing no longer shows as zero: On the trade-snapshot explainer and in the small-cap technical score, a reading that was not measured now shows as a dash (or counts as neutral) instead of reading as 0, and a real zero still shows as 0.
+- Awards shows only live rows, or says plainly that there are none: The awards page no longer shows example awards that named real companies with made-up figures. It lists only live federal awards from USAspending.gov.
+- Notification and subscribe buttons say what they wait for: Enable push, Send test and Connect Telegram say in words why they cannot be used yet, and can still be reached with the keyboard.
+- Score band wording comes from one place: The 60 (worth watching) and 75 (strong setup) lines are now read from the same constants by the scoring engine, the notification settings text, the watchlist tooltip, the default alert floor and the next-best-action list, so the words and the engine cannot drift apart.
+- Trading checks and the trade log read clearly: On Trading, the reason a check failed is written in full red or amber, not faded.
+- Signal Radar: company sizes order the list and label each name: Each name on the Signal Radar now shows its size band (micro to mega) beside the company name, and the sort menu offers Company size, largest first, and My company sizes first (the sizes you ticked at setup). Sizes come from the weekly reference list, with Australian-dollar caps converted to US dollars first; a name with no cap or no rate has no band and is never guessed.
+- The graph reads in the light theme, and the radar filter chips are full-size on a tablet: The /graph page uses a darker colour set in the light theme: tickers in the rings and every ring and line read at 4.5:1 or better instead of 1.8:1.
+
+## [0.197.0] - 2026-12-11
+
+Train 41: the nightly digest runs again, a shorter tour, one Solo chip.
+
+### Changed
+
+- The nightly digest sends again with the send queue on: The daily digest, the weekly report and the monthly, quarterly and yearly reviews were refused by the send queue, which only accepts a morning or evening slot, so none of them went out once the queue was switched on. They now queue as an evening slot, and the queue refuses a wrong slot in tests.
+- The quick tour is four short steps, opens once for every new visitor on Simple home, and comes back from the account menu: The quick tour never showed on Simple home and could not be reopened. It is now four short steps (Home, your book, setups worth a look, ask and learn) with nothing about features that are switched off, it opens once for every new visitor whether or not they finished setup, and Skip or Finish marks it seen.
+- One Solo chip in the top bar, and the Home and Set up tabs have names: The top bar showed two chips that both said Solo, an amber SOLO and a grey Solo. The amber one is gone; the grey Solo badge stays.
+
+## [0.196.0] - 2026-12-11
+
+Train 40: prices say when they were read, a running scan is flagged, a shorter tour.
+
+### Changed
+
+- The watchlist says when each price is from: Each watchlist price now says what session it is from: a time in the exchange's own zone while the market is open (15:42 New York), the close and its day otherwise (close, Wed 9 Dec), and the word stale when it is more than one trading day old. No stamp, no mark.
+- A first holding is not an alarm, a running scan says so, and a ticker page knows your book: A book of one name no longer shows a red 1 urgent: one holding is all of the book by arithmetic, so the concentration warning only appears when there is something to compare it with.
+- A phone shows when a row is the last hourly scan: On a phone, a Signal Radar row that is the last hourly scan carries a small "hourly bars" mark beside its status, so it is clear its averages count hourly bars, not days, without a tooltip.
+- Checks that generated release files and test fixtures stay true: Two of these checks deliberately compare generated files and test inputs with their sources, so they are listed as structural guards in tests/source-text-tests.json.
+- Export and delete appear only when there is an account to act on: A reader with no session is no longer offered Export my data or Delete my account data; signed in, both are 44px tall.
+- One total across currencies on Portfolio and Charts
+- Smart money runs live on the open models: Smart money can now be extracted live by the free open models, and an honest empty list is shown when no headline is a backing event.
+
+## [0.195.0] - 2026-12-11
+
+Train 39.
+
+### Changed
+
+- Investor changes say when a quarter is missing: When the filing a manager's changes are compared with is more than a quarter older, the card says so.
+- Change my setup rows open their question: Each of the seven rows in Change my setup (What you own, Names to watch, Markets and company sizes, Goal and risk, How you pick a name, Money to invest, Alerts) now opens its own question when tapped; before, the address changed but the list stayed on screen and nothing could be changed without reloading.
+- Honest track record and simulation wording: The track record shows 12,688 with a comma, says when Strong has not beaten Watchlist, and explains that counts overlap.
+- Home lists show three each on a phone: Home shows three items in each list (news, contract awards, government-backed small caps and themes) instead of five or all of them, so the page stays short on a phone. Each list keeps its link to the full page.
+- Watchlist rows show the day's change
+- An empty IPO page points back to Calendar: When no IPO listings have synced, the IPO page now offers a Back to Calendar button instead of ending there, and says when the feed was last checked if that time is known. It never shows a time it does not have.
+- A page for a stock you hold, even when Lyra does not score it: Opening a stock you hold that Lyra does not scan no longer says only that it is not in the current scan. The page now says you hold it, with your shares, your average cost, its live price and your gain, and still says plainly that it has no score.
+- AI Briefing is marked paused in the menu: The menu entry for the AI Briefing now says it is paused. The page and its past briefings are still there to read.
+
+## [0.194.0] - 2026-12-11
+
+Train 38.
+
+### Changed
+
+- Landing page tells the truth about your book, drops the hosting list, and adds Disclaimer and Support: The Solo line now reads Your book stays in this browser. It goes to our server only when you use the AI chat or the daily brief, matching the privacy page.
+- Migration headers say what is live (097, 098): The headers of migrations 097 and 098 now say they are applied to the live database. Words only; the SQL is unchanged.
+- Open models answer first, the house key is a counted fall-back: Free open models now answer first; the house key only steps in when they cannot, and each use is counted.
+- Fundamentals, calendar events, IPOs and live awards carry their source: Every Fundamentals row, and each calendar event, IPO and live government award, now shows the Source line: who it came from, the day it was read in your zone, and a button to the original page. Rows kept before the source was stored show nothing rather than a guess.
+- A stored scan says which bars its averages count: When prices cannot be re-read and a stock page shows the last hourly scan, a line under Price vs moving averages says those averages count hourly bars, not days: the 200 covers about 31 trading days.
+
+## [0.193.0] - 2026-12-11
+
+Train 37.
+
+### Changed
+
+- One portfolio total across currencies: A book held in two currencies (say US shares in an Australian dollar account) now shows one total in your account currency, with the exchange rate and its date written beside it, instead of listing the other currency apart.
+- The crossover engine: when several independent sources are active on one name: A new engine counts independent source families (filings, insider buying, 13F, awards, price and volume, market events, news) that are unusually active on one name or theme in a 10-trading-day window. It lists the sources with links and never gives a direction. Nothing is shown on a screen yet.
+- Subscribe: topic buttons are easy to tap on a phone: On a phone the topic buttons on Subscribe and the Lyra link home are now 44px tall, and the Themes and Desks labels sit on their own line above their buttons, so Themes is no longer cut off.
+- Help tips stay on the screen and open the topic; the 404 page says Home and has a search: The small question-mark tips fit a phone: a tip that would run off the right edge opens to the left instead, it no longer inherits the capitals and spacing of the heading it sits in, and the question mark is a 44px tap target.
+- Data honesty fixes: dates, skipped scans, example awards, IPO unknowns, tax day: The smart money page now takes each event's date, outlet and link from the news feed's own headline, not from the model. A scan the market-hours guard skipped is no longer shown as the last scan. Example award rows are marked one by one, an IPO page with no valuation says so instead of showing $0.0B or an arbitrary top row, and a moved earnings date no longer leaves a duplicate on the calendar.
+- The broker import takes a dropped file and says what happens to it; the README model pictures say they are design art: The broker import screen takes a file dropped on it as well as one chosen, and says in plain lines that the file is read on your device and only the rows you tick are sent when you press Save, that it is a record and not tax advice, and that Lyra is in pilot so each row should be checked against your broker.
+- Filings, Your Activity and the paper bot read clearly in both themes: Filings now follows the light or dark theme; its labels and row lines were drawn in fixed dark colours and some were hard to read.
+- The Solo badge says what Solo means when you tap it; the feedback form has labels and phone-sized fields: Tapping the Solo badge in the top bar now says that everything is saved on this device and Solo sends no alerts, where before the explanation was a hover tip a phone never shows.
+- Buttons that are waiting on you say what they need: Send feedback, Unlock, adding a fact to memory, saving a trade reason and each step of adding a holding now say in words what they wait for, and can still be reached with the keyboard.
+- A Today page about your own holdings: A new page at /today, in three lines about your own holdings and watchlist: your book on the day, the events for those names today and tonight, and what needs you. It says nothing needs you only when every figure behind that is present and current. Home and the menu are unchanged.
+- Design note: any listed company can be opened: A design note (lyra-architecture/drafts/any-company.md) for finding and opening any listed company: sources per market, search, a three-tier page for names nobody follows, rate limits and what is shown when a market is not covered. No code yet.
+- Crossover: families of source unusually active on one name: A nightly job now finds names (and themes) that two or more independent families of source (federal awards, market moves, news, Lyra's own scan) are unusually active on, each measured against the name's own history, and keeps each with its sources and links. It describes attention, never direction or a forecast. No screen ranks by it yet. Needs migration 101.
+- Simple home uses two columns on a wide screen: On a screen 1100px wide or more, Simple home now shows two columns: the setups, your book, your watchlist and the economy on the left, and what moved, government awards, small caps and themes on the right. A phone still gets one column.
+- Add holding and plans never change a number you typed: A half-typed fee or plan level such as 1e is refused with a sentence, not saved as nothing.
+- The left rail names every icon: On a wide screen the left rail showed seven small pictures with no words, and the names only appeared on hover. Each icon now has its name under it: Home, Portfolio and the rest, with Explore at the bottom.
+- Migration headers say what is live: The headers of migrations 093, 094 and 095 now say they are applied to the live database instead of not applied. Words only; the SQL is unchanged.
+- Home: Expand all and Reset are readable and easy to tap on a phone: The Expand all / Collapse all and Reset buttons above your holdings on Home are 12px text, no longer 11px, and 44px tall on a phone so they are easy to tap.
 
 ## [0.192.0] - 2026-12-11
 
@@ -4228,9 +4395,17 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.194.234...HEAD
-[0.194.234]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.0...v0.194.234
-[0.192.234]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.192.0...v0.192.234
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.204.236...HEAD
+[0.204.236]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.204.0...v0.204.236
+[0.204.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.0...v0.204.0
+[0.203.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.202.0...v0.203.0
+[0.202.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.0...v0.202.0
+[0.201.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.0...v0.201.0
+[0.200.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.199.0...v0.200.0
+[0.199.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.0...v0.199.0
+[0.198.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.0...v0.198.0
+[0.197.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.0...v0.197.0
+[0.196.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.0...v0.196.0
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
