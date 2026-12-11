@@ -116,14 +116,14 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
               {noGoal ? null : (
                 <>
                   of <span className="text-ink-title">{cur(goal.target)}</span> target
-                  {' · '}
+                  {goal.returnKnown || !(report && isEmptyState) ? ' · ' : null}
                 </>
               )}
               {goal.returnKnown ? (
                 <span className={goal.returnDoubted ? 'text-ink-3' : returnPositive ? 'text-positive' : 'text-negative-soft'}>
                   {returnPositive ? '+' : ''}{cur(goal.totalReturnDollars)} ({goal.totalReturnPct >= 0 ? '+' : ''}{goal.totalReturnPct}%) {goal.totalReturnDollars < 0 ? 'loss' : 'gain'}{goal.returnDoubted ? ' (split unchecked)' : ''}
                 </span>
-              ) : (
+              ) : report && isEmptyState ? null : (
                 <span>{goal.noReturn}</span>
               )}
             </p>
@@ -142,7 +142,7 @@ export function GoalCockpit({ goal, actions, orientation, orientationSample = fa
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-panel">
               <div className="h-full rounded-full bg-gradient-to-r from-accent-border to-accent" style={{ width: `${goal.progressPct}%` }} />
             </div>
-            <p className="mt-1.5 text-[11px] leading-snug text-ink-2">{goal.subline}</p>
+            <p className="mt-1.5 text-[11px] leading-snug text-ink-2">{report && isEmptyState ? goal.paceLine : goal.subline}</p>
           </>
         )}
         {/* No goal: no progress or pace, but what the book did against the money put in is still true. */}
