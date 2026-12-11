@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.214.1',
+    date: '2026-12-12',
+    title: 'Setup validates the alert score',
+    highlights: [
+      'Setup keeps an invalid minimum signal score visible and explains the allowed range without changing the saved preference.',
+    ],
+  },
+  {
     version: '0.214.0',
     date: '2026-12-12',
     title: 'Clearer watch alerts and ticker bar units',
