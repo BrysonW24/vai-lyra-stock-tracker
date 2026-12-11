@@ -7,7 +7,7 @@ import { useDirectCalls } from '@/components/DirectCalls';
 
 /** Human label + tone for the backend-owned action state. */
 const ACTION_META: Record<ActionState, { label: string; tone: 'good' | 'warn' | 'bad' | 'neutral' }> = {
-  buy_review: { label: 'Buy · review', tone: 'good' },
+  buy_review: { label: 'Setup open', tone: 'good' },
   watch: { label: 'Watch', tone: 'neutral' },
   hold: { label: 'No signal', tone: 'neutral' },
   do_not_add: { label: 'Weakening', tone: 'warn' },
@@ -45,7 +45,8 @@ interface HoldingSetupSlideProps {
 export function HoldingSetupSlide({ signal, ticker }: HoldingSetupSlideProps) {
   const direct = useDirectCalls();
   const action = ACTION_META[signal.actionState] ?? ACTION_META.watch;
-  const label = direct ? ({ do_not_add: 'Do not add', hold: 'Hold' }[signal.actionState as 'hold'] ?? action.label) : action.label;
+  // The step-to-take words only where a direct call is allowed (row 609, check 8); a measured reading otherwise.
+  const label = direct ? ({ buy_review: 'Buy · review', do_not_add: 'Do not add', hold: 'Hold' }[signal.actionState as 'hold'] ?? action.label) : action.label;
   const breakdown = signal.scoreBreakdown;
   const triggered = signal.explanation?.triggeredBecause?.slice(0, 3) ?? [];
 
