@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.209.490',
+    date: '2026-12-11',
+    title: 'Welcome uses the app title pattern',
+    highlights: [
+      'Welcome and Home browser tabs now follow the Page · Lyra title pattern used across the app.',
+    ],
+  },
+  {
     version: '0.209.0',
     date: '2026-12-11',
     title: 'Prices with sources, tables that fit, and clearer account pages',

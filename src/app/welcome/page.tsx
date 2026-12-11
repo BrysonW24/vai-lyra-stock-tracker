@@ -19,8 +19,7 @@ import { getWelcomeEntry } from '@/lib/welcome-entry';
 import { WELCOME_DARK_CSS } from './welcome-theme';
 
 export const metadata: Metadata = {
-  // absolute: the landing page opts out of the root "%s · Lyra" template (no double brand).
-  title: { absolute: `${BRAND_NAME} - see the setup first` },
+  title: { absolute: `Welcome · ${BRAND_NAME}` },
   description: 'US tech signals - scored, explained, and overlaid on your book.',
 };
 
