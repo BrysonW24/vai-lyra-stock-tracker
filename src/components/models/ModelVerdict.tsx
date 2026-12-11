@@ -91,6 +91,19 @@ function Eyebrow({ children }: { children: React.ReactNode }) {
 
 /* --------------------------------- charts --------------------------------- */
 
+/**
+ * A drawing never renders narrower than its own coordinate width, so a 12-unit label paints at 12px or
+ * more (row 618: on a phone the 720-wide charts shrank to 291px and painted text at 4px). A narrow card
+ * scrolls the drawing sideways inside itself; the page does not.
+ */
+function ChartFrame({ width, children }: { width: number; children: React.ReactNode }) {
+  return (
+    <div className="w-full overflow-x-auto" data-chart-frame>
+      <div style={{ minWidth: width }}>{children}</div>
+    </div>
+  );
+}
+
 function VerdictChart({ verdicts }: { verdicts: EvidenceVerdict[] }) {
   const rows = verdicts;
   if (!rows.length) return null;
@@ -109,32 +122,34 @@ function VerdictChart({ verdicts }: { verdicts: EvidenceVerdict[] }) {
   for (let t = 0; t <= xmax + 0.001; t += 0.5) ticks.push(Number(t.toFixed(1)));
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full font-mono" role="img" aria-label="Lift over chance by model and split, with 90% confidence intervals">
-      {ticks.map((g) => (
-        <g key={`t${g}`}>
-          <line x1={X(g)} y1={padT - 6} x2={X(g)} y2={H - padB} style={{ stroke: alpha(R.ink, 0.08) }} strokeWidth={1} />
-          <text x={X(g)} y={H - padB + 15} textAnchor="middle" fontSize={10} style={{ fill: C.ink3 }}>{g.toFixed(1)}{'×'}</text>
-        </g>
-      ))}
-      <line x1={X(CHANCE_LIFT)} y1={padT - 6} x2={X(CHANCE_LIFT)} y2={H - padB} style={{ stroke: C.nul }} strokeWidth={2} />
-      <text x={X(CHANCE_LIFT)} y={padT - 10} textAnchor="middle" fontSize={10} style={{ fill: C.nul }} letterSpacing="0.08em">CHANCE</text>
-      {rows.map((v, i) => {
-        const cy = padT + i * rowH + rowH / 2;
-        const col = statusColour(v.status);
-        return (
-          <g key={`${v.model}-${v.split}`}>
-            <title>{`${v.label} (${v.split}): lift ${fmtLift(v.lift)}, CI [${v.ci90[0].toFixed(2)}, ${v.ci90[1].toFixed(2)}]${v.n != null ? `, n ${nf(v.n)}` : ''}`}</title>
-            <text x={padL - 14} y={cy - 3} textAnchor="end" fontSize={12} fontWeight={600} style={{ fill: C.ink }}>{v.label.split(' (')[0].split(' – ')[0].slice(0, 22)}</text>
-            <text x={padL - 14} y={cy + 12} textAnchor="end" fontSize={10} style={{ fill: C.ink3 }}>{v.split === 'holdout' ? 'holdout' : 'dev walk-fwd'}</text>
-            <line x1={X(v.ci90[0])} y1={cy} x2={X(v.ci90[1])} y2={cy} style={{ stroke: col }} strokeWidth={6} strokeLinecap="round" opacity={0.28} />
-            <line x1={X(v.ci90[0])} y1={cy - 5} x2={X(v.ci90[0])} y2={cy + 5} style={{ stroke: col }} strokeWidth={1.5} opacity={0.6} />
-            <line x1={X(v.ci90[1])} y1={cy - 5} x2={X(v.ci90[1])} y2={cy + 5} style={{ stroke: col }} strokeWidth={1.5} opacity={0.6} />
-            <circle cx={X(v.lift)} cy={cy} r={6} style={{ fill: col, stroke: 'var(--lyra-panel)' }} strokeWidth={2} />
-            <text x={X(v.ci90[1]) + 10} y={cy + 4} fontSize={12} fontWeight={600} style={{ fill: col }}>{fmtLift(v.lift)}</text>
+    <ChartFrame width={W}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full font-mono" role="img" aria-label="Lift over chance by model and split, with 90% confidence intervals">
+        {ticks.map((g) => (
+          <g key={`t${g}`}>
+            <line x1={X(g)} y1={padT - 6} x2={X(g)} y2={H - padB} style={{ stroke: alpha(R.ink, 0.08) }} strokeWidth={1} />
+            <text x={X(g)} y={H - padB + 15} textAnchor="middle" fontSize={12} style={{ fill: C.ink3 }}>{g.toFixed(1)}{'×'}</text>
           </g>
-        );
-      })}
-    </svg>
+        ))}
+        <line x1={X(CHANCE_LIFT)} y1={padT - 6} x2={X(CHANCE_LIFT)} y2={H - padB} style={{ stroke: C.nul }} strokeWidth={2} />
+        <text x={X(CHANCE_LIFT)} y={padT - 10} textAnchor="middle" fontSize={12} style={{ fill: C.nul }} letterSpacing="0.08em">CHANCE</text>
+        {rows.map((v, i) => {
+          const cy = padT + i * rowH + rowH / 2;
+          const col = statusColour(v.status);
+          return (
+            <g key={`${v.model}-${v.split}`}>
+              <title>{`${v.label} (${v.split}): lift ${fmtLift(v.lift)}, CI [${v.ci90[0].toFixed(2)}, ${v.ci90[1].toFixed(2)}]${v.n != null ? `, n ${nf(v.n)}` : ''}`}</title>
+              <text x={padL - 14} y={cy - 3} textAnchor="end" fontSize={12} fontWeight={600} style={{ fill: C.ink }}>{v.label.split(' (')[0].split(' – ')[0].slice(0, 22)}</text>
+              <text x={padL - 14} y={cy + 12} textAnchor="end" fontSize={12} style={{ fill: C.ink3 }}>{v.split === 'holdout' ? 'holdout' : 'dev walk-fwd'}</text>
+              <line x1={X(v.ci90[0])} y1={cy} x2={X(v.ci90[1])} y2={cy} style={{ stroke: col }} strokeWidth={6} strokeLinecap="round" opacity={0.28} />
+              <line x1={X(v.ci90[0])} y1={cy - 5} x2={X(v.ci90[0])} y2={cy + 5} style={{ stroke: col }} strokeWidth={1.5} opacity={0.6} />
+              <line x1={X(v.ci90[1])} y1={cy - 5} x2={X(v.ci90[1])} y2={cy + 5} style={{ stroke: col }} strokeWidth={1.5} opacity={0.6} />
+              <circle cx={X(v.lift)} cy={cy} r={6} style={{ fill: col, stroke: 'var(--lyra-panel)' }} strokeWidth={2} />
+              <text x={X(v.ci90[1]) + 10} y={cy + 4} fontSize={12} fontWeight={600} style={{ fill: col }}>{fmtLift(v.lift)}</text>
+            </g>
+          );
+        })}
+      </svg>
+    </ChartFrame>
   );
 }
 
@@ -162,26 +177,28 @@ function PrecisionBars({ verdicts }: { verdicts: EvidenceVerdict[] }) {
   const gap = W / bars.length;
   const bw = gap * 0.42;
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full font-mono" role="img" aria-label="Holdout top-pick doubler share by model against the random base rate">
-      {base != null ? (
-        <>
-          <line x1={0} y1={Y(base)} x2={W} y2={Y(base)} style={{ stroke: C.nul }} strokeWidth={1.5} strokeDasharray="4 3" />
-          <text x={W - 4} y={Y(base) - 6} textAnchor="end" fontSize={10.5} style={{ fill: C.nul }}>{`random ${fmtPct(base)}`}</text>
-        </>
-      ) : null}
-      {bars.map((b, i) => {
-        const cx = gap * (i + 0.5);
-        const yTop = Y(b.v);
-        return (
-          <g key={b.label}>
-            <title>{`${b.label}: ${fmtPct(b.v)} doubled${base != null ? ` vs ${fmtPct(base)} random` : ''}`}</title>
-            <rect x={cx - bw / 2} y={yTop} width={bw} height={padT + plotH - yTop} rx={4} style={{ fill: b.c }} />
-            <text x={cx} y={yTop - 8} textAnchor="middle" fontSize={13} fontWeight={600} style={{ fill: b.c }}>{fmtPct(b.v)}</text>
-            <text x={cx} y={H - 10} textAnchor="middle" fontSize={11} style={{ fill: C.ink3 }}>{b.label}</text>
-          </g>
-        );
-      })}
-    </svg>
+    <ChartFrame width={W}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full font-mono" role="img" aria-label="Holdout top-pick doubler share by model against the random base rate">
+        {base != null ? (
+          <>
+            <line x1={0} y1={Y(base)} x2={W} y2={Y(base)} style={{ stroke: C.nul }} strokeWidth={1.5} strokeDasharray="4 3" />
+            <text x={W - 4} y={Y(base) - 6} textAnchor="end" fontSize={12} style={{ fill: C.nul }}>{`random ${fmtPct(base)}`}</text>
+          </>
+        ) : null}
+        {bars.map((b, i) => {
+          const cx = gap * (i + 0.5);
+          const yTop = Y(b.v);
+          return (
+            <g key={b.label}>
+              <title>{`${b.label}: ${fmtPct(b.v)} doubled${base != null ? ` vs ${fmtPct(base)} random` : ''}`}</title>
+              <rect x={cx - bw / 2} y={yTop} width={bw} height={padT + plotH - yTop} rx={4} style={{ fill: b.c }} />
+              <text x={cx} y={yTop - 8} textAnchor="middle" fontSize={13} fontWeight={600} style={{ fill: b.c }}>{fmtPct(b.v)}</text>
+              <text x={cx} y={H - 10} textAnchor="middle" fontSize={12} style={{ fill: C.ink3 }}>{b.label}</text>
+            </g>
+          );
+        })}
+      </svg>
+    </ChartFrame>
   );
 }
 
@@ -198,25 +215,27 @@ function CalibrationChart({ bins }: { bins: CalibrationBin[] }) {
   const grid = [0, 0.1, 0.2].filter((g) => g <= hi);
   const line = bins.map((b) => `${X(b.predicted)},${Y(b.actual)}`).join(' ');
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full font-mono" role="img" aria-label="Reliability curve, predicted versus realised winner rate">
-      {grid.map((g) => (
-        <g key={`g${g}`}>
-          <line x1={X(g)} y1={pad - 14} x2={X(g)} y2={H - pad} style={{ stroke: alpha(R.ink, 0.06) }} strokeWidth={1} />
-          <line x1={pad} y1={Y(g)} x2={W - 14} y2={Y(g)} style={{ stroke: alpha(R.ink, 0.06) }} strokeWidth={1} />
-          <text x={X(g)} y={H - pad + 14} textAnchor="middle" fontSize={10} style={{ fill: C.ink3 }}>{(g * 100).toFixed(0)}%</text>
-          <text x={pad - 6} y={Y(g) + 3} textAnchor="end" fontSize={10} style={{ fill: C.ink3 }}>{(g * 100).toFixed(0)}%</text>
-        </g>
-      ))}
-      <line x1={X(0)} y1={Y(0)} x2={X(hi)} y2={Y(hi)} style={{ stroke: C.nul }} strokeWidth={1.5} strokeDasharray="4 4" />
-      <polyline points={line} fill="none" style={{ stroke: C.champion }} strokeWidth={2} strokeLinejoin="round" />
-      {bins.map((b) => (
-        <circle key={b.bin} cx={X(b.predicted)} cy={Y(b.actual)} r={4} style={{ fill: C.champion, stroke: 'var(--lyra-panel)' }} strokeWidth={1.5}>
-          <title>{`predicted ${fmtPct(b.predicted)} - realised ${fmtPct(b.actual)}`}</title>
-        </circle>
-      ))}
-      <text x={pad + 2} y={pad - 6} fontSize={10} style={{ fill: C.ink3 }}>realised rate</text>
-      <text x={W - 14} y={H - pad + 14} textAnchor="end" fontSize={10} style={{ fill: C.ink3 }}>predicted</text>
-    </svg>
+    <ChartFrame width={W}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full font-mono" role="img" aria-label="Reliability curve, predicted versus realised winner rate">
+        {grid.map((g) => (
+          <g key={`g${g}`}>
+            <line x1={X(g)} y1={pad - 14} x2={X(g)} y2={H - pad} style={{ stroke: alpha(R.ink, 0.06) }} strokeWidth={1} />
+            <line x1={pad} y1={Y(g)} x2={W - 14} y2={Y(g)} style={{ stroke: alpha(R.ink, 0.06) }} strokeWidth={1} />
+            <text x={X(g)} y={H - pad + 14} textAnchor="middle" fontSize={12} style={{ fill: C.ink3 }}>{(g * 100).toFixed(0)}%</text>
+            <text x={pad - 6} y={Y(g) + 3} textAnchor="end" fontSize={12} style={{ fill: C.ink3 }}>{(g * 100).toFixed(0)}%</text>
+          </g>
+        ))}
+        <line x1={X(0)} y1={Y(0)} x2={X(hi)} y2={Y(hi)} style={{ stroke: C.nul }} strokeWidth={1.5} strokeDasharray="4 4" />
+        <polyline points={line} fill="none" style={{ stroke: C.champion }} strokeWidth={2} strokeLinejoin="round" />
+        {bins.map((b) => (
+          <circle key={b.bin} cx={X(b.predicted)} cy={Y(b.actual)} r={4} style={{ fill: C.champion, stroke: 'var(--lyra-panel)' }} strokeWidth={1.5}>
+            <title>{`predicted ${fmtPct(b.predicted)} - realised ${fmtPct(b.actual)}`}</title>
+          </circle>
+        ))}
+        <text x={pad + 2} y={pad - 6} fontSize={12} style={{ fill: C.ink3 }}>realised rate</text>
+        <text x={W - 14} y={H - pad + 14} textAnchor="end" fontSize={12} style={{ fill: C.ink3 }}>predicted</text>
+      </svg>
+    </ChartFrame>
   );
 }
 
@@ -244,13 +263,13 @@ function CohortTimeline({ cohorts }: { cohorts: { dev: CohortRow[]; holdout: Coh
         {grid.map((g) => (
           <g key={`g${g}`}>
             <line x1={padL} y1={Y(g)} x2={W - padR} y2={Y(g)} style={{ stroke: alpha(R.ink, 0.06) }} strokeWidth={1} />
-            <text x={padL - 6} y={Y(g) + 3} textAnchor="end" fontSize={10} style={{ fill: C.ink3 }}>{(g * 100).toFixed(0)}%</text>
+            <text x={padL - 6} y={Y(g) + 3} textAnchor="end" fontSize={12} style={{ fill: C.ink3 }}>{(g * 100).toFixed(0)}%</text>
           </g>
         ))}
         {cohorts.holdout.length ? (
           <>
             <line x1={bx} y1={padT - 8} x2={bx} y2={padT + plotH} style={{ stroke: C.champion }} strokeWidth={1.5} strokeDasharray="3 3" opacity={0.5} />
-            <text x={bx + 4} y={padT - 1} fontSize={10} style={{ fill: C.champion }}>holdout {'→'}</text>
+            <text x={bx + 4} y={padT - 1} fontSize={12} style={{ fill: C.champion }}>holdout {'→'}</text>
           </>
         ) : null}
         {all.map((d, i) => {
@@ -264,7 +283,7 @@ function CohortTimeline({ cohorts }: { cohorts: { dev: CohortRow[]; holdout: Coh
               <rect x={cx - colW * 0.32} y={yTop} width={colW * 0.64} height={padT + plotH - yTop} rx={3} style={{ fill: col }} opacity={op} />
               <line x1={cx - colW * 0.42} y1={Y(d.base_rate)} x2={cx + colW * 0.42} y2={Y(d.base_rate)} style={{ stroke: C.refuted }} strokeWidth={2} />
               {i % 2 === 0 || d.split === 'holdout' ? (
-                <text fontSize={9.5} style={{ fill: C.ink3 }} textAnchor="end" transform={`translate(${cx + 3},${padT + plotH + 10}) rotate(-55)`}>{d.cohort}</text>
+                <text fontSize={12} style={{ fill: C.ink3 }} textAnchor="end" transform={`translate(${cx + 3},${padT + plotH + 10}) rotate(-55)`}>{d.cohort}</text>
               ) : null}
             </g>
           );
@@ -288,35 +307,37 @@ function WeightFlip({ weights }: { weights: NonNullable<Evidence['weights']> }) 
   const midX = padL + plotW / 2;
   const X = (v: number) => midX + (v / lim) * (plotW / 2);
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full font-mono" role="img" aria-label="Standardised logistic weights, synthetic hypothesis versus learned from real outcomes">
-      <line x1={midX} y1={padT - 6} x2={midX} y2={H - padB} style={{ stroke: C.nul }} strokeWidth={1.5} />
-      {[-0.5, 0.5].map((g) => (
-        <g key={`g${g}`}>
-          <line x1={X(g)} y1={padT - 6} x2={X(g)} y2={H - padB} style={{ stroke: alpha(R.ink, 0.06) }} strokeWidth={1} />
-          <text x={X(g)} y={H - padB + 15} textAnchor="middle" fontSize={10} style={{ fill: C.ink3 }}>{g.toFixed(1)}</text>
-        </g>
-      ))}
-      {features.map((f, i) => {
-        const cy = padT + i * rowH + rowH / 2;
-        const cur = current[i];
-        const s = syn[i];
-        const dead = cur === 0;
-        const col = cur >= 0 ? C.champion : C.refuted;
-        const sx = X(s);
-        return (
-          <g key={f}>
-            <title>{dead ? `${f}: 0.00 - data pipeline unbuilt (never faked)` : `${f}: learned ${cur >= 0 ? '+' : ''}${cur.toFixed(2)}, synthetic ${s >= 0 ? '+' : ''}${s.toFixed(2)}`}</title>
-            <text x={padL - 12} y={cy + 3.5} textAnchor="end" fontSize={11.5} style={{ fill: dead ? C.ink3 : C.ink }}>{f.replace(/_/g, ' ')}</text>
-            {dead ? (
-              <rect x={midX - 5} y={cy - 5} width={10} height={10} rx={2} fill="none" style={{ stroke: C.ink3 }} strokeWidth={1} strokeDasharray="2 2" />
-            ) : (
-              <rect x={Math.min(X(0), X(cur))} y={cy - 7} width={Math.abs(X(cur) - X(0))} height={14} rx={3} style={{ fill: col }} />
-            )}
-            <path d={`M ${sx} ${cy - 6} L ${sx + 5} ${cy} L ${sx} ${cy + 6} L ${sx - 5} ${cy} Z`} fill="none" style={{ stroke: C.ink3 }} strokeWidth={1.5} />
+    <ChartFrame width={W}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full font-mono" role="img" aria-label="Standardised logistic weights, synthetic hypothesis versus learned from real outcomes">
+        <line x1={midX} y1={padT - 6} x2={midX} y2={H - padB} style={{ stroke: C.nul }} strokeWidth={1.5} />
+        {[-0.5, 0.5].map((g) => (
+          <g key={`g${g}`}>
+            <line x1={X(g)} y1={padT - 6} x2={X(g)} y2={H - padB} style={{ stroke: alpha(R.ink, 0.06) }} strokeWidth={1} />
+            <text x={X(g)} y={H - padB + 15} textAnchor="middle" fontSize={12} style={{ fill: C.ink3 }}>{g.toFixed(1)}</text>
           </g>
-        );
-      })}
-    </svg>
+        ))}
+        {features.map((f, i) => {
+          const cy = padT + i * rowH + rowH / 2;
+          const cur = current[i];
+          const s = syn[i];
+          const dead = cur === 0;
+          const col = cur >= 0 ? C.champion : C.refuted;
+          const sx = X(s);
+          return (
+            <g key={f}>
+              <title>{dead ? `${f}: 0.00 - data pipeline unbuilt (never faked)` : `${f}: learned ${cur >= 0 ? '+' : ''}${cur.toFixed(2)}, synthetic ${s >= 0 ? '+' : ''}${s.toFixed(2)}`}</title>
+              <text x={padL - 12} y={cy + 3.5} textAnchor="end" fontSize={12} style={{ fill: dead ? C.ink3 : C.ink }}>{f.replace(/_/g, ' ')}</text>
+              {dead ? (
+                <rect x={midX - 5} y={cy - 5} width={10} height={10} rx={2} fill="none" style={{ stroke: C.ink3 }} strokeWidth={1} strokeDasharray="2 2" />
+              ) : (
+                <rect x={Math.min(X(0), X(cur))} y={cy - 7} width={Math.abs(X(cur) - X(0))} height={14} rx={3} style={{ fill: col }} />
+              )}
+              <path d={`M ${sx} ${cy - 6} L ${sx + 5} ${cy} L ${sx} ${cy + 6} L ${sx - 5} ${cy} Z`} fill="none" style={{ stroke: C.ink3 }} strokeWidth={1.5} />
+            </g>
+          );
+        })}
+      </svg>
+    </ChartFrame>
   );
 }
 
@@ -336,35 +357,37 @@ function LeakageChart({ steps }: { steps: NonNullable<Evidence['leakage']> }) {
   const grid: number[] = [];
   for (let g = 0; g <= ymax + 0.001; g += 1) grid.push(g);
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full font-mono" role="img" aria-label="Leakage decomposition, each fix lowering the lift toward the confirmed number">
-      {grid.map((g) => (
-        <g key={`g${g}`}>
-          <line x1={padL} y1={Y(g)} x2={W - padR} y2={Y(g)} style={{ stroke: alpha(R.ink, 0.06) }} strokeWidth={1} />
-          <text x={padL - 6} y={Y(g) + 3} textAnchor="end" fontSize={10} style={{ fill: C.ink3 }}>{g}{'×'}</text>
-        </g>
-      ))}
-      <polyline points={linePts} fill="none" style={{ stroke: C.ink3 }} strokeWidth={1.5} strokeDasharray="3 3" />
-      {steps.map((s, i) => {
-        const cx = padL + step * (i + 0.5);
-        const first = i === 0;
-        const col = s.confirm ? C.champion : first ? C.refuted : C.ink2;
-        const bw = step * 0.34;
-        const yTop = Y(s.lift);
-        const words = s.label.split(' ');
-        const l1 = words.slice(0, 2).join(' ');
-        const l2 = words.slice(2).join(' ');
-        return (
-          <g key={s.label}>
-            <title>{`${s.label}: ${fmtLift(s.lift)}${s.note ? ` - ${s.note}` : ''}`}</title>
-            <rect x={cx - bw / 2} y={yTop} width={bw} height={padT + plotH - yTop} rx={4} style={{ fill: col }} opacity={s.confirm || first ? 1 : 0.55} />
-            <text x={cx} y={yTop - 9} textAnchor="middle" fontSize={12.5} fontWeight={600} style={{ fill: col }}>{fmtLift(s.lift)}</text>
-            {s.confirm ? <text x={cx} y={yTop - 24} textAnchor="middle" fontSize={14} fontWeight={700} style={{ fill: C.champion }}>{'✓'}</text> : null}
-            <text x={cx} y={H - padB + 17} textAnchor="middle" fontSize={10.5} style={{ fill: C.ink }}>{l1}</text>
-            {l2 ? <text x={cx} y={H - padB + 30} textAnchor="middle" fontSize={10} style={{ fill: C.ink3 }}>{l2}</text> : null}
+    <ChartFrame width={W}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full font-mono" role="img" aria-label="Leakage decomposition, each fix lowering the lift toward the confirmed number">
+        {grid.map((g) => (
+          <g key={`g${g}`}>
+            <line x1={padL} y1={Y(g)} x2={W - padR} y2={Y(g)} style={{ stroke: alpha(R.ink, 0.06) }} strokeWidth={1} />
+            <text x={padL - 6} y={Y(g) + 3} textAnchor="end" fontSize={12} style={{ fill: C.ink3 }}>{g}{'×'}</text>
           </g>
-        );
-      })}
-    </svg>
+        ))}
+        <polyline points={linePts} fill="none" style={{ stroke: C.ink3 }} strokeWidth={1.5} strokeDasharray="3 3" />
+        {steps.map((s, i) => {
+          const cx = padL + step * (i + 0.5);
+          const first = i === 0;
+          const col = s.confirm ? C.champion : first ? C.refuted : C.ink2;
+          const bw = step * 0.34;
+          const yTop = Y(s.lift);
+          const words = s.label.split(' ');
+          const l1 = words.slice(0, 2).join(' ');
+          const l2 = words.slice(2).join(' ');
+          return (
+            <g key={s.label}>
+              <title>{`${s.label}: ${fmtLift(s.lift)}${s.note ? ` - ${s.note}` : ''}`}</title>
+              <rect x={cx - bw / 2} y={yTop} width={bw} height={padT + plotH - yTop} rx={4} style={{ fill: col }} opacity={s.confirm || first ? 1 : 0.55} />
+              <text x={cx} y={yTop - 9} textAnchor="middle" fontSize={12.5} fontWeight={600} style={{ fill: col }}>{fmtLift(s.lift)}</text>
+              {s.confirm ? <text x={cx} y={yTop - 24} textAnchor="middle" fontSize={14} fontWeight={700} style={{ fill: C.champion }}>{'✓'}</text> : null}
+              <text x={cx} y={H - padB + 17} textAnchor="middle" fontSize={12} style={{ fill: C.ink }}>{l1}</text>
+              {l2 ? <text x={cx} y={H - padB + 30} textAnchor="middle" fontSize={12} style={{ fill: C.ink3 }}>{l2}</text> : null}
+            </g>
+          );
+        })}
+      </svg>
+    </ChartFrame>
   );
 }
 
@@ -481,7 +504,7 @@ export function ModelVerdict({ evidence = loadModelEvidence() }: { evidence?: Ev
       </div>
 
       {(champion(evidence.verdict)?.precisionAtK != null || calibSeries) ? (
-        <div className="mt-4 grid gap-3 lg:grid-cols-2">
+        <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
           <div>
             <Eyebrow>What the top picks contained</Eyebrow>
             <div className="terminal-panel rounded-panel p-4"><PrecisionBars verdicts={evidence.verdict} /></div>

@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.205.0',
+    date: '2026-12-11',
+    title: 'Train 49: source lines on the radar pages, 12px chart labels, dark-mode subscribe page',
+    highlights: [
+      'Radar, IPO and Smart Money say when they were read: Signal Radar, IPO Radar and Smart Money now carry the same source line as the other pages: who it came from and when Lyra read it, in your own time zone. The time is the real read time (the last scan, the calendar sync, the news read), never the moment you opened the page; sample data shows none.',
+      'Chart labels on Models and the paper account are 12px or larger: The evidence charts under Models and methods keep their labels at 12px or more. On a phone a chart wider than its card now scrolls sideways inside the card, instead of shrinking its text to as small as 4px.',
+      'The subscribe page follows dark mode: The subscribe page used to stay one light panel on a device set to dark. Its page, text, panels and borders now take the dark theme colours, and it looks as before in light.',
+    ],
+  },
+  {
     version: '0.204.0',
     date: '2026-12-11',
     title: 'Train 48: one book total on every surface, 44px links, honest live-trading wording',
