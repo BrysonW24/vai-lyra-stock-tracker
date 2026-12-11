@@ -148,7 +148,9 @@ export function LiveWire({
                       </Link>{' '}
                     </>
                   )}
-                  {item.text}
+                  {item.ticker && item.text.toUpperCase().startsWith(`${item.ticker.toUpperCase()} `)
+                    ? item.text.slice(item.ticker.length + 1)
+                    : item.text}
                 </p>
                 <p className="mt-0.5 font-mono text-[10px] text-ink-3">
                   {ago(item.time)} · {item.source}
