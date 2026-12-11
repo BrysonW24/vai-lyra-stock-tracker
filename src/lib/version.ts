@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.212.0',
+    date: '2026-12-12',
+    title: 'Ask Lyra checks strong setup counts against the scan',
+    highlights: [
+      'Ask Lyra corrects a scan-wide answer that names too few strong setups, using the exact count and names from the same scan while keeping personal and prime-setup answers in their own scope.',
+    ],
+  },
+  {
     version: '0.211.0',
     date: '2026-12-11',
     title: 'Saved Briefing choices and clearer Trade log answers',
