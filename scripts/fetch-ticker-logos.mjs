@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 /**
- * One-time (re-runnable) logo fetch: for each ticker in src/lib/ticker-logos.ts, read the company
- * logo URL from Finnhub's profile2 endpoint, download it once, and self-host it as
+ * One-time (re-runnable) Finnhub logo fetch for the unsuffixed US hand-map in
+ * src/lib/ticker-logos.ts. This does not cover ASX reference names: their .AX symbols must not be
+ * sent to Finnhub profile2 or silently mapped to an unrelated US listing. An ASX logo source and
+ * permission to self-host its images require a separate entitlement decision.
+ * Read the company logo URL from Finnhub's profile2 endpoint, download it once, and self-host it as
  * public/logos/<TICKER>.<ext>. Writes src/lib/generated/ticker-logo-manifest.json
  * ({ TICKER: "/logos/TICKER.png" }) which ticker-logos.ts reads first, so the app stops calling
  * a third-party favicon service per render for any ticker listed there.
@@ -9,7 +12,8 @@
  * Needs FINNHUB_API_KEY (free tier is enough; ~60 calls/min, the script paces itself).
  * Safety: the logo URL must be https on the provider's logo host, no redirects; the bytes must be a png, jpeg
  * or webp of at most 200 KB whose content-type and magic bytes agree (SVG is never saved); tickers are validated.
- * Usage: FINNHUB_API_KEY=... node scripts/fetch-ticker-logos.mjs [--tickers=NVDA,AMD] [--force]
+ * Usage: node scripts/fetch-ticker-logos.mjs --dry-run [--tickers=NVDA,BHP.AX]
+ *        FINNHUB_API_KEY=... node scripts/fetch-ticker-logos.mjs [--tickers=NVDA,AMD] [--force]
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -21,6 +25,7 @@ const manifestPath = path.join(root, 'src/lib/generated/ticker-logo-manifest.jso
 const outDir = path.join(root, 'public/logos');
 const key = process.env.FINNHUB_API_KEY;
 const force = process.argv.includes('--force');
+const dryRun = process.argv.includes('--dry-run');
 const only = (process.argv.find((a) => a.startsWith('--tickers=')) ?? '').slice(10).split(',').filter(Boolean);
 
 async function tickerList() {
@@ -39,6 +44,17 @@ async function tickerList() {
 }
 
 async function main() {
+  const requested = await tickerList();
+  const eligible = requested.filter((symbol) => !/\.(AX|AU)$/.test(symbol));
+  const unsupported = requested.filter((symbol) => /\.(AX|AU)$/.test(symbol));
+  if (dryRun) {
+    console.log(JSON.stringify({ source: 'finnhub-profile2', eligible, unsupported, networkCalls: 0, writes: 0 }));
+    return;
+  }
+  if (unsupported.length) {
+    console.error(`Finnhub profile2 is not the authorised source for exchange-suffixed names: ${unsupported.join(', ')}`);
+    process.exit(1);
+  }
   if (!key) {
     console.error('FINNHUB_API_KEY is not set - nothing fetched.');
     process.exit(1);
@@ -46,7 +62,7 @@ async function main() {
   await mkdir(outDir, { recursive: true });
   const manifest = existsSync(manifestPath) ? JSON.parse(await readFile(manifestPath, 'utf8')) : {};
   let fetched = 0;
-  for (const symbol of await tickerList()) {
+  for (const symbol of eligible) {
     if (manifest[symbol] && !force) continue;
     try {
       const profRes = await fetch(`https://finnhub.io/api/v1/stock/profile2?symbol=${encodeURIComponent(symbol)}`, { headers: { 'X-Finnhub-Token': key }, redirect: 'error' });

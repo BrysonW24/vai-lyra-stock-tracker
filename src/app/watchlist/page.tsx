@@ -32,7 +32,7 @@ export default async function WatchlistPage() {
           <WatchlistCounts rows={watchlist} />
         )}
 
-        {soloMode && <LocalWatchRules showEmpty />}
+        {soloMode && <LocalWatchRules showEmpty signals={data.signals} />}
 
         <section className="grid gap-3 xl:grid-cols-[1fr_360px]">
           <div className="terminal-panel overflow-hidden rounded-panel">

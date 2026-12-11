@@ -135,6 +135,9 @@ describe('a Solo book on first open', () => {
 
     const total = screen.getByRole('region', { name: 'Portfolio total' });
     expect(total.textContent).toContain('Reading prices');
+    expect(total.textContent).toContain('BHP.AX: A$405.00');
+    expect(total.textContent).toContain('Current value and gain are unavailable');
+    expect(total.textContent).not.toContain('A$773.00');
     const loading = document.body.textContent ?? '';
     expect(loading).not.toContain('$0.00');
     expect(loading).not.toContain('not priced');
@@ -147,6 +150,7 @@ describe('a Solo book on first open', () => {
     });
     await waitFor(() => expect(total.textContent).toContain('A$773.00'));
     expect(document.body.textContent).not.toContain('Reading prices');
+    expect(total.textContent).not.toContain('Saved cost as entered');
   });
 
   it('leaves out Strong, Risky and the scan timeframe for a book Lyra does not scan, one stat to a row', async () => {

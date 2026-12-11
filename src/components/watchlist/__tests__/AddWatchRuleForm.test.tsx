@@ -18,6 +18,14 @@ beforeEach(() => {
 });
 
 describe('Solo ticker verification (row 449)', () => {
+  it('loads a saved rule into the level field when its row is tapped', () => {
+    const { container } = render(<AddWatchRuleForm />);
+    fireEvent(window, new CustomEvent('lyra:watchlist-edit', { detail: { symbol: 'BHP.AX', targetBuyPrice: 50, targetSignalScore: 70, notes: 'watch' } }));
+    expect((container.querySelector('input[name="symbol"]') as HTMLInputElement).value).toBe('BHP.AX');
+    expect((container.querySelector('input[name="targetPrice"]') as HTMLInputElement).value).toBe('50');
+    expect((container.querySelector('input[name="targetSignalScore"]') as HTMLInputElement).value).toBe('70');
+  });
+
   it('refuses a made-up ticker without a saved message or local row', async () => {
     lookup.mockResolvedValue({ ok: true, json: async () => ({ valid: false, error: 'No dated market price found for ZZZNOTREAL.' }) });
     const { container } = render(<AddWatchRuleForm />);

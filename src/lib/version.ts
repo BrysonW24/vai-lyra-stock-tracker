@@ -23,6 +23,18 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.213.0',
+    date: '2026-12-12',
+    title: 'Watchlist edits, holding validation and setup counts',
+    highlights: [
+      'A saved Solo watch rule shows its available price, day move and dated read, with plain unavailable labels when a figure is missing. Tapping the row opens its saved price level and score in the watch rule form.',
+      'Adding a Solo holding checks the market listing before saving, and explains an unknown ticker beside its field without blaming browser storage.',
+      'If the listing check is unavailable, the form asks the reader to try again before saving a possibly wrong name.',
+      'Ask Lyra corrects a scan-wide answer that names too few strong setups, using the exact count and names from the same scan while keeping personal and prime-setup answers in their own scope.',
+      'Portfolio shows the cost you entered while the first quote is loading. Current value and gain wait for prices.',
+    ],
+  },
+  {
     version: '0.212.0',
     date: '2026-12-12',
     title: 'Watchlist reads, reader days, book recovery and clearer setup',
