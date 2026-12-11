@@ -92,6 +92,8 @@ const FAMILY_WORDS: Record<StoryCrossover['families'][number]['family'], string>
 export interface NewsNote { kind: 'cut' | 'unread' | 'all'; at?: string; limit?: number }
 
 export interface StoryInputs {
+  /** Solo has no Lyra scan, so a fact read from its price data never names one (row 600). */
+  solo?: boolean;
   now: Date;
   timeZone: string;
   snapshot: StorySnapshot | null;

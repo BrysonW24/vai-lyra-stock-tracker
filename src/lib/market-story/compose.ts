@@ -21,8 +21,12 @@ export function noteText(note: NewsNote, timeZone: string): string {
 }
 
 /** Assemble the story. Pure: same inputs, same story. */
+/** Where Solo's price figures really come from: the same price service its quote reads use. */
+export const SOLO_PRICE_SOURCE_NAME = 'Yahoo Finance prices';
+
 export function composeStory(input: StoryInputs): Story {
-  const facts = buildFacts(input);
+  const rename = (src: FactSource): FactSource => (input.solo && src.name === 'Lyra scan' ? { ...src, name: SOLO_PRICE_SOURCE_NAME } : src);
+  const facts = buildFacts(input).map((f) => ({ ...f, source: rename(f.source), ...(f.moreSources ? { moreSources: f.moreSources.map(rename) } : {}) }));
   const beats = BEATS.map((beat) => ({ beat, facts: facts.filter((f) => f.beat === beat), emptyNote: EMPTY_NOTES[beat] }));
   const seen = new Map<string, FactSource>();
   for (const f of facts) for (const src of [f.source, ...(f.moreSources ?? [])]) if (!seen.has(sourceKey(src))) seen.set(sourceKey(src), src);

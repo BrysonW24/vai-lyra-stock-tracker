@@ -167,9 +167,14 @@ export function OnboardingShell({
 
             {/* Footer: Back only - onboarding is mandatory, there is no skip. */}
             <div className="flex items-center justify-between gap-3 border-t border-line pt-3 md:pt-4">
+              {/* On the first step Back has nowhere to go: it says so in words, tied to it, and stays
+                  reachable by keyboard (row 583). */}
               <button
-                onClick={onBack}
-                disabled={!canGoBack}
+                onClick={() => {
+                  if (canGoBack) onBack();
+                }}
+                aria-disabled={!canGoBack}
+                aria-describedby={canGoBack ? undefined : 'onboarding-back-why'}
                 type="button"
                 className={`inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold uppercase tracking-[0.12em] transition ${
                   canGoBack ? 'text-ink-2 hover:text-ink' : 'cursor-not-allowed text-ink-dim'
@@ -177,7 +182,13 @@ export function OnboardingShell({
               >
                 <ChevronLeft size={14} /> Back
               </button>
-              <span />
+              {canGoBack ? (
+                <span />
+              ) : (
+                <p id="onboarding-back-why" className="text-right text-xs text-ink-3">
+                  This is the first step - answer it to go on.
+                </p>
+              )}
             </div>
           </div>
 
