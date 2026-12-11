@@ -40,6 +40,11 @@ export function OnboardingShell({
   notice,
 }: OnboardingShellProps) {
   const stepInfo = ONBOARDING_STEPS.find((s) => s.id === currentStep);
+
+  // Each setup question is the page heading; keep the browser tab in step with it.
+  useEffect(() => {
+    if (stepInfo?.title) document.title = `${stepInfo.title} · Lyra`;
+  }, [stepInfo?.title]);
   const safeNumber = Math.min(Math.max(stepNumber, 1), totalSteps);
   const progressPercent = Math.round((safeNumber / totalSteps) * 100);
 

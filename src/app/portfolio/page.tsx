@@ -3,7 +3,7 @@ import { AppShell } from '@/components/AppShell';
 import { PortfolioView } from '@/components/portfolio/PortfolioView';
 import { getDashboardData } from '@/lib/data';
 
-export const metadata = { title: 'Portfolio' };
+export const metadata = { title: 'Portfolio holdings' };
 
 export default async function PortfolioPage() {
   const data = await getDashboardData();
