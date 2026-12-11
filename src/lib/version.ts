@@ -27,7 +27,7 @@ export const RELEASES: Release[] = [
     date: '2026-12-11',
     title: 'The welcome page tells the truth about scoring and the AI',
     highlights: [
-      'The welcome page no longer says the signal is scored live; it says it is scored every hour.',
+      'The welcome page no longer says the signal is scored live; it says it is scored about every 30 minutes.',
       'The AI card now leads with Ask Lyra being free, with bringing your own key as the option. The privacy line about keys is unchanged.',
     ],
   },

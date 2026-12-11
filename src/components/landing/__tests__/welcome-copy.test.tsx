@@ -7,7 +7,7 @@ describe('welcome page copy is true (row 623)', () => {
   it('says how often the signal is scored, not "scored live"', () => {
     const html = renderToStaticMarkup(<BrandHeroGlass />);
     expect(html).not.toContain('scored live');
-    expect(html).toContain('scored every hour');
+    expect(html).toContain('scored about every 30 minutes');
   });
 
   it('leads the AI card with what is free, keeps own-key as the option and the privacy line', () => {
