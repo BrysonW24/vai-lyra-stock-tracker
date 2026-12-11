@@ -36,11 +36,12 @@ const inputClass =
 const chipBase = 'rounded-full border px-3 py-1.5 text-xs font-medium transition max-md:min-h-11';
 const chipOn = `${chipBase} border-[#1E63FF] bg-[#1E63FF] text-white shadow-[0_6px_16px_-8px_rgba(30,99,255,0.8)]`;
 const chipOff = `${chipBase} border-[#0E1E3A]/15 bg-white/70 text-[#0E1E3A] hover:border-[#1E63FF]/50`;
-const channelBase = 'flex flex-1 items-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition';
+// 44px boxes, not just hit areas: these are the form's main choices and its one button (row 582).
+const channelBase = 'flex min-h-11 flex-1 items-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition';
 const channelOn = `${channelBase} border-[#1E63FF] bg-[#1E63FF]/8 text-[#0E1E3A]`;
 const channelOff = `${channelBase} border-[#0E1E3A]/15 bg-white/70 text-[#5A6B82] hover:border-[#1E63FF]/40`;
 const ctaClass =
-  'inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#5674e3] via-[#43d18b] to-[#f3a33a] px-5 py-3 text-sm font-semibold uppercase tracking-[0.12em] text-[#07090c] shadow-[0_12px_30px_-10px_rgba(67,209,139,0.6)] transition hover:brightness-110 disabled:opacity-50';
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#5674e3] via-[#43d18b] to-[#f3a33a] px-5 py-3 text-sm font-semibold uppercase tracking-[0.12em] text-[#07090c] shadow-[0_12px_30px_-10px_rgba(67,209,139,0.6)] transition hover:brightness-110 disabled:opacity-50';
 
 /**
  * Three questions, one button. No account, no password: the API answers with either a Telegram

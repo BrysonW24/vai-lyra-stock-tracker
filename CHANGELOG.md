@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.195.188] - 2026-12-11
+
+The last small links and buttons reach 44px on a touch screen.
+
+### Changed
+
+- On a phone or tablet, links inside sentences and lists now have a 44px target: the briefing sources and the Updates link, Open the calendar on a stock page, the track record link, Sign in and Create an account, and the links on Support and Terms.
+- The Portfolio button on Today and the subscribe form's Telegram, Email and send buttons are 44px tall.
+
 ## [0.195.185] - 2026-12-11
 
 More small controls are 44px on a touch screen.
@@ -4282,7 +4291,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.185...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.188...HEAD
+[0.195.188]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.185...v0.195.188
 [0.195.185]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.184...v0.195.185
 [0.195.184]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.0...v0.195.184
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0

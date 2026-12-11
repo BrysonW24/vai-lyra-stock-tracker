@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.188',
+    date: '2026-12-11',
+    title: 'The last small links and buttons reach 44px on a touch screen',
+    highlights: [
+      'On a phone or tablet, links inside sentences and lists now have a 44px target: the briefing sources and the Updates link, Open the calendar on a stock page, the track record link, Sign in and Create an account, and the links on Support and Terms.',
+      'The Portfolio button on Today and the subscribe form\'s Telegram, Email and send buttons are 44px tall.',
+    ],
+  },
+  {
     version: '0.195.185',
     date: '2026-12-11',
     title: 'More small controls are 44px on a touch screen',
