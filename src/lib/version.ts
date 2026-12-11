@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.197.146',
+    date: '2026-12-11',
+    title: 'One mark for Example, Sample and Stale, and the wire never mixes sample with live',
+    highlights: [
+      'Example, Sample and Stale are now one chip each, the same shape and words on setup scenes, hand-written research notes, the calendar, the IPO list, Today, holding intelligence and the live wire.',
+      'The live wire never lists sample rows beside live ones: while a live row is there the samples are left off, and the wire says how many.',
+      'The weather on Home says it comes from Open-Meteo, with a link.',
+    ],
+  },
+  {
     version: '0.197.0',
     date: '2026-12-11',
     title: 'Train 41: the nightly digest runs again, a shorter tour, one Solo chip',

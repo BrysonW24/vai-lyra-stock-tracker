@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.197.146] - 2026-12-11
+
+One mark for Example, Sample and Stale, and the wire never mixes sample with live.
+
+### Changed
+
+- Example, Sample and Stale are now one chip each, the same shape and words on setup scenes, hand-written research notes, the calendar, the IPO list, Today, holding intelligence and the live wire.
+- The live wire never lists sample rows beside live ones: while a live row is there the samples are left off, and the wire says how many.
+- The weather on Home says it comes from Open-Meteo, with a link.
+
 ## [0.197.0] - 2026-12-11
 
 Train 41: the nightly digest runs again, a shorter tour, one Solo chip.
@@ -4287,7 +4297,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.146...HEAD
+[0.197.146]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.0...v0.197.146
 [0.197.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.0...v0.197.0
 [0.196.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.0...v0.196.0
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
