@@ -8,7 +8,7 @@ import { asReturningVisitor, expect, test } from './support';
  */
 const RULES = [
   { symbol: 'NVDA', targetBuyPrice: 120, notes: 'Waiting for the reset after earnings; size small and add on a higher low if the histogram keeps turning up.' },
-  { symbol: 'NVDA', targetBuyPrice: 180 },
+  { symbol: 'AAPL', targetBuyPrice: 180 },
   { symbol: 'MSFT', targetBuyPrice: 400, targetSignalScore: 60 },
   { symbol: 'AVGO', targetBuyPrice: 150 },
 ];
@@ -32,7 +32,9 @@ for (const width of [1280, 768]) {
     const closed = await fit();
     expect(closed.scroll, `table ${closed.table}px in a ${closed.client}px box`).toBeLessThanOrEqual(closed.client);
 
-    for (const toggle of await table.getByRole('button', { name: /^Show RSI/ }).all()) await toggle.click();
+    for (const { symbol } of RULES) {
+      await table.getByRole('button', { name: `Show RSI, MACD, volume and notes for ${symbol}`, exact: true }).click();
+    }
     await expect(table.locator('[data-watch-detail]:not([hidden])')).toHaveCount(RULES.length);
     const opened = await fit();
     expect(opened.scroll, `open: table ${opened.table}px in a ${opened.client}px box`).toBeLessThanOrEqual(opened.client);
