@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.211.507] - 2026-12-11
+
+A dated prior price stays visible during a book refresh.
+
+### Changed
+
+- Simple Home keeps a previously read, dated Solo share price visible while refreshing the same symbol, labels it as prior, and leaves it out of the current book total.
+- If the new price read fails, the dated prior price stays separate from the total; changing holdings never lends it to another symbol.
+
 ## [0.211.506] - 2026-12-11
 
 Book loading and card recovery are clearer.
@@ -4551,7 +4560,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.211.506...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.211.507...HEAD
+[0.211.507]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.211.506...v0.211.507
 [0.211.506]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.211.0...v0.211.506
 [0.211.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.210.0...v0.211.0
 [0.210.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.209.0...v0.210.0
