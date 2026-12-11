@@ -13,6 +13,7 @@ import { TAP, TAP_INLINE } from '@/lib/tap';
 import { MetricHelp } from '@/components/education/MetricHelp';
 import { ConfigurePanel } from '@/components/models/lab/ConfigurePanel';
 import { TickerQuickSearch } from '@/components/TickerQuickSearch';
+import { ViewModeToggle } from '@/components/simple/ViewModeToggle';
 import { AccountMenu } from '@/components/AccountMenu';
 import { AppShellClient } from '@/components/AppShellClient';
 import { GoalCockpit } from '@/components/GoalCockpit';
@@ -90,8 +91,15 @@ describe('the header at 768 reaches 44px on touch', () => {
     hasAll(screen.getByLabelText('Search a ticker'), TAP);
   });
 
-  // Simple and Full keep main's classes (train 45): the coarse-pointer rule in globals.css gives
-  // every button a 44px hit area, measured in a real browser by tests/e2e/tablet-header-641.e2e.ts.
+  // Simple and Full keep main's classes (train 45). Below 640px (where the Explore drawer carries
+  // the switch) the button itself is 44px tall; from 640px on a touch screen the coarse-pointer rule in
+  // globals.css gives it a 44px hit area, measured by tests/e2e/tablet-header-641.e2e.ts.
+  it('Simple and Full are 44px tall on a phone', () => {
+    render(<ViewModeToggle mode="simple" />);
+    const pair = screen.getAllByRole('button').filter((button) => button.hasAttribute('aria-pressed'));
+    expect(pair.map((button) => button.textContent?.trim())).toEqual(['Simple', 'Full']);
+    for (const button of pair) expect(Array.from(button.classList)).toContain('max-sm:min-h-11');
+  });
 
   it('the account button', () => {
     render(<AccountMenu />);
