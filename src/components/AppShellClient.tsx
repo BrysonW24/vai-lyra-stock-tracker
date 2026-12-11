@@ -393,11 +393,13 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
           className="glass-chrome sticky top-0 z-20 border-b border-line"
           style={{ paddingTop: 'env(safe-area-inset-top)' }}
         >
-          <div className="flex h-14 items-center gap-1.5 px-3 sm:gap-3 md:px-5">
-            <Link href="/" aria-label="Lyra home" className="hidden min-w-[150px] items-center md:flex">
+          {/* Up to 1024px the header is tight: a tablet (768) left the search 1px wide (row 641), so the
+                compact logo, a smaller gap and the time alone in the scan chip make room for it. */}
+          <div className="flex h-14 items-center gap-1.5 px-3 sm:gap-3 md:px-5 md:max-lg:gap-2">
+            <Link href="/" aria-label="Lyra home" className="hidden min-w-[150px] items-center lg:flex">
               <BrandLogo size={26} showWordmark />
             </Link>
-            <Link href="/" aria-label="Lyra home" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center md:hidden">
+            <Link href="/" aria-label="Lyra home" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center lg:hidden">
               <BrandLogo size={24} />
             </Link>
             <TickerQuickSearch />
@@ -458,7 +460,8 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-positive opacity-60" />
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-positive" />
                   </span>
-                  Scanned {/* Held width: the time arrives after load and must not push the header along. */}
+                  <span className="sm:max-lg:hidden">Scanned</span>
+                  {/* Held width: the time arrives after load and must not push the header along. */}
                   <span className="inline-block min-w-[5.25rem] whitespace-nowrap">{ago(data.latestRun.finishedAt)}</span>
                 </span>
               );
@@ -500,7 +503,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               href="/whats-new"
               title="What's new"
               aria-label="What's new"
-              className="relative hidden h-9 w-9 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink sm:grid"
+              className="relative hidden h-9 w-9 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink md:grid"
             >
               <Megaphone size={16} />
               {hasUnseenRelease && (
@@ -523,7 +526,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               href={CHANGE_SETUP_HREF}
               title="Change my setup"
               aria-label="Change my setup"
-              className="hidden h-9 w-9 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink sm:grid"
+              className="hidden h-9 w-9 shrink-0 place-items-center rounded-cell border border-line-strong bg-panel text-ink-2 transition hover:text-ink md:grid"
             >
               <Wand2 size={16} />
             </Link>

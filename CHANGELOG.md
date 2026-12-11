@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.200.240] - 2026-12-11
+
+The ticker search has room on a tablet.
+
+### Changed
+
+- Header search on a tablet: At 640 to 1023px wide, the logo, scan status, view switch and icons left the ticker search 1px wide, so there was nowhere to tap or type. The search now keeps at least 8rem from 640px and 10rem from 768px, the compact logo and the scan time alone stand in until 1024px, and the What's new and Change my setup icons (both also in the menus) wait for 768px.
+
 ## [0.200.0] - 2026-12-11
 
 Train 44: Welcome follows dark mode, plain watchlist columns, plan any ticker.
@@ -4331,7 +4339,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.240...HEAD
+[0.200.240]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.0...v0.200.240
 [0.200.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.199.0...v0.200.0
 [0.199.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.0...v0.199.0
 [0.198.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.0...v0.198.0
