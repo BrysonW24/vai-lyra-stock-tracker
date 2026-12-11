@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.201.118',
+    date: '2026-12-11',
+    title: 'Dividends now come from the nightly record first',
+    highlights: [
+      'The Dividends panel reads the dividend rows stored each night first and shows the day they were read. Yahoo is asked live only for splits, or when a name has no stored row or the stored read is more than four days old.',
+    ],
+  },
+  {
     version: '0.201.0',
     date: '2026-12-11',
     title: 'Train 45: prices say when they were read, a plain radar first view, charts and Home fixes',

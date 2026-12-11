@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.201.118] - 2026-12-11
+
+Dividends now come from the nightly record first.
+
+### Changed
+
+- The Dividends panel reads the dividend rows stored each night first and shows the day they were read. Yahoo is asked live only for splits, or when a name has no stored row or the stored read is more than four days old.
+
 ## [0.201.0] - 2026-12-11
 
 Train 45: prices say when they were read, a plain radar first view, charts and Home fixes.
@@ -4347,7 +4355,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.118...HEAD
+[0.201.118]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.0...v0.201.118
 [0.201.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.0...v0.201.0
 [0.200.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.199.0...v0.200.0
 [0.199.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.0...v0.199.0
