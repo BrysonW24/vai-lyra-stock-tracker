@@ -1,8 +1,10 @@
 'use client';
 
+import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { localDayIso } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
 import { costBasisText } from '@/lib/cost-basis';
+import { useBookRate } from '@/lib/use-book-rate';
 import { bookTotals, isPriced, totalsByCurrency, unpricedNote, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal } from '@/lib/portfolio-totals';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -164,6 +166,9 @@ export function PortfolioView({ data }: { data: DashboardData }) {
 
   // Unpriced rows are left out of the totals, and currencies are shown side by side.
   const totals = totalsByCurrency(holdings);
+  // More than one currency: one combined figure at the day's rate, said with the rate and its day.
+  const rate = useBookRate(totals.length > 1);
+  const together = totals.length > 1 && rate ? bookTotals(holdings, totals.some((t) => t.currency === 'AUD') ? 'AUD' : totals[0].currency, 0, rate) : null;
   const money = (pick: (t: CurrencyTotal) => number) =>
     totals.length === 0 ? formatCurrency(0) : totals.map((t) => formatCurrency(pick(t), t.currency)).join(' + ');
   // A holding has no price until Solo's first read ends: say so, never "$0.00" or "not priced".
@@ -233,6 +238,12 @@ export function PortfolioView({ data }: { data: DashboardData }) {
         <section className="terminal-panel rounded-cell p-3" aria-label="Portfolio total">
           <p className="text-[12px] uppercase tracking-[0.12em] text-ink-3">Total value</p>
           <div className="numeric mt-0.5 min-h-8 break-words font-mono text-2xl font-semibold text-ink">{pricesPending ? readingPrices : money((t) => t.value)}</div>
+          {!pricesPending && together && Number.isFinite(together.value) && (
+            <p className="mt-0.5 text-[13px] text-ink-2" data-testid="book-together">
+              Together <span className="numeric font-mono font-semibold">{formatCurrency(together.value, together.currency)}</span>
+              {together.note ? ` - ${together.note}` : ''}
+            </p>
+          )}
           {!pricesPending && sinceBought.map((line) => (
             <p key={line.currency} className="mt-0.5 text-[13px] text-ink-3">
               <span className={`numeric font-mono font-semibold ${line.tone}`}>{line.text}</span>{line.known ? ' since you bought' : ''}
@@ -350,7 +361,10 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                         <td className={cell('weight')}>{weightText(holding)}</td>
                         <td className={cell('qty')}>{formatQuantity(holding.quantity)}</td>
                         <td className={cell('avg')}>{hasCost(holding) ? formatCurrency(holding.averagePrice, holding.currency) : '-'}</td>
-                        <td className={cell('current')}>{formatCurrency(holding.currentPrice, holding.currency)}</td>
+                        <td className={cell('current')}>
+                          {formatCurrency(holding.currentPrice, holding.currency)}
+                          {Number.isFinite(holding.currentPrice) && <PriceAsOf stamp={holding.priceAsOf} symbol={holding.symbol} className="block" />}
+                        </td>
                         <td className="px-3 py-2">{formatCurrency(holding.marketValue, holding.currency)}</td>
                         <td className={`px-3 py-2 ${gainTone(holding)}`}>
                           {hasCost(holding) ? `${formatCurrency(holding.unrealisedPnl, holding.currency)} / ${formatPercent(holding.unrealisedPnlPercent)}${splitCaveat(holding)}` : NO_COST}

@@ -7,7 +7,7 @@
 -- sets it to today. Undo needs no change: it restores quantity and average only, and the date was
 -- never moved, so undo now leaves the lot exactly as it was. Same signature and grants as 027.
 --
--- NOT APPLIED. Written for the founder to review and apply. Existing lots already reset by the old
+-- Applied to the live database on 10 Dec 2026. Existing lots already reset by the old
 -- function keep today's date: their true first-buy day is not stored anywhere, so it cannot be
 -- recovered here (the log rows only record the previous quantity and average).
 -- Idempotent: create-or-replace, safe to re-run.

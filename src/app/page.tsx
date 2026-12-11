@@ -84,12 +84,13 @@ async function SimpleCommandPage() {
 
   return (
     <AppShell data={data} viewMode="simple">
+      <ProductTour />
       <SimpleHome
         data={data}
         news={intel?.feed ?? []}
         newsSource={intel?.source ?? 'sample'}
         awards={awards?.awards ?? []}
-        awardsSource={awards?.source ?? 'sample'}
+        awardsSource={awards?.source ?? 'none'}
         govBackedCaps={govBackedCaps}
         themes={themes}
         themeCount={allThemes.length}

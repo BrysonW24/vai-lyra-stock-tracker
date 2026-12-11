@@ -112,6 +112,20 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
   );
 }
 
+/**
+ * A sector, industry or exchange cell. A value the data does not have ("Unknown", or nothing) is
+ * a dash in the table and left out of the phone card, never the word Unknown (row 438, V4-075).
+ */
+function FactCell({ value, dot = false }: { value?: string | null; dot?: boolean }) {
+  const known = value && value.trim() && value.trim().toLowerCase() !== 'unknown' ? value : null;
+  const phone = known ? `max-md:order-4 max-md:p-0 max-md:text-ink-3${dot ? " max-md:before:content-['·_']" : ''}` : 'max-md:hidden';
+  return (
+    <td className={`px-3 py-2 ${phone}`} data-fact={known ? undefined : 'missing'}>
+      {known ?? <span className="text-ink-3" aria-label="Not known">-</span>}
+    </td>
+  );
+}
+
 /** The ticker list. Under 768px each row is a card: same cells, no second copy. */
 function TickerTable({ rows, solo, scored }: { rows: TickerSetting[]; solo: boolean; scored: Set<string> }) {
   return (
@@ -138,9 +152,9 @@ function TickerTable({ rows, solo, scored }: { rows: TickerSetting[]; solo: bool
                 </span>
               </td>
               <td className="px-3 py-2 max-md:order-3 max-md:basis-full max-md:p-0">{ticker.companyName}</td>
-              <td className="px-3 py-2 max-md:order-4 max-md:p-0 max-md:text-ink-3">{ticker.sector}</td>
-              <td className="px-3 py-2 max-md:order-4 max-md:p-0 max-md:text-ink-3 max-md:before:content-['·_']">{ticker.industry}</td>
-              <td className="px-3 py-2 max-md:order-4 max-md:p-0 max-md:text-ink-3 max-md:before:content-['·_']">{ticker.exchange}</td>
+              <FactCell value={ticker.sector} />
+              <FactCell value={ticker.industry} dot />
+              <FactCell value={ticker.exchange} dot />
               {solo ? (
                 <td className={`px-3 py-2 max-md:order-2 max-md:ml-auto max-md:p-0 ${scored.has(ticker.symbol) ? 'text-positive' : 'text-ink-3'}`}>{scored.has(ticker.symbol) ? 'daily' : 'not scored'}</td>
               ) : (
