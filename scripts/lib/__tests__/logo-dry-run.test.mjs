@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { statSync } from 'node:fs';
 
 const script = new URL('../../fetch-ticker-logos.mjs', import.meta.url);
 const manifest = new URL('../../../src/lib/generated/ticker-logo-manifest.json', import.meta.url);
 
 function dryRun(tickers) {
-  const before = readFileSync(manifest, 'utf8');
+  const before = statSync(manifest, { bigint: true }).mtimeNs;
   const run = spawnSync(process.execPath, [script.pathname, '--dry-run', ...tickers], {
     encoding: 'utf8', env: { PATH: process.env.PATH },
   });
   expect(run.status).toBe(0);
-  expect(readFileSync(manifest, 'utf8')).toBe(before);
+  expect(statSync(manifest, { bigint: true }).mtimeNs).toBe(before);
   return JSON.parse(run.stdout);
 }
 
