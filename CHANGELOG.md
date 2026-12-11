@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.213.0] - 2026-12-12
+
+Watchlist edits, holding validation and setup counts.
+
+### Changed
+
+- A saved Solo watch rule shows its available price, day move and dated read, with plain unavailable labels when a figure is missing. Tapping the row opens its saved price level and score in the watch rule form.
+- Adding a Solo holding checks the market listing before saving, and explains an unknown ticker beside its field without blaming browser storage.
+- If the listing check is unavailable, the form asks the reader to try again before saving a possibly wrong name.
+- Ask Lyra corrects a scan-wide answer that names too few strong setups, using the exact count and names from the same scan while keeping personal and prime-setup answers in their own scope.
+
 ## [0.212.0] - 2026-12-12
 
 Watchlist reads, reader days, book recovery and clearer setup.
@@ -4568,7 +4579,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.212.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.213.0...HEAD
+[0.213.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.212.0...v0.213.0
 [0.212.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.211.0...v0.212.0
 [0.211.507]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.211.506...v0.211.507
 [0.211.506]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.211.0...v0.211.506
