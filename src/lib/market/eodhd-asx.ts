@@ -7,7 +7,7 @@ import type { MarketQuote } from './quote';
 import type { HoldingActions } from './corporate-actions';
 
 const SYMBOL = /^[A-Z0-9-]{1,9}\.AX$/;
-const SOURCE = 'EODHD · ASX';
+export const EODHD_ASX_SOURCE = 'EODHD · ASX';
 const DAY_MS = 86_400_000;
 
 export function asxFeedEnabled(): boolean {
@@ -131,7 +131,7 @@ export async function readAsxQuote(symbol: string, now = new Date()): Promise<Ma
   if (!latest) return null;
   const quote: MarketQuote = {
     valid: true, symbol, name: listing.name, price: latest.close, currency: 'AUD', exchange: 'ASX',
-    changePercent: null, sessionDate: latest.date, source: SOURCE,
+    changePercent: null, sessionDate: latest.date, source: EODHD_ASX_SOURCE,
   };
   await cacheSet(key, quote, 86_400);
   return quote;
@@ -197,7 +197,7 @@ export async function readAsxActions(symbol: string, nowMs: number): Promise<Hol
   const closes = Object.fromEntries(history.map(({ date, close }) => [
     date, close / splits.reduce((factor, split) => date < split.date ? factor * split.factor : factor, 1),
   ]));
-  const actions = { dividends, splits, closes, currency: 'AUD', readAt: new Date(nowMs).toISOString(), provider: SOURCE };
+  const actions = { dividends, splits, closes, currency: 'AUD', readAt: new Date(nowMs).toISOString(), provider: EODHD_ASX_SOURCE };
   await cacheSet(key, actions, 86_400);
   return actions;
 }

@@ -10,7 +10,7 @@ import { getDashboardData } from '@/lib/data';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { isRetired } from '@/lib/retired-symbols';
-import { readAsxFundamentals } from '@/lib/market/eodhd-asx';
+import { EODHD_ASX_SOURCE, readAsxFundamentals } from '@/lib/market/eodhd-asx';
 import { listedCount } from '@/lib/scan-coverage';
 import { lookupMarketQuote } from '@/lib/market/quote';
 
@@ -44,11 +44,11 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   const retired = (data.retiredSymbols?.includes(symbol.toUpperCase()) ?? false) || (await isRetired(symbol));
   if (!signal || retired) {
     const quote = retired ? null : await lookupMarketQuote(symbol).catch(() => null);
-    const asxClose = quote?.valid && quote.sessionDate ? quote : null;
+    const asxClose = quote?.valid && quote.source === EODHD_ASX_SOURCE ? quote : null;
     const asxFundamentals = asxClose ? await readAsxFundamentals(asxClose.symbol) : null;
     const priceRead = quote?.valid && quote.price != null && !asxClose
-      ? { valid: true, price: quote.price, currency: quote.currency, name: quote.name, asOf: quote.asOf ?? null }
-      : null;
+      ? { valid: true, price: quote.price, currency: quote.currency, name: quote.name, asOf: quote.asOf, sessionDate: quote.sessionDate, source: quote.source }
+      : { valid: false };
     return (
       <AppShell data={data}>
         <TickerNotScanned
