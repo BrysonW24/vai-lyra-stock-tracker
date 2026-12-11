@@ -48,3 +48,20 @@ export function priceAsOf(stamp: string | null | undefined, symbol: string, now:
   const label = new Intl.DateTimeFormat('en-AU', { timeZone: zone, weekday: 'short', day: 'numeric', month: 'short' }).format(at).replace(',', '');
   return { label: `close, ${label}`, stale };
 }
+
+/** Reader clock for a current-session quote. Keep the exchange clock beside it so the session is clear. */
+export function watchPriceAsOf(stamp: string | null | undefined, symbol: string, readerZone: string, now: Date = new Date()): PriceAsOf | null {
+  const market = priceAsOf(stamp, symbol, now);
+  if (!market || market.label.startsWith('close,')) return market;
+  const at = new Date(stamp!);
+  try {
+    const local = new Intl.DateTimeFormat('en-AU', {
+      timeZone: readerZone, weekday: 'short', day: 'numeric', month: 'short',
+      hour: '2-digit', minute: '2-digit', hour12: false,
+    }).format(at).replaceAll(',', '');
+    const readerPlace = readerZone === 'Australia/Sydney' ? 'Sydney' : readerZone === 'America/New_York' ? 'New York' : readerZone;
+    return { ...market, label: `${local} ${readerPlace}${readerZone === zoneOf(symbol) ? '' : ` (${market.label} market time)`}` };
+  } catch {
+    return market;
+  }
+}
