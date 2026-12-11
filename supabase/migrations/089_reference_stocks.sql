@@ -2,8 +2,8 @@
 -- One reference stock list (board row 442): symbol, name, exchange, currency, market cap and website
 -- domain for US and ASX names, rebuilt weekly from Finnhub by workers/reference_stocks. It feeds the
 -- ticker type-ahead, company logos and company-size sorting. Market facts only, never an account:
--- anyone may read, only the service role writes. Idempotent + additive (safe to re-run). Applied by
--- hand by the founder; until then the app falls back to a small bundled seed.
+-- anyone may read, only the service role writes. Idempotent + additive (safe to re-run). Applied to the
+-- live database on 10 Dec 2026 (by hand); before that the app fell back to a small bundled seed.
 
 create table if not exists public.reference_stocks (
   -- The symbol as Yahoo and the scanner write it: "NVDA", "CBA.AX".

@@ -73,6 +73,14 @@ function SampleNote() {
 }
 
 /**
+ * The inline "Economy page" link (row 621). As an inline-flex 44px box it stretched the line it sat on,
+ * so its sentence broke with a tall gap. It stays inline on the sentence's own line height; the 15px of
+ * padding above and below makes a tap area about 44px tall, and padding on an inline box does not change
+ * the line box. The global touch rule skips links inside a paragraph, so this padding is the tap area.
+ */
+const ECONOMY_LINK = 'inline py-[15px] font-semibold text-accent underline underline-offset-2 [box-decoration-break:clone]';
+
+/**
  * Honest body for the macro tabs outside the demo tour - no sample boards on live/solo. It says what is true per
  * tab: the Australian economy figures ARE live (ABS and RBA, the same source the Economy page reads), so that tab
  * points there; the markets and commodities charts are the part that is not connected.
@@ -83,7 +91,7 @@ function FeedsNotConnected({ tab }: { tab: 'Economy' | 'Markets' | 'Commodities'
       {tab === 'Economy' ? (
         <p className="text-xs text-ink-2">
           Live ABS and RBA figures are on the{' '}
-          <Link href="/economy" className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-2">
+          <Link href="/economy" className={ECONOMY_LINK}>
             Economy page
           </Link>
           : growth, living standards, jobs, inflation and the cash rate. No sample charts are shown here as market data.
@@ -93,7 +101,7 @@ function FeedsNotConnected({ tab }: { tab: 'Economy' | 'Markets' | 'Commodities'
           {tab === 'Markets'
             ? 'Market charts (yield curves, credit, volatility, global indices) are not connected yet. The RBA cash rate is live on the '
             : 'Commodity charts are not connected yet. Australian inflation and the cash rate are live on the '}
-          <Link href="/economy" className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-2">
+          <Link href="/economy" className={ECONOMY_LINK}>
             Economy page
           </Link>
           . Lyra shows nothing here rather than sample charts dressed as market data.
