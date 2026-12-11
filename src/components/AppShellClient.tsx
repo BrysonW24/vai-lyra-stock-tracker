@@ -631,7 +631,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
             style={{ paddingBottom: 'env(safe-area-inset-bottom)', paddingRight: 'env(safe-area-inset-right)' }}
           >
             <div
-              className="flex items-center gap-2 border-b border-line px-4 py-3"
+              className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3 sm:flex-nowrap"
               style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}
             >
               {customizing ? <Pin size={16} className="text-accent" /> : <LayoutGrid size={16} className="text-accent" />}
@@ -639,7 +639,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               <span className="hidden text-[11px] text-ink-3 sm:inline">
                 {customizing ? 'Drag to reorder, add or remove' : 'everything behind your desk'}
               </span>
-              <div className="ml-auto flex items-center gap-2">
+              <div className="ml-auto flex items-center gap-2 max-sm:w-full max-sm:justify-end max-sm:gap-0.5">
                 {/* Mobile home for the density switch - the header hides it under sm. */}
                 <span className="inline-flex sm:hidden">
                   <ViewModeToggle mode={viewMode} />
@@ -650,7 +650,7 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                 <button
                   type="button"
                   onClick={() => setCustomizing((c) => !c)}
-                  className={`flex items-center gap-1 rounded-cell border px-2 py-1 text-[11px] font-medium transition max-sm:min-h-11 max-sm:px-3 max-sm:text-xs ${
+                  className={`flex items-center gap-1 rounded-cell border px-2 py-1 text-[11px] font-medium transition max-sm:min-h-11 max-sm:text-xs ${
                     customizing
                       ? 'border-accent-border bg-accent-tint text-accent'
                       : 'border-line-strong bg-panel text-ink-2 hover:text-ink'
