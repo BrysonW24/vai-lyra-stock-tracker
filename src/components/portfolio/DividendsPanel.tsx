@@ -51,13 +51,13 @@ export function DividendsPanel({ data }: { data: Pick<DashboardData, 'mode' | 'p
     if (!key) return;
     let live = true;
     setActions('loading');
-    void requestHoldingActions(key).then((result) => {
+    void requestHoldingActions(key, account).then((result) => {
       if (live) setActions(result);
     });
     return () => {
       live = false;
     };
-  }, [key]);
+  }, [account, key]);
 
   if (!held.length) return null;
 
@@ -71,7 +71,7 @@ export function DividendsPanel({ data }: { data: Pick<DashboardData, 'mode' | 'p
   const notes = held.flatMap((holding) => {
     if (account) return holding.splitNote ? [holding.splitNote] : [];
     const known = loaded?.[holding.symbol];
-    const note = known ? splitNote(holding.symbol, holding.quantity, holdingSplit(holding, known, today)) : null;
+    const note = known ? splitNote(holding.symbol, holding.quantity, holdingSplit(holding, known, holding.symbol.endsWith('.AX') ? localDayIso(now, 'Australia/Sydney') : today)) : null;
     return note ? [note] : [];
   });
 
@@ -87,7 +87,7 @@ export function DividendsPanel({ data }: { data: Pick<DashboardData, 'mode' | 'p
       ) : (
         <>
           <p className="text-[11px] max-md:text-xs leading-relaxed text-ink-3">
-            Yahoo Finance price history{readAt ? `, read ${clockTime(readAt)}` : ''}. Amounts are per share, in today&apos;s shares.
+            {[...new Set(Object.values(loaded).flatMap((entry) => entry ? [entry.source ?? 'Yahoo Finance price history'] : []))].join(' and ') || 'Dividend and split history'}{readAt ? `, read ${clockTime(readAt)}` : ''}. Amounts are per share, in today&apos;s shares.
           </p>
           <p className="text-[11px] max-md:text-xs leading-relaxed text-ink-muted">
             {Object.values(loaded).some((entry) => entry?.dividends.some((d) => d.exDate > today))
@@ -102,8 +102,9 @@ export function DividendsPanel({ data }: { data: Pick<DashboardData, 'mode' | 'p
           <ul className="divide-y divide-line">
             {symbols.map((symbol) => {
               const known = loaded[symbol];
-              const upcoming = known?.dividends.filter((d) => d.exDate > today) ?? [];
-              const recent = known?.dividends.filter((d) => d.exDate <= today && d.exDate >= yearAgo).reverse() ?? [];
+              const exchangeToday = symbol.endsWith('.AX') ? localDayIso(now, 'Australia/Sydney') : today;
+              const upcoming = known?.dividends.filter((d) => d.exDate > exchangeToday) ?? [];
+              const recent = known?.dividends.filter((d) => d.exDate <= exchangeToday && d.exDate >= yearAgo).reverse() ?? [];
               const splits = known?.splits.filter((split) => split.date >= yearAgo) ?? [];
               return (
                 <li key={symbol} className="py-1.5 text-xs leading-relaxed text-ink-muted">

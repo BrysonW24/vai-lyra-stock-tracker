@@ -1,6 +1,7 @@
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { NOT_COVERED } from '@/lib/request-quote';
 import { isRetired } from '@/lib/retired-symbols';
+import { canReadAsxFeed, isAsxSymbol, readAsxQuote } from './eodhd-asx';
 
 export interface MarketQuote {
   valid: boolean;
@@ -14,6 +15,8 @@ export interface MarketQuote {
   previousClose?: number | null;
   /** ISO instant the price is from, when the source gives one. */
   asOf?: string | null;
+  /** Exchange calendar day when the provider supplies a closing price without an instant. */
+  sessionDate?: string;
   /** Who the price came from, as the reader is told (the trade card names it). */
   source?: string;
   /** Set when Lyra no longer covers the name: the source was not asked. */
@@ -72,11 +75,12 @@ export async function lookupMarketQuote(rawSymbol: string): Promise<MarketQuote>
 
   // Cache (Redis when configured, in-process otherwise). Only VALID quotes are stored -
   // a transient Yahoo failure must not pin "no data" for a real ticker.
-  const hit = await cacheGet<MarketQuote>(`quote:${raw}`);
+  const key = await canReadAsxFeed() ? `quote:asx-enabled:${raw}` : `quote:${raw}`;
+  const hit = await cacheGet<MarketQuote>(key);
   if (hit) return hit;
   const quote = await lookupMarketQuoteUncached(raw);
   // Awaited: fire-and-forget writes can be dropped when a serverless instance freezes.
-  if (quote.valid) await cacheSet(`quote:${raw}`, quote, QUOTE_TTL_SECONDS);
+  if (quote.valid) await cacheSet(key, quote, QUOTE_TTL_SECONDS);
   return quote;
 }
 
@@ -90,12 +94,12 @@ export async function lookupMarketQuoteUncached(rawIn: string): Promise<MarketQu
   let resolved = raw;
   let meta = await lookupYahoo(raw);
   if (!meta && !raw.includes('.')) {
-    const ax = `${raw}.AX`;
-    const axMeta = await lookupYahoo(ax);
-    if (axMeta) {
-      meta = axMeta;
-      resolved = ax;
-    }
+    resolved = `${raw}.AX`;
+    meta = await lookupYahoo(resolved);
+  }
+  if (!meta && isAsxSymbol(resolved) && await canReadAsxFeed()) {
+    const close = await readAsxQuote(resolved);
+    if (close) return close;
   }
 
   if (!meta) {

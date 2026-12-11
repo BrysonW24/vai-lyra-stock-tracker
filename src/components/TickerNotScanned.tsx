@@ -2,6 +2,10 @@ import { TickerQuickSearch } from '@/components/TickerQuickSearch';
 import Link from 'next/link';
 import { Radar, SearchX } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
+import { dayInWords } from '@/lib/local-day';
+import { formatCurrency } from '@/lib/format';
+import type { MarketQuote } from '@/lib/market/quote';
+import type { AsxFundamentals } from '@/lib/market/eodhd-asx';
 import { OwnedNotScored, type OwnedLine } from '@/components/OwnedNotScored';
 
 /**
@@ -17,6 +21,8 @@ export function TickerNotScanned({
   examples,
   retired = false,
   accountLots = [],
+  asxClose,
+  asxFundamentals,
 }: {
   symbol: string;
   scannedCount: number;
@@ -25,6 +31,8 @@ export function TickerNotScanned({
   retired?: boolean;
   /** The signed-in reader's own lots of this name; Solo readers' are read from the browser. */
   accountLots?: OwnedLine[];
+  asxClose?: MarketQuote | null;
+  asxFundamentals?: AsxFundamentals | null;
 }) {
   const clean = symbol.trim().toUpperCase();
   return (
@@ -34,7 +42,7 @@ export function TickerNotScanned({
           <SearchX size={22} className="text-accent" />
         </div>
         <h1 className="font-mono text-lg font-semibold text-ink">
-          {retired ? `Lyra no longer covers ${clean}` : `We don't cover ${clean} yet`}
+          {retired ? `Lyra no longer covers ${clean}` : asxClose ? (asxClose.name ?? clean) : `We don't cover ${clean} yet`}
         </h1>
         <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ink-2">
           {retired ? (
@@ -42,6 +50,8 @@ export function TickerNotScanned({
               The company this symbol stood for is no longer tracked under it, so no price, score or
               history is shown. A holding or watch you have under {clean} is kept.
             </>
+          ) : asxClose ? (
+            <>ASX · {clean} · AUD. Lyra has no score, RSI or chart for this listing.</>
           ) : (
             <>
               We don&apos;t cover {clean} yet. Lyra only shows a score for the {scannedCount} name{scannedCount === 1 ? '' : 's'} it
@@ -50,6 +60,19 @@ export function TickerNotScanned({
           )}
         </p>
 
+        {asxClose && asxClose.price !== null && asxClose.sessionDate && (
+          <div className="mt-4 space-y-2 rounded-cell border border-line-strong bg-panel p-3">
+            <p className="text-lg font-semibold text-ink">{formatCurrency(asxClose.price, 'AUD')}</p>
+            <p className="text-xs text-ink-2">ASX close, {dayInWords(asxClose.sessionDate)} · {asxClose.source}</p>
+            {asxFundamentals && (
+              <dl aria-label={`EODHD fundamentals read ${dayInWords(asxFundamentals.readAt.slice(0, 10))}`} className="flex flex-wrap justify-center gap-3 text-xs text-ink-2">
+                {asxFundamentals.sector && <div><dt>Sector</dt><dd>{asxFundamentals.sector}</dd></div>}
+                {asxFundamentals.industry && <div><dt>Industry</dt><dd>{asxFundamentals.industry}</dd></div>}
+                {asxFundamentals.trailingPE !== null && <div><dt>Trailing P/E</dt><dd>{asxFundamentals.trailingPE.toFixed(2)}</dd></div>}
+              </dl>
+            )}
+          </div>
+        )}
         {!retired && <OwnedNotScored symbol={clean} accountLots={accountLots} />}
         {!retired && (
           <div className="mx-auto mt-5 max-w-sm">

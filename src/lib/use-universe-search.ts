@@ -32,7 +32,12 @@ export function useUniverseSearch(query: string, limit = 7): UniverseTicker[] {
 }
 
 function useMerged(query: string, limit: number): UniverseTicker[] {
-  const starter = useMemo(() => searchUniverse(query, limit), [query, limit]);
+  const starter = useMemo(() => {
+    const typed = query.trim();
+    const asxOnly = /^(ASX:)|\.(AX|ASX)$/i.test(typed);
+    const clean = typed.replace(/^ASX:/i, '').replace(/\.ASX$/i, '.AX');
+    return searchUniverse(clean, limit).filter((row) => !asxOnly || row.symbol.endsWith('.AX'));
+  }, [query, limit]);
   const [fetched, setFetched] = useState<{ query: string; stocks: UniverseTicker[] }>({ query: '', stocks: [] });
 
   useEffect(() => {

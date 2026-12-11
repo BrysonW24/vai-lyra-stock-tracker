@@ -194,7 +194,11 @@ export async function addLocalTradeLog(input: {
   let price = 0;
   try {
     const res = await requestTickerLookup(symbol);
-    const quote = (await res.json()) as { valid?: boolean; retired?: boolean; price?: number | null };
+    const quote = (await res.json()) as { valid?: boolean; retired?: boolean; price?: number | null; sessionDate?: string };
+    if (quote.sessionDate && !typed) {
+      input.onRefused?.('Only an ASX closing price is available. Enter the actual share count and fill price to log this trade.');
+      return null;
+    }
     if (quote.retired) input.onRefused?.(NOT_COVERED);
     if (quote.valid && typeof quote.price === 'number' && quote.price > 0) price = quote.price;
   } catch {

@@ -49,7 +49,7 @@ export function AddWatchRuleForm() {
       let price: number | null = null;
       let currency: string | null = null;
       try {
-        const body = (await (await requestTickerLookup(query)).json()) as { valid?: boolean; price?: number | null; currency?: string | null };
+        const body = (await (await requestTickerLookup(query, isSupabaseConfigured())).json()) as { valid?: boolean; price?: number | null; currency?: string | null };
         if (body.valid && typeof body.price === 'number') {
           price = body.price;
           currency = body.currency ?? null;

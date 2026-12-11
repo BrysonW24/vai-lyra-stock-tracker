@@ -9,6 +9,7 @@ import { getDashboardData } from '@/lib/data';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { isRetired } from '@/lib/retired-symbols';
+import { canReadAsxFeed, isAsxSymbol, readAsxFundamentals, readAsxQuote } from '@/lib/market/eodhd-asx';
 
 interface TickerPageProps {
   params: Promise<{
@@ -39,11 +40,16 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   // isRetired also knows the names retired by hand, which is all a copy with no database has.
   const retired = (data.retiredSymbols?.includes(symbol.toUpperCase()) ?? false) || (await isRetired(symbol));
   if (!signal || retired) {
+    const asxSymbol = symbol.toUpperCase();
+    const asxClose = !retired && isAsxSymbol(asxSymbol) && await canReadAsxFeed() ? await readAsxQuote(asxSymbol) : null;
+    const asxFundamentals = asxClose ? await readAsxFundamentals(asxSymbol) : null;
     return (
       <AppShell data={data}>
         <TickerNotScanned
           symbol={symbol}
           retired={retired}
+          asxClose={asxClose}
+          asxFundamentals={asxFundamentals}
           accountLots={(data.portfolio ?? []).filter((row) => row.symbol.toUpperCase() === symbol.toUpperCase()).map((row) => ({ quantity: row.quantity, averagePrice: row.averagePrice }))}
           scannedCount={data.signals.length}
           examples={data.signals.slice(0, 6).map((s) => ({ symbol: s.symbol, companyName: s.companyName }))}

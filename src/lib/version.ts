@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.203.202',
+    date: '2026-12-11',
+    title: 'Add an optional Australian listings and closing-price feed',
+    highlights: [
+      'Signed-in accounts can use EODHD for ASX ticker search and dated AUD closing prices when the feed is configured. Company fundamentals and extended corporate actions can be enabled with eligible plans.',
+      'The ASX feed shares cached reads and starts with a limit of 20 weighted calls per GMT day. Closing prices are identified as such and never become a trade fill.',
+    ],
+  },
+  {
     version: '0.203.0',
     date: '2026-12-11',
     title: 'Train 47: undo for a removed holding, quiet logo 404s, 44px links, small honesty fixes',

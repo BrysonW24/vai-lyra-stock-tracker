@@ -89,7 +89,7 @@ export function TickerLookupInput({
     setLoading(true);
     setFocused(false);
     try {
-      const res = await requestTickerLookup(sym);
+      const res = await requestTickerLookup(sym, account);
       const data = (await res.json()) as TickerLookup;
       if (!data.valid) {
         setError(data.error ?? `Couldn't find ${sym}.`);

@@ -104,7 +104,7 @@ export function WatchTriggers(props: Props) {
                 </td>
                 <td className="px-3 py-2">
                   {formatCurrency(item.currentPrice, currencyForSymbol(item.symbol))}
-                  {Number.isFinite(item.currentPrice) && <PriceAsOf stamp={item.priceAsOf} symbol={item.symbol} className="block" />}
+                  {Number.isFinite(item.currentPrice) && <PriceAsOf stamp={item.priceAsOf} symbol={item.symbol} sessionDate={item.priceSessionDate} source={item.priceSource} className="block" />}
                 </td>
                 <td className="px-3 py-2">{item.dayChangePct == null ? <span className="font-sans text-ink-3">{NO_DAY_CHANGE}</span> : <span className={toneClass(item.dayChangePct)}>{formatSignedPercent(item.dayChangePct)}</span>}</td>
                 <td className="px-3 py-2">{formatPercent(item.distanceToTarget)}</td>
@@ -139,7 +139,7 @@ export function WatchTriggers(props: Props) {
                       ? `score ≥${item.targetSignalScore}`
                       : formatCurrency(item.targetBuyZone, currencyForSymbol(item.symbol))}
                   </p>
-                  {Number.isFinite(item.currentPrice) && <PriceAsOf stamp={item.priceAsOf} symbol={item.symbol} />}
+                  {Number.isFinite(item.currentPrice) && <PriceAsOf stamp={item.priceAsOf} symbol={item.symbol} sessionDate={item.priceSessionDate} source={item.priceSource} />}
                 </div>
               </div>
               <div className="text-right font-mono">
