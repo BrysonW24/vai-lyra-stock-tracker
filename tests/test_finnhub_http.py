@@ -123,3 +123,73 @@ def test_the_key_is_sent_as_the_token_parameter() -> None:
 
     assert seen["url"] == "https://finnhub.io/api/v1/company-news"
     assert seen["params"] == {"symbol": "NVDA", "token": KEY}
+
+
+def test_a_401_on_the_first_call_waits_a_minute_and_retries_once(caplog: pytest.LogCaptureFixture) -> None:
+    """A key rotated seconds before the run can be refused for a short while (10 Dec, reference stocks)."""
+    clock = _Clock()
+    responses = [_Response(401), _Response(200, [{"symbol": "AAPL"}])]
+    calls: list[str] = []
+
+    def http_get(url, params, timeout):
+        calls.append(url)
+        return responses.pop(0)
+
+    with caplog.at_level("WARNING", logger="finnhub_http"):
+        out = finnhub_get("stock/symbol", {"exchange": "US"}, KEY, sleep=clock.sleep, clock=clock, http_get=http_get)
+    assert out == [{"symbol": "AAPL"}]
+    assert len(calls) == 2
+    assert finnhub_http.KEY_RETRY_WAIT_SECONDS == 60.0
+    assert 60.0 in clock.slept
+    assert "refused the key (HTTP 401)" in caplog.text
+    assert "waiting 60s and trying once more" in caplog.text
+    assert KEY not in caplog.text
+
+
+def test_a_second_401_is_still_a_refused_key_and_says_so(caplog: pytest.LogCaptureFixture) -> None:
+    clock = _Clock()
+    calls: list[int] = []
+
+    def http_get(url, params, timeout):
+        calls.append(1)
+        return _Response(401)
+
+    with caplog.at_level("WARNING", logger="finnhub_http"):
+        with pytest.raises(finnhub_http.FinnhubKeyRefused, match="HTTP 401"):
+            finnhub_get("stock/symbol", {}, KEY, sleep=clock.sleep, clock=clock, http_get=http_get)
+    assert len(calls) == 2  # one try, one retry, no more
+    assert "still refuses the key after the one retry" in caplog.text
+    assert KEY not in caplog.text
+
+
+def test_a_401_after_the_key_has_worked_is_not_retried() -> None:
+    clock = _Clock()
+    responses = [_Response(200, {"ok": 1}), _Response(401)]
+    calls: list[int] = []
+
+    def http_get(url, params, timeout):
+        calls.append(1)
+        return responses.pop(0)
+
+    assert finnhub_get("a", {}, KEY, sleep=clock.sleep, clock=clock, http_get=http_get) == {"ok": 1}
+    with pytest.raises(finnhub_http.FinnhubKeyRefused):
+        finnhub_get("b", {}, KEY, sleep=clock.sleep, clock=clock, http_get=http_get)
+    assert len(calls) == 2
+    assert finnhub_http.KEY_RETRY_WAIT_SECONDS not in clock.slept
+
+
+def test_the_key_retry_is_spent_once_per_run() -> None:
+    """After the one retry is used, a later 401 raises at once (a revoked key does not stall 100 calls)."""
+    clock = _Clock()
+    responses = [_Response(401), _Response(401)]
+
+    def http_get(url, params, timeout):
+        return responses.pop(0)
+
+    with pytest.raises(finnhub_http.FinnhubKeyRefused):
+        finnhub_get("a", {}, KEY, sleep=clock.sleep, clock=clock, http_get=http_get)
+    slept_before = list(clock.slept)
+    responses.append(_Response(401))
+    with pytest.raises(finnhub_http.FinnhubKeyRefused):
+        finnhub_get("b", {}, KEY, sleep=clock.sleep, clock=clock, http_get=http_get)
+    assert finnhub_http.KEY_RETRY_WAIT_SECONDS not in [s for s in clock.slept[len(slept_before):]]

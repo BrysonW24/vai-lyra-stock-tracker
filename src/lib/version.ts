@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.201.119',
+    date: '2026-12-11',
+    title: 'A freshly rotated Finnhub key gets a second chance',
+    highlights: [
+      'If Finnhub refuses the key on the very first call of a run, the worker now waits a minute and tries once more, and says so in the log. A key that is refused again, or refused after it has worked, still stops the run at once.',
+    ],
+  },
+  {
     version: '0.201.0',
     date: '2026-12-11',
     title: 'Train 45: prices say when they were read, a plain radar first view, charts and Home fixes',
