@@ -23,21 +23,24 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.211.507',
+    version: '0.212.0',
     date: '2026-12-11',
-    title: 'A dated prior price stays visible during a book refresh',
+    title: 'Watchlist reads, reader days, book recovery and clearer setup',
     highlights: [
-      'Simple Home keeps a previously read, dated Solo share price visible while refreshing the same symbol, labels it as prior, and leaves it out of the current book total.',
-      'If the new price read fails, the dated prior price stays separate from the total; changing holdings never lends it to another symbol.',
-    ],
-  },
-  {
-    version: '0.211.506',
-    date: '2026-12-11',
-    title: 'Book loading and card recovery are clearer',
-    highlights: [
+      'Watchlist triggers show whether a price is above or below your level, leave score-only or unavailable gaps unmeasured, and name the alert price currency.',
+      'The account header names the last alert scan, explains that prices have separate read times, and keeps setup scores tied to daily bars.',
+      'Watchlist current-session prices show the reader’s local date and time with the market clock beside it when the zones differ. Closing prices keep their exchange session and source.',
+      'Portfolio distinguishes daily score bars from scheduled scan attempts and no longer promises a score within 30 minutes.',
       'Simple Home names the book loading and price reading states while the book is being read.',
       'A failed Simple Home book card offers Try again while the rest of Home stays available.',
+      'Simple Home keeps a previously read, dated Solo share price visible while refreshing the same symbol, labels it as prior, and leaves it out of the current book total.',
+      'If the new price read fails, the dated prior price stays separate from the total; changing holdings never lends it to another symbol.',
+      'Model Lab keeps queued run steps and planned outcome options in the keyboard path, names why they cannot open yet, and prevents them from changing the run.',
+      'Today, price age, and weekly reports use the same calendar-day rule; saved GMT time zones stay on the reader’s day.',
+      'Make Lyra yours starts with Learn the basics (5 min), linking to the plain-English guide without treating reading as an answered setup question.',
+      'Paper Account rounds tiny gains and losses to unsigned zero, and counts a breakeven close as neutral in trade analytics while keeping it in the win-rate denominator.',
+      'An account Watchlist uses the same setup score as the company page. When its personal alert ran on a different stored scan score, Watchlist names that score beside the setup value and keeps the saved alert rule intact.',
+      'Setup and Strategy Lab now refuse fractional RSI values in whole-number rules, explain why, and keep the previous rule instead of silently truncating the entry.',
     ],
   },
   {
