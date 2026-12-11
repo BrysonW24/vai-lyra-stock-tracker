@@ -23,11 +23,25 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.195.142',
+    version: '0.196.142',
     date: '2026-12-11',
     title: 'Settings: the name list never says Unknown',
     highlights: [
       'On the settings page a sector, industry or exchange Lyra does not have is a dash in the table and left off the phone card, in place of the word Unknown.',
+    ],
+  },
+  {
+    version: '0.196.0',
+    date: '2026-12-11',
+    title: 'Train 40: prices say when they were read, a running scan is flagged, a shorter tour',
+    highlights: [
+      'The watchlist says when each price is from: Each watchlist price now says what session it is from: a time in the exchange\'s own zone while the market is open (15:42 New York), the close and its day otherwise (close, Wed 9 Dec), and the word stale when it is more than one trading day old. No stamp, no mark.',
+      'A first holding is not an alarm, a running scan says so, and a ticker page knows your book: A book of one name no longer shows a red 1 urgent: one holding is all of the book by arithmetic, so the concentration warning only appears when there is something to compare it with.',
+      'A phone shows when a row is the last hourly scan: On a phone, a Signal Radar row that is the last hourly scan carries a small "hourly bars" mark beside its status, so it is clear its averages count hourly bars, not days, without a tooltip.',
+      'Checks that generated release files and test fixtures stay true: Two of these checks deliberately compare generated files and test inputs with their sources, so they are listed as structural guards in tests/source-text-tests.json.',
+      'Export and delete appear only when there is an account to act on: A reader with no session is no longer offered Export my data or Delete my account data; signed in, both are 44px tall.',
+      'One total across currencies on Portfolio and Charts',
+      'Smart money runs live on the open models: Smart money can now be extracted live by the free open models, and an honest empty list is shown when no headline is a backing event.',
     ],
   },
   {
