@@ -25,6 +25,7 @@ import {
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useSplitHistory } from '@/lib/use-split-history';
 import { bookTotals } from '@/lib/portfolio-totals';
+import { useBookRate } from '@/lib/use-book-rate';
 import { readBasis, sinceRead } from '@/components/tickers/ScanDeltaPanel';
 
 /**
@@ -128,7 +129,8 @@ export function ChartsView({ data }: { data: DashboardData }) {
   );
 
   // TRUE book return from cost basis, one currency, priced holdings only (see bookTotals).
-  const book = bookTotals(activeData.portfolio);
+  const rate = useBookRate(activeData.portfolio.some((h) => (h.currency ?? 'USD') !== 'USD'));
+  const book = bookTotals(activeData.portfolio, 'USD', 0, rate);
   const priced = book.holdings;
   const pnlTone = book.holdings.some((h) => h.splitCheck) || !Number.isFinite(book.pnl) ? 'text-ink-3' : book.pnl >= 0 ? 'text-positive' : 'text-negative';
 

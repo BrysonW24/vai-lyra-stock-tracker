@@ -80,6 +80,7 @@ import { ViewModeToggle } from '@/components/simple/ViewModeToggle';
 import { DEFAULT_VIEW_MODE, SHORT_NAV_HREFS, SHORT_NAV_NAMES, SIMPLE_NAV_HREFS, SIMPLE_NAV_NAMES, type ViewMode } from '@/lib/view-mode';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { openLauncher } from '@/lib/launcher-events';
+import { BRIEFING_NAV_LABEL } from '@/lib/nav-labels';
 
 // The full section map, grouped BY JOB (what you're trying to do), not by data type. A slim set of
 // daily-drivers (`primary`) stays permanently on the rail / bottom bar; everything else lives one
@@ -108,7 +109,7 @@ const navItems: NavItem[] = [
   { href: '/wire', label: 'Live Wire', short: 'Wire', icon: Rss, bucket: 'discover' },
   { href: '/findings', label: 'Findings', short: 'Find', icon: Telescope, bucket: 'discover' },
   // RESEARCH - dig into the evidence
-  { href: '/briefing', label: 'AI Briefing', short: 'Brief', icon: Radio, bucket: 'research' },
+  { href: '/briefing', label: BRIEFING_NAV_LABEL, short: 'Brief', icon: Radio, bucket: 'research' },
   { href: '/updates', label: 'Updates', short: 'Updates', icon: Sunrise, bucket: 'research' },
   { href: '/intelligence', label: 'Intelligence', short: 'Intel', icon: Newspaper, bucket: 'research' },
   { href: '/filings', label: 'Filings & Evidence', short: 'Filings', icon: FileText, bucket: 'research' },
@@ -405,17 +406,13 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                 live and fresh; amber static DEMO chip on sample data; amber/red "Stale" chip
                 when the last scan failed/skipped or is older than ~2x the scan cadence, so a
                 dead cron never keeps a confident green badge. */}
-            {signedOut ? null : data.generatedFrom === 'demo' ? (
+            {signedOut ? null : data.generatedFrom === 'demo' && soloMode ? null : data.generatedFrom === 'demo' ? (
               <span
-                title={
-                  soloMode
-                    ? 'Solo mode - device-local book and settings; market scores refresh from public prices when available'
-                    : 'Demo data - illustrative sample signals, not a live market scan'
-                }
+                title="Demo data - illustrative sample signals, not a live market scan"
                 className="hidden items-center gap-1.5 rounded-cell border border-accent-border/60 bg-accent-tint px-2 py-1.5 text-[11px] font-medium text-accent sm:flex"
               >
                 <span className="inline-flex h-2 w-2 rounded-full bg-accent" />
-                {soloMode ? 'SOLO' : 'DEMO'}
+                DEMO
               </span>
             ) : data.unavailable ? (
               <span
