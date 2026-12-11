@@ -23,11 +23,21 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.196.114',
+    version: '0.197.114',
     date: '2026-12-11',
     title: 'Ticker and release links are easy to tap on a tablet',
     highlights: [
       'On a tablet-width screen the ticker links in the Signal Radar table and the "ABS release" links on the economy page are now 44px high, so they are easy to tap. Desktop rows keep their size.',
+    ],
+  },
+  {
+    version: '0.197.0',
+    date: '2026-12-11',
+    title: 'Train 41: the nightly digest runs again, a shorter tour, one Solo chip',
+    highlights: [
+      'The nightly digest sends again with the send queue on: The daily digest, the weekly report and the monthly, quarterly and yearly reviews were refused by the send queue, which only accepts a morning or evening slot, so none of them went out once the queue was switched on. They now queue as an evening slot, and the queue refuses a wrong slot in tests.',
+      'The quick tour is four short steps, opens once for every new visitor on Simple home, and comes back from the account menu: The quick tour never showed on Simple home and could not be reopened. It is now four short steps (Home, your book, setups worth a look, ask and learn) with nothing about features that are switched off, it opens once for every new visitor whether or not they finished setup, and Skip or Finish marks it seen.',
+      'One Solo chip in the top bar, and the Home and Set up tabs have names: The top bar showed two chips that both said Solo, an amber SOLO and a grey Solo. The amber one is gone; the grey Solo badge stays.',
     ],
   },
   {

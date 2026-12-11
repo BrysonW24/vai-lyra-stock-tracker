@@ -63,7 +63,7 @@ export function SourceList({ indicators }: { indicators: EconomyIndicator[] }) {
                 href={i.sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex shrink-0 items-center gap-0.5 text-ink-2 underline-offset-2 hover:text-accent hover:underline max-lg:min-h-11"
+                className="inline-flex shrink-0 items-center gap-0.5 text-ink-2 underline-offset-2 hover:text-accent hover:underline max-md:min-h-11 md:max-lg:min-h-11"
               >
                 {i.agency} release <ArrowUpRight size={11} />
               </a>

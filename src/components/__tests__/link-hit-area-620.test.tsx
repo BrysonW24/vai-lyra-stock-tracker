@@ -31,7 +31,7 @@ describe('44px link hit areas at tablet width (row 620)', () => {
     for (const link of links) expect(classesOf(link)).toContain('max-lg:min-h-11');
   });
 
-  it('every "release" link on the economy page is 44px high below lg', () => {
+  it('every "release" link on the economy page is 44px high below lg (phone and tablet)', () => {
     const indicators = ['gdp', 'cpi', 'wages'].map((id) => ({
       id, label: id, seriesKey: `${id}-series`, period: '2026-Q2', annualSpan: '', agency: 'ABS', sourceUrl: `https://www.abs.gov.au/${id}`,
     })) as unknown as EconomyIndicator[];
@@ -40,7 +40,8 @@ describe('44px link hit areas at tablet width (row 620)', () => {
     expect(links.length).toBe(3);
     for (const link of links) {
       expect(link.textContent).toContain('ABS release');
-      expect(classesOf(link)).toContain('max-lg:min-h-11');
+      // max-md covers a phone (the phone-fit test looks for it); md:max-lg covers 768.
+      expect(classesOf(link)).toEqual(expect.arrayContaining(['max-md:min-h-11', 'md:max-lg:min-h-11']));
     }
   });
 });
