@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.198.109',
+    date: '2026-12-11',
+    title: 'The first home ends after your names, with the rest folded away',
+    highlights: [
+      'On Home, the market backdrop and the government-money and themes modules now sit in two folds that start closed, so a new visitor sees their own names and what moved first.',
+      'A news box that is not connected no longer shows an empty box that talks about its own plumbing; it is simply not there.',
+    ],
+  },
+  {
     version: '0.198.0',
     date: '2026-12-11',
     title: 'Train 42: awards show live rows only, readable buttons and contrast, company-size radar order, a quick search on unscored names',
