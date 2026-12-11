@@ -67,8 +67,9 @@ async function readSmartMoney(): Promise<SmartMoneyRead> {
   });
   if (!res.ok) return { status: 'unavailable' };
 
-  const news = ((await res.json()) as FinnhubNews[]).filter(hasSource).slice(0, 40);
+  // Capture when Finnhub answered, before decoding or model latency. The cache keeps this value.
   const readAt = new Date().toISOString();
+  const news = ((await res.json()) as FinnhubNews[]).filter(hasSource).slice(0, 40);
   const fallback: SmartMoneyRead = {
     status: 'headlines',
     headlines: news.map(({ headline, datetime, url, source }) => ({ headline, datetime, url, source })),

@@ -61,6 +61,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
@@ -112,6 +113,27 @@ describe('Smart Money free-only extraction', () => {
     expect(second).toEqual(first);
     expect(await fetchLiveSmartMoney()).toEqual(first);
     expect(requests).toEqual(['finnhub.io', 'api.groq.com']);
+  });
+
+  it.each(['extracted', 'headlines'] as const)('keeps the Finnhub read time across %s cache hits', async (status) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-10T21:00:00.000Z'));
+    reply = () => {
+      vi.setSystemTime(new Date('2026-12-10T21:00:01.000Z'));
+      return modelText(status === 'extracted' ? JSON.stringify([event]) : 'invalid JSON');
+    };
+    const read = await fetchLiveSmartMoney();
+    expect(read).toMatchObject({ status, readAt: '2026-12-10T21:00:00.000Z' });
+
+    vi.setSystemTime(new Date('2026-12-10T21:00:10.000Z'));
+    expect(await fetchLiveSmartMoney()).toEqual(read);
+    expect(requests).toEqual(['finnhub.io', 'api.groq.com']);
+  });
+
+  it('has no source read timestamp when Finnhub is unavailable', async () => {
+    vi.stubEnv('FINNHUB_API_KEY', '');
+    expect(await fetchLiveSmartMoney()).toEqual({ status: 'unavailable' });
+    expect(requests).toEqual([]);
   });
 
   it('caches a valid empty extraction', async () => {
