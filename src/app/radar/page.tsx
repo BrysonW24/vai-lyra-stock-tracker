@@ -49,7 +49,7 @@ export default async function RadarPage() {
         </section>
 
         {data.latestRun?.finishedAt && data.signals.some((signal) => !signal.sample) && (
-          <SourceLink name="Yahoo Finance daily bars" href="https://finance.yahoo.com/" readAt={data.latestRun.finishedAt} />
+          <SourceLink name="Yahoo Finance daily bars" href="https://finance.yahoo.com/" />
         )}
 
         <Suspense fallback={<div className="terminal-panel rounded-panel p-4 text-sm text-ink-3">Loading signal radar...</div>}>
