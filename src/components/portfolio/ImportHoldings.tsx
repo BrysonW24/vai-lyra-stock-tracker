@@ -118,7 +118,7 @@ export function ImportHoldings({ heldSymbols }: { heldSymbols: string[] }) {
   return (
     <div className="min-w-0 space-y-3">
       <p className="text-xs leading-5 text-ink-2">
-        Upload a CSV export from CommSec, Stake or Interactive Brokers. You check the rows before anything is saved. Prices are read in each stock's own currency (A$ for an ASX name, US$ for a New York listing). The file needs a ticker, a quantity and an average price for each row; a purchase date and fees are optional.
+        Upload a CSV export from CommSec, Stake or Interactive Brokers. You check the rows before anything is saved.
       </p>
       <p className={`${small} text-ink-3`} data-import-note="privacy">
         Your file is read on this device. Only the rows you tick are sent, and only when you press Save; the file itself is never uploaded.
