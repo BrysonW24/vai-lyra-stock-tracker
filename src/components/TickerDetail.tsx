@@ -117,7 +117,7 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
 
       <div className="grid gap-3 xl:grid-cols-[1.3fr_0.7fr]">
         <TickerInsightsPanel signal={signal} {...intel} />
-        <SetupScorecard signal={signal} />
+        <SetupScorecard signal={signal} solo={solo} />
       </div>
 
       <section className="terminal-panel rounded-panel p-4">

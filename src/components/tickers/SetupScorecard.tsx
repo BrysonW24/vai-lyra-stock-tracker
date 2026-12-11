@@ -1,4 +1,5 @@
 import type { ScoreBreakdown, SignalRow, SignalStatus } from '@/types/scanner';
+import { isStoredRead } from '@/lib/bar-basis';
 import { buildScoreBreakdown } from '@/lib/score-breakdown';
 import { formatSignedPercent, formatVolumeRatio } from '@/lib/format';
 import { locationBandWord, macdBandWord, rsiBandWord, volumeBandWord } from '@/lib/reading-words';
@@ -34,16 +35,17 @@ export function trendWord(pct: number, vsAverage: number): string {
 }
 
 /** The live metric + target band behind each factor, read straight off the signal. */
-export function reading(signal: SignalRow, key: keyof ScoreBreakdown, pct = 100): { metric: string; band: string } {
+export function reading(signal: SignalRow, key: keyof ScoreBreakdown, pct = 100, solo = false): { metric: string; band: string } {
+  const bars = isStoredRead(signal, solo) ? 'hourly bars' : signal.scoredOn === 'daily' && !signal.sample ? 'daily bars' : 'bars';
   switch (key) {
     case 'rsiScore':
       return { metric: `RSI ${signal.rsi.toFixed(1)}`, band: rsiBandWord(signal.rsi).text };
     case 'macdScore':
       return { metric: `hist ${signal.macdHistogram.toFixed(2)} · ${signal.macdState.toLowerCase()}`, band: macdBandWord(signal.macdHistogram, signal.macdState).text };
     case 'priceLocationScore':
-      return { metric: `${signal.distanceFromLow.toFixed(1)}% above 60d low`, band: locationBandWord(signal.distanceFromLow).text };
+      return { metric: `${signal.distanceFromLow.toFixed(1)}% above the low over 60 ${bars}`, band: locationBandWord(signal.distanceFromLow).text };
     case 'trendScore':
-      return { metric: `${formatSignedPercent(signal.priceVsSma200)} vs 200MA`, band: trendWord(pct, signal.priceVsSma200) };
+      return { metric: `${formatSignedPercent(signal.priceVsSma200)} vs the moving average of 200 ${bars}`, band: trendWord(pct, signal.priceVsSma200) };
     case 'volumeScore':
       return { metric: `${formatVolumeRatio(signal.volumeRatio)} volume`, band: volumeBandWord(signal.volumeRatio).text };
     default:
@@ -51,7 +53,7 @@ export function reading(signal: SignalRow, key: keyof ScoreBreakdown, pct = 100)
   }
 }
 
-export function SetupScorecard({ signal }: { signal: SignalRow }) {
+export function SetupScorecard({ signal, solo = false }: { signal: SignalRow; solo?: boolean }) {
   const factors = buildScoreBreakdown(signal.scoreBreakdown);
   const verdict = VERDICT[signal.status];
   const inBand = factors.filter((f) => f.pct >= 66).length;
@@ -66,7 +68,7 @@ export function SetupScorecard({ signal }: { signal: SignalRow }) {
       <ScoreBar
         score={signal.score}
         parts={factors.map((factor) => {
-          const observed = reading(signal, factor.key, factor.pct);
+          const observed = reading(signal, factor.key, factor.pct, solo);
           return { label: factor.label, value: factor.pct, points: `${factor.value}/${factor.max}`, metric: observed.metric, band: observed.band };
         })}
       />
