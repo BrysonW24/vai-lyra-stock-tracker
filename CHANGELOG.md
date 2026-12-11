@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.196.45] - 2026-12-10
+## [0.196.2] - 2026-12-10
 
 Every screen shows the same book total.
 
@@ -16,7 +16,7 @@ Every screen shows the same book total.
 
 ## [0.196.0] - 2026-12-11
 
-Train 40.
+Train 40: prices say when they were read, a running scan is flagged, a shorter tour.
 
 ### Changed
 
@@ -4285,8 +4285,9 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.45...HEAD
-[0.196.45]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.0...v0.196.45
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.2...HEAD
+[0.196.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.0...v0.196.2
+[0.196.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.0...v0.196.0
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
 [0.189.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.188.0...v0.189.0
