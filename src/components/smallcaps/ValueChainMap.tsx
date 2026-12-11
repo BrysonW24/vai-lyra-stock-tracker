@@ -38,7 +38,7 @@ function NodeCard({ node, focusSymbol }: { node: ChainNode; focusSymbol?: string
       }`}
     >
       <div className="flex items-start justify-between gap-1">
-        <span className="md:truncate text-[11px] max-md:text-xs font-semibold text-ink">{node.node.name}</span>
+        <span className="text-[11px] max-md:text-xs font-semibold text-ink">{node.node.name}</span>
         <span className="shrink-0 font-mono text-[8px] max-md:text-xs uppercase tracking-[0.1em] text-accent" title="Bottleneck score">
           btl {node.node.bottleneck}
         </span>

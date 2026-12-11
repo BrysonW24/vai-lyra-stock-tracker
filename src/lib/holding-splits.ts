@@ -85,6 +85,17 @@ export function inNewShares(quantity: number, averagePrice: number, split: Holdi
 const longDate = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const shares = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 4 });
 
+/**
+ * What a holding row says about its split read: the note above when figures were converted or hidden, and when the
+ * record already looks like today's shares, a line saying so, so a split-era holding never shows bare figures.
+ */
+export function holdingSplitNote(symbol: string, recordedQuantity: number, split: HoldingSplit | null | undefined): string | null {
+  const note = splitNote(symbol, recordedQuantity, split);
+  if (note || split?.state !== 'after') return note;
+  const events = split.splits.map((event) => `${event.label} on ${longDate(event.date)}`).join(', then ');
+  return `${symbol} split ${events}, after you bought. The price you saved looks like today's shares, so your shares and price are used as saved.`;
+}
+
 /** What the reader is told about a split that changed, or hid, a holding's figures. */
 export function splitNote(symbol: string, recordedQuantity: number, split: HoldingSplit | null | undefined): string | null {
   if (!split || split.state === 'after') return null;

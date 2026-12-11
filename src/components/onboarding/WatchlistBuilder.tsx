@@ -2,7 +2,7 @@
 
 import { DEFAULT_WATCHLIST_ALERT_PCTS, WatchlistItem } from '@/lib/onboarding';
 import { TickerLogo } from '@/components/TickerLogo';
-import { TickerLookupInput, type TickerLookup } from '@/components/onboarding/TickerLookupInput';
+import { TickerLookupInput, priceAsOfLabel, type TickerLookup } from '@/components/onboarding/TickerLookupInput';
 import { displaySymbol } from '@/lib/format';
 import { X } from 'lucide-react';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
@@ -32,6 +32,7 @@ export function WatchlistBuilder({ watchlist, onChange, onNext, hideContinue }: 
         name: r.name ?? undefined,
         lastPrice: r.price ?? undefined,
         currency: r.currency ?? undefined,
+        priceAsOf: r.asOf ?? undefined,
         alertPcts: DEFAULT_WATCHLIST_ALERT_PCTS,
       },
     ]);
@@ -74,7 +75,10 @@ export function WatchlistBuilder({ watchlist, onChange, onNext, hideContinue }: 
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     {item.lastPrice != null && (
-                      <span className="font-mono text-[12px] tabular-nums text-ink-2">{formatPrice(item.lastPrice, item.currency)}</span>
+                      <span data-price className="font-mono text-[12px] tabular-nums text-ink-2">
+                        {formatPrice(item.lastPrice, item.currency)}
+                        {item.priceAsOf && <span className="ml-1 font-sans text-xs text-ink-3">{priceAsOfLabel(item.priceAsOf)}</span>}
+                      </span>
                     )}
                     <button
                       type="button"

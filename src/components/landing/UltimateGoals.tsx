@@ -47,15 +47,20 @@ function RadarViz() {
 function ScoreViz() {
   return (
     <svg className="ug-fill" viewBox="0 0 200 120" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-      <path className="ug-drawline" d="M10 38 C 40 58, 55 92, 85 96 S 140 66, 190 22" fill="none" stroke="#1E63FF" strokeWidth="2.5" strokeLinecap="round" />
+      <path className="ug-drawline" d="M10 24 C 40 44, 55 78, 85 82 S 140 52, 190 8" fill="none" stroke="#1E63FF" strokeWidth="2.5" strokeLinecap="round" />
       <g>
-        <rect className="ug-wbar" x="18" y="78" width="14" height="25" rx="2" fill="#3b5bdb" opacity=".85" />
-        <rect className="ug-wbar ug-w2" x="40" y="73" width="14" height="30" rx="2" fill="#1E63FF" opacity=".85" />
-        <rect className="ug-wbar ug-w3" x="62" y="88" width="14" height="15" rx="2" fill="#5BC8FF" opacity=".9" />
-        <rect className="ug-wbar ug-w4" x="84" y="88" width="14" height="15" rx="2" fill="#43d18b" opacity=".9" />
-        <rect className="ug-wbar ug-w5" x="106" y="88" width="14" height="15" rx="2" fill="#f3a33a" opacity=".9" />
+        <rect className="ug-wbar" x="18" y="64" width="14" height="25" rx="2" fill="#3b5bdb" opacity=".85" />
+        <rect className="ug-wbar ug-w2" x="40" y="59" width="14" height="30" rx="2" fill="#1E63FF" opacity=".85" />
+        <rect className="ug-wbar ug-w3" x="62" y="74" width="14" height="15" rx="2" fill="#5BC8FF" opacity=".9" />
+        <rect className="ug-wbar ug-w4" x="84" y="74" width="14" height="15" rx="2" fill="#43d18b" opacity=".9" />
+        <rect className="ug-wbar ug-w5" x="106" y="74" width="14" height="15" rx="2" fill="#f3a33a" opacity=".9" />
       </g>
-      <text x="18" y="114" fontSize="12" fill="rgb(var(--lyra-ink-3-rgb))" fontFamily="ui-monospace,Menlo,monospace">RSI 25 · MACD 30 · PRICE 15 · TREND 15 · VOL 15</text>
+      {/* The drawing is never scaled up (it fits the card's 120px height), so a caption wider than
+          its 200 units was cut off on a phone. Two centred lines fit at any card width (2026-12-11). */}
+      <text x="100" textAnchor="middle" fontSize="12" fill="rgb(var(--lyra-ink-3-rgb))" fontFamily="ui-monospace,Menlo,monospace">
+        <tspan x="100" y="103">RSI 25 · MACD 30 · PRICE 15</tspan>
+        <tspan x="100" y="117">TREND 15 · VOL 15</tspan>
+      </text>
     </svg>
   );
 }
@@ -120,13 +125,16 @@ function SoloAlertsViz() {
 function PaperViz() {
   return (
     <svg className="ug-fill" viewBox="0 0 200 120" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-      <path className="ug-equity" d="M10 100 L40 100 L40 88 L70 88 L70 92 L100 92 L100 70 L130 70 L130 58 L160 58 L160 40 L190 40" fill="none" stroke="#189a66" strokeWidth="2.5" strokeLinejoin="round" />
+      <path className="ug-equity" d="M10 86 L40 86 L40 74 L70 74 L70 78 L100 78 L100 56 L130 56 L130 44 L160 44 L160 26 L190 26" fill="none" stroke="#189a66" strokeWidth="2.5" strokeLinejoin="round" />
       <g fontSize="12" fontFamily="ui-monospace,Menlo,monospace">
-        <text className="ug-tick ug-t1" x="42" y="82" fill="#189a66">BUY</text>
-        <text className="ug-tick ug-t2" x="102" y="64" fill="#189a66">BUY</text>
-        <text className="ug-tick ug-t3" x="132" y="52" fill="#d64545">STOP</text>
+        <text className="ug-tick ug-t1" x="42" y="68" fill="#189a66">BUY</text>
+        <text className="ug-tick ug-t2" x="102" y="50" fill="#189a66">BUY</text>
+        <text className="ug-tick ug-t3" x="132" y="38" fill="#d64545">STOP</text>
       </g>
-      <text x="10" y="114" fontSize="12" fill="rgb(var(--lyra-ink-3-rgb))" fontFamily="ui-monospace,Menlo,monospace">REAL FEES · SLIPPAGE · RISK REFUSALS MODELLED</text>
+      <text x="100" textAnchor="middle" fontSize="12" fill="rgb(var(--lyra-ink-3-rgb))" fontFamily="ui-monospace,Menlo,monospace">
+        <tspan x="100" y="103">REAL FEES · SLIPPAGE</tspan>
+        <tspan x="100" y="117">RISK REFUSALS MODELLED</tspan>
+      </text>
     </svg>
   );
 }
@@ -135,13 +143,16 @@ function GatesViz() {
   return (
     <svg className="ug-fill" viewBox="0 0 200 120" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
       <g fontSize="12" fontFamily="ui-monospace,Menlo,monospace" textAnchor="middle">
-        <g className="ug-gate"><rect x="20" y="46" width="42" height="26" rx="6" fill="none" stroke="#43d18b" strokeWidth="1.5" /><text x="41" y="62" fill="#189a66">RISK ✓</text></g>
-        <g className="ug-gate ug-g2"><rect x="79" y="46" width="42" height="26" rx="6" fill="none" stroke="#43d18b" strokeWidth="1.5" /><text x="100" y="62" fill="#189a66">SIZE ✓</text></g>
-        <g className="ug-gate ug-g3"><rect x="138" y="46" width="42" height="26" rx="6" fill="none" stroke="#f3a33a" strokeWidth="1.5" /><text x="159" y="62" fill="#b45a1d">HUMAN</text></g>
-        <line x1="62" y1="59" x2="79" y2="59" stroke="#c6cdd9" strokeWidth="1.5" />
-        <line x1="121" y1="59" x2="138" y2="59" stroke="#c6cdd9" strokeWidth="1.5" />
-        <circle className="ug-core" cx="159" cy="30" r="5" fill="#f3a33a" />
-        <text x="100" y="98" fill="rgb(var(--lyra-ink-3-rgb))">EVERY ORDER PASSES EVERY GATE - OR IT NEVER EXISTS</text>
+        <g className="ug-gate"><rect x="12" y="46" width="50" height="26" rx="6" fill="none" stroke="#43d18b" strokeWidth="1.5" /><text x="37" y="62" fill="#189a66">RISK ✓</text></g>
+        <g className="ug-gate ug-g2"><rect x="75" y="46" width="50" height="26" rx="6" fill="none" stroke="#43d18b" strokeWidth="1.5" /><text x="100" y="62" fill="#189a66">SIZE ✓</text></g>
+        <g className="ug-gate ug-g3"><rect x="138" y="46" width="50" height="26" rx="6" fill="none" stroke="#f3a33a" strokeWidth="1.5" /><text x="163" y="62" fill="#b45a1d">HUMAN</text></g>
+        <line x1="62" y1="59" x2="75" y2="59" stroke="#c6cdd9" strokeWidth="1.5" />
+        <line x1="125" y1="59" x2="138" y2="59" stroke="#c6cdd9" strokeWidth="1.5" />
+        <circle className="ug-core" cx="163" cy="30" r="5" fill="#f3a33a" />
+        <text fill="rgb(var(--lyra-ink-3-rgb))">
+          <tspan x="100" y="96">EVERY ORDER PASSES EVERY</tspan>
+          <tspan x="100" y="110">GATE - OR IT NEVER EXISTS</tspan>
+        </text>
       </g>
     </svg>
   );
@@ -161,10 +172,10 @@ const CARDS: GoalCard[] = [
     badge: 'free', status: 'live in the app', viz: <ScoreViz />,
   },
   {
-    title: 'AI that explains - keys you own',
-    lede: 'Bring your own AI key - held in your browser, never stored server-side.',
-    back: "Paste any provider's key in Settings - your browser holds it and sends it only with your own requests to your own deployment; it is never stored server-side. The engine decides every number; the AI only phrases it.",
-    badge: 'opt', status: 'live in the app · BYOK', viz: <ByokViz />,
+    title: 'AI that explains - free to ask',
+    lede: 'Ask Lyra is free. Prefer your own AI? Bring a key - held in your browser, never stored server-side.',
+    back: "Ask Lyra is free to use. If you would rather use your own AI, paste any provider's key in Settings - your browser holds it and sends it only with your own requests to your own deployment; it is never stored server-side. The engine decides every number; the AI only phrases it.",
+    badge: 'free', status: 'live in the app · own key optional', viz: <ByokViz />,
   },
   {
     title: 'Signals where you are',
@@ -276,9 +287,9 @@ export function UltimateGoals({ soloMode = false }: { soloMode?: boolean }) {
         .ug-lede { font-size: 13.2px; color: rgb(var(--lyra-ink-2-rgb)); margin-top: 6px; }
         .ug-num {
           display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px;
-          font-size: 12px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #3b5bdb, #43d18b);
+          font-size: 12px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #2f4fc7, #137a4a); /* Row 646: white on #43d18b was 2:1 */
         }
-        .ug-future .ug-num { background: linear-gradient(135deg, #43d18b, #f3a33a); }
+        .ug-future .ug-num { background: linear-gradient(135deg, #137a4a, #9a4a12); }
         .ug-body { padding: 12px 16px 0; }
         .ug-badge {
           margin: 12px 16px 0; align-self: flex-start; border-radius: 999px; border-width: 1px; border-style: solid;
@@ -327,10 +338,11 @@ export function UltimateGoals({ soloMode = false }: { soloMode?: boolean }) {
         .ug-typing {
           max-width: 100%; border: 1px solid rgb(var(--lyra-line-rgb)); background: rgb(var(--lyra-panel-deep-rgb)); border-radius: 9px;
           padding: 5px 10px; font-family: ui-monospace, Menlo, monospace; font-size: 12px;
-          color: rgb(var(--lyra-ink-title-rgb)); white-space: nowrap; overflow: hidden;
+          color: rgb(var(--lyra-ink-title-rgb)); overflow-wrap: anywhere;
         }
-        .ug-typing i { font-style: normal; display: inline-block; overflow: hidden; white-space: nowrap; vertical-align: bottom; max-width: 0; animation: ug-type 2.6s steps(33) forwards 1.1s; }
-        @keyframes ug-type { to { max-width: 100%; } }
+        /* Row 646: the quote wraps inside its box at every width; the typing reveal is a clip, not a width. */
+        .ug-typing i { font-style: normal; display: inline; clip-path: inset(0 100% 0 0); animation: ug-type 2.6s steps(33) forwards 1.1s; }
+        @keyframes ug-type { to { clip-path: inset(0 0 0 0); } }
         .ug-cap {
           font-size: 12px; letter-spacing: .08em; line-height: 1.4; color: rgb(var(--lyra-ink-3-rgb));
           font-family: ui-monospace, Menlo, monospace; text-align: center; margin-top: auto;
@@ -351,7 +363,7 @@ export function UltimateGoals({ soloMode = false }: { soloMode?: boolean }) {
           .ug-drawline, .ug-equity { stroke-dashoffset: 0; animation: none; }
           .ug-wbar { transform: none; animation: none; }
           .ug-tick, .ug-gate, .ug-prov, .ug-chips, .ug-notif { opacity: 1; animation: none; transform: none; }
-          .ug-typing i { max-width: 100%; animation: none; }
+          .ug-typing i { clip-path: none; animation: none; }
         }
       `}</style>
     </div>

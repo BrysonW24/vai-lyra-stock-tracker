@@ -123,9 +123,10 @@ describe('/small-caps on a phone', () => {
       .map((el) => el.textContent);
     expect(cut).toEqual([]);
     // The factor labels that read "BACKI..." and "BOTT..." have room for the whole word.
-    const factor = [...container.querySelectorAll('span')].find((el) => el.textContent === 'Bottleneck' && classesOf(el).includes('w-[52px]'));
+    // Row 612: at every width, not only on phones, the factor label has room for the whole word and is never cut.
+    const factor = [...container.querySelectorAll('span')].find((el) => el.textContent === 'Bottleneck' && classesOf(el).includes('w-28'));
     expect(factor, 'the Bottleneck factor label').toBeTruthy();
-    expect(classesOf(factor as Element)).toEqual(expect.arrayContaining(['max-md:w-28', 'md:truncate']));
+    expect(classesOf(factor as Element).some((cls) => /truncate|line-clamp/.test(cls))).toBe(false);
   });
 
   it('gives each convergence sentence its own line, under the name and the score', () => {

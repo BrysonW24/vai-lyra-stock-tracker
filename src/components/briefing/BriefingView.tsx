@@ -12,6 +12,7 @@ import type { CapTier } from '@/lib/preferences/profile';
 import { writtenBy } from '@/lib/updates/view';
 import { pageTitleClass, panelClass, panelSoftClass, tagPillClass } from '@/lib/ui';
 import { useDeviceSymbols } from '@/components/briefing/useDeviceSymbols';
+import { TAP, TAP_INLINE } from '@/lib/tap';
 
 interface BriefingViewProps {
   briefings: Briefing[];
@@ -83,7 +84,7 @@ function ItemCard({ item }: { item: BriefingItem }) {
             href={source.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-accent underline-offset-2 hover:underline"
+            className={`inline-flex items-center gap-1 text-accent underline-offset-2 hover:underline ${TAP}`}
           >
             {source.label}
             <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -231,7 +232,7 @@ export function BriefingView({ briefings, source, book }: BriefingViewProps) {
         instead={
           <>
             Instead,{' '}
-            <a href="/updates" className="text-blue-info hover:underline max-sm:inline-block max-sm:py-1">
+            <a href="/updates" className={`text-blue-info hover:underline max-sm:inline-block max-sm:py-1 ${TAP_INLINE}`}>
               Updates
             </a>{' '}
             has the market read and how markets stand.

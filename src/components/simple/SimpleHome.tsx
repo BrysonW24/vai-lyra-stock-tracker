@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ChevronDown } from 'lucide-react';
 import type { DashboardData } from '@/types/scanner';
 import type { IntelligenceItem } from '@/lib/intelligence';
 import type { GovAward } from '@/lib/gov-awards';
@@ -47,6 +47,23 @@ function topSetups(data: DashboardData) {
 }
 
 const LINK = 'inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-accent underline-offset-2 hover:underline';
+
+/**
+ * The lower modules (the market backdrop, government money, themes) sit in a fold that is closed on
+ * arrival, so a new visitor's screen ends after their own names and one line on what moved (audit
+ * V5-027, V5-045). Closed content stays in the page, so nothing is hidden from search or a screen reader.
+ */
+function AroundTheMarket({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <details data-fold={id} className="group overflow-hidden rounded-panel border border-line/70 bg-panel/40">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 [&::-webkit-details-marker]:hidden">
+        <span className="text-base font-semibold text-ink-title">{title}</span>
+        <ChevronDown size={16} aria-hidden className="shrink-0 text-ink-2 transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="space-y-3 border-t border-line/70 p-3">{children}</div>
+    </details>
+  );
+}
 
 export interface SimpleHomeProps {
   data: DashboardData;
@@ -137,12 +154,14 @@ export function SimpleHome({
         <SimpleWatching data={data} />
       </SimpleSection>
 
-      <MarketStoryCard />
-
-      {economySlot}
+      <AroundTheMarket id="market-today" title="The market today">
+        <MarketStoryCard />
+        {economySlot}
+      </AroundTheMarket>
       </div>
       <div data-column="news" className="min-w-0 space-y-3">
 
+      {(showNews || newsSource !== 'sample') && (
       <SimpleSection
         title="What moved"
         hint="Headlines on the names and themes Lyra tracks."
@@ -184,7 +203,9 @@ export function SimpleHome({
           </ul>
         )}
       </SimpleSection>
+      )}
 
+      <AroundTheMarket id="government-and-themes" title="Government money and themes">
       <SimpleSection
         title="Where government money went"
         hint="Awarded contracts and grants - public record, straight from the source."
@@ -213,7 +234,7 @@ export function SimpleHome({
                 {/* The award's OWN description - what the money is actually for. The `why`
                     field is a templated sentence that reads identically on every row, so
                     five of them stacked up is noise, not information. */}
-                <p className="mt-0.5 line-clamp-2 text-sm leading-snug text-ink-2">{sentenceCase(award.summary)}</p>
+                <p className="mt-0.5 break-words text-sm leading-snug text-ink-2">{sentenceCase(award.summary)}</p>
                 <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-2">
                   <span>{award.agency}</span>
                   {awardDate(award.date) && <span>{awardDate(award.date)}</span>}
@@ -259,7 +280,7 @@ export function SimpleHome({
                         The lifecycle engine's whyNow line is templated and reads the same
                         on every row, so it is left to the /small-caps page. */}
                     {backer ? (
-                      <p className="mt-1 line-clamp-2 text-sm leading-snug text-ink-2">
+                      <p className="mt-1 break-words text-sm leading-snug text-ink-2">
                         <span className="font-medium text-ink">{backer.name}</span>
                         {backer.detail ? ` - ${backer.detail}` : ''}
                       </p>
@@ -306,6 +327,7 @@ export function SimpleHome({
           </ul>
         )}
       </SimpleSection>
+      </AroundTheMarket>
       </div>
       </div>
 

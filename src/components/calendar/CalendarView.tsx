@@ -16,6 +16,7 @@ import {
   type CalendarEvent,
 } from '@/lib/calendar';
 import { CalendarEventDrawer } from '@/components/calendar/CalendarEventDrawer';
+import { DataMark } from '@/components/phone/DataLabel';
 
 interface CalendarViewProps {
   signals: SignalRow[];
@@ -82,9 +83,7 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
                 calendar is the sample set - a risk alert must never imply a confirmed
                 date it does not have (2026-08-11 audit). */}
             {source === 'sample' && (
-              <span className="rounded-full border border-accent-border bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs normal-case tracking-[0.12em] text-accent">
-                Sample dates
-              </span>
+              <DataMark kind="sample" />
             )}
           </h2>
           <p className="mt-2 text-xs text-ink-2">
@@ -238,9 +237,7 @@ export function CalendarView({ signals, events: allEvents, source, updatedAt, to
                                 might act on carries its own chip (2026-08-11 audit). */}
                             <div className="flex items-center gap-1.5">
                               {source === 'sample' && (
-                                <span className="rounded-full border border-accent-border bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-accent">
-                                  Sample
-                                </span>
+                                <DataMark kind="sample" />
                               )}
                               <span className="font-mono text-xs text-ink-2">in {days}d</span>
                             </div>
@@ -325,9 +322,7 @@ function MonthCalendar({
           <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">
             Calendar grid
             {source === 'sample' && (
-              <span className="rounded-full border border-accent-border bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs normal-case tracking-[0.12em] text-accent">
-                Sample dates
-              </span>
+              <DataMark kind="sample" />
             )}
           </h2>
           <p className="mt-0.5 font-mono text-xs text-ink-3">{monthLabel}</p>

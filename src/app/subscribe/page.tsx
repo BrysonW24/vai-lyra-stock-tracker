@@ -1,3 +1,4 @@
+import { TAP_INLINE } from '@/lib/tap';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { Check, ShieldCheck, X } from 'lucide-react';
@@ -107,7 +108,7 @@ export default async function SubscribePage({ searchParams }: SubscribePageProps
           <p className="mt-6 text-[11px] text-[#5A6B82] max-md:text-xs">
             <ShieldCheck size={12} className="mr-1.5 inline-block align-[-2px]" />
             Research only - not financial advice. {BRAND_NAME} never trades for you. Want the full console?{' '}
-            <Link href="/welcome" className="text-[#1E63FF] hover:underline">
+            <Link href="/welcome" className={`text-[#1E63FF] hover:underline ${TAP_INLINE}`}>
               See the app
             </Link>
             .

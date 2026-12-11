@@ -1,4 +1,5 @@
 'use client';
+import { TAP } from '@/lib/tap';
 
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
@@ -98,7 +99,7 @@ export function TickerQuickSearch() {
               inputRef.current?.blur();
             }
           }}
-          className="min-w-0 flex-1 bg-transparent text-xs text-ink-title placeholder:text-ink-3 outline-none"
+          className={`min-w-0 flex-1 bg-transparent text-xs text-ink-title placeholder:text-ink-3 outline-none ${TAP}`}
         />
       </div>
 

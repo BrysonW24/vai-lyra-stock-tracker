@@ -256,7 +256,7 @@ export function LearningPath() {
                   </span>
                   <div className="min-w-0">
                     <p className="text-[12px] font-semibold text-ink-title">{topic.t}</p>
-                    {!open && <p className="truncate text-[10px] text-ink-3">{topic.summary}</p>}
+                    {!open && <p className="text-[10px] leading-snug text-ink-3">{topic.summary}</p>}
                   </div>
                 </div>
                 <ChevronDown size={14} className={`shrink-0 text-ink-3 transition-transform ${open ? 'rotate-180' : ''}`} />

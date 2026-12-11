@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { TickerLogo } from '@/components/TickerLogo';
 
 interface AnimatedTickerChipProps {
@@ -20,23 +19,12 @@ export function AnimatedTickerChip({
   duration,
   reduced = false,
 }: AnimatedTickerChipProps) {
-  const [isVisible, setIsVisible] = useState(reduced);
-
-  useEffect(() => {
-    if (reduced) return;
-    const timer = setTimeout(() => setIsVisible(true), delay);
-    return () => clearTimeout(timer);
-  }, [delay, reduced]);
-
+  // Row 480: a CSS entrance from first paint (no JS timer), so the chip is solid by delay + duration
+  // however slowly the page hydrates. `lyra-rise` is switched off for reduced motion in globals.css.
   return (
     <div
-      className={`inline-flex items-center gap-2 px-3 py-2 rounded border border-line-strong terminal-panel-soft transition-all ${
-        isVisible ? 'opacity-100' : 'opacity-0'
-      }`}
-      style={{
-        transitionDuration: reduced ? '0ms' : `${duration}ms`,
-        transform: isVisible ? 'translateX(0)' : 'translateX(-20px)',
-      }}
+      className={`inline-flex items-center gap-2 px-3 py-2 rounded border border-line-strong terminal-panel-soft ${reduced ? '' : 'lyra-rise'}`}
+      style={reduced ? undefined : { animationDelay: `${delay}ms`, animationDuration: `${duration}ms` }}
     >
       <TickerLogo symbol={symbol} size={16} />
       <span className="text-xs font-semibold text-ink">{symbol}</span>

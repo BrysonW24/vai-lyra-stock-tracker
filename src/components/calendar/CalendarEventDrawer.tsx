@@ -2,6 +2,7 @@
 
 import { localDayIso } from '@/lib/local-day';
 import { SourceLink } from '@/components/SourceLink';
+import { DataMark } from '@/components/phone/DataLabel';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import type { SignalRow } from '@/types/scanner';
@@ -76,9 +77,7 @@ export function CalendarEventDrawer({
             {eventBadgeLabel(event)}
           </span>
           {source === 'sample' && (
-            <span className="inline-block rounded-full border border-accent-border bg-accent-tint px-2 py-0.5 font-mono text-[10px] max-md:text-xs uppercase tracking-[0.12em] text-accent">
-              Sample dates
-            </span>
+            <DataMark kind="sample" />
           )}
         </span>
       }

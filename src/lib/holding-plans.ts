@@ -14,6 +14,8 @@ export interface HoldingPlan {
   symbol: string;
   reason: string;
   level: number | null;
+  /** The other end of a range, when the person set one (row 359). Absent or null: a single level. */
+  levelTo?: number | null;
   /** YYYY-MM-DD */
   reviewDate: string | null;
   /** When the level was set, for reading it across share splits. */
@@ -32,6 +34,7 @@ export function normalisePlan(input: unknown): HoldingPlan | null {
   const symbol = String(raw.symbol ?? '').toUpperCase().trim();
   if (!SYMBOL_RE.test(symbol)) return null;
   const level = raw.level === null || raw.level === '' || raw.level === undefined ? NaN : Number(raw.level);
+  const to = raw.levelTo === null || raw.levelTo === '' || raw.levelTo === undefined ? NaN : Number(raw.levelTo);
   const date = typeof raw.reviewDate === 'string' ? raw.reviewDate : '';
   const setAt = typeof raw.levelSetAt === 'string' && !Number.isNaN(Date.parse(raw.levelSetAt)) ? raw.levelSetAt : null;
   return {
@@ -39,11 +42,12 @@ export function normalisePlan(input: unknown): HoldingPlan | null {
     symbol,
     reason: typeof raw.reason === 'string' ? raw.reason.trim().slice(0, PLAN_REASON_MAX) : '',
     level: Number.isFinite(level) && level > 0 ? level : null,
+    ...(Number.isFinite(to) && to > 0 && Number.isFinite(level) && level > 0 ? { levelTo: to } : {}),
     reviewDate: /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date)) && new Date(date).toISOString().startsWith(date) ? date : null,
   };
 }
 
-export const isBlank = (plan: HoldingPlan): boolean => !plan.reason && plan.level === null && plan.reviewDate === null;
+export const isBlank = (plan: HoldingPlan): boolean => !plan.reason && plan.level === null && plan.reviewDate === null && !plan.levelTo;
 
 const keyFor = (owner: string | null): string => (owner ? `${KEY}:${owner}` : KEY);
 
@@ -107,6 +111,14 @@ export function planStatus(
     const split = readLevel(symbol, plan.level, plan.levelSetAt, history, todayIso || undefined);
     if (split.level === null) {
       parts.push(split.state === 'loading' ? `Your level ${formatCurrency(plan.level, currency)}, checking for share splits` : (split.note as string));
+    } else if (plan.levelTo) {
+      // A range: both ends are read across share splits the same way, and the card says where the price sits.
+      const end = readLevel(symbol, plan.levelTo, plan.levelSetAt, history, todayIso || undefined);
+      const low = Math.min(split.level, end.level ?? plan.levelTo);
+      const high = Math.max(split.level, end.level ?? plan.levelTo);
+      const range = `${formatCurrency(low, currency)} to ${formatCurrency(high, currency)}`;
+      if (!Number.isFinite(price)) parts.push(`Your range ${range}, price unavailable`);
+      else parts.push(`${price > high ? 'Above' : price < low ? 'Below' : 'Inside'} your range of ${range}`);
     } else {
       const level = formatCurrency(split.level, currency);
       const adjusted = split.state === 'converted' ? ' (adjusted for a share split)' : '';
