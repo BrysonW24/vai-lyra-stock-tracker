@@ -159,8 +159,15 @@ export function ChartsView({ data }: { data: DashboardData }) {
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Your picture</p>
           <p className="font-mono text-[11px] text-ink-3">
-            Book <span className="text-ink">{formatCurrency(book.value, book.currency)}</span> ·{' '}
-            <span className={pnlTone}>{Number.isFinite(book.pnl) ? `${formatCurrency(book.pnl, book.currency)} ${formatSignedPercent(book.pnlPct)}` : book.noGain}</span> · {activeData.portfolio.length} holdings · {watchedCount} watched
+            {activeData.portfolio.length === 0 ? (
+              <span data-testid="no-book" className="text-ink">No book yet</span>
+            ) : (
+              <>
+                Book <span className="text-ink">{formatCurrency(book.value, book.currency)}</span> ·{' '}
+                <span className={pnlTone}>{Number.isFinite(book.pnl) ? `${formatCurrency(book.pnl, book.currency)} ${formatSignedPercent(book.pnlPct)}` : book.noGain}</span>
+              </>
+            )}{' '}
+            · {activeData.portfolio.length} holdings · {watchedCount} watched
             {book.note && <span className="block text-accent">{book.note}</span>}
             {book.gainNote && <span className="block text-accent">{book.gainNote}</span>}
           </p>

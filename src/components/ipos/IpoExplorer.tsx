@@ -9,6 +9,7 @@ import { RotatingFaces } from '@/components/RotatingFaces';
 import {
   compareIpoDates,
   ipoCategoryLabel,
+  isSpacUnit,
   ipoStatusClass,
   offerPriceLabel,
   type IpoCompany,
@@ -69,6 +70,14 @@ function ExampleChip() {
   );
 }
 
+function SpacChip() {
+  return (
+    <span data-spac-mark className="mt-0.5 inline-block rounded border border-line-strong bg-well px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs font-medium uppercase tracking-[0.08em] text-ink-3">
+      SPAC unit - a blank-check shell
+    </span>
+  );
+}
+
 export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) {
   const [statusFilter, setStatusFilter] = useState<IpoStatus | 'all'>('all');
   const [categoryFilter, setCategoryFilter] = useState<IpoCategory | 'all'>('all');
@@ -86,7 +95,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
     );
     // Stable "now" per memo so SSR and hydration sort identically within the pass.
     const now = new Date();
-    return [...filtered].sort((a, b) => {
+    const sorted = [...filtered].sort((a, b) => {
       if (sortKey === 'ipoDate') return compareIpoDates(a, b, now, zone);
       const avRaw = (a[sortKey] ?? Number.NaN) as number;
       const bvRaw = (b[sortKey] ?? Number.NaN) as number;
@@ -94,11 +103,14 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
       const bv = Number.isFinite(bvRaw) ? bvRaw : -Infinity;
       return bv - av;
     });
+    // Real companies first, blank-check shells after them, each keeping the chosen order.
+    return [...sorted.filter((i) => !isSpacUnit(i)), ...sorted.filter((i) => isSpacUnit(i))];
   }, [all, statusFilter, categoryFilter, sortKey, zone]);
 
-  const categories: (IpoCategory | 'all')[] = [
-    'all', 'ai_infrastructure', 'semiconductor', 'software', 'cloud_data', 'cybersecurity', 'consumer_internet', 'fintech_tech',
-  ];
+  // Only sectors that have a deal in this set (row 637): a filter that returns nothing is not a choice.
+  const SECTOR_ORDER: IpoCategory[] = ['mega_cap_platform', 'ai_infrastructure', 'semiconductor', 'software', 'cloud_data', 'cybersecurity', 'consumer_internet', 'fintech_tech', 'uncategorised'];
+  const present = new Set(all.map((i) => i.category));
+  const categories: (IpoCategory | 'all')[] = ['all', ...SECTOR_ORDER.filter((c) => present.has(c))];
   const statuses: (IpoStatus | 'all')[] = ['all', 'recent', 'priced', 'upcoming'];
 
   // Rotating stat-tile faces - derived once from the full set (3 sides per tile).
@@ -108,7 +120,12 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
   // Profit is known only where the filing figures are: Finnhub's calendar carries none, and "not shown" is not "no".
   const profitKnown = all.filter((i) => i.profitable || Number.isFinite(i.netIncomeUsdM ?? Number.NaN));
   const profitableIpos = profitKnown.filter((i) => i.profitable || (i.netIncomeUsdM ?? 0) > 0);
-  const sectorCount = new Set(all.map((i) => i.category)).size;
+  const sectorCount = new Set(all.map((i) => i.category).filter((c) => c !== 'uncategorised')).size;
+  const spacCount = all.filter(isSpacUnit).length;
+  const trackedDetail = [
+    sectorCount === 0 ? 'No sector data yet' : `${sectorCount} ${sectorCount === 1 ? 'sector' : 'sectors'} covered`,
+    spacCount > 0 ? `${spacCount} ${spacCount === 1 ? 'is a SPAC unit' : 'are SPAC units'}` : null,
+  ].filter(Boolean).join(' · ');
   // The largest KNOWN valuation; with none known there is no top row, not an arbitrary first one.
   const topIpo = [...all].filter((i) => Number.isFinite(i.valuationUsdM)).sort((a, b) => b.valuationUsdM - a.valuationUsdM)[0];
   const nextUp = [...upcomingIpos].sort((a, b) => a.ipoDate.localeCompare(b.ipoDate))[0];
@@ -130,7 +147,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
     {
       key: 'tracked',
       faces: [
-        { label: 'Tracked IPOs', value: all.length.toString(), detail: `${sectorCount} sectors covered`, tone: 'text-ink' },
+        { label: 'Tracked IPOs', value: all.length.toString(), detail: trackedDetail, tone: 'text-ink' },
         { label: 'Priced', value: pricedIpos.length.toString(), detail: 'Terms set, not trading', tone: 'text-blue-info' },
         { label: 'Top 5 value', value: billions(top5ValM), detail: 'Five largest combined', tone: 'text-ink-title' },
       ],
@@ -186,7 +203,9 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
         fastestGrowth
           ? { label: 'Top grower', value: fastestGrowth.symbol, detail: `${formatPercent(fastestGrowth.revenueGrowthPct ?? 0)} revenue YoY`, tone: 'text-positive' }
           : { label: 'Top grower', value: '-', detail: '-', tone: 'text-ink-3' },
-        { label: 'Pre-profit', value: (profitKnown.length - profitableIpos.length).toString(), detail: profitKnown.length === all.length ? 'Story stage - mind risk' : `${all.length - profitKnown.length} have no profit figures`, tone: 'text-accent' },
+        profitKnown.length === 0
+          ? { label: 'Pre-profit', value: '-', detail: 'Not available - no profit figures yet', tone: 'text-ink-3' }
+          : { label: 'Pre-profit', value: (profitKnown.length - profitableIpos.length).toString(), detail: profitKnown.length === all.length ? 'Story stage - mind risk' : `${all.length - profitKnown.length} have no profit figures`, tone: 'text-accent' },
       ],
     },
   ];
@@ -251,6 +270,11 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
           </div>
         </div>
 
+        {/* Said once, so a wall of dashes is not a wall of questions: a dash is "no figure", never zero. */}
+        <p data-testid="dash-note" className="border-b border-line px-3 py-2 text-[10px] max-md:text-xs text-ink-dim">
+          A dash (-) means Lyra has no figure for it yet. It is not zero.
+        </p>
+
         {/* Desktop table */}
         <div className="hidden overflow-x-auto md:block">
           <table className="min-w-[1040px] text-left text-xs">
@@ -278,6 +302,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
                       <div className="min-w-0">
                         <p className="md:truncate font-semibold text-ink">{ipo.companyName}</p>
                         <p className="text-[10px] max-md:text-xs text-ink-3">{ipo.symbol}</p>
+                        {isSpacUnit(ipo) && <SpacChip />}
                         {source === 'sample' && <ExampleChip />}
                       </div>
                     </div>
@@ -290,7 +315,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
                   <td className={`px-3 py-2 ${toneClass(ipo.returnSinceIpoPct ?? 0)}`}>{ipo.returnSinceIpoPct !== undefined ? formatSignedPercent(ipo.returnSinceIpoPct) : '-'}</td>
                   <td className="px-3 py-2">{ipo.revenueTtmUsdM ? billions(ipo.revenueTtmUsdM) : '-'}</td>
                   <td className={`px-3 py-2 ${toneClass(ipo.revenueGrowthPct ?? 0)}`}>{ipo.revenueGrowthPct !== undefined ? formatPercent(ipo.revenueGrowthPct) : '-'}</td>
-                  <td className={`px-3 py-2 ${ipo.profitable ? 'text-positive' : 'text-ink-3'}`}>{ipo.profitable ? '●' : '○'}</td>
+                  <td className={`px-3 py-2 ${ipo.profitable ? 'text-positive' : 'text-ink-3'}`}>{ipo.profitable ? '●' : Number.isFinite(ipo.netIncomeUsdM ?? Number.NaN) ? '○' : '-'}</td>
                   <td className="px-3 py-2 text-ink-2">{ipoCategoryLabel(ipo.category)}</td>
                 </tr>
               ))}
@@ -308,6 +333,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
                   <div className="min-w-0">
                     <p className="md:truncate font-mono font-semibold text-ink">{ipo.companyName}</p>
                     <p className="font-mono text-[10px] max-md:text-xs text-ink-3">{ipo.symbol} · {ipo.ipoDate}</p>
+                    {isSpacUnit(ipo) && <SpacChip />}
                     {source === 'sample' && <ExampleChip />}
                   </div>
                 </div>

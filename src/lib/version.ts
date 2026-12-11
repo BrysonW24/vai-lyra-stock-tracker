@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.200.110',
+    date: '2026-12-11',
+    title: 'The IPO page marks blank SPAC shells, and no book reads as no book',
+    highlights: [
+      'On the IPO page, blank SPAC units are marked as such and listed after the real companies. Pre-profit says not available instead of 0 when there are no profit figures, the sector count uses the right plural, a dash is explained once, and the sector filter lists only sectors that have a deal.',
+      'Charts says No book yet when you have no holdings, instead of Book $0.00.',
+    ],
+  },
+  {
     version: '0.199.0',
     date: '2026-12-11',
     title: 'Train 43: self-hosted logos, an empty book said once, themed learning path, a CI gate for conflict markers',
