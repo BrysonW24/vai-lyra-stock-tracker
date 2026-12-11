@@ -138,7 +138,7 @@ describe('on a phone the menu can be read and tapped', () => {
 
   it('gives the Simple and Full switch 44px buttons, and shows no pin in Simple view', async () => {
     const { ViewModeToggle } = await vi.importActual<typeof import('@/components/simple/ViewModeToggle')>('@/components/simple/ViewModeToggle');
-    render(<ViewModeToggle mode="simple" />);
+    render(<ViewModeToggle mode="simple" hint={false} />);
     const [simple, full] = [screen.getByText('Simple'), screen.getByText('Full')];
     for (const button of [simple, full]) expect(button.className).toContain('max-sm:min-h-11');
     cleanup();
