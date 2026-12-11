@@ -1,26 +1,16 @@
 'use client';
 
 /**
- * Dividends and splits for the names in the reader's book, from Yahoo's price history. In Solo the
- * book is read from this browser; only ticker symbols are asked about.
+ * Dividends and splits for the resolved holdings shown by Portfolio. Only ticker symbols are
+ * requested from Yahoo; split explanations come from the same holdings as the displayed values.
  */
 import { useEffect, useState } from 'react';
 import { clockTime } from '@/lib/format';
 import { localDayIso } from '@/lib/local-day';
-import { holdingSplit, splitNote } from '@/lib/holding-splits';
-import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import type { Dividend } from '@/lib/market/corporate-actions';
 import { holdingsKey, requestHoldingActions, type ActionsBySymbol } from '@/lib/request-holding-actions';
 import { panelClass } from '@/lib/ui';
 import type { DashboardData } from '@/types/scanner';
-
-interface Held {
-  symbol: string;
-  quantity: number;
-  averagePrice: number;
-  purchaseDate?: string | null;
-  splitNote?: string;
-}
 
 const DAY_MS = 86_400_000;
 const date = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -31,21 +21,8 @@ const money = (dividend: Dividend, currency: string | null) =>
 const EX_DATE_ZONE = 'America/New_York';
 
 export function DividendsPanel({ data }: { data: Pick<DashboardData, 'mode' | 'portfolio'> }) {
-  const [held, setHeld] = useState<Held[]>([]);
+  const held = data.portfolio;
   const [actions, setActions] = useState<ActionsBySymbol | null | 'loading'>('loading');
-  const account = data.mode === 'supabase';
-
-  useEffect(() => {
-    const sync = () => {
-      const local = account ? [] : loadLocalHoldings().map((h) => ({ symbol: h.symbol, quantity: h.quantity, averagePrice: h.averageBuyPrice, purchaseDate: h.purchaseDate }));
-      // The demo tour shows its sample book until the visitor saves a holding of their own.
-      setHeld(account || (data.mode !== 'solo' && local.length === 0) ? data.portfolio : local);
-    };
-    sync();
-    window.addEventListener(PORTFOLIO_CHANGED_EVENT, sync);
-    return () => window.removeEventListener(PORTFOLIO_CHANGED_EVENT, sync);
-  }, [account, data.mode, data.portfolio]);
-
   const key = holdingsKey(held);
   useEffect(() => {
     if (!key) return;
@@ -68,18 +45,18 @@ export function DividendsPanel({ data }: { data: Pick<DashboardData, 'mode' | 'p
   const loaded = actions !== null && actions !== 'loading' ? actions : null;
   const readAt = loaded ? Object.values(loaded).flatMap((entry) => (entry ? [entry.readAt] : [])).sort()[0] : undefined;
   const symbols = [...new Set(held.map((h) => h.symbol))].sort();
-  const notes = held.flatMap((holding) => {
-    if (account) return holding.splitNote ? [holding.splitNote] : [];
-    const known = loaded?.[holding.symbol];
-    const note = known ? splitNote(holding.symbol, holding.quantity, holdingSplit(holding, known, today)) : null;
-    return note ? [note] : [];
-  });
+  const notes = held.flatMap((holding) => holding.splitNote ? [holding.splitNote] : []);
 
   return (
     <section className={`${panelClass} mb-28 space-y-2 p-3 xl:mb-6`} aria-labelledby="dividends-title">
       <h2 id="dividends-title" className="text-sm font-semibold text-ink">
         Dividends and splits
       </h2>
+      {notes.map((note) => (
+        <p key={note} className="rounded-cell border border-accent-border bg-accent-tint px-2 py-1.5 text-xs leading-relaxed text-accent">
+          {note}
+        </p>
+      ))}
       {actions === 'loading' ? (
         <p className="text-xs text-ink-3">Reading dividend and split history…</p>
       ) : !loaded ? (
@@ -94,11 +71,6 @@ export function DividendsPanel({ data }: { data: Pick<DashboardData, 'mode' | 'p
               ? 'This source does not list every upcoming dividend date. Those it has are marked Upcoming.'
               : 'Upcoming dividend dates are not available from this source. A dividend appears here from its ex-date.'}
           </p>
-          {notes.map((note) => (
-            <p key={note} className="rounded-cell border border-accent-border bg-accent-tint px-2 py-1.5 text-xs leading-relaxed text-accent">
-              {note}
-            </p>
-          ))}
           <ul className="divide-y divide-line">
             {symbols.map((symbol) => {
               const known = loaded[symbol];
