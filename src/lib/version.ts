@@ -23,11 +23,26 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.200.241',
+    version: '0.202.241',
     date: '2026-12-11',
     title: 'Welcome drawings keep their whole caption on a phone',
     highlights: [
       'Welcome drawings fit on a phone: On a 375px screen three captions under the "From signal to self-driving research" drawings were cut off (the scoring one lost "TREND 15 · VOL 15"). Each caption now sits on two centred lines inside its drawing, still at 12px, and the RISK and SIZE labels no longer run over the edges of their boxes.',
+    ],
+  },
+  {
+    version: '0.202.0',
+    date: '2026-12-11',
+    title: 'Train 46: a plain portfolio first view, one-step setup links, story counts, contrast and wording fixes',
+    highlights: [
+      'Portfolio opens on what your book is worth, in plain words: Portfolio opens on the total, the gain or loss since you bought with a line saying that is before tax and price only, and each holding by name, plan, share of the book, value, gain and time held; cost, quantity, signal, RSI, MACD, risk and action are behind More columns and More about your book.',
+      'Migration headers match the live database: Migrations 062, 087, 089 and 091 now say they are applied to the live database. Words only, no change to the database.',
+      'Cybersecurity page no longer names GlobalFoundries: The trusted-foundry description on the cybersecurity theme named GlobalFoundries, a chip foundry that now sits on the semiconductors theme only. It now says DMEA-accredited fabs in the US.',
+      'The market story counts each source once: Home no longer says Drew on 5 sources when Yahoo Finance supplied two of them; each outlet is counted once. The latest-headlines note is shown once, not twice.',
+      'The accelerating pill reads clearly in light: On Themes, the green accelerating pill and the Research tag are a step darker in the light theme, so they read clearly on every background.',
+      'No buy prompt outside recommendation mode: The chip beside a ticker\'s status no longer says "buy review" when recommendation mode is off: it says "setup open", the reading the engine made. "Do not add" and "hold" there now read "weakening" and "no signal" too.',
+      'A setup link from Home opens one step and brings you back: Add what you own, Add a name to watch and the setup checklist open that one step and return home when it is saved, instead of running on through every setup question again.',
+      'The account menu stops offering Sign out to someone who is not signed in: The account menu offers Sign out only once a session is confirmed, and says Not signed in otherwise.',
     ],
   },
   {

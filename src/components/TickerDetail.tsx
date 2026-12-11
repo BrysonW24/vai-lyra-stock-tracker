@@ -14,7 +14,7 @@ import { SessionOpenNote } from '@/components/tickers/SessionOpenNote';
 import { PriceAsOfTile } from '@/components/PriceAsOfTile';
 import { FigureSource } from '@/components/FigureSource';
 import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
-import { stateLabel } from '@/lib/portfolio-actions';
+import { ActionStateChip } from '@/components/ActionStateChip';
 import { isStoredRead, STORED_BARS_LINE } from '@/lib/bar-basis';
 
 interface TickerDetailProps {
@@ -86,9 +86,7 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-mono text-3xl font-semibold tracking-normal text-ink">{signal.symbol}</h1>
               <StatusBadge status={signal.status} />
-              <span className="rounded border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-accent">
-                {stateLabel(signal.actionState, signal.actionState === 'do_not_add' || signal.actionState === 'hold')}
-              </span>
+              <ActionStateChip actionState={signal.actionState} className="rounded border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-accent" />
               <span className="rounded border border-line-strong bg-panel px-2 py-1 font-mono text-xs text-ink-2">
                 {signal.lifecycleState.replaceAll('_', ' ')}
               </span>
