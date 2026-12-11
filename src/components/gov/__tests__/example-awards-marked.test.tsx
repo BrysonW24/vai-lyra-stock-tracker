@@ -21,6 +21,8 @@ describe('awards page shows no made-up rows', () => {
     const empty = getByTestId('awards-empty');
     expect(empty.textContent).toContain('USAspending.gov');
     expect(empty.textContent).toContain('AusTender');
+    expect(empty.textContent).toContain('Last attempted');
+    expect(empty.textContent).not.toContain('nothing matched');
     for (const a of sample) expect(container.textContent).not.toContain(a.summary);
     expect(container.querySelectorAll('a[href*="/tickers/"]')).toHaveLength(0);
     expect(sampleTickers.length).toBeGreaterThan(0);

@@ -117,7 +117,7 @@ function NoLiveAwards({ fetchedAt }: { fetchedAt: string }) {
       </p>
       <p>Australian awards from AusTender and GrantConnect are not connected yet.</p>
       {fetchedAt && (
-        <p suppressHydrationWarning className="font-mono text-[10px] text-ink-dim">Last checked {relativeTime(fetchedAt)}: nothing matched.</p>
+        <p suppressHydrationWarning className="font-mono text-[10px] text-ink-dim">Last attempted {relativeTime(fetchedAt)}. No award records are available.</p>
       )}
     </div>
   );
