@@ -6,13 +6,22 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.211.0] - 2026-12-11
+## [0.212.0] - 2026-12-11
 
 Unavailable model steps explain when they can be used.
 
 ### Changed
 
 - Model Lab keeps queued run steps and planned outcome options in the keyboard path, names why they cannot open yet, and prevents them from changing the run.
+
+## [0.211.0] - 2026-12-11
+
+Saved Briefing choices and clearer Trade log answers.
+
+### Changed
+
+- Briefing reads the company sizes saved to a signed-in account, including on a new device, and orders matching items first within their group. Solo keeps using the choice saved on its device.
+- Ask Lyra describes the Trade log and its labels from the page facts for a beginner, without claiming to see trades that were never logged.
 
 ## [0.210.0] - 2026-12-11
 
@@ -4541,7 +4550,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.211.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.212.0...HEAD
+[0.212.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.211.0...v0.212.0
 [0.211.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.210.0...v0.211.0
 [0.210.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.209.0...v0.210.0
 [0.209.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.0...v0.209.0

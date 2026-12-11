@@ -5,7 +5,7 @@
  * had no title of their own, and a dozen screens had no main heading. One pattern now: the page
  * sets its own words, the layout adds " · Lyra", and each screen has one h1 saying the same words.
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -20,6 +20,14 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock('next/font/google', () => new Proxy({}, { get: () => () => ({ className: '', variable: '' }) }));
+// Heading coverage should not wait on the live USAspending retry path under CI load.
+vi.mock('@/lib/ingestion/usaspending', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/ingestion/usaspending')>()),
+  resolveGovAwards: async () => ({
+    awards: [], source: 'none', fetchedAt: '', liveAwardCount: 0,
+    recipientsQueried: 0, recipientsSucceeded: 0, recipientsWithAwards: 0, readStatus: 'complete',
+  }),
+}));
 // The shell is the menu and top bar; a page's own heading is what is read here.
 vi.mock('@/components/AppShell', () => ({ AppShell: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
 
@@ -102,8 +110,8 @@ describe('one main heading a screen', () => {
     ['/wire', () => import('@/app/wire/page')],
   ] as const)('%s has exactly one, and it says what the tab says', async (_route, load) => {
     const page = (await load()) as unknown as { metadata: Meta; default: (props: object) => ReactNode | Promise<ReactNode> };
-    render(<>{await page.default({ searchParams: Promise.resolve({}) })}</>);
-    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual([titleOf(page.metadata)]);
+    const view = render(<>{await page.default({ searchParams: Promise.resolve({}) })}</>);
+    expect(within(view.container).getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual([titleOf(page.metadata)]);
   });
 
   it('/education still has one main heading after the beginner walkthrough opens', async () => {
