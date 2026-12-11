@@ -19,7 +19,7 @@ const yahooBody = (symbol: string, price: number) =>
             currency: 'USD',
             exchangeName: 'NMS',
             regularMarketPrice: price,
-            regularMarketTime: 1796941200,
+            regularMarketTime: 1765414800,
             chartPreviousClose: price - 1,
             shortName: `${symbol} Inc.`,
           },
