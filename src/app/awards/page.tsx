@@ -1,4 +1,5 @@
 import { AppShell } from '@/components/AppShell';
+import { PageHeading } from '@/components/PageHeading';
 import { GovAwardsView } from '@/components/gov/GovAwardsView';
 import { getDashboardData } from '@/lib/data';
 import { resolveGovAwards } from '@/lib/ingestion/usaspending';
@@ -15,6 +16,7 @@ export default async function AwardsPage() {
   return (
     <AppShell data={data}>
       <div className="space-y-3 pb-28 xl:pb-6">
+        <PageHeading>Gov Awards</PageHeading>
         <GovAwardsView
           awards={awards.awards}
           source={awards.source}
