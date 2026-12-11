@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.198.148',
+    date: '2026-12-11',
+    title: 'Trade Plan says why its list is empty',
+    highlights: [
+      'When no name can be planned, Trade Plan now says why above the empty list: every name on screen is sample data, and a sample price is not a price to size a trade from, or no name has been scored yet.',
+    ],
+  },
+  {
     version: '0.198.0',
     date: '2026-12-11',
     title: 'Train 42: awards show live rows only, readable buttons and contrast, company-size radar order, a quick search on unscored names',
