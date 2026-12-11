@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.211.1',
+    date: '2026-12-11',
+    title: 'Whole-number strategy rules refuse fractions',
+    highlights: [
+      'Setup and Strategy Lab now refuse fractional RSI values in whole-number rules, explain why, and keep the previous rule instead of silently truncating the entry.',
+    ],
+  },
+  {
     version: '0.211.0',
     date: '2026-12-11',
     title: 'Saved Briefing choices and clearer Trade log answers',
