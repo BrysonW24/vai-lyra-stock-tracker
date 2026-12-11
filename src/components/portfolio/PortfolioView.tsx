@@ -4,7 +4,6 @@ import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { localDayIso } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
 import { costBasisText } from '@/lib/cost-basis';
-import { useBookRate } from '@/lib/use-book-rate';
 import { bookOf, bookTotals, isPriced, totalsByCurrency, unpricedNote, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal } from '@/lib/portfolio-totals';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
