@@ -82,6 +82,42 @@ describe('POST /api/ai/chat with the free pool', () => {
     expect(mocks.answerWith.mock.calls[0][0]).toMatchObject({ source: 'free_pool', apiKey: '' });
   });
 
+  it('grounds free and reader-key providers in the same scan instant in each reader zone', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2026-12-11T01:00:00Z'));
+      const finishedAt = '2026-12-11T00:32:00Z';
+      mocks.data = {
+        ...demoDashboardData,
+        mode: 'solo',
+        portfolio: [],
+        watchlist: [],
+        latestRun: { ...demoDashboardData.latestRun, finishedAt },
+      } as DashboardData;
+
+      const free = await ask('When were these prices read?', { timezone: 'Australia/Sydney' });
+      expect(free).toMatchObject({ ok: true, answeredBy: 'free_pool' });
+      expect(mocks.answerWith.mock.calls.at(-1)?.[0]).toMatchObject({ source: 'free_pool', apiKey: '' });
+      expect(mocks.answerWith.mock.calls.at(-1)?.[0]).not.toHaveProperty('houseFallback');
+      expect(shown()).toContain('LAST SCAN: 28 minutes ago.');
+      expect(shown()).toContain('11 Dec 2026, 11:32 am (Australia/Sydney)');
+      expect(shown()).toContain('Scores are worked out on daily bars');
+
+      mocks.answerWith.mockResolvedValue({ ok: true, text: 'The figures are from the last scan.', provider: 'openai', model: 'reader-model', usage: null, costUsd: 0, via: 'user' });
+      const readerKey = await ask('When were these prices read?', {
+        ai: { ...AI, provider: 'openai', apiKey: 'synthetic-reader-key' },
+        timezone: 'America/New_York',
+      });
+      expect(readerKey).toMatchObject({ ok: true, answeredBy: 'user' });
+      expect(mocks.answerWith.mock.calls.at(-1)?.[0]).toMatchObject({ source: 'user', apiKey: 'synthetic-reader-key' });
+      expect(shown()).toContain('10 Dec 2026, 7:32 pm (America/New_York)');
+      expect(shown()).toContain('LAST SCAN: 28 minutes ago.');
+      expect(shown()).toContain('Scores are worked out on daily bars');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("gives the engine's figures, not an error, when the pool is used up", async () => {
     mocks.answerWith.mockResolvedValue(failed('free_pool_exhausted', 'free_pool'));
     const reply = await ask(`How is ${live.symbol} looking?`);
