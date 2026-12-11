@@ -17,13 +17,14 @@ export function WatchlistCounts({ rows }: { rows: readonly Row[] }) {
   if (rows.length === 0) return null;
   const approaching = rows.filter((row) => row.triggerState === 'approaching').length;
   const triggered = rows.filter((row) => row.triggerState === 'triggered').length;
-  const scored = rows.filter((row) => row.scanned !== false).length;
-  const best = Math.max(...rows.map((row) => row.signalScore), 0);
+  const scoredRows = rows.filter((row) => row.scanned !== false && Number.isFinite(row.signalScore));
+  const scored = scoredRows.length;
+  const best = scored > 0 ? Math.max(...scoredRows.map((row) => row.signalScore)) : null;
   const tiles: [string, string, string, string][] = [
     ['Watching', String(rows.length), 'text-ink', 'Every name on your watchlist.'],
     ['Approaching', String(approaching), 'text-accent', APPROACHING_RULE],
     ['Triggered', String(triggered), triggered > 0 ? 'text-positive' : 'text-ink-3', 'Names whose price or score has reached the level you set.'],
-    ['Best setup', String(best), 'text-ink', 'The highest setup score (0-100) among your names in the last scan.'],
+    ['Best setup', best === null ? '-' : String(best), best === null ? 'text-ink-3' : 'text-ink', 'The highest Setup score among names with a measured score. A dash means none is scored yet. A hand-added account name can use its personal alert scan score.'],
     ['Scored', String(scored), 'text-blue-focus', 'Your names that Lyra scans and scores. The rest are priced but not scored.'],
   ];
   return (
