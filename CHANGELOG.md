@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.211.506] - 2026-12-11
+
+Book loading and card recovery are clearer.
+
+### Changed
+
+- Simple Home names the book loading and price reading states while the book is being read.
+- A failed Simple Home book card offers Try again while the rest of Home stays available.
+
 ## [0.211.0] - 2026-12-11
 
 Saved Briefing choices and clearer Trade log answers.
@@ -4542,7 +4551,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.211.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.211.506...HEAD
+[0.211.506]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.211.0...v0.211.506
 [0.211.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.210.0...v0.211.0
 [0.210.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.209.0...v0.210.0
 [0.209.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.0...v0.209.0

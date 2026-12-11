@@ -82,7 +82,7 @@ export function SimpleBook({ data }: { data: DashboardData }) {
           <ListRow title="" loading />
           <ListRow title="" loading />
         </ul>
-        <span className="sr-only">{localRead ? 'Reading prices' : 'Loading your book'}</span>
+        <p role="status" className="text-sm text-ink-2">{localRead ? 'Reading prices for your book' : 'Loading your book'}</p>
       </div>
     );
   }
