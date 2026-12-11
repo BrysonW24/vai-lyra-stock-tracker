@@ -103,26 +103,25 @@ describe('Government awards (V4-065)', () => {
     { ...base, id: 'us-chips-fab', region: 'US', agency: 'US example agency', amount: '$5.2B', date: '2026-05-01' },
   ];
 
-  it('lists live awards apart from the examples, live first', () => {
+  it('lists only the live awards, never the examples (V4-059)', () => {
     const { container } = render(<GovAwardsView awards={awards} source="mixed" fetchedAt="2026-12-10T00:00:00Z" liveAwardCount={1} />);
     const text = container.textContent ?? '';
-    expect(text.indexOf('Live: United States, from USAspending')).toBeGreaterThan(-1);
-    expect(text.indexOf('Live agency')).toBeLessThan(text.indexOf('Examples, not a live feed'));
-    expect(text.indexOf('Examples, not a live feed')).toBeLessThan(text.indexOf('AU example agency'));
-    expect(text.indexOf('Examples, not a live feed')).toBeLessThan(text.indexOf('US example agency'));
+    expect(text).toContain('Live: United States, from USAspending');
+    expect(text).toContain('Live agency');
+    expect(text).not.toContain('AU example agency');
+    expect(text).not.toContain('US example agency');
   });
 
   it('names the currency of every amount', () => {
     render(<GovAwardsView awards={awards} source="mixed" liveAwardCount={1} />);
     expect(screen.getByText('US$12M')).toBeTruthy();
-    expect(screen.getByText('US$5.2B')).toBeTruthy();
-    expect(screen.getByText('A$4.6B')).toBeTruthy();
-    expect(screen.queryByText('$5.2B')).toBeNull();
+    expect(screen.queryByText('$12M')).toBeNull();
   });
 
-  it('with no live rows says the whole list is examples', () => {
+  it('with no live rows shows the empty state instead of examples', () => {
     const { container } = render(<GovAwardsView awards={awards.slice(1)} source="sample" />);
     expect(container.textContent).not.toContain('Live: United States');
-    expect(container.textContent).toContain('Examples, not a live feed: the awards below are dated May and June 2026.');
+    expect(container.textContent).not.toContain('example agency');
+    expect(container.textContent).toContain('No live awards yet');
   });
 });
