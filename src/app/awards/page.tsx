@@ -20,6 +20,9 @@ export default async function AwardsPage() {
           source={awards.source}
           fetchedAt={awards.fetchedAt}
           liveAwardCount={awards.liveAwardCount}
+          readStatus={awards.readStatus}
+          recipientsSucceeded={awards.recipientsSucceeded}
+          recipientsQueried={awards.recipientsQueried}
         />
       </div>
     </AppShell>
