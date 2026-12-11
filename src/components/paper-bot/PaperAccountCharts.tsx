@@ -105,7 +105,8 @@ function DonutChart({ slices }: { slices: { label: string; pct: number; color: s
 
   return (
     <div className="flex items-center gap-4">
-      <svg viewBox="0 0 104 104" className="h-[104px] w-[104px] shrink-0">
+      {/* Drawn at 128px from a 104-unit box, so the centre labels paint at about 12-13px (row 618). */}
+      <svg viewBox="0 0 104 104" className="h-[128px] w-[128px] shrink-0">
         {arcs.map(a => (
           <path key={a.label} d={a.d} fill={a.color}
             opacity={hovered && hovered !== a.label ? 0.25 : 1}
@@ -113,10 +114,10 @@ function DonutChart({ slices }: { slices: { label: string; pct: number; color: s
             onMouseEnter={() => setHovered(a.label)} onMouseLeave={() => setHovered(null)} />
         ))}
         {/* SVG fill= attrs cannot resolve var(): byte-copies of ink / ink-dim (P0/P2 precedent) */}
-        <text x={cx} y={cy - 5} textAnchor="middle" fill="#eef3f8" fontSize={9} fontWeight={700}>
+        <text x={cx} y={cy - 5} textAnchor="middle" fill="#eef3f8" fontSize={10.5} fontWeight={700}>
           {active ? active.label : `${slices.length}`}
         </text>
-        <text x={cx} y={cy + 8} textAnchor="middle" fill="#5e6b78" fontSize={7.5}>
+        <text x={cx} y={cy + 8} textAnchor="middle" fill="#5e6b78" fontSize={10}>
           {active ? `${active.pct.toFixed(1)}%` : 'positions'}
         </text>
       </svg>
