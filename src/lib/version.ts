@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.195.6',
+    date: '2026-12-10',
+    title: 'Split-era holdings explain their own figures',
+    highlights: [
+      "A holding bought before a share split now says on its row whether its shares and price were counted in today's shares, are used as saved because the price already looks like today's shares, or are left out because Lyra cannot tell. The cost basis card carries a one-line footnote pointing at those notes.",
+    ],
+  },
+  {
     version: '0.195.2',
     date: '2026-12-10',
     title: 'A holding says whether its figures are split-adjusted',

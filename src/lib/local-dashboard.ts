@@ -8,7 +8,7 @@ import type {
   WatchlistRow,
 } from '@/types/scanner';
 import type { LocalHolding } from '@/lib/local-portfolio';
-import { inNewShares, splitNote, type HoldingSplit } from '@/lib/holding-splits';
+import { holdingSplitNote, inNewShares, type HoldingSplit } from '@/lib/holding-splits';
 import { dayChangeOf } from '@/lib/day-change';
 import { readLevel, type SplitHistory } from '@/lib/level-splits';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
@@ -128,7 +128,7 @@ export function buildLocalPortfolioHoldings(
       currency: currencyForSymbol(holding.symbol, quote?.currency),
       retired: quote?.retired === true,
       splitCheck,
-      splitNote: splitNote(recorded.symbol, recorded.quantity, split) ?? undefined,
+      splitNote: holdingSplitNote(recorded.symbol, recorded.quantity, split) ?? undefined,
     };
   });
 
