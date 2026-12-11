@@ -33,6 +33,7 @@ Today totals agree, workers read every page, and explanations are clearer.
 - The model overview lists the implemented methods and links to the current catalogue.
 - Ask Lyra uses the same completed scan time Home uses and can give the date and time in your time zone.
 - The small-caps page starts shorter on a tablet: its long value-chain map and research backend open when requested, and selecting a shortlist name still reveals the matching chain.
+- Without an account or your own AI key, opening the Daily Brief checks for an optional free explanation using market lines only. Changes to your device-held book do not repeat that check. Tapping to write the brief still follows your Include my book choice.
 
 ## [0.209.0] - 2026-12-11
 
