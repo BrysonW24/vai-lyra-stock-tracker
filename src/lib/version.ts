@@ -28,6 +28,7 @@ export const RELEASES: Release[] = [
     title: 'Any company opens with its price; the scan counts say what they count',
     highlights: [
       "A name Lyra does not score opens with its name and the exchange's own price, read by the server with its source and time, and says plainly there is no score or chart. The radar, the metric strip and the not-scanned page say how many names Lyra scores, and the Updates page counts the same list. The type-ahead leads with names Lyra scores. Scan wording now says the scan runs about every 30 minutes.",
+      'Settings on an account now opens on the names Lyra scores, says how many of the listed names that is, and folds the rest, the same shape and the same counts as Solo.',
     ],
   },
   {
