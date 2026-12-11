@@ -8,11 +8,12 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [0.210.0] - 2026-12-11
 
-Today uses the same converted book total.
+Today totals agree and worker reads reach every page.
 
 ### Changed
 
 - Today uses the dated exchange rate already carried by the book, so a mixed-currency holding total and its holding count agree with the other book surfaces.
+- Events, scout, chat-gap, content-review, daily-read and institutional workers page ordered reads beyond 1,000 rows, so older names and prior records do not silently disappear.
 
 ## [0.209.0] - 2026-12-11
 

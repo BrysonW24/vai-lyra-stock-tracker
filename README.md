@@ -442,7 +442,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
-0.210.0  2026-12-11  Today uses the same converted book total
+0.210.0  2026-12-11  Today totals agree and worker reads reach every page
 0.209.0  2026-12-11  Prices with sources, tables that fit, and clearer account pages
 0.208.0  2026-12-11  Train 52: 44px touch targets, plainer onboarding and welcome, company figures with sources, RSI boxes that refuse bad numbers, and more
 0.207.0  2026-12-11  Train 51: the price tile says which session, replay for Strategy and Markets, dividends read stored rows first, and more
