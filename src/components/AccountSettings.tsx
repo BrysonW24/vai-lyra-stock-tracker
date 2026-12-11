@@ -26,7 +26,7 @@ import {
 } from '@/lib/account';
 import { DELETE_ACCOUNT_PROMPT } from '@/lib/account-delete-prompt';
 import { SOLO_TRADE_SENT } from '@/lib/solo-trade-words';
-import { isSupabaseConfigured } from '@/lib/supabase/client';
+import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { syncAccountProfile } from '@/lib/sync-onboarding';
 import { loadInterest, saveInterest, registerInterest } from '@/lib/interest';
 import { ClearLocalDataSheet, DownloadCopyButton } from '@/components/account/ClearLocalDataSheet';
@@ -160,6 +160,17 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
   const [privacyNote, setPrivacyNote] = useState<string | null>(null);
   const [clearOpen, setClearOpen] = useState(false);
   const closeClear = useCallback(() => setClearOpen(false), []);
+  // Export and delete act on an account; a reader with no session has none to export or delete.
+  const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => {
+    const supabase = isSupabaseConfigured() ? createSupabaseBrowserClient() : null;
+    if (!supabase) return;
+    let live = true;
+    supabase.auth.getSession().then(({ data }) => live && setSignedIn(Boolean(data.session))).catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
   const emojiInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -748,11 +759,11 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
               >
                 <Trash2 size={13} /> {CLEAR_LOCAL_LABEL}
               </button>
-              {isSupabaseConfigured() && (
+              {isSupabaseConfigured() && signedIn && (
                 <>
                   <a
                     href="/api/account/export"
-                    className="inline-flex items-center gap-1.5 rounded-cell border border-line-strong bg-panel px-3 py-2 text-xs font-medium text-blue-info transition hover:bg-blue-tint"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-cell border border-line-strong bg-panel px-3 py-2 text-xs font-medium text-blue-info transition hover:bg-blue-tint"
                   >
                     <ClipboardPaste size={13} /> Export my data
                   </a>
@@ -760,7 +771,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
                     type="button"
                     onClick={deleteServerAccount}
                     disabled={serverDeleteBusy}
-                    className="inline-flex items-center gap-1.5 rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-xs font-medium text-negative transition hover:bg-negative/15 disabled:opacity-40"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-xs font-medium text-negative transition hover:bg-negative/15 disabled:opacity-40"
                   >
                     <Trash2 size={13} /> {serverDeleteBusy ? 'Deleting…' : 'Delete my account data'}
                   </button>
