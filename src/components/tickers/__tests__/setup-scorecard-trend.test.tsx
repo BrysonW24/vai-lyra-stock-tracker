@@ -45,3 +45,14 @@ describe('row 570: band words follow the reading', () => {
     expect(text).not.toContain('wants 0.8x+');
   });
 });
+
+it.each([
+  [{ scoredOn: 'hourly' }, false, 'hourly bars'],
+  [{ scoredOn: 'daily' }, true, 'daily bars'],
+  [{ sample: true }, true, 'bars'],
+] as const)('renders the actual lookback units for %j', (basis, solo, units) => {
+  const signal = { ...sig, ...basis, score: 40, status: 'no_signal', scoreBreakdown: { rsiScore: 10, macdScore: 10, priceLocationScore: 10, trendScore: 10, volumeScore: 0 } } as SignalRow;
+  const text = render(<SetupScorecard signal={signal} solo={solo} />).container.textContent;
+  expect(text).toContain(`low over 60 ${units}`);
+  expect(text).toContain(`moving average of 200 ${units}`);
+});
