@@ -134,9 +134,7 @@ test.describe('someone already set up', () => {
     expect(problems).toEqual([]);
   });
 
-  // Open bug from the 7 Dec 2026 walk: an error answer with a JSON body (the route's own 429) crashes
-  // the page. Move '/track-record' into the list below when that is fixed.
-  test.fixme('/track-record stays up when its API fails', async ({ page }) => {
+  test('/track-record stays up when its API fails', async ({ page }) => {
     await page.route('**/api/track-record*', (r) => r.fulfill({ status: 429, json: { ok: false } }));
     await page.goto('/track-record');
     await expect(page.getByText('Could not load the track record right now.')).toBeVisible();
