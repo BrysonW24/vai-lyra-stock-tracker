@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown, Check } from 'lucide-react';
 
 /**
@@ -48,6 +48,7 @@ export function LabSelect({
   compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const reasonPrefix = useId();
   const ref = useRef<HTMLDivElement>(null);
   const selected = options.find((o) => o.value === value) ?? options[0];
 
@@ -95,13 +96,15 @@ export function LabSelect({
           <ul className="max-h-72 overflow-y-auto py-1">
             {options.map((o) => {
               const active = o.value === value;
+              const reasonId = `${reasonPrefix}-${o.value}-reason`;
               return (
                 <li key={o.value}>
                   <button
                     type="button"
                     role="option"
                     aria-selected={active}
-                    disabled={o.disabled}
+                    aria-disabled={Boolean(o.disabled)}
+                    aria-describedby={o.disabled ? reasonId : undefined}
                     onClick={() => {
                       if (o.disabled) return;
                       onChange(o.value);
@@ -120,7 +123,7 @@ export function LabSelect({
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block break-words text-[13px] text-ink-title">{o.label}</span>
-                      {o.sub ? <span className="block break-words text-[11px] text-ink-3">{o.sub}</span> : null}
+                      {o.sub || o.disabled ? <span id={o.disabled ? reasonId : undefined} className="block break-words text-[11px] text-ink-3">{o.sub ?? 'Not available yet.'}</span> : null}
                     </span>
                     {o.badge ? <Badge text={o.badge.text} tone={o.badge.tone} /> : null}
                   </button>
