@@ -10,6 +10,7 @@ import { getIntelligenceLive } from '@/lib/intelligence-live';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { isRetired } from '@/lib/retired-symbols';
 import { listedCount } from '@/lib/scan-coverage';
+import { lookupMarketQuote } from '@/lib/market/quote';
 
 interface TickerPageProps {
   params: Promise<{
@@ -40,6 +41,9 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   // isRetired also knows the names retired by hand, which is all a copy with no database has.
   const retired = (data.retiredSymbols?.includes(symbol.toUpperCase()) ?? false) || (await isRetired(symbol));
   if (!signal || retired) {
+    // Any listed name opens with its price: read here, with its source and time, never a score.
+    const quote = retired ? null : await lookupMarketQuote(symbol).catch(() => null);
+    const priceRead = quote?.valid && quote.price ? { valid: true, price: quote.price, currency: quote.currency, name: quote.name, asOf: quote.asOf ?? new Date().toISOString() } : null;
     return (
       <AppShell data={data}>
         <TickerNotScanned
@@ -48,6 +52,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           accountLots={(data.portfolio ?? []).filter((row) => row.symbol.toUpperCase() === symbol.toUpperCase()).map((row) => ({ quantity: row.quantity, averagePrice: row.averagePrice }))}
           scannedCount={data.signals.length}
           listedCount={listedCount()}
+          priceRead={priceRead}
           examples={data.signals.slice(0, 6).map((s) => ({ symbol: s.symbol, companyName: s.companyName }))}
         />
       </AppShell>

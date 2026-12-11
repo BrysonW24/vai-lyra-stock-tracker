@@ -5,12 +5,15 @@ import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfoli
 import { ownedLine, type OwnedLine } from '@/components/OwnedNotScored';
 import { requestTickerLookup } from '@/lib/request-quote';
 import { formatCurrency } from '@/lib/format';
+import { SourceLink } from '@/components/SourceLink';
 
-interface Lookup {
+export interface Lookup {
   valid: boolean;
   price?: number | null;
   currency?: string | null;
   name?: string | null;
+  /** ISO instant the price is from (server read only). */
+  asOf?: string | null;
 }
 
 /**
@@ -18,9 +21,9 @@ interface Lookup {
  * read in the browser, and says plainly that there is no score or chart for it (row 530). A name the reader
  * holds shows the richer "You hold this" card instead, so this stays quiet then.
  */
-export function NotScannedPrice({ symbol, accountLots = [] }: { symbol: string; accountLots?: OwnedLine[] }) {
+export function NotScannedPrice({ symbol, accountLots = [], initial = null }: { symbol: string; accountLots?: OwnedLine[]; initial?: Lookup | null }) {
   const [held, setHeld] = useState<boolean | null>(null);
-  const [quote, setQuote] = useState<Lookup | null>(null);
+  const [quote, setQuote] = useState<Lookup | null>(initial);
 
   useEffect(() => {
     const read = () =>
@@ -35,7 +38,8 @@ export function NotScannedPrice({ symbol, accountLots = [] }: { symbol: string; 
   }, [symbol, accountLots.length]);
 
   useEffect(() => {
-    if (held !== false) return;
+    // The server already read the price and its time (and a held name is not priced here): no second read.
+    if (held !== false || initial) return;
     let live = true;
     requestTickerLookup(symbol)
       .then((res) => res.json())
@@ -44,7 +48,7 @@ export function NotScannedPrice({ symbol, accountLots = [] }: { symbol: string; 
     return () => {
       live = false;
     };
-  }, [symbol, held]);
+  }, [symbol, held, initial]);
 
   if (held !== false) return null;
   const price = quote?.valid && typeof quote.price === 'number' && quote.price > 0 ? quote.price : null;
@@ -62,6 +66,13 @@ export function NotScannedPrice({ symbol, accountLots = [] }: { symbol: string; 
           `${symbol}'s price could not be read just now.`
         )}
       </p>
+      {price !== null && (
+        <SourceLink
+          name="Yahoo Finance"
+          href={`https://finance.yahoo.com/quote/${encodeURIComponent(symbol)}`}
+          readAt={quote?.asOf ?? null}
+        />
+      )}
       <p className="mt-1 text-[12px] leading-5 text-ink-2">
         Lyra does not score {symbol}, so there is no score, RSI or chart here. The price is the exchange&apos;s own quote, read in your browser.
       </p>

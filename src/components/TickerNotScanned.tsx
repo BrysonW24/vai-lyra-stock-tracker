@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { Radar, SearchX } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
 import { OwnedNotScored, type OwnedLine } from '@/components/OwnedNotScored';
-import { NotScannedPrice } from '@/components/NotScannedPrice';
+import { NotScannedPrice, type Lookup } from '@/components/NotScannedPrice';
 import { scoredOfListed } from '@/lib/scan-coverage';
 
 /**
@@ -17,6 +17,7 @@ export function TickerNotScanned({
   symbol,
   scannedCount,
   listedCount,
+  priceRead = null,
   examples,
   retired = false,
   accountLots = [],
@@ -25,6 +26,8 @@ export function TickerNotScanned({
   scannedCount: number;
   /** How many names Lyra lists (it can price each); with it the page says scored-of-listed, not a bare count. */
   listedCount?: number;
+  /** The server's own read of the name's price and when it was read, so a signed-out visitor sees it with no wait. */
+  priceRead?: Lookup | null;
   examples: { symbol: string; companyName: string }[];
   /** Lyra used to cover this symbol and switched it off - say that, with no name or price. */
   retired?: boolean;
@@ -55,7 +58,7 @@ export function TickerNotScanned({
         </p>
 
         {!retired && <OwnedNotScored symbol={clean} accountLots={accountLots} />}
-        {!retired && <NotScannedPrice symbol={clean} accountLots={accountLots} />}
+        {!retired && <NotScannedPrice symbol={clean} accountLots={accountLots} initial={priceRead} />}
         {!retired && (
           <div className="mx-auto mt-5 max-w-sm">
             <TickerQuickSearch />
