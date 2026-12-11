@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.203.15',
+    date: '2026-12-11',
+    title: 'Ask Lyra no longer invents a watchlist entry',
+    highlights: [
+      'With an empty watchlist Ask Lyra says so, and a sentence naming a scanned stock as a watchlist entry is replaced by the truth; follow-up chips no longer carry internal labels.',
+    ],
+  },
+  {
     version: '0.203.0',
     date: '2026-12-11',
     title: 'Train 47: undo for a removed holding, quiet logo 404s, 44px links, small honesty fixes',

@@ -1,0 +1,63 @@
+/**
+ * The watchlist the model was shown, and a check on what it says about it (board row 511, V9-S060).
+ * With an empty watchlist the scan's own names (the top signals) were being told back as "the only
+ * watchlist entry". The grounding now says plainly when the list is empty, and any sentence that puts
+ * a name on the watchlist that is not in the list the model was shown is replaced by the truth.
+ */
+
+/** The symbols under the WATCHLIST header of the grounding. Empty when it says none, or when there is no header. */
+export function watchlistFromGrounding(system: string): { present: boolean; symbols: Set<string> } {
+  const lines = system.split('\n');
+  const symbols = new Set<string>();
+  let present = false;
+  for (let i = 0; i < lines.length; i++) {
+    const header = /^WATCHLIST(?: \(device-local\))?:(.*)$/.exec(lines[i].trim());
+    if (!header) continue;
+    present = true;
+    for (let j = i + 1; j < lines.length; j++) {
+      const item = /^- ([A-Z0-9.\-^=]{1,12}):/.exec(lines[j].trim());
+      if (!item) break;
+      symbols.add(item[1].toUpperCase());
+    }
+  }
+  return { present, symbols };
+}
+
+/** Every ticker the grounding names on a "- SYM:" line (holdings, watchlist, top signals): the names a reply could mislabel. */
+function namedInGrounding(system: string): Set<string> {
+  const out = new Set<string>();
+  for (const m of system.matchAll(/^- ([A-Z][A-Z0-9.\-]{0,9}):/gm)) out.add(m[1]);
+  return out;
+}
+
+const NEGATION = /\b(?:not|n't|no|none|nothing|empty|without|isn't|aren't)\b/i;
+
+/**
+ * Replace each sentence that puts a name on the watchlist when it is not there. Returns the text and the names found.
+ * The scan's own status "watchlist setup" is not a claim about the reader's list and is left alone.
+ */
+export function guardWatchlistClaims(text: string, system: string): { text: string; wrong: string[] } {
+  const { present, symbols } = watchlistFromGrounding(system);
+  if (!present) return { text, wrong: [] };
+  const known = namedInGrounding(system);
+  const wrong: string[] = [];
+  let replaced = false;
+  const pieces = text.match(/[^.!?\n]+(?:[.!?]+|$)|\n+/g) ?? [text];
+  const out = pieces.map((sentence) => {
+    const claim = sentence.replace(/watchlist[- _]setups?/gi, ' ');
+    if (!/watch ?list/i.test(claim) || NEGATION.test(claim)) return sentence;
+    const named = [...claim.matchAll(/\b([A-Z][A-Z0-9]{0,4}(?:\.[A-Z]{1,2})?)\b/g)].map((m) => m[1]).filter((s) => known.has(s) && !symbols.has(s));
+    if (named.length === 0) return sentence;
+    wrong.push(...named);
+    if (replaced) return '';
+    replaced = true;
+    const lead = /^\s*/.exec(sentence)?.[0] ?? '';
+    return `${lead}${symbols.size === 0 ? 'Your watchlist is empty' : `${named[0]} is not on your watchlist`}.`;
+  });
+  return { text: out.join(''), wrong: [...new Set(wrong)] };
+}
+
+/** A follow-up chip must not carry a machine label ("watchlist-setup", "strong_setup"). */
+export function plainChips(chips: string[]): string[] {
+  return chips.filter((c) => !/\b(?:watchlist|strong)[-_]setups?\b/i.test(c));
+}

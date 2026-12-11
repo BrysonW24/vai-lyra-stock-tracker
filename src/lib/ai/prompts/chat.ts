@@ -1,6 +1,7 @@
 /** Chat answer: the reader's question over the deterministic dashboard. */
 import { UNIVERSE_TICKERS } from '@/lib/universe';
 import { guardProse } from '@/lib/ai/guardrails/prose';
+import { guardWatchlistClaims, plainChips } from '@/lib/ai/watchlist-claims';
 import type { PromptSpec } from '@/lib/ai/model';
 import { LYRA_IDENTITY, LYRA_GUARDRAILS, LYRA_CHAT_FORMAT, composeSystem } from '@/lib/ai/system-prompt';
 
@@ -200,21 +201,23 @@ export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
     // reader's own figures are echoable). Fabricated-figure sentences are stripped; advice and
     // injection echo still block. Suggestion chips are user-voice questions, not factual claims.
     const guarded = guardProse(answer, [rendered.system, rendered.prompt]);
+    const listed = guarded.ok ? guardWatchlistClaims(guarded.text, rendered.system) : null;
     if (!guarded.ok) {
       return {
         status: 'refused',
         reason: `guardrail_block: ${guarded.verdict.blockedReasons.join('; ') || 'empty after strip'}`,
-        value: { text: '', suggestions, action },
+        value: { text: '', suggestions: plainChips(suggestions), action },
         audited: answer,
         flags: guarded.verdict.blockedReasons,
       };
     }
     return {
       status: 'ok',
-      value: { text: guarded.text, suggestions, action },
-      audited: guarded.text,
+      value: { text: listed?.text ?? guarded.text, suggestions: plainChips(suggestions), action },
+      audited: listed?.text ?? guarded.text,
       flags: [
         ...guarded.verdict.warnings,
+        ...(listed?.wrong ?? []).map((s) => `watchlist_claim:${s}`),
         ...guarded.strippedFigures.map((f) => `stripped:${f}`),
         ...guarded.removedPredictions.map((why) => `prediction:${why}`),
       ],

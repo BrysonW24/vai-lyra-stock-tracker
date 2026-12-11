@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.203.15] - 2026-12-11
+
+Ask Lyra no longer invents a watchlist entry.
+
+### Changed
+
+- With an empty watchlist Ask Lyra says so, and a sentence naming a scanned stock as a watchlist entry is replaced by the truth; follow-up chips no longer carry internal labels.
+
 ## [0.203.0] - 2026-12-11
 
 Train 47: undo for a removed holding, quiet logo 404s, 44px links, small honesty fixes.
@@ -4376,7 +4384,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.15...HEAD
+[0.203.15]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.0...v0.203.15
 [0.203.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.202.0...v0.203.0
 [0.202.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.0...v0.202.0
 [0.201.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.0...v0.201.0
