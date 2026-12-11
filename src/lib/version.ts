@@ -23,6 +23,22 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.201.0',
+    date: '2026-12-11',
+    title: 'Train 45: prices say when they were read, a plain radar first view, charts and Home fixes',
+    highlights: [
+      'Tap a figure to see where it comes from: On a stock page the price, the daily move and the score each have a small i: tap it to see the source, how the number is worked out, how old it can be and when it was read. Sample figures say they were not read from a market source.',
+      'The portfolio says when each price is from: Each price in your portfolio now says what session it is from, the same way the watchlist does: a time in the exchange\'s zone while the market is open, the close and its day otherwise, and stale when it is more than a trading day old.',
+      'Solo: Set up my console always opens setup: On Solo, the New here? card on Home opens setup where you left off, or at the first question, every time. Before, a device that had answered one question, or held a setup checkpoint from an older version, was sent straight back to Home and the button looked dead.',
+      'The price chart opens on the price, and Solo says where your book lives in one line: The full price chart on a ticker page opens without TradingView\'s drawing toolbar, so a new reader meets the price first. A Drawing tools button beside the intervals brings it back for anyone who wants it.',
+      'Migration 088 header says it is live',
+      'Charts with no holdings is one clear card: With no holdings, the Charts Portfolio tab shows one card that says what will appear and links to adding a holding, instead of two empty panels and a blank area.',
+      'The home screen drops its empty strips and reads each figure once: Big moments with nothing loaded says "No dates loaded yet. This is not a sign the calendar is clear." instead of a note about when the list was last curated.',
+      'The home capital card waits for your prices and names its currency: On Solo the Your capital card shows a placeholder until your book and its first prices have been read, so it never flashes A$0.00 first.',
+      'The radar opens on a short list: Signal Radar opens on ticker, price, the day\'s move, score and status, with one plain line on what score and status mean; RSI, MACD, averages and the rest are behind More columns, and the choice is remembered on this device.',
+    ],
+  },
+  {
     version: '0.200.0',
     date: '2026-12-11',
     title: 'Train 44: Welcome follows dark mode, plain watchlist columns, plan any ticker',

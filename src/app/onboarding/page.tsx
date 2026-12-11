@@ -292,12 +292,16 @@ export default function OnboardingPage() {
       // A checkpoint saved before the questions-only first run: the tour and the welcome open on the
       // first question, the trade-snapshot explainer on the question after it, and a finished setup
       // waiting on the install lesson goes home.
-      if (saved.phase === 'homescreen' || saved.phase === 'complete') {
+      const finishedPhase = saved.phase === 'homescreen' || saved.phase === 'complete';
+      // Row 595: on a device whose setup is not marked done, that old checkpoint is not a finished
+      // setup - going home left "Set up my console" with nowhere to go. It opens the questions.
+      if (finishedPhase && (isSupabaseConfigured() || loadOnboardingSummary()?.onboarded)) {
         clearOnboardingProgress();
         goHome.current();
         return;
       }
-      const step = saved.currentStep === 6 ? 7 : QUESTION_STEPS.includes(saved.currentStep) || saved.currentStep === OLD_SUMMARY_STEP ? saved.currentStep : QUESTION_STEPS[0];
+      if (finishedPhase) clearOnboardingProgress();
+      const step = finishedPhase ? QUESTION_STEPS[0] : saved.currentStep === 6 ? 7 : QUESTION_STEPS.includes(saved.currentStep) || saved.currentStep === OLD_SUMMARY_STEP ? saved.currentStep : QUESTION_STEPS[0];
       setState(saved.state);
       setCurrentStep(step);
       setPhase('questionnaire');
