@@ -24,6 +24,7 @@ Today totals agree, workers read every page, and explanations are clearer.
 - Chat removes likely payment-card numbers from the copy sent to its model and blocks a card number in an answer.
 - Smart Money keeps only backing events whose company, named backer and claimed figures match one source headline.
 - Findings fences source-derived prose before model composition and drops injected, private or unsupported model prose.
+- Market Story shows stored crossover signals for names in your book and themes, with source links and read times behind each independent family. It distinguishes an empty day from an unreadable or incomplete source.
 
 ## [0.209.0] - 2026-12-11
 

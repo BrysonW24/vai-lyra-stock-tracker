@@ -5,6 +5,7 @@ import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import type { NewsNote } from '@/lib/market-story/build-facts';
 import { fetchNewsByDay, headlinesForStory, newsSince, payloadForStory, type NewsRow } from '@/lib/market-story/load';
+import { readCrossovers } from '@/lib/market-story/crossovers';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,10 +16,11 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET() {
   const now = new Date();
-  const [data, snapshot, calendar] = await Promise.all([
+  const [data, snapshot, calendar, crossoverRead] = await Promise.all([
     getDashboardData(),
     getMarketContextLive().catch(() => null),
     getCalendarEventsLive(now).catch(() => null),
+    readCrossovers(),
   ]);
 
   let news: ReturnType<typeof headlinesForStory> = [];
@@ -47,5 +49,5 @@ export async function GET() {
     newsNotes = [{ kind: 'all' }];
   }
 
-  return NextResponse.json(payloadForStory({ now, data, snapshot, calendar, news, newsNotes }), { headers: { 'Cache-Control': 'no-store' } });
+  return NextResponse.json(payloadForStory({ now, data, snapshot, calendar, news, newsNotes, crossoverRead }), { headers: { 'Cache-Control': 'no-store' } });
 }
