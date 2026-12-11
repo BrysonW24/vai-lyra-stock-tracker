@@ -9,6 +9,8 @@ import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
 import { getDashboardData } from '@/lib/data';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
+import { getInsiderFilings } from '@/lib/emerging-winner/insider-filings';
+import { InsiderFilingsPanel } from '@/components/tickers/InsiderFilingsPanel';
 import { isRetired } from '@/lib/retired-symbols';
 import { listedCount } from '@/lib/scan-coverage';
 import { lookupMarketQuote } from '@/lib/market/quote';
@@ -60,6 +62,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
     );
   }
 
+  const insiderFilings = await getInsiderFilings(signal.symbol);
   const ticker = data.tickers.find((candidate) => candidate.symbol.toLowerCase() === symbol.toLowerCase());
   const exchange = ticker?.exchange === 'NYSE' ? 'NYSE' : 'NASDAQ';
 
@@ -74,6 +77,7 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           heldLots={data.portfolio.filter((h) => h.symbol.toUpperCase() === signal.symbol.toUpperCase()).length}
           watching={data.watchlist.some((w) => w.symbol.toUpperCase() === signal.symbol.toUpperCase())}
         />
+        <InsiderFilingsPanel read={insiderFilings} />
         <TickerDetail
           signal={signal}
           chart={
