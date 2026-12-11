@@ -23,6 +23,8 @@ STALE_CLAIM = timedelta(minutes=30)  # longer than any job may run: its holder i
 KEEP = timedelta(days=60)
 _NO_TABLE = {"PGRST205", "42P01"}
 _KEY = "user_id,kind,slot,slot_date"
+# The two values the table allows (migration 077: check (slot in ('morning', 'evening'))).
+SLOTS = ("morning", "evening")
 
 
 def open_queue(client: Any) -> "SendQueue | None":
@@ -51,6 +53,10 @@ class SendQueue:
 
     def add(self, user_id: str, kind: str, slot: str, day: date, due_at: datetime) -> None:
         """Put the slot on the queue; a slot already there keeps what it says."""
+        if slot not in SLOTS:
+            # The table refuses anything else (migration 077's check), and a send that cannot be queued is a send
+            # that does not happen. Say so here, where a test with no database can see it.
+            raise ValueError(f"send_queue slot must be one of {SLOTS}, not {slot!r}: put what the message is in `kind`")
         self.client.table(TABLE).upsert(
             {"user_id": user_id, "kind": kind, "slot": slot, "slot_date": day.isoformat(), "due_at": due_at.isoformat(), "status": "due", "attempts": 0},
             on_conflict=_KEY,
