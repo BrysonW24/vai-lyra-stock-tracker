@@ -167,7 +167,7 @@ export const RELEASES: Release[] = [
     highlights: [
       'The watchlist says when each price is from: Each watchlist price now says what session it is from: a time in the exchange\'s own zone while the market is open (15:42 New York), the close and its day otherwise (close, Wed 9 Dec), and the word stale when it is more than one trading day old. No stamp, no mark.',
       'A first holding is not an alarm, a running scan says so, and a ticker page knows your book: A book of one name no longer shows a red 1 urgent: one holding is all of the book by arithmetic, so the concentration warning only appears when there is something to compare it with.',
-      'A phone shows when a row is the last hourly scan: On a phone, a Signal Radar row that is the last hourly scan carries a small "hourly bars" mark beside its status, so it is clear its averages count hourly bars, not days, without a tooltip.',
+      'A phone shows when a row is the last scan: On a phone, a Signal Radar row that is the last scan carries a small "hourly bars" mark beside its status, so it is clear its averages count hourly bars, not days, without a tooltip.',
       'Checks that generated release files and test fixtures stay true: Two of these checks deliberately compare generated files and test inputs with their sources, so they are listed as structural guards in tests/source-text-tests.json.',
       'Export and delete appear only when there is an account to act on: A reader with no session is no longer offered Export my data or Delete my account data; signed in, both are 44px tall.',
       'One total across currencies on Portfolio and Charts',
@@ -198,7 +198,7 @@ export const RELEASES: Release[] = [
       'Migration headers say what is live (097, 098): The headers of migrations 097 and 098 now say they are applied to the live database. Words only; the SQL is unchanged.',
       'Open models answer first, the house key is a counted fall-back: Free open models now answer first; the house key only steps in when they cannot, and each use is counted.',
       'Fundamentals, calendar events, IPOs and live awards carry their source: Every Fundamentals row, and each calendar event, IPO and live government award, now shows the Source line: who it came from, the day it was read in your zone, and a button to the original page. Rows kept before the source was stored show nothing rather than a guess.',
-      'A stored scan says which bars its averages count: When prices cannot be re-read and a stock page shows the last hourly scan, a line under Price vs moving averages says those averages count hourly bars, not days: the 200 covers about 31 trading days.',
+      'A stored scan says which bars its averages count: When prices cannot be re-read and a stock page shows the last scan, a line under Price vs moving averages says those averages count hourly bars, not days: the 200 covers about 31 trading days.',
     ],
   },
   {
@@ -240,7 +240,7 @@ export const RELEASES: Release[] = [
       'Each Investor Radar manager now links to the filing it was read from: The words \'read from the SEC filing\' on each manager are now a link that opens that filing on SEC EDGAR, in a 44px tap target. The link is built from the filing\'s own accession number, which the page now reads with each stored filing; a filing without a usable accession keeps the plain words and no link.',
       'The market record now notes single-name moves, drawdowns and scheduled events: The market event record now also notes when a scanned name moves 8% or more in one day, or first closes 15% below its highest close of the last 20 sessions, and lists the day before an RBA or Fed decision, a scanned name\'s earnings or its ex-dividend date. Each row keeps its source and the time it was read.',
       'Settings on Solo opens with what this build scores, and Account says how to pick an emoji: On a Solo build, Settings now opens by saying how many names are scored daily and why, and lists those; the names this build cannot score sit behind "Show the names not scored in this build" instead of filling the page.',
-      'While a session is open the score is judged on the last full day, like the scanner: Solo\'s live recompute used to score the few minutes of trading in the newest daily bar: five minutes after the open MSFT fell from 80 to 65 on \'light volume\'. Score, status, volume and every other reading now come from the last finished session while the exchange is open, exactly as the hourly scanner already does; only the price and the day\'s change stay live.',
+      'While a session is open the score is judged on the last full day, like the scanner: Solo\'s live recompute used to score the few minutes of trading in the newest daily bar: five minutes after the open MSFT fell from 80 to 65 on \'light volume\'. Score, status, volume and every other reading now come from the last finished session while the exchange is open, exactly as the scanner already does; only the price and the day\'s change stay live.',
       'Sign-up and sign-in say what they want, and the account page stops contradicting itself: Every box on sign-up and sign-in has a visible label, the PIN rule is in the label, the PIN can be shown, and mistakes are named in Lyra\'s own words under the box instead of the browser\'s bubble.',
       'First-run settings: what the score means, the schedule time zone, a quieter AI screen: The alert settings say what the score means next to the Minimum signal score slider: 60 and above is a setup that is forming, 75 and above is a strong one.',
       'Your thumbs are kept in your message log: A thumbs up or down on a message from Lyra now shows in your message history: the message is listed with your rating, and tapping the other thumb replaces it.',
@@ -366,7 +366,7 @@ export const RELEASES: Release[] = [
       'A typed trade\'s yesterday is your yesterday: the chat sends your time zone, so bought 5 AMD at 120 yesterday works out the day in your zone, and the trade card carries its fee, its day and your zone to the account log.',
       'The watch rule form no longer throws a level away in silence: a negative buy-under price or a score above 100 is refused with a message, a second rule for a watched name says it replaced the first, and the Solo watchlist tiles show real counts.',
       'Closing in means one thing on every Home tile: the Strong tile, the Near tile and the Prime Setups card come from the same rule, so they can no longer disagree.',
-      'The Signal Radar\'s Delta, RSI Delta and Hist Delta tips say since the previous trading day when the scores were read from daily prices, and since the last scan only for rows that kept the stored hourly scan.',
+      'The Signal Radar\'s Delta, RSI Delta and Hist Delta tips say since the previous trading day when the scores were read from daily prices, and since the last scan only for rows that kept the stored scan.',
       'The Dividends and splits panel gives the time of its read, such as read at 3:42 pm, which stays true while the page is open.',
     ],
   },
@@ -383,7 +383,7 @@ export const RELEASES: Release[] = [
       'The delivery sweep reads every failed and held message, not the first 1,000, so rows past the cut in an outage are no longer silently never retried.',
       'Your own watchlist counts: the account watchlist tiles count your own names (Scored), a name with no score yet shows a dash and Not scored yet, and the last setup step no longer repeats the Coverage line.',
       'The saved list reads your saved price in today\'s shares, so a split since you saved a name no longer reads as a big fall; whether a split came after your save is read on the exchange\'s own trading day. Until the split history is read, no price change is shown.',
-      'Solo says names outside the hourly scan are priced but not scored, and with an account Lyra scores names you add within about an hour.',
+      'Solo says names outside the scan are priced but not scored, and with an account Lyra scores names you add within about an hour.',
       'The ticker page names a trend weak, mixed or constructive from how much of its 15 points it earned, and never says constructive beside a price below its average.',
       'Home: the Dismiss buttons, the All catalysts links and the watchlist ticker link are at least 44 pixels on a phone.',
       'The Alerts badge is honest and recovers on its own: a failed or offline read keeps it neutral, it re-reads when you return to the tab or the connection comes back, and tapping it says why it is neutral and retries.',
@@ -686,7 +686,7 @@ export const RELEASES: Release[] = [
     date: '2026-12-07',
     title: 'The scanned dot follows the real scan',
     highlights: [
-      'In setup, only suggestions that are really in the hourly scan carry the dot. Solo holdings no longer mention alerts.',
+      'In setup, only suggestions that are really in the scan carry the dot. Solo holdings no longer mention alerts.',
     ],
   },
   {
@@ -694,7 +694,7 @@ export const RELEASES: Release[] = [
     date: '2026-12-07',
     title: 'Solo setup no longer mentions scanning',
     highlights: [
-      'On Solo, ticker suggestions carry no hourly-scan dot, and the last setup step says what is scored next: a few US tech names from daily prices.',
+      'On Solo, ticker suggestions carry no scan dot, and the last setup step says what is scored next: a few US tech names from daily prices.',
     ],
   },
   {
@@ -702,7 +702,7 @@ export const RELEASES: Release[] = [
     date: '2026-12-07',
     title: 'Setup welcome says what is scanned',
     highlights: [
-      'The first setup screen now matches your mode: Solo names a few US tech names from daily prices, accounts name the US names scanned hourly.',
+      'The first setup screen now matches your mode: Solo names a few US tech names from daily prices, accounts name the US names scanned about every 30 minutes.',
     ],
   },
   {
@@ -783,7 +783,7 @@ export const RELEASES: Release[] = [
     date: '2026-12-07',
     title: 'The setup summary states real coverage',
     highlights: [
-      'The last setup step now says what is scored in the mode you are in: Solo names daily prices and promises no hourly scan, accounts show the scored count.',
+      'The last setup step now says what is scored in the mode you are in: Solo names daily prices and promises no scan, accounts show the scored count.',
     ],
   },
   {
@@ -1387,7 +1387,7 @@ export const RELEASES: Release[] = [
     date: '2026-12-07',
     title: 'Names you add yourself are now scored',
     highlights: [
-      'A holding or watched name outside the scanned list gets a score from the hourly scan, shown on your own portfolio and watchlist.',
+      'A holding or watched name outside the scanned list gets a score from the scan, shown on your own portfolio and watchlist.',
       'Only you see it. These names are not added to the shared radar, digest or track record.',
       'Off until it is switched on. When it is, you are told only about what happens after a name is first scored.',
     ],
@@ -2242,7 +2242,7 @@ export const RELEASES: Release[] = [
     title: 'Retired companies show no price, and Solo says when prices were read',
     highlights: [
       'A company Lyra no longer covers is out of every list, and its page says so instead of showing a price.',
-      'Without an account, Lyra now says when prices were read and that they are daily, rather than describing an hourly scan.',
+      'Without an account, Lyra now says when prices were read and that they are daily, rather than describing a scan.',
       'Fixed: a namesake company\'s government contracts no longer show against Powell Industries.',
       'Fixed: the rule of 72 calculator says money never doubles at a zero or negative rate, instead of showing an impossible time.',
     ],
@@ -2296,7 +2296,7 @@ export const RELEASES: Release[] = [
       'Fixed: a holding with no price had its cost counted but not its value, so a portfolio that was up could read as a large loss. It is now left out of both, and named beside the total.',
       'Australian and US dollars are never added together. A single total covers one currency and says what is not in it.',
       'Without an account, any US or ASX name you hold or watch now shows a live price marked "price only", and your watch rules appear in the Watchlist triggers table.',
-      'Setup no longer claims an hourly scan of about 100 names when you have no account.',
+      'Setup no longer claims a scan of about 100 names when you have no account.',
       'The IPO list drops sample companies that had been showing as real listings, and says when the calendar has not synced.',
       'A government contract is tagged to a company only when the recipient is that company.',
       'Searching a company name opens that company, and the paper bot explains in words why it could not run.',
@@ -2352,7 +2352,7 @@ export const RELEASES: Release[] = [
     title: 'Honest states: no sample data passed off as yours, saves that say when they failed, and prices for names outside the scan',
     highlights: [
       'When Lyra cannot load your data it now says "Data unavailable". It no longer fills the screen with a sample portfolio, and it does not claim you hold nothing. Findings and Emerging Winners do the same instead of showing example rows.',
-      'Holdings and watchlist names outside the hourly scan show a live price marked "not scanned, price only", in their own currency. They are no longer valued at your buy price, which read as 0% profit and loss. Australian and US dollar totals are shown side by side, not added together.',
+      'Holdings and watchlist names outside the scan show a live price marked "not scanned, price only", in their own currency. They are no longer valued at your buy price, which read as 0% profit and loss. Australian and US dollar totals are shown side by side, not added together.',
       'ASX tickers are saved one way: CBA, ASX:CBA and CBA.AX all become CBA.AX.',
       'Setup is marked complete only after your profile, watchlist and holdings have saved, and it names what did not. A failed alert-preference save is reported as a failure.',
       'Quiet hours now follow your device timezone, saved with setup and whenever you save alert settings. They previously always ran on Sydney time.',
@@ -2610,7 +2610,7 @@ export const RELEASES: Release[] = [
     highlights: [
       'Every finding left on the honesty-audit register is now fixed - provenance, labels, colour, and placeholder zeros across the whole app. The biggest class: unmeasured values no longer render as measurements. A Solo holding or watch rule outside the scanned universe says "not scanned" instead of showing your own buy price as the market price, RSI 0.0 as a reading, or your target as the live quote; the account watchlist does the same; the ticker header renders "-" for the hourly change this feed cannot measure instead of a flat-looking +0.0%; and live IPO rows with unsynced columns show "-" and "Not categorised" rather than $0.0B raises and an asserted Software sector - with no bear/base/bull range modelled from a missing price.',
       'Sample data is now demo-tour-only everywhere, chipped per tile. The Economy / Markets / Commodities chart-pack boards - authored sample series that rendered on live pages with institution favicons implying RBA/Fed provenance - only render on the demo tour, every tile chipped Sample, with rates linking out as "check the live rate" instead of claiming attribution; live pages say the feeds are not connected. The IPO drawer carries the same Sample banner as the detail page; scout proposals badge demo payloads; a fresh live deploy with an empty signals table now shows honest empty states instead of the authored demo book under the LIVE badge; and the paper-bot tour can no longer replace a real executed account snapshot when revisited with a stale tour URL.',
-      'Labels and colours now say exactly what the number is. The simulation lab computes EV at YOUR win-rate assumption (the old tile was $0.00 by construction) and labels its inputs as bull/bear scenario P&Ls; the win-rate strip shows "-" until a trade closes; risk:reward is tinted by threshold, zero deltas render neutral everywhere, theme totals share one tone scale, and the ticker page MetricBar diverges from a visible zero line so -2% can never draw longer than -45%. Onboarding stops overclaiming: coverage reads "US tech hourly - your tickers live on demand" (no phantom ASX/ETF hourly scanning), alerts "fire with each hourly scan" not "in real time", strategy names resolve from the registry, and fresh Solo reads carry their real computation time instead of a months-old demo stamp.',
+      'Labels and colours now say exactly what the number is. The simulation lab computes EV at YOUR win-rate assumption (the old tile was $0.00 by construction) and labels its inputs as bull/bear scenario P&Ls; the win-rate strip shows "-" until a trade closes; risk:reward is tinted by threshold, zero deltas render neutral everywhere, theme totals share one tone scale, and the ticker page MetricBar diverges from a visible zero line so -2% can never draw longer than -45%. Onboarding stops overclaiming: coverage reads "US tech hourly - your tickers live on demand" (no phantom ASX/ETF scanning), alerts "fire with each scan" not "in real time", strategy names resolve from the registry, and fresh Solo reads carry their real computation time instead of a months-old demo stamp.',
     ],
   },
   {
@@ -3197,7 +3197,7 @@ export const RELEASES: Release[] = [
     title: 'Two ways to try Lyra, made official - Solo now points you to a Full account when you need one',
     highlights: [
       'Solo (the no-account build) now offers a one-tap path to create a Full account at the exact moments it has to say "not here" - background notifications and hosted AI. It only ever shows on the accountless build; the full app, which already has accounts, never sees it.',
-      'New share kit. SHARE.md carries the ready-to-send two-link blurb (Solo vs Full account), and DATA-FLOW.md explains, with a file-and-line citation behind every step, exactly where each side gets its numbers: Solo recomputes signals live from Yahoo on the spot for a curated list, while the Full account reads an hourly-scanned, stored universe with a live overlay and your own portfolio and watchlist layered on top.',
+      'New share kit. SHARE.md carries the ready-to-send two-link blurb (Solo vs Full account), and DATA-FLOW.md explains, with a file-and-line citation behind every step, exactly where each side gets its numbers: Solo recomputes signals live from Yahoo on the spot for a curated list, while the Full account reads a scanned, stored universe with a live overlay and your own portfolio and watchlist layered on top.',
       'The README now leads with the two live links and what each one is for, so sharing Lyra is a copy-paste, not an explanation.',
     ],
   },
@@ -3366,7 +3366,7 @@ export const RELEASES: Release[] = [
     date: '2026-07-18',
     title: 'Your phone stops buzzing: a real rate cap, and Quiet mode that means it',
     highlights: [
-      'Alerts are now capped at 6 per hour (adjustable, 0-60). Anything over the cap is held and delivered later as the window frees - late beats lost - so a fresh watchlist plus an hourly scan can never again fire one notification per minute. Approval requests, kill-switch notices and your scheduled digests are never rate-limited.',
+      'Alerts are now capped at 6 per hour (adjustable, 0-60). Anything over the cap is held and delivered later as the window frees - late beats lost - so a fresh watchlist plus a scan can never again fire one notification per minute. Approval requests, kill-switch notices and your scheduled digests are never rate-limited.',
       'Quiet mode is now enforced on the server, not just painted in the menu. Switching to Quiet really does mean only portfolio risk, strong setups and your digests get through - everything else stays silent. (It used to live only in your browser while the server kept sending everything.)',
       'The Add-to-Home-Screen step no longer skips silently when you are already running the installed app - it shows a short "already on your Home Screen" confirmation instead, so the journey never feels like it lost a step. Plus a heads-up that the installed app runs its own session: create your account first and everything carries over.',
       'Review tools: /onboarding?beat=homescreen deep-links straight to the Home-Screen step.',
@@ -3420,7 +3420,7 @@ export const RELEASES: Release[] = [
     date: '2026-07-18',
     title: 'The motion map - every loop, mapped and measured',
     highlights: [
-      'New LOOPS.md at the repo root: all 12 loops in the system mapped end to end with ASCII diagrams - the hourly scan, outcome learning, digests and reviews, notifications (both directions, including chat commands), the scout, macro and calendar, the horizon-2 workers, the AI copilot, the paper bot, data economics, releases, and the agent-learning ledgers. Each loop names its trigger, its ledger, who reads it back, what closes it, and the gate that keeps it honest. Every claim was adversarially verified against the code.',
+      'New LOOPS.md at the repo root: all 12 loops in the system mapped end to end with ASCII diagrams - the scan, outcome learning, digests and reviews, notifications (both directions, including chat commands), the scout, macro and calendar, the horizon-2 workers, the AI copilot, the paper bot, data economics, releases, and the agent-learning ledgers. Each loop names its trigger, its ledger, who reads it back, what closes it, and the gate that keeps it honest. Every claim was adversarially verified against the code.',
       'DATA-ECONOMICS.md now carries audited retention benefit horizons: every reader of every growing table traced to its exact lookback window, then independently re-verified. Headlines: candles are needed for 380 days (the yearly review baseline - a naive 180-day prune would silently corrupt it), alerts for 31 days, indicators are read by nothing at all, and the learning tables are keep-forever. With horizons enforced the database plateaus around 130 MB and the free tier holds to ~2029+.',
       'A standing nightly gate (npm run check:data-economics) now measures the database against those budgets: size vs the 250/300 MB tripwires, each table vs its declared budget, and how many rows sit past their benefit horizon. It reports and pages - it never deletes. Pruning ships per table only after founder ratification.',
       'The agent harness map (/harness-map.html) refreshed with the new gate, and README / CLAUDE.md / AGENT-ONBOARDING.md all point at the three-legged doc set: ARCHITECTURE (structure), HARNESS (enforcement), LOOPS (motion).',
