@@ -23,6 +23,12 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.208.524',
+    date: '2026-12-11',
+    title: 'One allocation view for the book',
+    highlights: ['My shares shows the same AUD-based part-of-whole bar for names and currencies, with every percentage and value labelled; overlapping themes stay separate.'],
+  },
+  {
     version: '0.208.523',
     date: '2026-12-11',
     title: 'One shared score read on a name',

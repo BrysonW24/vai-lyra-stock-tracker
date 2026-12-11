@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.208.524] - 2026-12-11
+
+One allocation view for the book.
+
+### Changed
+
+- My shares shows the same AUD-based part-of-whole bar for names and currencies, with every percentage and value labelled; overlapping themes stay separate.
+
 ## [0.208.523] - 2026-12-11
 
 One shared score read on a name.
@@ -4475,7 +4483,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.523...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.524...HEAD
+[0.208.524]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.523...v0.208.524
 [0.208.523]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.522...v0.208.523
 [0.208.522]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.0...v0.208.522
 [0.208.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.207.0...v0.208.0

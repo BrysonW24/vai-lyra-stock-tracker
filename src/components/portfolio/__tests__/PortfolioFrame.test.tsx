@@ -23,3 +23,16 @@ describe('the index line', () => {
     expect(screen.getByText(/US dollar holdings are set against the S&P 500 and Australian dollar holdings against the ASX 200\. Both are price only, with no dividends, so this is not a like-for-like return\./)).toBeTruthy();
   });
 });
+
+describe('shared allocation views', () => {
+  it('shows priced names and currencies as one AUD value each, without adding theme overlaps to a whole', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ audPerUsd: 2, rateSession: '2026-12-04', indices: { USD: null, AUD: null } }))));
+    render(<PortfolioFrame holdings={[holding('NVDA', 'USD'), holding('BHP.AX', 'AUD')]} />);
+    const bars = await screen.findAllByRole('img');
+    expect(bars).toHaveLength(2);
+    expect(bars[0].getAttribute('aria-label')).toContain('NVDA 66.7 percent');
+    expect(bars[0].getAttribute('aria-label')).toContain('BHP.AX 33.3 percent');
+    expect(bars[1].getAttribute('aria-label')).toContain('USD 66.7 percent');
+    expect(screen.getByText('By theme')).toBeTruthy();
+  });
+});

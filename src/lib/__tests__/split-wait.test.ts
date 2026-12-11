@@ -122,7 +122,7 @@ describe('largest holding and shares by name', () => {
   it('is unchanged once loaded', async () => {
     expect(largest(book())).toMatch(/MSFT[\s\S]*76\.\d%/);
     const text = await frame(book());
-    expect(text).toContain('76%');
+    expect(text).toMatch(/MSFT[\s\S]*76\.4%/);
     expect(text).not.toMatch(/unchecked|Checking/);
   });
 });
