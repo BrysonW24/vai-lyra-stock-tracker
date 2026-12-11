@@ -1,0 +1,34 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { FigureSource } from '../FigureSource';
+
+afterEach(cleanup);
+
+describe('FigureSource (row 521, D1)', () => {
+  it('opens on a tap with the source, how it is worked out, its age and when it was read, and closes on Escape', () => {
+    const read = new Date(Date.now() - 3 * 60_000).toISOString();
+    render(<FigureSource id="A01" label="the price" readAt={read} />);
+    const button = screen.getByRole('button', { name: 'Where the price comes from' });
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('note')).toBeNull();
+    fireEvent.click(button);
+    const note = screen.getByRole('note');
+    expect(note.textContent).toContain('Yahoo Finance daily prices');
+    expect(note.textContent).toContain('Up to 10 minutes old');
+    expect(note.textContent).toMatch(/Read\.\s*3m ago|Read\.\s*3 min/i);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+
+  it('says a sample figure is not read from a market source', () => {
+    render(<FigureSource id="A01" label="the price" sample />);
+    fireEvent.click(screen.getByRole('button'));
+    expect(screen.getByRole('note').textContent).toContain('not read from a market source');
+  });
+
+  it('shows nothing for a figure with no entry', () => {
+    const { container } = render(<FigureSource id="Z99" label="x" />);
+    expect(container.innerHTML).toBe('');
+  });
+});
