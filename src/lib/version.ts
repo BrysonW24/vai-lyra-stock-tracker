@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.196.11',
+    date: '2026-12-11',
+    title: 'Ask Lyra and the header describe the data the same way',
+    highlights: [
+      'On Solo, Ask Lyra now says scores come from public prices as of the last scan, not real-time, and that only labelled panels are samples - the same words the header uses.',
+    ],
+  },
+  {
     version: '0.196.0',
     date: '2026-12-11',
     title: 'Train 40: prices say when they were read, a running scan is flagged, a shorter tour',
