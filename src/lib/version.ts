@@ -50,6 +50,10 @@ export const RELEASES: Release[] = [
       'The small-caps page starts shorter on a tablet: its long value-chain map and research backend open when requested, and selecting a shortlist name still reveals the matching chain.',
       'Without an account or your own AI key, opening the Daily Brief checks for an optional free explanation using market lines only. Changes to your device-held book do not repeat that check. Tapping to write the brief still follows your Include my book choice.',
       'Solo checks a watch ticker against a market listing before saving it. An unknown name stays out of the device watchlist, while valid names outside Lyra’s scan can still be watched.',
+      'Ten reusable visual pieces share source, state and chart rules, with a labelled example gallery for light, dark, empty, stale and loading states.',
+      'Name pages use the shared score bar with five factor readings, 60 and 75 marks, and neutral status words.',
+      'My shares uses AUD-based part-of-whole bars for names and currencies, with labelled values and percentages; overlapping themes remain separate.',
+      'Today uses the shared state frame and opens a source, read time and deterministic-method disclosure.',
     ],
   },
   {

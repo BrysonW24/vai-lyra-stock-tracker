@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { GoalCockpit } from '@/components/GoalCockpit';
 import { NextBestActions } from '@/components/NextBestActions';
-import { DataMark } from '@/components/phone/DataLabel';
+import { EvidenceDrawer, StateFrame } from '@/components/visual/SharedVisuals';
 import type { CalendarEvent } from '@/lib/calendar';
 import { computeGoalProgress } from '@/lib/goal';
 import { buildLocalPortfolioHoldings, buildLocalWatchlistRows } from '@/lib/local-dashboard';
@@ -73,7 +73,7 @@ export function TodayView({ data, profile, events, calendarSource, calendarUnava
   const watchedSymbols = (solo ? (local?.watchlist ?? []) : data.watchlist).map((w) => w.symbol);
 
   // Solo's book is in the browser: draw nothing about it until it has been read.
-  if (solo && !local) return <p className="terminal-panel rounded-panel p-3 text-[13px] text-ink-3">Reading your holdings from this device.</p>;
+  if (solo && !local) return <StateFrame title="Today" headingLevel={1} state={{ kind: 'loading' }} loadingMessage="Reading your holdings from this device.">{null}</StateFrame>;
 
   const capital = local?.summary?.capital;
   const own: TodayProfile = solo
@@ -117,6 +117,9 @@ export function TodayView({ data, profile, events, calendarSource, calendarUnava
     targetAmount: inBase ? own.targetAmount : null,
     primaryGoal: own.primaryGoal,
   });
+  const mine = new Set([...holdings.map((holding) => holding.symbol), ...watchedSymbols]);
+  const readAt = data.signals.filter((signal) => mine.has(signal.symbol)).map((signal) => signal.lastUpdated).sort().at(-1) ?? 'No scored price read for your names';
+
   const actions = reportPortfolioActions(
     computePortfolioActions({
       holdings,
@@ -133,13 +136,13 @@ export function TodayView({ data, profile, events, calendarSource, calendarUnava
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-3 pb-28 xl:pb-6">
-      <section className="terminal-panel glass-hero overflow-hidden rounded-panel">
-        <div className="flex items-center gap-2 border-b border-line px-3 py-2">
-          <h1 className="text-lg font-semibold text-ink">Today</h1>
-          {data.mode === 'demo' && (
-            <DataMark kind="sample" />
-          )}
-        </div>
+      <StateFrame
+        title="Today"
+        headingLevel={1}
+        state={data.mode === 'demo' ? { kind: 'sample' } : { kind: 'ready' }}
+        className="glass-hero overflow-hidden p-0"
+        headerClassName="border-b border-line px-3 py-2"
+      >
         <ul className="divide-y divide-line">
           {lines.map((line) => (
             <li key={line.id}>
@@ -159,7 +162,12 @@ export function TodayView({ data, profile, events, calendarSource, calendarUnava
             </li>
           ))}
         </ul>
-      </section>
+      </StateFrame>
+      <EvidenceDrawer
+        source={data.mode === 'demo' ? 'Example market data and sample book' : solo ? 'Your device book and Lyra market snapshots' : 'Your saved book and Lyra market snapshots'}
+        readAt={readAt}
+        computation="Deterministic book totals, price moves, calendar events and your saved levels. No model-generated figure."
+      />
 
       {!data.unavailable && (
         <>
