@@ -6,7 +6,7 @@ test('trade examples use the theme token while explicit placeholder classes keep
   await page.goto('/trades');
   const symbol = page.getByPlaceholder('e.g. NVDA');
   await expect(symbol).toBeVisible();
-  const search = page.getByPlaceholder('Search a ticker - e.g. NVDA');
+  const search = page.getByPlaceholder('Search ticker');
   await expect(search).toBeVisible();
   for (const [theme, expected, override] of [
     ['dark', 'rgb(125, 139, 153)', 'rgb(147, 161, 176)'],
