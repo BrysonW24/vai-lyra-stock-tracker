@@ -9,6 +9,7 @@ import { buildSmallCapResearchBackend } from '@/lib/small-cap-research';
 import { bucketSmallCaps, getThemes, scoreThemeCompanies } from '@/lib/world-radar';
 import { buildEmergenceShortlist, buildLifecycleCandidates, stageDistribution } from '@/lib/small-cap-lifecycle';
 import { traceThemeChain, companyChainPosition, type ValueChain, type CompanyChainPosition } from '@/lib/value-chain';
+import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { buildSignalIntelligence } from '@/lib/signal-intelligence';
 
 export const metadata = { title: 'Small Caps' };
@@ -59,7 +60,7 @@ export default async function SmallCapsPage() {
     <AppShell data={data}>
       <div className="space-y-4 pb-28 xl:pb-6">
         <SampleNote label="Written research, not a live feed">
-          Backing, capital and supply-chain facts here were written up to June 2026. Only the momentum part of a score
+          Backing, capital and supply-chain facts here were written up to {RESEARCH_AS_OF}. Only the momentum part of a score
           comes from the scanner.
         </SampleNote>
         <section className="terminal-panel glass-hero rounded-panel p-3">

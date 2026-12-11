@@ -16,6 +16,7 @@ import { buildEmergenceShortlist, buildLifecycleCandidates, stageDistribution } 
 import { buildSmallCapResearchBackend } from '@/lib/small-cap-research';
 import { companyChainPosition, traceThemeChain, type CompanyChainPosition, type ValueChain } from '@/lib/value-chain';
 import { bucketSmallCaps, getThemes, scoreThemeCompanies } from '@/lib/world-radar';
+import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import { installMemoryStorage } from '../../../../tests/setup/memory-storage';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }), usePathname: () => '/small-caps', useSearchParams: () => new URLSearchParams() }));
@@ -165,5 +166,12 @@ describe('/small-caps on a phone', () => {
     const { container } = openScreen();
     const fourAcross = [...container.querySelectorAll('.grid')].filter((el) => classesOf(el).includes('grid-cols-4'));
     expect(fourAcross.map((el) => el.textContent?.slice(0, 40))).toEqual([]);
+  });
+
+  it('an open card says its score is out of 100 and when its research was written (V4-061)', () => {
+    const { container } = openScreen();
+    const lines = [...container.querySelectorAll('[data-testid="smallcap-score-scale"]')].map((el) => el.textContent ?? '');
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) expect(line).toMatch(new RegExp(`^Score \\d+ out of 100\\. Research written up to ${RESEARCH_AS_OF}; only momentum is live`));
   });
 });
