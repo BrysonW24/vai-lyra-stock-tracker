@@ -7,6 +7,7 @@ import { TickerLogo } from '@/components/TickerLogo';
 import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
 import { ACTION_TONE, SIZE_LABEL } from '@/lib/world-radar';
 import type { ScoredCompany, SmallCapBucket } from '@/lib/world-radar';
+import { RESEARCH_AS_OF } from '@/lib/research-as-of';
 import type { SmallCapResearchBackend, SmallCapResearchCandidate } from '@/lib/small-cap-research';
 
 const AVOID_BUCKET = 'Avoid - dilution/hype risk';
@@ -80,7 +81,11 @@ function CompanyRow({ company, theme, open, onToggle }: CompanyRowProps) {
         <span className="shrink-0 text-[10px] max-md:text-xs max-md:ml-auto" title={theme.name} aria-hidden>
           {theme.emoji}
         </span>
-        <span className={`numeric shrink-0 font-mono text-sm font-semibold ${scoreTone(s.total)}`}>{s.total}</span>
+        {/* The scale is read out beside the number, not inside its box, so the box still fits its digits on a phone. */}
+        <span className={`numeric shrink-0 font-mono text-sm font-semibold ${scoreTone(s.total)}`} aria-hidden>
+          {s.total}
+        </span>
+        <span className="sr-only">Score {s.total} out of 100</span>
         <span className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs uppercase tracking-[0.1em] ${ACTION_TONE[s.action]}`}>
           {s.action}
         </span>
@@ -89,6 +94,9 @@ function CompanyRow({ company, theme, open, onToggle }: CompanyRowProps) {
 
       {open && (
         <div className="space-y-2 border-t border-line px-2.5 py-2 text-[11px] max-md:text-xs leading-snug">
+          <p className="text-ink-2" data-testid="smallcap-score-scale">
+            Score {s.total} out of 100. Research written up to {RESEARCH_AS_OF}; only momentum is live from the scanner.
+          </p>
           <div>
             <p className="text-[9px] max-md:text-xs font-semibold uppercase tracking-[0.12em] text-ink-3">Why it matters</p>
             <p className="mt-0.5 text-ink-title">{company.whyItMatters}</p>
