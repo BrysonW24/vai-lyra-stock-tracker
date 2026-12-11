@@ -407,13 +407,13 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                 live and fresh; amber static DEMO chip on sample data; amber/red "Stale" chip
                 when the last scan failed/skipped or is older than ~2x the scan cadence, so a
                 dead cron never keeps a confident green badge. */}
-            {signedOut ? null : data.generatedFrom === 'demo' ? (
+            {signedOut ? null : data.generatedFrom === 'demo' && soloMode ? null : data.generatedFrom === 'demo' ? (
               <span
-                title={dataSourceWords({ soloMode, generatedFrom: data.generatedFrom }).headerTitle}
+                title="Demo data - illustrative sample signals, not a live market scan"
                 className="hidden items-center gap-1.5 rounded-cell border border-accent-border/60 bg-accent-tint px-2 py-1.5 text-[11px] font-medium text-accent sm:flex"
               >
                 <span className="inline-flex h-2 w-2 rounded-full bg-accent" />
-                {soloMode ? 'SOLO' : 'DEMO'}
+                DEMO
               </span>
             ) : data.unavailable ? (
               <span
