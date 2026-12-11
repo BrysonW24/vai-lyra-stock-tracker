@@ -33,6 +33,14 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '0.208.1',
+    date: '2026-12-11',
+    title: 'Smart Money and Findings use free models',
+    highlights: [
+      'Smart Money shows linked Finnhub headlines when free AI cannot verify a backing event. Findings uses the free model pool for optional layouts and keeps its engine view on failure.',
+    ],
+  },
+  {
     version: '0.208.0',
     date: '2026-12-11',
     title: 'Train 52: 44px touch targets, plainer onboarding and welcome, company figures with sources, RSI boxes that refuse bad numbers, and more',
