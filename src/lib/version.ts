@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.198.231',
+    date: '2026-12-11',
+    title: 'Header search has room on the narrowest phones',
+    highlights: [
+      'On phones under 360px wide the alert button shows its dot only, so the ticker search box is wide enough for its hint. Screen readers still hear the alert state, and the button stays 44px.',
+    ],
+  },
+  {
     version: '0.198.0',
     date: '2026-12-11',
     title: 'Train 42: awards show live rows only, readable buttons and contrast, company-size radar order, a quick search on unscored names',
