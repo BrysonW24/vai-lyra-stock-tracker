@@ -92,11 +92,12 @@ export const RISK_READ: Record<PortfolioHolding['riskState'], string> = {
 };
 
 /**
- * The engine's state on a name. Without `direct`, each reads as what was measured: "do not add" and
- * "hold" read as steps to take, and a stored `trim_review` or `sell_review` (the engine writes
- * neither) as an order.
+ * The engine's state on a name. Without `direct`, each reads as what was measured: "buy review" is a
+ * buy prompt (row 609, V9-S039), "do not add" and "hold" read as steps to take, and a stored
+ * `trim_review` or `sell_review` (the engine writes neither) as an order.
  */
 const STATE_FACT: Partial<Record<ActionState, string>> = {
+  buy_review: 'setup open',
   do_not_add: 'weakening',
   hold: 'no signal',
   trim_review: 'extended',
