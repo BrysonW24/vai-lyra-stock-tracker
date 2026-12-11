@@ -51,7 +51,7 @@ describe('the Delta column tips', () => {
   it('never say "scan" for daily reads', () => {
     const text = deltaText('daily');
     expect(text).toContain('since the previous trading day');
-    expect(text).toContain('day-over-day');
+    expect(text).toContain('from one trading day to the next');
     expect(text).not.toMatch(/scan/i);
   });
 

@@ -70,6 +70,7 @@ export function SubscribeForm({ telegram, email, live = false }: SubscribeFormPr
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (!available) return;
     setError(null);
     if (topics.includes('holdings') && holdings.length === 0) {
       setError('"Just my holdings" needs at least one holding - add a ticker or pick a topic.');
@@ -251,10 +252,16 @@ export function SubscribeForm({ telegram, email, live = false }: SubscribeFormPr
         </p>
       )}
 
-      <button type="submit" className={ctaClass} disabled={busy || !available}>
+      <button
+        type="submit"
+        className={`${ctaClass} aria-disabled:cursor-not-allowed aria-disabled:opacity-50`}
+        disabled={busy}
+        aria-disabled={!available}
+        aria-describedby={!available ? 'subscribe-off-why' : undefined}
+      >
         {busy ? 'One moment...' : channel === 'telegram' ? 'Continue to Telegram' : 'Send me the briefing'} <ArrowRight size={16} />
       </button>
-      {!available && <p className="text-xs text-[#8a5a10]">Subscriptions are not switched on in this environment yet.</p>}
+      {!available && <p id="subscribe-off-why" className="text-xs text-[#8a5a10]">Subscriptions are not switched on in this environment yet.</p>}
       <p id="subscribe-note" className="text-xs leading-relaxed text-[#5A6B82]">
         {live ? `Sent ${BRIEFING_WHEN}.` : BRIEFING_NOT_YET} Every item is checked against the source it links to. Research, not advice - Lyra never recommends. Stop any time: reply STOP in Telegram or use the link in any email.
       </p>

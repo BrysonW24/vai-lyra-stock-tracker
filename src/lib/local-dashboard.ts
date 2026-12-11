@@ -17,7 +17,7 @@ import { APPROACHING_WITHIN_PCT, DEFAULT_TARGET_SIGNAL_SCORE } from '@/lib/watch
 import type { LocalWatchItem } from '@/lib/local-watchlist';
 
 /** Live prices for names outside the scan, by symbol, and what a share split means for a holding. */
-export type LocalQuotes = Record<string, { price?: number; changePercent?: number | null; currency: string | null; split?: HoldingSplit; retired?: boolean; splitsRead?: 'ok' | 'failed' }>;
+export type LocalQuotes = Record<string, { price?: number; changePercent?: number | null; asOf?: string | null; currency: string | null; split?: HoldingSplit; retired?: boolean; splitsRead?: 'ok' | 'failed' }>;
 
 /**
  * Keep the shared market scan while removing every private-looking sample field.
@@ -126,6 +126,7 @@ export function buildLocalPortfolioHoldings(
       unrealisedPnl,
       unrealisedPnlPercent,
       currency: currencyForSymbol(holding.symbol, quote?.currency),
+      priceAsOf: scanned ? signal.lastUpdated : (quote?.asOf ?? null),
       retired: quote?.retired === true,
       splitCheck,
     };
@@ -140,6 +141,7 @@ export function buildLocalPortfolioHoldings(
       unrealisedPnl,
       unrealisedPnlPercent,
       currency,
+      priceAsOf,
       retired,
       splitCheck,
     }) => {
@@ -157,6 +159,7 @@ export function buildLocalPortfolioHoldings(
         unrealisedPnl,
         unrealisedPnlPercent,
         currency,
+        priceAsOf,
         portfolioWeight: 0,
         signalScore: signal?.score ?? 0,
         scoreDelta: signal?.scoreDelta ?? 0,
@@ -249,6 +252,7 @@ export function buildLocalWatchlistRows(
         triggerState,
         targetSignalScore,
         scanned,
+        priceAsOf: scanned ? signal.lastUpdated : (quotes[item.symbol]?.asOf ?? null),
         rsi: signal?.rsi ?? Number.NaN,
         macdHistogram: signal?.macdHistogram ?? Number.NaN,
         volumeRatio: signal?.volumeRatio ?? Number.NaN,

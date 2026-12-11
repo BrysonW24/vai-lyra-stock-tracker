@@ -442,7 +442,15 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
-0.195.239  2026-12-11  Labels wrap instead of being cut off on wider screens
+0.203.235  2026-12-11  Labels wrap instead of being cut off on wider screens
+0.203.0  2026-12-11  Train 47: undo for a removed holding, quiet logo 404s, 44px links, small honesty fixes
+0.202.0  2026-12-11  Train 46: a plain portfolio first view, one-step setup links, story counts, contrast and wording fixes
+0.201.0  2026-12-11  Train 45: prices say when they were read, a plain radar first view, charts and Home fixes
+0.200.0  2026-12-11  Train 44: Welcome follows dark mode, plain watchlist columns, plan any ticker
+0.199.0  2026-12-11  Train 43: self-hosted logos, an empty book said once, themed learning path, a CI gate for conflict markers
+0.198.0  2026-12-11  Train 42: awards show live rows only, readable buttons and contrast, company-size radar order, a quick search on unscored names
+0.197.0  2026-12-11  Train 41: the nightly digest runs again, a shorter tour, one Solo chip
+0.196.0  2026-12-11  Train 40: prices say when they were read, a running scan is flagged, a shorter tour
 0.195.0  2026-12-11  Train 39: all seven Change my setup rows, watchlist and nav fixes, honest wording, three-item Home lists
 0.194.0  2026-12-11  Train 38: a true privacy line, honest provenance, stored-scan wording, open models first
 0.193.0  2026-12-11  Train 37: one total across currencies, a Today page, readable buttons and tips, data honesty
@@ -845,7 +853,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(402 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(410 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

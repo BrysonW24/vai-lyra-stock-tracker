@@ -95,7 +95,7 @@ const navItems: NavItem[] = [
   { href: '/portfolio', label: 'Portfolio', short: 'Portfolio', icon: BriefcaseBusiness, bucket: 'desk', primary: true, gloss: 'What you own and how it is doing' },
   { href: '/watchlist', label: 'Watchlist', short: 'Watchlist', icon: Star, bucket: 'desk', primary: true, gloss: 'Names you follow, and the levels you set' },
   { href: '/plan', label: 'Trade Plan', short: 'Plan', icon: Target, bucket: 'desk', gloss: 'Size and cost for one name, from your own numbers' },
-  { href: '/trades', label: 'Trade Log', short: 'Trades', icon: ReceiptText, bucket: 'desk', gloss: 'Every buy you have logged through Lyra' },
+  { href: '/trades', label: 'Trade Log', short: 'Trades', icon: ReceiptText, bucket: 'desk', gloss: 'Every trade you have logged through Lyra' },
   { href: '/twin', label: 'Your Twin', short: 'Twin', icon: Fingerprint, bucket: 'desk', gloss: 'What Lyra has learned about how you trade' },
   // DISCOVER - find the next opportunity
   { href: '/radar', label: 'Signal Radar', short: 'Radar', icon: Radar, bucket: 'discover' },
@@ -406,17 +406,13 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
                 live and fresh; amber static DEMO chip on sample data; amber/red "Stale" chip
                 when the last scan failed/skipped or is older than ~2x the scan cadence, so a
                 dead cron never keeps a confident green badge. */}
-            {signedOut ? null : data.generatedFrom === 'demo' ? (
+            {signedOut ? null : data.generatedFrom === 'demo' && soloMode ? null : data.generatedFrom === 'demo' ? (
               <span
-                title={
-                  soloMode
-                    ? 'Solo mode - device-local book and settings; market scores refresh from public prices when available'
-                    : 'Demo data - illustrative sample signals, not a live market scan'
-                }
+                title="Demo data - illustrative sample signals, not a live market scan"
                 className="hidden items-center gap-1.5 rounded-cell border border-accent-border/60 bg-accent-tint px-2 py-1.5 text-[11px] font-medium text-accent sm:flex"
               >
                 <span className="inline-flex h-2 w-2 rounded-full bg-accent" />
-                {soloMode ? 'SOLO' : 'DEMO'}
+                DEMO
               </span>
             ) : data.unavailable ? (
               <span

@@ -4,6 +4,7 @@ import { ArrowRight } from 'lucide-react';
 import type { DashboardData } from '@/types/scanner';
 import type { IntelligenceItem } from '@/lib/intelligence';
 import type { GovAward } from '@/lib/gov-awards';
+import type { GovAwardsProvenance } from '@/lib/ingestion/usaspending';
 import type { LifecycleCandidate } from '@/lib/small-cap-lifecycle';
 import type { Theme } from '@/lib/world-radar';
 import type { SetupStatus } from '@/lib/setup-status';
@@ -52,7 +53,7 @@ export interface SimpleHomeProps {
   news: IntelligenceItem[];
   newsSource: 'live' | 'sample' | 'unavailable';
   awards: GovAward[];
-  awardsSource: 'live' | 'mixed' | 'sample';
+  awardsSource: GovAwardsProvenance;
   /** Small caps whose backing profile names a government body. */
   govBackedCaps: LifecycleCandidate[];
   /** Top themes by authored research score, highest first. */
@@ -190,7 +191,7 @@ export function SimpleHome({
         href="/awards"
         linkLabel="All awards"
         label={
-          awardsSource === 'live' ? null : (
+          awardsSource === 'live' || awardsSource === 'none' ? null : (
             <DataLabel kind="sample" phrase={awardsSource === 'mixed' ? 'Some of this is example data' : 'Example data'} />
           )
         }
@@ -212,7 +213,7 @@ export function SimpleHome({
                 {/* The award's OWN description - what the money is actually for. The `why`
                     field is a templated sentence that reads identically on every row, so
                     five of them stacked up is noise, not information. */}
-                <p className="mt-0.5 line-clamp-2 text-sm leading-snug text-ink-2">{sentenceCase(award.summary)}</p>
+                <p className="mt-0.5 break-words text-sm leading-snug text-ink-2">{sentenceCase(award.summary)}</p>
                 <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-2">
                   <span>{award.agency}</span>
                   {awardDate(award.date) && <span>{awardDate(award.date)}</span>}
@@ -258,7 +259,7 @@ export function SimpleHome({
                         The lifecycle engine's whyNow line is templated and reads the same
                         on every row, so it is left to the /small-caps page. */}
                     {backer ? (
-                      <p className="mt-1 line-clamp-2 text-sm leading-snug text-ink-2">
+                      <p className="mt-1 break-words text-sm leading-snug text-ink-2">
                         <span className="font-medium text-ink">{backer.name}</span>
                         {backer.detail ? ` - ${backer.detail}` : ''}
                       </p>

@@ -215,8 +215,8 @@ export function LearningPath() {
   return (
     <section className="terminal-panel rounded-md p-3">
       <div className="flex items-center gap-2">
-        <GraduationCap size={16} className="text-[#8aa2ff]" />
-        <h2 className="text-sm font-semibold text-[#eef3f8]">Your learning path</h2>
+        <GraduationCap size={16} className="text-blue-info" />
+        <h2 className="text-sm font-semibold text-ink-title">Your learning path</h2>
       </div>
 
       <div className="mt-2 flex flex-wrap gap-1.5">
@@ -227,8 +227,8 @@ export function LearningPath() {
             onClick={() => selectLevel(l.key)}
             className={`rounded border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] transition ${
               active === l.key
-                ? 'border-[#3b5bdb] bg-[#0d1530] text-[#8aa2ff]'
-                : 'border-[#1b2530] bg-[#0d141c] text-[#8190a0] hover:text-[#dbe5ee]'
+                ? 'border-blue-focus/60 bg-blue-tint text-blue-info'
+                : 'border-line bg-panel text-ink-3 hover:text-ink'
             }`}
           >
             {l.label}
@@ -237,41 +237,41 @@ export function LearningPath() {
         ))}
       </div>
 
-      <p className="mt-2 text-[11px] leading-snug text-[#a8b5c2]">{path.blurb}</p>
+      <p className="mt-2 text-[11px] leading-snug text-ink-2">{path.blurb}</p>
 
       <div className="mt-2 space-y-1.5">
         {path.topics.map((topic, i) => {
           const open = openTopic === topic.t;
           return (
-            <div key={topic.t} className="overflow-hidden rounded-md border border-[#1b2530] bg-[#0d1117]">
+            <div key={topic.t} className="overflow-hidden rounded-md border border-line bg-panel">
               <button
                 type="button"
                 onClick={() => setOpenTopic(open ? null : topic.t)}
                 aria-expanded={open}
-                className="flex w-full items-center justify-between gap-2 px-2.5 py-2 text-left transition hover:bg-[#101720]"
+                className="flex w-full items-center justify-between gap-2 px-2.5 py-2 text-left transition hover:bg-panel-deep"
               >
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-[#3b5bdb] bg-[#0d1530] font-mono text-[10px] font-semibold text-[#8aa2ff]">
+                  <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-blue-focus/60 bg-blue-tint font-mono text-[10px] font-semibold text-blue-info">
                     {i + 1}
                   </span>
                   <div className="min-w-0">
-                    <p className="text-[12px] font-semibold text-[#eef3f8]">{topic.t}</p>
-                    {!open && <p className="text-[10px] leading-snug text-[#8190a0]">{topic.summary}</p>}
+                    <p className="text-[12px] font-semibold text-ink-title">{topic.t}</p>
+                    {!open && <p className="text-[10px] leading-snug text-ink-3">{topic.summary}</p>}
                   </div>
                 </div>
-                <ChevronDown size={14} className={`shrink-0 text-[#8190a0] transition-transform ${open ? 'rotate-180' : ''}`} />
+                <ChevronDown size={14} className={`shrink-0 text-ink-3 transition-transform ${open ? 'rotate-180' : ''}`} />
               </button>
               {open && (
-                <div className="space-y-2 border-t border-[#1b2530] px-2.5 py-2 text-[11px] leading-snug">
+                <div className="space-y-2 border-t border-line px-2.5 py-2 text-[11px] leading-snug">
                   {([
-                    ['What it is', topic.def, 'text-[#8190a0]'],
-                    ['Why it matters', topic.why, 'text-[#8190a0]'],
-                    ['How Lyra uses it', topic.console, 'text-[#8aa2ff]'],
-                    ['Live example', topic.example, 'text-[#43d18b]'],
+                    ['What it is', topic.def, 'text-ink-3'],
+                    ['Why it matters', topic.why, 'text-ink-3'],
+                    ['How Lyra uses it', topic.console, 'text-blue-info'],
+                    ['Live example', topic.example, 'text-positive'],
                   ] as const).map(([label, body, tone]) => (
                     <div key={label}>
                       <p className={`text-[9px] font-semibold uppercase tracking-[0.12em] ${tone}`}>{label}</p>
-                      <p className="mt-0.5 text-[#c8d3de]">{body}</p>
+                      <p className="mt-0.5 text-ink-2">{body}</p>
                     </div>
                   ))}
                 </div>
@@ -287,7 +287,7 @@ export function LearningPath() {
             type="button"
             onClick={() => setShowWalkthrough((v) => !v)}
             aria-expanded={showWalkthrough}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#3b5bdb] bg-[#0d1530] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#8aa2ff] transition hover:bg-[#11193a]"
+            className="inline-flex items-center gap-1.5 rounded-md border border-blue-focus/60 bg-blue-tint px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-blue-info transition hover:bg-blue-tint/70"
           >
             <GraduationCap size={13} /> {showWalkthrough ? 'Hide walkthrough' : 'Start the beginner walkthrough'}
           </button>

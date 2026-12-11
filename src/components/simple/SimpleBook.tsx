@@ -92,7 +92,7 @@ export function SimpleBook({ data }: { data: DashboardData }) {
       <EmptyState
         icon={Briefcase}
         message="No holdings yet. Add what you own and Lyra reads your actual positions."
-        action={{ label: 'Add what you own', href: '/onboarding?beat=holdings' }}
+        action={{ label: 'Add what you own', href: '/onboarding?beat=holdings&only=1' }}
       />
     );
   }
