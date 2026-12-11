@@ -4,7 +4,7 @@
 -- the quarter end, and the largest share positions with what changed since the quarter before.
 -- Share lines are kept apart from option lines, which are never added into a weight. Public filings
 -- only: anyone may read, only the service role writes. Idempotent + additive (safe to re-run).
--- Applied by hand by the founder; until then the page keeps its hand-typed list, labelled as such.
+-- Applied to the live database on 10 Dec 2026 (by hand); before that the page kept its hand-typed list, labelled as such.
 
 create table if not exists public.investor_filings (
   manager_id text not null,

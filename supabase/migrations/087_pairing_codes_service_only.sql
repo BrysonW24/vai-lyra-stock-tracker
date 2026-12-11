@@ -7,7 +7,8 @@
 -- not a control. The code now also refuses an expiry later than ten minutes ahead, but this is the
 -- real fix: no client write at all. The owner keeps read of their own rows.
 --
--- Safe to re-run. APPLY BY HAND (Supabase SQL editor or psql against the pooler); no worker does.
+-- Applied to the live database on 10 Dec 2026. Safe to re-run. Applied by hand (Supabase SQL editor or psql
+-- against the pooler); no worker does.
 
 do $$
 begin
