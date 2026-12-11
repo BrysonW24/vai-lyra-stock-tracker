@@ -7,7 +7,8 @@ import { ArrowUpRight } from 'lucide-react';
 import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { StatusBadge } from '@/components/StatusBadge';
 import { TickerLogo } from '@/components/TickerLogo';
-import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, toneClass } from '@/lib/format';
+import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass } from '@/lib/format';
+import { NO_DAY_CHANGE } from '@/lib/day-change';
 import { buildLocalWatchlistRows } from '@/lib/local-dashboard';
 import { loadLocalWatchlist, WATCHLIST_CHANGED_EVENT, type LocalWatchItem } from '@/lib/local-watchlist';
 import { currencyForSymbol } from '@/lib/symbols';
@@ -68,6 +69,7 @@ export function WatchTriggers(props: Props) {
               <th className="px-3 py-2">Category</th>
               <th className="px-3 py-2">Target Zone</th>
               <th className="px-3 py-2">Current</th>
+              <th className="px-3 py-2">Day</th>
               <th className="px-3 py-2">Distance</th>
               <th className="px-3 py-2">
                 <TapTip label="Setup" overlay>
@@ -103,6 +105,7 @@ export function WatchTriggers(props: Props) {
                   {formatCurrency(item.currentPrice, currencyForSymbol(item.symbol))}
                   {Number.isFinite(item.currentPrice) && <PriceAsOf stamp={item.priceAsOf} symbol={item.symbol} className="block" />}
                 </td>
+                <td className="px-3 py-2">{item.dayChangePct == null ? <span className="font-sans text-ink-3">{NO_DAY_CHANGE}</span> : <span className={toneClass(item.dayChangePct)}>{formatSignedPercent(item.dayChangePct)}</span>}</td>
                 <td className="px-3 py-2">{formatPercent(item.distanceToTarget)}</td>
                 <td className="px-3 py-2">
                   {item.scanned === false ? '-' : <>{item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span></>}
