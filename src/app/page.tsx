@@ -53,7 +53,7 @@ import { resolveGovAwards } from '@/lib/ingestion/usaspending';
 import { buildEmergenceShortlist } from '@/lib/small-cap-lifecycle';
 import { getThemes } from '@/lib/world-radar';
 
-export const metadata = { title: 'Home' };
+export const metadata = { title: { absolute: 'Home · Lyra' } };
 
 /**
  * SIMPLE VIEW - the calm front door (founder brief 2026-09-09: the dense desk is a wall,

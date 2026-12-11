@@ -126,7 +126,7 @@ describe('rows 599, 603, 604 and 606', () => {
 
   it('the first page is Home in its tab, its heading, the menu and the visit log, never Command', async () => {
     const home = await import('@/app/page');
-    expect(titleOf(home.metadata)).toBe('Home');
+    expect(titleOf(home.metadata)).toEqual({ absolute: 'Home · Lyra' });
     const { surfaceLabelFor, SURFACE_LABELS } = await import('@/lib/surfaces');
     expect(surfaceLabelFor('/')).toBe('Home');
     expect(Object.values(SURFACE_LABELS)).not.toContain('Command');
