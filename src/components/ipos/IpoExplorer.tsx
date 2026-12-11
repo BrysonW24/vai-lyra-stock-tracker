@@ -6,6 +6,7 @@ import { deviceTimezone } from '@/lib/timezone';
 import { SourceFavicon } from '@/components/SourceFavicon';
 import { IpoDrawer } from '@/components/ipos/IpoDrawer';
 import { RotatingFaces } from '@/components/RotatingFaces';
+import { DataMark } from '@/components/phone/DataLabel';
 import {
   compareIpoDates,
   ipoCategoryLabel,
@@ -214,7 +215,11 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
       <section className="terminal-panel overflow-hidden rounded-panel">
         <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-3">
           <div>
-            <h1 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">IPO radar - sorted by date</h1>
+            <h1 className="flex flex-wrap items-center gap-2 text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">
+              IPO radar - sorted by date
+              {/* A sample set is marked Example on its tiles and rows (row 496), so the heading adds only Stale. */}
+              {source === 'stale' ? <DataMark kind="stale" /> : null}
+            </h1>
             <p className="mt-1 font-mono text-xs text-ink-3">
               Soonest first. Tap a row for the dense detail drawer. Research only - not advice.{' '}
               <span className={source === 'stale' || source === 'unavailable' ? 'text-accent' : 'text-ink-dim'}>

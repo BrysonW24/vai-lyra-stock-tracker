@@ -222,6 +222,7 @@ export function AlertPreferencePanel({ alerts, onChange, onNext }: AlertPreferen
             <span className="text-[13px] font-medium text-ink">Minimum signal score</span>
             <input
               type="number"
+              inputMode="decimal"
               min={0}
               max={100}
               value={alerts.minSignalScore ?? STRONG_SCORE}

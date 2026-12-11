@@ -56,6 +56,7 @@ export function GoalTargetEditor({ currentTarget }: { currentTarget: number | nu
     <div className="flex flex-wrap items-center gap-1.5">
       <input
         type="number"
+        inputMode="decimal"
         autoFocus
         value={value}
         onChange={(e) => setValue(e.target.value)}

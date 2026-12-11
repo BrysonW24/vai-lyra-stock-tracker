@@ -6,6 +6,23 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.206.0] - 2026-12-11
+
+Train 50: one data-source wording, honest scan cadence, a calmer Home, and small fixes.
+
+### Changed
+
+- Ask Lyra and the page banner describe the data the same way: On Solo, Ask Lyra now says scores come from public prices as of the last scan, not real-time, and that only labelled panels are samples - the same words the banner uses.
+- The welcome page tells the truth about scoring and the AI: The welcome page no longer says the signal is scored live; it says it is scored about every 30 minutes.
+- The scan is described as twice an hour everywhere: The README and the what-is-new history no longer call the scan hourly. It runs twice an hour, about every 30 minutes, and a test now pins that wording to the workflow.
+- The first home ends after your names, with the rest folded away: On Home, the market backdrop and the government-money and themes modules now sit in two folds that start closed, so a new visitor sees their own names and what moved first.
+- Train 42: awards show live rows only, readable buttons and contrast, company-size radar order, a quick search on unscored names: A reading that is missing no longer shows as zero: On the trade-snapshot explainer and in the small-cap technical score, a reading that was not measured now shows as a dash (or counts as neutral) instead of reading as 0, and a real zero still shows as 0.
+- Tickers on the Live Wire are easy to tap on a phone: Each ticker at the start of a Live Wire line now has a 44px target on a touch screen, without moving the line. They were 16px-tall links inside their sentences.
+- A holding with no cost saves no fee: In Add a holding, ticking I do not know my cost now empties and turns off the fees box and says why. A fee typed before the tick is no longer saved with a holding that has no cost. Untick it and the fee you typed comes back.
+- Train 42: awards show live rows only, readable buttons and contrast, company-size radar order, a quick search on unscored names: A reading that is missing no longer shows as zero: On the trade-snapshot explainer and in the small-cap technical score, a reading that was not measured now shows as a dash (or counts as neutral) instead of reading as 0, and a real zero still shows as 0.
+- One mark for Example, Sample and Stale, and the wire never mixes sample with live: Example, Sample and Stale are now one chip each, the same shape and words on setup scenes, hand-written research notes, the calendar, the IPO list, Today, holding intelligence and the live wire.
+- Every number box on a phone opens the decimal keyboard: The add-holding form, goal target, simulation lab, strategy lab, alerts and chat trade boxes now ask the phone for the decimal keyboard, so a price with cents can be typed.
+
 ## [0.205.0] - 2026-12-11
 
 Train 49: source lines on the radar pages, 12px chart labels, dark-mode subscribe page.
@@ -4397,7 +4414,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.205.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.206.0...HEAD
+[0.206.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.205.0...v0.206.0
 [0.205.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.204.0...v0.205.0
 [0.204.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.0...v0.204.0
 [0.203.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.202.0...v0.203.0

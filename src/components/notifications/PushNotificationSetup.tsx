@@ -825,6 +825,7 @@ export function PushNotificationSetup() {
           </div>
           <input
             type="number"
+            inputMode="decimal"
             min="0"
             max="100"
             value={prefs.minRelevanceScore}
