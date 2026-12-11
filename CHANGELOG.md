@@ -6,6 +6,24 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.207.0] - 2026-12-11
+
+Train 51: the price tile says which session, replay for Strategy and Markets, dividends read stored rows first, and more.
+
+### Changed
+
+- A name page says when its price is from: The price at the top of a name page now says which session it is from (a time in the exchange zone while open, the close and its day otherwise) and is marked stale when it is more than a trading day old.
+- Solo reads the day that just closed, the same day on every page (rows 629, 639): Solo no longer jumps back a day after the US close: For a few hours after the close, the price service sends the finished day without its closing price. Solo used to skip that day and show the day before as the latest close, so NVDA read $125.57 and score 23 one hour and $132.82 and score 60 the next. Solo now takes the closing price the service reports for that session, checked against the day's own high and low, so the read stays on the day that just closed.
+- Dividends now come from the nightly record first: The Dividends panel reads the dividend rows stored each night first and shows the day they were read. Yahoo is asked live only for splits, or when a name has no stored row or the stored read is more than four days old.
+- A holding plan can hold a range, and the card says if the price is inside it: A plan can now carry an optional second price level. With both, the holding card says whether the price is inside, above or below your range.
+- Replaying the Strategy question opens on the strategy you chose: Changing your setup now reopens Strategy on the one you picked, on this device or in your account, instead of the standard strategy.
+- Replaying the Markets question opens on your saved company sizes: Changing your setup now reopens Markets with the company sizes you saved already ticked, and shows how many are chosen.
+- Any company opens with its price; the scan counts say what they count
+- Header search has room on the narrowest phones: On phones under 360px wide the alert button shows its dot only, so the ticker search box is wide enough for its hint. Screen readers still hear the alert state, and the button stays 44px.
+- First-run step 1 is solid within a second: The search box, cards and ticker chips on the first setup step now finish appearing in under a second on any phone, instead of staying faint for several seconds. With reduced motion they appear at once.
+- Fundamentals table is shorter on a tablet: On a tablet the company column of the fundamentals table is wide enough that each row stays short, so the page is about 40% shorter, with no sideways scroll.
+- Skip past the chart with the keyboard: On a stock page, a "Skip chart" link comes before the price chart, so a keyboard user no longer presses Tab about eight times with no focus mark inside the chart frame. The keyboard checks for the skip link, the focus ring, the Explore menu and the Quick tour now also run in a real browser.
+
 ## [0.206.0] - 2026-12-11
 
 Train 50: one data-source wording, honest scan cadence, a calmer Home, and small fixes.
@@ -4415,7 +4433,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.206.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.207.0...HEAD
+[0.207.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.206.0...v0.207.0
 [0.206.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.205.0...v0.206.0
 [0.205.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.204.0...v0.205.0
 [0.204.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.0...v0.204.0
