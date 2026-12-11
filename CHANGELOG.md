@@ -6,6 +6,16 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.208.300] - 2026-12-11
+
+Plain setup words and an explanation for older saved answers.
+
+### Changed
+
+- An older saved setup explains why it asks for style, goal and time frame again. A new setup does not show that message.
+- The strategy question does not offer active day trading to a reader who says they are new, and does not show them unmeasured win-rate cards.
+- Watch actions use the reader's own price level and the heading What to watch.
+
 ## [0.208.0] - 2026-12-11
 
 Train 52: 44px touch targets, plainer onboarding and welcome, company figures with sources, RSI boxes that refuse bad numbers, and more.
@@ -4459,7 +4469,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.300...HEAD
+[0.208.300]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.0...v0.208.300
 [0.208.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.207.0...v0.208.0
 [0.207.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.206.0...v0.207.0
 [0.206.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.205.0...v0.206.0
