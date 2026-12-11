@@ -135,14 +135,18 @@ interface NotificationTestResult {
   routeReason?: string;
 }
 
-/** Deterministic sample event the voice wizard previews - engine-shaped, never sent. */
+/**
+ * Deterministic sample event the voice wizard previews - never sent. It is worded as the scanner words a
+ * real one (workers/stock_scanner: alert_engine.signal_alert_decision for the reason, main._route_signal_alert
+ * for the title, main._signal_dispatch_body for the body), so the preview shows what an alert really says.
+ */
 const VOICE_PREVIEW_EVENT: NotificationEvent = {
   id: 'preview',
   type: 'signal_alert',
   userId: 'preview',
-  triggerReason: 'score crossed 80 with volume 2.4x average',
-  title: 'NVDA oversold-recovery signal',
-  body: 'NVDA entered the reset band on rising volume.',
+  triggerReason: 'New strong setup.',
+  title: 'NVDA strong setup',
+  body: 'Score 78/100 (+6), RSI 42, MACD hist -0.12, vol 2.4x',
   evidenceRefs: ['signal:NVDA', 'ohlcv:NVDA:1h'],
   relatedEntityType: 'symbol',
   relatedEntityId: 'NVDA',

@@ -128,6 +128,8 @@ export interface Book extends CurrencyTotal {
   pnlPct: number;
   /** The holdings the figures cover. */
   holdings: PortfolioHolding[];
+  /** Every holding in the total with its value in the book's currency (converted at the day's rate when it is another one): what weights are shares of. */
+  valued: Array<{ holding: PortfolioHolding; value: number }>;
   /** What the figures leave out, in plain words; null when they cover the whole book. */
   note: string | null;
   /** Worth of the holdings in `value` that have no cost saved, so are in no gain. */
@@ -171,18 +173,27 @@ export function bookTotals(holdings: PortfolioHolding[], preferred = 'USD', cash
   const left = [...others, unpricedNote(holdings)].filter(Boolean);
   const coveredCurrencies = new Set([currency, ...converted.map((total) => total.currency)]);
   const covered = holdings.filter((holding) => isPriced(holding) && coveredCurrencies.has(currencyOf(holding)));
+  // `holdings` stays the ones in the book's own currency: rankings and charts sort them by value, which
+  // is only meaningful in one currency. The notes and the doubt flag cover everything in the total.
+  const own_ = covered.filter((holding) => currencyOf(holding) === currency);
   const uncosted = covered.filter((holding) => !hasGain(holding));
   const inNote = usedRates.length > 0 ? `Includes ${converted.map((total) => formatCurrency(total.value, total.currency)).join(' and ')} converted at ${usedRates.join(', ')} (${(fx as FxRates).asOf}).` : null;
   return {
     ...own,
     pnlPct: own.cost > 0 ? (own.pnl / own.cost) * 100 : Number.NaN,
-    holdings: covered,
+    holdings: own_,
+    valued: covered.map((holding) => ({ holding, value: into(holding.marketValue, currencyOf(holding)) })),
     uncostedValue: finiteSum(uncosted.map((holding) => into(holding.marketValue, currencyOf(holding)) ?? holding.marketValue)),
     gainNote: gainNotes(covered),
     noGain: noGainWords(covered),
     doubted: covered.some((holding) => holding.splitCheck === 'failed' && hasCost(holding)),
     note: [inNote, left.length > 0 ? `Not in this total: ${left.join('; ')}` : null].filter(Boolean).join(' ') || null,
   };
+}
+
+/** The book total as every account surface draws it: the account's currency and cash, and the day's rate when there is one. */
+export function bookOf(data: { portfolio: PortfolioHolding[]; fx?: FxRates | null; baseCurrency?: string; cashAvailable?: number }, holdings: PortfolioHolding[] = data.portfolio): Book {
+  return bookTotals(holdings, data.baseCurrency ?? 'USD', data.cashAvailable ?? 0, data.fx ?? null);
 }
 
 /** One lookup's price and the close before it, so the two always belong to the same read. */

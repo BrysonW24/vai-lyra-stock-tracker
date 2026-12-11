@@ -35,7 +35,7 @@ export const SURFACE_LABELS: Record<string, string> = {
   '/commodities': 'Commodities',
   '/economy': 'Australian Economy',
   '/paper-bot': 'Paper Bot',
-  '/trading': 'Live Bot',
+  '/trading': 'Live trading (switched off)',
   '/simulation': 'Simulation Lab',
   '/strategy-lab': 'Strategy Lab',
   '/track-record': 'Track Record',

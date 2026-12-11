@@ -24,8 +24,7 @@ import {
 } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useSplitHistory } from '@/lib/use-split-history';
-import { bookTotals } from '@/lib/portfolio-totals';
-import { useBookRate } from '@/lib/use-book-rate';
+import { bookOf } from '@/lib/portfolio-totals';
 import { readBasis, sinceRead } from '@/components/tickers/ScanDeltaPanel';
 
 /**
@@ -129,18 +128,18 @@ export function ChartsView({ data }: { data: DashboardData }) {
   );
 
   // TRUE book return from cost basis, one currency, priced holdings only (see bookTotals).
-  const rate = useBookRate(activeData.portfolio.some((h) => (h.currency ?? 'USD') !== 'USD'));
-  const book = bookTotals(activeData.portfolio, 'USD', 0, rate);
-  const priced = book.holdings;
+  const book = bookOf(activeData);
   const pnlTone = book.holdings.some((h) => h.splitCheck) || !Number.isFinite(book.pnl) ? 'text-ink-3' : book.pnl >= 0 ? 'text-positive' : 'text-negative';
 
-  const donutSlices = priced.map((h) => ({ label: h.symbol, value: h.marketValue }));
+  // Shares of the whole total: every holding in it, in the book's currency, so a book in two currencies
+  // never reads "NVDA 100%" with a second holding beside it (audit V5-055).
+  const donutSlices = book.valued.map(({ holding, value }) => ({ label: holding.symbol, value }));
 
   const sectorOf = new Map(activeData.tickers.map((t) => [t.symbol, t.sector]));
   const sectorTotals = new Map<string, number>();
-  for (const h of priced) {
+  for (const { holding: h, value } of book.valued) {
     const sector = sectorOf.get(h.symbol) ?? 'Other';
-    sectorTotals.set(sector, (sectorTotals.get(sector) ?? 0) + h.marketValue);
+    sectorTotals.set(sector, (sectorTotals.get(sector) ?? 0) + value);
   }
   const sectors = [...sectorTotals.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
   const sectorTotal = sectors.reduce((sum, s) => sum + s.value, 0) || 1;

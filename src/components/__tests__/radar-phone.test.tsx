@@ -7,6 +7,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SignalTable } from '@/components/SignalTable';
 import { demoDashboardData } from '@/lib/demo-data';
+import { formatCurrency } from '@/lib/format';
 import { installMemoryStorage } from '../../../tests/setup/memory-storage';
 
 vi.mock('next/navigation', () => ({
@@ -35,7 +36,24 @@ describe('a radar row on a phone', () => {
     expect(row.textContent).toContain(`Score ${top.score}`);
     expect(row.textContent).toMatch(/Change [+-]?\d+ pts/);
     // The old row squeezed price, RSI, histogram and volume into one line that was cut with an ellipsis.
-    for (const words of ['RSI', 'Hist', 'Vol', '$']) expect(row.textContent).not.toContain(words);
+    for (const words of ['RSI', 'Hist', 'Vol']) expect(row.textContent).not.toContain(words);
+  });
+
+  it('puts the price beside the company name, 12px, where only the name may be cut', () => {
+    const { container } = render(<SignalTable signals={signals} />);
+    const rows = phoneRows(container);
+    const sorted = [...signals].sort((a, b) => b.score - a.score);
+    rows.slice(0, 3).forEach((row, at) => {
+      const price = within(row).getByText((_, el) => el?.tagName === 'SPAN' && el.textContent === `Price ${formatCurrency(sorted[at].close)}` && !el.querySelector('span:not(.sr-only)'));
+      expect(price.hasAttribute('data-price')).toBe(true);
+      expect(classesOf(price)).toContain('shrink-0');
+      expect(classesOf(price)).not.toContain('truncate');
+      const line = price.parentElement as HTMLElement;
+      expect(classesOf(line)).toContain('text-xs');
+      expect(line.textContent).toContain(sorted[at].companyName);
+      expect(classesOf(line.querySelector('.truncate') as Element)).toContain('min-w-0');
+      expect(line.querySelector('.truncate')?.textContent).toBe(sorted[at].companyName);
+    });
   });
 
   it('is a full-height tap target and cuts no figure short', () => {
@@ -91,6 +109,15 @@ describe('the radar filters on a phone', () => {
     const compact = screen.getByRole('button', { name: /Compact|Comfort/ });
     expect(classesOf(compact)).toContain('hidden');
     expect(classesOf(compact)).toContain('md:flex');
+  });
+
+  it('keep the explanation line whatever the Compact switch says, and save nothing a phone could get stuck on', () => {
+    const { container } = render(<SignalTable signals={signals} />);
+    const before = window.localStorage.length;
+    fireEvent.click(screen.getByRole('button', { name: /Compact|Comfort/ }));
+    expect(screen.getByRole('button', { name: /Comfort/ })).toBeTruthy();
+    expect(container.querySelector('[data-filter-gloss]')?.textContent).toBeTruthy();
+    expect(window.localStorage.length).toBe(before);
   });
 });
 

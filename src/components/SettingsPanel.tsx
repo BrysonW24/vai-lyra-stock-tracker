@@ -20,6 +20,9 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
   // Solo opens on the names that are scored; the long tail of names that are not is behind a fold.
   const scoredRows = data.tickers.filter((ticker) => scored.has(ticker.symbol));
   const unscoredRows = data.tickers.filter((ticker) => !scored.has(ticker.symbol));
+  // An account says what it scans in one line; the long list is behind one fold (row 438, V4-075).
+  const paused = data.tickers.filter((ticker) => !ticker.isActive).length;
+  const enabled = data.tickers.length - paused;
   const rules = [
     ['Strong setup threshold', data.thresholds.alert],
     ['Watchlist threshold', data.thresholds.watchlist],
@@ -35,7 +38,7 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
     <section className="grid gap-3 lg:grid-cols-[1fr_360px]">
       <div className="terminal-panel overflow-hidden">
         <div className="flex items-center justify-between border-b border-line px-3 py-2">
-          <h2 className={pageTitleClass}>{solo ? `${scoredRows.length} names scored daily in this build` : 'Ticker universe'}</h2>
+          <h2 className={pageTitleClass}>{solo ? `${scoredRows.length} names scored daily in this build` : 'What Lyra scans'}</h2>
           <SlidersHorizontal size={16} className="text-ink-3" />
         </div>
         {solo ? (
@@ -55,7 +58,18 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
             )}
           </>
         ) : (
-          <TickerTable rows={data.tickers} solo={false} scored={scored} />
+          <>
+            <p className="border-b border-line px-3 py-2 text-xs leading-5 text-ink-3" data-scan-summary>
+              Lyra scans {enabled} {enabled === 1 ? 'name' : 'names'}
+              {paused > 0 ? `, and ${paused} ${paused === 1 ? 'is' : 'are'} paused.` : '.'}
+            </p>
+            <details>
+              <summary className="flex min-h-11 cursor-pointer items-center px-3 text-xs font-medium text-ink-2 hover:text-ink">
+                Show all {data.tickers.length} names
+              </summary>
+              <TickerTable rows={data.tickers} solo={false} scored={scored} />
+            </details>
+          </>
         )}
       </div>
 
