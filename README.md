@@ -406,6 +406,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.211.1  2026-12-11  Solo watch rules show their price context and open for editing
 0.211.0  2026-12-11  Saved Briefing choices and clearer Trade log answers
 0.210.0  2026-12-11  Today totals agree, workers read every page, and explanations are clearer
 0.209.0  2026-12-11  Prices with sources, tables that fit, and clearer account pages

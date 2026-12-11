@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.211.1',
+    date: '2026-12-11',
+    title: 'Solo watch rules show their price context and open for editing',
+    highlights: [
+      'A saved Solo watch rule shows its available price, day move and dated read, with plain unavailable labels when a figure is missing. Tapping the row opens its saved price level and score in the watch rule form.',
+    ],
+  },
+  {
     version: '0.211.0',
     date: '2026-12-11',
     title: 'Saved Briefing choices and clearer Trade log answers',
