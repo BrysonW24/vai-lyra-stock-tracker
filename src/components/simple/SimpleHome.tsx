@@ -4,6 +4,7 @@ import { ArrowRight } from 'lucide-react';
 import type { DashboardData } from '@/types/scanner';
 import type { IntelligenceItem } from '@/lib/intelligence';
 import type { GovAward } from '@/lib/gov-awards';
+import type { GovAwardsProvenance } from '@/lib/ingestion/usaspending';
 import type { LifecycleCandidate } from '@/lib/small-cap-lifecycle';
 import type { Theme } from '@/lib/world-radar';
 import type { SetupStatus } from '@/lib/setup-status';
@@ -52,7 +53,7 @@ export interface SimpleHomeProps {
   news: IntelligenceItem[];
   newsSource: 'live' | 'sample' | 'unavailable';
   awards: GovAward[];
-  awardsSource: 'live' | 'mixed' | 'sample';
+  awardsSource: GovAwardsProvenance;
   /** Small caps whose backing profile names a government body. */
   govBackedCaps: LifecycleCandidate[];
   /** Top themes by authored research score, highest first. */
@@ -82,7 +83,7 @@ export function SimpleHome({
   const isDemo = data.mode === 'demo';
   // Sample rows may only render on the demo tour (standing honesty rule).
   const showNews = newsSource === 'live' || isDemo;
-  const shownNews = showNews ? news.slice(0, 5) : [];
+  const shownNews = showNews ? news.slice(0, 3) : [];
 
   const setups = topSetups(data);
 
@@ -190,7 +191,7 @@ export function SimpleHome({
         href="/awards"
         linkLabel="All awards"
         label={
-          awardsSource === 'live' ? null : (
+          awardsSource === 'live' || awardsSource === 'none' ? null : (
             <DataLabel kind="sample" phrase={awardsSource === 'mixed' ? 'Some of this is example data' : 'Example data'} />
           )
         }
@@ -199,7 +200,7 @@ export function SimpleHome({
           <SimpleEmpty>No awards on file yet. Nothing is shown rather than an invented one.</SimpleEmpty>
         ) : (
           <ul className="divide-y divide-line/70">
-            {awards.slice(0, 5).map((award) => (
+            {awards.slice(0, 3).map((award) => (
               <li key={award.id} className="py-2.5">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0 text-base font-medium leading-snug text-ink-title">
@@ -239,7 +240,7 @@ export function SimpleHome({
           </SimpleEmpty>
         ) : (
           <ul className="divide-y divide-line/70">
-            {govBackedCaps.slice(0, 5).map((cap) => {
+            {govBackedCaps.slice(0, 3).map((cap) => {
               const backer = cap.backing.sources.find((s) => s.kind === 'government');
               return (
                 <li key={cap.symbol}>
@@ -283,7 +284,7 @@ export function SimpleHome({
           <SimpleEmpty>No themes on file.</SimpleEmpty>
         ) : (
           <ul className="divide-y divide-line/70">
-            {themes.map((theme) => (
+            {themes.slice(0, 3).map((theme) => (
               <li key={theme.slug}>
                 <Link
                   href={`/themes/${theme.slug}`}
