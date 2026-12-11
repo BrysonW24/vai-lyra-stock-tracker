@@ -23,6 +23,12 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.208.749',
+    date: '2026-12-11',
+    title: 'Tablet top bar keeps touch actions full size',
+    highlights: ['On a touch tablet, the view switch, Live Wire, release notes, setup and their hint controls have 44px boxes while ticker search keeps its full hint.'],
+  },
+  {
     version: '0.208.641',
     date: '2026-12-11',
     title: 'Ticker search has room on tablets',
