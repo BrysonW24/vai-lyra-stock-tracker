@@ -16,6 +16,8 @@ interface Draft {
   symbol: string;
   reason: string;
   level: string;
+  /** The optional other end of a range (row 359). */
+  levelTo: string;
   reviewDate: string;
 }
 
@@ -23,7 +25,7 @@ interface Draft {
 const field = 'mt-1 w-full rounded-cell border border-line bg-chrome px-2 py-2 text-base text-ink md:py-1.5 md:text-xs';
 const fieldError = 'mt-1 text-xs text-negative';
 
-type FieldErrors = Partial<Record<'reason' | 'level' | 'reviewDate', string>>;
+type FieldErrors = Partial<Record<'reason' | 'level' | 'levelTo' | 'reviewDate', string>>;
 
 /** What is wrong with the draft, in the reader's words, or nothing. */
 function check(draft: Draft, stored: HoldingPlan | undefined, todayIso: string, levelHalfTyped = false): FieldErrors {
@@ -32,6 +34,11 @@ function check(draft: Draft, stored: HoldingPlan | undefined, todayIso: string, 
   // A number box holds '' for a half-typed value such as "1e": that is not a blank level.
   if (levelHalfTyped && level === '') errors.level = 'Your level must be a price above 0. Finish the number, or clear the box for no level.';
   else if (level !== '' && !(Number(level) > 0)) errors.level = 'Your level must be a price above 0.';
+  const levelTo = draft.levelTo.trim();
+  if (levelTo !== '') {
+    if (!(Number(levelTo) > 0)) errors.levelTo = 'The other end of your range must be a price above 0.';
+    else if (level === '') errors.levelTo = 'Add your level first, then the other end of the range.';
+  }
   // A date already saved may stay; a new one has to be today or later.
   if (draft.reviewDate && todayIso && draft.reviewDate < todayIso && draft.reviewDate !== stored?.reviewDate) {
     errors.reviewDate = 'That review date has passed. Pick today or a later day.';
@@ -81,7 +88,7 @@ export function HoldingPlans({
     setFieldErrors({});
     setSaved(null);
     levelHalfTyped.current = false;
-    setDraft({ symbol, reason: plan?.reason ?? '', level: plan?.level?.toString() ?? '', reviewDate: plan?.reviewDate ?? '' });
+    setDraft({ symbol, reason: plan?.reason ?? '', level: plan?.level?.toString() ?? '', levelTo: plan?.levelTo?.toString() ?? '', reviewDate: plan?.reviewDate ?? '' });
   }
 
   function close(symbol: string) {
@@ -221,7 +228,12 @@ export function HoldingPlans({
                 {!editing && plan && (
                   <div className="mt-1 space-y-0.5 text-xs leading-5 text-ink-2">
                     {plan.reason && <p className="whitespace-pre-wrap break-words">{plan.reason}</p>}
-                    {plan.level !== null && <p>Your level: {formatCurrency(plan.level, currency)}</p>}
+                    {plan.level !== null && !plan.levelTo && <p>Your level: {formatCurrency(plan.level, currency)}</p>}
+                    {plan.level !== null && plan.levelTo ? (
+                      <p>
+                        Your range: {formatCurrency(Math.min(plan.level, plan.levelTo), currency)} to {formatCurrency(Math.max(plan.level, plan.levelTo), currency)}
+                      </p>
+                    ) : null}
                     {plan.level !== null && splitHistory && (
                       <p className="text-sm text-accent empty:hidden">{readLevel(symbol, plan.level, plan.levelSetAt, splitHistory(symbol)).note}</p>
                     )}
@@ -300,6 +312,28 @@ export function HoldingPlans({
                         <p id={`plan-level-${symbol}-hint`} className="mt-1 text-xs text-ink-3">
                           The price where you would look at it again.
                         </p>
+                      )}
+                    </div>
+                    <div>
+                      <label htmlFor={`plan-levelto-${symbol}`} className="block text-xs text-ink-2">
+                        Other end of your range{currency ? ` (${currency})` : ''} (optional)
+                      </label>
+                      <input
+                        id={`plan-levelto-${symbol}`}
+                        className={field}
+                        type="number"
+                        inputMode="decimal"
+                        step="any"
+                        aria-invalid={fieldErrors.levelTo ? true : undefined}
+                        value={draft.levelTo}
+                        onChange={(e) => setDraft({ ...draft, levelTo: e.target.value })}
+                      />
+                      {fieldErrors.levelTo ? (
+                        <p role="alert" className={fieldError}>
+                          {fieldErrors.levelTo}
+                        </p>
+                      ) : (
+                        <p className="mt-1 text-xs text-ink-3">Leave empty for a single level. With both, the card says if the price is inside the range.</p>
                       )}
                     </div>
                     <div>
