@@ -10,6 +10,8 @@ import { isBlank, normalisePlan } from '@/lib/holding-plans';
  */
 
 const MISSING_TABLE = new Set(['PGRST205', '42P01']);
+/** The column from migration 104 is not there yet (Postgres 42703, PostgREST PGRST204 / PGRST200-family). */
+const NO_COLUMN = new Set(['42703', 'PGRST204']);
 
 async function session() {
   const supabase = await createSupabaseServerClient();
@@ -24,9 +26,15 @@ const failed = (owner: string | null, error: string) => NextResponse.json({ ok: 
 export async function GET() {
   const { supabase, owner } = await session();
   if (!supabase || !owner) return onDevice(owner);
-  const { data, error } = await supabase.from('holding_plans').select('symbol,reason,level,review_date').eq('user_id', owner);
+  // Migration 104 (the second level) may not be applied yet: read without it rather than lose every plan.
+  const withTo = await supabase.from('holding_plans').select('symbol,reason,level,level_to,review_date').eq('user_id', owner);
+  const read = withTo.error && NO_COLUMN.has(withTo.error.code)
+    ? await supabase.from('holding_plans').select('symbol,reason,level,review_date').eq('user_id', owner)
+    : withTo;
+  const { error } = read;
+  const data = (read.data ?? []) as Array<{ symbol: string; reason: string; level: number | null; level_to?: number | null; review_date: string | null }>;
   if (error) return MISSING_TABLE.has(error.code) ? onDevice(owner) : failed(owner, 'Could not load your saved plans.');
-  const plans = (data ?? []).map((row) => normalisePlan({ symbol: row.symbol, reason: row.reason, level: row.level, reviewDate: row.review_date }));
+  const plans = data.map((row) => normalisePlan({ symbol: row.symbol, reason: row.reason, level: row.level, levelTo: row.level_to, reviewDate: row.review_date }));
   // No level_set_at column yet, and updated_at moves on any save of the reason or review date. A level
   // with no set day is checked against share splits, never shown as set on a day it was not.
   return NextResponse.json({ ok: true, account: true, owner, plans: plans.filter(Boolean) });
@@ -38,12 +46,15 @@ export async function PUT(request: NextRequest) {
   if (!plan) return NextResponse.json({ ok: false, error: 'A valid symbol is required.' }, { status: 400 });
   const { supabase, owner } = await session();
   if (!supabase || !owner) return onDevice(owner);
-  const { error } = isBlank(plan)
-    ? await supabase.from('holding_plans').delete().eq('user_id', owner).eq('symbol', plan.symbol)
-    : await supabase.from('holding_plans').upsert(
-        { user_id: owner, symbol: plan.symbol, reason: plan.reason, level: plan.level, review_date: plan.reviewDate, updated_at: new Date().toISOString() },
-        { onConflict: 'user_id,symbol' },
-      );
+  const row = { user_id: owner, symbol: plan.symbol, reason: plan.reason, level: plan.level, review_date: plan.reviewDate, updated_at: new Date().toISOString() };
+  const write = (withTo: boolean) =>
+    withTo
+      ? supabase.from('holding_plans').upsert({ ...row, level_to: plan.levelTo ?? null }, { onConflict: 'user_id,symbol' })
+      : supabase.from('holding_plans').upsert(row, { onConflict: 'user_id,symbol' });
+  let result = isBlank(plan) ? await supabase.from('holding_plans').delete().eq('user_id', owner).eq('symbol', plan.symbol) : await write(true);
+  // Without migration 104 a plan with no second level still saves; one WITH a range is not silently cut to one level.
+  if (!isBlank(plan) && result.error && NO_COLUMN.has(result.error.code) && !plan.levelTo) result = await write(false);
+  const { error } = result;
   if (error) return MISSING_TABLE.has(error.code) ? onDevice(owner) : failed(owner, 'Could not save your plan. Try again.');
   return NextResponse.json({ ok: true, account: true, owner });
 }

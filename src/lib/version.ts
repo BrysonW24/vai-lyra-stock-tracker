@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.197.84',
+    date: '2026-12-11',
+    title: 'A holding plan can hold a range, and the card says if the price is inside it',
+    highlights: [
+      'A plan can now carry an optional second price level. With both, the holding card says whether the price is inside, above or below your range.',
+      'Plans with one level read exactly as before.',
+    ],
+  },
+  {
     version: '0.196.0',
     date: '2026-12-11',
     title: 'Train 40: prices say when they were read, a running scan is flagged, a shorter tour',
