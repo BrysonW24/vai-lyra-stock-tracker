@@ -6,7 +6,6 @@ import type { DashboardData, TickerSetting } from '@/types/scanner';
 import { TickerLogo } from '@/components/TickerLogo';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { scanTimeframe } from '@/lib/format';
-import { scoredOfListed } from '@/lib/scan-coverage';
 
 interface SettingsPanelProps {
   data: DashboardData;
@@ -21,8 +20,9 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
   // Solo opens on the names that are scored; the long tail of names that are not is behind a fold.
   const scoredRows = data.tickers.filter((ticker) => scored.has(ticker.symbol));
   const unscoredRows = data.tickers.filter((ticker) => !scored.has(ticker.symbol));
-  // An account with a scan opens on the names that are scored too; with no scored name yet it lists them all (row 438).
-  const folded = solo || scoredRows.length > 0;
+  // An account says what it scans in one line; the long list is behind one fold (row 438, V4-075).
+  const paused = data.tickers.filter((ticker) => !ticker.isActive).length;
+  const enabled = data.tickers.length - paused;
   const rules = [
     ['Strong setup threshold', data.thresholds.alert],
     ['Watchlist threshold', data.thresholds.watchlist],
@@ -38,7 +38,7 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
     <section className="grid gap-3 lg:grid-cols-[1fr_360px]">
       <div className="terminal-panel overflow-hidden">
         <div className="flex items-center justify-between border-b border-line px-3 py-2">
-          <h1 className={pageTitleClass}>{solo ? `${scoredRows.length} names scored daily in this build` : folded ? `${scoredRows.length} names scored` : 'Ticker universe'}</h1>
+          <h1 className={pageTitleClass}>{solo ? `${scoredRows.length} names scored daily in this build` : 'What Lyra scans'}</h1>
           <SlidersHorizontal size={16} className="text-ink-3" />
         </div>
         {solo ? (
@@ -57,24 +57,19 @@ export function SettingsPanel({ data, navigation }: SettingsPanelProps) {
               </details>
             )}
           </>
-        ) : folded ? (
-          <>
-            <p className="border-b border-line px-3 py-2 text-xs leading-5 text-ink-3">
-              {scoredOfListed(scoredRows.length, data.tickers.length)}
-              {unscoredRows.length > 0 && ' The rest are on the list but have no score in the latest scan.'}
-            </p>
-            <TickerTable rows={scoredRows} solo={false} scored={scored} />
-            {unscoredRows.length > 0 && (
-              <details className="border-t border-line">
-                <summary className="flex min-h-11 cursor-pointer items-center px-3 text-xs font-medium text-ink-2 hover:text-ink">
-                  Show the {unscoredRows.length} names with no score in the latest scan
-                </summary>
-                <TickerTable rows={unscoredRows} solo={false} scored={scored} />
-              </details>
-            )}
-          </>
         ) : (
-          <TickerTable rows={data.tickers} solo={false} scored={scored} />
+          <>
+            <p className="border-b border-line px-3 py-2 text-xs leading-5 text-ink-3" data-scan-summary>
+              Lyra scans {enabled} {enabled === 1 ? 'name' : 'names'}
+              {paused > 0 ? `, and ${paused} ${paused === 1 ? 'is' : 'are'} paused.` : '.'}
+            </p>
+            <details>
+              <summary className="flex min-h-11 cursor-pointer items-center px-3 text-xs font-medium text-ink-2 hover:text-ink">
+                Show all {data.tickers.length} names
+              </summary>
+              <TickerTable rows={data.tickers} solo={false} scored={scored} />
+            </details>
+          </>
         )}
       </div>
 

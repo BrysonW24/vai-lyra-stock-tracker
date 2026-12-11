@@ -6,13 +6,42 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.201.1] - 2026-12-10
+## [0.203.1] - 2026-12-10
 
 Any company opens with its price; the scan counts say what they count.
 
 ### Changed
 
 
+
+## [0.203.0] - 2026-12-11
+
+Train 47: undo for a removed holding, quiet logo 404s, 44px links, small honesty fixes.
+
+### Changed
+
+- Undo a removed holding: Removing a holding on the Portfolio page no longer deletes it at once. It leaves the list and a message offers Undo for 8 seconds; after that it is deleted. Removing a second one settles the first, and leaving the page settles a removal that is waiting.
+- The radar stops logging a failed image request: Four company logos (Synopsys, Roper, Palo Alto Networks and Qualys) were requested from an address the logo service has no picture for, so the radar page logged a failed request on every load. They now use an address that has one.
+- Models page labels wrap instead of being cut off: On the models page at desktop widths, data-source names like "Price, volume and indicator history" and the run counts like "Companies considered" were cut off. They now wrap or have room, and nothing is truncated.
+- Settings: a true alert preview and a schedule you can read: The sample alert in the notification settings now reads as a real one: "NVDA strong setup", "New strong setup." and the score line. It no longer says "score crossed 80".
+- The Economy page link no longer breaks its sentence: On Charts, the Economy page link on the Economy, Markets and Commodities tabs sits on its sentence's own line, with no tall gap, and is still easy to tap.
+- Settings says what Lyra scans: On an account the settings page is headed What Lyra scans in place of Ticker universe, says in one line how many names are scanned and how many are paused, and keeps the full list behind one fold.
+- Radar on a phone: the price is back on each row: On a phone each radar row shows the price again, beside the company name; only the name is shortened when space runs out.
+
+## [0.202.0] - 2026-12-11
+
+Train 46: a plain portfolio first view, one-step setup links, story counts, contrast and wording fixes.
+
+### Changed
+
+- Portfolio opens on what your book is worth, in plain words: Portfolio opens on the total, the gain or loss since you bought with a line saying that is before tax and price only, and each holding by name, plan, share of the book, value, gain and time held; cost, quantity, signal, RSI, MACD, risk and action are behind More columns and More about your book.
+- Migration headers match the live database: Migrations 062, 087, 089 and 091 now say they are applied to the live database. Words only, no change to the database.
+- Cybersecurity page no longer names GlobalFoundries: The trusted-foundry description on the cybersecurity theme named GlobalFoundries, a chip foundry that now sits on the semiconductors theme only. It now says DMEA-accredited fabs in the US.
+- The market story counts each source once: Home no longer says Drew on 5 sources when Yahoo Finance supplied two of them; each outlet is counted once. The latest-headlines note is shown once, not twice.
+- The accelerating pill reads clearly in light: On Themes, the green accelerating pill and the Research tag are a step darker in the light theme, so they read clearly on every background.
+- No buy prompt outside recommendation mode: The chip beside a ticker's status no longer says "buy review" when recommendation mode is off: it says "setup open", the reading the engine made. "Do not add" and "hold" there now read "weakening" and "no signal" too.
+- A setup link from Home opens one step and brings you back: Add what you own, Add a name to watch and the setup checklist open that one step and return home when it is saved, instead of running on through every setup question again.
+- The account menu stops offering Sign out to someone who is not signed in: The account menu offers Sign out only once a session is confirmed, and says Not signed in otherwise.
 
 ## [0.201.0] - 2026-12-11
 
@@ -4355,8 +4384,10 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.1...HEAD
-[0.201.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.0...v0.201.1
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.1...HEAD
+[0.203.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.0...v0.203.1
+[0.203.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.202.0...v0.203.0
+[0.202.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.0...v0.202.0
 [0.201.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.0...v0.201.0
 [0.200.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.199.0...v0.200.0
 [0.199.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.0...v0.199.0

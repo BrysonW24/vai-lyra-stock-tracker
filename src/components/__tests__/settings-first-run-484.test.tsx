@@ -81,23 +81,19 @@ describe('/settings on Solo', () => {
 });
 
 describe('/settings on an account', () => {
-  it('with no scored name yet, still lists every name in one table', () => {
-    const data: DashboardData = { ...demoDashboardData, mode: 'supabase', signals: [] };
+  // Changed on purpose (row 438, V4-075, Lyra-comms): an account is headed "What Lyra scans" and its
+  // list sits behind one fold, shut until asked for. It is still every name in one table.
+  it('lists every name in one table, headed What Lyra scans, behind one fold', () => {
+    const data: DashboardData = { ...demoDashboardData, mode: 'supabase' };
     const { container } = render(<SettingsPanel data={data} />);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Ticker universe');
-    expect(container.querySelectorAll('details')).toHaveLength(0);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What Lyra scans');
+    const folds = container.querySelectorAll('details');
+    expect(folds).toHaveLength(1);
+    expect(folds[0].open).toBe(false);
+    expect(folds[0].querySelector('summary')?.textContent?.trim()).toBe(`Show all ${data.tickers.length} names`);
+    expect(container.querySelectorAll('table')).toHaveLength(1);
     expect(rowsIn(container)).toHaveLength(data.tickers.length);
     expect(within(container.querySelector('thead') as HTMLElement).getByText('Scan')).toBeTruthy();
-  });
-
-  it('with a scan, opens on the scored names and folds the rest, from the same counts as the other pages (row 438)', () => {
-    const live = demoDashboardData.signals.slice(0, 3).map((signal) => ({ ...signal, sample: false }));
-    const data: DashboardData = { ...demoDashboardData, mode: 'supabase', signals: live };
-    const { container } = render(<SettingsPanel data={data} />);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('3 names scored');
-    expect(container.textContent).toContain(`Lyra scores 3 of the ${data.tickers.length} names it lists.`);
-    expect(container.querySelectorAll('details')).toHaveLength(1);
-    expect(rowsIn(container)).toHaveLength(data.tickers.length);
   });
 });
 
