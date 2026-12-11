@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { AlertPreferences } from '@/lib/onboarding';
 import { Toggle } from '@/components/Toggle';
 import { BellRing, Smartphone } from 'lucide-react';
@@ -68,6 +68,19 @@ export function AlertPreferencePanel({ alerts, onChange, onNext }: AlertPreferen
   const [pushBusy, setPushBusy] = useState(false);
   const [pushNote, setPushNote] = useState<string | null>(null);
   const didResetPush = useRef(false);
+  const scoreNoteId = useId();
+  const [scoreDraft, setScoreDraft] = useState<string | null>(null);
+  const acceptedScore = alerts.minSignalScore ?? STRONG_SCORE;
+  const scoreText = scoreDraft ?? String(acceptedScore);
+  const score = Number(scoreText);
+  const invalidScore = scoreDraft !== null && (!/^\d+$/.test(scoreText) || score > 100);
+
+  function commitScore() {
+    if (scoreDraft === null || invalidScore) return;
+    if (score !== acceptedScore) onChange({ ...alerts, minSignalScore: score });
+    setScoreDraft(null);
+  }
+
 
   // pushEnabled defaults to true in DEFAULT_ALERTS, but no browser subscription exists yet at the
   // start of this step - so the default lies. Reset it to false on first mount so the toggle and
@@ -218,18 +231,24 @@ export function AlertPreferencePanel({ alerts, onChange, onNext }: AlertPreferen
       <div>
         <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">What to alert me about</h3>
         <div className="divide-y divide-line overflow-hidden rounded-cell border border-line-strong bg-panel">
-          <div className="flex items-center justify-between gap-3 px-3 py-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-1.5">
             <span className="text-[13px] font-medium text-ink">Minimum signal score</span>
             <input
-              type="number"
-              inputMode="decimal"
-              min={0}
-              max={100}
-              value={alerts.minSignalScore ?? STRONG_SCORE}
-              onChange={(e) => onChange({ ...alerts, minSignalScore: Math.min(Math.max(Number(e.target.value), 0), 100) })}
+              type="text"
+              inputMode="numeric"
+              value={scoreText}
+              onChange={(e) => setScoreDraft(e.target.value)}
+              onBlur={commitScore}
+              aria-invalid={invalidScore || undefined}
+              aria-describedby={invalidScore ? scoreNoteId : undefined}
               aria-label="Minimum signal score"
               className="h-7 w-20 rounded-cell border border-line-strong bg-well px-2 text-right font-mono text-[13px] tabular-nums text-ink-title outline-none focus:border-accent/50"
             />
+            {invalidScore && (
+              <p id={scoreNoteId} role="alert" className="w-full text-xs text-negative">
+                Enter a whole number from 0 to 100. Still using {acceptedScore}.
+              </p>
+            )}
           </div>
           {ALERT_TYPES.map(({ key, label }) => (
             <div key={key}>
@@ -265,7 +284,8 @@ export function AlertPreferencePanel({ alerts, onChange, onNext }: AlertPreferen
       <button
         type="button"
         onClick={onNext}
-        className="min-h-[44px] w-full rounded-cell bg-[image:var(--lyra-cta-gradient)] px-4 py-2.5 text-sm font-semibold uppercase tracking-[0.12em] text-white shadow-[0_10px_24px_-10px_rgba(67,209,139,0.55)] transition hover:brightness-110"
+        disabled={invalidScore}
+        className="min-h-[44px] w-full rounded-cell bg-[image:var(--lyra-cta-gradient)] px-4 py-2.5 text-sm font-semibold uppercase tracking-[0.12em] text-white shadow-[0_10px_24px_-10px_rgba(67,209,139,0.55)] transition hover:brightness-110 disabled:opacity-50"
       >
         Continue
       </button>
