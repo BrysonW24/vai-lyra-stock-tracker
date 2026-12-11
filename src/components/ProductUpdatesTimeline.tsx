@@ -79,15 +79,23 @@ export function ProductUpdatesTimeline() {
                   )}
                   <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-dim">{rel.date}</span>
                 </div>
-                <p className="mt-0.5 text-[12px] font-medium leading-snug text-ink-title">{rel.title}</p>
-                <ul className="mt-1.5 space-y-1">
-                  {rel.highlights.map((h, j) => (
-                    <li key={j} className="flex gap-1.5 text-[11px] leading-relaxed text-ink-2">
-                      <span className="mt-[5px] h-1 w-1 shrink-0 rounded-full bg-blue-focus/70" />
-                      <span>{h}</span>
-                    </li>
-                  ))}
-                </ul>
+                <p className="mt-0.5 text-sm font-medium leading-snug text-ink-title">{rel.title}</p>
+                {/* Audit V4-077: the title is the plain summary; the engineering notes sit in a fold. */}
+                {rel.highlights.length > 0 && (
+                  <details className="mt-1" data-release-details>
+                    <summary className="inline-flex min-h-[44px] cursor-pointer items-center text-xs font-medium text-blue-info sm:min-h-0 sm:py-1">
+                      Details ({rel.highlights.length})
+                    </summary>
+                    <ul className="mt-1.5 space-y-1">
+                      {rel.highlights.map((h, j) => (
+                        <li key={j} className="flex gap-1.5 text-[11px] leading-relaxed text-ink-2">
+                          <span className="mt-[5px] h-1 w-1 shrink-0 rounded-full bg-blue-focus/70" />
+                          <span>{h}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
               </li>
             );
           })}
