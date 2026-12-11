@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { DashboardPriceHistory } from '@/lib/live-signals';
 import TickerPage from './page';
 
 const mocks = vi.hoisted(() => ({ news: vi.fn(), calendar: vi.fn(), refresh: vi.fn(), dashboard: vi.fn() }));
@@ -44,4 +45,35 @@ it.each(['news', 'calendar'] as const)('keeps the ticker and other sections avai
   expect(screen.getByRole('alert').textContent).toContain(failed === 'news' ? 'News unavailable' : 'Earnings calendar did not load');
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   expect(mocks.refresh).toHaveBeenCalled();
+});
+
+it.each(['news', 'calendar'] as const)('shows dated prices and the retry when %s throws', async (failed) => {
+  const { demoDashboardData } = await import('@/lib/demo-data');
+  const symbol = demoDashboardData.signals[0]!.symbol;
+  mocks.news.mockResolvedValue({ source: 'live', feed: [] });
+  mocks.calendar.mockResolvedValue({ source: 'live', events: [] });
+  mocks[failed].mockRejectedValue(new Error('Controlled read rejection'));
+  mocks.dashboard.mockImplementationOnce(async ({ receive }: DashboardPriceHistory) => {
+    receive({
+      currency: 'USD',
+      points: [{ date: '2026-11-13', value: 101 }, { date: '2026-12-11', value: 108 }],
+    });
+    return demoDashboardData;
+  });
+
+  render(await TickerPage({ params: Promise.resolve({ symbol }), searchParams: Promise.resolve({}) }));
+
+  expect(mocks.dashboard).toHaveBeenCalledExactlyOnceWith({ symbol, receive: expect.any(Function) });
+  const history = within(screen.getByRole('region', { name: 'One month of daily prices' }));
+  expect(history.getByText(/Yahoo Finance/)).toBeTruthy();
+  fireEvent.click(history.getByText('Show as table'));
+  const table = within(history.getByRole('table'));
+  expect(table.getByRole('columnheader', { name: 'Price (USD)' })).toBeTruthy();
+  expect(table.getByRole('row', { name: '2026-11-13 $101.00' })).toBeTruthy();
+  expect(table.getByRole('row', { name: '2026-12-11 $108.00' })).toBeTruthy();
+
+  const alert = screen.getByRole('alert');
+  expect(alert.textContent).toContain(failed === 'news' ? 'News unavailable' : 'Earnings calendar did not load');
+  fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+  expect(mocks.refresh).toHaveBeenCalledTimes(1);
 });
