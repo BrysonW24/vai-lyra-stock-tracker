@@ -1,0 +1,71 @@
+/**
+ * Row 559: a test fixture must have a shape the real source produces, or the test proves nothing.
+ *
+ * The broker files in the import tests are written by hand from public import guides; the repo holds
+ * no real export to check them against. So every header a test feeds the parser must be declared
+ * below, with whether it has been checked against a real export. A new hand-written header fails
+ * this test until someone declares it, and the unverified list stays visible in one place.
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import type { Broker } from '../parse';
+
+type Declared = { broker: Broker; verified: false; note: string } | { broker: Broker; verified: true; source: string };
+
+const FIXTURE_HEADERS: Record<string, Declared> = {
+  'Date,Reference,Type,Code,Description,Quantity,Unit Price,Brokerage,Net Amount': {
+    broker: 'commsec', verified: false, note: 'CommSec trade history, written from the column names in public guides',
+  },
+  'Date,Reference,Type,Code,Quantity,Unit Price,Brokerage': {
+    broker: 'commsec', verified: false, note: 'CommSec with Description and Net Amount dropped; no real export is this narrow',
+  },
+  'Symbol,Side,Units,Price,Currency': {
+    broker: 'stake', verified: false, note: 'Stake-like file with no date column',
+  },
+  '﻿Trade Date,Symbol,Side,Units,Average Price,Fees,Currency': {
+    broker: 'stake', verified: false, note: 'Stake activity export with a byte-order mark',
+  },
+  '"Symbol","AssetClass","ListingExchange","CurrencyPrimary","Buy/Sell","TradeDate","Quantity","TradePrice","IBCommission"': {
+    broker: 'ibkr', verified: false, note: 'Interactive Brokers Flex Query trades, a chosen subset of Flex fields',
+  },
+  'Statement,Header,Field Name,Field Value': {
+    broker: 'ibkr', verified: false, note: 'Interactive Brokers activity statement, two sections only',
+  },
+  'Date,Code,Quantity,Price,Currency': {
+    broker: 'unknown', verified: false, note: 'generic file for share-class and month-name dates',
+  },
+};
+
+const TEST_FILES = [
+  'src/lib/portfolio-import/__tests__/parse.test.ts',
+  'src/components/portfolio/__tests__/import-holdings.test.tsx',
+];
+
+/** The first line of every CSV a test file builds: a quoted string that starts a `[...]` of lines or a `read('...')`. */
+function headersIn(source: string): string[] {
+  const found = new Set<string>();
+  for (const m of source.matchAll(/(?:\[\s*|\bread\(\s*)'((?:[^'\\]|\\.)*)'/g)) {
+    const first = m[1].split('\\n')[0];
+    if ((first.match(/,/g) ?? []).length >= 3) found.add(first.replace(/\\uFEFF/g, '﻿'));
+  }
+  return [...found];
+}
+
+const root = join(__dirname, '..', '..', '..', '..');
+const used = TEST_FILES.flatMap((file) => headersIn(readFileSync(join(root, file), 'utf8')).map((header) => ({ file, header })));
+
+describe('broker import fixtures', () => {
+  it('finds the hand-written headers', () => {
+    expect(used.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it.each(used)('$file declares its header: $header', ({ header }) => {
+    expect(FIXTURE_HEADERS[header], `declare this header in fixture-shapes.test.ts: ${header}`).toBeDefined();
+  });
+
+  it('every declared header is still used by a test', () => {
+    const inUse = new Set(used.map((u) => u.header));
+    expect(Object.keys(FIXTURE_HEADERS).filter((h) => !inUse.has(h))).toEqual([]);
+  });
+});
