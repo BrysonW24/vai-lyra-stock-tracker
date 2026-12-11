@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.211.0',
+    date: '2026-12-11',
+    title: 'Unavailable model steps explain when they can be used',
+    highlights: [
+      'Model Lab keeps queued run steps and planned outcome options in the keyboard path, names why they cannot open yet, and prevents them from changing the run.',
+    ],
+  },
+  {
     version: '0.210.0',
     date: '2026-12-11',
     title: 'Today totals agree, workers read every page, and explanations are clearer',
