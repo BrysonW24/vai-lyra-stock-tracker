@@ -66,6 +66,11 @@ describe('the symbol list', () => {
 });
 
 describe('the plan, in plain words', () => {
+  it('opens the Capital question when cash is missing', () => {
+    card({ hasCapitalOnFile: false });
+    expect(screen.getByRole('link', { name: 'guided setup' }).getAttribute('href')).toBe('/onboarding?beat=capital&only=1');
+  });
+
   it('explains stop, target, risk % and max pos % under the boxes', () => {
     card();
     expect(screen.getByText(/Stop is the price below your entry where this plan ends at a loss\. Target is the price above it where the plan ends at a gain\./)).toBeTruthy();
