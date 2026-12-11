@@ -1,4 +1,5 @@
 import { Activity, BarChart3, TrendingUp, Gauge, LineChart, Check, Sparkles } from 'lucide-react';
+import { DataMark } from '@/components/phone/DataLabel';
 
 /**
  * Brand hero for the light premium landing/onboarding surface.
@@ -22,6 +23,7 @@ const CHECKS = ['RSI turning up from oversold', 'MACD histogram recovering', 'Vo
 export function BrandHeroGlass() {
   return (
     <div className="relative mx-auto w-full max-w-[420px] select-none" style={{ perspective: '1500px' }}>
+      <div className="absolute right-3 top-1 z-20"><DataMark kind="example" /></div>
       {/* Glowing plinth */}
       <div className="pointer-events-none absolute inset-x-10 bottom-3 h-24 rounded-[50%] bg-[#1E63FF]/25 blur-[40px]" />
       <div className="pointer-events-none absolute inset-x-20 bottom-7 h-14 rounded-[50%] bg-[#5BC8FF]/40 blur-[30px]" />
