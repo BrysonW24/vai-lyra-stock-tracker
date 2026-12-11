@@ -18,7 +18,7 @@ from workers.events_worker.event_risk_engine import event_risk_for_ticker
 from workers.events_worker.events_provider import create_events_provider
 from workers.finnhub_http import skip_without_key
 from workers.stock_scanner.config import Settings
-from workers.stock_scanner.supabase_repo import SupabaseRepository
+from workers.stock_scanner.supabase_repo import SupabaseRepository, every_row
 
 from workers.stock_scanner.provenance_columns import upsert_with_provenance
 
@@ -314,14 +314,12 @@ def _load_latest_signals(repo: SupabaseRepository) -> list[dict]:
         return []
 
     try:
-        result = (
-            repo.client.table("stock_signals")
-            .select("symbol, signal_status, created_at")
+        rows = every_row(
+            lambda: repo.client.table("stock_signals")
+            .select("id, symbol, signal_status, created_at")
             .order("created_at", desc=True)
-            .limit(1000)
-            .execute()
+            .order("id")
         )
-        rows = result.data or []
     except Exception as e:
         logger.warning(f"Failed to load latest signals: {e}")
         return []
