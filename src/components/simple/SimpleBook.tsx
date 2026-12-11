@@ -6,7 +6,7 @@ import type { DashboardData, PortfolioHolding } from '@/types/scanner';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT, type LocalHolding } from '@/lib/local-portfolio';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
-import { bookTotals, isPriced, NO_COST, hasCost, splitCaveat } from '@/lib/portfolio-totals';
+import { bookOf, isPriced, NO_COST, hasCost, splitCaveat } from '@/lib/portfolio-totals';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { TickerLogo } from '@/components/TickerLogo';
 import { EmptyState } from '@/components/phone/EmptyState';
@@ -92,7 +92,7 @@ export function SimpleBook({ data }: { data: DashboardData }) {
       <EmptyState
         icon={Briefcase}
         message="No holdings yet. Add what you own and Lyra reads your actual positions."
-        action={{ label: 'Add what you own', href: '/onboarding?beat=holdings' }}
+        action={{ label: 'Add what you own', href: '/onboarding?beat=holdings&only=1' }}
       />
     );
   }
@@ -103,7 +103,7 @@ export function SimpleBook({ data }: { data: DashboardData }) {
   const reading = unpriced.filter((h) => !h.retired && !quotes[h.symbol]);
   const failed = unpriced.filter((h) => !h.retired && quotes[h.symbol]);
   const retired = unpriced.filter((h) => h.retired);
-  const book = bookTotals(soloMode ? holdings.filter(isPriced) : holdings);
+  const book = bookOf(data, soloMode ? holdings.filter(isPriced) : holdings);
   // With no price at all there is no total: zero would be a figure nobody read.
   const nothingPriced = holdings.every((h) => !isPriced(h));
   const shown = [...holdings].sort((a, b) => (b.marketValue || 0) - (a.marketValue || 0)).slice(0, 5);

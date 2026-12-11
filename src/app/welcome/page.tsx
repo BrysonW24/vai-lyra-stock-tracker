@@ -9,13 +9,13 @@ import { VersionBadge } from '@/components/VersionBadge';
 import { BrandHeroGlass } from '@/components/BrandHeroGlass';
 import { ArtisticTradingView } from '@/components/ArtisticTradingView';
 import { PortfolioTile, BriefTile, AlertTile } from '@/components/FeatureTiles';
-import { FutureStateAI } from '@/components/FutureStateAI';
 import { ExchangeStrip } from '@/components/ExchangeStrip';
 import { UltimateGoals } from '@/components/landing/UltimateGoals';
-import { StackSection } from '@/components/landing/StackSection';
 import { ModelsShowcase } from '@/components/landing/ModelsShowcase';
+import { LegalLinks } from '@/components/LegalLinks';
 import { BRAND_NAME } from '@/lib/brand';
 import { getWelcomeEntry } from '@/lib/welcome-entry';
+import { WELCOME_DARK_CSS } from './welcome-theme';
 
 export const metadata: Metadata = {
   // absolute: the landing page opts out of the root "%s · Lyra" template (no double brand).
@@ -35,7 +35,8 @@ export default async function WelcomePage() {
   const soloOnboarded = !supabaseConfigured && (await cookies()).get('lyra_onboarded')?.value === '1';
   const { href: setupHref, label: setupLabel } = getWelcomeEntry(supabaseConfigured, soloOnboarded);
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#F7F6F2] text-[#0E1E3A]">
+    <main className="welcome-page relative min-h-screen overflow-hidden bg-[#F7F6F2] text-[#0E1E3A]">
+      <style>{WELCOME_DARK_CSS}</style>
       {/* Ambient brand glow + light geometric texture - premium, never busy */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -left-32 -top-32 h-96 w-96 rounded-full bg-[#1E63FF]/10 blur-3xl" />
@@ -94,7 +95,7 @@ export default async function WelcomePage() {
                 {[
                   { icon: Gauge, lead: <>The <span className="text-[#1E63FF]">maths</span> makes the call</>, body: 'every setup scored on RSI, MACD, trend & volume.' },
                   { icon: Wallet, lead: <>Your <span className="text-[#1E63FF]">book</span>, in context</>, body: 'your holdings and watchlist overlaid on every signal.' },
-                  { icon: Newspaper, lead: <><span className="text-[#1E63FF]">Clarity</span>, every morning</>, body: "what's setting up, why it matters, what to watch." },
+                  { icon: Newspaper, lead: <><span className="text-[#1E63FF]">Clarity</span>, whenever you open it</>, body: "what's setting up, why it matters, what to watch." },
                   {
                     icon: BellRing,
                     lead: <><span className="text-[#1E63FF]">{supabaseConfigured ? 'Alerts' : 'Changes'}</span> worth your attention</>,
@@ -128,17 +129,6 @@ export default async function WelcomePage() {
                   Sign in
                 </Link>
               )}
-              {supabaseConfigured && (
-                // See-before-signup doctrine: a cold visitor can walk the real console read-only
-                // (via the lyra_demo cookie the middleware honours) before creating an account.
-                <Link
-                  href="/api/demo"
-                  prefetch={false}
-                  className="inline-flex items-center gap-2 rounded-md border border-[#1E63FF]/25 bg-[#1E63FF]/5 px-5 py-3 text-sm font-medium text-[#1E63FF] backdrop-blur transition hover:border-[#1E63FF]/50"
-                >
-                  Explore the demo first
-                </Link>
-              )}
             </div>
             {supabaseConfigured && (
               // The lightest way in: the evening AI briefing on Telegram or by email, no account at all.
@@ -150,19 +140,19 @@ export default async function WelcomePage() {
                 .
               </p>
             )}
-            <p className="mt-4 flex items-center gap-1.5 text-[11px] text-[#5A6B82]">
+            <p className="mt-4 flex items-center gap-1.5 text-xs text-[#5A6B82]">
               <ShieldCheck size={12} /> Research only - not financial advice. {BRAND_NAME} never trades for you.
             </p>
             {!supabaseConfigured && (
               // Solo deployment: say the quiet part out loud - it is the whole point of this build.
               <>
-                <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-[#5A6B82]">
+                <p className="mt-1.5 flex items-center gap-1.5 text-xs text-[#5A6B82]">
                   <ShieldCheck size={12} /> Solo build - no sign-in. First visit starts guided setup; after that, you enter your console directly.
                 </p>
-                <p className="mt-1 flex items-center gap-1.5 text-[11px] text-[#5A6B82]">
-                  <ShieldCheck size={12} /> Your book and trade log stay in this browser. An AI model sees them only when you choose: with your own key, or by switching on Include my book.
+                <p className="mt-1 flex items-center gap-1.5 text-xs text-[#5A6B82]">
+                  <ShieldCheck size={12} /> Your book stays in this browser. It goes to our server only when you use the AI chat or the daily brief.
                 </p>
-                <div className="mt-3 max-w-md rounded-xl border border-[#1E63FF]/15 bg-white/55 p-3 text-[11px] leading-relaxed text-[#5A6B82]">
+                <div className="mt-3 max-w-md rounded-xl border border-[#1E63FF]/15 bg-white/55 p-3 text-xs leading-relaxed text-[#5A6B82]">
                   <p>
                     <span className="font-semibold text-[#0E1E3A]">Solo:</span>{' '}
                     device-local data, no account, AI with your own key or
@@ -194,7 +184,7 @@ export default async function WelcomePage() {
         {/* Why Lyra - artistic trading view + premium feature rows */}
         <section id="why" className="scroll-mt-6 py-12">
           <div className="mb-7 min-w-0">
-            <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#1E63FF]">Why {BRAND_NAME}</p>
+            <p className="font-mono text-xs uppercase tracking-[0.18em] text-[#1E63FF]">Why {BRAND_NAME}</p>
             <h2 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#0E1E3A] md:text-3xl">The market, made <span className="text-[#1E63FF]">readable</span>.</h2>
             <p className="mt-2 max-w-md text-sm leading-relaxed text-[#5A6B82]">Deterministic signals, your book overlaid, explained in plain English - the maths makes the call.</p>
           </div>
@@ -209,11 +199,6 @@ export default async function WelcomePage() {
           </div>
         </section>
 
-        {/* Future state - AI / LLM intelligence layer */}
-        <section id="future" className="scroll-mt-6 pb-12">
-          <FutureStateAI soloMode={!supabaseConfigured} />
-        </section>
-
         {/* The modelling stack - six models, one honest research queue */}
         <section id="models" className="scroll-mt-6 pb-12">
           <ModelsShowcase />
@@ -224,24 +209,20 @@ export default async function WelcomePage() {
           <UltimateGoals soloMode={!supabaseConfigured} />
         </section>
 
-        {/* The stack - every technology with an honest cost badge */}
-        <section id="stack" className="scroll-mt-6 pb-12">
-          <StackSection soloMode={!supabaseConfigured} />
-        </section>
-
         {/* Footer */}
-        <footer className="mt-auto flex flex-col items-center gap-3 border-t border-[#0E1E3A]/10 pt-5 text-center text-[11px] text-[#5A6B82]">
+        <footer className="mt-auto flex flex-col items-center gap-3 border-t border-[#0E1E3A]/10 pt-5 text-center text-xs text-[#5A6B82]">
           <div className="flex items-center gap-2">
             <Link href="/privacy" className="inline-flex min-h-[44px] items-center px-3 transition hover:text-[#0E1E3A]">Privacy</Link>
+            <LegalLinks className="inline-flex min-h-[44px] items-center px-3 transition hover:text-[#0E1E3A]" />
             <Link href={setupHref} className="inline-flex min-h-[44px] items-center px-3 transition hover:text-[#0E1E3A]">{setupLabel}</Link>
           </div>
           <p>© {new Date().getFullYear()} {BRAND_NAME}. Research software, not a broker.</p>
           <div className="flex items-center gap-2">
-            <span className="text-[10px] uppercase tracking-[0.14em] text-[#5A6772]">Built by</span>
+            <span className="text-xs uppercase tracking-[0.14em] text-[#5A6772]">Built by</span>
             <span className="grid h-5 w-5 place-items-center overflow-hidden rounded-md border border-black/5 bg-white shadow-sm">
               <Image src="/brand/vivacity-logo-classic.png" alt="Vivacity.ai" width={16} height={16} />
             </span>
-            <span className="text-[11px] font-semibold text-[#0E1E3A]">Vivacity.ai</span>
+            <span className="text-xs font-semibold text-[#0E1E3A]">Vivacity.ai</span>
           </div>
         </footer>
       </div>

@@ -32,7 +32,7 @@ import { rememberDestination, resumeDestination } from '@/lib/auth/return-to';
 // land there too.
 // /updates is public on purpose: it is where Lyra's free market read is published (v0.142.0), the same
 // read for everyone, written with no account anywhere in the loop - a link to it must simply work.
-const PUBLIC_PREFIXES = ['/auth', '/api/auth', '/welcome', '/privacy', '/support', '/subscribe', '/terms', '/transparency', '/updates', '/whats-new'];
+const PUBLIC_PREFIXES = ['/auth', '/api/auth', '/welcome', '/privacy', '/disclaimer', '/support', '/subscribe', '/terms', '/transparency', '/updates', '/whats-new'];
 // Browser-install assets must never be caught by the first-run gate. A redirect here makes the
 // manifest invalid and prevents service-worker registration for the exact fresh visitor who needs
 // the install flow.
@@ -60,9 +60,13 @@ export async function middleware(request: NextRequest) {
     const { pathname } = request.nextUrl;
     const isPublic = isPublicPath(pathname);
     const onboarded = request.cookies.get('lyra_onboarded')?.value === '1';
+    // ?resume=1 is the home card's "Set up my console" (row 595): a device can carry the
+    // onboarded cookie from one answered question while its setup is not done, and the button
+    // must open the questions, not bounce home.
     const explicitReplay =
       request.nextUrl.searchParams.has('beat') ||
-      request.nextUrl.searchParams.get('replay') === '1';
+      request.nextUrl.searchParams.get('replay') === '1' ||
+      request.nextUrl.searchParams.get('resume') === '1';
     if (
       onboarded &&
       pathname.startsWith('/onboarding') &&

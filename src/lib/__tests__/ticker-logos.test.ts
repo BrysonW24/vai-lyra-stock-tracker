@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { allTickerSymbols, faviconUrl, tickerDomain, tickerLogoSources, tickerLogoUrl } from '@/lib/ticker-logos';
 
 describe('ticker-logos routing', () => {
@@ -19,11 +19,11 @@ describe('ticker-logos routing', () => {
     expect(faviconUrl('amd.com')).toContain('domain=amd.com');
   });
 
-  it('orders ticker logo sources with the favicon for a known ticker', () => {
-    const sources = tickerLogoSources('AMD', 32);
-    expect(sources.length).toBeGreaterThan(0);
-    expect(sources[0]).toContain('amd.com');
-    expect(tickerLogoUrl('AMD')).toBe(sources[0]);
+  it('never builds a third-party favicon URL for a ticker', () => {
+    for (const symbol of allTickerSymbols()) {
+      for (const source of tickerLogoSources(symbol, 32)) expect(source.startsWith('/')).toBe(true);
+    }
+    expect(tickerLogoSources('AMD')).not.toContainEqual(expect.stringContaining('google.com'));
   });
 
   it('returns no sources (and a null url) for an unknown ticker with no override', () => {
@@ -36,5 +36,16 @@ describe('ticker-logos routing', () => {
     expect(all).toContain('AMD');
     expect(all).toContain('NVDA');
     expect([...all]).toEqual([...all].sort());
+  });
+});
+
+describe('self-hosted logos', () => {
+  it('uses the manifest entry and makes no third-party call for it', async () => {
+    vi.resetModules();
+    vi.doMock('@/lib/generated/ticker-logo-manifest.json', () => ({ default: { NVDA: '/logos/NVDA.png' } }));
+    const mod = await import('@/lib/ticker-logos');
+    expect(mod.tickerLogoSources('nvda')).toEqual(['/logos/NVDA.png']);
+    expect(mod.tickerLogoSources('AMD')).toEqual([]); // letter badge, no third-party call
+    vi.doUnmock('@/lib/generated/ticker-logo-manifest.json');
   });
 });
