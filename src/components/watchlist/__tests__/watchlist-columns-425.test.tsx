@@ -2,8 +2,7 @@
 /**
  * Row 425 (audit V4-021, V4-023), the rest after #534: the watchlist table's columns have plain
  * names with their unit and a one-line explanation, and the count tiles appear only once there
- * is something to count, each saying what it counts with one tap. ("Distance" waits for #546,
- * which inserts a column beside it.)
+ * is something to count, each saying what it counts with one tap.
  */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -23,9 +22,9 @@ describe('the column names (V4-023)', () => {
     const { watchlist, signals } = demoDashboardData;
     render(<WatchTriggers rows={watchlist} signals={signals} soloMode={false} />);
     const names = headers().map(([name]) => name);
-    expect(names).toEqual(expect.arrayContaining(['Your level', 'Alert']));
+    expect(names).toEqual(expect.arrayContaining(['Your level', 'Gap, %', 'Alert']));
     for (const gone of ['Target Zone', 'Trigger', 'Hist', 'Vol']) expect(names).not.toContain(gone);
-    for (const name of ['Your level', 'Alert']) {
+    for (const name of ['Your level', 'Gap, %', 'Alert']) {
       expect(headers().find(([n]) => n === name)?.[1]).toBeTruthy();
     }
     fireEvent.click(screen.getAllByRole('button', { name: /^Show RSI/ })[0]!);

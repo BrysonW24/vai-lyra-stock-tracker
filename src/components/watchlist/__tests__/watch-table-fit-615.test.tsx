@@ -29,7 +29,7 @@ describe('the watchlist triggers table fits its box (row 615)', () => {
     expect(classesOf(t).some((c) => /^min-w-/.test(c))).toBe(false);
     expect(classesOf(t)).toContain('w-full');
     const headers = [...t.querySelectorAll('thead th')].map((th) => th.textContent?.trim());
-    expect(headers).toEqual(['Ticker', 'Your level', 'Current', 'Day', 'Distance', 'Setup', 'Status', 'Alert', 'Details']);
+    expect(headers).toEqual(['Ticker', 'Your level', 'Current', 'Day', 'Gap, %', 'Setup', 'Status', 'Alert', 'Details']);
   });
 
   it('opens each name\'s RSI, MACD, volume, category and notes in a detail row, cut nowhere', () => {
