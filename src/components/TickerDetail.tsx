@@ -13,7 +13,7 @@ import { MetricHelp } from '@/components/education/MetricHelp';
 import { SessionOpenNote } from '@/components/tickers/SessionOpenNote';
 import { PriceAsOfTile } from '@/components/PriceAsOfTile';
 import { TickerPriceTile } from '@/components/tickers/TickerPriceTile';
-import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
+import { formatNumber, formatPercent, formatSignedNumber, formatSignedPercent, toneClass, trendArrow } from '@/lib/format';
 import { stateLabel } from '@/lib/portfolio-actions';
 import { isStoredRead, STORED_BARS_LINE } from '@/lib/bar-basis';
 
