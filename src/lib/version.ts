@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.211.507',
+    date: '2026-12-11',
+    title: 'A dated prior price stays visible during a book refresh',
+    highlights: [
+      'Simple Home keeps a previously read, dated Solo share price visible while refreshing the same symbol, labels it as prior, and leaves it out of the current book total.',
+      'If the new price read fails, the dated prior price stays separate from the total; changing holdings never lends it to another symbol.',
+    ],
+  },
+  {
     version: '0.211.506',
     date: '2026-12-11',
     title: 'Book loading and card recovery are clearer',
