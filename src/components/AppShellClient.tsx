@@ -456,13 +456,10 @@ export function AppShellClient({ data, children, viewMode = DEFAULT_VIEW_MODE, s
               }
               return (
                 <span
-                  title={`Live · Last scan ${ago(data.latestRun.finishedAt)} · Scans about every 30 minutes. ${ACCOUNT_BARS_NOTE}`}
+                  title={`Alert scan finished ${ago(data.latestRun.finishedAt)}. Prices show their own source read times. ${ACCOUNT_BARS_NOTE} Scans about every 30 minutes.`}
                   className="hidden items-center gap-1.5 rounded-cell border border-positive/40 bg-positive-tint px-2 py-1.5 text-[11px] font-medium text-positive sm:flex"
                 >
-                  <span className="relative flex h-2 w-2">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-positive opacity-60" />
-                    <span className="relative inline-flex h-2 w-2 rounded-full bg-positive" />
-                  </span>
+                  <span className="inline-flex h-2 w-2 rounded-full bg-positive" />
                   <span className="sm:max-lg:hidden">Scanned</span>
                   {/* Held width: the time arrives after load and must not push the header along. */}
                   <span className="inline-block min-w-[5.25rem] whitespace-nowrap">{ago(data.latestRun.finishedAt)}</span>

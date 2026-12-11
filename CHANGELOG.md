@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.210.2] - 2026-12-11
+
+Alert scan status says what it measures.
+
+### Changed
+
+- The account header names the last alert scan, explains that prices have separate read times, and keeps setup scores tied to daily bars.
+
 ## [0.210.1] - 2026-12-11
 
 Watchlist price gaps read clearly.
@@ -4541,7 +4549,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.210.1...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.210.2...HEAD
+[0.210.2]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.210.1...v0.210.2
 [0.210.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.210.0...v0.210.1
 [0.210.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.209.0...v0.210.0
 [0.209.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.0...v0.209.0
