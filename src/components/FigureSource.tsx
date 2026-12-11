@@ -8,8 +8,8 @@ import { figureSourceText } from '@/lib/figures/sources';
 interface FigureSourceProps {
   /** An id in the figure register that has an entry in FIGURE_SOURCES. */
   id: string;
-  /** When the figure was read (ISO). Shown as "Read 3 minutes ago". */
-  readAt?: string | null;
+  /** The available data timestamp (ISO). This can be a market-bar timestamp or the time of a snapshot. */
+  asOf?: string | null;
   /** True when the figure is sample data, not read from a market source. */
   sample?: boolean;
   /** What the figure is called, for the button's label. */
@@ -20,7 +20,7 @@ interface FigureSourceProps {
  * Tap a figure's "i" to see where it comes from, how it is worked out and when it was read (row 521, D1).
  * The words come from the figure register's plain-language entries; the frontend explains, it never recomputes.
  */
-export function FigureSource({ id, readAt, sample = false, label }: FigureSourceProps) {
+export function FigureSource({ id, asOf, sample = false, label }: FigureSourceProps) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -59,7 +59,7 @@ export function FigureSource({ id, readAt, sample = false, label }: FigureSource
                 <span className="block text-[11px] leading-snug text-ink-2"><span className="font-semibold text-ink">Source.</span> {text.source}</span>
                 <span className="mt-1 block text-[11px] leading-snug text-ink-2"><span className="font-semibold text-ink">How.</span> {text.how}</span>
                 <span className="mt-1 block text-[11px] leading-snug text-ink-2"><span className="font-semibold text-ink">Age.</span> {text.age}</span>
-                {readAt ? <span className="mt-1 block text-[11px] leading-snug text-ink-2"><span className="font-semibold text-ink">Read.</span> {relativeTime(readAt)}</span> : null}
+                {asOf ? <span className="mt-1 block text-[11px] leading-snug text-ink-2"><span className="font-semibold text-ink">Data time.</span> {relativeTime(asOf)}</span> : null}
               </>
             )}
           </span>

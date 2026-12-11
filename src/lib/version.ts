@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.208.521',
+    date: '2026-12-11',
+    title: 'Clearer market data timestamps',
+    highlights: [
+      'Ticker explanations describe the data timestamps without promising fresh prices. Radar names its price source without treating the scan finish as a source read.',
+    ],
+  },
+  {
     version: '0.208.0',
     date: '2026-12-11',
     title: 'Train 52: 44px touch targets, plainer onboarding and welcome, company figures with sources, RSI boxes that refuse bad numbers, and more',

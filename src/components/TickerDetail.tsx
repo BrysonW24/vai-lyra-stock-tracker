@@ -106,11 +106,11 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
           <div className="grid grid-cols-2 gap-1.5 text-right font-mono sm:grid-cols-4 lg:min-w-[520px]">
             <TickerPriceTile symbol={signal.symbol} close={signal.close} stamp={signal.lastUpdated} sample={signal.sample === true} />
             <div className="rounded-cell border border-line-strong bg-panel p-2">
-              <div className="flex items-center justify-end gap-1"><p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{solo ? '1D' : '1H / 1D'}</p><FigureSource id="A03" label="the daily move" readAt={signal.lastUpdated} sample={signal.sample === true} /></div>
+              <div className="flex items-center justify-end gap-1"><p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{solo ? '1D' : '1H / 1D'}</p><FigureSource id="A03" label="the price moves" asOf={signal.lastUpdated} sample={signal.sample === true} /></div>
               <p className={`truncate text-sm font-semibold md:text-base ${toneClass(solo ? signal.priceChange1d : signal.priceChange1h)}`}>{solo ? '' : `${formatSignedPercent(signal.priceChange1h)} / `}{formatSignedPercent(signal.priceChange1d)}</p>
             </div>
             <div className="rounded-cell border border-line-strong bg-panel p-2">
-              <div className="flex items-center justify-end gap-1"><p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">Score</p><FigureSource id="A04" label="the score" readAt={signal.lastUpdated} sample={signal.sample === true} /></div>
+              <div className="flex items-center justify-end gap-1"><p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">Score</p><FigureSource id="A04" label="the score" asOf={signal.lastUpdated} sample={signal.sample === true} /></div>
               <p className="truncate text-sm font-semibold md:text-base">{signal.score}/100 <span className={toneClass(signal.scoreDelta)}>{formatSignedNumber(signal.scoreDelta, 0)}</span></p>
             </div>
             <PriceAsOfTile daily={isDailyRead(signal, solo)} sample={signal.sample === true} lastUpdated={signal.lastUpdated} final={signal.priceFinal === true} />
