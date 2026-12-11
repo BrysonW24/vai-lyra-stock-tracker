@@ -6,7 +6,7 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.209.640] - 2026-12-11
+## [0.210.0] - 2026-12-11
 
 Today uses the same converted book total.
 
@@ -4498,8 +4498,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.209.640...HEAD
-[0.209.640]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.209.0...v0.209.640
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.210.0...HEAD
+[0.210.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.209.0...v0.210.0
 [0.209.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.0...v0.209.0
 [0.208.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.207.0...v0.208.0
 [0.207.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.206.0...v0.207.0
