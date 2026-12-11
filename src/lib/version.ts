@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.198.88',
+    date: '2026-12-11',
+    title: 'Every number box on a phone opens the decimal keyboard',
+    highlights: [
+      'The add-holding form, goal target, simulation lab, strategy lab, alerts and chat trade boxes now ask the phone for the decimal keyboard, so a price with cents can be typed.',
+    ],
+  },
+  {
     version: '0.197.0',
     date: '2026-12-11',
     title: 'Train 41: the nightly digest runs again, a shorter tour, one Solo chip',

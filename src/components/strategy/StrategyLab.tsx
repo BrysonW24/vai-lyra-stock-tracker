@@ -139,6 +139,7 @@ export function StrategyLab({ signals }: StrategyLabProps) {
                     <label className="block text-[10px] text-ink-3">Min</label>
                     <input
                       type="number"
+                      inputMode="decimal"
                       min="0"
                       max="100"
                       value={thresholds.rsiMin ?? 30}
@@ -150,6 +151,7 @@ export function StrategyLab({ signals }: StrategyLabProps) {
                     <label className="block text-[10px] text-ink-3">Max</label>
                     <input
                       type="number"
+                      inputMode="decimal"
                       min="0"
                       max="100"
                       value={thresholds.rsiMax ?? 50}

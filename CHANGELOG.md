@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.198.88] - 2026-12-11
+
+Every number box on a phone opens the decimal keyboard.
+
+### Changed
+
+- The add-holding form, goal target, simulation lab, strategy lab, alerts and chat trade boxes now ask the phone for the decimal keyboard, so a price with cents can be typed.
+
 ## [0.197.0] - 2026-12-11
 
 Train 41: the nightly digest runs again, a shorter tour, one Solo chip.
@@ -4287,7 +4295,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.88...HEAD
+[0.198.88]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.0...v0.198.88
 [0.197.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.0...v0.197.0
 [0.196.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.0...v0.196.0
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
