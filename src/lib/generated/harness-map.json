@@ -494,7 +494,8 @@
         "src/lib/use-split-history.ts",
         "src/lib/request-holding-actions.ts",
         "src/lib/request-quote.ts",
-        "src/app/api/holdings"
+        "src/app/api/holdings",
+        "src/lib/fundamentals-live.ts"
       ],
       "chains": [
         "data-integrity"
@@ -716,8 +717,6 @@
       "paths": [
         "src/app/account/",
         "src/app/awards/",
-        "src/app/data/",
-        "src/lib/stored-tables.ts",
         "src/app/story/",
         "src/app/briefing/",
         "src/app/calculators/",
@@ -759,7 +758,9 @@
         "src/app/watchlist/",
         "src/app/wire/",
         "src/app/today/",
-        "src/app/disclaimer/"
+        "src/app/disclaimer/",
+        "src/app/data/",
+        "src/lib/stored-tables.ts"
       ],
       "chains": [
         "ux-surface"
@@ -770,7 +771,6 @@
       "paths": [
         "src/components/",
         "src/lib/brand.ts",
-        "src/lib/tap.ts",
         "src/lib/price-as-of.ts",
         "src/lib/chunk-reload.ts",
         "src/lib/calculators.ts",
