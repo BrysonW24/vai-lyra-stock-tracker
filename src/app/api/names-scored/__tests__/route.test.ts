@@ -12,7 +12,8 @@ vi.mock('@/lib/cache', () => ({
 
 import { GET } from '@/app/api/names-scored/route';
 
-const count = async () => ((await (await GET()).json()) as { count: number | null }).count;
+const ordinaryRequest = () => new Request('http://localhost/api/names-scored');
+const count = async () => ((await (await GET(ordinaryRequest())).json()) as { count: number | null }).count;
 const activeBody = async () => (await (await GET(new Request('http://localhost/api/names-scored?active=1'))).json()) as { activeSymbols: string[] | null };
 const active = vi.fn();
 const eq = vi.fn(() => query);
@@ -72,7 +73,7 @@ describe('how many names are scored', () => {
       tickers: [{ symbol: 'NVDA', category: 'ai_infrastructure' }, { symbol: 'AMD', category: 'semiconductor' }, { symbol: 'MU', category: 'semiconductor' }, { symbol: 'NOSIGNAL', category: 'software' }],
       signals: [{ symbol: 'NVDA' }, { symbol: 'AMD' }, { symbol: 'MU' }, { symbol: 'NEW' }],
     });
-    const body = (await (await GET()).json()) as { count: number; categories: Record<string, number> };
+    const body = (await (await GET(ordinaryRequest())).json()) as { count: number; categories: Record<string, number> };
     expect(body.count).toBe(4);
     expect((body as unknown as { symbols: string[] }).symbols).toEqual(['NVDA', 'AMD', 'MU', 'NEW']);
     expect(body.categories).toEqual({ ai_infrastructure: 1, semiconductor: 2, unknown: 1 });

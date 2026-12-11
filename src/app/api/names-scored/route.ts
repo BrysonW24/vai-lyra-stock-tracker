@@ -32,8 +32,8 @@ async function activeScanSymbols(): Promise<string[] | null> {
   return data.map((row) => row.symbol);
 }
 
-export async function GET(request?: Request) {
-  if (request && new URL(request.url).searchParams.get('active') === '1') {
+export async function GET(request: Request) {
+  if (new URL(request.url).searchParams.get('active') === '1') {
     const activeSymbols = await activeScanSymbols().catch(() => null);
     return NextResponse.json({ ok: true, activeSymbols }, { headers: { 'Cache-Control': 'private, no-store' } });
   }
