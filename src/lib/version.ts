@@ -23,11 +23,41 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.198.2',
+    version: '0.200.1',
     date: '2026-12-10',
     title: 'Any company opens with its price; the scan counts say what they count',
     highlights: [
-      "A name Lyra does not score now opens with its name and the exchange's own price, read in your browser, and says plainly there is no score or chart. The not-scanned page says how many names Lyra scores of the names it lists, and the Updates page counts the same list, so the two numbers no longer look like a disagreement.",
+      "A name Lyra does not score opens with its name and the exchange's own price, read in your browser, and says plainly there is no score or chart. The radar, the metric strip and the not-scanned page say how many names Lyra scores, and the Updates page counts the same list. The type-ahead leads with names Lyra scores. Scan wording now says the scan runs about every 30 minutes.",
+    ],
+  },
+  {
+    version: '0.200.0',
+    date: '2026-12-11',
+    title: 'Train 44: Welcome follows dark mode, plain watchlist columns, plan any ticker',
+    highlights: [
+      'Held-back emerging-winner cards read clearly: On Emerging winners, cards filtered out by the risk gates are no longer faded; a dashed edge marks them, so their text stays readable.',
+      'Welcome page follows dark mode, and no text on it is under 12px: The welcome page used to stay light in dark mode. Its page, text, panels and borders now take the dark theme colours, and stay as they were in light.',
+      'Watchlist: plain column names, and counts only once there is something to count: The watchlist table says Your level, Alert, RSI (0-100), MACD trend and Volume vs normal, x in place of Target Zone, Trigger, RSI, Hist and Vol, and each column explains itself when you point at it.',
+      'Plan any ticker, a watchlist that explains itself, plain release notes, Watchlist and Radar on the Simple rail: Trade plan: type any ticker, scanned or not. One Lyra does not score says so and starts from your own entry price. The result says it is an example from your numbers and works the risk through in a sentence, and a missing stop is a visible prompt with an example stop 10% below entry.',
+    ],
+  },
+  {
+    version: '0.199.0',
+    date: '2026-12-11',
+    title: 'Train 43: self-hosted logos, an empty book said once, themed learning path, a CI gate for conflict markers',
+    highlights: [
+      'Setup Back and the bar editor say why they wait: On the first setup step, Back says there is nothing to go back to yet.',
+      'The learning path on the Education page follows the theme, so an opened lesson stays readable in light: Opening a lesson on the Education learning path turned its header black and hid the title in the light theme, because the panel used fixed dark colours. It now uses the theme colours, so a lesson is readable in both.',
+      '/today says each thing once and names the setup properly',
+      'Settings: the name list never says Unknown: On the settings page a sector, industry or exchange Lyra does not have is a dash in the table and left off the phone card, in place of the word Unknown.',
+      'The after-setup tour is four screens and no longer sells the trading bot or the six-model engine: The tour on the activation page was six screens and spent two of them on the Live Trading Bot and the six-model engine, which a new reader cannot use yet. It is now four (market, momentum, console, ready) and says Tour 1 of 4.',
+      'The watch rule form and your watch rules show what a name costs now: The watch rule form now checks the ticker before saving: letters, numbers, dots and dashes, up to ten, with a sentence under the box saying what to type. A typo no longer becomes a name on your watchlist.',
+      'Solo story names its real source: On Solo the market story no longer says Lyra scan, which Solo never runs. Its lines name the price service the figures come from, and the Drew on line says the same.',
+      'Track record: every horizon says how long was followed and how many setups: Each track record figure now reads "after 20 trading days, 34 setups", and a horizon no setup has reached shows no rate, only that none has been followed that long yet.',
+      'The Simple / Full switch says once what each view holds: The first time you see the Simple / Full switch, a short note under it says Simple shows the essentials and Full adds every research page, the detailed tables and a menu bar you can arrange. It closes for good on Got it or when you pick a view, and the settings page shows the switch without it.',
+      'The tile strip says what its figures are as of: The strip of tiles on Home no longer says As of last scan, which Solo never runs. It says the session the figures are from, such as As of close, Wed 9 Dec, read from the newest price time, and shows nothing when there is no time.',
+      'Company logos are served from Lyra, not a third-party favicon service: A ticker with a stored logo shows it from Lyra; one without shows its letter badge. No logo request leaves your browser for a third party.',
+      'A CI check fails any commit that carries merge-conflict markers (row 611)',
     ],
   },
   {
