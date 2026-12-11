@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.211.1',
+    date: '2026-12-11',
+    title: 'Paper trade figures handle zero cleanly',
+    highlights: [
+      'Paper Account rounds tiny gains and losses to unsigned zero, and counts a breakeven close as neutral in trade analytics while keeping it in the win-rate denominator.',
+    ],
+  },
+  {
     version: '0.211.0',
     date: '2026-12-11',
     title: 'Saved Briefing choices and clearer Trade log answers',

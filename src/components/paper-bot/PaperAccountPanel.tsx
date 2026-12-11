@@ -20,7 +20,8 @@ interface PaperAccountPanelProps {
 /** "+$1,234", "-$12.34": the sign goes before the dollar sign. */
 export function signedMoney(value: number, digits = 0): string {
   const text = Math.abs(value).toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
-  return `${value < 0 ? '-' : value > 0 ? '+' : ''}$${text}`;
+  const rounded = Number(Math.abs(value).toFixed(digits));
+  return `${rounded === 0 ? '' : value < 0 ? '-' : '+'}$${text}`;
 }
 
 export function PaperAccountPanel({
