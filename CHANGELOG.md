@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.214.362] - 2026-12-12
+
+Scanner schedule in the walkthroughs.
+
+### Changed
+
+- Walkthroughs show the two scheduled scans per hour and distinguish scan attempts from hourly bars and digest delivery.
+
 ## [0.214.0] - 2026-12-12
 
 Clearer watch alerts and ticker bar units.
@@ -4608,7 +4616,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.214.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.214.362...HEAD
+[0.214.362]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.214.0...v0.214.362
 [0.214.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.213.0...v0.214.0
 [0.213.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.212.0...v0.213.0
 [0.212.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.211.0...v0.212.0

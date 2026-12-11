@@ -6,7 +6,7 @@ This is the first walkthrough in the series. It explains what Lyra is, how to th
 
 ## The one idea
 
-Lyra is an **oversold-recovery scanner**. It watches a universe of US tech stocks on an hourly cadence and asks one question per stock: "has this name been beaten down, and is it now showing the first mechanical signs of turning back up?"
+Lyra is an **oversold-recovery scanner**. It watches a universe of US tech stocks on a twice-hourly schedule and asks one question per stock: "has this name been beaten down, and is it now showing the first mechanical signs of turning back up?"
 
 That is a **mean-reversion** style (buying weakness that is starting to recover), and it is explicitly **not** buy-strength momentum (buying things that are already going up). A stock at all-time highs with a screaming RSI scores badly in Lyra on purpose. The stocks Lyra surfaces look ugly on a chart - that is the point.
 
@@ -46,9 +46,9 @@ The sum is capped at 100. Thresholds (defaults from `workers/stock_scanner/confi
 
 "Action state" is a research label, not an instruction. Lyra never places trades for you on real money without the separate, explicitly-armed trading layer.
 
-## Hourly cadence
+## Scanner schedule
 
-The scanner is a Python package at `workers/stock_scanner/`, run once an hour by GitHub Actions (`.github/workflows/hourly-stock-scanner.yml`, cron `5 * * * *` UTC). A market-hours guard skips runs outside US trading hours unless you set `FORCE_SCAN=true`. Each run fetches candles, computes indicators, scores everything, writes results to Supabase (a hosted Postgres platform), and fires alerts for status changes.
+The scanner is a Python package at `workers/stock_scanner/`, scheduled by GitHub Actions at 17 and 47 minutes past the hour (`.github/workflows/hourly-stock-scanner.yml`). GitHub can start runs late. An enabled market-hours guard skips scans outside US trading hours unless you set `FORCE_SCAN=true`. Each run fetches candles, computes indicators, scores everything, writes results to Supabase (a hosted Postgres platform), and fires alerts for status changes.
 
 The web app never computes scanner numbers itself - it reads what the last run wrote. That separation is why the dashboard can run with zero infrastructure (demo mode, below).
 
@@ -57,7 +57,7 @@ The web app never computes scanner numbers itself - it reads what the last run w
 | Mode | Keys needed | What you get |
 |------|-------------|--------------|
 | Demo | **None** | Full UI on built-in demo data. Just `npm run dev`. |
-| Live | Supabase (4 vars below) | Real hourly scanning of your tickers, portfolio and watchlist overlays, Telegram / web-push alerts. |
+| Live | Supabase (4 vars below) | Scheduled scanning of your tickers, portfolio and watchlist overlays, Telegram / web-push alerts. |
 | AI | Live + one AI key | Chat, daily briefs, and plain-English phrasing of the deterministic numbers. |
 
 Demo fallback is automatic: whenever the Supabase env vars are absent, `src/lib/data.ts` serves `demo-data` instead. There is no flag to toggle.
@@ -181,7 +181,7 @@ Real failure modes, derived from the code:
 | Walkthrough | Read it when |
 |-------------|--------------|
 | [02 - Run it yourself](./02-run-it-yourself.md) | You want the demo running on your machine, step by step. |
-| [03 - Go live with Supabase](./03-go-live-supabase.md) | You are ready to create your own Supabase project and run real hourly scans. |
+| [03 - Go live with Supabase](./03-go-live-supabase.md) | You are ready to create your own Supabase project and run your own scheduled scans. |
 | [04 - Deploy your own](./04-deploy-your-own.md) | You want to self-host (Docker/Coolify) and understand the versioning discipline. |
 | [05 - Understand the score](./05-understand-the-score.md) | You want the full anatomy of the 0-100 engine and its Pine export. |
 

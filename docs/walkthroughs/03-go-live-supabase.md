@@ -1,4 +1,4 @@
-# Go live - your own Supabase + the hourly scanner
+# Go live - your own Supabase + scheduled scans
 
 This walkthrough takes Lyra from demo mode (built-in sample data) to live mode: your own free Supabase project storing real scan results, produced by the Python scanner worker, refreshed every hour by GitHub Actions.
 
@@ -15,7 +15,7 @@ Back to the index: [README.md](./README.md).
 
 - The repo cloned and `npm install` done (the app already runs in demo mode with `npm run dev -- -p 3042`).
 - Node 22.22+ or 24 (`package.json` `engines`), Python 3.11 or newer (the workflows run 3.12, pinned once in `.github/actions/setup-worker`), and a terminal.
-- A free account at [supabase.com](https://supabase.com) and a GitHub account (for the hourly automation later).
+- A free account at [supabase.com](https://supabase.com) and a GitHub account (for scheduled scans later).
 
 ## Step 1 - create your Supabase project
 
@@ -201,9 +201,9 @@ FORCE_SCAN=true npm run worker:scan
 
 You know it worked when: after you add a holding or watchlist item in the app and rescan, the `Scanner finished:` line shows non-zero `portfolio_overlays` / `watchlist_overlays`, and those panels populate for your signed-in account.
 
-## Step 9 - automate hourly with GitHub Actions
+## Step 9 - schedule scans with GitHub Actions
 
-The workflow `.github/workflows/hourly-stock-scanner.yml` runs `python -m workers.stock_scanner.main` on GitHub's servers every hour at :05 UTC (cron `5 * * * *`), on Python 3.11, installing `requirements.txt` each run. The market-hours guard still decides whether a given hour actually scans. With no secrets configured, the worker no-ops safely.
+The workflow `.github/workflows/hourly-stock-scanner.yml` runs `python -m workers.stock_scanner.main` on GitHub's servers, with attempts at 17 and 47 minutes past each hour. The shared setup action pins Python 3.12 and installs `requirements.txt`. GitHub can start runs late. If enabled, the market-hours guard decides whether an attempt runs the scanner. With no secrets configured, the worker no-ops safely.
 
 The job declares `environment: Production`, so put the secrets in a GitHub **environment** with that exact name:
 
