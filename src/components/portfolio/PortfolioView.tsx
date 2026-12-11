@@ -1,5 +1,6 @@
 'use client';
 
+import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { localDayIso } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
 import { costBasisText } from '@/lib/cost-basis';
@@ -55,6 +56,25 @@ const COLUMNS = {
 const COLUMN_FROMS = Object.values(COLUMNS).map(([, from]) => from);
 type ColumnName = keyof typeof COLUMNS;
 
+/**
+ * The portfolio's first view (row 418): each holding by name, your plan, what it is worth, the gain
+ * or loss, its share of the book and how long it has been held. What was paid, quantity, price, the
+ * signal, RSI, MACD, risk and action wait behind More columns.
+ */
+export const FIRST_VIEW_HOLDING_COLUMNS: readonly ColumnName[] = ['ticker', 'plan', 'weight', 'value', 'pnl', 'held', 'remove'];
+
+/**
+ * The capital gains tax date in words a reader sees without hovering (row 419): the discount date
+ * passed, or how many days until it. Date maths from the reader's own purchase date, not tax advice.
+ */
+export function cgtWords(cgt: { state: 'eligible' | 'approaching' | 'building'; daysToAnniversary: number }): string | null {
+  if (cgt.state === 'eligible') return 'Held over 12 months: past the date for the capital gains tax discount.';
+  if (cgt.state === 'approaching') {
+    return `Held 12 months in ${cgt.daysToAnniversary} day${cgt.daysToAnniversary === 1 ? '' : 's'}: the date for the capital gains tax discount.`;
+  }
+  return null;
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** Format an ISO YYYY-MM-DD purchase date as a short "5 Jun" label. */
 function formatShortDate(iso: string): string {
@@ -73,7 +93,7 @@ function formatQuantity(value: number): string {
  * (from onboarding / Add-holding) on top of the static demo book so what they entered
  * actually shows up. In Supabase mode it just renders the server-provided holdings.
  */
-export function PortfolioView({ data }: { data: DashboardData }) {
+export function PortfolioView({ data, firstView: startShort = false }: { data: DashboardData; firstView?: boolean }) {
   const router = useRouter();
   const demo = data.generatedFrom !== 'supabase';
   // Prefer the explicit mode (audit V2) over re-deriving Solo from isSupabaseConfigured(): 'solo'
@@ -89,10 +109,15 @@ export function PortfolioView({ data }: { data: DashboardData }) {
   const [removing, setRemoving] = useState<string | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
   const [allColumns, setAllColumns] = useAllColumns('holdings');
+  // The detail is one choice away and remembered on this device; the portfolio page opens on the first view.
+  const [moreColumns, setMoreColumns] = useAllColumns('holdingsMore');
+  const firstView = startShort && !moreColumns;
   const [tableBox, tableBoxRem] = useBoxRem<HTMLDivElement>();
+  const shown = (name: ColumnName) =>
+    firstView && !FIRST_VIEW_HOLDING_COLUMNS.includes(name) ? 'hidden' : showFrom(COLUMNS[name][1], allColumns && !firstView);
   /** Header cell: width plus when it shows. Body cell: when it shows. */
-  const head = (name: ColumnName) => `px-3 py-2 ${COLUMNS[name][0]} ${showFrom(COLUMNS[name][1], allColumns)}`;
-  const cell = (name: ColumnName) => `px-3 py-2 ${showFrom(COLUMNS[name][1], allColumns)}`;
+  const head = (name: ColumnName) => `px-3 py-2 ${COLUMNS[name][0]} ${shown(name)}`;
+  const cell = (name: ColumnName) => `px-3 py-2 ${shown(name)}`;
   // Client-side clock for CGT badges; set after mount to keep SSR/CSR markup identical.
   const [todayIso, setTodayIso] = useState('');
   useEffect(() => {
@@ -249,10 +274,18 @@ export function PortfolioView({ data }: { data: DashboardData }) {
               {sinceBought.length > 1 ? ` (${line.currency})` : ''}
             </p>
           ))}
+          {startShort && !pricesPending && sinceBought.some((line) => line.known) && (
+            <p data-gain-gloss className="mt-1 text-xs text-ink-3">
+              That is the gain or loss on the {costBasisText(totals.filter((t) => Number.isFinite(t.pnl)), formatCurrency)} you paid, if you
+              sold today, before tax. Prices only, no dividends.
+            </p>
+          )}
         </section>
         {notPriced && <p className="px-1 font-mono text-[11px] max-md:text-xs text-accent">{notPriced} - left out of value, cost and P/L.</p>}
         {noCost && !pricesPending && <p className="px-1 font-mono text-[11px] max-md:text-xs text-accent">{noCost}</p>}
         {/* A phone gets one stat to a row (label left, figure right, never cut); from a tablet up, tiles. */}
+        {(() => {
+          const statGrid = (
         <dl className="grid grid-cols-1 gap-1.5 md:grid-cols-3">
           {stats.map(([label, value, tone]) => (
             <div className="terminal-panel flex items-baseline justify-between gap-3 rounded-cell px-3 py-2.5 md:block md:p-2" key={label}>
@@ -263,6 +296,19 @@ export function PortfolioView({ data }: { data: DashboardData }) {
             </div>
           ))}
         </dl>
+          );
+          // On the first view the counts, cost and scan details sit behind one disclosure.
+          return startShort ? (
+            <details data-more="book" className="group rounded-cell">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center px-1 text-xs font-semibold text-accent underline underline-offset-2 [&::-webkit-details-marker]:hidden">
+                More about your book: holdings, cost and setups
+              </summary>
+              <div className="mt-1.5">{statGrid}</div>
+            </details>
+          ) : (
+            statGrid
+          );
+        })()}
       </div>
       )}
 
@@ -285,7 +331,17 @@ export function PortfolioView({ data }: { data: DashboardData }) {
             </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
-              {holdings.length > 0 && <AllColumnsButton all={allColumns} onChange={setAllColumns} hidden={hiddenColumns(COLUMN_FROMS, tableBoxRem)} />}
+              {startShort && holdings.length > 0 && (
+                <button
+                  type="button"
+                  aria-pressed={moreColumns}
+                  onClick={() => setMoreColumns(!moreColumns)}
+                  className={`hidden h-8 shrink-0 items-center gap-2 rounded-cell border px-2 text-[11px] transition md:flex ${moreColumns ? 'border-accent bg-accent-tint/80 text-accent' : 'border-line-strong bg-panel text-ink-2 hover:text-ink'}`}
+                >
+                  {moreColumns ? 'Fewer columns' : 'More columns'}
+                </button>
+              )}
+              {holdings.length > 0 && !firstView && <AllColumnsButton all={allColumns} onChange={setAllColumns} hidden={hiddenColumns(COLUMN_FROMS, tableBoxRem)} />}
               {/* From a tablet up the form is below the whole table; on a phone it already follows the list. */}
               <a
                 href="#add-holding"
@@ -313,7 +369,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
               {/* relative: keeps the header's screen-reader label inside this scroll box, not past the page edge */}
               <div ref={tableBox} className={FIT_BOX}>
               <div data-view="table" className={`relative ${TABLE_FROM} overflow-x-auto`}>
-                <table className={`w-full table-fixed text-left text-xs ${allColumns ? 'min-w-[108rem]' : ''}`}>
+                <table className={`w-full table-fixed text-left text-xs ${allColumns && !firstView ? 'min-w-[108rem]' : ''}`}>
                   <thead className="bg-chrome font-mono uppercase text-ink-3">
                     <tr>
                       <th className={head('ticker')}>Ticker</th>
@@ -360,7 +416,10 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                         <td className={cell('weight')}>{weightText(holding)}</td>
                         <td className={cell('qty')}>{formatQuantity(holding.quantity)}</td>
                         <td className={cell('avg')}>{hasCost(holding) ? formatCurrency(holding.averagePrice, holding.currency) : '-'}</td>
-                        <td className={cell('current')}>{formatCurrency(holding.currentPrice, holding.currency)}</td>
+                        <td className={cell('current')}>
+                          {formatCurrency(holding.currentPrice, holding.currency)}
+                          {Number.isFinite(holding.currentPrice) && <PriceAsOf stamp={holding.priceAsOf} symbol={holding.symbol} className="block" />}
+                        </td>
                         <td className="px-3 py-2">{formatCurrency(holding.marketValue, holding.currency)}</td>
                         <td className={`px-3 py-2 ${gainTone(holding)}`}>
                           {hasCost(holding) ? `${formatCurrency(holding.unrealisedPnl, holding.currency)} / ${formatPercent(holding.unrealisedPnlPercent)}${splitCaveat(holding)}` : NO_COST}
@@ -369,13 +428,17 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                           {(() => {
                             const cgt = cgtStatusFor(holding.purchaseDate, todayIso);
                             if (!cgt) return <span className="text-ink-dim">-</span>;
+                            const words = startShort ? cgtWords(cgt) : null;
                             return (
-                              <span
-                                className={`inline-block rounded border px-1.5 py-0.5 text-[10px] max-md:text-xs uppercase tracking-[0.08em] ${cgtBadgeClass(cgt.state)}`}
-                                title="Australian CGT applies a 50% discount to gains on assets held over 12 months. Date math from your records. General information, not tax advice."
-                              >
-                                {cgt.label}
-                              </span>
+                              <>
+                                <span
+                                  className={`inline-block rounded border px-1.5 py-0.5 text-[10px] max-md:text-xs uppercase tracking-[0.08em] ${cgtBadgeClass(cgt.state)}`}
+                                  title="Australian CGT applies a 50% discount to gains on assets held over 12 months. Date math from your records. General information, not tax advice."
+                                >
+                                  {cgt.label}
+                                </span>
+                                {words && <span data-cgt-words className="mt-1 block whitespace-normal font-sans text-[11px] leading-snug text-ink-3">{words}</span>}
+                              </>
                             );
                           })()}
                         </td>
@@ -452,6 +515,12 @@ export function PortfolioView({ data }: { data: DashboardData }) {
                           );
                         })()}
                       </div>
+                      {(() => {
+                        // The badge's meaning in visible words on a phone, where there is no hover (row 419).
+                        const cgt = cgtStatusFor(holding.purchaseDate, todayIso);
+                        const words = cgt ? cgtWords(cgt) : null;
+                        return words ? <p data-cgt-words className="mt-0.5 text-xs leading-snug text-ink-3">{words}</p> : null;
+                      })()}
                         </>
                       )}
                     </Link>

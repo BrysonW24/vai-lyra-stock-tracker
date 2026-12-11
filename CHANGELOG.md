@@ -6,13 +6,44 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.200.240] - 2026-12-11
+## [0.202.240] - 2026-12-11
 
 The ticker search has room on a tablet.
 
 ### Changed
 
 - Header search on a tablet: At 640 to 1023px wide, the logo, scan status, view switch and icons left the ticker search 1px wide, so there was nowhere to tap or type. The search now keeps at least 8rem from 640px and 10rem from 768px, the compact logo and the scan time alone stand in until 1024px, and the What's new and Change my setup icons (both also in the menus) wait for 768px.
+
+## [0.202.0] - 2026-12-11
+
+Train 46: a plain portfolio first view, one-step setup links, story counts, contrast and wording fixes.
+
+### Changed
+
+- Portfolio opens on what your book is worth, in plain words: Portfolio opens on the total, the gain or loss since you bought with a line saying that is before tax and price only, and each holding by name, plan, share of the book, value, gain and time held; cost, quantity, signal, RSI, MACD, risk and action are behind More columns and More about your book.
+- Migration headers match the live database: Migrations 062, 087, 089 and 091 now say they are applied to the live database. Words only, no change to the database.
+- Cybersecurity page no longer names GlobalFoundries: The trusted-foundry description on the cybersecurity theme named GlobalFoundries, a chip foundry that now sits on the semiconductors theme only. It now says DMEA-accredited fabs in the US.
+- The market story counts each source once: Home no longer says Drew on 5 sources when Yahoo Finance supplied two of them; each outlet is counted once. The latest-headlines note is shown once, not twice.
+- The accelerating pill reads clearly in light: On Themes, the green accelerating pill and the Research tag are a step darker in the light theme, so they read clearly on every background.
+- No buy prompt outside recommendation mode: The chip beside a ticker's status no longer says "buy review" when recommendation mode is off: it says "setup open", the reading the engine made. "Do not add" and "hold" there now read "weakening" and "no signal" too.
+- A setup link from Home opens one step and brings you back: Add what you own, Add a name to watch and the setup checklist open that one step and return home when it is saved, instead of running on through every setup question again.
+- The account menu stops offering Sign out to someone who is not signed in: The account menu offers Sign out only once a session is confirmed, and says Not signed in otherwise.
+
+## [0.201.0] - 2026-12-11
+
+Train 45: prices say when they were read, a plain radar first view, charts and Home fixes.
+
+### Changed
+
+- Tap a figure to see where it comes from: On a stock page the price, the daily move and the score each have a small i: tap it to see the source, how the number is worked out, how old it can be and when it was read. Sample figures say they were not read from a market source.
+- The portfolio says when each price is from: Each price in your portfolio now says what session it is from, the same way the watchlist does: a time in the exchange's zone while the market is open, the close and its day otherwise, and stale when it is more than a trading day old.
+- Solo: Set up my console always opens setup: On Solo, the New here? card on Home opens setup where you left off, or at the first question, every time. Before, a device that had answered one question, or held a setup checkpoint from an older version, was sent straight back to Home and the button looked dead.
+- The price chart opens on the price, and Solo says where your book lives in one line: The full price chart on a ticker page opens without TradingView's drawing toolbar, so a new reader meets the price first. A Drawing tools button beside the intervals brings it back for anyone who wants it.
+- Migration 088 header says it is live
+- Charts with no holdings is one clear card: With no holdings, the Charts Portfolio tab shows one card that says what will appear and links to adding a holding, instead of two empty panels and a blank area.
+- The home screen drops its empty strips and reads each figure once: Big moments with nothing loaded says "No dates loaded yet. This is not a sign the calendar is clear." instead of a note about when the list was last curated.
+- The home capital card waits for your prices and names its currency: On Solo the Your capital card shows a placeholder until your book and its first prices have been read, so it never flashes A$0.00 first.
+- The radar opens on a short list: Signal Radar opens on ticker, price, the day's move, score and status, with one plain line on what score and status mean; RSI, MACD, averages and the rest are behind More columns, and the choice is remembered on this device.
 
 ## [0.200.0] - 2026-12-11
 
@@ -4339,8 +4370,10 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.240...HEAD
-[0.200.240]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.0...v0.200.240
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.202.240...HEAD
+[0.202.240]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.202.0...v0.202.240
+[0.202.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.0...v0.202.0
+[0.201.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.0...v0.201.0
 [0.200.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.199.0...v0.200.0
 [0.199.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.0...v0.199.0
 [0.198.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.0...v0.198.0
