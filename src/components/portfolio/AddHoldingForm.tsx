@@ -247,6 +247,7 @@ export function AddHoldingForm() {
           placeholder="Quantity"
           name="quantity"
           type="number"
+          inputMode="decimal"
           step="any"
           value={formData.quantity}
           onChange={handleChange}
@@ -264,6 +265,7 @@ export function AddHoldingForm() {
           placeholder="Average buy price"
           name="averageBuyPrice"
           type="number"
+          inputMode="decimal"
           step="any"
           value={noCost ? '' : formData.averageBuyPrice}
           onChange={handleChange}
@@ -297,6 +299,7 @@ export function AddHoldingForm() {
           placeholder="Brokerage / fees"
           name="brokerageFee"
           type="number"
+          inputMode="decimal"
           step="any"
           value={noCost ? '' : formData.brokerageFee}
           disabled={noCost}
