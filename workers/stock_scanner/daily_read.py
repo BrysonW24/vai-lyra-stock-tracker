@@ -1150,16 +1150,13 @@ def load_universe(client: Any, timeframe: str) -> list[dict[str, Any]]:
 
 
 def load_read_runs(client: Any, since: datetime) -> list[dict[str, Any]]:
-    result = (
-        client.table("stock_scanner_runs")
-        .select("job_name,started_at,status,payload")
+    from .supabase_repo import every_row
+    return every_row(lambda: client.table("stock_scanner_runs")
+        .select("id,job_name,started_at,status,payload")
         .in_("job_name", list(LEDGER_JOB_NAMES))
         .gte("started_at", since.isoformat())
         .order("started_at", desc=True)
-        .limit(1000)
-        .execute()
-    )
-    return list(result.data or [])
+        .order("id"))
 
 
 def last_session_sent(runs: list[dict[str, Any]]) -> date | None:
