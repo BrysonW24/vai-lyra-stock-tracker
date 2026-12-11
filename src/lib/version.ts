@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.201.81',
+    date: '2026-12-11',
+    title: 'The IPO table fits a tablet; a split warning said once',
+    highlights: [
+      'On /ipos at a tablet width, the table fits its box: revenue, growth, profit and sector are in each company\'s detail (select a row), and they show as columns again on a wide screen. Company names wrap instead of being cut.',
+      'On /portfolio, the whole-portfolio card no longer repeats "split unchecked" under By name, By theme and By currency; the line above them says it once and names the holding.',
+    ],
+  },
+  {
     version: '0.201.0',
     date: '2026-12-11',
     title: 'Train 45: prices say when they were read, a plain radar first view, charts and Home fixes',

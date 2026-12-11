@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.201.81] - 2026-12-11
+
+The IPO table fits a tablet; a split warning said once.
+
+### Changed
+
+- On /ipos at a tablet width, the table fits its box: revenue, growth, profit and sector are in each company's detail (select a row), and they show as columns again on a wide screen. Company names wrap instead of being cut.
+- On /portfolio, the whole-portfolio card no longer repeats "split unchecked" under By name, By theme and By currency; the line above them says it once and names the holding.
+
 ## [0.201.0] - 2026-12-11
 
 Train 45: prices say when they were read, a plain radar first view, charts and Home fixes.
@@ -4347,7 +4356,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.81...HEAD
+[0.201.81]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.0...v0.201.81
 [0.201.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.0...v0.201.0
 [0.200.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.199.0...v0.200.0
 [0.199.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.0...v0.199.0
