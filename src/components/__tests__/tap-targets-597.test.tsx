@@ -112,8 +112,9 @@ describe('the header at 768 reaches 44px on touch', () => {
         <p>page</p>
       </AppShellClient>,
     );
-    const home = [...document.querySelectorAll('header a[aria-label="Lyra home"]')].find((a) => classesOf(a).includes('md:flex'));
-    hasAll(home, TAP);
+    const homes = [...document.querySelectorAll('header a[aria-label="Lyra home"]')];
+    hasAll(homes.find((a) => classesOf(a).includes('lg:flex')), TAP);
+    hasAll(homes.find((a) => classesOf(a).includes('lg:hidden')), 'min-h-11 min-w-11');
     hasAll(link('Skip to content'), 'focus:min-h-11 focus:min-w-11 focus:inline-flex');
   });
 });
