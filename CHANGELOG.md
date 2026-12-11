@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.211.0] - 2026-12-11
+
+Hide conflicting earnings dates.
+
+### Changed
+
+- When one earnings source lists two upcoming dates for the same company, Calendar withholds both until the source resolves them. The nightly sync removes earlier conflicting rows and leaves unrelated dates in place.
+
 ## [0.210.0] - 2026-12-11
 
 Today totals agree, workers read every page, and explanations are clearer.
@@ -4524,7 +4532,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.210.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.211.0...HEAD
+[0.211.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.210.0...v0.211.0
 [0.210.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.209.0...v0.210.0
 [0.209.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.0...v0.209.0
 [0.208.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.207.0...v0.208.0
