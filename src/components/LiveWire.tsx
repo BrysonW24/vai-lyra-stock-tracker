@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { Activity, CalendarDays, Newspaper } from 'lucide-react';
 import { useRelativeTime } from '@/lib/use-relative-time';
+import { DataMark } from '@/components/phone/DataLabel';
 import type { FeedItem, FeedKind, FeedTone } from '@/lib/feed';
 import { TAP_INLINE } from '@/lib/tap';
 
@@ -53,11 +54,16 @@ export function LiveWire({
 }) {
   const ago = useRelativeTime();
   const [filter, setFilter] = useState<'all' | FeedKind>('all');
-  const shown = filter === 'all' ? items : items.filter((i) => i.kind === filter);
+  // Sample and live rows never share one list (row 518, D3): with any live row on the wire the
+  // sample rows are left off; only a wire with no live row at all shows its samples, marked once.
+  const liveItems = items.filter((item) => !item.sample);
+  const list = liveItems.length > 0 ? liveItems : items;
+  const samplesLeftOut = items.length - list.length;
+  const shown = filter === 'all' ? list : list.filter((i) => i.kind === filter);
   // The badge asserts only what the stream actually contains: a pulsing Live needs at
   // least one genuinely live row; an all-sample stream says Sample (2026-08-11 audit).
   // An empty stream holds neither, so it carries no badge, however healthy the feeds are.
-  const isLive = items.some((item) => !item.sample);
+  const isLive = liveItems.length > 0;
   const empty = items.length === 0;
   const soloEmpty = solo && items.length === 0;
   const readFailed = unread.length > 0;
@@ -78,11 +84,8 @@ export function LiveWire({
             </span>
             Live
           </span>
-        ) : shown.some((item) => item.sample) ? (
-          <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-accent">
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-accent" />
-            Sample
-          </span>
+        ) : list.some((item) => item.sample) ? (
+          <DataMark kind="sample" />
         ) : null}
       </div>
 
@@ -160,11 +163,12 @@ export function LiveWire({
       {!empty && <p className="border-t border-line px-3 py-1.5 font-mono text-[10px] text-ink-dim">
         {hasLiveSignalChanges
           ? intelligenceIsSample
-            ? 'Signal changes are live from the engine. The news + macro/policy wire is an illustrative sample until live newsflow (Finnhub + AI) lands - sample items are tagged "· sample".'
-            : 'Signal changes and ticker news are live; the macro/policy wire is a sample until it wires in - sample items are tagged "· sample".'
-          : shown.some((item) => item.sample)
+            ? 'Signal changes are live from the engine. The news and macro/policy wire is still an illustrative sample until live newsflow lands.'
+            : 'Signal changes and ticker news are live; the macro/policy wire is still a sample until it wires in.'
+          : list.some((item) => item.sample)
             ? 'No live signal changes recorded yet. Everything tagged "· sample" is illustrative - nothing untagged is invented.'
             : 'No live signal changes recorded yet.'}
+        {samplesLeftOut > 0 && ` ${samplesLeftOut} sample ${samplesLeftOut === 1 ? 'row is' : 'rows are'} left off, so sample and live rows are never mixed in one list.`}
       </p>}
     </section>
   );
