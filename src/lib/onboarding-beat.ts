@@ -179,6 +179,7 @@ function saveToDevice(beat: Beat, state: OnboardingState, demoTour: boolean): st
         }
       : {}),
     ...(beat === 'capital' ? { capital: state.capital } : {}),
+    ...(beat === 'strategy' && state.strategy?.strategyId ? { strategy: state.strategy } : {}),
   });
 
   // A demo visitor's full setup, if they built one, takes this answer with it to sign-up.
