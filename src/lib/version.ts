@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.208.1',
+    date: '2026-12-11',
+    title: 'Form 4 trades on company pages',
+    highlights: [
+      'Company pages show the open-market Form 4 trades read for the latest Emerging Winner scan, with filing dates and SEC source links. Investor Radar names its last tracked filing plainly.',
+    ],
+  },
+  {
     version: '0.208.0',
     date: '2026-12-11',
     title: 'Train 52: 44px touch targets, plainer onboarding and welcome, company figures with sources, RSI boxes that refuse bad numbers, and more',
