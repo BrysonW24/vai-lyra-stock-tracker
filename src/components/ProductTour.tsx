@@ -4,17 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
-  BarChart3,
-  Bell,
-  BrainCircuit,
   BriefcaseBusiness,
   GraduationCap,
   Radar,
   Sparkles,
-  Star,
   X,
 } from 'lucide-react';
-import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { shouldAutoOpenProductTour } from '@/lib/product-tour';
 import { SOLO_SCORED } from '@/lib/onboarding';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
@@ -22,7 +17,7 @@ import { useModalDialog } from '@/components/useModalDialog';
 
 /**
  * First-run product tour - a sequence of modern glass flashcards that walk a new user
- * through what's around (8 steps). Shows once (localStorage), can be skipped any time,
+ * through what's around (4 short steps). Shows once (localStorage), can be skipped any time,
  * and never blocks the app. A "Take a tour" entry point can re-open it by clearing the
  * flag, but by default it self-dismisses after the first run.
  */
@@ -39,33 +34,36 @@ interface TourStep {
 }
 
 const STEPS: TourStep[] = [
-  { icon: Sparkles, title: 'Welcome to your console', body: 'This is the Command Centre - your daily home. The strongest setups, your holdings, and a plain-English brief, all in one glance.' },
-  { icon: BrainCircuit, title: 'Daily brief', body: 'Every visit opens with a grounded read of the day: the market backdrop, the leading setup, what is moving in your book, and what to watch.' },
-  { icon: Radar, title: 'Signal Radar', body: 'Each US name in the scan, about twice an hour, is scored 0-100 from hard maths - RSI, MACD, trend, volume, price location. Ranked so you always know what deserves attention.', href: '/radar', hrefLabel: 'Open Radar' },
-  { icon: BarChart3, title: 'Ticker detail', body: 'Click any ticker for the full picture: candles, the momentum chart, the score breakdown, and exactly why it is flagged - plus what would invalidate it.' },
-  { icon: BriefcaseBusiness, title: 'Your portfolio', body: 'Add what you own and the signals get personal: what to review, what is cooling, your momentum board front and centre.', href: '/portfolio', hrefLabel: 'Add holdings' },
-  { icon: Star, title: 'Your watchlist', body: 'Track the setups you want to catch. Set a target and Lyra tells you when one is getting close.', href: '/watchlist', hrefLabel: 'Build a watchlist' },
-  { icon: Bell, title: 'Alerts', body: 'Signal changes stay visible in the console. Account-backed Community builds can also deliver push, Telegram, or WhatsApp alerts.', href: '/account/notifications', hrefLabel: 'See alert options' },
-  { icon: GraduationCap, title: 'Learn as you go', body: 'New to this? Education explains every metric in plain English. No jargon, no pressure - and your settings live in Account.', href: '/education', hrefLabel: 'Open Education' },
+  { icon: Sparkles, title: 'Welcome to your console', body: 'This is Home. It shows how your book is doing and the setups turning up, in plain English, and nothing here places a trade.' },
+  { icon: BriefcaseBusiness, title: 'Your book', body: 'Add what you own in Portfolio and what you follow in Watchlist, and Home starts to talk about your names.', href: '/portfolio', hrefLabel: 'Open Portfolio' },
+  { icon: Radar, title: 'Setups worth a look', body: 'Each US name in the scan, about twice an hour, is scored 0-100 from hard maths - RSI, MACD, trend, volume, price location. Ranked so you always know what deserves attention.' },
+  { icon: GraduationCap, title: 'Ask and learn', body: 'Tap Ask Lyra with a question, or open Education to see what each number means. This tour is always under your account menu as Take the tour.', href: '/education', hrefLabel: 'Open Education' },
 ];
+
+/** Opens the tour again from anywhere: the account menu's "Take the tour". */
+export const OPEN_TOUR_EVENT = 'lyra:tour-open';
+export const TOUR_REPLAY_KEY = 'lyra.tourReplay';
 
 export function ProductTour() {
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
 
   useEffect(() => {
+    const openAgain = () => {
+      setIndex(0);
+      setOpen(true);
+    };
     try {
       const seen = window.localStorage.getItem(SEEN_KEY) === 'true';
-      const onboardingComplete = loadOnboardingSummary()?.onboarded === true;
-      if (onboardingComplete) {
-        // The full setup already explained the product. Do not immediately force a
-        // second eight-card tour; it remains available from the Help menu.
-        window.localStorage.setItem(SEEN_KEY, 'true');
-      }
-      if (shouldAutoOpenProductTour(seen, onboardingComplete)) setOpen(true);
+      // "Take the tour" from another page leaves a note here, then comes Home.
+      const replay = window.localStorage.getItem(TOUR_REPLAY_KEY) === 'true';
+      if (replay) window.localStorage.removeItem(TOUR_REPLAY_KEY);
+      if (replay || shouldAutoOpenProductTour(seen)) setOpen(true);
     } catch {
       /* ignore */
     }
+    window.addEventListener(OPEN_TOUR_EVENT, openAgain);
+    return () => window.removeEventListener(OPEN_TOUR_EVENT, openAgain);
   }, []);
 
   function close() {
@@ -87,7 +85,7 @@ export function ProductTour() {
 
   const shown = STEPS[index];
   const step =
-    shown.title === 'Signal Radar' && !isSupabaseConfigured()
+    shown.title === 'Setups worth a look' && !isSupabaseConfigured()
       ? { ...shown, body: `Lyra scores ${SOLO_SCORED}. Each score is 0-100 from hard maths - RSI, MACD, trend, volume, price location - and ranked.` }
       : shown;
   const isLast = index === STEPS.length - 1;
