@@ -27,7 +27,7 @@ export const RELEASES: Release[] = [
     date: '2026-12-11',
     title: 'Plainer ticker verdict and wire event titles',
     highlights: [
-      'Ticker pages keep one action verdict beside the company name and explain a change since the previous scan in the plain read.',
+      'Ticker pages keep one action verdict beside the company name, explain signal state in the plain read, and show a daily move when the score uses daily bars.',
       'Wire event titles show a ticker once when the title itself begins with that ticker, while keeping the ticker link.',
     ],
   },

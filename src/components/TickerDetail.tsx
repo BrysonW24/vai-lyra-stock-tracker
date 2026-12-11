@@ -78,6 +78,7 @@ const SCORE_BAND_CLAUSE: Record<SignalStatus, string> = {
 
 export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
   const solo = intel.pageMode === 'solo';
+  const hasHourlyMove = !solo && signal.scoredOn !== 'daily' && Number.isFinite(signal.priceChange1h);
   return (
     <section className="space-y-3">
       <div className="terminal-panel rounded-panel px-3 py-3">
@@ -95,14 +96,14 @@ export function TickerDetail({ signal, intel, chart }: TickerDetailProps) {
             </div>
             <p className="mt-1 text-sm text-ink-3">{signal.companyName}</p>
             <p className="mt-2 max-w-xl text-[13px] leading-5 text-ink-2" data-testid="ticker-plain-read">
-              Score {signal.score} out of 100, {SCORE_BAND_CLAUSE[signal.status]}. {signal.lifecycleState !== 'unchanged' && `Since the previous scan: ${signal.lifecycleState === 'new_signal' ? 'new signal' : signal.lifecycleState}. `}This is the oversold-recovery score: higher means a more beaten-down stock that has started to turn up. It is research, not a call to buy or sell.
+              Score {signal.score} out of 100, {SCORE_BAND_CLAUSE[signal.status]}. {signal.lifecycleState !== 'unchanged' && `Signal state: ${signal.lifecycleState === 'new_signal' ? 'new signal' : signal.lifecycleState}. `}This is the oversold-recovery score: higher means a more beaten-down stock that has started to turn up. It is research, not a call to buy or sell.
             </p>
           </div>
           <div className="grid grid-cols-2 gap-1.5 text-right font-mono sm:grid-cols-4 lg:min-w-[520px]">
             <TickerPriceTile symbol={signal.symbol} close={signal.close} stamp={signal.lastUpdated} sample={signal.sample === true} />
             <div className="rounded-cell border border-line-strong bg-panel p-2">
-              <div className="flex items-center justify-end gap-1"><p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{solo ? '1D' : '1H / 1D'}</p><FigureSource id="A03" label="the daily move" readAt={signal.lastUpdated} sample={signal.sample === true} /></div>
-              <p className={`truncate text-sm font-semibold md:text-base ${toneClass(solo ? signal.priceChange1d : signal.priceChange1h)}`}>{solo ? '' : `${formatSignedPercent(signal.priceChange1h)} / `}{formatSignedPercent(signal.priceChange1d)}</p>
+              <div className="flex items-center justify-end gap-1"><p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{hasHourlyMove ? '1H / 1D' : '1D'}</p><FigureSource id="A03" label="the daily move" readAt={signal.lastUpdated} sample={signal.sample === true} /></div>
+              <p className={`truncate text-sm font-semibold md:text-base ${toneClass(hasHourlyMove ? signal.priceChange1h : signal.priceChange1d)}`}>{hasHourlyMove ? `${formatSignedPercent(signal.priceChange1h)} / ` : ''}{formatSignedPercent(signal.priceChange1d)}</p>
             </div>
             <div className="rounded-cell border border-line-strong bg-panel p-2">
               <div className="flex items-center justify-end gap-1"><p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">Score</p><FigureSource id="A04" label="the score" readAt={signal.lastUpdated} sample={signal.sample === true} /></div>

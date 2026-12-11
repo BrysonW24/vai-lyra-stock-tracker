@@ -1,0 +1,23 @@
+import { describe, expect, it } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { TickerDetail } from '@/components/TickerDetail';
+import { demoDashboardData } from '@/lib/demo-data';
+
+const base = demoDashboardData.signals[0];
+const intel = { news: [], newsSource: 'sample' as const, events: [], eventsSource: 'sample' as const, pageMode: 'supabase' as const };
+
+describe('ticker move matches its read cadence', () => {
+  it('shows only a daily move for a daily recompute', () => {
+    const html = renderToStaticMarkup(<TickerDetail signal={{ ...base, scoredOn: 'daily', priceChange1h: Number.NaN, priceChange1d: -4 }} intel={intel} />);
+    expect(html).not.toContain('1H / 1D');
+    expect(html).toContain('1D');
+    expect(html).toContain('-4.0%');
+    expect(html).not.toContain('NaN');
+  });
+
+  it('keeps the hourly figure for a stored hourly scan', () => {
+    const html = renderToStaticMarkup(<TickerDetail signal={{ ...base, scoredOn: undefined, priceChange1h: 1.2, priceChange1d: -4 }} intel={intel} />);
+    expect(html).toContain('1H / 1D');
+    expect(html).toContain('+1.2% / -4.0%');
+  });
+});
