@@ -18,7 +18,7 @@ import { planStatus, type PlanRead } from '@/lib/holding-plans';
 import { PortfolioFrame } from '@/components/portfolio/PortfolioFrame';
 import { TickerLogo } from '@/components/TickerLogo';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
-import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, toneClass, scanTimeframe } from '@/lib/format';
+import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, formatShares, toneClass, scanTimeframe } from '@/lib/format';
 import { cgtBadgeClass, cgtStatusFor } from '@/lib/cgt';
 import { loadLocalHoldings, removeLocalHolding, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
@@ -84,9 +84,7 @@ function formatShortDate(iso: string): string {
 }
 
 /** Fractional shares are valid; never round a real position down to the visually-false "0". */
-function formatQuantity(value: number): string {
-  return value.toLocaleString('en-US', { maximumFractionDigits: 4 });
-}
+const formatQuantity = formatShares;
 
 /**
  * Client portfolio view. In demo mode it overlays the user's locally-saved holdings
