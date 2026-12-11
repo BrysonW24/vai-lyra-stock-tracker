@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.198.80',
+    date: '2026-12-11',
+    title: 'The watchlist table fits without scrolling sideways',
+    highlights: [
+      'The watchlist triggers table fits its box on a laptop or tablet: RSI, MACD, volume, category and your notes open in a row under each name.',
+    ],
+  },
+  {
     version: '0.198.0',
     date: '2026-12-11',
     title: 'Train 42: awards show live rows only, readable buttons and contrast, company-size radar order, a quick search on unscored names',
