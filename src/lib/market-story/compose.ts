@@ -10,7 +10,8 @@ const EMPTY_NOTES: Record<Beat, string> = {
   next: 'Nothing dated in the next two weeks for your names.',
 };
 
-const sourceKey = (s: FactSource): string => `${s.name}|${s.url ?? ''}`;
+/** Counted by name: the same outlet read for several headlines is one source, not several (row 622). */
+const sourceKey = (s: FactSource): string => s.name.trim().toLowerCase();
 
 /** The sentence for a gap in the news, with its day in the reader's zone. */
 export function noteText(note: NewsNote, timeZone: string): string {
@@ -37,7 +38,7 @@ export function composeStory(input: StoryInputs): Story {
     beats,
     sources,
     sourceCount: sources.length,
-    notes: (input.newsNotes ?? []).map((n) => noteText(n, input.timeZone)),
+    notes: [...new Set((input.newsNotes ?? []).map((n) => noteText(n, input.timeZone)))],
     enough: beats.filter((b) => b.facts.length > 0).length >= 2,
   };
 }
