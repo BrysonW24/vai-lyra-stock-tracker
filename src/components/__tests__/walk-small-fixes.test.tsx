@@ -34,6 +34,11 @@ describe('header search', () => {
     search('cba');
     expect(push).toHaveBeenCalledWith('/tickers/CBA');
   });
+
+  it.each(['ASX:CBA', 'CBA.ASX', 'CBA.AX'])('keeps the Australian listing for %s', (typed) => {
+    search(typed);
+    expect(push).toHaveBeenCalledWith('/tickers/CBA.AX');
+  });
 });
 
 describe('strategy step', () => {
