@@ -8,12 +8,7 @@ name: Reference Stocks
 on:
   schedule:
     - cron: '20 18 * * 0'   # Sunday evening UTC, Monday morning in Sydney
-  workflow_dispatch:
-    inputs:
-      check_only:
-        description: Check Finnhub listing and profile access without writing to the database
-        type: boolean
-        default: true
+  workflow_dispatch: {}
 
 permissions:
   contents: read
@@ -30,7 +25,6 @@ jobs:
     env:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-      REFERENCE_STOCKS_CHECK_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.check_only }}
       FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
       # Off until the founder confirms the ASX website terms: set the repository variable to 1 to use the ASX's own file.
       REFERENCE_STOCKS_ASX_FILE: ${{ vars.REFERENCE_STOCKS_ASX_FILE }}
@@ -44,7 +38,7 @@ jobs:
 
   notify:
     needs: [refresh]
-    if: ${{ failure() && !(github.event_name == 'workflow_dispatch' && inputs.check_only) }}
+    if: ${{ failure() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
