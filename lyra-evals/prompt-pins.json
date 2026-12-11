@@ -1,10 +1,10 @@
 {
-  "chat": { "version": "chat-answer-v5", "sha": "acf3c909f6320185" },
+  "chat": { "version": "chat-answer-v6", "sha": "acf3c909f6320185" },
   "daily_brief": { "version": "daily-brief-v1", "sha": "4c013b22f953932b" },
   "explain_signal": { "version": "explain-signal-v1", "sha": "f39ded2da28b0913" },
-  "findings_view": { "version": "findings-view-v1", "sha": "c83cc364bb32346c" },
+  "findings_view": { "version": "findings-view-v2", "sha": "c255576c6071165f" },
   "research_analyst": { "version": "research-analyst-v1", "sha": "c7263a9cd50a26d4" },
   "scout_brief": { "version": "scout-brief-v1", "sha": "d088fd2b718fe6a2" },
-  "smart_money": { "version": "smart-money-v2", "sha": "2bbf308312f900df" },
+  "smart_money": { "version": "smart-money-v3", "sha": "2bbf308312f900df" },
   "trade_readiness": { "version": "trade-readiness-v1", "sha": "d4f8f204bbccbe47" }
 }
