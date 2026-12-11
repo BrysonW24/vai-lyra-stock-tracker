@@ -5,6 +5,7 @@
  */
 import type { CalendarEvent } from '@/lib/calendar';
 import { formatCurrency, formatSignedPercent } from '@/lib/format';
+import { localDayIso } from '@/lib/local-day';
 import type { NextAction } from '@/lib/next-best-actions';
 import { thresholdsForRisk, type PortfolioAction } from '@/lib/portfolio-actions';
 import { bookTotals, isPriced, unpricedNote, type FxRates } from '@/lib/portfolio-totals';
@@ -46,7 +47,7 @@ export interface TodayInput {
 /** Figures older than this are not "today": covers a weekend plus one holiday. */
 const STALE_DAYS = 4;
 
-const sydneyDate = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney' }).format(at);
+const sydneyDate = (at: Date) => localDayIso(at);
 const shortDate = (isoDay: string) =>
   new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${isoDay}T00:00:00Z`));
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;

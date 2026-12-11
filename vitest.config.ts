@@ -9,6 +9,8 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      // Next enforces this marker in its server/client graph; Vitest runs server route modules in Node.
+      'server-only': path.resolve(__dirname, './tests/setup/server-only.ts'),
     },
   },
   test: {

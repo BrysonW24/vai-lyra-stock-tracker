@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cgtStatusFor } from '@/lib/cgt';
 import { daysUntil } from '@/lib/calendar';
-import { localDayIso } from '@/lib/local-day';
+import { dayInWords, dayLabel, localDayIso } from '@/lib/local-day';
 
 // 9:00am on Tuesday 8 December 2026 in Sydney (AEDT, UTC+11) is 22:00 on the 7th in UTC.
 const SYDNEY_MORNING = new Date('2026-12-07T22:00:00Z');
@@ -30,9 +30,10 @@ describe('the reader\'s day', () => {
 });
 
 describe('dayInWords', () => {
-  it('says a calendar day in words, whatever the machine zone', async () => {
-    const { dayInWords } = await import('../local-day');
+  it('uses the shared calendar-day label and preserves invalid input', () => {
     expect(dayInWords('2026-12-10')).toBe('Thu 10 Dec');
+    expect(dayInWords('2026-12-10')).toBe(dayLabel('2026-12-10'));
     expect(dayInWords('garbage')).toBe('garbage');
+    expect(dayLabel('garbage')).toBe('garbage');
   });
 });
