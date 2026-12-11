@@ -40,6 +40,7 @@ export function TradeLogView() {
   const [error, setError] = useState<string | null>(null);
   const [signedOut, setSignedOut] = useState(false);
   const [demo, setDemo] = useState(false);
+  const [reversed, setReversed] = useState<Pick<TradeLog, 'id' | 'symbol'> | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -80,14 +81,16 @@ export function TradeLogView() {
   }, [load]);
 
   const undo = useCallback(
-    async (id: string) => {
+    async ({ id, symbol }: TradeLog) => {
       setBusyId(id);
+      setReversed(null);
       setError(null);
       try {
         // Local rows undo locally - there is no server row to soft-delete.
         if (id.startsWith(LOCAL_TRADE_ID_PREFIX)) {
           const result = undoLocalTradeLog(id);
-          if (!result.ok) setError(result.error || 'Undo failed.');
+          if (result.ok) setReversed({ id, symbol });
+          else setError(result.error || 'Undo failed.');
           setLogs(loadLocalTradeLogs());
           return;
         }
@@ -115,7 +118,7 @@ export function TradeLogView() {
   return (
     <div className="space-y-2">
       {error && (
-        <div className="rounded-cell border border-negative/40 bg-negative/10 px-2.5 py-1.5 text-[11px] max-md:text-xs text-negative-soft">{error}</div>
+        <div role="alert" className="rounded-cell border border-negative/40 bg-negative/10 px-2.5 py-1.5 text-[11px] max-md:text-xs text-negative-soft">{error}</div>
       )}
 
       {demo && (
@@ -124,7 +127,24 @@ export function TradeLogView() {
         </div>
       )}
 
-      {demo && <LogTradeForm onLogged={() => setLogs(loadLocalTradeLogs())} />}
+      {demo && (
+        <>
+          <LogTradeForm
+            onLogged={() => {
+              setLogs(loadLocalTradeLogs());
+              setReversed(null);
+            }}
+            isTradeUndone={(id) => logs.some((log) => log.id === id && log.status === 'undone')}
+          />
+          <div role="status">
+            {reversed && (
+              <p key={reversed.id} className="text-xs text-positive">
+                Trade undone for {reversed.symbol}. Your holdings and any saved cash balance have been restored.
+              </p>
+            )}
+          </div>
+        </>
+      )}
 
       {signedOut && (
         <div className="rounded-cell border border-line bg-panel px-3 py-2.5 text-[12px] leading-relaxed text-ink-2">
@@ -185,7 +205,7 @@ export function TradeLogView() {
                       {applied ? (
                         <button
                           type="button"
-                          onClick={() => undo(log.id)}
+                          onClick={() => undo(log)}
                           disabled={busyId === log.id}
                           className="rounded-cell border border-line-strong px-2 py-0.5 text-[10px] max-md:text-xs text-ink-2 transition hover:border-line-hair hover:text-ink disabled:opacity-40 max-md:min-h-[44px] max-md:min-w-[64px]"
                         >

@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.204.648] - 2026-12-11
+
+Solo Trade log confirms when a trade is undone.
+
+### Changed
+
+- When Undo succeeds, the Trade log confirms the reversal and removes the old Logged message for that trade.
+
 ## [0.204.0] - 2026-12-11
 
 Train 48: one book total on every surface, 44px links, honest live-trading wording.
@@ -4387,7 +4395,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.204.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.204.648...HEAD
+[0.204.648]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.204.0...v0.204.648
 [0.204.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.0...v0.204.0
 [0.203.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.202.0...v0.203.0
 [0.202.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.0...v0.202.0
