@@ -37,6 +37,7 @@ import {
 } from '@/lib/onboarding-save';
 import { merged, saveOnboardingBeat, type Beat } from '@/lib/onboarding-beat';
 import { loadOnboardingSummary, markSetupAnswered, saveOnboardingSummary } from '@/lib/onboarding-summary';
+import { markProductTourSeen } from '@/lib/product-tour';
 import Link from 'next/link';
 import { loadOnboardingProgress, saveOnboardingProgress, clearOnboardingProgress } from '@/lib/onboarding-progress';
 import { isSupabaseConfigured, createSupabaseBrowserClient } from '@/lib/supabase/client';
@@ -300,6 +301,7 @@ export default function OnboardingPage() {
     // it writes those over a saved book and saved answers - so a returning reader gets the list of
     // single questions instead, each of which saves only its own answer.
     if (params?.get('replay') === '1' && !params.get('beat')) {
+      markProductTourSeen();
       setChanging(true);
       setHydrated(true);
       return;
