@@ -22,9 +22,14 @@ export interface Release {
 
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
-  { version: '0.208.618', date: '2026-12-11', title: 'Readable text at every width', highlights: [
-    'Small app text stays at least 12px on tablets and desktops, and Model Lab names wrap within their controls.',
-  ] },
+  {
+    version: '0.208.618',
+    date: '2026-12-11',
+    title: 'Readable text at every width',
+    highlights: [
+      'Small app text stays at least 12px on tablets and desktops, and Model Lab names wrap within their controls.',
+    ],
+  },
   {
     version: '0.208.0',
     date: '2026-12-11',
