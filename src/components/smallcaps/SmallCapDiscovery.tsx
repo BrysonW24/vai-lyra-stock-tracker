@@ -205,6 +205,7 @@ function ResearchCandidateRow({ candidate }: { candidate: SmallCapResearchCandid
 export function SmallCapDiscovery({ buckets, themesBySlug, research }: SmallCapDiscoveryProps) {
   const [activeTheme, setActiveTheme] = useState<string>('all');
   const [openSymbol, setOpenSymbol] = useState<string | null>(null);
+  const [backendOpen, setBackendOpen] = useState(false);
 
   const themeSlugs = useMemo(() => {
     const slugs: string[] = [];
@@ -246,26 +247,39 @@ export function SmallCapDiscovery({ buckets, themesBySlug, research }: SmallCapD
         <p className="mt-1 text-[10px] max-md:text-xs leading-snug text-ink-3">
           Official spend, filings, buyer-volume and technical markers are blended into a paper-only research queue.
         </p>
+        <button
+          type="button"
+          aria-expanded={backendOpen}
+          aria-controls="small-cap-research-backend"
+          onClick={() => setBackendOpen((open) => !open)}
+          className="mt-2 inline-flex min-h-11 items-center rounded-cell border border-line-strong bg-panel px-3 text-xs text-ink-title hover:border-line-hair"
+        >
+          {backendOpen ? 'Hide research backend' : 'Show research backend'}
+        </button>
 
-        <div className="mt-2 grid gap-2 lg:grid-cols-3">
-          {research.candidates.slice(0, 6).map((candidate) => (
-            <ResearchCandidateRow key={candidate.symbol} candidate={candidate} />
-          ))}
-        </div>
+        {backendOpen && (
+          <div id="small-cap-research-backend">
+            <div className="mt-2 grid gap-2 lg:grid-cols-3">
+              {research.candidates.slice(0, 6).map((candidate) => (
+                <ResearchCandidateRow key={candidate.symbol} candidate={candidate} />
+              ))}
+            </div>
 
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {research.sources.slice(0, 5).map((source) => (
-            <a
-              key={source.id}
-              href={source.url}
-              target="_blank"
-              rel="noreferrer"
-              className="rounded border border-line-strong bg-panel max-md:inline-flex max-md:min-h-11 max-md:items-center px-2 py-0.5 font-mono text-[9px] max-md:text-xs text-ink-3 transition hover:text-ink-title"
-            >
-              {source.name}
-            </a>
-          ))}
-        </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {research.sources.slice(0, 5).map((source) => (
+                <a
+                  key={source.id}
+                  href={source.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded border border-line-strong bg-panel max-md:inline-flex max-md:min-h-11 max-md:items-center px-2 py-0.5 font-mono text-[9px] max-md:text-xs text-ink-3 transition hover:text-ink-title"
+                >
+                  {source.name}
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="terminal-panel rounded-panel p-3">
