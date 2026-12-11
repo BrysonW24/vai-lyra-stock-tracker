@@ -442,6 +442,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.206.0  2026-12-11  Train 50: one data-source wording, honest scan cadence, a calmer Home, and small fixes
 0.205.0  2026-12-11  Train 49: source lines on the radar pages, 12px chart labels, dark-mode subscribe page
 0.204.0  2026-12-11  Train 48: one book total on every surface, a 12px text floor, 44px links, honest live-trading wording
 0.203.0  2026-12-11  Train 47: undo for a removed holding, quiet logo 404s, 44px links, small honesty fixes
@@ -451,7 +452,6 @@ BUILD    DATE        FEATURE THEME
 0.199.0  2026-12-11  Train 43: self-hosted logos, an empty book said once, themed learning path, a CI gate for conflict markers
 0.198.0  2026-12-11  Train 42: awards show live rows only, readable buttons and contrast, company-size radar order, a quick search on unscored names
 0.197.0  2026-12-11  Train 41: the nightly digest runs again, a shorter tour, one Solo chip
-0.197.108  2026-12-11  The scan is described as twice an hour everywhere
 0.196.0  2026-12-11  Train 40: prices say when they were read, a running scan is flagged, a shorter tour
 0.195.0  2026-12-11  Train 39: all seven Change my setup rows, watchlist and nav fixes, honest wording, three-item Home lists
 0.194.0  2026-12-11  Train 38: a true privacy line, honest provenance, stored-scan wording, open models first
@@ -855,7 +855,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(411 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(412 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
