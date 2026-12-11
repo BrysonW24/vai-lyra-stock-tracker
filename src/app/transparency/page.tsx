@@ -30,7 +30,7 @@ export default function TransparencyPage() {
         </Link>
         <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-3">Transparency</p>
         <h1 className="text-xl font-semibold text-ink">{card.name} - System Card</h1>
-        <p className="text-xs leading-relaxed text-ink-3">How Lyra's AI works, what it can use, and the checks behind its answers.</p>
+        <p className="text-xs leading-relaxed text-ink-3">How Lyra&apos;s AI works, what it can use, and the checks behind its answers.</p>
       </header>
 
       <Section title="Doctrine">
