@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.208.523] - 2026-12-11
+
+One shared score read on a name.
+
+### Changed
+
+- The name page uses the shared score bar with the real five factor readings, 60 and 75 marks, and neutral status words.
+
 ## [0.208.522] - 2026-12-11
 
 Shared visual library.
@@ -4467,7 +4475,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.522...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.523...HEAD
+[0.208.523]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.522...v0.208.523
 [0.208.522]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.0...v0.208.522
 [0.208.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.207.0...v0.208.0
 [0.207.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.206.0...v0.207.0
