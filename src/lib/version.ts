@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.199.232',
+    date: '2026-12-11',
+    title: 'First-run step 1 is solid within a second',
+    highlights: [
+      'The search box, cards and ticker chips on the first setup step now finish appearing in under a second on any phone, instead of staying faint for several seconds. With reduced motion they appear at once.',
+    ],
+  },
+  {
     version: '0.198.0',
     date: '2026-12-11',
     title: 'Train 42: awards show live rows only, readable buttons and contrast, company-size radar order, a quick search on unscored names',

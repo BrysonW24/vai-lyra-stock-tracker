@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.199.232] - 2026-12-11
+
+First-run step 1 is solid within a second.
+
+### Changed
+
+- The search box, cards and ticker chips on the first setup step now finish appearing in under a second on any phone, instead of staying faint for several seconds. With reduced motion they appear at once.
+
 ## [0.198.0] - 2026-12-11
 
 Train 42: awards show live rows only, readable buttons and contrast, company-size radar order, a quick search on unscored names.
@@ -4301,7 +4309,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.199.232...HEAD
+[0.199.232]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.0...v0.199.232
 [0.198.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.0...v0.198.0
 [0.197.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.0...v0.197.0
 [0.196.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.0...v0.196.0
