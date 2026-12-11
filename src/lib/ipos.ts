@@ -198,6 +198,15 @@ export function getIpoBySymbol(symbol: string): IpoCompany | undefined {
   return ALL_IPOS.find((i) => i.symbol.toLowerCase() === symbol.toLowerCase());
 }
 
+/**
+ * A blank-check (SPAC) unit: a shell that raised money to buy a company later. Its listing carries no
+ * revenue, profit or valuation, so it is marked as such and listed after the real companies (row 637).
+ */
+export function isSpacUnit(ipo: Pick<IpoCompany, 'symbol' | 'companyName' | 'category' | 'valuationUsdM' | 'proceedsUsdM'>): boolean {
+  if (/\bacquisition\b|blank check|\bspac\b/i.test(ipo.companyName)) return true;
+  return /^[A-Z]{3,4}U$/.test(ipo.symbol) && ipo.category === 'uncategorised' && !Number.isFinite(ipo.valuationUsdM) && !Number.isFinite(ipo.proceedsUsdM);
+}
+
 export function ipoCategoryLabel(category: IpoCategory): string {
   const labels: Record<IpoCategory, string> = {
     mega_cap_platform: 'Mega-cap Platform',
