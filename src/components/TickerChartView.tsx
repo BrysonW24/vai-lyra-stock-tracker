@@ -119,7 +119,15 @@ export function TickerChartView({
           </div>
         </details>
       </div>
+      {/* The chart is a third-party frame that swallows about eight Tab presses with no focus mark (audit V4-158). */}
+      <a
+        href="#after-chart"
+        className="sr-only left-3 top-3 z-[100] rounded-cell border border-line-strong bg-panel px-3 py-2 text-sm font-semibold text-ink shadow-xl focus:not-sr-only focus:fixed"
+      >
+        Skip chart
+      </a>
       <TradingViewChart symbol={symbol} exchange={exchange} companyName={companyName} indicators={indicators} />
+      <div id="after-chart" tabIndex={-1} className="outline-none" />
     </div>
   );
 }

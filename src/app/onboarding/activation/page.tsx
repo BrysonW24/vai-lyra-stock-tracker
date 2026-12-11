@@ -1,25 +1,10 @@
-'use client';
-
-import { ActivationSequence } from '@/components/activation/ActivationSequence';
+import { redirect } from 'next/navigation';
 
 /**
- * Signal Calibration Activation Page
- *
- * Route: /onboarding/activation
- *
- * A short cinematic primer (~10-14s) shown after onboarding and before the dashboard.
- * Full-screen, dark glassmorphism stock console aesthetic.
- * Respects prefers-reduced-motion for accessibility.
- *
- * Four scenes:
- * 1. Choose your market (~2.8s)
- * 2. Read the momentum (~3.8s)
- * 3. Act from the console (~3.2s)
- * 4. Command Centre Ready (final, CTAs)
- *
- * Auto-advances with scene wipes; Skip button available (top-right).
- * On final screen: "Enter Command Centre" → push('/'), "Replay" → restart.
+ * /onboarding/activation used to play a six-slide tour. First run has been the setup questions
+ * since #523 and nothing in the app links here any more, so the tour is retired (rows 467 and 470):
+ * an old link or bookmark lands on setup instead. The tour's components stay for a later sweep.
  */
-export default function ActivationPage() {
-  return <ActivationSequence />;
+export default function ActivationPage(): never {
+  redirect('/onboarding');
 }

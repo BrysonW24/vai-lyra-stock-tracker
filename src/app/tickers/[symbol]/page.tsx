@@ -3,12 +3,15 @@ import { TickerDetail } from '@/components/TickerDetail';
 import { TickerChartView } from '@/components/TickerChartView';
 import { TickerNotScanned } from '@/components/TickerNotScanned';
 import { ResearchSummary } from '@/components/tickers/ResearchSummary';
+import { TickerFundamentals } from '@/components/tickers/TickerFundamentals';
 import { YourBookOnName } from '@/components/YourBookOnName';
 import { TwinCaptureBeacon } from '@/components/twin/TwinCaptureBeacon';
 import { getDashboardData } from '@/lib/data';
 import { getIntelligenceLive } from '@/lib/intelligence-live';
 import { getCalendarEventsLive } from '@/lib/calendar-live';
 import { isRetired } from '@/lib/retired-symbols';
+import { listedCount } from '@/lib/scan-coverage';
+import { lookupMarketQuote } from '@/lib/market/quote';
 
 interface TickerPageProps {
   params: Promise<{
@@ -39,6 +42,9 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   // isRetired also knows the names retired by hand, which is all a copy with no database has.
   const retired = (data.retiredSymbols?.includes(symbol.toUpperCase()) ?? false) || (await isRetired(symbol));
   if (!signal || retired) {
+    // Any listed name opens with its price: read here, with its source and time, never a score.
+    const quote = retired ? null : await lookupMarketQuote(symbol).catch(() => null);
+    const priceRead = quote?.valid && quote.price ? { valid: true, price: quote.price, currency: quote.currency, name: quote.name, asOf: quote.asOf ?? new Date().toISOString() } : null;
     return (
       <AppShell data={data}>
         <TickerNotScanned
@@ -46,6 +52,8 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
           retired={retired}
           accountLots={(data.portfolio ?? []).filter((row) => row.symbol.toUpperCase() === symbol.toUpperCase()).map((row) => ({ quantity: row.quantity, averagePrice: row.averagePrice }))}
           scannedCount={data.signals.length}
+          listedCount={listedCount()}
+          priceRead={priceRead}
           examples={data.signals.slice(0, 6).map((s) => ({ symbol: s.symbol, companyName: s.companyName }))}
         />
       </AppShell>
@@ -85,6 +93,8 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
             pageMode: data.mode,
           }}
         />
+        {/* The company behind the chart, from the nightly fundamentals read, with its source and date (row 631). */}
+        <TickerFundamentals symbol={signal.symbol} />
         <ResearchSummary symbol={signal.symbol} />
       </div>
     </AppShell>

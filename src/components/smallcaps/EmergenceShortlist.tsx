@@ -196,7 +196,7 @@ export function EmergenceShortlist({ shortlist, distribution, chainsByTheme, ver
                 <div className="flex items-center gap-2">
                   <TickerLogo symbol={c.symbol} companyName={c.name} size={14} />
                   <span className="shrink-0 font-mono text-[12px] font-semibold text-ink">{c.symbol}</span>
-                  <span className="min-w-0 flex-1 md:truncate text-[10px] max-md:text-xs text-ink-3">{c.name}</span>
+                  <span className="min-w-0 flex-1 text-[10px] max-md:text-xs text-ink-3">{c.name}</span>
                   <span className={`numeric shrink-0 font-mono text-sm font-semibold ${scoreTone(c.emergence.total)}`}>
                     {c.emergence.total}
                   </span>

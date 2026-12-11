@@ -37,8 +37,9 @@ describe('buttons are at least 28px wide on a phone', () => {
         <CatalystRadarHelp />
       </>,
     );
+    // Row 605: each is now a 44px box everywhere (h-11/w-11, pinned to 44px), above the 28px floor.
     for (const name of ['How the 4/4 confirmation works', 'How the catalyst priority works']) {
-      expect(screen.getByRole('button', { name }).className).toContain(FLOOR);
+      expect(screen.getByRole('button', { name }).className.split(' ')).toEqual(expect.arrayContaining(['h-11', 'w-11']));
     }
   });
 

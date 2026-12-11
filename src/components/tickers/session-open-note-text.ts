@@ -10,3 +10,11 @@ export function sessionOpenNoteText(day: string | null | undefined): string {
     ? `Session open: score and volume judged on the last full day (${named})`
     : 'Score judged on the last full day; the day could not be read';
 }
+
+/** The line when the newest session has closed but its close is not in yet, so the read is the day before (row 629). */
+export function sessionBehindNoteText(day: string | null | undefined): string {
+  const named = formatSessionDay(day);
+  return named
+    ? `The latest close is not in yet: reading the earlier day (${named})`
+    : 'The latest close is not in yet: reading the earlier day';
+}

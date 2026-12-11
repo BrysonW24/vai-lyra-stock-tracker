@@ -75,6 +75,13 @@ export interface SignalRow {
    * score, status, volume and every other engine field were read from. The price and the day's change are live.
    */
   scoredThrough?: string | null;
+  /**
+   * True when the newest session has closed but its close has not come in yet, so every figure is the
+   * day before's (scoredThrough names it). Row 629.
+   */
+  priceBehind?: boolean;
+  /** The exchange's session day (YYYY-MM-DD) of the bar the score was read from, where the read knows it. Row 639. */
+  scoredDay?: string | null;
   explanation: SignalExplanation;
   summary: {
     rsi: string;

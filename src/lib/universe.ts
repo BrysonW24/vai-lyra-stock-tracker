@@ -2,8 +2,8 @@
  * The bundled starter list for the ticker type-ahead. The real list is the weekly reference list
  * (`reference_stocks`, built by workers/reference_stocks from Finnhub and read through
  * /api/reference/stocks); this file is what answers before that table exists, offline, and while a
- * lookup is in flight. Original note: the names Lyra actively scans (its universe). Used to power type-ahead in the
- * ticker lookup: as the user types, we suggest matches from this list so the
+ * lookup is in flight. This is NOT the scan set: some of these names are not scored (the type-ahead marks which, once the live scan can say).
+ * Used to power type-ahead in the ticker lookup: as the user types, we suggest matches from this list so the
  * common picks are one tap. A symbol NOT in the latest scan resolves to the ticker
  * page's honest "not scanned yet" state - Lyra scans a focused universe and does not
  * fabricate a score for a name it did not measure (there is no on-demand single-ticker

@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import {
   ANIMATION_TIMING,
   prefersReducedMotion,
+  sceneOneChipDelay,
 } from '@/lib/activation/animationTiming';
 import {
   ACTIVATION_SCENES,
@@ -28,20 +29,14 @@ export function ChooseMarketAnimation({
 }: ChooseMarketAnimationProps) {
   const reduced = prefersReducedMotion();
   const scene = ACTIVATION_SCENES.chooseMarket;
-  const [searchVisible, setSearchVisible] = useState(reduced);
-  const [cardsVisible, setCardsVisible] = useState(reduced);
+  const entrance = ANIMATION_TIMING.scene1.entrance;
+  // Row 480: the entrance is CSS from first paint (see `lyra-rise` in globals.css), so nothing waits
+  // on JS; reduced motion shows it all at once.
+  const rise = (delay: number) => ({ animationDelay: `${delay}ms`, animationDuration: `${entrance.duration}ms` });
 
   useEffect(() => {
     if (reduced) return;
 
-    const searchTimer = setTimeout(
-      () => setSearchVisible(true),
-      ANIMATION_TIMING.scene1.searchFadeIn
-    );
-    const cardsTimer = setTimeout(
-      () => setCardsVisible(true),
-      ANIMATION_TIMING.scene1.cardSlideDelay
-    );
     const completeTimer = onComplete
       ? setTimeout(
           onComplete,
@@ -50,8 +45,6 @@ export function ChooseMarketAnimation({
       : undefined;
 
     return () => {
-      clearTimeout(searchTimer);
-      clearTimeout(cardsTimer);
       if (completeTimer) clearTimeout(completeTimer);
     };
   }, [onComplete, reduced]);
@@ -68,9 +61,8 @@ export function ChooseMarketAnimation({
 
       {/* Search Box */}
       <div
-        className={`mb-8 transition-opacity duration-300 ${
-          searchVisible ? 'opacity-100' : 'opacity-0'
-        }`}
+        className="mb-8 lyra-rise"
+        style={rise(entrance.searchDelay)}
       >
         <div className="terminal-panel px-4 py-3 rounded-panel">
           <input
@@ -86,12 +78,8 @@ export function ChooseMarketAnimation({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Portfolio Card */}
         <div
-          className={`terminal-panel rounded-panel px-4 py-4 transition-all duration-600 ${
-            cardsVisible ? 'opacity-100' : 'opacity-0'
-          }`}
-          style={{
-            transform: cardsVisible ? 'translateY(0)' : 'translateY(16px)',
-          }}
+          className="terminal-panel rounded-panel px-4 py-4 lyra-rise"
+          style={rise(entrance.cardsDelay)}
         >
           <div className="flex items-center justify-between mb-4">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">
@@ -106,11 +94,8 @@ export function ChooseMarketAnimation({
               <AnimatedTickerChip
                 key={symbol}
                 symbol={symbol}
-                delay={
-                  ANIMATION_TIMING.scene1.chipGlideDelay +
-                  i * 100
-                }
-                duration={ANIMATION_TIMING.scene1.chipGlideDuration}
+                delay={sceneOneChipDelay(i)}
+                duration={entrance.duration}
                 reduced={reduced}
               />
             ))}
@@ -119,12 +104,8 @@ export function ChooseMarketAnimation({
 
         {/* Watchlist Card */}
         <div
-          className={`terminal-panel rounded-panel px-4 py-4 transition-all duration-600 ${
-            cardsVisible ? 'opacity-100' : 'opacity-0'
-          }`}
-          style={{
-            transform: cardsVisible ? 'translateY(0)' : 'translateY(16px)',
-          }}
+          className="terminal-panel rounded-panel px-4 py-4 lyra-rise"
+          style={rise(entrance.cardsDelay)}
         >
           <div className="flex items-center justify-between mb-4">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">
@@ -139,11 +120,8 @@ export function ChooseMarketAnimation({
               <AnimatedTickerChip
                 key={symbol}
                 symbol={symbol}
-                delay={
-                  ANIMATION_TIMING.scene1.chipGlideDelay +
-                  (PORTFOLIO_EXAMPLE.length + i) * 100
-                }
-                duration={ANIMATION_TIMING.scene1.chipGlideDuration}
+                delay={sceneOneChipDelay(PORTFOLIO_EXAMPLE.length + i)}
+                duration={entrance.duration}
                 reduced={reduced}
               />
             ))}

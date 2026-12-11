@@ -64,7 +64,11 @@ export async function GET() {
   const baseCurrency = await readSavedCurrency(supabase, userData.user.id);
   const capital = await readSavedCapital(supabase, userData.user.id, baseCurrency);
   const alerts = await readSavedAlerts(supabase, userData.user.id);
+  // The strategy chosen, read on its own so a missing column can never cost the rest of the answers.
+  const { data: strat, error: stratError } = await supabase.from('operator_profiles').select('strategy_id, strategy_overrides').eq('user_id', userData.user.id).maybeSingle();
+  const strategy = !stratError && strat?.strategy_id ? { strategyId: String(strat.strategy_id), overrides: (strat.strategy_overrides ?? {}) as Record<string, unknown> } : undefined;
   const saved = {
+    ...(strategy ? { strategy } : {}),
     ...(capital !== undefined ? { capital } : {}),
     ...(alerts !== undefined ? { alerts } : {}),
     ...(baseCurrency !== undefined ? { baseCurrency } : {}),

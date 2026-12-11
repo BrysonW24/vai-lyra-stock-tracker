@@ -77,3 +77,14 @@ export async function expectLabelsAndTargetsFit(page: Page, route: string, width
   expect.soft(found.cut, `labels wider than their box at ${width}px on ${route}`).toEqual([]);
   expect.soft(found.short, `buttons and links under 44px high at ${width}px on ${route}`).toEqual([]);
 }
+
+/** Open a page at any width and expect every label to fit its box: wrapped or given room, never cut. */
+export async function expectLabelsFit(page: Page, route: string, width: number) {
+  await page.setViewportSize({ width, height: 900 });
+  await asReturningVisitor(page);
+  await page.goto(route);
+  await page.waitForLoadState('networkidle', { timeout: 6_000 }).catch(() => {});
+  await expect(page.locator('main')).toBeVisible();
+  const found = await page.evaluate(measureFit, 0);
+  expect.soft(found.cut, `labels wider than their box at ${width}px on ${route}`).toEqual([]);
+}
