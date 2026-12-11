@@ -161,10 +161,10 @@ const CARDS: GoalCard[] = [
     badge: 'free', status: 'live in the app', viz: <ScoreViz />,
   },
   {
-    title: 'AI that explains - keys you own',
-    lede: 'Bring your own AI key - held in your browser, never stored server-side.',
-    back: "Paste any provider's key in Settings - your browser holds it and sends it only with your own requests to your own deployment; it is never stored server-side. The engine decides every number; the AI only phrases it.",
-    badge: 'opt', status: 'live in the app · BYOK', viz: <ByokViz />,
+    title: 'AI that explains - free to ask',
+    lede: 'Ask Lyra is free. Prefer your own AI? Bring a key - held in your browser, never stored server-side.',
+    back: "Ask Lyra is free to use. If you would rather use your own AI, paste any provider's key in Settings - your browser holds it and sends it only with your own requests to your own deployment; it is never stored server-side. The engine decides every number; the AI only phrases it.",
+    badge: 'free', status: 'live in the app · own key optional', viz: <ByokViz />,
   },
   {
     title: 'Signals where you are',
