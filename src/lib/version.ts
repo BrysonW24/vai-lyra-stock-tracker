@@ -23,6 +23,24 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.208.2',
+    date: '2026-12-11',
+    title: 'Guard model inputs and sourced research output',
+    highlights: [
+      'Chat removes likely payment-card numbers from the copy sent to its model and blocks a card number in an answer.',
+      'Smart Money keeps only backing events whose company, named backer and claimed figures match one source headline.',
+      'Findings fences source-derived prose before model composition and drops injected, private or unsupported model prose.',
+    ],
+  },
+  {
+    version: '0.208.1',
+    date: '2026-12-11',
+    title: 'Smart Money and Findings use free models',
+    highlights: [
+      'Smart Money shows linked Finnhub headlines when free AI cannot verify a backing event. Findings uses the free model pool for optional layouts and keeps its engine view on failure.',
+    ],
+  },
+  {
     version: '0.208.0',
     date: '2026-12-11',
     title: 'Train 52: 44px touch targets, plainer onboarding and welcome, company figures with sources, RSI boxes that refuse bad numbers, and more',

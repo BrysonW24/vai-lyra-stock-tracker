@@ -44,8 +44,8 @@ export async function POST(request: NextRequest) {
 
     const fallback = buildDefaultGenUIView(finding);
 
-    const creds = resolveAiCredentials(body.ai, { authenticated: guard.authenticated, aiIncluded: guard.aiIncluded });
-    if (!creds.apiKey) {
+    const creds = resolveAiCredentials(body.ai, { authenticated: false, aiIncluded: false, allowFreePool: true });
+    if (creds.source === 'none') {
       return NextResponse.json({ ok: true, view: fallback, reason: 'no_key' });
     }
 
@@ -64,8 +64,8 @@ export async function POST(request: NextRequest) {
       };
     }
 
-    // The door charges the house budget on a hosted key (BYOK spends the reader's own quota). A
-    // budget block, a provider error or an unusable layout all degrade to the deterministic view.
+    // The shared free pool charges its caller and global caps. A reader's own key uses
+    // their quota. Every failed or invalid layout falls back to the engine-owned view.
     const reply = await askModel(FINDINGS_VIEW, { finding, framing }, { creds, identity: guard.identity });
     if (reply.ok) return NextResponse.json({ ok: true, view: reply.value });
     if (reply.failed === 'check') return NextResponse.json({ ok: true, view: fallback });

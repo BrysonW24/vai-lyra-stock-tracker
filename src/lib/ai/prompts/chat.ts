@@ -1,6 +1,7 @@
 /** Chat answer: the reader's question over the deterministic dashboard. */
 import { UNIVERSE_TICKERS } from '@/lib/universe';
 import { guardProse } from '@/lib/ai/guardrails/prose';
+import { maskPaymentCards } from '@/lib/ai/guardrails/privacy';
 import { guardWatchlistClaims, plainChips } from '@/lib/ai/watchlist-claims';
 import type { PromptSpec } from '@/lib/ai/model';
 import { LYRA_IDENTITY, LYRA_GUARDRAILS, LYRA_CHAT_FORMAT, composeSystem } from '@/lib/ai/system-prompt';
@@ -156,7 +157,7 @@ export function parseChatReply(text: string, actionsEnabled: boolean, allowedSym
 
 export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
   feature: 'chat',
-  promptVersion: 'chat-answer-v5',
+  promptVersion: 'chat-answer-v6',
   agent: 'portfolio_assistant',
   words: {
     conversation: 'reader',
@@ -192,7 +193,9 @@ export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
       input.docs || false,
     ]);
     const history = input.conversation.map((m) => `${m.role === 'user' ? 'User' : 'Lyra'}: ${m.content}`).join('\n');
-    return { system, prompt: `${history}\nLyra:` };
+    // The same shared model boundary serves BYOK and the free pool. Keep accidental card data
+    // out of both without changing the reader's stored conversation or grounded scan.
+    return { system: maskPaymentCards(system).text, prompt: maskPaymentCards(`${history}\nLyra:`).text };
   },
   check(text, input, rendered) {
     const { answer, suggestions, action } = parseChatReply(text, input.actionsEnabled, readerSymbols(input));
@@ -218,7 +221,7 @@ export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
       flags: [
         ...guarded.verdict.warnings,
         ...(listed?.wrong ?? []).map((s) => `watchlist_claim:${s}`),
-        ...guarded.strippedFigures.map((f) => `stripped:${f}`),
+        ...guarded.strippedFigures.map(() => 'stripped:figure'),
         ...guarded.removedPredictions.map((why) => `prediction:${why}`),
       ],
     };
