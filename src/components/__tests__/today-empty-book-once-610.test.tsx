@@ -24,6 +24,20 @@ describe('an empty book on the Today report', () => {
     expect(out).toContain('to go');
   });
 
+  it.each([0, 500])('does not repeat the empty book when no goal is set and cash is %s', (cash) => {
+    const noGoal = computeGoalProgress({ equity: cash, investedBasis: 0, cashAvailable: cash, monthlyContribution: 0, targetAmount: null });
+    const out = text(render(<GoalCockpit report goal={noGoal} actions={[]} noHoldings isEmptyState={cash === 0} />));
+    expect(out).toContain('Your capital');
+    expect(out).not.toMatch(/no positions/i);
+  });
+
+  it('does not repeat the empty book with a cash-only account target', () => {
+    const cashOnly = computeGoalProgress({ equity: 500, investedBasis: 0, cashAvailable: 500, monthlyContribution: 0, targetAmount: 1000 });
+    const out = text(render(<GoalCockpit report goal={cashOnly} actions={[]} noHoldings />));
+    expect(out).toContain('to go');
+    expect(out).not.toMatch(/no positions/i);
+  });
+
   it('off the Today report the goal card keeps its own words', () => {
     expect(text(render(<GoalCockpit goal={empty} actions={[]} isEmptyState />))).toMatch(/no positions/i);
   });

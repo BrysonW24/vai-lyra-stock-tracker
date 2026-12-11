@@ -172,6 +172,7 @@ export function TodayView({ data, profile, events, calendarSource, calendarUnava
             currentTarget={own.targetAmount}
             canSetTarget={signedIn}
             isEmptyState={holdings.length === 0 && own.cash <= 0}
+            noHoldings={holdings.length === 0}
           />
           <NextBestActions report signals={data.signals} portfolio={holdings} watchlist={watchlist} />
         </>
