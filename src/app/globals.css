@@ -643,3 +643,8 @@ textarea {
   }
 }
 
+/* Row 480: a short entrance that runs from first paint, so it never waits on hydration. Anything
+ * using it is solid by its delay + duration; reduced motion shows it at once. */
+@keyframes lyra-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.lyra-rise { animation-name: lyra-rise; animation-duration: 350ms; animation-timing-function: ease-out; animation-fill-mode: both; }
+@media (prefers-reduced-motion: reduce) { .lyra-rise { animation: none; } }
