@@ -12,9 +12,7 @@
  *   BAKEOFF_LIVE=1 GROQ_API_KEY=... BAKEOFF_TS_TARGETS=groq:openai/gpt-oss-120b \
  *     npx vitest run tests/bakeoff-live
  *
- * "House arm": the same cases through the model Lyra pays for, only when ANTHROPIC_API_KEY is set. With
- * no key the summary says "house arm not run: no key" and the quality comparison is "not measured" -
- * never a zero.
+ * The workflow receives only free-provider credentials. A missing credential is reported as skipped.
  */
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -27,7 +25,9 @@ import MODEL_POOL from '@/lib/ai/model-pool.json';
 
 const LIVE = process.env.BAKEOFF_LIVE === '1' && Boolean(process.env.GROQ_API_KEY || (process.env.CLOUDFLARE_AI_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID));
 const NOW = new Date('2026-12-11T01:00:00Z');
-const PAUSE_MS = Number(process.env.BAKEOFF_PAUSE_MS ?? 6000);
+// Groq's free-tier 8K TPM applies per model, shared with production traffic. Leave room for
+// Lyra's normal requests; a throttled call is an availability finding, not a model-quality miss.
+const PAUSE_MS = Number(process.env.BAKEOFF_PAUSE_MS ?? 25_000);
 const RESULTS = process.env.BAKEOFF_TS_RESULTS ?? 'bakeoff-ts-results.json';
 
 const top = [...demoDashboardData.signals].sort((a, b) => b.score - a.score)[0]!;
