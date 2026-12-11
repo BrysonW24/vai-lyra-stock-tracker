@@ -40,7 +40,7 @@ const CURRENCY_SIGN: Record<string, string> = { GBP: '£', EUR: '€' };
 
 const labelClass = 'text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3';
 const moneyInputClass =
-  'h-8 w-full rounded-cell border border-line-strong bg-panel pl-6 pr-3 font-mono text-[13px] tabular-nums text-ink-title placeholder:text-ink-dim outline-none focus:border-accent/50';
+  'h-11 lg:h-8 w-full rounded-cell border border-line-strong bg-panel pl-6 pr-3 font-mono text-[13px] tabular-nums text-ink-title placeholder:text-ink-dim outline-none focus:border-accent/50';
 
 /**
  * Money input. While it has focus it shows what was typed; on leaving it the figure is grouped in
@@ -121,7 +121,7 @@ export function CapitalContextForm({ capital, onChange, onNext }: CapitalContext
             Account currency <span className="font-normal lowercase tracking-normal text-ink-dim">· your cash is held in this</span>
           </span>
           <select
-            className="h-8 rounded-cell border border-line-strong bg-panel px-3 text-[13px] text-ink-title outline-none focus:border-accent/50"
+            className="h-11 lg:h-8 rounded-cell border border-line-strong bg-panel px-3 text-[13px] text-ink-title outline-none focus:border-accent/50"
             value={capital.baseCurrency || 'AUD'}
             onChange={(e) => handleChange('baseCurrency', e.target.value)}
           >
@@ -154,7 +154,7 @@ export function CapitalContextForm({ capital, onChange, onNext }: CapitalContext
                 key={pct}
                 onClick={() => handleChange('maxPositionSizePct', pct)}
                 type="button"
-                className={`h-8 rounded-cell text-[13px] font-semibold transition ${
+                className={`h-11 lg:h-8 rounded-cell text-[13px] font-semibold transition ${
                   capital.maxPositionSizePct === pct
                     ? 'border border-accent bg-accent-tint/80 text-accent'
                     : 'border border-line-strong bg-panel text-ink-3 hover:border-line-hair'
@@ -169,7 +169,7 @@ export function CapitalContextForm({ capital, onChange, onNext }: CapitalContext
         <label className="grid content-start gap-1">
           <span className={labelClass}>Primary outcome</span>
           <select
-            className="h-8 rounded-cell border border-line-strong bg-panel px-3 text-[13px] text-ink-title outline-none focus:border-accent/50"
+            className="h-11 lg:h-8 rounded-cell border border-line-strong bg-panel px-3 text-[13px] text-ink-title outline-none focus:border-accent/50"
             value={capital.primaryOutcome || ''}
             onChange={(e) => handleChange('primaryOutcome', e.target.value || undefined)}
           >
@@ -188,7 +188,7 @@ export function CapitalContextForm({ capital, onChange, onNext }: CapitalContext
         <div className="flex items-center justify-between gap-3 px-3 py-2">
           <div className="min-w-0">
             <p className="text-[13px] font-medium text-ink">Enable portfolio simulations</p>
-            <p className="truncate text-[11px] text-ink-3">Run what-if scenarios with trade amounts.</p>
+            <p data-sim-note className="text-xs leading-snug text-ink-3">Run what-if scenarios with trade amounts.</p>
           </div>
           <Toggle
             checked={Boolean(capital.simulationEnabled)}

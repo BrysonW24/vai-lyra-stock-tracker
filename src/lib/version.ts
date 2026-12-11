@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.200.149',
+    date: '2026-12-11',
+    title: 'Setup boxes say what they will do',
+    highlights: [
+      'The setup ticker box no longer answers a ticker it has no match for with "Not in our list": it says "Press Add to look up" that ticker, and a price it adds shows its date ("as of 9 Dec").',
+      'On a phone or tablet the money step\'s boxes and buttons are 44px tall, and the simulations line is no longer cut off.',
+    ],
+  },
+  {
     version: '0.200.0',
     date: '2026-12-11',
     title: 'Train 44: Welcome follows dark mode, plain watchlist columns, plan any ticker',

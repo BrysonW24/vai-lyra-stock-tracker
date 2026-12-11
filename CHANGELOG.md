@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.200.149] - 2026-12-11
+
+Setup boxes say what they will do.
+
+### Changed
+
+- The setup ticker box no longer answers a ticker it has no match for with "Not in our list": it says "Press Add to look up" that ticker, and a price it adds shows its date ("as of 9 Dec").
+- On a phone or tablet the money step's boxes and buttons are 44px tall, and the simulations line is no longer cut off.
+
 ## [0.200.0] - 2026-12-11
 
 Train 44: Welcome follows dark mode, plain watchlist columns, plan any ticker.
@@ -4331,7 +4340,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.149...HEAD
+[0.200.149]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.0...v0.200.149
 [0.200.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.199.0...v0.200.0
 [0.199.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.0...v0.199.0
 [0.198.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.0...v0.198.0
