@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Inbox } from 'lucide-react';
 import { DataMark, DATA_MARK_CLASS, type DataLabelKind } from '@/components/phone/DataLabel';
