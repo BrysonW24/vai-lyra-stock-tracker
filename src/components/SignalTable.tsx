@@ -27,6 +27,10 @@ import { stateLabel } from '@/lib/portfolio-actions';
 import { useDirectCalls } from '@/components/DirectCalls';
 import { AllColumnsButton, FIT_BOX, LIST_UNTIL, TABLE_FROM, hiddenColumns, showFrom, useAllColumns, useBoxRem, type ShowFrom } from '@/components/tables/fit';
 import { isDailyRead } from '@/components/tickers/ScanDeltaPanel';
+import { bySizeChoice, TIER_LABEL } from '@/lib/company-size';
+import { useCompanyTiers } from '@/lib/use-company-tiers';
+import { loadDeviceProfile } from '@/lib/preferences/device';
+import type { CapTier } from '@/lib/preferences/profile';
 
 // Per-column plain-English help + the academy module it deep-links to. Native title=
 // tooltips read this on hover; the header "?" drawer renders the same set so the two
@@ -40,12 +44,12 @@ import { isDailyRead } from '@/components/tickers/ScanDeltaPanel';
 export type ReadKind = 'daily' | 'scan' | 'mixed';
 
 const SINCE: Record<ReadKind, { since: string; previous: string; over: string }> = {
-  daily: { since: 'since the previous trading day', previous: 'the previous trading day', over: 'day-over-day' },
-  scan: { since: 'since the last scan', previous: 'the previous scan', over: 'scan-over-scan' },
+  daily: { since: 'since the previous trading day', previous: 'the previous trading day', over: 'from one trading day to the next' },
+  scan: { since: 'since the last scan', previous: 'the previous scan', over: 'from one scan to the next' },
   mixed: {
     since: 'since the previous read - the previous trading day, or the last hourly scan for a name whose daily read failed',
     previous: 'the previous read',
-    over: 'read-over-read',
+    over: 'from one read to the next',
   },
 };
 
@@ -68,8 +72,8 @@ export function columnHelp(kind: ReadKind): Array<HelpTerm & { tip: string }> {
     { term: 'RSI', tip: 'Relative Strength Index (0-100). Low and turning up can mean recovery; very high can mean overbought.', what: 'How hard the stock has been bought or sold lately, 0-100. Low and turning up can mean it is recovering; very high can mean it has run hot.', moduleId: 'rsi' },
     { term: 'RSI Delta', tip: `Change in RSI ${since}. Up = momentum accelerating.`, what: `The change in RSI ${over}. A rising RSI off a low reading is an early sign momentum is turning back up.`, moduleId: 'rsi' },
     { term: 'MACD Hist', tip: 'MACD histogram: recent momentum vs the longer trend. Negative-but-rising is an early turn.', what: 'The gap between the MACD line and its signal line. Shrinking toward zero or turning up means selling pressure is easing - an early turn signal.', moduleId: 'macd-histogram' },
-    { term: 'Hist Delta', tip: `Change in the MACD histogram ${since}. Up arrow = momentum recovering.`, what: `The slope of the MACD histogram ${over}. A negative-but-rising histogram is a core trigger for a momentum-recovery setup.`, moduleId: 'macd-histogram' },
-    { term: 'MACD State', tip: 'Trend regime: bullish/bearish, above/below the signal line.', what: 'The MACD regime the engine tracks - bullish_above, bullish_below, bearish_above, bearish_below - summarising trend direction and where momentum sits versus its signal line.', moduleId: 'macd' },
+    { term: 'Hist Delta', tip: `Change in the MACD histogram (the gap between the MACD line and its signal line) ${since}. Up arrow = momentum recovering.`, what: `The slope of the MACD histogram ${over}. A negative-but-rising histogram is a core trigger for a momentum-recovery setup.`, moduleId: 'macd-histogram' },
+    { term: 'MACD State', tip: 'Trend regime: bullish/bearish, above/below the signal line.', what: 'Which of four states the MACD is in: bullish and above its signal line, bullish and below it, bearish and above it, or bearish and below it. It sums up the trend direction and where momentum sits against its signal line.', moduleId: 'macd' },
     { term: 'Vol Ratio', tip: 'Volume vs its own average. Above 1x = heavier-than-usual participation confirming the move.', what: 'Recent volume against its own average. Above 1x means heavier-than-usual participation; above ~1.2x suggests real conviction behind the move.', moduleId: 'volume-confirmation' },
     { term: 'vs 20MA', tip: 'Price distance from the 20-day moving average. Near it in an uptrend often marks support.', what: 'How far price sits from the 20-day simple moving average. Pulling back near the 20MA in an uptrend often finds support.', moduleId: 'moving-averages' },
     { term: 'vs 50MA', tip: 'Price distance from the 50-day moving average - the medium-term trend filter.', what: 'How far price sits from the 50-day simple moving average, a medium-term trend reference.', moduleId: 'moving-averages' },
@@ -120,7 +124,7 @@ type FilterMode =
   | 'above_200'
   | 'delta_gt_8';
 
-type SortMode = 'score' | 'delta' | 'ticker' | 'rsi' | 'low' | 'volume';
+type SortMode = 'score' | 'delta' | 'ticker' | 'rsi' | 'low' | 'volume' | 'mine' | 'size';
 
 interface SignalTableProps {
   signals: SignalRow[];
@@ -184,6 +188,13 @@ export function SignalTable({
   const [search, setSearch] = useState(searchParams.get('search') ?? '');
   const [filter, setFilter] = useState<FilterMode>(compact ? 'all' : 'all');
   const [sort, setSort] = useState<SortMode>('score');
+  // The sizes this reader ticked at setup (kept on the device), and each name's band from the reference list.
+  const [chosenSizes, setChosenSizes] = useState<CapTier[]>([]);
+  const tiers = useCompanyTiers(signals.map((signal) => signal.symbol));
+  useEffect(() => {
+    setChosenSizes(loadDeviceProfile().capTiers);
+  }, []);
+  const tiersKnown = tiers.size > 0;
   const [dense, setDense] = useState(true);
   const [allColumns, setAllColumns] = useAllColumns('radar');
   const [tableBox, tableBoxRem] = useBoxRem<HTMLDivElement>();
@@ -261,7 +272,7 @@ export function SignalTable({
   const rows = useMemo(() => {
     const searchValue = search.trim().toLowerCase();
 
-    return signals
+    const sorted = signals
       .filter((signal) => {
         const matchesSearch =
           !searchValue ||
@@ -290,9 +301,11 @@ export function SignalTable({
         if (sort === 'rsi') return a.rsi - b.rsi;
         if (sort === 'low') return a.distanceFromLow - b.distanceFromLow;
         if (sort === 'volume') return b.volumeRatio - a.volumeRatio;
+        if (sort === 'size') return (tiers.get(b.symbol)?.marketCapUsdM ?? -1) - (tiers.get(a.symbol)?.marketCapUsdM ?? -1) || b.score - a.score;
         return b.score - a.score;
       });
-  }, [filter, portfolioSet, search, signals, sort, watchlistSet]);
+    return sort === 'mine' ? bySizeChoice(sorted, (row) => row.symbol, tiers, chosenSizes) : sorted;
+  }, [chosenSizes, filter, portfolioSet, search, signals, sort, tiers, watchlistSet]);
 
   const rowPadding = dense ? 'px-3 py-2' : 'px-3 py-3';
 
@@ -334,6 +347,8 @@ export function SignalTable({
                 <option value="rsi">RSI Low</option>
                 <option value="low">Near Low</option>
                 <option value="volume">Volume</option>
+                {tiersKnown && <option value="size">Company size, largest first</option>}
+                {tiersKnown && chosenSizes.length > 0 && <option value="mine">My company sizes first</option>}
               </select>
             </label>
             <AllColumnsButton all={allColumns} onChange={setAllColumns} hidden={hiddenColumns(columnFroms, tableBoxRem)} />
@@ -356,7 +371,7 @@ export function SignalTable({
               type="button"
               aria-pressed={filter === item.value}
               className={[
-                'shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] max-md:text-xs transition max-md:min-h-11 max-md:min-w-11 max-md:px-3 max-md:text-xs',
+                'shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] max-md:text-xs transition max-md:min-h-11 max-md:min-w-11 max-md:px-3 max-md:text-xs md:max-xl:min-h-11 md:max-xl:min-w-11 md:max-xl:px-3',
                 filter === item.value
                   ? 'border-accent bg-accent-tint/80 text-accent'
                   : 'border-line-strong bg-panel text-ink-3 hover:text-ink-title',
@@ -433,7 +448,10 @@ export function SignalTable({
                     <ArrowUpRight className="opacity-0 transition group-hover:opacity-100" size={12} />
                   </Link>
                 </td>
-                <td className={`${rowPadding} ${cell('company')} truncate text-ink-2`}>{signal.companyName}</td>
+                <td className={`${rowPadding} ${cell('company')} truncate text-ink-2`}>
+                  {signal.companyName}
+                  {tiers.get(signal.symbol) && <span className="ml-1.5 text-[9px] text-ink-dim">{TIER_LABEL[tiers.get(signal.symbol)!.tier]}</span>}
+                </td>
                 <td className={rowPadding}>{formatCurrency(signal.close)}</td>
                 <td className={`${rowPadding} ${toneClass(signal.priceChange1d)}`}>{formatSignedPercent(signal.priceChange1d)}</td>
                 <td className={`${rowPadding} text-lg font-semibold text-ink`}>{signal.score}</td>

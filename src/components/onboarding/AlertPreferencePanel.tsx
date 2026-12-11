@@ -8,6 +8,7 @@ import { faviconUrl } from '@/lib/ticker-logos';
 import { getPushSupportStatus, subscribeToPush } from '@/lib/push/client';
 import { useIsNativeShell } from '@/lib/native/platform';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
+import { STRONG_SCORE } from '@/lib/score-bands';
 
 interface AlertPreferencePanelProps {
   alerts: AlertPreferences;
@@ -224,7 +225,7 @@ export function AlertPreferencePanel({ alerts, onChange, onNext }: AlertPreferen
               inputMode="decimal"
               min={0}
               max={100}
-              value={alerts.minSignalScore ?? 75}
+              value={alerts.minSignalScore ?? STRONG_SCORE}
               onChange={(e) => onChange({ ...alerts, minSignalScore: Math.min(Math.max(Number(e.target.value), 0), 100) })}
               aria-label="Minimum signal score"
               className="h-7 w-20 rounded-cell border border-line-strong bg-well px-2 text-right font-mono text-[13px] tabular-nums text-ink-title outline-none focus:border-accent/50"

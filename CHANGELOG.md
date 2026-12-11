@@ -6,13 +6,27 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.198.88] - 2026-12-11
+## [0.198.103] - 2026-12-11
 
 Every number box on a phone opens the decimal keyboard.
 
 ### Changed
 
 - The add-holding form, goal target, simulation lab, strategy lab, alerts and chat trade boxes now ask the phone for the decimal keyboard, so a price with cents can be typed.
+
+## [0.198.0] - 2026-12-11
+
+Train 42: awards show live rows only, readable buttons and contrast, company-size radar order, a quick search on unscored names.
+
+### Changed
+
+- A reading that is missing no longer shows as zero: On the trade-snapshot explainer and in the small-cap technical score, a reading that was not measured now shows as a dash (or counts as neutral) instead of reading as 0, and a real zero still shows as 0.
+- Awards shows only live rows, or says plainly that there are none: The awards page no longer shows example awards that named real companies with made-up figures. It lists only live federal awards from USAspending.gov.
+- Notification and subscribe buttons say what they wait for: Enable push, Send test and Connect Telegram say in words why they cannot be used yet, and can still be reached with the keyboard.
+- Score band wording comes from one place: The 60 (worth watching) and 75 (strong setup) lines are now read from the same constants by the scoring engine, the notification settings text, the watchlist tooltip, the default alert floor and the next-best-action list, so the words and the engine cannot drift apart.
+- Trading checks and the trade log read clearly: On Trading, the reason a check failed is written in full red or amber, not faded.
+- Signal Radar: company sizes order the list and label each name: Each name on the Signal Radar now shows its size band (micro to mega) beside the company name, and the sort menu offers Company size, largest first, and My company sizes first (the sizes you ticked at setup). Sizes come from the weekly reference list, with Australian-dollar caps converted to US dollars first; a name with no cap or no rate has no band and is never guessed.
+- The graph reads in the light theme, and the radar filter chips are full-size on a tablet: The /graph page uses a darker colour set in the light theme: tickers in the rings and every ring and line read at 4.5:1 or better instead of 1.8:1.
 
 ## [0.197.0] - 2026-12-11
 
@@ -4295,8 +4309,9 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.88...HEAD
-[0.198.88]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.0...v0.198.88
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.103...HEAD
+[0.198.103]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.0...v0.198.103
+[0.198.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.0...v0.198.0
 [0.197.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.0...v0.197.0
 [0.196.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.0...v0.196.0
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0

@@ -90,7 +90,7 @@ async function SimpleCommandPage() {
         news={intel?.feed ?? []}
         newsSource={intel?.source ?? 'sample'}
         awards={awards?.awards ?? []}
-        awardsSource={awards?.source ?? 'sample'}
+        awardsSource={awards?.source ?? 'none'}
         govBackedCaps={govBackedCaps}
         themes={themes}
         themeCount={allThemes.length}
