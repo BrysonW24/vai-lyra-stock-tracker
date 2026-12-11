@@ -3,6 +3,7 @@
 import { RuleTile } from '@/components/TapTip';
 import { APPROACHING_RULE } from '@/lib/watchlist-rule';
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { X } from 'lucide-react';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import {
@@ -97,6 +98,9 @@ export function LocalWatchRules({ showEmpty = false, signals = NO_SIGNALS }: { s
               {outsideScan(item.symbol) && <span className="text-xs text-ink-3">priced, not scored</span>}
               <span className="text-xs text-accent">Edit level</span>
             </button>
+            <Link prefetch={false} href={`/tickers/${item.symbol}`} className="inline-flex min-h-11 items-center rounded-cell px-2 text-xs text-accent hover:underline" aria-label={`View ${item.symbol} name page`}>
+              View name
+            </Link>
             <button
               type="button"
               aria-label={`Stop watching ${item.symbol}`}
