@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.208.476',
+    date: '2026-12-11',
+    title: 'Simple Home explains award dates and theme rankings',
+    highlights: [
+      'Government awards show their source, currency, announcement age and latest USAspending check. Older small-cap backing is described as research context.',
+      'Research themes show the score used to rank them and explain stages such as Emerging, Accelerating and Crowded.',
+    ],
+  },
+  {
     version: '0.208.0',
     date: '2026-12-11',
     title: 'Train 52: 44px touch targets, plainer onboarding and welcome, company figures with sources, RSI boxes that refuse bad numbers, and more',

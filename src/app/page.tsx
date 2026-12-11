@@ -91,6 +91,7 @@ async function SimpleCommandPage() {
         newsSource={intel?.source ?? 'sample'}
         awards={awards?.awards ?? []}
         awardsSource={awards?.source ?? 'none'}
+        awardsFetchedAt={awards?.fetchedAt}
         govBackedCaps={govBackedCaps}
         themes={themes}
         themeCount={allThemes.length}
