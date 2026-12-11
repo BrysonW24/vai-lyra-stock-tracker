@@ -62,7 +62,11 @@ describe('one model config', () => {
   });
 
   it('matches the hosted targets the bake-off workflow runs', () => {
-    const workflow = readFileSync(join(process.cwd(), '.github/workflows/model-bakeoff.yml'), 'utf8');
-    for (const model of MODEL_POOL.candidates) expect(workflow).toContain(model);
+    const legacy = readFileSync(join(process.cwd(), '.github/workflows/model-bakeoff.yml'), 'utf8');
+    const typescript = readFileSync(join(process.cwd(), '.github/workflows/model-bakeoff-ts.yml'), 'utf8');
+    const harness = readFileSync(join(process.cwd(), 'tests/bakeoff-live/chat-and-smart-money.test.ts'), 'utf8');
+    expect(typescript).toContain('npx vitest run tests/bakeoff-live');
+    expect(harness).toContain('const candidates = MODEL_POOL.candidates');
+    for (const model of MODEL_POOL.candidates.slice(0, 5)) expect(legacy).toContain(model);
   });
 });

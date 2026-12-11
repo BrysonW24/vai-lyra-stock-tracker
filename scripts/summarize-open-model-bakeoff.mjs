@@ -1,0 +1,36 @@
+/** A small, safe Actions summary. Raw model responses stay in the private run artifact. */
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+const safe = (value) => String(value ?? '').replace(/[^A-Za-z0-9@/.:_+ -]/g, '').slice(0, 120);
+const readJson = (path) => existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null;
+
+export function renderSummary(results, discovery) {
+  const lines = ['## Lyra open-model bake-off', ''];
+  if (!results) lines.push('No score artifact was produced. Inspect the run log.');
+  else if (results.status === 'no_credentials') lines.push('No free provider credential was available; no model call was made.');
+  else {
+    lines.push('| Reviewed endpoint | Chat | Smart Money | Provider errors |', '|---|---:|---:|---:|');
+    for (const [target, score] of Object.entries(results.summary ?? {})) {
+      lines.push(`| ${safe(target)} | ${safe(score.chat)} | ${safe(score.smart_money)} | ${Number(score.errors) || 0} |`);
+    }
+    if (!Object.keys(results.summary ?? {}).length) lines.push('| No measured endpoints | — | — | — |');
+  }
+  if (results?.skipped?.length) lines.push('', `Skipped reviewed endpoints: ${results.skipped.map(safe).join(', ')}.`);
+  lines.push('', '### Newly listed Cloudflare models', '');
+  if (!discovery) lines.push('Catalog discovery was unavailable; inspect its step before treating this week as checked.');
+  else if (!discovery.candidates?.length) lines.push('None found in this catalog check.');
+  else {
+    lines.push(`${discovery.candidates.length} model listing(s) need human free-tier and task-fit review before any evaluation or pool change.`, '');
+    for (const candidate of discovery.candidates.slice(0, 25)) lines.push(`- ${safe(candidate.name)}`);
+    if (discovery.candidates.length > 25) lines.push(`- ${discovery.candidates.length - 25} more in the artifact`);
+  }
+  lines.push('', 'This run never promotes a model. Review the artifact and provider free limits before changing the pool.');
+  return `${lines.join('\n')}\n`;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const summary = renderSummary(readJson('bakeoff-ts-results.json'), readJson('bakeoff-discovery.json'));
+  if (process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMARY, summary, { flag: 'a' });
+  else process.stdout.write(summary);
+}

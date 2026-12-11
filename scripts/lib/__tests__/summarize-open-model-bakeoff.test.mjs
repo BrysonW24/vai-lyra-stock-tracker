@@ -1,0 +1,21 @@
+import { describe, expect, it } from 'vitest';
+import { renderSummary } from '../../summarize-open-model-bakeoff.mjs';
+
+describe('weekly open-model review summary', () => {
+  it('shows a no-secret no-op and an explicit discovery failure', () => {
+    const text = renderSummary({ status: 'no_credentials', skipped: ['cloudflare:@cf/example/model'], cases: [] }, null);
+    expect(text).toContain('no model call was made');
+    expect(text).toContain('Catalog discovery was unavailable');
+  });
+
+  it('shows score counts and flags new models without raw responses or automatic promotion', () => {
+    const text = renderSummary({ status: 'measured', summary: { 'groq:openai/gpt-oss-120b': { chat: '11/12', smart_money: '8/8', errors: 0 } }, cases: [{ text: 'PRIVATE MODEL OUTPUT' }] },
+      { candidates: [{ name: 'New Model [send](evil)' }] });
+    expect(text).toContain('11/12');
+    expect(text).toContain('New Model sendevil');
+    expect(text).toContain('need human free-tier and task-fit review');
+    expect(text).not.toContain('PRIVATE MODEL OUTPUT');
+    expect(text).not.toContain('[send](evil)');
+    expect(text).toContain('never promotes a model');
+  });
+});

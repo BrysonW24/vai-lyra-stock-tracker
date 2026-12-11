@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.208.1',
+    date: '2026-12-11',
+    title: 'Weekly free-model evaluations',
+    highlights: [
+      'The model bake-off checks reviewed Cloudflare and Groq choices each week and flags newly listed Cloudflare text models for free-tier review.',
+    ],
+  },
+  {
     version: '0.208.0',
     date: '2026-12-11',
     title: 'Train 52: 44px touch targets, plainer onboarding and welcome, company figures with sources, RSI boxes that refuse bad numbers, and more',
