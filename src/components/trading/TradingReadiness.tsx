@@ -131,7 +131,7 @@ export function TradingReadiness({ report, killSwitches, demoIntent }: TradingRe
       <section className="terminal-panel glass-hero rounded-panel p-3">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-sm font-semibold text-ink">Live trading (switched off)</h1>
-          <span className="rounded border border-negative-soft/50 bg-negative-soft/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-wide text-negative-soft">
+          <span className="rounded border border-negative-soft/50 bg-negative-soft/10 px-1.5 py-0.5 font-mono text-[10px] max-md:text-xs font-semibold tracking-wide text-negative-soft">
             LIVE TRADING: DISABLED
           </span>
         </div>
@@ -217,11 +217,11 @@ export function TradingReadiness({ report, killSwitches, demoIntent }: TradingRe
 
       {/* (d) Pre-trade engine, live demo */}
       <section className="terminal-panel rounded-panel p-3">
-        <p className="text-[9px] uppercase tracking-[0.12em] text-ink-3">Example order - a made-up ticker, not a real company</p>
+        <p className="text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">Example order - a made-up ticker, not a real company</p>
         <h2 className="mt-1 text-[13px] font-semibold text-negative-soft">
           This example order was BLOCKED by {blockedCount} checks
         </h2>
-        <p className="mt-1 text-[11px] leading-relaxed text-ink-2">
+        <p className="mt-1 text-[11px] max-md:text-xs leading-relaxed text-ink-2">
           An example order for {demoIntent.symbol}, a made-up ticker, was run through the real deterministic engine with the
           default settings (trading disabled, no limits configured). The engine refused it - exactly as
           designed. {passedCount} checks passed, {blockedCount} blocked, {warningCount}{' '}
