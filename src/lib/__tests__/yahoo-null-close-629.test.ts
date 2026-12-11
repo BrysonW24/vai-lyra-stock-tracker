@@ -74,6 +74,8 @@ describe('a finished session Yahoo sends without its close (row 629)', () => {
 
     expect(withClose).not.toBeNull();
     expect(withoutClose?.close).toBeCloseTo(close[close.length - 1], 6);
+    // V9-S058: the watchlist table (these bars) and its list (the quote route, meta.regularMarketPrice) show one price.
+    expect(withoutClose?.close).toBe(chart({ nullLastClose: true }).chart.result[0]!.meta.regularMarketPrice);
     expect(withoutClose?.score).toBe(withClose?.score);
     expect(withoutClose?.status).toBe(withClose?.status);
     expect(withoutClose?.priceChange1d).toBeCloseTo(withClose?.priceChange1d ?? Number.NaN, 6);
@@ -112,8 +114,8 @@ describe('every Solo path reads the same bar and names it (row 639)', () => {
     expect(newYorkDay(Date.parse(updates.session.time) / 1000)).toBe(home.scoredDay);
     expect(updates.session.score).toBe(home.score);
     expect(updates.session.status).toBe(home.status);
-    expect(updates.session.close).toBeCloseTo(home.close, 6);
-    expect((updates.session.close / updates.prior.close - 1) * 100).toBeCloseTo(home.priceChange1d, 6);
+    expect(updates.session.close).toBeCloseTo(home.close ?? Number.NaN, 6);
+    expect((updates.session.close / updates.prior.close - 1) * 100).toBeCloseTo(home.priceChange1d ?? Number.NaN, 6);
     expect(home.priceBehind).toBeUndefined();
   });
 
