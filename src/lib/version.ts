@@ -23,12 +23,23 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.203.186',
+    version: '0.204.186',
     date: '2026-12-11',
     title: 'Text is at least 12px on a tablet and the desktop too',
     highlights: [
       'The 12px reading floor now holds at every width. It used to stop at 760px, so on a tablet or a desktop the header ("Scanned", "Simple", "Full"), labels and copy on most pages painted at 11px.',
       'On the Model Lab, the model picker now wraps a long name such as "Emerging Winner" onto a second line instead of cutting it short.',
+    ],
+  },
+  {
+    version: '0.204.0',
+    date: '2026-12-11',
+    title: 'Train 48: one book total on every surface, 44px links, honest live-trading wording',
+    highlights: [
+      'Replaying the Watchlist question opens on the names you already keep: Changing your setup now reopens Watchlist with the names already on your list, on this device or in your account, and the count shows.',
+      'Ticker and release links are easy to tap on a tablet: On a tablet-width screen the ticker links in the Signal Radar table and the "ABS release" links on the economy page are now 44px high, so they are easy to tap. Desktop rows keep their size.',
+      'Live trading is named for what it is, and its demo order uses a made-up ticker: The /trading page, its tab and its menu entry read Live trading (switched off) in place of Live Bot.',
+      'Every screen shows the same book total',
     ],
   },
   {

@@ -442,6 +442,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.204.0  2026-12-11  Train 48: one book total on every surface, 44px links, honest live-trading wording
 0.203.0  2026-12-11  Train 47: undo for a removed holding, quiet logo 404s, 44px links, small honesty fixes
 0.202.0  2026-12-11  Train 46: a plain portfolio first view, one-step setup links, story counts, contrast and wording fixes
 0.201.0  2026-12-11  Train 45: prices say when they were read, a plain radar first view, charts and Home fixes
@@ -852,7 +853,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(409 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(410 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 
