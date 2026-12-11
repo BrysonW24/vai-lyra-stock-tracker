@@ -398,7 +398,7 @@ export default async function OverviewPage() {
         <h1 className="sr-only">Home</h1>
         <ProductTour />
 
-        {setupStatus.signedIn ? <SetupChecklist status={setupStatus} /> : <GettingStartedBanner />}
+        {setupStatus.signedIn ? <SetupChecklist status={setupStatus} /> : <GettingStartedBanner waitForTour />}
 
         {soloMode ? (
           <SoloCommandLayout

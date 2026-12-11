@@ -42,6 +42,7 @@ const STEPS: TourStep[] = [
 
 /** Opens the tour again from anywhere: the account menu's "Take the tour". */
 export const OPEN_TOUR_EVENT = 'lyra:tour-open';
+export const CLOSE_TOUR_EVENT = 'lyra:tour-close';
 export const TOUR_REPLAY_KEY = 'lyra.tourReplay';
 
 export function ProductTour() {
@@ -52,13 +53,17 @@ export function ProductTour() {
     const openAgain = () => {
       setIndex(0);
       setOpen(true);
+      window.dispatchEvent(new Event(OPEN_TOUR_EVENT + ':shown'));
     };
     try {
       const seen = window.localStorage.getItem(TOUR_SEEN_KEY) === 'true';
       // "Take the tour" from another page leaves a note here, then comes Home.
       const replay = window.localStorage.getItem(TOUR_REPLAY_KEY) === 'true';
       if (replay) window.localStorage.removeItem(TOUR_REPLAY_KEY);
-      if (replay || shouldAutoOpenProductTour(seen)) setOpen(true);
+      if (replay || shouldAutoOpenProductTour(seen)) {
+        setOpen(true);
+        window.dispatchEvent(new Event(OPEN_TOUR_EVENT + ':shown'));
+      }
     } catch {
       /* ignore */
     }
@@ -73,6 +78,7 @@ export function ProductTour() {
     } catch {
       /* ignore */
     }
+    window.dispatchEvent(new Event(CLOSE_TOUR_EVENT));
   }
 
   // Keyboard (audit V4-159): focus starts on the tour's main button and stays inside the card,

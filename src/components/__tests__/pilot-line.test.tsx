@@ -20,7 +20,6 @@ describe('the screens that state coverage', () => {
   it('open with the same words the Telegram pilot line does', () => {
     expect(PILOT_LINE.startsWith(`${PILOT_OPENING} `)).toBe(true);
     for (const screen of [
-      <InterestChecklist key="setup" value={[]} onChange={() => {}} />,
       <MarketReadView key="updates" read={null} available />,
       <SoloMarketReadView key="solo-updates" read={null} />,
       <MetricStrip key="home-tiles" data={demoDashboardData} />,
@@ -30,6 +29,11 @@ describe('the screens that state coverage', () => {
       expect(render(screen).container.textContent).toContain(PILOT_OPENING);
       cleanup();
     }
+  });
+  it('keeps the setup size choices from repeating the pilot caveat', () => {
+    const text = render(<InterestChecklist value={[]} onChange={() => {}} />).container.textContent ?? '';
+    expect(text).not.toContain(PILOT_OPENING);
+    expect(text).toContain('do not add names to Lyra');
   });
 });
 

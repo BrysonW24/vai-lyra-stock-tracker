@@ -1,10 +1,10 @@
 'use client';
 
-import { CAP_TIERS, PILOT_COVERAGE, type CapTier } from '@/lib/preferences/profile';
+import { CAP_TIERS, type CapTier } from '@/lib/preferences/profile';
 
 /**
  * Which company sizes a person wants to hear about. Optional: nothing ticked means every size. The
- * pilot line sits with the ticks so a choice never reads as coverage Lyra does not have.
+ * The market-universe explanation directly below states scan coverage once.
  */
 export function InterestChecklist({ value, onChange }: { value: readonly CapTier[]; onChange: (value: CapTier[]) => void }) {
   const toggle = (id: CapTier) => onChange(value.includes(id) ? value.filter((tier) => tier !== id) : [...value, id]);
@@ -28,7 +28,7 @@ export function InterestChecklist({ value, onChange }: { value: readonly CapTier
       <p className="text-[11px] font-medium text-ink-2" role="status">
         {value.length === 0 ? 'None chosen: you hear about every size.' : `${value.length} of ${CAP_TIERS.length} chosen`}
       </p>
-      <p className="text-[11px] leading-snug text-ink-3">Optional. {PILOT_COVERAGE}</p>
+      <p className="text-[11px] leading-snug text-ink-3">Optional. Your choices narrow the names you hear about; they do not add names to Lyra&apos;s scan.</p>
     </fieldset>
   );
 }
