@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.205.245',
+    date: '2026-12-11',
+    title: 'Holdings setup shows the book saved on this device',
+    highlights: [
+      'When you revisit What you own on this device, the page lists the holdings you already saved and links to Portfolio to edit them. Continuing or skipping keeps those holdings.',
+    ],
+  },
+  {
     version: '0.205.0',
     date: '2026-12-11',
     title: 'Train 49: source lines on the radar pages, 12px chart labels, dark-mode subscribe page',

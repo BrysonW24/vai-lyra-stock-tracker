@@ -182,11 +182,13 @@ describe('answering one setup question later', () => {
     window.history.replaceState(null, '', '/onboarding?beat=holdings');
     render(<OnboardingPage />);
     expect(await screen.findByText('You already hold CBA. Change it in Portfolio.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Shares of NVDA'), { target: { value: '5' } });
     fireEvent.click(await screen.findByText(/^continue$/i));
     await movedTo('watchlist');
     const book = loadLocalHoldings();
     expect(book.find((h) => h.symbol === 'CBA.AX')).toMatchObject({ quantity: 3, averageBuyPrice: 90 });
     expect(book.map((h) => h.symbol)).toEqual(['CBA.AX', 'NVDA']);
+    expect(book.find((h) => h.symbol === 'NVDA')).toMatchObject({ quantity: 5, averageBuyPrice: 100 });
   });
 
   it('goes on to each next question and goes home only after the last', async () => {

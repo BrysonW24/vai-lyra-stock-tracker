@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.205.245] - 2026-12-11
+
+Holdings setup shows the book saved on this device.
+
+### Changed
+
+- When you revisit What you own on this device, the page lists the holdings you already saved and links to Portfolio to edit them. Continuing or skipping keeps those holdings.
+
 ## [0.205.0] - 2026-12-11
 
 Train 49: source lines on the radar pages, 12px chart labels, dark-mode subscribe page.
@@ -4397,7 +4405,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.205.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.205.245...HEAD
+[0.205.245]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.205.0...v0.205.245
 [0.205.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.204.0...v0.205.0
 [0.204.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.0...v0.204.0
 [0.203.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.202.0...v0.203.0
