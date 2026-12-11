@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.203.1] - 2026-12-11
+
+The ticker page shows the company behind the chart (row 631).
+
+### Changed
+
+- Company figures on every ticker page, with their source and date: Lyra reads each name's company figures every night, but no page showed them. The ticker page now has a Company figures panel: market cap, revenue and earnings growth, margins, P/E and price to sales, each with one plain line on what it means, the source it was read from and the day of the snapshot. A loss-making company's P/E reads not meaningful, and a name with no figures stored says so.
+
 ## [0.203.0] - 2026-12-11
 
 Train 47: undo for a removed holding, quiet logo 404s, 44px links, small honesty fixes.
@@ -4376,7 +4384,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.1...HEAD
+[0.203.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.0...v0.203.1
 [0.203.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.202.0...v0.203.0
 [0.202.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.0...v0.202.0
 [0.201.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.0...v0.201.0

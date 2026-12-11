@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.203.1',
+    date: '2026-12-11',
+    title: 'The ticker page shows the company behind the chart (row 631)',
+    highlights: [
+      'Company figures on every ticker page, with their source and date: Lyra reads each name\'s company figures every night, but no page showed them. The ticker page now has a Company figures panel: market cap, revenue and earnings growth, margins, P/E and price to sales, each with one plain line on what it means, the source it was read from and the day of the snapshot. A loss-making company\'s P/E reads not meaningful, and a name with no figures stored says so.',
+    ],
+  },
+  {
     version: '0.203.0',
     date: '2026-12-11',
     title: 'Train 47: undo for a removed holding, quiet logo 404s, 44px links, small honesty fixes',
