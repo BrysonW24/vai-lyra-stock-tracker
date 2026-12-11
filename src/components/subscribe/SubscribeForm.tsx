@@ -194,7 +194,7 @@ export function SubscribeForm({ telegram, email, live = false }: SubscribeFormPr
           {(['theme', 'desk', 'holdings'] as const).map((group) => (
             <div key={group} className="flex flex-wrap items-center gap-2">
               {group !== 'holdings' && (
-                <span className="w-14 text-[10px] font-semibold max-md:w-auto max-md:basis-full max-md:text-xs uppercase tracking-[0.14em] text-[#5A6B82]">{group === 'theme' ? 'Themes' : 'Desks'}</span>
+                <span className="w-[4.5rem] shrink-0 text-[10px] font-semibold max-md:w-auto max-md:basis-full max-md:text-xs uppercase tracking-[0.14em] text-[#5A6B82]">{group === 'theme' ? 'Themes' : 'Desks'}</span>
               )}
               {SUBSCRIBE_TOPICS.filter((topic) => topic.group === group).map((topic) => {
                 const on = topics.includes(topic.id);

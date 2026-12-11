@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.206.619',
+    date: '2026-12-11',
+    title: 'Subscribe topic labels fit their rows',
+    highlights: [
+      'The Themes label has room beside topic choices on desktop, while phone labels keep their own row.',
+    ],
+  },
+  {
     version: '0.206.0',
     date: '2026-12-11',
     title: 'Train 50: one data-source wording, honest scan cadence, a calmer Home, and small fixes',

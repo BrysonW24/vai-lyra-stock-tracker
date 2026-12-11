@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.206.619] - 2026-12-11
+
+Subscribe topic labels fit their rows.
+
+### Changed
+
+- The Themes label has room beside topic choices on desktop, while phone labels keep their own row.
+
 ## [0.206.0] - 2026-12-11
 
 Train 50: one data-source wording, honest scan cadence, a calmer Home, and small fixes.
@@ -4414,7 +4422,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.206.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.206.619...HEAD
+[0.206.619]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.206.0...v0.206.619
 [0.206.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.205.0...v0.206.0
 [0.205.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.204.0...v0.205.0
 [0.204.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.0...v0.204.0
