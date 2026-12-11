@@ -131,9 +131,9 @@ def test_the_asx_file_is_read_from_its_header_row():
 
 def test_a_refused_exchange_is_named_and_the_others_still_fill():
     refused = {}
-    out = listed("k", refusing("AU"), refused, asx=lambda: {"14D.AX": "1414 Degrees Limited"}, asx_fallback=True)
+    out = listed("k", refusing("AX"), refused, asx=lambda: {"14D.AX": "1414 Degrees Limited"}, asx_fallback=True)
     assert out == {"NVDA": "Nvidia Corp", "14D.AX": "1414 Degrees Limited"}
-    assert "AU" in refused and "HTTP 401" in refused["AU"]
+    assert "AX" in refused and "HTTP 401" in refused["AX"]
 
 
 def test_us_still_fills_when_au_is_refused_and_the_asx_file_is_down():
@@ -141,20 +141,20 @@ def test_us_still_fills_when_au_is_refused_and_the_asx_file_is_down():
         raise OSError("no network")
 
     refused = {}
-    assert listed("k", refusing("AU"), refused, asx=down, asx_fallback=True) == {"NVDA": "Nvidia Corp"}
-    assert list(refused) == ["AU"]
+    assert listed("k", refusing("AX"), refused, asx=down, asx_fallback=True) == {"NVDA": "Nvidia Corp"}
+    assert list(refused) == ["AX"]
 
 
 def test_it_fails_only_when_every_exchange_is_refused():
     import pytest
 
-    with pytest.raises(FinnhubError, match="no exchange answered: US: .*AU: "):
-        listed("k", refusing("US", "AU"), {}, asx=lambda: {})
+    with pytest.raises(FinnhubError, match="no exchange answered: US: .*AX: "):
+        listed("k", refusing("US", "AX"), {}, asx=lambda: {})
 
 
 def test_run_stores_asx_names_without_spending_profile_calls_on_them():
     calls = []
-    inner = refusing("AU")
+    inner = refusing("AX")
 
     def get(path, params, key, **kw):
         calls.append((path, params.get("symbol") or params.get("exchange")))
@@ -169,7 +169,7 @@ def test_run_stores_asx_names_without_spending_profile_calls_on_them():
 
 
 def test_the_asx_fallback_is_off_unless_switched_on():
-    assert listed("k", refusing("AU"), {}, asx=lambda: {"14D.AX": "x"}) == {"NVDA": "Nvidia Corp"}
+    assert listed("k", refusing("AX"), {}, asx=lambda: {"14D.AX": "x"}) == {"NVDA": "Nvidia Corp"}
 
 
 def test_a_refused_key_stops_the_run_and_writes_nothing():

@@ -26,7 +26,8 @@ from workers.stock_scanner.supabase_repo import SupabaseRepository
 LOGGER = get_logger("reference_stocks")
 
 # Finnhub exchange code -> the suffix a Yahoo-style symbol carries. US names carry none.
-EXCHANGES = {"US": "", "AU": ".AX"}
+ASX_EXCHANGE = "AX"
+EXCHANGES = {"US": "", ASX_EXCHANGE: ".AX"}
 # Profile calls per run (about 54 a minute): 2,400 is about 45 minutes.
 BATCH = int(os.environ.get("REFERENCE_STOCKS_BATCH", "2400"))
 COMMON = "Common Stock"
@@ -129,7 +130,7 @@ def listed(
             if row.get("type") != COMMON or not row.get("symbol"):
                 continue
             found[symbol_of(str(row["symbol"]), suffix)] = str(row.get("description") or row["symbol"]).title()
-    if asx_fallback and ("AU" in refused or not any(s.endswith(".AX") for s in found)):
+    if asx_fallback and (ASX_EXCHANGE in refused or not any(s.endswith(".AX") for s in found)):
         try:
             from_asx = asx()
             found.update(from_asx)
@@ -208,7 +209,7 @@ def run(client: Any, api_key: str, priority: set[str], get=finnhub_get, batch: i
     symbols = listed(api_key, get, refused, asx, asx_fallback)
     # A name listed only by the ASX file (Finnhub refused the ASX) would be refused a profile too:
     # it is stored by name and code alone, and no profile call is spent on it.
-    unprofilable = {s for s in symbols if s.endswith(".AX")} if "AU" in refused else set()
+    unprofilable = {s for s in symbols if s.endswith(".AX")} if ASX_EXCHANGE in refused else set()
     profiled = {row["symbol"]: str(row["profiled_at"]) for row in stored_rows(client)}
     written = skipped = failed = 0
     for symbol in order(symbols, profiled, priority)[:batch]:
