@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.210.1',
+    date: '2026-12-11',
+    title: 'Explore controls fit narrow phones',
+    highlights: [
+      'The expanded Explore menu keeps its view and customisation controls inside the phone drawer at narrow widths.',
+    ],
+  },
+  {
     version: '0.210.0',
     date: '2026-12-11',
     title: 'Today totals agree, workers read every page, and explanations are clearer',
