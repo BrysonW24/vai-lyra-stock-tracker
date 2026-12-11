@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.201.234',
+    date: '2026-12-11',
+    title: 'Welcome page colours and quote read clearly',
+    highlights: [
+      'On the welcome page the blue highlighted words are brighter in dark mode, the green and red example figures are darker in light mode, and the sample quote wraps inside its box on any screen.',
+    ],
+  },
+  {
     version: '0.201.0',
     date: '2026-12-11',
     title: 'Train 45: prices say when they were read, a plain radar first view, charts and Home fixes',

@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.201.234] - 2026-12-11
+
+Welcome page colours and quote read clearly.
+
+### Changed
+
+- On the welcome page the blue highlighted words are brighter in dark mode, the green and red example figures are darker in light mode, and the sample quote wraps inside its box on any screen.
+
 ## [0.201.0] - 2026-12-11
 
 Train 45: prices say when they were read, a plain radar first view, charts and Home fixes.
@@ -4347,7 +4355,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.234...HEAD
+[0.201.234]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.0...v0.201.234
 [0.201.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.0...v0.201.0
 [0.200.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.199.0...v0.200.0
 [0.199.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.0...v0.199.0
