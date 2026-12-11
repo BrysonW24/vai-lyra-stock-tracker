@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { FILE_CAP_MS, SUITE_CAP_MS, CMD_CAP_MS, namesOnlyTestFiles, enqueue, dequeue, queuePosition, judge, tryAcquire, release, commandFor, heartbeat, DEFAULT_LOCK_DIR, DEFAULT_STALE_MS, CONFIRM_MIN_MS, CONFIRM_MAX_MS } from '../test-slot.mjs';
+import { FILE_CAP_MS, SUITE_CAP_MS, CMD_CAP_MS, namesOnlyTestFiles, enqueue, dequeue, queuePosition, judge, recordGroup, tryAcquire, release, commandFor, heartbeat, DEFAULT_LOCK_DIR, DEFAULT_STALE_MS, CONFIRM_MIN_MS, CONFIRM_MAX_MS } from '../test-slot.mjs';
 
 const dirs = [];
 const lockPath = () => {
@@ -45,6 +45,31 @@ describe('test-slot', () => {
     const lock = lockPath();
     seed(lock, { pid: 999999, startedAt: Date.now() });
     expect(tryAcquire(lock, {}, { alive: (p) => p !== 999999 }).acquired).toBe(true);
+  });
+
+  it('waits for an orphaned command group before recovering its slot', () => {
+    const lock = lockPath();
+    const wrapper = 999999;
+    const group = 999998;
+    const now = Date.now();
+    seed(lock, { pid: wrapper, groupPid: group, startedAt: now });
+    const alive = (pid) => pid !== wrapper;
+
+    expect(tryAcquire(lock, {}, { alive, groupAlive: (pid) => pid === group }).acquired).toBe(false);
+    expect(JSON.parse(fs.readFileSync(path.join(lock, 'info.json'), 'utf8')).pid).toBe(wrapper);
+    expect(tryAcquire(lock, {}, { alive, groupAlive: () => false }).acquired).toBe(true);
+  });
+
+  it('records a command group only for the current owner', () => {
+    const lock = lockPath();
+    const infoPath = path.join(lock, 'info.json');
+    seed(lock, { pid: process.pid + 1, startedAt: 1 });
+    recordGroup(lock, 123);
+    expect(JSON.parse(fs.readFileSync(infoPath, 'utf8'))).not.toHaveProperty('groupPid');
+
+    fs.writeFileSync(infoPath, JSON.stringify({ pid: process.pid, startedAt: 1, cwd: 'lane' }));
+    recordGroup(lock, 123);
+    expect(JSON.parse(fs.readFileSync(infoPath, 'utf8'))).toEqual({ pid: process.pid, startedAt: 1, cwd: 'lane', groupPid: 123 });
   });
 
   it('a run past the stale time keeps its slot while it beats; a silent one is cleared only on a second look', () => {
