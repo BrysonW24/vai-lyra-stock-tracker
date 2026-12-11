@@ -472,7 +472,7 @@ export function SignalTable({
             {rows.map((signal) => (
               <tr className="font-mono text-ink-title transition hover:bg-line/30" key={signal.symbol}>
                 <td className={`${rowPadding} sticky left-0 z-10 bg-panel-deep font-semibold text-ink`}>
-                  <Link prefetch={false} href={`/tickers/${signal.symbol}`} className="group inline-flex items-center gap-1.5">
+                  <Link prefetch={false} href={`/tickers/${signal.symbol}`} className="group inline-flex items-center gap-1.5 max-lg:min-h-11">
                     <TickerLogo symbol={signal.symbol} companyName={signal.companyName} size={16} />
                     {signal.symbol}
                     <ArrowUpRight className="opacity-0 transition group-hover:opacity-100" size={12} />

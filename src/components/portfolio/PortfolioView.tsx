@@ -4,8 +4,7 @@ import { PriceAsOf } from '@/components/tickers/PriceAsOf';
 import { localDayIso } from '@/lib/local-day';
 import { deviceTimezone } from '@/lib/timezone';
 import { costBasisText } from '@/lib/cost-basis';
-import { useBookRate } from '@/lib/use-book-rate';
-import { bookTotals, isPriced, totalsByCurrency, unpricedNote, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal } from '@/lib/portfolio-totals';
+import { bookOf, bookTotals, isPriced, totalsByCurrency, unpricedNote, weightText, NO_COST, hasCost, gainTone, splitCaveat, noGainWords, gainNotes, type CurrencyTotal } from '@/lib/portfolio-totals';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -235,9 +234,9 @@ export function PortfolioView({ data, firstView: startShort = false }: { data: D
 
   // Unpriced rows are left out of the totals, and currencies are shown side by side.
   const totals = totalsByCurrency(holdings);
-  // More than one currency: one combined figure at the day's rate, said with the rate and its day.
-  const rate = useBookRate(totals.length > 1);
-  const together = totals.length > 1 && rate ? bookTotals(holdings, totals.some((t) => t.currency === 'AUD') ? 'AUD' : totals[0].currency, 0, rate) : null;
+  // More than one currency and the day's rate: one combined figure in the account's currency, said with the rate and its day.
+  const converted = totals.length > 1 && data.fx ? bookOf(data, holdings) : null;
+  const together = converted;
   const money = (pick: (t: CurrencyTotal) => number) =>
     totals.length === 0 ? formatCurrency(0) : totals.map((t) => formatCurrency(pick(t), t.currency)).join(' + ');
   // A holding has no price until Solo's first read ends: say so, never "$0.00" or "not priced".
@@ -253,8 +252,13 @@ export function PortfolioView({ data, firstView: startShort = false }: { data: D
   const strongInHoldings = holdings.filter((h) => h.signalStatus === 'strong_setup').length;
 
   // Headline: what it is worth, then the change since purchase. One line per currency, never added.
-  const sinceBought = totals.map((t) => {
-    const pct = bookTotals(holdings, t.currency).pnlPct;
+  const convertedTotal = converted && converted.note?.startsWith('Includes') ? converted : null;
+  // With the day's rate the gain is one figure in the account's currency, like the total above it.
+  const gainLines: Array<CurrencyTotal & { pct: number }> = convertedTotal
+    ? [{ ...convertedTotal, pct: convertedTotal.pnlPct }]
+    : totals.map((t) => ({ ...t, pct: bookTotals(holdings, t.currency).pnlPct }));
+  const sinceBought = gainLines.map((t) => {
+    const pct = t.pct;
     const sign = t.pnl > 0 ? '+' : '';
     const known = Number.isFinite(t.pnl);
     return {
@@ -268,7 +272,7 @@ export function PortfolioView({ data, firstView: startShort = false }: { data: D
     ['Holdings', formatNumber(holdings.length, 0), 'text-ink'],
     ['Strong', formatNumber(strongInHoldings, 0), 'text-positive'],
     ['Risky', formatNumber(dailyRisk, 0), dailyRisk > 0 ? 'text-negative' : 'text-ink-3'],
-    ['Cost basis', totals.length > 0 && totals.every((t) => !Number.isFinite(t.pnl)) ? noGainWords(holdings) : costBasisText(totals, formatCurrency), 'text-ink-2'],
+    ['Cost basis', gainLines.length > 0 && gainLines.every((t) => !Number.isFinite(t.pnl)) ? noGainWords(holdings) : costBasisText(convertedTotal ? [convertedTotal] : totals, formatCurrency), 'text-ink-2'],
     ['Last trade', lastTrade, 'text-ink-2'],
     // Labelled by what it IS: the scan timeframe constant. The old 'Last scan' label
     // read as permanent freshness even with a dead scanner (2026-08-14 audit).
