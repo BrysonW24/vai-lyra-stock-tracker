@@ -22,7 +22,14 @@ export interface Release {
 
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
-  { version: '0.208.515', date: '2026-12-11', title: 'Trade quantities keep four decimal places', highlights: ['A fractional share shown in the Trade log now uses the same four-place rounding as Portfolio and its editor.'] },
+  {
+    version: '0.208.515',
+    date: '2026-12-11',
+    title: 'Trade quantities keep four decimal places',
+    highlights: [
+      'A fractional share shown in the Trade log now uses the same four-place rounding as Portfolio and its editor.',
+    ],
+  },
   {
     version: '0.208.0',
     date: '2026-12-11',
