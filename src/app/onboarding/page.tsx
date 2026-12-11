@@ -116,6 +116,23 @@ const UNREAD_SAVED = 'Could not read your saved answers. Try again.';
 // The Money and Alerts questions open on the saved answer, never on blank defaults, and remember
 // what they opened on so an untouched Continue writes nothing over it.
 async function openOnSaved(beat: Beat, base: OnboardingState, opened: { current: OpenedAnswer | null }): Promise<OnboardingState> {
+  if (beat === 'watchlist') {
+    // The watchlist opens on the names already kept: this device's list, or the account's when signed in.
+    let kept: WatchlistItem[] = loadLocalWatchlist().map((w) => ({ symbol: w.symbol, targetBuyPrice: w.targetBuyPrice, notes: w.notes }));
+    if (isSupabaseConfigured() && !onDemoTour()) {
+      try {
+        const supabase = createSupabaseBrowserClient();
+        const { data, error } = supabase ? await supabase.from('watchlist_items').select('symbol, target_price').eq('is_active', true) : { data: null, error: true };
+        if (!error && Array.isArray(data)) {
+          kept = data.map((row: { symbol: string; target_price: number | null }) => ({ symbol: row.symbol, targetBuyPrice: row.target_price ?? undefined }));
+        }
+      } catch {
+        /* the device copy stays */
+      }
+    }
+    const have = new Set(base.watchlist.map((w) => w.symbol.toUpperCase()));
+    return { ...base, watchlist: [...base.watchlist, ...kept.filter((w) => !have.has(w.symbol.toUpperCase()))] };
+  }
   if (beat !== 'capital' && beat !== 'alerts') return base;
   const saved = await loadSavedSetup(onDemoTour());
   if (beat === 'capital') {
