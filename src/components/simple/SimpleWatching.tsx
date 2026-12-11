@@ -146,7 +146,7 @@ export function SimpleWatching({ data }: { data: DashboardData }) {
       <EmptyState
         icon={Eye}
         message="No names on your watchlist yet. Add one and Lyra shows where it stands each day."
-        action={{ label: 'Add a name to watch', href: soloMode ? '/onboarding?beat=watchlist' : '/watchlist' }}
+        action={{ label: 'Add a name to watch', href: soloMode ? '/onboarding?beat=watchlist&only=1' : '/watchlist' }}
       />
     );
   }

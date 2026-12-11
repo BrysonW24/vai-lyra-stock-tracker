@@ -1,0 +1,38 @@
+// @vitest-environment jsdom
+/**
+ * Row 438 (audit V4-076, V4-077): pages written for the builder, read again for the reader.
+ * What's new leads each release with its plain title and folds the engineering notes under
+ * "Details"; the activity page says it is part of the reader's account and links back to it.
+ * (V4-075, the /settings list, is #446's: it owns SettingsPanel.)
+ */
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ProductUpdatesTimeline } from '@/components/ProductUpdatesTimeline';
+import { UsageDashboard } from '@/components/UsageDashboard';
+import { RELEASES } from '@/lib/version';
+import { installMemoryStorage } from '../../../tests/setup/memory-storage';
+
+beforeEach(() => installMemoryStorage());
+afterEach(cleanup);
+
+describe("What's new (V4-077)", () => {
+  it('shows each release title in the open and its notes folded under Details', () => {
+    const { container } = render(<ProductUpdatesTimeline />);
+    const first = container.querySelector('ol > li') as HTMLElement;
+    expect(within(first).getByText(RELEASES[0]!.title)).toBeTruthy();
+    const details = first.querySelector('[data-release-details]') as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    expect(details.querySelector('summary')?.textContent).toBe(`Details (${RELEASES[0]!.highlights.length})`);
+    // The title is not inside the fold.
+    expect(details.textContent).not.toContain(RELEASES[0]!.title);
+  });
+});
+
+describe('Your activity (V4-076)', () => {
+  it('sits under Account, with a link back to it', () => {
+    render(<UsageDashboard />);
+    const crumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(crumb).getByRole('link', { name: 'Account' }).getAttribute('href')).toBe('/account');
+    expect(screen.getByRole('heading', { level: 1, name: 'Your Activity' })).toBeTruthy();
+  });
+});
