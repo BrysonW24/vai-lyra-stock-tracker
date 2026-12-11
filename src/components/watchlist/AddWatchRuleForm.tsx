@@ -9,7 +9,7 @@ import { Search } from 'lucide-react';
 import { outsideScan, SOLO_NOT_SCORED_SHORT } from '@/lib/solo-not-scored';
 import { SuggestionNote } from '@/components/SuggestionNote';
 import { useUniverseSearch } from '@/lib/use-universe-search';
-import { addLocalWatchItem, loadLocalWatchlist } from '@/lib/local-watchlist';
+import { addLocalWatchItem, loadLocalWatchlist, WATCHLIST_EDIT_EVENT, type LocalWatchItem } from '@/lib/local-watchlist';
 import { TickerLogo } from '@/components/TickerLogo';
 import { requestTickerLookup } from '@/lib/request-quote';
 import { formatCurrency } from '@/lib/format';
@@ -37,6 +37,19 @@ export function AddWatchRuleForm() {
   const [activeIdx, setActiveIdx] = useState(-1);
   // A level that would be thrown away is refused in words beside its box, never saved as no level.
   const [errors, setErrors] = useState<{ symbol?: string; targetPrice?: string; targetSignalScore?: string }>({});
+
+  useEffect(() => {
+    const edit = (event: Event) => {
+      const item = (event as CustomEvent<LocalWatchItem>).detail;
+      if (!item?.symbol) return;
+      setFormData((current) => ({ ...current, symbol: item.symbol, targetPrice: item.targetBuyPrice?.toString() ?? '', targetSignalScore: item.targetSignalScore?.toString() ?? '60', notes: item.notes ?? '' }));
+      setErrors({});
+      setStatus({ type: 'idle' });
+      window.requestAnimationFrame(() => document.querySelector<HTMLInputElement>('#watch-rule input[name="targetPrice"]')?.focus());
+    };
+    window.addEventListener(WATCHLIST_EDIT_EVENT, edit);
+    return () => window.removeEventListener(WATCHLIST_EDIT_EVENT, edit);
+  }, []);
 
   const query = formData.symbol.trim().toUpperCase();
   const suggestions = useUniverseSearch(query);
