@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.210.0] - 2026-12-11
+
+Stored crossover signals in Market Story.
+
+### Changed
+
+- Market Story shows stored crossover signals for names in your book and themes, with the source links and read times behind each independent family. It distinguishes an empty day from an unreadable or incomplete source.
+
 ## [0.209.0] - 2026-12-11
 
 Prices with sources, tables that fit, and clearer account pages.
@@ -4490,7 +4498,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.209.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.210.0...HEAD
+[0.210.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.209.0...v0.210.0
 [0.209.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.0...v0.209.0
 [0.208.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.207.0...v0.208.0
 [0.207.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.206.0...v0.207.0
