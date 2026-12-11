@@ -22,9 +22,11 @@ import type {
 } from '@/types/scanner';
 import { computeLyraScore } from '@/lib/score-model';
 import { isRetired } from '@/lib/retired-symbols';
+import { STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
 
-const ALERT_THRESHOLD = 75;
-const WATCHLIST_THRESHOLD = 60;
+// One source for the two lines: the wording on every screen is built from the same constants (board row 516, C5).
+const ALERT_THRESHOLD = STRONG_SCORE;
+const WATCHLIST_THRESHOLD = WATCH_SCORE;
 const CHANGE_THRESHOLD = 8;
 
 interface Ohlcv {
@@ -294,7 +296,7 @@ function explanationFor(s: Snap, action: ActionState): SignalExplanation {
   const riskNotes = ['Signal is technical only and does not include earnings, filings, or news context'];
 
   if (s.rsi14 < 50 && s.rsiD1 > 0) triggeredBecause.push('RSI is below 50 and rising');
-  else missingConfirmation.push('RSI is not yet below 50 and rising');
+  else missingConfirmation.push(s.rsi14 < 50 ? 'RSI is below 50 but not rising yet' : 'RSI is not yet below 50');
 
   if (s.hist < 0 && s.histD1 > 0) triggeredBecause.push('MACD histogram is negative but improving');
   else missingConfirmation.push('MACD histogram recovery is not confirmed');

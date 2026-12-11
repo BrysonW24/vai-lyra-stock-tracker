@@ -17,6 +17,14 @@ interface OnboardingShellProps {
    *  mobile (desktop always shows it in the side column). Use on steps with the
    *  vertical headroom for it - e.g. the dense market-universe step. */
   mobileVisual?: boolean;
+  /**
+   * One question opened on its own (from the setup checklist or "Change my setup"). There is no
+   * journey to show progress through, so the bar, the dots and "Setup n/N" are left out, and the
+   * arrow at the top says where it goes (audit V4-018).
+   */
+  single?: boolean;
+  /** A line shown under the title, above the step. */
+  notice?: ReactNode;
 }
 
 export function OnboardingShell({
@@ -28,6 +36,8 @@ export function OnboardingShell({
   children,
   visual,
   mobileVisual = false,
+  single = false,
+  notice,
 }: OnboardingShellProps) {
   const stepInfo = ONBOARDING_STEPS.find((s) => s.id === currentStep);
   const safeNumber = Math.min(Math.max(stepNumber, 1), totalSteps);
@@ -96,27 +106,32 @@ export function OnboardingShell({
               <button
                 onClick={onBack}
                 className="grid h-11 w-11 place-items-center rounded-cell text-ink-3 transition hover:bg-panel hover:text-ink"
-                title="Go back"
+                title={single ? 'Back to Lyra' : 'Go back'}
+                aria-label={single ? 'Back to Lyra' : 'Go back'}
                 type="button"
               >
                 <ChevronLeft size={18} />
               </button>
             )}
             <BrandLogo size={24} showWordmark />
-            <span className="ml-1 hidden font-mono text-[11px] uppercase tracking-[0.16em] text-ink-3 sm:inline">
-              Setup · {safeNumber}/{totalSteps}
-            </span>
+            {!single && (
+              <span className="ml-1 hidden font-mono text-[11px] uppercase tracking-[0.16em] text-ink-3 sm:inline">
+                Setup · {safeNumber}/{totalSteps}
+              </span>
+            )}
           </div>
           {/* No exit/close: onboarding is mandatory and must be completed. */}
         </div>
 
         {/* Progress bar */}
-        <div className="h-0.5 bg-panel">
-          <div
-            className="h-full bg-gradient-to-r from-blue-deep via-positive to-accent transition-all duration-500"
-            style={{ width: `${progressPercent}%` }}
-          />
-        </div>
+        {!single && (
+          <div className="h-0.5 bg-panel" data-testid="setup-progress">
+            <div
+              className="h-full bg-gradient-to-r from-blue-deep via-positive to-accent transition-all duration-500"
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
+        )}
       </header>
 
       {/* Main content - auto-adapts: two columns when a side visual exists,
@@ -132,7 +147,8 @@ export function OnboardingShell({
           {/* Left column: form / content */}
           <div className="min-w-0 space-y-2.5 md:space-y-4">
             {/* Step dots */}
-            <div className="flex items-center gap-1.5">
+            {!single && (
+            <div className="flex items-center gap-1.5" data-testid="setup-dots">
               {Array.from({ length: totalSteps }).map((_, i) => (
                 <span
                   key={i}
@@ -142,16 +158,23 @@ export function OnboardingShell({
                 />
               ))}
             </div>
+            )}
 
             <h1 className="text-lg font-semibold tracking-tight md:text-2xl">{stepInfo?.title}</h1>
+            {notice}
 
             <div className="space-y-3 md:space-y-4">{children}</div>
 
             {/* Footer: Back only - onboarding is mandatory, there is no skip. */}
             <div className="flex items-center justify-between gap-3 border-t border-line pt-3 md:pt-4">
+              {/* On the first step Back has nowhere to go: it says so in words, tied to it, and stays
+                  reachable by keyboard (row 583). */}
               <button
-                onClick={onBack}
-                disabled={!canGoBack}
+                onClick={() => {
+                  if (canGoBack) onBack();
+                }}
+                aria-disabled={!canGoBack}
+                aria-describedby={canGoBack ? undefined : 'onboarding-back-why'}
                 type="button"
                 className={`inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold uppercase tracking-[0.12em] transition ${
                   canGoBack ? 'text-ink-2 hover:text-ink' : 'cursor-not-allowed text-ink-dim'
@@ -159,7 +182,13 @@ export function OnboardingShell({
               >
                 <ChevronLeft size={14} /> Back
               </button>
-              <span />
+              {canGoBack ? (
+                <span />
+              ) : (
+                <p id="onboarding-back-why" className="text-right text-xs text-ink-3">
+                  This is the first step - answer it to go on.
+                </p>
+              )}
             </div>
           </div>
 

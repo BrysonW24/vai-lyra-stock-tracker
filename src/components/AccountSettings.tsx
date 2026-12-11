@@ -26,7 +26,7 @@ import {
 } from '@/lib/account';
 import { DELETE_ACCOUNT_PROMPT } from '@/lib/account-delete-prompt';
 import { SOLO_TRADE_SENT } from '@/lib/solo-trade-words';
-import { isSupabaseConfigured } from '@/lib/supabase/client';
+import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { syncAccountProfile } from '@/lib/sync-onboarding';
 import { loadInterest, saveInterest, registerInterest } from '@/lib/interest';
 import { ClearLocalDataSheet, DownloadCopyButton } from '@/components/account/ClearLocalDataSheet';
@@ -95,7 +95,7 @@ export type SettingsSection = 'account' | 'ai' | 'notifications';
 const SECTION_HEADERS: Record<SettingsSection, { title: string; subtitle: string }> = {
   account: {
     title: 'Account',
-    subtitle: 'Your profile, a local device lock, and your data - stored in this browser. Lyra is research software, not a broker, and never holds your money or trades.',
+    subtitle: 'Your profile, a device lock, and your data. Saved on this device, and synced to your account when you sign in. Lyra is research software, not a broker, and never holds your money or trades.',
   },
   ai: {
     title: 'AI Settings',
@@ -160,6 +160,17 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
   const [privacyNote, setPrivacyNote] = useState<string | null>(null);
   const [clearOpen, setClearOpen] = useState(false);
   const closeClear = useCallback(() => setClearOpen(false), []);
+  // Export and delete act on an account; a reader with no session has none to export or delete.
+  const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => {
+    const supabase = isSupabaseConfigured() ? createSupabaseBrowserClient() : null;
+    if (!supabase) return;
+    let live = true;
+    supabase.auth.getSession().then(({ data }) => live && setSignedIn(Boolean(data.session))).catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
   const emojiInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -381,11 +392,11 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
                     ref={emojiInputRef}
                     value={profile.avatarEmoji}
                     onChange={(event) => pickEmoji(event.target.value)}
-                    aria-label="Tap to pick an emoji from your keyboard"
+                    aria-label="Pick an emoji from your keyboard"
                     className="absolute inset-0 h-full w-full cursor-pointer rounded-full bg-transparent text-transparent caret-transparent opacity-0"
                   />
                 </label>
-                <p className="text-[10px] leading-snug text-ink-3">Tap the circle to pick any emoji from your keyboard.</p>
+                <p className="text-[10px] leading-snug text-ink-3">Select the circle to pick any emoji from your keyboard.</p>
               </div>
             </div>
             <div>
@@ -394,7 +405,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
                 id="acct-name"
                 className={profileProblems.name ? `${profileInputClass} ${FIELD_INVALID_CLASS}` : profileInputClass}
                 value={profile.displayName}
-                placeholder="e.g. Bryson"
+                placeholder="e.g. Sam"
                 maxLength={NAME_MAX}
                 onChange={(event) => {
                   setProfile({ ...profile, displayName: event.target.value });
@@ -460,7 +471,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
         )}
 
         {section === 'account' && (
-        <Panel icon={Lock} title="Security · local PIN" subtitle="A light lock for this browser. Not account-level security.">
+        <Panel icon={Lock} title="Device lock" subtitle="A light lock for this browser, separate from your sign-in PIN. Not account-level security.">
           <div className="space-y-3">
             <div className="flex items-center gap-2 rounded-cell border border-line-strong bg-panel px-3 py-2 text-xs">
               <ShieldCheck size={14} className={lock.enabled ? 'text-positive' : 'text-ink-3'} />
@@ -534,6 +545,12 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
                     : `AI is included free for ${trialDaysLeft} more ${trialDaysLeft === 1 ? 'day' : 'days'}. After that, add your own provider key below to keep AI on - your watchlist, portfolio and alerts are unaffected either way.`}
                 </div>
               )}
+              <p className="text-[11px] leading-relaxed text-ink-2" data-testid="ai-plain-line">
+                Lyra explains in plain English. {effectiveHosted ? 'No key needed.' : 'Add your own key below to turn it on.'}
+              </p>
+              <details className="rounded-cell border border-line bg-chrome p-2.5" open={!effectiveHosted || undefined}>
+                <summary className="cursor-pointer text-[12px] font-semibold text-ink-title">Advanced: choose a different AI or use your own key</summary>
+                <div className="mt-2.5 space-y-2.5">
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className={labelClass} htmlFor="acct-provider">Model</label>
@@ -662,6 +679,8 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
                   </span>
                 </span>
               </label>
+                </div>
+              </details>
 
               <label className="flex cursor-pointer items-start gap-2 rounded-cell border border-line bg-chrome p-2.5">
                 <input
@@ -740,11 +759,11 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
               >
                 <Trash2 size={13} /> {CLEAR_LOCAL_LABEL}
               </button>
-              {isSupabaseConfigured() && (
+              {isSupabaseConfigured() && signedIn && (
                 <>
                   <a
                     href="/api/account/export"
-                    className="inline-flex items-center gap-1.5 rounded-cell border border-line-strong bg-panel px-3 py-2 text-xs font-medium text-blue-info transition hover:bg-blue-tint"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-cell border border-line-strong bg-panel px-3 py-2 text-xs font-medium text-blue-info transition hover:bg-blue-tint"
                   >
                     <ClipboardPaste size={13} /> Export my data
                   </a>
@@ -752,7 +771,7 @@ export function AccountSettings({ section }: { section: SettingsSection }) {
                     type="button"
                     onClick={deleteServerAccount}
                     disabled={serverDeleteBusy}
-                    className="inline-flex items-center gap-1.5 rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-xs font-medium text-negative transition hover:bg-negative/15 disabled:opacity-40"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-xs font-medium text-negative transition hover:bg-negative/15 disabled:opacity-40"
                   >
                     <Trash2 size={13} /> {serverDeleteBusy ? 'Deleting…' : 'Delete my account data'}
                   </button>

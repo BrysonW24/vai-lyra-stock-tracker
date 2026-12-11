@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { composeStory, renderStoryText, sourcesLine } from '../compose';
 import { guardJoinedSentences } from '../guard';
+import { previousUsClose } from '../load';
 import { buildFacts, type StoryInputs, type StorySignal } from '../build-facts';
 
 const NOW = new Date('2026-12-10T08:00:00Z'); // 7pm in Sydney, Thursday 10 December
@@ -54,7 +55,7 @@ describe('golden days', () => {
   it('a quiet day with a held name tells a short, sourced story', () => {
     const story = composeStory(base({ catalysts: [nvdaEarnings] }));
     expect(story.enough).toBe(true);
-    expect(story.beats.map((b) => b.facts.length > 0)).toEqual([true, false, true, true]);
+    expect(story.beats.map((b) => b.facts.length > 0)).toEqual([true, false, false, true, true]);
     expect(story.beats[1].emptyNote).toBe('No clear reason in what Lyra reads.');
     const text = renderStoryText(story);
     expect(text).toContain('NVDA (held): score 62 (+3), watchlist setup, -1.2% on the day.');
@@ -91,7 +92,7 @@ describe('golden days', () => {
 
   it('a visitor with no book gets the scan, not made-up holdings', () => {
     const story = composeStory(base({ held: [], watched: [], signals: [sig('NVDA', -4.2), sig('AMD', 0.4)] }));
-    const yours = story.beats[2];
+    const yours = story.beats[3];
     expect(yours.facts).toEqual([]);
     expect(yours.emptyNote).toMatch(/add holdings or a watchlist/);
     expect(story.beats[0].facts.find((f) => f.kind === 'name_move')?.text).toContain('the biggest move on the scan');
@@ -129,34 +130,54 @@ describe('golden days', () => {
     expect(story.sources.every((s) => s.url)).toBe(true);
   });
 
-  const CROSS = (kind: 'symbol' | 'theme', id: string) => ({
+  const CROSS = (kind: 'symbol' | 'theme', id: string, k = 3) => ({
     subject: { kind, id },
     windowEnd: '2026-12-09',
     windowTradingDays: 10,
-    k: 3,
+    k,
     families: [
       { family: 'filings' as const, reading: 'A new 13D', sources: [{ name: 'SEC EDGAR', url: 'https://www.sec.gov/x', readAt: '2026-12-09T20:00:00Z' }] },
       { family: 'awards' as const, reading: 'A contract award', sources: [{ name: 'USAspending', url: 'https://usaspending.gov/y', readAt: '2026-12-09T22:00:00Z' }] },
-      { family: 'news' as const, reading: 'Coverage', sources: [{ name: 'The Verge', url: 'javascript:alert(1)', readAt: '2026-12-09T23:00:00Z' }] },
+      { family: 'news' as const, reading: 'Coverage', sources: [{ name: 'The Verge', url: 'https://theverge.com/z', readAt: '2026-12-09T23:00:00Z' }] },
     ],
     wording: 'N sources active',
   });
+  const agree = (story: ReturnType<typeof composeStory>) => story.beats.find((b) => b.beat === 'agree')!;
 
-  it('a crossover on a held name joins "yours", quotes k and the families, and links only safe sources', () => {
+  it('a crossover on a held name sits in its own beat, quotes the listed families, and the date in the reader\'s day', () => {
     const story = composeStory(base({ crossovers: [CROSS('symbol', 'NVDA')] }));
-    const fact = story.beats[2].facts.find((f) => f.kind === 'crossover');
-    expect(fact?.text).toBe('3 sources active on NVDA in the 10 trading days to 2026-12-09: company filings, contract awards, news.');
-    expect(fact?.text).not.toMatch(/hype|will|expect|bullish|bearish/i);
-    expect([fact?.source.url, ...(fact?.moreSources ?? []).map((s) => s.url)]).toEqual(['https://www.sec.gov/x', 'https://usaspending.gov/y']);
-    expect(story.sources.map((s) => s.name)).toEqual(expect.arrayContaining(['SEC EDGAR', 'USAspending']));
+    const fact = agree(story).facts.find((f) => f.kind === 'crossover');
+    expect(fact?.text).toBe('3 sources active on NVDA in the 10 trading days to Wed, 9 Dec: company filings, contract awards, news.');
+    expect(fact?.text).not.toMatch(/hype|will|expect|bullish|bearish|2026-12-09/i);
+    expect([fact?.source.url, ...(fact?.moreSources ?? []).map((s) => s.url)]).toEqual(['https://www.sec.gov/x', 'https://usaspending.gov/y', 'https://theverge.com/z']);
+    expect(story.beats.find((b) => b.beat === 'yours')!.facts.some((f) => f.kind === 'crossover')).toBe(false);
   });
 
-  it('a crossover on a name outside the book is left out; a theme goes to "why"', () => {
-    const story = composeStory(base({ crossovers: [CROSS('symbol', 'ZZZZ'), CROSS('theme', 'uranium')] }));
-    expect(story.beats[2].facts.some((f) => f.kind === 'crossover')).toBe(false);
-    expect(story.beats[1].facts.some((f) => f.kind === 'crossover')).toBe(true);
+  it('a crossover on a name outside the book is left out; a theme is shown by name in the same own beat, not under "why"', () => {
+    const story = composeStory(base({ crossovers: [CROSS('symbol', 'ZZZZ'), CROSS('theme', 'uranium-mining')] }));
+    const facts = agree(story).facts;
+    expect(facts).toHaveLength(1);
+    expect(facts[0].text).toContain('on Uranium mining in the');
+    expect(facts[0].text).not.toContain('uranium-mining');
+    expect(story.beats.find((b) => b.beat === 'why')!.facts.some((f) => f.kind === 'crossover')).toBe(false);
   });
 
+  it('uses https links only: an http or script link is not used, and a family left with none is not listed', () => {
+    const c = CROSS('symbol', 'NVDA', 2);
+    c.families[2].sources[0].url = 'http://theverge.com/z';
+    c.families[1].sources[0].url = 'javascript:alert(1)';
+    const story = composeStory(base({ crossovers: [{ ...c, k: 1 }] }));
+    const fact = agree(story).facts[0];
+    expect(fact.text).toContain('1 source active on NVDA');
+    expect(fact.text).toContain('company filings.');
+    expect([fact.source.url, ...(fact.moreSources ?? []).map((s) => s.url)]).toEqual(['https://www.sec.gov/x']);
+  });
+
+  it('drops a crossover whose k differs from the families it can list, so it never says "5 sources" and names two', () => {
+    const story = composeStory(base({ crossovers: [CROSS('symbol', 'NVDA', 5)] }));
+    expect(agree(story).facts).toEqual([]);
+    expect(agree(story).emptyNote).toBe('No names or themes where several independent sources agree yet.');
+  });
 
   it('is deterministic: the same inputs give the same story', () => {
     expect(composeStory(base({ catalysts: [nvdaEarnings] }))).toEqual(composeStory(base({ catalysts: [nvdaEarnings] })));
@@ -203,6 +224,9 @@ describe('the join guard', () => {
   it.each([
     ['a company the facts never name', 'Tesla jumped, as reported.'],
     ['a new noun in lower case', 'Rate fears reported today.'],
+    ['a short new noun: war', 'The S&P 500 fell on war, as reported.'],
+    ['a short new verb: cut', 'Stocks cut gains, as reported.'],
+    ['a short new noun at the start: Ban', 'Ban reported today.'],
   ])('rejects %s', (_n, text) => {
     const f = facts.find((x) => x.kind === 'index_move')!;
     expect(guardJoinedSentences([{ text, factIds: [f.id] }], facts).rejected.map((x) => x.reason)).toEqual(['new_name']);
@@ -235,5 +259,40 @@ describe('the facts only tell what is live and in time', () => {
     // 2026-12-16 is six calendar days after Thu 10 Dec in Sydney.
     const facts = buildFacts(base({ catalysts: [nvdaEarnings] }));
     expect(facts.find((f) => f.kind === 'catalyst')?.values.daysUntil).toBe(6);
+  });
+});
+
+describe('a short function word is still allowed', () => {
+  it('keeps "the", "of" and "is" in a join of the facts', () => {
+    const facts = buildFacts(base({ snapshot: snapshot({ sp500ChangePct: -2.1 }) }));
+    const f = facts.find((x) => x.kind === 'index_move')!;
+    expect(guardJoinedSentences([{ text: `${f.text} It is the S&P 500.`, factIds: [f.id] }], facts).rejected).toEqual([]);
+  });
+});
+
+describe('a headline from the session itself is told after the close, in any reader zone', () => {
+  const during = { headline: 'Wall Street slides as yields jump', source: 'Reuters', url: 'https://example.com/a', at: '2026-12-10T20:00:00Z' }; // 15:00 New York, Thursday
+  const before = { ...during, headline: 'Old news about yields', at: '2026-12-09T15:00:00Z' }; // before Wednesday close
+  it.each([
+    ['18:30 New York, Thursday', '2026-12-10T23:30:00Z'],
+    ['08:00 Sydney, Friday', '2026-12-10T21:00:00Z'],
+  ])('at %s', (_name, iso) => {
+    const now = new Date(iso);
+    const snap = snapshot({ sp500ChangePct: -2, capturedAt: '2026-12-10T21:05:00Z' });
+    const facts = buildFacts(base({ now, snapshot: snap, headlines: [during, before], previousCloseAt: previousUsClose(now) }));
+    const told = facts.filter((f) => f.kind === 'headline').map((f) => f.text);
+    expect(told.some((x) => x.includes('Wall Street slides'))).toBe(true);
+    expect(told.some((x) => x.includes('Old news'))).toBe(false);
+  });
+});
+
+describe('a Friday headline is still told on the Tuesday after a holiday Monday', () => {
+  it('80 hours on, because the window is the close before the session, not a fixed age', () => {
+    const now = new Date('2027-01-18T21:00:00Z'); // Tuesday 08:00 Sydney
+    const friday = { headline: 'Wall Street slides as yields jump', source: 'Reuters', url: 'https://example.com/a', at: '2027-01-15T20:00:00Z' };
+    const facts = buildFacts(base({ now, snapshot: snapshot({ sp500ChangePct: -2, capturedAt: '2027-01-15T21:05:00Z' }), headlines: [friday], previousCloseAt: previousUsClose(now) }));
+    expect(facts.some((f) => f.kind === 'headline')).toBe(true);
+    const noClose = buildFacts(base({ now, snapshot: snapshot({ sp500ChangePct: -2, capturedAt: '2027-01-15T21:05:00Z' }), headlines: [friday], previousCloseAt: null }));
+    expect(noClose.some((f) => f.kind === 'headline')).toBe(false); // without a close, the 36 hour cap still applies
   });
 });

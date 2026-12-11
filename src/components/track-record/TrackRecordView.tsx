@@ -22,6 +22,23 @@ const STATUS_LABEL: Record<string, string> = {
   watchlist_setup: 'Watchlist setup',
 };
 
+/** A count with thousands separators: 12688 reads as 12,688. */
+export const withCommas = (n: number): string => n.toLocaleString('en-US');
+
+/**
+ * When the Strong tier's 20-day average is not above the Watchlist tier's, say so in plain words:
+ * the word "Strong" is a score band, not a measured promise of better returns (row 433, V4-062).
+ * Returns null when both are not measured or Strong does beat Watchlist.
+ */
+export function tierComparisonNote(groups: Array<{ signalStatus: string; horizons: HorizonStat[] }>): string | null {
+  const avg = (status: string) => groups.find((g) => g.signalStatus === status)?.horizons.find((h) => h.horizon === '20d');
+  const strong = avg('strong_setup');
+  const watch = avg('watchlist_setup');
+  if (!strong || !watch || strong.n === 0 || watch.n === 0 || strong.avgReturnPct === null || watch.avgReturnPct === null) return null;
+  if (strong.avgReturnPct > watch.avgReturnPct) return null;
+  return `So far the Strong tier has not done better than the Watchlist tier over 20 days (average ${formatPct(strong.avgReturnPct)} against ${formatPct(watch.avgReturnPct)}). Strong means a higher score, not a measured edge.`;
+}
+
 function statusLabel(status: string): string {
   return STATUS_LABEL[status] ?? status.replace(/_/g, ' ');
 }
@@ -38,12 +55,15 @@ function returnColour(value: number | null): string {
 const horizonCard = 'max-sm:rounded-cell max-sm:border max-sm:border-line max-sm:px-2';
 
 function HorizonCell({ stat }: { stat: HorizonStat }) {
-  const label = <div className="text-[11px] text-ink-3 sm:hidden">{stat.horizon.replace('d', '')} day{stat.horizon === '1d' ? '' : 's'}</div>;
+  const days = stat.horizon.replace('d', '');
+  const label = <div className="text-[11px] text-ink-3 sm:hidden">{days} day{stat.horizon === '1d' ? '' : 's'}</div>;
+  // No rate is shown for a horizon no setup has reached: n counts only returns that were actually measured.
   if (stat.n === 0) {
     return (
       <td className={`px-3 py-2 text-center font-mono text-[12px] text-ink-dim ${horizonCard}`}>
         {label}
-        n/a
+        <div>n/a</div>
+        <div className="text-[10px]">No setup has been followed for {days} trading day{stat.horizon === '1d' ? '' : 's'} yet.</div>
       </td>
     );
   }
@@ -58,6 +78,9 @@ function HorizonCell({ stat }: { stat: HorizonStat }) {
       </div>
       <div className="font-mono text-[10px] text-ink-3">
         avg <span className={returnColour(stat.avgReturnPct)}>{formatPct(stat.avgReturnPct)}</span> · med {formatPct(stat.medianReturnPct)}
+      </div>
+      <div className="font-mono text-[10px] text-ink-3" data-testid="horizon-basis">
+        after {days} trading day{stat.horizon === '1d' ? '' : 's'}, {stat.n} setup{stat.n === 1 ? '' : 's'}
       </div>
     </td>
   );
@@ -132,7 +155,7 @@ export function TrackRecordView() {
         <>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-ink-3">
             <span>
-              <span className="font-mono text-ink-title">{data.totalOutcomes}</span> resolved signals
+              <span className="font-mono text-ink-title">{withCommas(data.totalOutcomes)}</span> resolved signals
             </span>
             {data.window && (
               <span>
@@ -141,6 +164,14 @@ export function TrackRecordView() {
             )}
             <span>{data.signalTypes.map((t) => t.replace(/_/g, ' ')).join(', ')}</span>
           </div>
+
+          <p className="text-xs leading-relaxed text-ink-3">
+            What this means: each count is a signal the scan wrote, and one stock can write several as its score is re-read, so the
+            counts overlap and are not that many separate trades. Treat the rates as a rough guide to how the scan has behaved, not a forecast.
+          </p>
+          {tierComparisonNote(data.groups) && (
+            <p className="rounded-cell border border-accent-border/60 bg-accent-tint/60 px-3 py-2 text-xs text-accent">{tierComparisonNote(data.groups)}</p>
+          )}
 
           {data.window && daysSince(data.window.to) >= STALE_RECORD_DAYS && (
             <p className="rounded-cell border border-accent-border/60 bg-accent-tint/60 px-3 py-2 text-[12px] text-accent">
@@ -155,7 +186,7 @@ export function TrackRecordView() {
                 <div className="mb-3 flex items-center justify-between">
                   <h2 className="text-[15px] font-semibold text-ink">{statusLabel(group.signalStatus)}</h2>
                   <span className="font-mono text-[11px] text-ink-3">
-                    {group.totalRows} signals{thin ? ' · still measuring' : ''}
+                    {withCommas(group.totalRows)} signals{thin ? ' · still measuring' : ''}
                   </span>
                 </div>
                 {group.newest && (
@@ -194,7 +225,7 @@ export function TrackRecordView() {
           })}
 
           <p className="text-[11px] leading-relaxed text-ink-dim">
-            Measured from the {data.totalOutcomes} signals the engine has labelled with forward returns.
+            Measured from the {withCommas(data.totalOutcomes)} signals the engine has labelled with forward returns.
             Past outcomes do not predict future ones. Nothing here is financial advice.
           </p>
         </>

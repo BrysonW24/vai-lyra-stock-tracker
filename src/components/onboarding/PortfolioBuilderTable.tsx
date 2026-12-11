@@ -1,5 +1,6 @@
 'use client';
 
+import { NO_SHARE_COUNT } from '@/lib/onboarding-save';
 import { PortfolioHolding } from '@/lib/onboarding';
 import { TickerLogo } from '@/components/TickerLogo';
 import { TickerLookupInput, type TickerLookup } from '@/components/onboarding/TickerLookupInput';
@@ -13,6 +14,11 @@ interface PortfolioBuilderTableProps {
   onNext: () => void;
   /** When composed into a combined step, hide the local Continue button. */
   hideContinue?: boolean;
+  /**
+   * The tickers the account already holds. Setup only adds to a book, so a held ticker is not saved
+   * from here: its row says so and asks for no figures.
+   */
+  held?: Set<string> | null;
 }
 
 function formatPrice(price?: number, currency?: string): string {
@@ -21,7 +27,8 @@ function formatPrice(price?: number, currency?: string): string {
   return `${sym}${price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinue }: PortfolioBuilderTableProps) {
+export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinue, held }: PortfolioBuilderTableProps) {
+  const isHeld = (symbol: string) => Boolean(held?.has(symbol.toUpperCase().trim()));
   const add = (r: TickerLookup) => {
     onChange([
       ...portfolio,
@@ -80,10 +87,15 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
                     </button>
                   </div>
                 </div>
-                <div className="mt-1.5 flex gap-2">
+                {isHeld(h.symbol) && (
+                  <p className="mt-1.5 text-xs leading-snug text-ink-2">You already hold {displaySymbol(h.symbol)}. Change it in Portfolio.</p>
+                )}
+                <div className={isHeld(h.symbol) ? 'hidden' : 'mt-1.5 flex gap-2'}>
                   <input
                     inputMode="decimal"
                     placeholder="Qty"
+                    aria-label={`Shares of ${h.symbol}`}
+                    aria-describedby={h.quantity != null && h.quantity > 0 ? undefined : `no-count-${idx}`}
                     value={h.quantity ?? ''}
                     onChange={(e) => update(idx, { quantity: num(e.target.value) })}
                     className="h-7 w-full rounded-cell border border-line-strong bg-well px-2 font-mono text-[12px] tabular-nums text-ink-title placeholder:text-ink-dim outline-none focus:border-accent/50"
@@ -91,12 +103,18 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
                   <input
                     inputMode="decimal"
                     placeholder="Avg buy price"
+                    aria-label={`Average buy price of ${h.symbol}`}
                     value={h.averageBuyPrice ?? ''}
                     onChange={(e) => update(idx, { averageBuyPrice: num(e.target.value) })}
                     className="h-7 w-full rounded-cell border border-line-strong bg-well px-2 font-mono text-[12px] tabular-nums text-ink-title placeholder:text-ink-dim outline-none focus:border-accent/50"
                   />
                 </div>
-                {(cost != null || marketValue != null) && (
+                {!isHeld(h.symbol) && !(h.quantity != null && h.quantity > 0) && (
+                  <p id={`no-count-${idx}`} className="mt-1.5 text-xs leading-snug text-ink-2">
+                    {NO_SHARE_COUNT}
+                  </p>
+                )}
+                {!isHeld(h.symbol) && (cost != null || marketValue != null) && (
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 border-t border-line pt-1.5 font-mono text-[11px] tabular-nums">
                     {cost != null && (
                       <span className="text-ink-3">Cost <span className="font-semibold text-ink-title">{formatPrice(cost, h.currency)}</span></span>
@@ -125,7 +143,7 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
       {!hideContinue && (
         <button
           onClick={onNext}
-          disabled={!portfolio.every(h => h.quantity != null && h.quantity > 0 && h.averageBuyPrice != null && h.averageBuyPrice > 0)}
+          disabled={!portfolio.every(h => isHeld(h.symbol) || (h.quantity != null && h.quantity > 0 && h.averageBuyPrice != null && h.averageBuyPrice > 0))}
           className="min-h-[44px] w-full rounded-cell bg-[image:var(--lyra-cta-gradient)] px-4 py-2.5 text-sm font-semibold uppercase tracking-[0.12em] text-white shadow-[0_10px_24px_-10px_rgba(67,209,139,0.55)] transition hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           Continue

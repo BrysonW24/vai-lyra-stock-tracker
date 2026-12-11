@@ -75,9 +75,11 @@ export function StrategyLab({ signals }: StrategyLabProps) {
       </section>
 
       {/* Main content: left selector, right rules + matches */}
-      <div className="grid gap-3 lg:grid-cols-[300px_minmax(0,1fr)]">
+      {/* Under 1024px this is one column. It is minmax(0,1fr), not the default auto, so the 1,100px
+          matches table scrolls inside its own box and cannot make the whole page slide sideways. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[300px_minmax(0,1fr)]">
         {/* Strategy selector */}
-        <aside className="space-y-2">
+        <aside className="min-w-0 space-y-2">
           {getStrategyList().map((strat) => (
             <button
               key={strat.id}
@@ -117,7 +119,7 @@ export function StrategyLab({ signals }: StrategyLabProps) {
         </aside>
 
         {/* Rules, backtest, and matches */}
-        <div className="space-y-3">
+        <div className="min-w-0 space-y-3">
           {/* Rule set + threshold tweaks */}
           <section className="terminal-panel rounded-panel p-3">
             <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-ink-title">Rule set</h2>
@@ -186,8 +188,9 @@ export function StrategyLab({ signals }: StrategyLabProps) {
                 ['Sample Size', 'How many trades the stats are based on.'],
               ] as const).map(([label, help]) => (
                 <div className="terminal-panel rounded-cell p-2" key={label}>
-                  <div className="flex items-center justify-between">
-                    <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{label}</p>
+                  {/* On a phone the label wraps and "pending" drops under it; a label is only cut from 768px up. */}
+                  <div className="flex items-center justify-between gap-x-2 max-md:flex-wrap">
+                    <p className="text-[9px] uppercase tracking-[0.12em] text-ink-3 max-md:text-xs md:truncate">{label}</p>
                     <span className="font-mono text-[8px] uppercase tracking-[0.1em] text-ink-dim">pending</span>
                   </div>
                   <p className="numeric mt-0.5 font-mono text-sm font-semibold text-ink-dim md:text-base">-</p>

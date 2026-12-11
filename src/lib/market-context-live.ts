@@ -9,6 +9,7 @@
  * table or any error is 'unavailable' with no figures. Never a throw to the page.
  */
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { fxFromAudUsd, type FxRates } from '@/lib/portfolio-totals';
 import {
   demoMarketContext,
   type MarketContextSnapshot,
@@ -17,6 +18,7 @@ import {
 import { getMacroContext, type MacroIndicator, type MacroSnapshot, type MacroStance } from '@/lib/macro-context';
 import { getEconomySnapshot } from '@/lib/economy/snapshot';
 import { periodLabel } from '@/lib/economy/period';
+import { secondaryFigure } from '@/components/economy/economy-format';
 import type { EconomyIndicator } from '@/lib/economy/types';
 
 interface SnapshotRow {
@@ -198,7 +200,8 @@ export function macroRowsFromEconomy(indicators: EconomyIndicator[]): {
   if (liveValue(gdp) && Number.isFinite(gdp.annual)) {
     rows['GDP (YoY)'] = {
       value: `${gdp.annual.toFixed(1)}%`,
-      change: `${signedFixed(gdp.value, 1)}% on the previous quarter`,
+      // One wording for the quarter's own move, shared with the Economy tile (economy-format.ts).
+      change: secondaryFigure(gdp),
       direction: gdp.direction,
       source: 'ABS',
       sourceUrl: gdp.sourceUrl,
@@ -258,6 +261,20 @@ async function readMarketSnapshotRow(): Promise<SnapshotRow | null> {
   } catch {
     return null;
   }
+}
+
+/**
+ * The day's exchange rate for the book's total (board row 297): AUD/USD from the latest hourly market
+ * snapshot, dated by when that snapshot was taken. Null when there is no snapshot or no AUD/USD in it,
+ * in which case the book keeps showing other currencies beside the total rather than guessing a rate.
+ */
+export async function getFxRatesLive(): Promise<FxRates | null> {
+  const row = await readMarketSnapshotRow();
+  if (!row?.payload) return null;
+  const captured = row.captured_at ? new Date(row.captured_at) : null;
+  if (!captured || Number.isNaN(captured.getTime())) return null;
+  const asOf = captured.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'Australia/Sydney' });
+  return fxFromAudUsd(num(row.payload, 'audusd_price'), asOf);
 }
 
 /**

@@ -125,6 +125,9 @@ jobs:
       NOTIFICATION_DISPATCH_SECRET: ${{ secrets.NOTIFICATION_DISPATCH_SECRET }}
       # With reader guides on, holders get the guide instead of the daily digest (reader-guide.yml).
       ENABLE_READER_GUIDE: ${{ vars.ENABLE_READER_GUIDE || 'false' }}
+      # The exactly-once queue (migration 077) for every send in this job: the daily digest and the reviews it
+      # sends. Same default as reader-guide.yml and delivery-canary.yml; off means the pre-queue behaviour.
+      ENABLE_SEND_QUEUE: ${{ vars.ENABLE_SEND_QUEUE || 'false' }}
       ENABLE_GOAL_STANDING: ${{ vars.ENABLE_GOAL_STANDING || 'false' }}
       ENABLE_SCHEDULED_UPDATES: ${{ vars.ENABLE_SCHEDULED_UPDATES || 'false' }}
       ENABLE_DELIVERY_CANARY: ${{ vars.ENABLE_DELIVERY_CANARY || 'false' }}
@@ -164,6 +167,8 @@ jobs:
         run: python -m workers.dividends.main || echo "dividends" >> "$RUNNER_TEMP/worker-failures"
       - name: Scout worker (broad signal -> ideas board)
         run: python -m workers.scout.main || echo "scout" >> "$RUNNER_TEMP/worker-failures"
+      - name: Crossover (families unusually active on one name -> crossover_signals)
+        run: python -m workers.crossover.main || echo "crossover" >> "$RUNNER_TEMP/worker-failures"
 
       # These three run even when an earlier step failed: a broken outcome pass must not also
       # cost the digest and the delivery sweep. The job still ends red.
@@ -308,9 +313,28 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Say in the headline WHICH job failed. schema-drift is red every night until the database link is
+      # fixed, and a headline that is identical for it and for a worker failure hides the second.
+      - name: Name what failed
+        id: which
+        env:
+          DRIFT: ${{ needs.schema-drift.result }}
+          MAINTAIN: ${{ needs.maintain.result }}
+          WINNER: ${{ needs.emerging-winner.result }}
+        run: |
+          bad=""
+          [ "$DRIFT" != "success" ] && [ "$DRIFT" != "skipped" ] && bad="$bad schema-drift"
+          [ "$MAINTAIN" != "success" ] && [ "$MAINTAIN" != "skipped" ] && bad="$bad maintain(workers/digest)"
+          [ "$WINNER" != "success" ] && [ "$WINNER" != "skipped" ] && bad="$bad emerging-winner"
+          bad="${bad# }"
+          if [ "$bad" = "schema-drift" ]; then
+            echo "title=Lyra nightly: schema-drift ONLY (workers, digest and the winner loop passed)" >> "$GITHUB_OUTPUT"
+          else
+            echo "title=Lyra nightly FAILED: ${bad:-unknown}" >> "$GITHUB_OUTPUT"
+          fi
       - uses: ./.github/actions/notify-failure
         with:
-          title: Lyra nightly maintenance FAILED
+          title: ${{ steps.which.outputs.title }}
           detail: >-
             schema-drift=${{ needs.schema-drift.result }} (${{ needs.schema-drift.outputs.summary || 'no detail' }});
             maintain=${{ needs.maintain.result }} (failed workers: ${{ needs.maintain.outputs.failed || 'none' }});

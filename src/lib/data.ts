@@ -8,9 +8,12 @@ import { RISK_READ } from '@/lib/portfolio-actions';
 import { lookupMarketQuote, type MarketQuote } from '@/lib/market/quote';
 import { currencyForSymbol } from '@/lib/symbols';
 import { splitHistories, withSplits } from '@/lib/holding-splits-server';
+import { dayChangeOf } from '@/lib/day-change';
 import { laterDate, readLevel, type SplitHistory } from '@/lib/level-splits';
+import { pickLatestRun } from '@/lib/latest-run';
 import { withPortfolioWeights } from '@/lib/portfolio-totals';
 import dashboardColumns from '@/lib/dashboard-columns.json';
+import { signalChangeLabel } from '@/lib/updates/signal-change-words';
 import type {
   ActionState,
   AlertRow,
@@ -25,6 +28,8 @@ import type {
   TickerSetting,
   WatchlistRow,
 } from '@/types/scanner';
+import { getFxRatesLive } from '@/lib/market-context-live';
+import { getUserConstraints } from '@/lib/ai/user-context';
 
 export type SignalRecord = {
   symbol: string;
@@ -429,6 +434,7 @@ function mapPortfolio(
         suggestedAction: scanned ? suggestion : 'Price only',
         scanned,
         currency: currencyForSymbol(position.symbol, quote?.currency),
+        priceAsOf: signal?.lastUpdated ?? null,
         explanation: explanationFromPayload(overlay?.explanation ?? null, action),
         purchaseDate: position.purchase_date,
         notes: position.notes,
@@ -487,6 +493,7 @@ function mapWatchlist(
         ...(reading?.note ? { levelNote: reading.note } : {}),
         ...(unchecked ? { levelUnchecked: true } : {}),
         currentPrice,
+        dayChangePct: dayChangeOf(scanned, signal?.priceChange1d, quotes.get(item.symbol)?.changePercent),
         distanceToTarget:
           reading?.state === 'as_set' ? (overlay?.distance_to_target_price_pct ?? (quoted != null ? distance : Number.NaN)) : reading?.state === 'converted' ? distance : Number.NaN,
         signalScore: Math.round(overlay?.signal_score ?? signal?.score ?? 0),
@@ -499,6 +506,7 @@ function mapWatchlist(
         // never set (2026-08-14 audit).
         targetSignalScore: item.target_signal_score ?? DEFAULT_TARGET_SIGNAL_SCORE,
         scanned,
+        priceAsOf: signal?.lastUpdated ?? null,
         rsi: signal?.rsi ?? readings?.rsi ?? Number.NaN,
         macdHistogram: signal?.macdHistogram ?? readings?.macdHistogram ?? Number.NaN,
         volumeRatio: signal?.volumeRatio ?? readings?.volumeRatio ?? Number.NaN,
@@ -512,16 +520,14 @@ function mapWatchlist(
 /** Derive recent signal-change rows from the live signal set (largest moves first). */
 function deriveSignalChanges(signals: SignalRow[]): SignalChange[] {
   return signals
-    .filter((signal) => Math.abs(signal.scoreDelta) >= 1)
-    .sort((a, b) => Math.abs(b.scoreDelta) - Math.abs(a.scoreDelta))
+    .map((signal) => ({ signal, label: signalChangeLabel(signal) }))
+    .filter((row): row is { signal: SignalRow; label: string } => row.label !== null && Math.abs(row.signal.scoreDelta) >= 1)
+    .sort((a, b) => Math.abs(b.signal.scoreDelta) - Math.abs(a.signal.scoreDelta))
     .slice(0, 6)
-    .map((signal) => ({
+    .map(({ signal, label }) => ({
       symbol: signal.symbol,
       change: Math.round(signal.scoreDelta),
-      label:
-        signal.scoreDelta > 0
-          ? `score rising - now ${signal.status.replaceAll('_', ' ')}`
-          : `score easing - ${signal.status.replaceAll('_', ' ')}`,
+      label,
       status: signal.scoreDelta > 0 ? 'improving' : signal.scoreDelta < 0 ? 'weakening' : 'neutral',
       at: signal.lastUpdated,
     }));
@@ -706,7 +712,8 @@ export async function getDashboardData(): Promise<DashboardData> {
         .select(RUN_COLUMNS)
         .eq('job_name', SCANNER_JOB_NAME)
         .order('started_at', { ascending: false })
-        .limit(1),
+        // Several, not one: the newest may be a scan still running, and a run the market-hours guard skipped scanned nothing; both are passed over below.
+        .limit(10),
       // The explicit owner filter changes nothing a signed-in user can see (RLS is owner-only) -
       // it lets the read use the (user_id, created_at) index instead of sorting the whole table.
       (userId ? alertsQuery.eq('user_id', userId) : alertsQuery).order('created_at', { ascending: false }).limit(20),
@@ -719,7 +726,8 @@ export async function getDashboardData(): Promise<DashboardData> {
     const retired = new Set(universe.retired ?? []);
     const tickers = mapTickers(universe.tickers);
     const signals = latestSignals(universe.signals, tickers);
-    const latestRun = mapRun(((runsResult.data ?? []) as unknown as RunRecord[])[0] ?? null);
+    const pickedRun = pickLatestRun((runsResult.data ?? []) as unknown as RunRecord[]);
+    const latestRun = { ...mapRun(pickedRun.record), ...(pickedRun.scanning ? { scanning: true } : {}) };
     const alerts = mapAlerts((alertsResult.data ?? []) as unknown as AlertRecord[]);
 
     // Recompute the signal brain from live prices ONCE, up front, and thread the SAME array into
@@ -803,9 +811,14 @@ export async function getDashboardData(): Promise<DashboardData> {
       histories,
     );
 
+    // What every surface needs to draw the same book total: the day's rate and the account's own currency and cash.
+    const [fx, constraints] = await Promise.all([getFxRatesLive().catch(() => null), getUserConstraints().catch(() => null)]);
     return {
       generatedFrom: 'supabase',
       mode: 'supabase',
+      fx,
+      baseCurrency: constraints?.baseCurrency ?? undefined,
+      cashAvailable: typeof constraints?.cashAvailable === 'number' ? constraints.cashAvailable : undefined,
       latestRun,
       signals: liveSignals,
       alerts,

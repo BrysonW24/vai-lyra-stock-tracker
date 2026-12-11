@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { MiniSparkline } from '@/components/ChartPrimitives';
 import { SourceFavicon } from '@/components/SourceFavicon';
@@ -71,14 +72,41 @@ function SampleNote() {
   );
 }
 
-/** Honest body for the macro tabs outside the demo tour - no sample boards on live/solo. */
-function FeedsNotConnected() {
+/**
+ * The inline "Economy page" link (row 621). As an inline-flex 44px box it stretched the line it sat on,
+ * so its sentence broke with a tall gap. It stays inline on the sentence's own line height; the 15px of
+ * padding above and below makes a tap area about 44px tall, and padding on an inline box does not change
+ * the line box. The global touch rule skips links inside a paragraph, so this padding is the tap area.
+ */
+const ECONOMY_LINK = 'inline py-[15px] font-semibold text-accent underline underline-offset-2 [box-decoration-break:clone]';
+
+/**
+ * Honest body for the macro tabs outside the demo tour - no sample boards on live/solo. It says what is true per
+ * tab: the Australian economy figures ARE live (ABS and RBA, the same source the Economy page reads), so that tab
+ * points there; the markets and commodities charts are the part that is not connected.
+ */
+function FeedsNotConnected({ tab }: { tab: 'Economy' | 'Markets' | 'Commodities' }) {
   return (
     <section className="terminal-panel rounded-panel p-4">
-      <p className="text-[12px] text-ink-2">
-        Live FRED / RBA / market feeds are not connected yet. Lyra shows nothing here rather than sample charts
-        dressed as market data - the demo tour carries the illustrative chart pack.
-      </p>
+      {tab === 'Economy' ? (
+        <p className="text-xs text-ink-2">
+          Live ABS and RBA figures are on the{' '}
+          <Link href="/economy" className={ECONOMY_LINK}>
+            Economy page
+          </Link>
+          : growth, living standards, jobs, inflation and the cash rate. No sample charts are shown here as market data.
+        </p>
+      ) : (
+        <p className="text-xs text-ink-2">
+          {tab === 'Markets'
+            ? 'Market charts (yield curves, credit, volatility, global indices) are not connected yet. The RBA cash rate is live on the '
+            : 'Commodity charts are not connected yet. Australian inflation and the cash rate are live on the '}
+          <Link href="/economy" className={ECONOMY_LINK}>
+            Economy page
+          </Link>
+          . Lyra shows nothing here rather than sample charts dressed as market data.
+        </p>
+      )}
     </section>
   );
 }
@@ -113,7 +141,7 @@ export function ChartsTabs({ portfolio, pageMode = 'demo' }: { portfolio: ReactN
 
       {tab === 'Portfolio' && portfolio}
 
-      {tab === 'Economy' && !showSampleBoards && <FeedsNotConnected />}
+      {tab === 'Economy' && !showSampleBoards && <FeedsNotConnected tab="Economy" />}
       {tab === 'Economy' && showSampleBoards && (
         <section className="terminal-panel space-y-2 rounded-panel p-3">
           <Heading>Growth, inflation & labour</Heading>
@@ -126,7 +154,7 @@ export function ChartsTabs({ portfolio, pageMode = 'demo' }: { portfolio: ReactN
         </section>
       )}
 
-      {tab === 'Markets' && !showSampleBoards && <FeedsNotConnected />}
+      {tab === 'Markets' && !showSampleBoards && <FeedsNotConnected tab="Markets" />}
       {tab === 'Markets' && showSampleBoards && (
         <section className="terminal-panel space-y-3 rounded-panel p-3">
           <div>
@@ -170,7 +198,7 @@ export function ChartsTabs({ portfolio, pageMode = 'demo' }: { portfolio: ReactN
         </section>
       )}
 
-      {tab === 'Commodities' && !showSampleBoards && <FeedsNotConnected />}
+      {tab === 'Commodities' && !showSampleBoards && <FeedsNotConnected tab="Commodities" />}
       {tab === 'Commodities' && showSampleBoards && (
         <section className="terminal-panel space-y-2 rounded-panel p-3">
           <Heading>Energy, metals & materials</Heading>

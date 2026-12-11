@@ -8,11 +8,11 @@ import { relativeTime } from '@/lib/format';
 export function PriceAsOfTile({ daily, sample, lastUpdated, final = false }: { daily: boolean; sample: boolean; lastUpdated: string; final?: boolean }) {
   return (
     <div className="rounded-cell border border-line-strong bg-panel p-2">
-      <p className="truncate text-[9px] uppercase tracking-[0.12em] text-ink-3">{daily ? 'Price as of' : 'Last scan'}</p>
-      <p className="truncate text-sm font-semibold md:text-base">
+      <p className="break-words text-[9px] uppercase tracking-[0.12em] text-ink-3">{daily ? 'Price as of' : 'Last scan'}</p>
+      <p className="break-words text-sm font-semibold leading-tight md:text-base">
         {daily && sample ? 'Sample, not read' : daily ? (final ? 'Latest daily close' : 'Latest daily price') : relativeTime(lastUpdated)}
       </p>
-      {daily && !sample && <p className="truncate text-[9px] text-ink-dim">{final ? '' : 'session may still be open - '}fetched {relativeTime(lastUpdated)}</p>}
+      {daily && !sample && <p className="break-words text-[9px] leading-snug text-ink-dim">{final ? '' : 'session may still be open - '}fetched {relativeTime(lastUpdated)}</p>}
     </div>
   );
 }

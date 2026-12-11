@@ -115,7 +115,7 @@ function TvWidget({ config, height }: { config: Record<string, unknown>; height:
       <div ref={ref} className="tradingview-widget-container h-full w-full" />
       {loading && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center bg-panel-deep">
-          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-dim">Loading chart...</span>
+          <span className="font-mono text-[10px] max-md:text-xs uppercase tracking-[0.16em] text-ink-dim">Loading chart...</span>
         </div>
       )}
     </div>
@@ -131,6 +131,8 @@ export function TradingViewChart({
   indicators = DEFAULT_CHART_INDICATORS,
 }: TradingViewChartProps) {
   const [interval, setInterval] = useState<string>('D');
+  // The drawing toolbar is for a trader who wants it; a new reader meets the price first (row 426, V4-026).
+  const [drawing, setDrawing] = useState(false);
 
   const tvSymbol = `${exchange}:${symbol}`.toUpperCase();
 
@@ -153,7 +155,7 @@ export function TradingViewChart({
     style: '1', // candles
     locale: 'en',
     hide_top_toolbar: compact,
-    hide_side_toolbar: compact,
+    hide_side_toolbar: compact || !drawing,
     hide_legend: compact,
     allow_symbol_change: false,
     save_image: false,
@@ -170,7 +172,7 @@ export function TradingViewChart({
           onClick={() => setInterval(iv.code)}
           className={[
             'rounded-cell border font-mono transition',
-            compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-2.5 py-1 text-[11px]',
+            compact ? 'px-1.5 py-0.5 text-[10px] max-md:text-xs' : 'px-2.5 py-1 text-[11px] max-md:text-xs',
             interval === iv.code
               ? 'border-accent bg-accent-tint/80 text-accent'
               : 'border-line-strong bg-panel text-ink-3 hover:text-ink-title',
@@ -187,13 +189,13 @@ export function TradingViewChart({
     return (
       <div className="overflow-hidden rounded-cell border border-line bg-panel-deep">
         <div className="flex items-center justify-between gap-2 border-b border-line px-2 py-1.5">
-          <p className="truncate font-mono text-[10px] uppercase tracking-[0.14em] text-ink-3">
+          <p className="truncate font-mono text-[10px] max-md:text-xs uppercase tracking-[0.14em] text-ink-3">
             {tvSymbol} · live · {studyLabel}
           </p>
           {intervalButtons}
         </div>
         <TvWidget config={config} height={frameHeight} />
-        <p className="border-t border-line px-2 py-1 text-[9px] leading-3 text-ink-dim">
+        <p className="border-t border-line px-2 py-1 text-[9px] max-md:text-xs leading-3 text-ink-dim">
           Live TradingView chart · research only - not financial advice.
         </p>
       </div>
@@ -204,16 +206,29 @@ export function TradingViewChart({
     <section className="terminal-panel overflow-hidden rounded-panel">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Price chart</p>
+          <p className="text-[11px] max-md:text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">Price chart</p>
           <p className="mt-1 font-mono text-xs text-ink-2">
             {companyName ? `${companyName} · ` : ''}{tvSymbol} · {studyLabel} · delayed market data
           </p>
         </div>
-        {intervalButtons}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            aria-pressed={drawing}
+            onClick={() => setDrawing((on) => !on)}
+            className={[
+              'rounded-cell border px-2.5 py-1 font-mono text-[11px] max-md:text-xs transition',
+              drawing ? 'border-accent bg-accent-tint/80 text-accent' : 'border-line-strong bg-panel text-ink-3 hover:text-ink-title',
+            ].join(' ')}
+          >
+            Drawing tools
+          </button>
+          {intervalButtons}
+        </div>
       </div>
       <TvWidget config={config} height={frameHeight} />
       <div className="border-t border-line px-3 py-2">
-        <p className="text-[10px] leading-4 text-ink-3">
+        <p className="text-[10px] max-md:text-xs leading-4 text-ink-3">
           Live chart by TradingView for visual analysis. The signal score, RSI/MACD states and action state below come
           from Lyra&apos;s own fixed rules, not from this chart, so the two can differ. Research only - not financial advice.
         </p>

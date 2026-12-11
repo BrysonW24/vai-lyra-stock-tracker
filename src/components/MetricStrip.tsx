@@ -1,7 +1,7 @@
 'use client';
 
 import { derivePrimeSetups } from '@/lib/prime-setups';
-import { bookTotals, weightText, isPriced, noGainWords, splitsUnchecked } from '@/lib/portfolio-totals';
+import { bookOf, weightText, isPriced, noGainWords, splitsUnchecked } from '@/lib/portfolio-totals';
 import { Activity, BellRing, BriefcaseBusiness, Radar, TrendingDown, TrendingUp, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { DashboardData } from '@/types/scanner';
@@ -100,7 +100,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
   // The strongest riser among ALL scanned names closing in (not only the reader's own watchlist), from the same function the card uses.
   const nearTrigger = closing.approaching[0]?.signal;
 
-  const book = bookTotals(data.portfolio);
+  const book = bookOf(data);
   const topHolding = [...book.holdings].sort((a, b) => b.marketValue - a.marketValue)[0];
   // An old share count can put the wrong holding on top.
   const unchecked = splitsUnchecked(book.holdings);
@@ -118,6 +118,10 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
   // and detail so a dead cron is visible at a glance rather than reading as healthy.
   const runStatus = data.latestRun.status;
   const runFailed = runStatus === 'failed' || runStatus === 'skipped';
+  // The tiles read the last FINISHED run (src/lib/latest-run.ts); `scanning` says a newer one is under way,
+  // and a run that is itself still `running` means none has finished yet, so it has no counts to show.
+  const scanning = data.latestRun.scanning === true;
+  const noFinishedRun = scanning && runStatus === 'running';
   const hoursAgo = scanHoursAgo(data.latestRun.finishedAt);
   const scanStale = data.generatedFrom !== 'demo' && (runFailed || hoursAgo > STALE_AFTER_HOURS);
   const scanTone = scanStale ? (runFailed ? 'text-negative' : 'text-accent') : 'text-ink-2';
@@ -125,7 +129,7 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
     ? `Scan ${runStatus} · ${formatNumber(data.latestRun.tickersScanned, 0)} tickers`
     : scanStale
       ? `Stale · expected about twice an hour`
-      : `${formatNumber(data.latestRun.tickersScanned, 0)} · ${scanTimeframe(data)}`;
+      : `${formatNumber(data.latestRun.tickersScanned, 0)} names · ${scanTimeframe(data) === '1H' ? 'hourly' : scanTimeframe(data) === '1D' ? 'daily' : scanTimeframe(data)}`;
 
   // The sectors the scanned names really span, read from the scores on this screen.
   const categoryOf = new Map((data.tickers ?? []).map((ticker) => [ticker.symbol, ticker.category]));
@@ -138,8 +142,11 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
       icon: TrendingUp,
       faces: [
         { label: 'Strong', value: strong.toString(), detail: `${closingCount} closing in / ${invalidations} risk`, tone: 'text-positive' },
+        // "Top riser" only for a name whose score is really rising; a closing-in name that is not rising yet is said as that.
         nearTrigger
-          ? { label: 'Top riser', value: nearTrigger.symbol, detail: `score ${nearTrigger.score} ${formatSignedNumber(nearTrigger.scoreDelta, 0)}`, tone: 'text-accent' }
+          ? nearTrigger.scoreDelta > 0
+            ? { label: 'Top riser', value: nearTrigger.symbol, detail: `score ${nearTrigger.score} ${formatSignedNumber(nearTrigger.scoreDelta, 0)}`, tone: 'text-accent' }
+            : { label: 'Closing in', value: nearTrigger.symbol, detail: `score ${nearTrigger.score}, not rising yet`, tone: 'text-accent' }
           : { label: 'Top riser', value: '-', detail: 'None rising', tone: 'text-ink-3' },
         { label: 'Risk', value: invalidations.toString(), detail: highestRisk ? `${highestRisk.symbol} ${formatSignedNumber(highestRisk.scoreDelta, 0)}` : 'None', tone: invalidations > 0 ? 'text-negative' : 'text-positive' },
       ],
@@ -155,9 +162,11 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
           : topHolding
           ? { label: 'Largest', value: topHolding.symbol, detail: `${weightText(topHolding)} · ${formatCurrency(topHolding.marketValue, topHolding.currency)}`, tone: 'text-ink-title' }
           : { label: 'Largest', value: '-', detail: noName(false), tone: 'text-ink-3' },
-        bestPerformer
-          ? { label: 'Winner', value: bestPerformer.symbol, detail: `${formatSignedPercent(bestPerformer.unrealisedPnlPercent)} P/L`, tone: bestPerformer.unrealisedPnlPercent >= 0 ? 'text-positive' : 'text-negative' }
-          : { label: 'Winner', value: '-', detail: noName(data.portfolio.some(isPriced)), tone: 'text-ink-3' },
+        // A winner is a holding that is up: with every priced holding down there is none, and the tile
+        // said "WINNER MSFT -4.7%" (board row 575).
+        bestPerformer && bestPerformer.unrealisedPnlPercent > 0
+          ? { label: 'Winner', value: bestPerformer.symbol, detail: `${formatSignedPercent(bestPerformer.unrealisedPnlPercent)} P/L`, tone: 'text-positive' }
+          : { label: 'Winner', value: '-', detail: bestPerformer ? 'None up yet' : noName(data.portfolio.some(isPriced)), tone: 'text-ink-3' },
       ],
     },
     {
@@ -203,9 +212,14 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
             },
           ]
         : [
-            { label: scanStale ? (runFailed ? 'Scan failed' : 'Scan stale') : 'Scan', value: ago(data.latestRun.finishedAt), detail: scanDetail, tone: scanTone, detailTone: scanStale ? scanTone : undefined },
+            // A scan under way has no finish time and no counts yet: say so, and show the last finished one beside it.
+            scanning
+              ? { label: 'Scan', value: 'Running', detail: noFinishedRun ? 'First scan under way' : `Last finished ${ago(data.latestRun.finishedAt)}`, tone: 'text-blue-info' }
+              : { label: scanStale ? (runFailed ? 'Scan failed' : 'Scan stale') : 'Scan', value: ago(data.latestRun.finishedAt), detail: scanDetail, tone: scanTone, detailTone: scanStale ? scanTone : undefined },
             { label: 'Cadence', value: 'Every 30 min', detail: 'Hourly bars for alerts · daily bars for scores', tone: 'text-blue-info' },
-            { label: 'Coverage', value: formatNumber(data.latestRun.tickersScanned, 0), detail: coverage, tone: 'text-ink-title', detailTone: coverage.length > 14 ? 'text-ink-3 max-sm:tracking-tighter' : undefined },
+            noFinishedRun
+              ? { label: 'Coverage', value: '-', detail: 'Counting', tone: 'text-ink-3' }
+              : { label: 'Coverage', value: formatNumber(data.latestRun.tickersScanned, 0), detail: coverage, tone: 'text-ink-title', detailTone: coverage.length > 14 ? 'text-ink-3 max-sm:tracking-tighter' : undefined },
           ],
     },
     {
@@ -213,17 +227,16 @@ export function MetricStrip({ data, soloMode = false }: MetricStripProps) {
       icon: BellRing,
       faces: soloMode
         ? [
-            { label: 'Alerts', value: 'In-console', detail: 'No background delivery', tone: 'text-ink-2' },
-            { label: 'Storage', value: 'Device', detail: 'No destinations collected', tone: 'text-blue-info' },
-            { label: 'Cloud', value: 'Off', detail: 'Solo accountless mode', tone: 'text-ink-3' },
+            // One plain line, not three tiles of internal words (row 454, V4-134).
+            { label: 'Solo', value: 'Saved on this device', detail: 'No alerts are sent from Solo', tone: 'text-ink-2' },
           ]
         : [
-            { label: 'Alerts', value: formatNumber(data.latestRun.alertsSent, 0), detail: `Overlay ${data.latestRun.portfolioOverlaysCreated}/${data.latestRun.watchlistOverlaysCreated}`, tone: 'text-blue-focus' },
+            { label: 'Alerts', value: formatNumber(data.latestRun.alertsSent, 0), detail: `${data.latestRun.portfolioOverlaysCreated} holdings, ${data.latestRun.watchlistOverlaysCreated} watched`, tone: 'text-blue-focus' },
             // A visitor with no account has no alert mode: say so, never the device default (Live).
             signedOut
               ? { label: 'Mode', value: 'No account', detail: 'Sign in for alerts', tone: 'text-ink-2' }
               : { label: 'Mode', value: statusLabel, detail: 'Tap avatar', tone: modeMeta.tone.split(' ').find((c) => c.startsWith('text-')) ?? 'text-ink-2' },
-            { label: 'Delivery', value: 'Telegram', detail: 'Backend bot', tone: 'text-ink-2' },
+            { label: 'Delivery', value: 'Telegram', detail: 'Lyra\u2019s bot', tone: 'text-ink-2' },
           ],
     },
   ];

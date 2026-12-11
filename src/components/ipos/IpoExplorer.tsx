@@ -1,6 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { DEFAULT_DAY_ZONE } from '@/lib/local-day';
+import { deviceTimezone } from '@/lib/timezone';
 import { SourceFavicon } from '@/components/SourceFavicon';
 import { IpoDrawer } from '@/components/ipos/IpoDrawer';
 import { RotatingFaces } from '@/components/RotatingFaces';
@@ -8,6 +10,7 @@ import {
   compareIpoDates,
   ipoCategoryLabel,
   ipoStatusClass,
+  offerPriceLabel,
   type IpoCompany,
   type IpoCategory,
   type IpoStatus,
@@ -25,9 +28,9 @@ interface IpoFace {
 function IpoFaceBlock({ face }: { face: IpoFace }) {
   return (
     <div>
-      <p className="truncate text-[9px] uppercase tracking-[0.08em] text-ink-3">{face.label}</p>
-      <p className={`mt-0.5 truncate font-mono text-sm font-semibold md:text-base ${face.tone}`}>{face.value}</p>
-      <p className="mt-0.5 truncate text-[9px] text-ink-3">{face.detail}</p>
+      <p className="md:truncate text-[9px] max-md:text-xs uppercase tracking-[0.08em] text-ink-3">{face.label}</p>
+      <p className={`mt-0.5 md:truncate font-mono text-sm font-semibold md:text-base ${face.tone}`}>{face.value}</p>
+      <p className="mt-0.5 md:truncate text-[9px] max-md:text-xs text-ink-3">{face.detail}</p>
     </div>
   );
 }
@@ -39,6 +42,11 @@ function billions(usdM: number): string {
   // '$0.0B' read as a measured raise/valuation (2026-08-14 audit).
   if (!Number.isFinite(usdM)) return '-';
   return `$${(usdM / 1000).toFixed(1)}B`;
+}
+/** Sum of the known figures only; NaN (shown as '-') when none is known, never a $0.0B made of unknowns. */
+function sumKnown(values: number[]): number {
+  const known = values.filter((v) => Number.isFinite(v));
+  return known.length ? known.reduce((a, b) => a + b, 0) : Number.NaN;
 }
 /** Sort/sum guard: NaN (untracked) ranks last and adds nothing. */
 function fin(v: number): number {
@@ -55,7 +63,7 @@ interface IpoExplorerProps {
 /** The visible mark on every sample row and tile: no invented figure sits unmarked beside a real company name. */
 function ExampleChip() {
   return (
-    <span data-example-mark className="shrink-0 rounded border border-accent-border/60 bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] font-medium uppercase tracking-[0.08em] text-accent">
+    <span data-example-mark className="shrink-0 rounded border border-accent-border/60 bg-accent-tint px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs font-medium uppercase tracking-[0.08em] text-accent">
       Example, made-up figures
     </span>
   );
@@ -66,6 +74,9 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
   const [categoryFilter, setCategoryFilter] = useState<IpoCategory | 'all'>('all');
   const [sortKey, setSortKey] = useState<SortKey>('ipoDate');
   const [selected, setSelected] = useState<IpoCompany | null>(null);
+  // The server cannot know the reader's zone: the first paint (server and client) is Sydney, the device zone replaces it after mount, so the order never hydrates differently.
+  const [zone, setZone] = useState(DEFAULT_DAY_ZONE);
+  useEffect(() => setZone(deviceTimezone() ?? DEFAULT_DAY_ZONE), []);
 
   const rows = useMemo(() => {
     const filtered = all.filter(
@@ -76,14 +87,14 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
     // Stable "now" per memo so SSR and hydration sort identically within the pass.
     const now = new Date();
     return [...filtered].sort((a, b) => {
-      if (sortKey === 'ipoDate') return compareIpoDates(a, b, now);
+      if (sortKey === 'ipoDate') return compareIpoDates(a, b, now, zone);
       const avRaw = (a[sortKey] ?? Number.NaN) as number;
       const bvRaw = (b[sortKey] ?? Number.NaN) as number;
       const av = Number.isFinite(avRaw) ? avRaw : -Infinity;
       const bv = Number.isFinite(bvRaw) ? bvRaw : -Infinity;
       return bv - av;
     });
-  }, [all, statusFilter, categoryFilter, sortKey]);
+  }, [all, statusFilter, categoryFilter, sortKey, zone]);
 
   const categories: (IpoCategory | 'all')[] = [
     'all', 'ai_infrastructure', 'semiconductor', 'software', 'cloud_data', 'cybersecurity', 'consumer_internet', 'fintech_tech',
@@ -94,21 +105,26 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
   const upcomingIpos = all.filter((i) => i.status === 'upcoming');
   const recentIpos = all.filter((i) => i.status === 'recent');
   const pricedIpos = all.filter((i) => i.status === 'priced');
-  const profitableIpos = all.filter((i) => i.profitable);
+  // Profit is known only where the filing figures are: Finnhub's calendar carries none, and "not shown" is not "no".
+  const profitKnown = all.filter((i) => i.profitable || Number.isFinite(i.netIncomeUsdM ?? Number.NaN));
+  const profitableIpos = profitKnown.filter((i) => i.profitable || (i.netIncomeUsdM ?? 0) > 0);
   const sectorCount = new Set(all.map((i) => i.category)).size;
-  const topIpo = all[0];
+  // The largest KNOWN valuation; with none known there is no top row, not an arbitrary first one.
+  const topIpo = [...all].filter((i) => Number.isFinite(i.valuationUsdM)).sort((a, b) => b.valuationUsdM - a.valuationUsdM)[0];
   const nextUp = [...upcomingIpos].sort((a, b) => a.ipoDate.localeCompare(b.ipoDate))[0];
   const biggestUpcoming = [...upcomingIpos].sort((a, b) => fin(b.valuationUsdM) - fin(a.valuationUsdM))[0];
   const withReturns = all.filter((i) => i.returnSinceIpoPct !== undefined);
   const bestReturn = [...withReturns].sort((a, b) => (b.returnSinceIpoPct ?? 0) - (a.returnSinceIpoPct ?? 0))[0];
   const worstReturn = [...withReturns].sort((a, b) => (a.returnSinceIpoPct ?? 0) - (b.returnSinceIpoPct ?? 0))[0];
   const largestRaise = [...all].sort((a, b) => fin(b.proceedsUsdM) - fin(a.proceedsUsdM))[0];
-  const totalRaisedM = all.reduce((s, i) => s + fin(i.proceedsUsdM), 0);
+  const totalRaisedM = sumKnown(all.map((i) => i.proceedsUsdM));
+  const raisesKnown = all.filter((i) => Number.isFinite(i.proceedsUsdM)).length;
   const fastestGrowth = [...all]
     .filter((i) => i.revenueGrowthPct !== undefined)
     .sort((a, b) => (b.revenueGrowthPct ?? 0) - (a.revenueGrowthPct ?? 0))[0];
-  const top5ValM = all.slice(0, 5).reduce((s, i) => s + fin(i.valuationUsdM), 0);
-  const medianValM = [...all].sort((a, b) => fin(a.valuationUsdM) - fin(b.valuationUsdM))[Math.floor(all.length / 2)]?.valuationUsdM ?? 0;
+  const top5ValM = sumKnown([...all].filter((i) => Number.isFinite(i.valuationUsdM)).sort((a, b) => b.valuationUsdM - a.valuationUsdM).slice(0, 5).map((i) => i.valuationUsdM));
+  const knownVals = all.map((i) => i.valuationUsdM).filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
+  const medianValM = knownVals.length ? knownVals[Math.floor(knownVals.length / 2)] : Number.NaN;
 
   const statTiles: { key: string; faces: IpoFace[] }[] = [
     {
@@ -146,7 +162,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
     {
       key: 'valuation',
       faces: [
-        { label: 'Top valuation', value: billions(topIpo?.valuationUsdM ?? 0), detail: topIpo ? topIpo.companyName : '-', tone: 'text-ink' },
+        { label: 'Top valuation', value: billions(topIpo?.valuationUsdM ?? Number.NaN), detail: topIpo ? topIpo.companyName : '-', tone: 'text-ink' },
         topIpo
           ? { label: 'Who it is', value: topIpo.symbol, detail: ipoCategoryLabel(topIpo.category), tone: 'text-ink-title' }
           : { label: 'Who it is', value: '-', detail: '-', tone: 'text-ink-3' },
@@ -160,17 +176,17 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
         largestRaise
           ? { label: 'Largest raise', value: largestRaise.symbol, detail: billions(largestRaise.proceedsUsdM), tone: 'text-accent' }
           : { label: 'Largest raise', value: '-', detail: '-', tone: 'text-ink-3' },
-        { label: 'Average raise', value: billions(all.length ? totalRaisedM / all.length : 0), detail: 'Per deal', tone: 'text-ink-title' },
+        { label: 'Average raise', value: billions(raisesKnown ? totalRaisedM / raisesKnown : Number.NaN), detail: 'Per deal', tone: 'text-ink-title' },
       ],
     },
     {
       key: 'profitable',
       faces: [
-        { label: 'Profitable', value: profitableIpos.length.toString(), detail: `${Math.round((profitableIpos.length / Math.max(1, all.length)) * 100)}% of the set`, tone: 'text-positive' },
+        { label: 'Profitable', value: profitableIpos.length.toString(), detail: profitKnown.length === 0 ? 'No profit figures in this set' : `${Math.round((profitableIpos.length / profitKnown.length) * 100)}% of the ${profitKnown.length} with figures`, tone: 'text-positive' },
         fastestGrowth
           ? { label: 'Top grower', value: fastestGrowth.symbol, detail: `${formatPercent(fastestGrowth.revenueGrowthPct ?? 0)} revenue YoY`, tone: 'text-positive' }
           : { label: 'Top grower', value: '-', detail: '-', tone: 'text-ink-3' },
-        { label: 'Pre-profit', value: (all.length - profitableIpos.length).toString(), detail: 'Story stage - mind risk', tone: 'text-accent' },
+        { label: 'Pre-profit', value: (profitKnown.length - profitableIpos.length).toString(), detail: profitKnown.length === all.length ? 'Story stage - mind risk' : `${all.length - profitKnown.length} have no profit figures`, tone: 'text-accent' },
       ],
     },
   ];
@@ -186,11 +202,12 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
         </div>
       )}
       {/* Rotating stat tiles - same 3-sided roll as the Command metric strip. */}
-      <section className="grid grid-cols-3 gap-2 md:grid-cols-4 xl:grid-cols-6">
+      {/* Two across on a phone, so a figure and its label are never cut; the tile is as tall as its tallest face. */}
+      <section className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-6">
         {statTiles.map((tile, i) => (
           <div className="terminal-panel rounded-panel p-2" key={tile.key}>
             {source === 'sample' && <ExampleChip />}
-            <RotatingFaces faces={tile.faces.map((face, fi) => <IpoFaceBlock key={fi} face={face} />)} intervalMs={5000} offsetMs={i * 120} />
+            <RotatingFaces faces={tile.faces.map((face, fi) => <IpoFaceBlock key={fi} face={face} />)} intervalMs={5000} offsetMs={i * 120} fitTallest />
           </div>
         ))}
       </section>
@@ -215,13 +232,13 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
           </div>
           {/* h-11 on mobile = the 44px touch floor; sm+ returns to the dense 24px row. */}
           <div className="ml-auto flex w-full flex-nowrap gap-1 font-mono sm:w-auto">
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as IpoStatus | 'all')} className="h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-1.5 text-[10px] text-ink-title outline-none sm:h-6 sm:flex-none">
+            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as IpoStatus | 'all')} className="h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-1.5 text-[10px] max-md:text-xs text-ink-title outline-none sm:h-6 sm:flex-none">
               {statuses.map((s) => <option key={s} value={s}>{s === 'all' ? 'All status' : s}</option>)}
             </select>
-            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value as IpoCategory | 'all')} className="h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-1.5 text-[10px] text-ink-title outline-none sm:h-6 sm:flex-none">
+            <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value as IpoCategory | 'all')} className="h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-1.5 text-[10px] max-md:text-xs text-ink-title outline-none sm:h-6 sm:flex-none">
               {categories.map((c) => <option key={c} value={c}>{c === 'all' ? 'All sectors' : ipoCategoryLabel(c)}</option>)}
             </select>
-            <select value={sortKey} onChange={(e) => setSortKey(e.target.value as SortKey)} className="h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-1.5 text-[10px] text-ink-title outline-none sm:h-6 sm:flex-none">
+            <select value={sortKey} onChange={(e) => setSortKey(e.target.value as SortKey)} className="h-11 min-w-0 flex-1 rounded-cell border border-line-strong bg-panel px-1.5 text-[10px] max-md:text-xs text-ink-title outline-none sm:h-6 sm:flex-none">
               <option value="valuationUsdM">Sort: Valuation</option>
               <option value="proceedsUsdM">Sort: Raised</option>
               {/* Live-synced rows don't carry return columns yet (the sync worker doesn't
@@ -259,15 +276,15 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
                     <div className="flex items-center gap-2">
                       <SourceFavicon domain={ipo.domain} sourceName={ipo.companyName} />
                       <div className="min-w-0">
-                        <p className="truncate font-semibold text-ink">{ipo.companyName}</p>
-                        <p className="text-[10px] text-ink-3">{ipo.symbol}</p>
+                        <p className="md:truncate font-semibold text-ink">{ipo.companyName}</p>
+                        <p className="text-[10px] max-md:text-xs text-ink-3">{ipo.symbol}</p>
                         {source === 'sample' && <ExampleChip />}
                       </div>
                     </div>
                   </td>
                   <td className="px-3 py-2">{ipo.ipoDate}</td>
-                  <td className="px-3 py-2"><span className={`rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-[0.1em] ${ipoStatusClass(ipo.status)}`}>{ipo.status}</span></td>
-                  <td className="px-3 py-2">{formatCurrency(ipo.offerPrice)}</td>
+                  <td className="px-3 py-2"><span className={`rounded-full border px-2 py-0.5 text-[10px] max-md:text-xs uppercase tracking-[0.1em] ${ipoStatusClass(ipo.status)}`}>{ipo.status}</span></td>
+                  <td className="px-3 py-2">{offerPriceLabel(ipo, formatCurrency)}</td>
                   <td className="px-3 py-2">{billions(ipo.proceedsUsdM)}</td>
                   <td className="px-3 py-2 font-semibold text-ink">{billions(ipo.valuationUsdM)}</td>
                   <td className={`px-3 py-2 ${toneClass(ipo.returnSinceIpoPct ?? 0)}`}>{ipo.returnSinceIpoPct !== undefined ? formatSignedPercent(ipo.returnSinceIpoPct) : '-'}</td>
@@ -284,17 +301,17 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
         {/* Mobile cards */}
         <div className="divide-y divide-line md:hidden">
           {rows.map((ipo) => (
-            <button key={ipo.symbol} onClick={() => setSelected(ipo)} className="block w-full px-3 py-3 text-left" type="button">
+            <button key={ipo.symbol} onClick={() => setSelected(ipo)} className="block min-h-11 w-full px-3 py-3 text-left" type="button">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-2">
                   <SourceFavicon domain={ipo.domain} sourceName={ipo.companyName} />
                   <div className="min-w-0">
-                    <p className="truncate font-mono font-semibold text-ink">{ipo.companyName}</p>
-                    <p className="font-mono text-[10px] text-ink-3">{ipo.symbol} · {ipo.ipoDate}</p>
+                    <p className="md:truncate font-mono font-semibold text-ink">{ipo.companyName}</p>
+                    <p className="font-mono text-[10px] max-md:text-xs text-ink-3">{ipo.symbol} · {ipo.ipoDate}</p>
                     {source === 'sample' && <ExampleChip />}
                   </div>
                 </div>
-                <span className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase ${ipoStatusClass(ipo.status)}`}>{ipo.status}</span>
+                <span className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[10px] max-md:text-xs uppercase ${ipoStatusClass(ipo.status)}`}>{ipo.status}</span>
               </div>
               <p className="mt-2 font-mono text-xs text-ink-2">
                 Val {billions(ipo.valuationUsdM)} · Raised {billions(ipo.proceedsUsdM)} · <span className={toneClass(ipo.returnSinceIpoPct ?? 0)}>{ipo.returnSinceIpoPct !== undefined ? formatSignedPercent(ipo.returnSinceIpoPct) : '-'}</span>
@@ -307,7 +324,7 @@ export function IpoExplorer({ ipos: all, source, updatedAt }: IpoExplorerProps) 
             return columns yet, so every Return cell is a dash. Say why, once, instead of
             leaving a wall of unexplained dashes (2026-08-11 audit). */}
         {withReturns.length === 0 && rows.length > 0 && (
-          <p className="border-t border-line px-3 py-2 text-[10px] text-ink-dim">
+          <p className="border-t border-line px-3 py-2 text-[10px] max-md:text-xs text-ink-dim">
             Returns not tracked live yet - the listings sync does not compute first-day or since-IPO returns, so the Return column stays empty rather than showing an invented number.
           </p>
         )}

@@ -24,15 +24,25 @@ import {
 } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { useSplitHistory } from '@/lib/use-split-history';
-import { bookTotals } from '@/lib/portfolio-totals';
+import { bookOf } from '@/lib/portfolio-totals';
+import { readBasis, sinceRead } from '@/components/tickers/ScanDeltaPanel';
 
 /**
  * Real factor card - replaces the fabricated 7-point score sparkline (2026-08-11 audit).
  * The five mini bars ARE the score: each factor's server-computed points as a share of its
- * max (R=RSI, M=MACD, P=price location, T=trend, V=volume), plus the real scan-over-scan
- * delta. Nothing here is interpolated or invented.
+ * max (R=RSI, M=MACD, P=price location, T=trend, V=volume), plus the real change in score
+ * between two reads. Which two (the previous trading day, or the last scan for a row that kept
+ * the stored hourly scan) is printed in words under the figure, where a phone reader sees it.
+ * Nothing here is interpolated or invented.
  */
-function FactorCard({ signal }: { signal: SignalRow }) {
+export function scoreChangeWords(signal: SignalRow, solo: boolean): string {
+  if (readBasis(signal, solo) === 'sample') return 'sample figures';
+  const since = sinceRead(signal, solo);
+  if (signal.scoreDelta === 0) return `unchanged ${since}`;
+  return `${signal.scoreDelta > 0 ? 'up' : 'down'} ${Math.abs(signal.scoreDelta)} ${since}`;
+}
+
+export function FactorCard({ signal, solo }: { signal: SignalRow; solo: boolean }) {
   const factors = buildScoreBreakdown(signal.scoreBreakdown);
   return (
     <Link
@@ -47,6 +57,9 @@ function FactorCard({ signal }: { signal: SignalRow }) {
           {signal.score} {formatSignedNumber(signal.scoreDelta, 0)}
         </span>
       </div>
+      <p className="text-[12px] leading-snug text-ink-3">
+        {scoreChangeWords(signal, solo)}
+      </p>
       <div className="flex h-7 items-end gap-1" title={factors.map((f) => `${f.label} ${f.value}/${f.max}`).join(' · ')}>
         {factors.map((f) => (
           <div key={f.key} className="flex min-w-0 flex-1 flex-col items-center gap-0.5">
@@ -115,17 +128,18 @@ export function ChartsView({ data }: { data: DashboardData }) {
   );
 
   // TRUE book return from cost basis, one currency, priced holdings only (see bookTotals).
-  const book = bookTotals(activeData.portfolio);
-  const priced = book.holdings;
+  const book = bookOf(activeData);
   const pnlTone = book.holdings.some((h) => h.splitCheck) || !Number.isFinite(book.pnl) ? 'text-ink-3' : book.pnl >= 0 ? 'text-positive' : 'text-negative';
 
-  const donutSlices = priced.map((h) => ({ label: h.symbol, value: h.marketValue }));
+  // Shares of the whole total: every holding in it, in the book's currency, so a book in two currencies
+  // never reads "NVDA 100%" with a second holding beside it (audit V5-055).
+  const donutSlices = book.valued.map(({ holding, value }) => ({ label: holding.symbol, value }));
 
   const sectorOf = new Map(activeData.tickers.map((t) => [t.symbol, t.sector]));
   const sectorTotals = new Map<string, number>();
-  for (const h of priced) {
+  for (const { holding: h, value } of book.valued) {
     const sector = sectorOf.get(h.symbol) ?? 'Other';
-    sectorTotals.set(sector, (sectorTotals.get(sector) ?? 0) + h.marketValue);
+    sectorTotals.set(sector, (sectorTotals.get(sector) ?? 0) + value);
   }
   const sectors = [...sectorTotals.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
   const sectorTotal = sectors.reduce((sum, s) => sum + s.value, 0) || 1;
@@ -138,9 +152,24 @@ export function ChartsView({ data }: { data: DashboardData }) {
     ? localWatchlist.length
     : activeData.watchlist.length;
 
-  const portfolio = (
+  // No holdings: one honest card in place of two empty panels and a blank stretch below them.
+  const noBook = activeData.portfolio.length === 0;
+  const emptyBook = (
+    <section className="terminal-panel space-y-2 rounded-panel p-4" data-testid="charts-empty-book">
+      <h2 className="text-sm font-semibold text-ink-title">Your portfolio charts will appear here</h2>
+      <p className="text-sm text-ink-2">
+        Once you add a holding, this tab shows how your money is split across companies and sectors, and the score factors behind each name.
+      </p>
+      <Link href="/holdings" className="inline-flex min-h-11 items-center rounded-cell border border-line-strong bg-panel px-3 text-sm font-semibold text-accent">
+        Add your first holding
+      </Link>
+    </section>
+  );
+
+  const portfolio = noBook && watchSignals.length === 0 ? emptyBook : (
     <div className="space-y-3">
-      <section className="terminal-panel space-y-3 rounded-panel p-3">
+      {noBook && emptyBook}
+      {!noBook && <section className="terminal-panel space-y-3 rounded-panel p-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Your picture</p>
           <p className="font-mono text-[11px] text-ink-3">
@@ -177,14 +206,14 @@ export function ChartsView({ data }: { data: DashboardData }) {
             )}
           </div>
         </div>
-      </section>
+      </section>}
 
       {holdingSignals.length > 0 && (
         <section className="terminal-panel rounded-panel p-3">
           <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Holdings - score factors</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
             {holdingSignals.map((s) => (
-              <FactorCard key={s.symbol} signal={s} />
+              <FactorCard key={s.symbol} signal={s} solo={soloMode} />
             ))}
           </div>
         </section>
@@ -195,7 +224,7 @@ export function ChartsView({ data }: { data: DashboardData }) {
           <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3">Watchlist - score factors</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
             {watchSignals.map((s) => (
-              <FactorCard key={s.symbol} signal={s} />
+              <FactorCard key={s.symbol} signal={s} solo={soloMode} />
             ))}
           </div>
         </section>

@@ -20,10 +20,13 @@ function hueFromString(str: string): number {
 
 /**
  * Company logo for a ticker - the single component every surface uses (tables, drawers,
- * watchlist, onboarding). Resolves through the shared logo router (override -> favicon)
+ * watchlist, onboarding). Resolves through the shared logo router (override -> self-hosted -> letter badge)
  * and walks the source list on error, finally falling back to a deterministic coloured
  * letter badge. Logos render on a contrast-safe light chip so dark marks (e.g. AMD's)
  * stay visible against the dark theme.
+ *
+ * The mark is decoration: every place it is used prints the ticker beside it, so it is hidden from
+ * screen readers. Named, it made a reader hear "Nvidia NVDA" at each of 16 rows on the home (V5-063).
  */
 export function TickerLogo({ symbol, companyName, size = 18 }: TickerLogoProps) {
   const sources = tickerLogoSources(symbol, size);
@@ -38,15 +41,19 @@ export function TickerLogo({ symbol, companyName, size = 18 }: TickerLogoProps) 
   const exhausted = idx >= sources.length;
 
   if (exhausted) {
+    // The letter is decoration (the ticker is printed beside the badge, and the badge is hidden from
+    // screen readers). It paints at half the badge, so it is drawn only where that is 12px or more
+    // (a badge of 24px and up); a smaller badge is the coloured tile alone.
+    const letterPx = Math.round(size * 0.5);
+    const showLetter = letterPx >= 12;
     return (
       <span
         className="grid shrink-0 place-items-center rounded border border-line-strong font-mono font-semibold text-white"
-        style={{ width: dim, height: dim, backgroundColor: `hsl(${hueFromString(symbol)}, 55%, 32%)`, fontSize: `${Math.round(size * 0.5)}px` }}
+        style={{ width: dim, height: dim, backgroundColor: `hsl(${hueFromString(symbol)}, 55%, 32%)`, fontSize: showLetter ? `${letterPx}px` : undefined }}
         title={companyName ?? symbol}
-        aria-label={companyName ?? symbol}
+        aria-hidden="true"
       >
-        {/* The mark is a picture of a logo; the ticker is printed beside it. */}
-        <span aria-hidden="true">{symbol.charAt(0)}</span>
+        {showLetter ? symbol.charAt(0) : null}
       </span>
     );
   }
@@ -58,13 +65,13 @@ export function TickerLogo({ symbol, companyName, size = 18 }: TickerLogoProps) 
       className="grid shrink-0 place-items-center overflow-hidden rounded border border-line-strong bg-white"
       style={{ width: dim, height: dim }}
       title={companyName ?? symbol}
-      aria-label={companyName ?? symbol}
+      aria-hidden="true"
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- logos load from arbitrary brand hosts
           with a runtime fallback chain; next/image can't allow-list every ticker's domain. */}
       <img
         src={sources[idx]}
-        alt={companyName ?? symbol}
+        alt=""
         width={inner}
         height={inner}
         loading="lazy"

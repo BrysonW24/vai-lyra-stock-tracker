@@ -1,3 +1,5 @@
+import Link from 'next/link';
+import { CALENDAR_AHEAD_DAYS } from '@/lib/calendar';
 import { Activity, CalendarClock, Newspaper } from 'lucide-react';
 import type { SignalRow } from '@/types/scanner';
 import type { IntelligenceItem, Sentiment } from '@/lib/intelligence';
@@ -123,7 +125,14 @@ export function TickerInsightsPanel({ signal, news, newsSource, events, eventsSo
             <span className="text-ink-3">({Math.abs(daysFromToday(lastEarnings.date))}d ago)</span>
           </p>
         ) : (
-          <p className="mt-1 text-[11px] leading-snug text-ink-3">No scheduled earnings in the window.</p>
+          // Name the window and where the dates come from: a bare "no scheduled earnings" read as wrong
+          // for a name that reports on a known cycle (row 426, V4-032).
+          <p className="mt-1 text-[11px] leading-snug text-ink-3">
+            No earnings date for {signal.symbol} in the next {CALENDAR_AHEAD_DAYS} days of the calendar.{' '}
+            <Link prefetch={false} href="/calendar" className="text-accent underline underline-offset-2">
+              Open the calendar
+            </Link>
+          </p>
         )}
       </div>
 

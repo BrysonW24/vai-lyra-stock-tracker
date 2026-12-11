@@ -30,7 +30,7 @@ export default async function RadarPage() {
               {!soloMode && (
                 // Audit V1 timeframe disclosure: in full mode the worker stores/alerts on hourly bars
                 // while this radar recomputes the score on daily bars, so the two can legitimately differ.
-                <p className="mt-0.5 font-mono text-[11px] text-ink-dim">
+                <p className="mt-0.5 font-mono text-[11px] max-md:text-xs text-ink-dim">
                   This is a daily view - an intraday alert can show a different score for the same name.
                 </p>
               )}
@@ -53,6 +53,7 @@ export default async function RadarPage() {
             portfolioSymbols={data.portfolio.map((holding) => holding.symbol)}
             watchlistSymbols={data.watchlist.map((item) => item.symbol)}
             soloPersonalize={soloMode}
+            firstView
           />
         </Suspense>
       </div>

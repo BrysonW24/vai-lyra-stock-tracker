@@ -41,6 +41,7 @@ interface IpoRow {
   category?: string;
   status?: string;
   offer_price?: number | string;
+  offer_price_high?: number | string | null;
   shares_offered_m?: number | string;
   proceeds_usd_m?: number | string;
   valuation_usd_m?: number | string;
@@ -57,6 +58,9 @@ interface IpoRow {
   domain?: string | null;
   updated_at?: string | null;
   created_at?: string | null;
+  source_name?: string | null;
+  source_url?: string | null;
+  read_at?: string | null;
 }
 
 const STATUSES: ReadonlySet<string> = new Set(['upcoming', 'priced', 'recent']);
@@ -98,6 +102,7 @@ export function mapIpoRow(row: IpoRow): IpoCompany | null {
     category: (CATEGORIES.has(row.category ?? '') ? row.category : 'uncategorised') as IpoCategory,
     status: (STATUSES.has(row.status ?? '') ? row.status : 'upcoming') as IpoStatus,
     offerPrice,
+    offerPriceHigh: (() => { const high = posNum(row.offer_price_high); return Number.isFinite(high) && high > offerPrice ? high : undefined; })(),
     sharesOfferedM: posNum(row.shares_offered_m),
     proceedsUsdM: posNum(row.proceeds_usd_m),
     valuationUsdM: posNum(row.valuation_usd_m),
@@ -116,6 +121,7 @@ export function mapIpoRow(row: IpoRow): IpoCompany | null {
       : [],
     description: row.description ?? '',
     domain: row.domain ?? '',
+    ...(row.source_name ? { source: { name: row.source_name, url: row.source_url ?? null, readAt: row.read_at ?? null } } : {}),
   };
   return hydrateIpoSeed(seed);
 }

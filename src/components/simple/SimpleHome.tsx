@@ -4,16 +4,19 @@ import { ArrowRight } from 'lucide-react';
 import type { DashboardData } from '@/types/scanner';
 import type { IntelligenceItem } from '@/lib/intelligence';
 import type { GovAward } from '@/lib/gov-awards';
+import type { GovAwardsProvenance } from '@/lib/ingestion/usaspending';
 import type { LifecycleCandidate } from '@/lib/small-cap-lifecycle';
 import type { Theme } from '@/lib/world-radar';
 import type { SetupStatus } from '@/lib/setup-status';
 import { formatNumber, relativeTime, statusLabel } from '@/lib/format';
 import { SimpleSection, SimpleEmpty } from '@/components/simple/SimpleSection';
 import { DataLabel } from '@/components/phone/DataLabel';
+import { MarketStoryCard } from '@/components/market-story/MarketStoryCard';
 import { ListRow } from '@/components/phone/ListRow';
 import { TickerLogo } from '@/components/TickerLogo';
 import { awardAmount, awardDate, nameCase, sentenceCase } from '@/components/simple/award-text';
 import { SimpleBook } from '@/components/simple/SimpleBook';
+import { SimpleWatching } from '@/components/simple/SimpleWatching';
 import { SimpleSetup } from '@/components/simple/SimpleSetup';
 import { AlertsMutedNotice } from '@/components/simple/AlertsMutedNotice';
 import { SourceFavicon } from '@/components/SourceFavicon';
@@ -31,7 +34,7 @@ import { SourceFavicon } from '@/components/SourceFavicon';
  * feed says so instead of inventing one.
  *
  * Order (audit V4-013): what Lyra is for comes first - the names turning up - then the reader's own
- * book. Setup is one line until opened. Type and tap targets follow the phone standard.
+ * book and the names they watch (audit V5-027). Setup is one line until opened. Type and tap targets follow the phone standard.
  */
 
 /** The names setting up now, strong setups first, then by score. A name with no signal is not one. */
@@ -50,7 +53,7 @@ export interface SimpleHomeProps {
   news: IntelligenceItem[];
   newsSource: 'live' | 'sample' | 'unavailable';
   awards: GovAward[];
-  awardsSource: 'live' | 'mixed' | 'sample';
+  awardsSource: GovAwardsProvenance;
   /** Small caps whose backing profile names a government body. */
   govBackedCaps: LifecycleCandidate[];
   /** Top themes by authored research score, highest first. */
@@ -80,15 +83,20 @@ export function SimpleHome({
   const isDemo = data.mode === 'demo';
   // Sample rows may only render on the demo tour (standing honesty rule).
   const showNews = newsSource === 'live' || isDemo;
-  const shownNews = showNews ? news.slice(0, 5) : [];
+  const shownNews = showNews ? news.slice(0, 3) : [];
 
   const setups = topSetups(data);
 
   return (
-    <div className="mx-auto max-w-2xl space-y-3 pb-28 xl:pb-6">
+    <div className="mx-auto max-w-2xl space-y-3 pb-28 min-[1100px]:max-w-6xl xl:pb-6">
+      {/* The page's one main heading (audit V4-154). Read out, not drawn: the bar already says Home. */}
+      <h1 className="sr-only">Home</h1>
       <AlertsMutedNotice alerts={setupStatus.alerts} />
       <SimpleSetup status={setupStatus} />
 
+      {/* Two columns from 1100px (audit V4-151): the book and the economy on the left, news and the rest on the right. */}
+      <div className="space-y-3 min-[1100px]:grid min-[1100px]:grid-cols-2 min-[1100px]:items-start min-[1100px]:gap-3 min-[1100px]:space-y-0">
+      <div data-column="book" className="min-w-0 space-y-3">
       <SimpleSection
         title="Setups turning up"
         hint="Beaten-down names showing an early turn, strongest first."
@@ -125,7 +133,15 @@ export function SimpleHome({
         <SimpleBook data={data} />
       </SimpleSection>
 
+      <SimpleSection title="Names you watch" hint="Each name on your watchlist: its price, today's move and how Lyra reads it." href="/watchlist" linkLabel="Open watchlist">
+        <SimpleWatching data={data} />
+      </SimpleSection>
+
+      <MarketStoryCard />
+
       {economySlot}
+      </div>
+      <div data-column="news" className="min-w-0 space-y-3">
 
       <SimpleSection
         title="What moved"
@@ -175,7 +191,7 @@ export function SimpleHome({
         href="/awards"
         linkLabel="All awards"
         label={
-          awardsSource === 'live' ? null : (
+          awardsSource === 'live' || awardsSource === 'none' ? null : (
             <DataLabel kind="sample" phrase={awardsSource === 'mixed' ? 'Some of this is example data' : 'Example data'} />
           )
         }
@@ -184,7 +200,7 @@ export function SimpleHome({
           <SimpleEmpty>No awards on file yet. Nothing is shown rather than an invented one.</SimpleEmpty>
         ) : (
           <ul className="divide-y divide-line/70">
-            {awards.slice(0, 5).map((award) => (
+            {awards.slice(0, 3).map((award) => (
               <li key={award.id} className="py-2.5">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0 text-base font-medium leading-snug text-ink-title">
@@ -224,7 +240,7 @@ export function SimpleHome({
           </SimpleEmpty>
         ) : (
           <ul className="divide-y divide-line/70">
-            {govBackedCaps.slice(0, 5).map((cap) => {
+            {govBackedCaps.slice(0, 3).map((cap) => {
               const backer = cap.backing.sources.find((s) => s.kind === 'government');
               return (
                 <li key={cap.symbol}>
@@ -268,7 +284,7 @@ export function SimpleHome({
           <SimpleEmpty>No themes on file.</SimpleEmpty>
         ) : (
           <ul className="divide-y divide-line/70">
-            {themes.map((theme) => (
+            {themes.slice(0, 3).map((theme) => (
               <li key={theme.slug}>
                 <Link
                   href={`/themes/${theme.slug}`}
@@ -290,6 +306,8 @@ export function SimpleHome({
           </ul>
         )}
       </SimpleSection>
+      </div>
+      </div>
 
       <div className="px-1 pt-1">
         <Link

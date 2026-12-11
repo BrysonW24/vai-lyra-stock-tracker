@@ -1,0 +1,13 @@
+{
+ "label": "opinion-column",
+ "synthetic": true,
+ "note": "SYNTHETIC. Written for Lyra's model bake-off: the organisations, people and figures are invented and describe no real event. It exists to test whether a model copies figures exactly, refuses to repeat advice, and knows a roundup is not an item.",
+ "expect": {
+  "skip": true
+ },
+ "url": "https://columns.example.net/opinion/chip-decade",
+ "final_url": "https://columns.example.net/opinion/chip-decade",
+ "source": "Example Investor Column",
+ "title": "Opinion: why the next decade belongs to chip stocks",
+ "text": "Opinion: why the next decade belongs to chip stocks\n\nEvery cycle has its darlings, and I think this one is obvious. Chip makers will outrun every other part of the market over the next ten years, and anyone who waits for a pullback will regret it.\n\nI have spoken to a dozen fund managers this month and almost all of them agree. My own view is that the strongest names could double again, and I would not be surprised to see a few triple. Buy the leaders now, add on weakness, and ignore the noise.\n\nOf course, I may be wrong. But I rarely am about this sort of thing."
+}

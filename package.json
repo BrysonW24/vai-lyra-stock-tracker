@@ -1,6 +1,6 @@
 {
   "name": "vai-lyra-stock-tracker",
-  "version": "0.186.22",
+  "version": "0.204.1",
   "private": true,
   "license": "MIT",
   "description": "Hourly tech stock momentum scanner dashboard and Python worker.",
@@ -10,6 +10,7 @@
     "start": "next start",
     "lint": "eslint .",
     "type-check": "tsc --noEmit",
+    "type-check:app": "tsc --noEmit -p tsconfig.app.json",
     "doctor": "node scripts/doctor.mjs",
     "test": "TZ=UTC vitest run",
     "worker:scan": "node scripts/py.mjs -m workers.stock_scanner.main",
@@ -47,6 +48,7 @@
     "check:schema-drift": "node scripts/check-schema-drift.mjs",
     "check:deploy": "node scripts/check-deploy-health.mjs",
     "check:chains": "node scripts/check-skill-chains.mjs",
+    "check:conflicts": "node scripts/check-conflict-markers.mjs",
     "check:client-boundary": "node scripts/check-client-boundary.mjs",
     "test:slot": "node scripts/test-slot.mjs",
     "check:static-routes": "node scripts/check-static-routes.mjs",

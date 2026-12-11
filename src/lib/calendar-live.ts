@@ -9,7 +9,7 @@
  */
 import { isDemoIpoRow } from '@/lib/ipos-demo-rows';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { getDemoCalendarEvents, type CalendarEvent, type EventImportance, type EventType } from '@/lib/calendar';
+import { CALENDAR_AHEAD_DAYS, getDemoCalendarEvents, type CalendarEvent, type EventImportance, type EventType } from '@/lib/calendar';
 
 export interface CalendarDataset {
   events: CalendarEvent[];
@@ -30,6 +30,14 @@ interface EventRow {
   importance?: string;
   updated_at?: string | null;
   created_at?: string | null;
+  source_name?: string | null;
+  source_url?: string | null;
+  read_at?: string | null;
+}
+
+/** The stored origin of a row, or nothing when none was recorded (older rows are never guessed). */
+export function storedSource(row: { source_name?: string | null; source_url?: string | null; read_at?: string | null }): CalendarEvent['source'] | undefined {
+  return row.source_name ? { name: row.source_name, url: row.source_url ?? null, readAt: row.read_at ?? null } : undefined;
 }
 
 const EVENT_TYPES: ReadonlySet<string> = new Set([
@@ -60,6 +68,7 @@ export function mapEventRow(row: EventRow): CalendarEvent | null {
     title: row.title,
     importance: (IMPORTANCE.has(row.importance ?? '') ? row.importance : 'medium') as EventImportance,
     description: row.description ?? null,
+    ...(storedSource(row) ? { source: storedSource(row) } : {}),
   };
 }
 
@@ -71,6 +80,9 @@ interface IpoEventRow {
   valuation_usd_m?: number | string | null;
   updated_at?: string | null;
   created_at?: string | null;
+  source_name?: string | null;
+  source_url?: string | null;
+  read_at?: string | null;
 }
 
 /** IPO listings live in the `ipos` table, not company_events - synthesize their calendar entries. */
@@ -85,6 +97,7 @@ function mapIpoEventRow(row: IpoEventRow): CalendarEvent | null {
     ticker: row.symbol,
     title: `${row.company_name} IPO (${row.symbol})`,
     importance: Number.isFinite(valuation) && (valuation as number) >= 10000 ? 'high' : 'medium',
+    ...(storedSource(row) ? { source: storedSource(row) } : {}),
   };
 }
 
@@ -107,13 +120,13 @@ export async function getCalendarEventsLive(now: Date = new Date()): Promise<Cal
 
   try {
     const from = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const to = new Date(now.getTime() + 35 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const to = new Date(now.getTime() + CALENDAR_AHEAD_DAYS * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const [company, market, ipos] = await Promise.all([
       supabase.from('company_events').select('*').gte('event_date', from).lte('event_date', to).order('event_date').limit(1000),
       // No writer fills this table yet (the worker upserts only company_events) - kept
       // because the schema ships it and a future macro provider lands here for free.
       supabase.from('market_calendar_events').select('*').gte('event_date', from).lte('event_date', to).order('event_date').limit(500),
-      supabase.from('ipos').select('symbol, company_name, ipo_date, valuation_usd_m, created_at, updated_at, category').gte('ipo_date', from).lte('ipo_date', to).limit(200),
+      supabase.from('ipos').select('symbol, company_name, ipo_date, valuation_usd_m, created_at, updated_at, category, source_name, source_url, read_at').gte('ipo_date', from).lte('ipo_date', to).limit(200),
     ]);
     if (company.error || market.error) return unavailable;
 

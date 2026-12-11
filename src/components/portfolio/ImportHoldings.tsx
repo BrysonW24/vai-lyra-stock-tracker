@@ -37,6 +37,7 @@ export function ImportHoldings({ heldSymbols }: { heldSymbols: string[] }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [dragging, setDragging] = useState(false);
 
   const reset = () => {
     setParsed(null);
@@ -112,16 +113,33 @@ export function ImportHoldings({ heldSymbols }: { heldSymbols: string[] }) {
     }
   };
 
-  const small = 'font-mono text-[11px] leading-snug';
+  const small = 'font-mono text-[11px] max-md:text-xs leading-snug';
 
   return (
     <div className="min-w-0 space-y-3">
       <p className="text-xs leading-5 text-ink-2">
         Upload a CSV export from CommSec, Stake or Interactive Brokers. You check the rows before anything is saved.
       </p>
-      <label className="flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-cell border border-line-strong bg-panel px-3 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:bg-line/30 focus-within:ring-1 focus-within:ring-blue-focus/50">
+      <p className={`${small} text-ink-3`} data-import-note="privacy">
+        Your file is read on this device. Only the rows you tick are sent, and only when you press Save; the file itself is never uploaded.
+      </p>
+      <label
+        data-dropzone
+        data-dragging={dragging ? 'true' : 'false'}
+        onDragOver={(event) => {
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDragging(false);
+          void read(event.dataTransfer?.files?.[0]);
+        }}
+        className="flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-cell border border-line-strong bg-panel px-3 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:bg-line/30 focus-within:ring-1 focus-within:ring-blue-focus/50 border-dashed data-[dragging=true]:border-accent data-[dragging=true]:bg-accent-tint"
+      >
         <Upload size={14} />
-        Choose CSV file
+        Choose CSV file or drop it here
         <input
           type="file"
           accept=".csv,text/csv"
@@ -132,6 +150,12 @@ export function ImportHoldings({ heldSymbols }: { heldSymbols: string[] }) {
           }}
         />
       </label>
+      <p className={`${small} text-ink-3`} data-import-note="tax">
+        This records what you bought, as the file shows it. It is not tax advice: for tax, use your broker&apos;s own statements.
+      </p>
+      <p className={`${small} text-ink-3`} data-import-note="pilot">
+        Lyra is in pilot. Check each row against your broker before you rely on it.
+      </p>
 
       {error && (
         <p role="alert" className={`${small} rounded-cell border border-negative/40 bg-negative/10 p-2 text-negative`}>
@@ -168,7 +192,7 @@ export function ImportHoldings({ heldSymbols }: { heldSymbols: string[] }) {
                     <span className="min-w-0 flex-1 font-mono">
                       <span className="block text-sm font-semibold text-ink">{symbol}</span>
                       {lots.map((lot) => (
-                        <span key={`${lot.purchaseDate}-${lot.averageBuyPrice}`} className="block break-words text-[11px] text-ink-3">
+                        <span key={`${lot.purchaseDate}-${lot.averageBuyPrice}`} className="block break-words text-[11px] max-md:text-xs text-ink-3">
                           {lot.quantity.toLocaleString('en-AU', { maximumFractionDigits: 4 })} at{' '}
                           {lot.averageBuyPrice.toLocaleString('en-AU', { maximumFractionDigits: 4 })}
                           {lot.purchaseDate ? ` on ${lot.purchaseDate}` : ''}
@@ -184,7 +208,7 @@ export function ImportHoldings({ heldSymbols }: { heldSymbols: string[] }) {
 
           {parsed.issues.length > 0 && (
             <div className="rounded-cell border border-accent-border/60 bg-accent-tint/40 p-2.5">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-accent">Left out</p>
+              <p className="text-[10px] max-md:text-xs font-semibold uppercase tracking-[0.14em] text-accent">Left out</p>
               <ul className={`${small} mt-1 space-y-1 break-words text-ink-2`}>
                 {parsed.issues.map((issue, index) => (
                   <li key={`${issue.line}-${index}`}>

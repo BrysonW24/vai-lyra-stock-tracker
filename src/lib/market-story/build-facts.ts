@@ -88,7 +88,12 @@ const FAMILY_WORDS: Record<StoryCrossover['families'][number]['family'], string>
   news: 'news',
 };
 
+/** A gap in the news that was read: a day cut at the limit, a day that failed, or the whole read. `at` is an instant inside the UTC day, formatted for the reader in their own zone. */
+export interface NewsNote { kind: 'cut' | 'unread' | 'all'; at?: string; limit?: number }
+
 export interface StoryInputs {
+  /** Solo has no Lyra scan, so a fact read from its price data never names one (row 600). */
+  solo?: boolean;
   now: Date;
   timeZone: string;
   snapshot: StorySnapshot | null;
@@ -100,7 +105,13 @@ export interface StoryInputs {
   headlines: StoryHeadline[];
   official: StoryOfficialItem[];
   crossovers: StoryCrossover[];
-  /** ISO instant of the previous market close. A headline published before it cannot explain today's move. */
+  /** What could not be read or was cut when the news was fetched; shown with the story, never hidden. */
+  newsNotes?: NewsNote[];
+  /**
+   * ISO instant of the previous market close. A headline published before it cannot explain today's move.
+   * null means NO such filter: headlines are then limited only by their age, so it fails open. The API
+   * (/api/market-story, payloadForStory) always sets it, on market days and weekends alike.
+   */
   previousCloseAt: string | null;
 }
 
@@ -232,9 +243,11 @@ function whyFacts(input: StoryInputs, moved: Fact[]): Fact[] {
       return name.length >= 4 && name.toUpperCase() !== sym && new RegExp(`\\b${escape(name)}\\b`, 'i').test(text);
     });
   const closeMs = input.previousCloseAt ? new Date(input.previousCloseAt).getTime() : null;
-  const afterClose = (iso: string) => closeMs === null || new Date(iso).getTime() >= closeMs;
+  // With the close before the session described, that close IS the window (a Friday headline is still
+  // fair on a Tuesday after a holiday Monday, 80 hours on). Without one, fall back to the age cap.
+  const withinWindow = (iso: string) => (closeMs === null ? ageHours(iso, input.now) <= HEADLINE_MAX_AGE_HOURS : new Date(iso).getTime() >= closeMs);
   const out: Fact[] = [];
-  const fresh = input.headlines.filter((h) => ageHours(h.at, input.now) >= 0 && ageHours(h.at, input.now) <= HEADLINE_MAX_AGE_HOURS && afterClose(h.at) && /^https?:\/\//.test(h.url));
+  const fresh = input.headlines.filter((h) => ageHours(h.at, input.now) >= 0 && withinWindow(h.at) && /^https:\/\//.test(h.url));
   for (const h of fresh) {
     const syms = mentions(h.headline);
     if (syms.length === 0 && !(marketMoved && /\b(stocks?|markets?|wall street|nasdaq|s&p|dow|fed|yields?|oil|inflation)\b/i.test(h.headline))) continue;
@@ -251,7 +264,7 @@ function whyFacts(input: StoryInputs, moved: Fact[]): Fact[] {
     });
   }
   for (const o of input.official) {
-    if (ageHours(o.at, input.now) < 0 || ageHours(o.at, input.now) > HEADLINE_MAX_AGE_HOURS || !afterClose(o.at) || !/^https?:\/\//.test(o.url)) continue;
+    if (ageHours(o.at, input.now) < 0 || !withinWindow(o.at) || !/^https:\/\//.test(o.url)) continue;
     const syms = (o.symbols ?? []).map((s) => s.toUpperCase());
     const relevant = syms.length > 0 ? syms.some((s) => movedSymbols.has(s)) : marketMoved;
     if (!relevant) continue;
@@ -291,28 +304,39 @@ function yoursFacts(input: StoryInputs): Fact[] {
       symbols: [sym],
     };
   });
-  const book = new Set(symbols);
-  facts.push(...crossoverFacts(input.crossovers, book, 'yours'));
   return facts;
 }
 
-/** A crossover on a name in the reader's book (beat 3) or on a theme (beat 2). Links come from the stored sources only. */
-export function crossoverFacts(crossovers: StoryCrossover[], book: Set<string>, beat: 'yours'): Fact[] {
+/** "uranium-mining" -> "Uranium mining": a theme is shown by name, never by its slug. */
+function themeName(slug: string): string {
+  const words = slug.replace(/[-_]+/g, ' ').trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : slug;
+}
+
+/**
+ * Beat "agree": a name in the reader's book, or a theme, where independent source families line up.
+ * Own beat, never "why": it says sources agree, not that they are the cause. Only https links are used.
+ * The count printed is the number of families that are listed (each with a safe link); a crossover whose
+ * stored k differs from that is dropped, so the page can never say "5 sources" and name two.
+ */
+export function crossoverFacts(crossovers: StoryCrossover[], book: Set<string>): Fact[] {
   const out: Fact[] = [];
   for (const c of crossovers) {
     const id = c.subject.id.toUpperCase();
     const isName = c.subject.kind === 'symbol';
-    if (isName ? !book.has(id) : false) continue;
-    const links: FactSource[] = c.families.flatMap((f) => f.sources).filter((s) => /^https?:\/\//i.test(s.url)).map((s) => ({ name: s.name, url: s.url }));
-    if (links.length === 0 || c.k < 1) continue;
-    const families = c.families.filter((f) => f.sources.length > 0).map((f) => FAMILY_WORDS[f.family]);
-    const readAt = c.families.flatMap((f) => f.sources.map((s) => s.readAt)).sort().at(-1) ?? c.windowEnd;
+    if (isName && !book.has(id)) continue;
+    const safe = (url: string): boolean => /^https:\/\//i.test(url);
+    const listed = c.families.filter((f) => f.sources.some((s) => safe(s.url)));
+    const links: FactSource[] = listed.flatMap((f) => f.sources).filter((s) => safe(s.url)).map((s) => ({ name: s.name, url: s.url }));
+    if (links.length === 0 || c.k < 1 || listed.length !== c.k) continue;
+    const families = listed.map((f) => FAMILY_WORDS[f.family]);
+    const readAt = listed.flatMap((f) => f.sources.filter((s) => safe(s.url)).map((s) => s.readAt)).sort().at(-1) ?? c.windowEnd;
     out.push({
       id: `crossover:${c.subject.kind}:${id}:${c.windowEnd}`,
       kind: 'crossover',
-      beat: isName ? beat : 'why',
-      text: `${c.k} ${c.k === 1 ? 'source' : 'sources'} active on ${isName ? id : c.subject.id} in the ${c.windowTradingDays} trading days to ${c.windowEnd}: ${families.join(', ')}.`,
-      values: { count: c.k, window: c.windowTradingDays },
+      beat: 'agree',
+      text: `${listed.length} ${listed.length === 1 ? 'source' : 'sources'} active on ${isName ? id : themeName(c.subject.id)} in the ${c.windowTradingDays} trading days to ${formatCalendarDate(c.windowEnd)}: ${families.join(', ')}.`,
+      values: { count: listed.length, window: c.windowTradingDays },
       observedAt: readAt,
       source: links[0],
       moreSources: links.slice(1),
@@ -348,5 +372,7 @@ function nextFacts(input: StoryInputs): Fact[] {
 export function buildFacts(raw: StoryInputs): Fact[] {
   const input: StoryInputs = { ...raw, signals: raw.signals.filter((s) => s.dataSource === 'live'), catalysts: raw.catalysts.filter((c) => c.dataSource === 'live') };
   const moved = [...movedFacts(input), ...nameMoveFacts(input)];
-  return [...moved, ...whyFacts(input, moved), ...yoursFacts(input), ...nextFacts(input)];
+  const { symbols } = focusSymbols(input);
+  const agree = crossoverFacts(input.crossovers, new Set(symbols));
+  return [...moved, ...whyFacts(input, moved), ...agree, ...yoursFacts(input), ...nextFacts(input)];
 }

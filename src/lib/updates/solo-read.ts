@@ -10,6 +10,7 @@
 import { isStrongSetup, strongSetups } from '@/lib/strong-setups';
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { computeSessionFacts, currentSession, type SessionFacts, type SessionRow } from '@/lib/updates/facts';
+import { describeMove, formatMove, moveSide } from '@/lib/updates/flat-band';
 import type { FigureBlock, PublishedRead } from '@/lib/updates/store';
 
 const TTL = 4 * 86_400;
@@ -18,7 +19,6 @@ const RETRY_AFTER = 300;
 const NAMES_SHOWN = 12;
 
 const change = (row: SessionRow) => (row.stock_candles[0]!.close / row.stock_candles[1]!.close - 1) * 100;
-const signed = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)}%`;
 const names = (rows: SessionRow[]) => {
   const shown = rows.slice(0, NAMES_SHOWN).map((row) => row.symbol);
   return rows.length > shown.length ? `${shown.join(', ')} and ${rows.length - shown.length} more` : shown.join(', ');
@@ -33,9 +33,11 @@ function median(values: number[]): number {
 
 export function soloFigures(facts: SessionFacts): FigureBlock[] {
   const moves = facts.rows.map((row) => ({ row, move: change(row) })).sort((a, b) => b.move - a.move);
-  const up = moves.filter((item) => item.move > 0);
-  const down = moves.filter((item) => item.move < 0).reverse();
-  const line = (item: { row: SessionRow; move: number }) => `${item.row.symbol} ${signed(item.move)}`;
+  // Up, down or flat by the same band as the written read (flat-band.ts): a move inside it is
+  // flat, so the two sites count one session the same way and no name is listed as "-0.0%".
+  const up = moves.filter((item) => moveSide(item.move) === 'up');
+  const down = moves.filter((item) => moveSide(item.move) === 'down').reverse();
+  const line = (item: { row: SessionRow; move: number }) => `${item.row.symbol} ${describeMove(item.move)}`;
   const status = (row: SessionRow, bar: 0 | 1) => row.stock_signals[bar]!.signal_status;
   const strong = strongSetups(facts.rows, (row) => status(row, 0));
   return [
@@ -43,8 +45,8 @@ export function soloFigures(facts: SessionFacts): FigureBlock[] {
       title: 'The session',
       lines: [
         `${facts.rows.length} of ${facts.listed} listed names read.`,
-        `${up.length} closed higher, ${down.length} lower, ${moves.length - up.length - down.length} unchanged.`,
-        `Middle move ${signed(median(moves.map((item) => item.move)))}.`,
+        `${up.length} closed higher, ${down.length} lower, ${moves.length - up.length - down.length} flat.`,
+        `Middle move ${formatMove(median(moves.map((item) => item.move)))}.`,
       ],
     },
     {
@@ -79,7 +81,9 @@ let working: Promise<PublishedRead | null> | null = null;
 async function work(): Promise<PublishedRead | null> {
   const session = await currentSession();
   if (!session) return null;
-  const key = `solo-read:v1:${session}`;
+  // v2: the figures' wording changed (a flat band, the word "flat"). A read kept under v1 carries
+  // the old count and would otherwise be shown until its session is replaced.
+  const key = `solo-read:v2:${session}`;
   const kept = await cacheGet<PublishedRead | { failed: true } | { behind: PublishedRead }>(key);
   // A kept read is only good if it is for the session it is kept under. One that is not (kept by an
   // older build, or written while prices were behind) is worked out again, not shown for days.

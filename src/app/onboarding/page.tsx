@@ -1,29 +1,47 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   createInitialOnboardingState,
-  SETUP_PATHS,
   OnboardingState,
-  SetupPath,
+  DEFAULT_ALERTS,
+  type AlertPreferences,
+  type CapitalContext,
   WatchlistItem,
   calculateSetupCompleteness,
   effectiveStepsFor,
 } from '@/lib/onboarding';
-import { accountSave } from '@/lib/account-save';
-import { loadSavedProfile } from '@/lib/saved-profile';
+import { accountSave, onDemoTour } from '@/lib/account-save';
+import { loadSavedProfile, loadSavedSetup } from '@/lib/saved-profile';
+import { getPushSupportStatus } from '@/lib/push/client';
 import { syncOperatorProfile } from '@/lib/sync-onboarding';
 import { saveLocalHoldings, loadLocalHoldings } from '@/lib/local-portfolio';
 import { saveLocalWatchlist, loadLocalWatchlist } from '@/lib/local-watchlist';
 import { saveAlertPrefsWithStatus, resolveOnboardingAlertMode, type AlertMode } from '@/lib/alert-prefs';
-import { classifySaveResponse, shouldBlockCompletion } from '@/lib/onboarding-save';
-import { saveOnboardingBeat, type Beat } from '@/lib/onboarding-beat';
-import { saveOnboardingSummary } from '@/lib/onboarding-summary';
+import {
+  alertsAnswered,
+  alreadyHeldNotice,
+  answeredProfile,
+  capitalAnswered,
+  classifySaveResponse,
+  holdingsToSave,
+  noCountFailure,
+  holdingsToAdd,
+  heldOnDevice,
+  loadHeldTickers,
+  pushIsGranted,
+  profileAnswered,
+  shouldBlockCompletion,
+  strategyAnswered,
+} from '@/lib/onboarding-save';
+import { merged, saveOnboardingBeat, type Beat } from '@/lib/onboarding-beat';
+import { loadOnboardingSummary, markSetupAnswered, saveOnboardingSummary } from '@/lib/onboarding-summary';
+import Link from 'next/link';
 import { loadOnboardingProgress, saveOnboardingProgress, clearOnboardingProgress } from '@/lib/onboarding-progress';
 import { isSupabaseConfigured, createSupabaseBrowserClient } from '@/lib/supabase/client';
+import { ChangeSetupMenu } from '@/components/onboarding/ChangeSetupMenu';
 import { OnboardingShell } from '@/components/onboarding/OnboardingShell';
-import { WelcomeHero } from '@/components/onboarding/WelcomeHero';
 import { OperatorProfileForm } from '@/components/onboarding/OperatorProfileForm';
 import { MarketUniverseSelector } from '@/components/onboarding/MarketUniverseSelector';
 import { InterestChecklist } from '@/components/preferences/InterestChecklist';
@@ -33,13 +51,9 @@ import { PortfolioBuilderTable } from '@/components/onboarding/PortfolioBuilderT
 import { CapitalContextForm } from '@/components/onboarding/CapitalContextForm';
 import { AlertPreferencePanel } from '@/components/onboarding/AlertPreferencePanel';
 import { SetupSummaryCard } from '@/components/onboarding/SetupSummaryCard';
-import { TradeSnapshotExplainer } from '@/components/onboarding/TradeSnapshotExplainer';
-import { MomentumPulse } from '@/components/onboarding/MomentumPulse';
 import { TickerConstellation } from '@/components/onboarding/TickerConstellation';
 import { GlassPortfolioStack } from '@/components/onboarding/GlassPortfolioStack';
 import { StrategyPicker, type StrategyValue } from '@/components/onboarding/StrategyPicker';
-import { ActivationSequence } from '@/components/activation/ActivationSequence';
-import { LyraReveal } from '@/components/activation/LyraReveal';
 import { SceneSlider } from '@/components/activation/SceneSlider';
 import { SetupCompleteBeat } from '@/components/activation/SetupCompleteBeat';
 import { AddToHomeScreenStep } from '@/components/onboarding/AddToHomeScreenStep';
@@ -54,14 +68,99 @@ import { saveDemoCarryover, loadDemoCarryover, clearDemoCarryover } from '@/lib/
  */
 const BEAT_STEPS: Record<Beat, number> = {
   profile: 2,
+  markets: 3,
   watchlist: 4,
   holdings: 5,
+  strategy: 10,
   capital: 7,
   alerts: 8,
 };
 
+/**
+ * Rows 514, 523, 451 (founder, 11 Dec): the first run is the setup questions and nothing else - no
+ * reveal, no feature tour, no path picker, no explainer, no summary, no install lesson. Every real
+ * question is asked up front, in this order, each with "Skip for now", and the last one lands home.
+ */
+const QUESTION_STEPS = [2, 3, 4, 5, 10, 7, 8];
+const STEP_BEAT: Record<number, Beat> = { 2: 'profile', 3: 'markets', 4: 'watchlist', 5: 'holdings', 10: 'strategy', 7: 'capital', 8: 'alerts' };
+/** The summary step, kept only so a checkpoint saved on it before this change can still finish. */
+const OLD_SUMMARY_STEP = 9;
+
 /** The question after each one, in the order the setup checklist lists them. None means home. */
 const NEXT_BEAT: Partial<Record<Beat, Beat>> = { holdings: 'watchlist', watchlist: 'profile' };
+
+/** One answer as text that ignores key order and unset fields, to tell "left as it opened" from "changed". */
+const fingerprint = (answer: object | undefined) =>
+  JSON.stringify(
+    Object.entries(answer ?? {})
+      .filter(([, value]) => value !== undefined)
+      .sort(([a], [b]) => a.localeCompare(b)),
+  );
+
+/** What the Money or Alerts question opened on. `firstAnswer`: nothing was saved, so Continue saves what is shown. */
+interface OpenedAnswer {
+  beat: Beat;
+  firstAnswer: boolean;
+  shown: string;
+  alerts?: AlertPreferences;
+  /** The saved answer could not be read. Continue is refused: it would write this screen's defaults over it. */
+  unread: boolean;
+  /** Push is saved on, and shows off only because this browser has not granted it. Written back as saved. */
+  savedPush?: boolean;
+  /** The saved currency could not be read: the one shown is a stand-in, written only if the reader picks one. */
+  currencyUnread?: boolean;
+}
+
+const UNREAD_SAVED = 'Could not read your saved answers. Try again.';
+
+// The Money and Alerts questions open on the saved answer, never on blank defaults, and remember
+// what they opened on so an untouched Continue writes nothing over it.
+async function openOnSaved(beat: Beat, base: OnboardingState, opened: { current: OpenedAnswer | null }): Promise<OnboardingState> {
+  if (beat === 'watchlist') {
+    // The watchlist opens on the names already kept: this device's list, or the account's when signed in.
+    let kept: WatchlistItem[] = loadLocalWatchlist().map((w) => ({ symbol: w.symbol, targetBuyPrice: w.targetBuyPrice, notes: w.notes }));
+    if (isSupabaseConfigured() && !onDemoTour()) {
+      try {
+        const supabase = createSupabaseBrowserClient();
+        const { data, error } = supabase ? await supabase.from('watchlist_items').select('symbol, target_price').eq('is_active', true) : { data: null, error: true };
+        if (!error && Array.isArray(data)) {
+          kept = data.map((row: { symbol: string; target_price: number | null }) => ({ symbol: row.symbol, targetBuyPrice: row.target_price ?? undefined }));
+        }
+      } catch {
+        /* the device copy stays */
+      }
+    }
+    const have = new Set(base.watchlist.map((w) => w.symbol.toUpperCase()));
+    return { ...base, watchlist: [...base.watchlist, ...kept.filter((w) => !have.has(w.symbol.toUpperCase()))] };
+  }
+  if (beat !== 'capital' && beat !== 'alerts') return base;
+  const saved = await loadSavedSetup(onDemoTour());
+  if (beat === 'capital') {
+    const capital: CapitalContext = { ...(saved.capital.state === 'saved' ? saved.capital.value : (base.capital ?? {})) };
+    // The account's currency can be saved while every money figure is unanswered, so it is read on its
+    // own. AUD is the default only when the account has none. When it cannot be read, AUD is shown as
+    // a stand-in and is not written (the form commits AUD itself when the field is empty).
+    const known = saved.currency.state === 'saved' ? saved.currency.value : saved.capital.state === 'saved' ? saved.capital.value.baseCurrency : undefined;
+    const currencyUnread = !known && saved.currency.state === 'unknown';
+    capital.baseCurrency = known ?? (currencyUnread ? 'AUD' : capital.baseCurrency || 'AUD');
+    opened.current = { beat, firstAnswer: saved.capital.state === 'none', shown: fingerprint(capital), unread: saved.capital.state === 'unknown', currencyUnread };
+    return { ...base, capital };
+  }
+  const alerts: AlertPreferences = { ...(saved.alerts.state === 'saved' ? saved.alerts.value : (base.alerts ?? DEFAULT_ALERTS)) };
+  // The panel turns Push off when this browser has not granted it; same reason. The saved choice is
+  // kept aside, so saving another switch does not write this browser's "off" over it.
+  const savedPush = saved.alerts.state === 'saved' && alerts.pushEnabled && getPushSupportStatus().permission !== 'granted';
+  if (alerts.pushEnabled && getPushSupportStatus().permission !== 'granted') alerts.pushEnabled = false;
+  opened.current = {
+    beat,
+    firstAnswer: saved.alerts.state === 'none',
+    shown: fingerprint(alerts),
+    alerts,
+    unread: saved.alerts.state === 'unknown',
+    ...(savedPush ? { savedPush: true } : {}),
+  };
+  return { ...base, alerts };
+}
 
 function logActivation(event: string, detail: { step?: number; path?: string } = {}): void {
   try {
@@ -76,12 +175,26 @@ function logActivation(event: string, detail: { step?: number; path?: string } =
   }
 }
 
+/** On the tour nothing reaches an account. Say so up front, with the way to change that. */
+function NotSignedInNotice() {
+  return (
+    <div className="rounded-cell border border-line-strong bg-panel px-3 pt-2 text-sm leading-snug text-ink-2">
+      <p>You are not signed in, so these answers are saved on this device only.</p>
+      <Link href="/auth/signup" className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-2">
+        Sign up to save them to an account
+      </Link>
+    </div>
+  );
+}
+
 export default function OnboardingPage() {
   const router = useRouter();
   const [state, setState] = useState<OnboardingState | null>(null);
-  const [currentStep, setCurrentStep] = useState<number>(1);
-  const [phase, setPhase] = useState<'reveal' | 'primer' | 'questionnaire' | 'homescreen' | 'complete' | 'carryover'>('reveal');
+  const [currentStep, setCurrentStep] = useState<number>(QUESTION_STEPS[0]);
+  const [phase, setPhase] = useState<'questionnaire' | 'homescreen' | 'complete' | 'carryover'>('questionnaire');
   const [isSaving, setIsSaving] = useState(false);
+  /** Read once on mount, where the effect runs a single time. */
+  const goHome = useRef(() => router.replace('/'));
   const [hydrated, setHydrated] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   /**
@@ -91,7 +204,49 @@ export default function OnboardingPage() {
    * checklist question, and returns home after the last one.
    */
   const [singleBeat, setSingleBeat] = useState<Beat | null>(null);
+  /** `?replay=1` ("Change my setup"): pick one answer to change, never the whole flow from blanks. */
+  const [changing, setChanging] = useState(false);
+  /** Opened from "Change my setup": the visit ends after this one question instead of moving on to the next. */
+  const onlyThisBeat = useRef(false);
+  const opened = useRef<OpenedAnswer | null>(null);
+  /** The saved Money or Alerts answer could not be read, so this visit can save nothing until it is. */
+  const [unreadSaved, setUnreadSaved] = useState(false);
+  /** Counts reads of the saved answer, so the question is drawn afresh on what a retry found. */
+  const [readAttempt, setReadAttempt] = useState(0);
+  const [rereading, setRereading] = useState(false);
+  const retryButton = useRef<HTMLButtonElement | null>(null);
+  /** Whether the reader moved the Push switch, or picked a currency, on this visit. */
+  const pushTouched = useRef(false);
+  const currencyPicked = useRef(false);
+
   const addedHoldings = useRef(new Set<string>());
+  /**
+   * The tickers the account already holds; null until read, or when it cannot be. The whole setup
+   * only adds to a book: a held ticker is left alone and its row says so.
+   */
+  const [heldTickers, setHeldTickers] = useState<Set<string> | null>(null);
+  /** The book is kept on this device (Solo, or the demo tour): one row per ticker, so no second lot. */
+  const [bookOnDevice, setBookOnDevice] = useState(false);
+  /** The reader moved the Push switch on this visit, on a browser that has granted Push. */
+  const pushChanged = useRef(false);
+
+  // Read once which tickers the account already holds, so the holdings step can say so beside one.
+  useEffect(() => {
+    const demoTour = typeof document !== 'undefined' && /(?:^|;\s*)lyra_demo=1(?:;|$)/.test(document.cookie);
+    if (!isSupabaseConfigured() || demoTour) {
+      // On a device the book is read where it lives. Setup leaves a ticker already in it alone.
+      setBookOnDevice(true);
+      setHeldTickers(heldOnDevice(loadLocalHoldings()));
+      return;
+    }
+    let live = true;
+    void loadHeldTickers().then((held) => {
+      if (live && held) setHeldTickers((known) => new Set([...(known ?? []), ...held]));
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   // Mount: resume from a saved checkpoint if one exists (so a returning user picks up where they
   // left off), otherwise start a fresh setup. Done in an effect (client-only) to avoid an SSR/
@@ -102,6 +257,14 @@ export default function OnboardingPage() {
     // drop the resume checkpoint so the reveal plays again instead of resuming mid-flow.
     if (params?.get('fresh') === '1') {
       clearOnboardingProgress();
+    }
+    // ?replay=1 is "Change my setup". The questionnaire starts from blank defaults, and finishing
+    // it writes those over a saved book and saved answers - so a returning reader gets the list of
+    // single questions instead, each of which saves only its own answer.
+    if (params?.get('replay') === '1' && !params.get('beat')) {
+      setChanging(true);
+      setHydrated(true);
+      return;
     }
     // ?beat=homescreen deep-links straight to the Add-to-Home-Screen beat - for reviewing,
     // demos and screenshots without replaying the questionnaire. Preview-only: its onDone just
@@ -127,11 +290,15 @@ export default function OnboardingPage() {
         setSingleBeat(beat as Beat);
         setHydrated(true);
       };
+      onlyThisBeat.current = params?.get('only') === '1';
       // The profile question opens on the saved answers, so Next cannot replace them unseen.
       if (beat === 'profile') {
         void loadSavedProfile().then((saved) => show(saved ? { ...base, profile: saved } : base));
       } else {
-        show(base);
+        void openOnSaved(beat as Beat, base, opened).then((loaded) => {
+          setUnreadSaved(Boolean(opened.current?.unread));
+          show(loaded);
+        });
       }
       return;
     }
@@ -139,9 +306,22 @@ export default function OnboardingPage() {
     const saved = loadOnboardingProgress();
     const carried = isSupabaseConfigured() ? loadDemoCarryover() : null;
     if (saved) {
+      // A checkpoint saved before the questions-only first run: the tour and the welcome open on the
+      // first question, the trade-snapshot explainer on the question after it, and a finished setup
+      // waiting on the install lesson goes home.
+      const finishedPhase = saved.phase === 'homescreen' || saved.phase === 'complete';
+      // Row 595: on a device whose setup is not marked done, that old checkpoint is not a finished
+      // setup - going home left "Set up my console" with nowhere to go. It opens the questions.
+      if (finishedPhase && (isSupabaseConfigured() || loadOnboardingSummary()?.onboarded)) {
+        clearOnboardingProgress();
+        goHome.current();
+        return;
+      }
+      if (finishedPhase) clearOnboardingProgress();
+      const step = finishedPhase ? QUESTION_STEPS[0] : saved.currentStep === 6 ? 7 : QUESTION_STEPS.includes(saved.currentStep) || saved.currentStep === OLD_SUMMARY_STEP ? saved.currentStep : QUESTION_STEPS[0];
       setState(saved.state);
-      setCurrentStep(saved.currentStep);
-      setPhase(saved.phase);
+      setCurrentStep(step);
+      setPhase('questionnaire');
     } else if (carried) {
       // Post-signup demo carryover: the visitor built a FULL setup in the read-only demo tour.
       // Rehydrate all of it and fast-path - skip the reveal + primer they already saw and land on
@@ -190,19 +370,15 @@ export default function OnboardingPage() {
     }
   }, [hydrated, state, currentStep, phase]);
 
+  if (hydrated && changing) {
+    return <ChangeSetupMenu soloMode={!isSupabaseConfigured()} />;
+  }
   if (!hydrated || !state) {
     return null;
   }
 
-  // Grand-opening Lyra reveal, then the feature primer, then the setup questionnaire.
-  if (phase === 'reveal') {
-    return <LyraReveal onDone={() => setPhase('primer')} />;
-  }
-  if (phase === 'primer') {
-    return <ActivationSequence mode="intro" onDone={() => setPhase('questionnaire')} />;
-  }
   if (phase === 'homescreen') {
-    // Final beat: put Lyra on the Home Screen (functional on iPhone - push alerts need it).
+    // Preview only (?beat=homescreen): the first run no longer ends here. Final beat: put Lyra on the Home Screen (functional on iPhone - push alerts need it).
     // Clears the checkpoint on the way out so a later visit starts clean.
     return (
       <AddToHomeScreenStep
@@ -220,20 +396,26 @@ export default function OnboardingPage() {
   // Disqualifier: a user who has never traded skips the portfolio (5) and
   // trade-snapshot (6) steps, since they have no holdings to enter.
   const neverTraded = state.profile?.tradedBefore === 'no';
-  const effectiveSteps = effectiveStepsFor(state.path, neverTraded);
+  const effectiveSteps = [
+    ...effectiveStepsFor(state.path, neverTraded).filter((step) => QUESTION_STEPS.includes(step)),
+    ...(currentStep === OLD_SUMMARY_STEP ? [OLD_SUMMARY_STEP] : []),
+  ];
 
   const stepIndex = effectiveSteps.indexOf(currentStep);
   const totalStepsInPath = effectiveSteps.length;
 
-  const handleChoosePath = (path: SetupPath) => {
-    const steps = SETUP_PATHS[path].steps;
-    // Mark Welcome (steps[0]) complete and advance to the first real step of the chosen path.
-    setState({ ...createInitialOnboardingState(path), completedSteps: [steps[0]] });
-    setCurrentStep(steps[1] ?? steps[0]);
-    logActivation('path_chosen', { path });
+
+  // Nothing is known of the saved answer, so what is on screen is this page's defaults: saving one
+  // changed switch would write every default over the saved row. Continue points at "Try again".
+  const refusedUnread = () => {
+    if (!singleBeat || opened.current?.beat !== singleBeat || !opened.current.unread) return false;
+    retryButton.current?.focus();
+    retryButton.current?.scrollIntoView?.({ block: 'center' });
+    return true;
   };
 
   const handleNext = () => {
+    if (refusedUnread()) return;
     // Position-based within the effective (possibly disqualifier-trimmed) step list.
     const idx = effectiveSteps.indexOf(currentStep);
     const next = idx >= 0 ? effectiveSteps[idx + 1] ?? null : null;
@@ -248,7 +430,45 @@ export default function OnboardingPage() {
     }
     if (next !== null) {
       setCurrentStep(next);
+      return;
     }
+    // The last question: save and go home. No summary screen in between.
+    void handleFinish();
+  };
+
+  /**
+   * "Skip for now": this question's answer goes back to blank, is not saved, and is listed on home
+   * under "Make Lyra yours" (and in Change my setup) until it is answered. The last one lands home.
+   */
+  const handleSkip = () => {
+    const beat = STEP_BEAT[currentStep];
+    if (!beat || isSaving) return;
+    const blank = createInitialOnboardingState(state.path);
+    const cleared: Partial<OnboardingState> = {
+      profile: { profile: blank.profile },
+      markets: { marketUniverse: blank.marketUniverse, capTiers: undefined },
+      watchlist: { watchlist: [] },
+      holdings: { portfolio: [] },
+      strategy: { strategy: blank.strategy },
+      capital: { capital: undefined },
+      alerts: { alerts: blank.alerts },
+    }[beat];
+    const skippedState: OnboardingState = {
+      ...state,
+      ...cleared,
+      completedSteps: state.completedSteps.filter((step) => step !== currentStep),
+      skipped: Array.from(new Set([...(state.skipped ?? []), beat])),
+    };
+    setState(skippedState);
+    logActivation('step_skipped', { step: currentStep, path: state.path });
+    // Skipping the experience question leaves "never traded" unknown, so every later question stays.
+    const steps = effectiveStepsFor(skippedState.path, skippedState.profile?.tradedBefore === 'no').filter((step) => QUESTION_STEPS.includes(step));
+    const next = steps[steps.indexOf(currentStep) + 1];
+    if (next !== undefined) {
+      setCurrentStep(next);
+      return;
+    }
+    void handleFinish(skippedState);
   };
 
   const handleBack = () => {
@@ -267,6 +487,22 @@ export default function OnboardingPage() {
     }
   };
 
+  /**
+   * Whether this person already has a saved setup, so this is a second run of the questionnaire.
+   * On a device: its setup snapshot. On an account: the "finished setup" mark, or saved answers. If
+   * neither can be read this is treated as a first run, which is what it nearly always is.
+   */
+  const alreadySetUp = async (localMode: boolean): Promise<boolean> => {
+    if (localMode) return Boolean(loadOnboardingSummary()?.onboarded);
+    try {
+      const session = await createSupabaseBrowserClient()?.auth.getSession?.();
+      if (session?.data.session?.user.user_metadata?.onboarded) return true;
+    } catch {
+      /* fall through to the saved answers */
+    }
+    return (await loadSavedProfile()) !== null;
+  };
+
   const markOnboarded = async (demoTour: boolean): Promise<boolean> => {
     if (!isSupabaseConfigured() || demoTour) return true;
     let markError: string | null = null;
@@ -279,7 +515,7 @@ export default function OnboardingPage() {
     }
     if (markError) {
       console.warn('Failed to mark account onboarded:', markError);
-      setSaveError('Your setup saved, but we could not mark it complete. Tap Finish to retry.');
+      setSaveError('Your setup saved, but we could not mark it complete. Tap Continue to retry.');
       return false;
     }
     return true;
@@ -293,7 +529,25 @@ export default function OnboardingPage() {
   // One deferred question: save that answer only, then on to the next question, or home after the
   // last one - no Add-to-Home-Screen lesson, no success interstitial.
   const finishBeat = async (beat: Beat, demoTour: boolean, localMode: boolean) => {
-    const failed = await saveOnboardingBeat(beat, state, { localMode, demoTour, added: addedHoldings.current });
+    const was = opened.current?.beat === beat ? opened.current : null;
+    if (refusedUnread()) return;
+    const shownNow = beat === 'capital' ? fingerprint(state.capital) : beat === 'alerts' ? fingerprint(state.alerts) : '';
+    let toSave = state;
+    if (beat === 'alerts' && state.alerts && was?.savedPush && !pushTouched.current) {
+      toSave = { ...state, alerts: { ...state.alerts, pushEnabled: true } };
+    }
+    if (beat === 'capital' && state.capital && was?.currencyUnread && !currencyPicked.current) {
+      const capital = { ...state.capital };
+      delete capital.baseCurrency;
+      toSave = { ...state, capital };
+    }
+    const failed = await saveOnboardingBeat(beat, toSave, {
+      localMode,
+      demoTour,
+      added: addedHoldings.current,
+      untouched: Boolean(was && !was.firstAnswer && was.shown === shownNow),
+      openedAlerts: was?.alerts,
+    });
     if (shouldBlockCompletion(failed)) {
       setSaveError(`We could not save ${failed.join(', ')}. Your entries are kept - check your connection and tap Continue to retry.`);
       return;
@@ -301,8 +555,9 @@ export default function OnboardingPage() {
     if (!(await markOnboarded(demoTour))) return;
     if (localMode) stampDeviceOnboarded();
     clearOnboardingProgress();
+    markSetupAnswered(beat);
     logActivation('beat_completed', { step: currentStep });
-    const next = NEXT_BEAT[beat];
+    const next = onlyThisBeat.current ? undefined : NEXT_BEAT[beat];
     if (!next) {
       router.replace('/');
       return;
@@ -317,7 +572,27 @@ export default function OnboardingPage() {
     setCurrentStep(BEAT_STEPS[next]);
   };
 
-  const handleFinish = async () => {
+  // Reads the saved answer again after a failed read. What the reader typed stays only if the read
+  // fails again; once it works the question opens on the saved answer, as it would have.
+  const retryRead = async () => {
+    if (!singleBeat || !state || rereading) return;
+    setRereading(true);
+    try {
+      const loaded = await openOnSaved(singleBeat, state, opened);
+      pushTouched.current = false;
+      currencyPicked.current = false;
+      setUnreadSaved(Boolean(opened.current?.unread));
+      setState(loaded);
+      setReadAttempt((attempt) => attempt + 1);
+    } finally {
+      setRereading(false);
+    }
+  };
+
+  const onScreen = state;
+  /** `given`: the answers as they stand after a skip, which this render's state does not hold yet. */
+  const handleFinish = async (given?: OnboardingState) => {
+    const state = given ?? onScreen;
     if (isSaving) return;
     setIsSaving(true);
     setSaveError(null);
@@ -327,7 +602,7 @@ export default function OnboardingPage() {
     // demo tour skips cloud writes entirely (the local persistence below is the demo's truth)
     // and completes like the unconfigured demo does. A signed-in user never carries this cookie
     // through onboarding, so live saves are unaffected.
-    const demoTour = typeof document !== 'undefined' && /(?:^|;\s*)lyra_demo=1(?:;|$)/.test(document.cookie);
+    const demoTour = onDemoTour();
     const localMode = !isSupabaseConfigured() || demoTour;
 
     if (singleBeat) {
@@ -374,13 +649,34 @@ export default function OnboardingPage() {
     };
 
     try {
+      // Running setup AGAIN (board row 494): someone who already has a saved setup keeps it. Only what
+      // they answered in this run is written, never this run's blank defaults, and a book is added to.
+      const returning = await alreadySetUp(localMode);
+      // A skipped question writes nothing: no blank and no default goes over what is saved.
+      const skipped = new Set<Beat>(state.skipped ?? []);
+      const keepProfile = (returning && !profileAnswered(state.profile)) || skipped.has('profile');
+      const keepCapital = (returning && !capitalAnswered(state.capital)) || skipped.has('capital');
+      const pushGranted = pushIsGranted();
+      const keepAlerts = (returning && !alertsAnswered(state.alerts, { granted: pushGranted, changed: pushChanged.current })) || skipped.has('alerts');
+      const profileToSave = keepProfile ? undefined : returning ? answeredProfile(state.profile) : state.profile;
+      const capitalToSave = keepCapital ? undefined : state.capital;
+      // On a browser that has not granted Push the step shows it off by itself. A second run sends the
+      // other choices without it, so that "off" is never written over a saved "on".
+      const alertsToSave = keepAlerts
+        ? undefined
+        : returning && state.alerts && !pushGranted && !pushChanged.current
+          ? ({ ...state.alerts, pushEnabled: undefined } as unknown as AlertPreferences)
+          : state.alerts;
+      const strategyToSave = (returning && !strategyAnswered(state.strategy)) || skipped.has('strategy') ? undefined : state.strategy;
+
       // Sync operator profile + capital + strategy + alerts so AI can ground on user constraints.
-      if (isSupabaseConfigured() && !demoTour && state.profile) {
+      if (isSupabaseConfigured() && !demoTour && state.profile && (profileToSave || capitalToSave || alertsToSave || strategyToSave)) {
         const completeness = calculateSetupCompleteness(state);
-        const result = await syncOperatorProfile(state.profile, completeness.percentage, {
-          capital: state.capital,
-          alerts: state.alerts,
-          strategy: state.strategy,
+        // A second run starts from blanks, so its completeness figure would lower the saved one.
+        const result = await syncOperatorProfile(profileToSave, returning ? undefined : completeness.percentage, {
+          capital: capitalToSave,
+          alerts: alertsToSave,
+          strategy: strategyToSave,
         });
         if (!result.ok && !result.demo) {
           console.error('[onboarding] profile/capital/alerts did not save to the cloud:', result.error);
@@ -417,18 +713,28 @@ export default function OnboardingPage() {
         realFailures.push(`${customFailures} typed ${customFailures === 1 ? 'ticker' : 'tickers'}`);
       }
 
-      // Submit portfolio holdings using the atomic REPLACE endpoint, capturing the result.
+      // Submit the typed holdings. The endpoint only adds: it never drops a holding that was not
+      // typed here and never changes one already held. An empty list is not sent at all.
       // Skipped on the session-less demo tour (would 401); saveLocalHoldings below is its truth.
-      if (state.portfolio.length > 0 && !demoTour) {
+      // A ticker already held is not sent: setup only adds, and the endpoint leaves a held ticker
+      // alone as well, naming it back when this page did not know it was held.
+      const notHeld = holdingsToAdd(state.portfolio, heldTickers, addedHoldings.current);
+      // A row with no share count is not saved and is named, never saved as one share.
+      const { ready: readyHoldings, noCount } = holdingsToSave(notHeld);
+      realFailures.push(...noCountFailure(noCount));
+      let leftAlone: string[] = [];
+      if (readyHoldings.length > 0 && !demoTour) {
         try {
           const res = await accountSave('/api/portfolio', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              holdings: state.portfolio.map(h => ({
+              holdings: readyHoldings.map(h => ({
                 symbol: h.symbol,
-                quantity: h.quantity || 1, // Will be validated by UI and API
-                averageBuyPrice: h.averageBuyPrice || 0, // Will be validated by UI and API
+                quantity: h.quantity,
+                // A blank price is sent as no price, never as 0: the account keeps the holding with
+                // no cost saved. (It used to send 0, which the API refused as a free position.)
+                averageBuyPrice: h.averageBuyPrice && h.averageBuyPrice > 0 ? h.averageBuyPrice : null,
                 purchaseDate: h.purchaseDate,
                 notes: h.notes,
               })),
@@ -436,55 +742,75 @@ export default function OnboardingPage() {
           });
           const body = await res.json().catch(() => ({}));
           if (classifySaveResponse({ ok: res.ok, body }) === 'failed') {
-            console.error('Failed to replace portfolio:', body?.error || `HTTP ${res.status}`);
+            console.error('Failed to save holdings:', body?.error || `HTTP ${res.status}`);
             realFailures.push('your portfolio holdings');
-          } else if (Array.isArray(body.skipped) && body.skipped.length > 0) {
-            // The server saved the rest; these never landed, so say which.
-            realFailures.push(`holdings for ${body.skipped.join(', ')} (check the ticker, quantity and price)`);
+          } else {
+            for (const symbol of Array.isArray(body.added) ? (body.added as string[]) : []) addedHoldings.current.add(symbol.toUpperCase().trim());
+            if (Array.isArray(body.alreadyHeld) && body.alreadyHeld.length > 0) {
+              leftAlone = (body.alreadyHeld as string[]).map((symbol) => symbol.toUpperCase().trim());
+              setHeldTickers((known) => new Set([...(known ?? []), ...leftAlone]));
+            }
+            if (Array.isArray(body.skipped) && body.skipped.length > 0) {
+              // The server saved the rest; these never landed, so say which.
+              realFailures.push(`holdings for ${body.skipped.join(', ')} (check the ticker, quantity and price)`);
+            }
           }
         } catch (error) {
-          console.error('Failed to replace portfolio:', error);
+          console.error('Failed to save holdings:', error);
           realFailures.push('your portfolio holdings');
         }
       }
 
       // Demo mode has no DB, so /api/portfolio above no-ops. Persist the entered holdings
       // locally so the command centre surfaces the user's real book, not the demo one.
-      if (
-        localMode &&
-        !saveLocalHoldings(
-          state.portfolio.map((holding) => ({
-            symbol: holding.symbol,
-            quantity: holding.quantity || 1,
-            averageBuyPrice: holding.averageBuyPrice || 0,
-            purchaseDate: holding.purchaseDate,
-            notes: holding.notes,
-          })),
-        )
-      ) {
-        realFailures.push('your portfolio on this device');
+      // They are ADDED to the book on this device (a ticker already on it is left alone); nothing
+      // typed means nothing written. This used to write the questionnaire's list as the whole book,
+      // so finishing with nothing typed emptied a saved book.
+      const typedHoldings = readyHoldings.map((holding) => ({
+        symbol: holding.symbol,
+        quantity: holding.quantity,
+        // On this device 0 is how a holding with no cost is stored (Portfolio reads it as "No cost saved").
+        averageBuyPrice: holding.averageBuyPrice || 0,
+        purchaseDate: holding.purchaseDate,
+        notes: holding.notes,
+      }));
+      if (localMode && typedHoldings.length > 0) {
+        // Read again at the moment of saving: a ticker put on this device since the step was drawn
+        // (another tab) is left alone too, and named before finishing like one on an account.
+        const book = loadLocalHoldings();
+        const onDevice = heldOnDevice(book);
+        const fresh = typedHoldings.filter((holding) => !onDevice.has(holding.symbol.toUpperCase().trim()));
+        const kept = typedHoldings.filter((holding) => onDevice.has(holding.symbol.toUpperCase().trim())).map((holding) => holding.symbol.toUpperCase().trim());
+        if (kept.length > 0) {
+          leftAlone = [...leftAlone, ...kept];
+          setHeldTickers((known) => new Set([...(known ?? []), ...kept]));
+        }
+        if (fresh.length > 0) {
+          if (saveLocalHoldings(merged(book, fresh))) for (const holding of fresh) addedHoldings.current.add(holding.symbol.toUpperCase().trim());
+          else realFailures.push('your portfolio on this device');
+        }
       }
 
       // Same demo fallback for the watchlist (including typed universe tickers) - without
       // this, /api/watchlist answered {demo:true} and DROPPED every item while the banner
       // showed "Watchlist done". Live mode ignores it: the DB rows above are the truth.
-      if (
-        localMode &&
-        !saveLocalWatchlist([
-          ...state.watchlist.map((item) => ({
-            symbol: item.symbol,
-            targetBuyPrice: item.targetBuyPrice,
-            notes: item.notes,
-          })),
-          ...dedupedCustomTickers.map((symbol) => ({ symbol })),
-        ])
-      ) {
+      // Added to the saved list in the same way, for the same reason.
+      const typedWatchlist = [
+        ...state.watchlist.map((item) => ({
+          symbol: item.symbol,
+          targetBuyPrice: item.targetBuyPrice,
+          notes: item.notes,
+        })),
+        ...dedupedCustomTickers.map((symbol) => ({ symbol })),
+      ];
+      if (localMode && typedWatchlist.length > 0 && !saveLocalWatchlist(merged(loadLocalWatchlist(), typedWatchlist))) {
         realFailures.push('your watchlist on this device');
       }
 
       // Seed the in-app alert controls from the onboarding alert choices - previously the
       // panel choices went nowhere in demo mode and the alert badge ignored them entirely.
-      if (state.alerts) {
+      // A second run that left the alert choices as they opened keeps the saved alert mode.
+      if (state.alerts && !keepAlerts) {
         const mode: AlertMode = resolveOnboardingAlertMode({
           localMode,
           strongSetupAlerts: state.alerts.strongSetupAlerts,
@@ -513,12 +839,18 @@ export default function OnboardingPage() {
       }
 
       // Any real save failure: do NOT advance to the success beat and do NOT clear the resumable
-      // checkpoint. Surface an inline retry message so the user can press Finish again - their
+      // checkpoint. Surface an inline retry message so the user can press Continue again - their
       // entered data is still in state and still checkpointed.
       if (shouldBlockCompletion(realFailures)) {
         setSaveError(
-          `We could not save ${realFailures.join(', ')}. Your entries are kept - check your connection and tap Finish to retry.`,
+          `We could not save ${realFailures.join(', ')}. Your entries are kept - check your connection and tap Continue to retry.`,
         );
+        return;
+      }
+      // The book could not be read when the holdings were typed, so the reader was never told a ticker
+      // was already held. Say it once before finishing; the next tap does not send it again.
+      if (leftAlone.length > 0) {
+        setSaveError(`${alreadyHeldNotice(leftAlone)} Everything else is saved - tap Continue to carry on.`);
         return;
       }
 
@@ -527,22 +859,34 @@ export default function OnboardingPage() {
       if (!(await markOnboarded(demoTour))) return;
 
       // Snapshot the choices so the command centre personalises (no perpetual "New here?").
+      // On a second run the saved snapshot is the base, and this run's answers go over it.
+      const kept = returning ? loadOnboardingSummary() : null;
+      const profileNow = kept ? { ...kept.profile, ...answeredProfile(state.profile) } : state.profile;
+      const typedWatchCount = new Set([
+        ...state.watchlist.map((item) => item.symbol.toUpperCase().trim()),
+        ...dedupedCustomTickers,
+      ]).size;
       const summarySaved = saveOnboardingSummary({
         onboarded: true,
-        tradedBefore: state.profile?.tradedBefore === 'no' ? 'no' : 'yes',
-        portfolioCount: state.portfolio.length,
-        watchlistCount: new Set([
-          ...state.watchlist.map((item) => item.symbol.toUpperCase().trim()),
-          ...dedupedCustomTickers,
-        ]).size,
-        experienceLevel: state.profile?.experienceLevel,
-        riskComfort: state.profile?.riskComfort,
-        profile: state.profile,
-        capital: state.capital,
+        tradedBefore: profileNow?.tradedBefore ? (profileNow.tradedBefore === 'no' ? 'no' : 'yes') : (kept?.tradedBefore ?? 'yes'),
+        // The book is added to, so on this device the count is what is now saved.
+        portfolioCount: localMode ? loadLocalHoldings().length : Math.max(kept?.portfolioCount ?? 0, state.portfolio.length),
+        watchlistCount: localMode ? loadLocalWatchlist().length : Math.max(kept?.watchlistCount ?? 0, typedWatchCount),
+        experienceLevel: profileNow?.experienceLevel ?? kept?.experienceLevel,
+        riskComfort: profileNow?.riskComfort ?? kept?.riskComfort,
+        profile: profileNow,
+        capital: keepCapital && kept ? kept.capital : state.capital,
+        // Still to answer: skipped now, or skipped before and not answered on this run.
+        skipped: Array.from(
+          new Set([
+            ...(kept?.skipped ?? []).filter((beat) => !state.completedSteps.includes(BEAT_STEPS[beat])),
+            ...skipped,
+          ]),
+        ),
       });
       if (localMode && !summarySaved) {
         setSaveError(
-          'We could not save your setup summary on this device. Your entries are kept - check browser storage permissions and tap Finish to retry.',
+          'We could not save your setup summary on this device. Your entries are kept - check browser storage permissions and tap Continue to retry.',
         );
         return;
       }
@@ -555,7 +899,23 @@ export default function OnboardingPage() {
         // watchlist, portfolio, capital, alerts) so signing up later rehydrates everything in one
         // tap - not just holdings/watchlist - instead of replaying the whole questionnaire.
         if (demoTour && isSupabaseConfigured()) {
-          saveDemoCarryover(state, new Date().toISOString());
+          // A second run on the tour adds to the setup already carried, for the same reason.
+          const carried = returning ? loadDemoCarryover() : null;
+          saveDemoCarryover(
+            carried
+              ? {
+                  ...carried,
+                  ...state,
+                  profile: { ...carried.profile, ...answeredProfile(state.profile) },
+                  capital: keepCapital ? carried.capital : state.capital,
+                  alerts: keepAlerts ? carried.alerts : state.alerts,
+                  strategy: strategyAnswered(state.strategy) ? state.strategy : carried.strategy,
+                  portfolio: merged(carried.portfolio, state.portfolio),
+                  watchlist: merged(carried.watchlist, state.watchlist),
+                }
+              : state,
+            new Date().toISOString(),
+          );
         }
       }
 
@@ -569,9 +929,10 @@ export default function OnboardingPage() {
       }
       logActivation('onboarding_finished', { path: state.path });
 
-      // Saves done - one last beat teaches Add-to-Home-Screen (alerts on iPhone depend on it),
-      // then the success beat hands off to the command centre.
-      setPhase('homescreen');
+      // Saves done: straight home, which shows the names they chose (rows 514, 523, 451). Add to
+      // Home Screen is offered where push needs it - the alerts question and notification settings -
+      // not as a lesson after the last question.
+      router.replace('/');
     } finally {
       setIsSaving(false);
     }
@@ -586,10 +947,9 @@ export default function OnboardingPage() {
         state={state}
         saving={isSaving}
         error={saveError}
-        onSave={handleFinish}
+        onSave={() => void handleFinish()}
         onReview={() => {
-          const steps = SETUP_PATHS[state.path].steps;
-          setCurrentStep(steps[1] ?? steps[0]);
+          setCurrentStep(QUESTION_STEPS[0]);
           setPhase('questionnaire');
         }}
       />
@@ -598,11 +958,6 @@ export default function OnboardingPage() {
 
   const renderStep = () => {
     switch (currentStep) {
-      case 1: // Welcome
-        return (
-          <WelcomeHero onChoosePath={handleChoosePath} />
-        );
-
       case 2: // Operator Profile
         return (
           <OperatorProfileForm
@@ -649,17 +1004,18 @@ export default function OnboardingPage() {
             portfolio={state.portfolio}
             onChange={(portfolio) => setState({ ...state, portfolio })}
             onNext={handleNext}
+            held={singleBeat && !bookOnDevice ? null : heldTickers}
           />
         );
-
-      case 6: // Trade Snapshots
-        return <TradeSnapshotExplainer onNext={handleNext} />;
 
       case 7: // Capital Context
         return (
           <CapitalContextForm
             capital={state.capital || {}}
-            onChange={(capital) => setState({ ...state, capital })}
+            onChange={(capital) => {
+              if (capital.baseCurrency !== state.capital?.baseCurrency) currencyPicked.current = true;
+              setState({ ...state, capital });
+            }}
             onNext={handleNext}
           />
         );
@@ -668,15 +1024,21 @@ export default function OnboardingPage() {
         return (
           <AlertPreferencePanel
             alerts={state.alerts!}
-            onChange={(alerts) => setState({ ...state, alerts })}
+            onChange={(alerts) => {
+              if (alerts.pushEnabled !== state.alerts?.pushEnabled) pushTouched.current = true;
+              // The step switches Push off by itself where it is not granted; with it granted (turning
+              // it on is what grants it) a move of the switch is the reader's own.
+              if (alerts.pushEnabled !== state.alerts?.pushEnabled && pushIsGranted()) pushChanged.current = true;
+              setState({ ...state, alerts });
+            }}
             onNext={handleNext}
           />
         );
 
-      case 9: // Summary / Ready
+      case OLD_SUMMARY_STEP: // Only for a checkpoint saved on the old summary screen
         return (
           <div className="space-y-3">
-            <SetupSummaryCard state={state} onFinish={handleFinish} isSaving={isSaving} />
+            <SetupSummaryCard state={state} onFinish={() => void handleFinish()} isSaving={isSaving} />
             {saveError && (
               <p
                 role="alert"
@@ -693,10 +1055,12 @@ export default function OnboardingPage() {
     }
   };
 
+  // Said before the answers are given, not after the save (audit V4-020). Read after mount so the
+  // server and the first client paint agree.
+  const unsavedNotice = hydrated && isSupabaseConfigured() && onDemoTour();
+
   const getVisual = () => {
     switch (currentStep) {
-      case 1:
-        return <MomentumPulse />;
       case 3:
         return <TickerConstellation />;
       case 5:
@@ -713,12 +1077,41 @@ export default function OnboardingPage() {
       totalSteps={totalStepsInPath}
       canGoBack={true}
       onBack={handleBack}
+      single={singleBeat !== null}
+      notice={unsavedNotice ? <NotSignedInNotice /> : undefined}
       visual={getVisual()}
-      mobileVisual={currentStep === 1 || currentStep === 3 /* Welcome + Market Universe have headroom for a compact strip */}
+      mobileVisual={currentStep === 3 /* Market Universe has headroom for a compact strip */}
     >
       <SceneSlider sceneIndex={stepIndex}>
-        {renderStep()}
-        {singleBeat && saveError && (
+        {singleBeat === 'holdings' && !isSupabaseConfigured() && (
+          <p className="mb-3 text-sm leading-snug text-ink-2">Adding a ticker you already hold replaces its shares and price.</p>
+        )}
+        {singleBeat && unreadSaved && (
+          <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-sm leading-snug text-negative-soft">
+            <span>{UNREAD_SAVED}</span>
+            <button
+              ref={retryButton}
+              type="button"
+              onClick={() => void retryRead()}
+              disabled={rereading}
+              className="min-h-[44px] rounded-cell border border-negative/40 px-3 text-sm font-semibold text-ink-title disabled:opacity-60"
+            >
+              {rereading ? 'Reading' : 'Try again'}
+            </button>
+          </div>
+        )}
+        <Fragment key={readAttempt}>{renderStep()}</Fragment>
+        {!singleBeat && STEP_BEAT[currentStep] && (
+          <button
+            type="button"
+            onClick={handleSkip}
+            disabled={isSaving}
+            className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-cell text-sm font-medium text-ink-2 underline underline-offset-2 transition hover:text-ink disabled:opacity-60"
+          >
+            Skip for now
+          </button>
+        )}
+        {saveError && currentStep !== OLD_SUMMARY_STEP && (
           <p role="alert" className="mt-3 rounded-cell border border-negative/40 bg-negative/10 px-3 py-2 text-[12px] leading-snug text-negative-soft">
             {saveError}
           </p>

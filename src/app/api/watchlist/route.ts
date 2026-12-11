@@ -132,7 +132,7 @@ export async function POST(request: NextRequest) {
     if (error) {
       let friendlyError = error.message || 'Failed to add watchlist item';
       if (error.message?.includes('unique') || error.code === '23505') {
-        friendlyError = `Ticker "${symbol}" is already in your watchlist.`;
+        friendlyError = `Ticker "${symbol}" is already in your watchlist. Nothing was changed: your earlier rule is kept. Remove it first to set a new one.`;
       } else if (error.message?.includes('foreign key') || error.code === '23503') {
         friendlyError = `Ticker "${symbol}" is not supported or could not be initialised.`;
       }
