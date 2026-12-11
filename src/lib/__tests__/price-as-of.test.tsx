@@ -1,0 +1,40 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { PriceAsOf } from '@/components/tickers/PriceAsOf';
+import { priceAsOf } from '@/lib/price-as-of';
+
+// Thursday 10 Dec 2026, 15:45 in New York (20:45Z).
+const NOW = new Date('2026-12-10T20:45:00Z');
+
+describe('priceAsOf (row 517)', () => {
+  it('reads a price from the open session as a time in the exchange zone', () => {
+    expect(priceAsOf('2026-12-10T20:42:00Z', 'NVDA', NOW)).toEqual({ label: '15:42 New York', stale: false });
+  });
+
+  it('reads a finished day as its close, in the exchange zone, and is not stale a day later', () => {
+    expect(priceAsOf('2026-12-09T21:00:00Z', 'NVDA', NOW)).toEqual({ label: 'close, Wed 9 Dec', stale: false });
+  });
+
+  it('is stale after more than one trading day, counting a weekend as no days', () => {
+    expect(priceAsOf('2026-12-07T21:00:00Z', 'NVDA', NOW)?.stale).toBe(true);
+    // Friday close seen on Monday morning is one trading day: not stale.
+    expect(priceAsOf('2026-12-04T21:00:00Z', 'NVDA', new Date('2026-12-07T14:00:00Z'))?.stale).toBe(false);
+  });
+
+  it('uses Sydney for .AX names and says nothing without a readable stamp', () => {
+    expect(priceAsOf('2026-12-10T05:10:00Z', 'CBA.AX', new Date('2026-12-10T05:30:00Z'))?.label).toBe('16:10 Sydney');
+    expect(priceAsOf(null, 'NVDA', NOW)).toBeNull();
+    expect(priceAsOf('not a date', 'NVDA', NOW)).toBeNull();
+  });
+});
+
+describe('PriceAsOf', () => {
+  it('shows "as of close, Wed 9 Dec" and flags a stale figure', () => {
+    expect(renderToStaticMarkup(<PriceAsOf stamp="2026-12-09T21:00:00Z" symbol="NVDA" now={NOW} />)).toContain('as of close, Wed 9 Dec');
+    const stale = renderToStaticMarkup(<PriceAsOf stamp="2026-12-03T21:00:00Z" symbol="NVDA" now={NOW} />);
+    expect(stale).toContain('- stale');
+  });
+  it('renders nothing without a stamp', () => {
+    expect(renderToStaticMarkup(<PriceAsOf stamp={null} symbol="NVDA" now={NOW} />)).toBe('');
+  });
+});
