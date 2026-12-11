@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.208.522',
+    date: '2026-12-11',
+    title: 'Shared visual library and first migrations',
+    highlights: [
+      'Ten reusable visual pieces share source, state and chart rules, with a labelled example gallery for light, dark, empty, stale and loading states.',
+      'Name pages use the shared score bar with five factor readings, 60 and 75 marks, and neutral status words.',
+      'My shares uses AUD-based part-of-whole bars for names and currencies, with labelled values and percentages; overlapping themes remain separate.',
+      'Today uses the shared state frame and opens a source, read time and deterministic-method disclosure.',
+    ],
+  },
+  {
     version: '0.208.0',
     date: '2026-12-11',
     title: 'Train 52: 44px touch targets, plainer onboarding and welcome, company figures with sources, RSI boxes that refuse bad numbers, and more',

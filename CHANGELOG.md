@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.208.522] - 2026-12-11
+
+Shared visual library and first migrations.
+
+### Changed
+
+- Ten reusable visual pieces share source, state and chart rules, with a labelled example gallery for light, dark, empty, stale and loading states.
+- Name pages use the shared score bar with five factor readings, 60 and 75 marks, and neutral status words.
+- My shares uses AUD-based part-of-whole bars for names and currencies, with labelled values and percentages; overlapping themes remain separate.
+- Today uses the shared state frame and opens a source, read time and deterministic-method disclosure.
+
 ## [0.208.0] - 2026-12-11
 
 Train 52: 44px touch targets, plainer onboarding and welcome, company figures with sources, RSI boxes that refuse bad numbers, and more.
@@ -4459,7 +4470,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.522...HEAD
+[0.208.522]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.0...v0.208.522
 [0.208.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.207.0...v0.208.0
 [0.207.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.206.0...v0.207.0
 [0.206.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.205.0...v0.206.0

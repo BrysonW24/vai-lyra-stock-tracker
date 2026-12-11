@@ -758,6 +758,7 @@
         "src/app/watchlist/",
         "src/app/wire/",
         "src/app/today/",
+        "src/app/visual-library/",
         "src/app/disclaimer/",
         "src/app/data/",
         "src/lib/stored-tables.ts"

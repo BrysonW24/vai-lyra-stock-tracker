@@ -3,6 +3,7 @@ import { buildScoreBreakdown } from '@/lib/score-breakdown';
 import { formatSignedPercent, formatVolumeRatio } from '@/lib/format';
 import { locationBandWord, macdBandWord, rsiBandWord, volumeBandWord } from '@/lib/reading-words';
 import { TrackRecordLink } from '@/components/track-record/TrackRecordLink';
+import { ScoreBar } from '@/components/visual/SharedVisuals';
 
 /**
  * Setup read - the decision panel that replaced the fabricated 7-bar "score history"
@@ -13,13 +14,13 @@ import { TrackRecordLink } from '@/components/track-record/TrackRecordLink';
  * Research only - a high score means beaten-down and turning up, never "breaking out".
  */
 
-const VERDICT: Record<SignalStatus, { line: string; tone: string }> = {
-  strong_setup: { line: 'Valid oversold-recovery setup - the factors are aligned', tone: 'text-positive' },
-  watchlist_setup: { line: 'Setup forming - not every factor has confirmed yet', tone: 'text-accent' },
-  weakening: { line: 'Setup breaking down - momentum is rolling over', tone: 'text-negative' },
-  overextended: { line: 'Past the reset zone - too extended for a fresh entry', tone: 'text-negative' },
-  invalidated: { line: 'Setup invalidated - the thesis no longer holds', tone: 'text-negative' },
-  no_signal: { line: 'No oversold-recovery setup on this name right now', tone: 'text-ink-2' },
+const VERDICT: Record<SignalStatus, { line: string }> = {
+  strong_setup: { line: 'Valid oversold-recovery setup - the factors are aligned' },
+  watchlist_setup: { line: 'Setup forming - not every factor has confirmed yet' },
+  weakening: { line: 'Setup breaking down - momentum is rolling over' },
+  overextended: { line: 'Past the reset zone - too extended for a fresh entry' },
+  invalidated: { line: 'Setup invalidated - the thesis no longer holds' },
+  no_signal: { line: 'No oversold-recovery setup on this name right now' },
 };
 
 /**
@@ -50,13 +51,6 @@ export function reading(signal: SignalRow, key: keyof ScoreBreakdown, pct = 100)
   }
 }
 
-/** Pass / partial / missing from the factor's share of its own max - the server's call, not ours. */
-function tone(pct: number): { bar: string; text: string; tag: string } {
-  if (pct >= 66) return { bar: 'bg-positive', text: 'text-positive', tag: 'in band' };
-  if (pct >= 33) return { bar: 'bg-accent', text: 'text-accent', tag: 'partial' };
-  return { bar: 'bg-negative', text: 'text-negative', tag: 'missing' };
-}
-
 export function SetupScorecard({ signal }: { signal: SignalRow }) {
   const factors = buildScoreBreakdown(signal.scoreBreakdown);
   const verdict = VERDICT[signal.status];
@@ -64,45 +58,20 @@ export function SetupScorecard({ signal }: { signal: SignalRow }) {
 
   return (
     <section className="terminal-panel flex flex-col gap-3 rounded-panel p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-3">Setup read · oversold-recovery</p>
-          <p className={`mt-1 text-[12px] leading-snug ${verdict.tone}`}>{verdict.line}</p>
-        </div>
-        <div className="shrink-0 text-right">
-          <div className="font-mono text-2xl font-semibold leading-none tabular-nums text-ink">
-            {signal.score}
-            <span className="text-sm text-ink-3">/100</span>
-          </div>
-          <p className="mt-1 text-[10px] text-ink-3">{inBand} of {factors.length} factors in band</p>
-        </div>
+      <div className="space-y-1">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-3">Setup read · oversold-recovery</p>
+        <p className="text-sm leading-snug text-ink-2">{verdict.line}</p>
+        <p className="text-xs text-ink-3">{inBand} of {factors.length} factors in band</p>
       </div>
-
-      <div className="space-y-2.5">
-        {factors.map((f) => {
-          const t = tone(f.pct);
-          const r = reading(signal, f.key, f.pct);
-          // The band word is decided from the reading (reading-words), never from the points the factor earned.
-          const band = r.band;
-          return (
-            <div key={f.key}>
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[12px] font-medium text-ink">{f.label}</span>
-                <span className={`font-mono text-[11px] tabular-nums ${t.text}`}>{f.value}/{f.max}</span>
-              </div>
-              <div className="mt-1 h-1.5 overflow-hidden rounded-sm bg-line/70">
-                <div className={`h-full ${t.bar}`} style={{ width: `${f.pct}%` }} />
-              </div>
-              <div className="mt-1 flex items-center justify-between gap-2 text-[10px] leading-tight">
-                <span className="min-w-0 break-words text-ink-3">{r.metric}</span>
-                <span className={`shrink-0 ${t.text}`}>{band}</span>
-              </div>
-            </div>
-          );
+      <ScoreBar
+        score={signal.score}
+        parts={factors.map((factor) => {
+          const observed = reading(signal, factor.key, factor.pct);
+          return { label: factor.label, value: factor.pct, points: `${factor.value}/${factor.max}`, metric: observed.metric, band: observed.band };
         })}
-      </div>
+      />
 
-      <p className="border-t border-line pt-2 text-[10px] leading-snug text-ink-dim">
+      <p className="border-t border-line pt-2 text-xs leading-snug text-ink-dim">
         Five factors, scored server-side and summed to the {signal.score}. A high score means beaten-down and turning up,
         not breaking out. Research only, never advice.
       </p>
