@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.196.108] - 2026-12-11
+
+The scan is described as twice an hour everywhere.
+
+### Changed
+
+- The README and the what-is-new history no longer call the scan hourly. It runs twice an hour, about every 30 minutes, and a test now pins that wording to the workflow.
+
 ## [0.196.0] - 2026-12-11
 
 Train 40: prices say when they were read, a running scan is flagged, a shorter tour.
@@ -4277,7 +4285,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.108...HEAD
+[0.196.108]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.0...v0.196.108
 [0.196.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.0...v0.196.0
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0
