@@ -23,6 +23,12 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.208.525',
+    date: '2026-12-11',
+    title: 'Today uses the shared state and evidence frame',
+    highlights: ['Today keeps its three report lines inside the shared state frame, labels sample data before the figures, and opens a source, read time and deterministic-method disclosure.'],
+  },
+  {
     version: '0.208.524',
     date: '2026-12-11',
     title: 'One allocation view for the book',
