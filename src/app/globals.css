@@ -38,7 +38,8 @@ html {
 /* Compact placeholders everywhere (match the small search field). Placeholder size does
    NOT trigger iOS focus-zoom - that keys off the input's own font-size, pinned to 16px
    below - so these stay small on mobile too. */
-::placeholder {
+input::placeholder,
+textarea::placeholder {
   font-size: var(--lyra-type-floor);
   /* An example, not an entry: the dim ink is 5.3 to 1 on a panel in both themes, a third of typed
      text. Without a colour here the browser's grey was 7.3 to 1 in dark (the box looked filled in)
