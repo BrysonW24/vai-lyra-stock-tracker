@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.211.0',
+    date: '2026-12-11',
+    title: 'Use saved company sizes in Briefing',
+    highlights: [
+      'Briefing reads the company sizes saved to a signed-in account, including on a new device, and orders matching items first within their group. Solo keeps using the choice saved on its device.',
+    ],
+  },
+  {
     version: '0.210.0',
     date: '2026-12-11',
     title: 'Today totals agree, workers read every page, and explanations are clearer',
