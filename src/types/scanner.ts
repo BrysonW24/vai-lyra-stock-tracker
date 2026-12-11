@@ -220,6 +220,10 @@ export interface SignalChange {
 
 export interface DashboardData {
   generatedFrom: 'supabase' | 'demo';
+  /** The day's exchange rate, the account currency and cash behind the book total - the same on every surface (row 297). */
+  fx?: import('@/lib/portfolio-totals').FxRates | null;
+  baseCurrency?: string;
+  cashAvailable?: number;
   /**
    * Explicit render mode so surfaces stop re-deriving Solo from isSupabaseConfigured() alone
    * (audit V2): 'demo' = no keys / sample book, 'solo' = device-local (Supabase absent, user's own

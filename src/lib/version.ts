@@ -23,11 +23,22 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.203.1',
+    version: '0.204.1',
     date: '2026-12-10',
     title: 'News reaches the screens again',
     highlights: [
       'The nightly news job now saves each news-to-ticker tag in small batches instead of one huge write that timed out. A batch that still fails no longer hides: the night is marked failed with a count of what did not save.',
+    ],
+  },
+  {
+    version: '0.204.0',
+    date: '2026-12-11',
+    title: 'Train 48: one book total on every surface, 44px links, honest live-trading wording',
+    highlights: [
+      'Replaying the Watchlist question opens on the names you already keep: Changing your setup now reopens Watchlist with the names already on your list, on this device or in your account, and the count shows.',
+      'Ticker and release links are easy to tap on a tablet: On a tablet-width screen the ticker links in the Signal Radar table and the "ABS release" links on the economy page are now 44px high, so they are easy to tap. Desktop rows keep their size.',
+      'Live trading is named for what it is, and its demo order uses a made-up ticker: The /trading page, its tab and its menu entry read Live trading (switched off) in place of Live Bot.',
+      'Every screen shows the same book total',
     ],
   },
   {
