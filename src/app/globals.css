@@ -546,14 +546,10 @@ textarea {
  * that this block does not cover. Measured walk: lyra-ux/walk-readability.mjs.
  */
 
-/* Type floor: 12px on phones, 11px on desktop. The root is 15px, so rem alone undershoots. */
+/* Type floor: 12px at every width. The root is 15px, so rem alone undershoots. It used to drop to
+   11px above 760px, which left a tablet (768) and the desktop reading 11px labels and copy. */
 :root {
-  --lyra-type-floor: 11px;
-}
-@media (max-width: 760px) {
-  :root {
-    --lyra-type-floor: 12px;
-  }
+  --lyra-type-floor: 12px;
 }
 @layer utilities {
   .text-\[7px\],
