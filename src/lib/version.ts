@@ -23,6 +23,12 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.209.437',
+    date: '2026-12-11',
+    title: 'Solo explains what saving a message schedule does',
+    highlights: ['Solo shows that message preferences stay on this device and no messages are sent.'],
+  },
+  {
     version: '0.208.0',
     date: '2026-12-11',
     title: 'Train 52: 44px touch targets, plainer onboarding and welcome, company figures with sources, RSI boxes that refuse bad numbers, and more',

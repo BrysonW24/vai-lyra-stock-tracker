@@ -24,7 +24,8 @@ afterEach(() => {
 describe('the schedule screen in Solo', () => {
   it('promises no send, saves on the device, and drops the saved line when something changes', async () => {
     render(<SchedulePicker />);
-    expect(await screen.findByText(/does not send at these times yet/)).toBeTruthy();
+    expect(screen.getByText(/Solo does not send messages/)).toBeTruthy();
+    await screen.findByLabelText('Morning');
     fireEvent.change(screen.getByLabelText('Morning'), { target: { value: '06:30' } });
     const [morningSaturday, eveningSaturday] = screen.getAllByRole('button', { name: 'Saturday' });
     expect([morningSaturday.getAttribute('aria-pressed'), eveningSaturday.getAttribute('aria-pressed')]).toEqual(['true', 'false']);
