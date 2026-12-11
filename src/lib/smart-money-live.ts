@@ -8,7 +8,7 @@
 import type { SmartMoneyItem } from '@/lib/smart-money';
 import { askModel } from '@/lib/ai/model';
 import { resolveAiCredentials } from '@/lib/ai/credentials';
-import { SMART_MONEY_EXTRACTION, namedInHeadlines } from '@/lib/ai/prompts/smart-money';
+import { SMART_MONEY_EXTRACTION, groundedInHeadline } from '@/lib/ai/prompts/smart-money';
 import { cacheGet, cacheSet } from '@/lib/cache';
 
 export interface FinnhubNews {
@@ -27,7 +27,7 @@ export interface FinnhubNews {
 export function stampFromFeed(items: SmartMoneyItem[], news: FinnhubNews[]): SmartMoneyItem[] {
   const out: SmartMoneyItem[] = [];
   for (const item of items) {
-    const origin = news.find((n) => hasSource(n) && namedInHeadlines(item, [n.headline]));
+    const origin = news.find((n) => hasSource(n) && groundedInHeadline(item, n.headline));
     if (!origin) continue;
     out.push({
       ...item,
