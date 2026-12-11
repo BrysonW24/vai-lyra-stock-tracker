@@ -6,13 +6,40 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
-## [0.200.233] - 2026-12-11
+## [0.201.233] - 2026-12-11
 
 Fundamentals table is shorter on a tablet.
 
 ### Changed
 
 - On a tablet the company column of the fundamentals table is wide enough that each row stays short, so the page is about 40% shorter, with no sideways scroll.
+
+## [0.201.0] - 2026-12-11
+
+Train 45: prices say when they were read, a plain radar first view, charts and Home fixes.
+
+### Changed
+
+- Tap a figure to see where it comes from: On a stock page the price, the daily move and the score each have a small i: tap it to see the source, how the number is worked out, how old it can be and when it was read. Sample figures say they were not read from a market source.
+- The portfolio says when each price is from: Each price in your portfolio now says what session it is from, the same way the watchlist does: a time in the exchange's zone while the market is open, the close and its day otherwise, and stale when it is more than a trading day old.
+- Solo: Set up my console always opens setup: On Solo, the New here? card on Home opens setup where you left off, or at the first question, every time. Before, a device that had answered one question, or held a setup checkpoint from an older version, was sent straight back to Home and the button looked dead.
+- The price chart opens on the price, and Solo says where your book lives in one line: The full price chart on a ticker page opens without TradingView's drawing toolbar, so a new reader meets the price first. A Drawing tools button beside the intervals brings it back for anyone who wants it.
+- Migration 088 header says it is live
+- Charts with no holdings is one clear card: With no holdings, the Charts Portfolio tab shows one card that says what will appear and links to adding a holding, instead of two empty panels and a blank area.
+- The home screen drops its empty strips and reads each figure once: Big moments with nothing loaded says "No dates loaded yet. This is not a sign the calendar is clear." instead of a note about when the list was last curated.
+- The home capital card waits for your prices and names its currency: On Solo the Your capital card shows a placeholder until your book and its first prices have been read, so it never flashes A$0.00 first.
+- The radar opens on a short list: Signal Radar opens on ticker, price, the day's move, score and status, with one plain line on what score and status mean; RSI, MACD, averages and the rest are behind More columns, and the choice is remembered on this device.
+
+## [0.200.0] - 2026-12-11
+
+Train 44: Welcome follows dark mode, plain watchlist columns, plan any ticker.
+
+### Changed
+
+- Held-back emerging-winner cards read clearly: On Emerging winners, cards filtered out by the risk gates are no longer faded; a dashed edge marks them, so their text stays readable.
+- Welcome page follows dark mode, and no text on it is under 12px: The welcome page used to stay light in dark mode. Its page, text, panels and borders now take the dark theme colours, and stay as they were in light.
+- Watchlist: plain column names, and counts only once there is something to count: The watchlist table says Your level, Alert, RSI (0-100), MACD trend and Volume vs normal, x in place of Target Zone, Trigger, RSI, Hist and Vol, and each column explains itself when you point at it.
+- Plan any ticker, a watchlist that explains itself, plain release notes, Watchlist and Radar on the Simple rail: Trade plan: type any ticker, scanned or not. One Lyra does not score says so and starts from your own entry price. The result says it is an example from your numbers and works the risk through in a sentence, and a missing stop is a visible prompt with an example stop 10% below entry.
 
 ## [0.199.0] - 2026-12-11
 
@@ -4328,8 +4355,10 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.233...HEAD
-[0.200.233]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.199.0...v0.200.233
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.233...HEAD
+[0.201.233]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.0...v0.201.233
+[0.201.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.0...v0.201.0
+[0.200.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.199.0...v0.200.0
 [0.199.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.0...v0.199.0
 [0.198.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.0...v0.198.0
 [0.197.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.0...v0.197.0
