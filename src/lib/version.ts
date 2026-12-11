@@ -27,7 +27,7 @@ export const RELEASES: Release[] = [
     date: '2026-12-11',
     title: 'Worker reads pass the first 1,000 rows',
     highlights: [
-      'Events, scout, chat-gap and content-review workers page ordered reads beyond 1,000 rows, so older names and prior reviews do not silently disappear.',
+      'Events, scout, chat-gap, content-review, daily-read and institutional workers page ordered reads beyond 1,000 rows, so older names and prior records do not silently disappear.',
     ],
   },
   {

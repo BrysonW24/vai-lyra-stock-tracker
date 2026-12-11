@@ -12,7 +12,7 @@ Worker reads pass the first 1,000 rows.
 
 ### Changed
 
-- Events, scout, chat-gap and content-review workers page ordered reads beyond 1,000 rows, so older names and prior reviews do not silently disappear.
+- Events, scout, chat-gap, content-review, daily-read and institutional workers page ordered reads beyond 1,000 rows, so older names and prior records do not silently disappear.
 
 ## [0.209.0] - 2026-12-11
 

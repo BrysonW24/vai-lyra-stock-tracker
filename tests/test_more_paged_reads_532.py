@@ -5,6 +5,8 @@ from types import SimpleNamespace
 from workers.scout.main import _load_recent_unmapped
 from workers.scout.gapminer import mine_content_gaps
 from workers.stock_scanner.content_judge import reviewed_ids
+from workers.stock_scanner.daily_read import load_read_runs
+from workers.emerging_winner.institutional_source import load_changes
 
 
 class CappedTable:
@@ -15,6 +17,7 @@ class CappedTable:
 
     def select(self, *_a): return self
     def eq(self, *_a): return self
+    def in_(self, *_a): return self
     def is_(self, *_a): return self
     def gte(self, *_a): return self
     def order(self, *_a, **_k): return self
@@ -58,4 +61,17 @@ def test_chat_gap_window_reads_page_two() -> None:
     table = CappedTable([{"id": str(i), "user_id": "reader", "content": ""} for i in range(1500)])
     repo = SimpleNamespace(client=SimpleNamespace(table=lambda _name: table))
     assert mine_content_gaps(repo) == 0
+    assert table.calls == 2
+
+
+def test_daily_read_ledger_sees_a_prior_run_beyond_page_one() -> None:
+    table = CappedTable([{"id": str(i), "job_name": "daily_read", "started_at": "2026-12-11T00:00:00Z", "status": "success", "payload": {}} for i in range(1500)])
+    rows = load_read_runs(SimpleNamespace(table=lambda _name: table), datetime(2026, 12, 10, tzinfo=timezone.utc))
+    assert len(rows) == 1500 and rows[-1]["id"] == "1499"
+    assert table.calls == 2
+
+
+def test_institutional_changes_read_beyond_first_page() -> None:
+    table = CappedTable([{"manager_id": f"m{i}", "period_end": "2026-09-30", "positions": []} for i in range(1500)])
+    assert load_changes(SimpleNamespace(table=lambda _name: table)) == {}
     assert table.calls == 2
