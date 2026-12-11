@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.196.230',
+    date: '2026-12-11',
+    title: 'Models page labels wrap instead of being cut off',
+    highlights: [
+      'On the models page at desktop widths, data-source names like "Price, volume and indicator history" and the run counts like "Companies considered" were cut off. They now wrap or have room, and nothing is truncated.',
+    ],
+  },
+  {
     version: '0.196.0',
     date: '2026-12-11',
     title: 'Train 40: prices say when they were read, a running scan is flagged, a shorter tour',
