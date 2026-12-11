@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cacheGet, cacheSet } from '@/lib/cache';
 import { getDashboardData } from '@/lib/data';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 /**
  * How many names Lyra has a score for right now - the same count the ticker page states for a name
@@ -20,13 +21,26 @@ interface Scored {
   symbols: string[];
 }
 
+/** Current scan switch, separate from a name's last stored score. Never cache it with the hourly count. */
+async function activeScanSymbols(): Promise<string[] | null> {
+  const client = await createSupabaseServerClient();
+  if (!client) return null;
+  const { data, error } = await client.from('stock_tickers')
+    .select('symbol').eq('is_active', true).eq('scan_enabled', true).order('symbol').limit(500);
+  // A full page may be truncated by a provider cap; do not claim to know the whole active set.
+  if (error || !data || data.length === 500) return null;
+  return data.map((row) => row.symbol);
+}
+
 export async function GET() {
-  const nothing = () => NextResponse.json({ ok: true, count: null, categories: null, symbols: null });
+  const reply = (body: Record<string, unknown>) => NextResponse.json({ ok: true, ...body }, { headers: { 'Cache-Control': 'private, no-store' } });
+  const nothing = () => reply({ count: null, categories: null, symbols: null, activeSymbols: null });
   try {
-    const kept = await cacheGet<Scored>(KEY);
-    if (kept) return NextResponse.json({ ok: true, ...kept });
+    const [kept, activeSymbols] = await Promise.all([cacheGet<Scored>(KEY), activeScanSymbols().catch(() => null)]);
+    if (kept) return reply({ ...kept, activeSymbols });
     const data = await getDashboardData();
-    if (data.mode !== 'supabase' || data.signals.length === 0) return nothing();
+    if (data.mode !== 'supabase') return nothing();
+    if (data.signals.length === 0) return reply({ count: null, categories: null, symbols: null, activeSymbols });
     const categoryOf = new Map(data.tickers.map((ticker) => [ticker.symbol, ticker.category]));
     const categories: Record<string, number> = {};
     for (const { symbol } of data.signals) {
@@ -35,7 +49,7 @@ export async function GET() {
     }
     const scored: Scored = { count: data.signals.length, categories, symbols: data.signals.map((signal) => signal.symbol) };
     await cacheSet(KEY, scored, KEEP_SECONDS);
-    return NextResponse.json({ ok: true, ...scored });
+    return reply({ ...scored, activeSymbols });
   } catch {
     return nothing();
   }

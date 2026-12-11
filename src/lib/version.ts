@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.211.1',
+    date: '2026-12-11',
+    title: 'Scan dots follow the active schedule',
+    highlights: [
+      'Ticker search marks a name only when its scan is currently enabled. A recently disabled name can keep its last score without being shown as actively scheduled.',
+    ],
+  },
+  {
     version: '0.211.0',
     date: '2026-12-11',
     title: 'Saved Briefing choices and clearer Trade log answers',

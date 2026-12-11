@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getDashboardData = vi.fn();
 vi.mock('@/lib/data', () => ({ getDashboardData: () => getDashboardData() }));
+const createSupabaseServerClient = vi.fn();
+vi.mock('@/lib/supabase/server', () => ({ createSupabaseServerClient: () => createSupabaseServerClient() }));
 const kept = new Map<string, unknown>();
 vi.mock('@/lib/cache', () => ({
   cacheGet: async (key: string) => kept.get(key) ?? null,
@@ -11,10 +13,17 @@ vi.mock('@/lib/cache', () => ({
 import { GET } from '@/app/api/names-scored/route';
 
 const count = async () => ((await (await GET()).json()) as { count: number | null }).count;
+const body = async () => (await (await GET()).json()) as { count: number | null; symbols: string[] | null; activeSymbols: string[] | null };
+const active = vi.fn();
+const eq = vi.fn(() => query);
+const query = { select: () => query, eq, order: () => query, limit: () => active() };
 
 describe('how many names are scored', () => {
   beforeEach(() => {
     getDashboardData.mockReset();
+    createSupabaseServerClient.mockReset().mockResolvedValue({ from: () => query });
+    active.mockReset().mockResolvedValue({ data: [{ symbol: 'NVDA' }], error: null });
+    eq.mockClear();
     kept.clear();
   });
 
@@ -28,6 +37,28 @@ describe('how many names are scored', () => {
     expect(await count()).toBe(2);
     expect(await count()).toBe(2);
     expect(getDashboardData).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps historical scored counts while removing a just-disabled name from the live badge set', async () => {
+    getDashboardData.mockResolvedValue({ mode: 'supabase', tickers: [{ symbol: 'NVDA', category: 'technology' }], signals: [{ symbol: 'NVDA' }] });
+    expect(await body()).toMatchObject({ count: 1, symbols: ['NVDA'], activeSymbols: ['NVDA'] });
+    active.mockResolvedValue({ data: [], error: null });
+    expect(await body()).toMatchObject({ count: 1, symbols: ['NVDA'], activeSymbols: [] });
+    expect(getDashboardData).toHaveBeenCalledTimes(1);
+    expect(active).toHaveBeenCalledTimes(2);
+    expect(eq).toHaveBeenCalledWith('is_active', true);
+    expect(eq).toHaveBeenCalledWith('scan_enabled', true);
+  });
+
+  it('does not claim an active name when provider state is unavailable', async () => {
+    getDashboardData.mockResolvedValue({ mode: 'supabase', tickers: [{ symbol: 'NVDA', category: 'technology' }], signals: [{ symbol: 'NVDA' }] });
+    active.mockResolvedValue({ data: null, error: { message: 'unavailable' } });
+    expect(await body()).toMatchObject({ count: 1, symbols: ['NVDA'], activeSymbols: null });
+  });
+
+  it('can name the enabled schedule even before the first completed scan', async () => {
+    getDashboardData.mockResolvedValue({ mode: 'supabase', tickers: [{ symbol: 'NVDA' }], signals: [] });
+    expect(await body()).toMatchObject({ count: null, symbols: null, activeSymbols: ['NVDA'] });
   });
 
   it('splits the same names by stored category, adding up to the count', async () => {
