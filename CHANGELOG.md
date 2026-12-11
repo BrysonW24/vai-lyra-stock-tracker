@@ -6,6 +6,17 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.200.0] - 2026-12-11
+
+Train 44: Welcome follows dark mode, plain watchlist columns, plan any ticker.
+
+### Changed
+
+- Held-back emerging-winner cards read clearly: On Emerging winners, cards filtered out by the risk gates are no longer faded; a dashed edge marks them, so their text stays readable.
+- Welcome page follows dark mode, and no text on it is under 12px: The welcome page used to stay light in dark mode. Its page, text, panels and borders now take the dark theme colours, and stay as they were in light.
+- Watchlist: plain column names, and counts only once there is something to count: The watchlist table says Your level, Alert, RSI (0-100), MACD trend and Volume vs normal, x in place of Target Zone, Trigger, RSI, Hist and Vol, and each column explains itself when you point at it.
+- Plan any ticker, a watchlist that explains itself, plain release notes, Watchlist and Radar on the Simple rail: Trade plan: type any ticker, scanned or not. One Lyra does not score says so and starts from your own entry price. The result says it is an example from your numbers and works the risk through in a sentence, and a missing stop is a visible prompt with an example stop 10% below entry.
+
 ## [0.199.0] - 2026-12-11
 
 Train 43: self-hosted logos, an empty book said once, themed learning path, a CI gate for conflict markers.
@@ -4320,7 +4331,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.199.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.0...HEAD
+[0.200.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.199.0...v0.200.0
 [0.199.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.0...v0.199.0
 [0.198.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.0...v0.198.0
 [0.197.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.0...v0.197.0

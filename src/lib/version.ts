@@ -23,6 +23,17 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.200.0',
+    date: '2026-12-11',
+    title: 'Train 44: Welcome follows dark mode, plain watchlist columns, plan any ticker',
+    highlights: [
+      'Held-back emerging-winner cards read clearly: On Emerging winners, cards filtered out by the risk gates are no longer faded; a dashed edge marks them, so their text stays readable.',
+      'Welcome page follows dark mode, and no text on it is under 12px: The welcome page used to stay light in dark mode. Its page, text, panels and borders now take the dark theme colours, and stay as they were in light.',
+      'Watchlist: plain column names, and counts only once there is something to count: The watchlist table says Your level, Alert, RSI (0-100), MACD trend and Volume vs normal, x in place of Target Zone, Trigger, RSI, Hist and Vol, and each column explains itself when you point at it.',
+      'Plan any ticker, a watchlist that explains itself, plain release notes, Watchlist and Radar on the Simple rail: Trade plan: type any ticker, scanned or not. One Lyra does not score says so and starts from your own entry price. The result says it is an example from your numbers and works the risk through in a sentence, and a missing stop is a visible prompt with an example stop 10% below entry.',
+    ],
+  },
+  {
     version: '0.199.0',
     date: '2026-12-11',
     title: 'Train 43: self-hosted logos, an empty book said once, themed learning path, a CI gate for conflict markers',

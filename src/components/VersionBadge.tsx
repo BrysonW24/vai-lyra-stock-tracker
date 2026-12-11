@@ -25,7 +25,7 @@ export function VersionBadge({
     <Link
       href="/whats-new"
       title={`Released ${formatVersionDate(APP_VERSION_DATE)} - see what's new`}
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] tracking-wide transition ${styles} ${className}`}
+      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-xs tracking-wide transition ${styles} ${className}`}
     >
       <span className={variant === 'light' ? 'text-blue' : 'text-positive'}>●</span>
       v{APP_VERSION}

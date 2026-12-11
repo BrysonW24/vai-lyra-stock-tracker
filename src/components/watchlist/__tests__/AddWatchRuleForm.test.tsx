@@ -52,7 +52,7 @@ describe('a level that would be thrown away is refused in words (V5-038)', () =>
     const { container } = render(<AddWatchRuleForm />);
     fill(container, { symbol: 'NVDA', targetPrice: '-10', targetSignalScore: '150' });
     fireEvent.submit(container.querySelector('form')!);
-    expect(await screen.findByText(/Buy under must be a price above 0/)).toBeTruthy();
+    expect(await screen.findByText(/The alert price must be above 0/)).toBeTruthy();
     expect(screen.getByText(/Score must be from 1 to 100/)).toBeTruthy();
     expect(screen.queryByText(/Watching NVDA/)).toBeNull();
   });
@@ -75,6 +75,6 @@ describe('half-typed numbers are refused with the same sentence (follow-up to #3
     fireEvent.change(container.querySelector('input[name="symbol"]')!, { target: { value: 'NVDA' } });
     fireEvent.change(container.querySelector('input[name="targetPrice"]')!, { target: { value: '1e' } });
     fireEvent.submit(container.querySelector('form')!);
-    expect(await screen.findByText('Buy under must be a price above 0. Leave it empty for no price level.')).toBeTruthy();
+    expect(await screen.findByText('The alert price must be above 0. Leave it empty for no price level.')).toBeTruthy();
   });
 });
