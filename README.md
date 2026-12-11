@@ -406,6 +406,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.211.508  2026-12-12  Solo checks a holding ticker before saving it
 0.211.0  2026-12-11  Saved Briefing choices and clearer Trade log answers
 0.210.0  2026-12-11  Today totals agree, workers read every page, and explanations are clearer
 0.209.0  2026-12-11  Prices with sources, tables that fit, and clearer account pages
@@ -824,7 +825,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(417 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(418 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

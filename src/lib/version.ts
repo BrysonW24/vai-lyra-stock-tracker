@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.211.508',
+    date: '2026-12-12',
+    title: 'Solo checks a holding ticker before saving it',
+    highlights: [
+      'Adding a Solo holding checks the market listing before saving, and explains an unknown ticker beside its field without blaming browser storage.',
+      'If the listing check is unavailable, the form asks the reader to try again before saving a possibly wrong name.',
+    ],
+  },
+  {
     version: '0.211.0',
     date: '2026-12-11',
     title: 'Saved Briefing choices and clearer Trade log answers',

@@ -6,6 +6,15 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.211.508] - 2026-12-12
+
+Solo checks a holding ticker before saving it.
+
+### Changed
+
+- Adding a Solo holding checks the market listing before saving, and explains an unknown ticker beside its field without blaming browser storage.
+- If the listing check is unavailable, the form asks the reader to try again before saving a possibly wrong name.
+
 ## [0.211.0] - 2026-12-11
 
 Saved Briefing choices and clearer Trade log answers.
@@ -4542,7 +4551,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.211.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.211.508...HEAD
+[0.211.508]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.211.0...v0.211.508
 [0.211.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.210.0...v0.211.0
 [0.210.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.209.0...v0.210.0
 [0.209.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.0...v0.209.0
