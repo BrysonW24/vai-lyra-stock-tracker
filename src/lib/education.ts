@@ -34,9 +34,9 @@ export const EDUCATION_MODULES: EducationModule[] = [
     whyItMatters:
       'MACD reveals trend changes and momentum shifts. Crosses above the signal line suggest bullish momentum; crosses below suggest weakening.',
     howConsoleUsesIt:
-      'The console tracks MACD state (bullish_above, bullish_below, bearish_above, bearish_below) as a core signal component. Momentum recovery is identified when histogram is negative but rising.',
+      'The console tracks which of four MACD states a name is in (bullish or bearish, above or below its signal line) as a core signal component. Momentum recovery is identified when histogram is negative but rising.',
     liveExampleHint:
-      'Filter for tickers in "bullish_above" MACD state on the Radar to see confirmed uptrend setups.',
+      'On the Radar, look for names that are bullish with the MACD above its signal line to see confirmed uptrend setups.',
   },
   {
     id: 'macd-histogram',
