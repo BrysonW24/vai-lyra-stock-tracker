@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import tailwindConfig from '../../../tailwind.config';
 
 /**
  * Row 618: the 12px type floor held only up to 760px, so a tablet (768) and the desktop (1280) read
@@ -82,9 +83,10 @@ describe('the 12px type floor holds at every width (row 618)', () => {
     for (const width of [768, 1280]) expect(Math.max(floorAt(width), 11)).toBeGreaterThanOrEqual(12);
   });
 
-  it('keeps Tailwind xs at 12px (0.8rem on the 15px root)', () => {
-    const config = readFileSync(join(src, '../tailwind.config.ts'), 'utf8');
-    expect(config).toMatch(/xs: \['0\.8rem'/);
-    expect(css).toMatch(/font-size: 15px;/);
+  it('keeps Tailwind xs at 12px on the root size globals.css sets', () => {
+    const xs = (tailwindConfig.theme?.extend?.fontSize as Record<string, [string, unknown]>).xs[0];
+    const root = Number(/html\s*\{[^}]*?font-size:\s*(\d+)px/.exec(css)?.[1]);
+    expect(root).toBeGreaterThan(0);
+    expect(parseFloat(xs) * root).toBeGreaterThanOrEqual(12);
   });
 });
