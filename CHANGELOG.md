@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.196.82] - 2026-12-11
+
+Replaying the Watchlist question opens on the names you already keep.
+
+### Changed
+
+- Changing your setup now reopens Watchlist with the names already on your list, on this device or in your account, and the count shows.
+
 ## [0.196.0] - 2026-12-11
 
 Train 40: prices say when they were read, a running scan is flagged, a shorter tour.
@@ -4277,7 +4285,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.82...HEAD
+[0.196.82]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.0...v0.196.82
 [0.196.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.0...v0.196.0
 [0.191.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.190.0...v0.191.0
 [0.190.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.189.0...v0.190.0

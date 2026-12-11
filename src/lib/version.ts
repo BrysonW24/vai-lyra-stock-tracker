@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.196.82',
+    date: '2026-12-11',
+    title: 'Replaying the Watchlist question opens on the names you already keep',
+    highlights: [
+      'Changing your setup now reopens Watchlist with the names already on your list, on this device or in your account, and the count shows.',
+    ],
+  },
+  {
     version: '0.196.0',
     date: '2026-12-11',
     title: 'Train 40: prices say when they were read, a running scan is flagged, a shorter tour',
