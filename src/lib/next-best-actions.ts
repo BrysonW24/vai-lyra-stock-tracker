@@ -103,7 +103,8 @@ export function computeNextBestActions(
       tone: 'opportunity',
       priority: 70 + s.score / 10 + setupBoost,
       symbol: s.symbol,
-      title: `${s.symbol} hit a strong setup (momentum ${Math.round(s.score)})`,
+      // Named as the ticker page names it: the oversold-recovery score, not a momentum reading.
+      title: `${s.symbol} scores ${Math.round(s.score)} - a strong oversold-recovery setup`,
       detail: `${s.companyName ?? s.symbol} is not on your watchlist yet - track it to catch the trigger.`,
       cta: { label: 'Add to watchlist', addWatchlist: true },
     });

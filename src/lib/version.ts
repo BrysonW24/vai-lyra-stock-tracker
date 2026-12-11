@@ -23,11 +23,57 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
-    version: '0.198.231',
+    version: '0.201.231',
     date: '2026-12-11',
     title: 'Header search has room on the narrowest phones',
     highlights: [
       'On phones under 360px wide the alert button shows its dot only, so the ticker search box is wide enough for its hint. Screen readers still hear the alert state, and the button stays 44px.',
+    ],
+  },
+  {
+    version: '0.201.0',
+    date: '2026-12-11',
+    title: 'Train 45: prices say when they were read, a plain radar first view, charts and Home fixes',
+    highlights: [
+      'Tap a figure to see where it comes from: On a stock page the price, the daily move and the score each have a small i: tap it to see the source, how the number is worked out, how old it can be and when it was read. Sample figures say they were not read from a market source.',
+      'The portfolio says when each price is from: Each price in your portfolio now says what session it is from, the same way the watchlist does: a time in the exchange\'s zone while the market is open, the close and its day otherwise, and stale when it is more than a trading day old.',
+      'Solo: Set up my console always opens setup: On Solo, the New here? card on Home opens setup where you left off, or at the first question, every time. Before, a device that had answered one question, or held a setup checkpoint from an older version, was sent straight back to Home and the button looked dead.',
+      'The price chart opens on the price, and Solo says where your book lives in one line: The full price chart on a ticker page opens without TradingView\'s drawing toolbar, so a new reader meets the price first. A Drawing tools button beside the intervals brings it back for anyone who wants it.',
+      'Migration 088 header says it is live',
+      'Charts with no holdings is one clear card: With no holdings, the Charts Portfolio tab shows one card that says what will appear and links to adding a holding, instead of two empty panels and a blank area.',
+      'The home screen drops its empty strips and reads each figure once: Big moments with nothing loaded says "No dates loaded yet. This is not a sign the calendar is clear." instead of a note about when the list was last curated.',
+      'The home capital card waits for your prices and names its currency: On Solo the Your capital card shows a placeholder until your book and its first prices have been read, so it never flashes A$0.00 first.',
+      'The radar opens on a short list: Signal Radar opens on ticker, price, the day\'s move, score and status, with one plain line on what score and status mean; RSI, MACD, averages and the rest are behind More columns, and the choice is remembered on this device.',
+    ],
+  },
+  {
+    version: '0.200.0',
+    date: '2026-12-11',
+    title: 'Train 44: Welcome follows dark mode, plain watchlist columns, plan any ticker',
+    highlights: [
+      'Held-back emerging-winner cards read clearly: On Emerging winners, cards filtered out by the risk gates are no longer faded; a dashed edge marks them, so their text stays readable.',
+      'Welcome page follows dark mode, and no text on it is under 12px: The welcome page used to stay light in dark mode. Its page, text, panels and borders now take the dark theme colours, and stay as they were in light.',
+      'Watchlist: plain column names, and counts only once there is something to count: The watchlist table says Your level, Alert, RSI (0-100), MACD trend and Volume vs normal, x in place of Target Zone, Trigger, RSI, Hist and Vol, and each column explains itself when you point at it.',
+      'Plan any ticker, a watchlist that explains itself, plain release notes, Watchlist and Radar on the Simple rail: Trade plan: type any ticker, scanned or not. One Lyra does not score says so and starts from your own entry price. The result says it is an example from your numbers and works the risk through in a sentence, and a missing stop is a visible prompt with an example stop 10% below entry.',
+    ],
+  },
+  {
+    version: '0.199.0',
+    date: '2026-12-11',
+    title: 'Train 43: self-hosted logos, an empty book said once, themed learning path, a CI gate for conflict markers',
+    highlights: [
+      'Setup Back and the bar editor say why they wait: On the first setup step, Back says there is nothing to go back to yet.',
+      'The learning path on the Education page follows the theme, so an opened lesson stays readable in light: Opening a lesson on the Education learning path turned its header black and hid the title in the light theme, because the panel used fixed dark colours. It now uses the theme colours, so a lesson is readable in both.',
+      '/today says each thing once and names the setup properly',
+      'Settings: the name list never says Unknown: On the settings page a sector, industry or exchange Lyra does not have is a dash in the table and left off the phone card, in place of the word Unknown.',
+      'The after-setup tour is four screens and no longer sells the trading bot or the six-model engine: The tour on the activation page was six screens and spent two of them on the Live Trading Bot and the six-model engine, which a new reader cannot use yet. It is now four (market, momentum, console, ready) and says Tour 1 of 4.',
+      'The watch rule form and your watch rules show what a name costs now: The watch rule form now checks the ticker before saving: letters, numbers, dots and dashes, up to ten, with a sentence under the box saying what to type. A typo no longer becomes a name on your watchlist.',
+      'Solo story names its real source: On Solo the market story no longer says Lyra scan, which Solo never runs. Its lines name the price service the figures come from, and the Drew on line says the same.',
+      'Track record: every horizon says how long was followed and how many setups: Each track record figure now reads "after 20 trading days, 34 setups", and a horizon no setup has reached shows no rate, only that none has been followed that long yet.',
+      'The Simple / Full switch says once what each view holds: The first time you see the Simple / Full switch, a short note under it says Simple shows the essentials and Full adds every research page, the detailed tables and a menu bar you can arrange. It closes for good on Got it or when you pick a view, and the settings page shows the switch without it.',
+      'The tile strip says what its figures are as of: The strip of tiles on Home no longer says As of last scan, which Solo never runs. It says the session the figures are from, such as As of close, Wed 9 Dec, read from the newest price time, and shows nothing when there is no time.',
+      'Company logos are served from Lyra, not a third-party favicon service: A ticker with a stored logo shows it from Lyra; one without shows its letter badge. No logo request leaves your browser for a third party.',
+      'A CI check fails any commit that carries merge-conflict markers (row 611)',
     ],
   },
   {

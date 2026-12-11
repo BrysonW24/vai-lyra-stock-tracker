@@ -168,7 +168,8 @@ export function reportPortfolioActions(
 ): PortfolioAction[] {
   const t = thresholdsForRisk(riskComfort, maxPositionPct);
   const bySymbol = new Map(holdings.map((h) => [h.symbol, h]));
-  return actions.map((a) => {
+  // "Nothing reached on your holdings" with no holdings would say a fourth time what the book line already says.
+  return actions.filter((a) => !(a.kind === 'all_clear' && holdings.length === 0)).map((a) => {
     const h = a.symbol ? bySymbol.get(a.symbol) : undefined;
     const move = h ? `${formatSignedPercent(h.unrealisedPnlPercent)} against cost` : '';
     const say = (title: string, detail: string) => ({ ...a, title, detail });
@@ -217,7 +218,7 @@ export function reportNextActions(actions: NextAction[]): NextAction[] {
         // A bare "Add NVDA" button reads like a purchase, so this one only opens the watchlist.
         return [{ ...a, title: 'Your watchlist is empty', detail: 'Names you watch appear here.', cta: { label: 'Watchlist', href: '/watchlist' } }];
       case 'add_portfolio':
-        return say('No holdings added', 'Holdings you add appear here.');
+        return []; // "No holdings added yet" is already said once, in the book line; a second card repeats it
       default:
         return [a];
     }
