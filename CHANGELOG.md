@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.199.190] - 2026-12-11
+
+Tickers on the Live Wire are easy to tap on a phone.
+
+### Changed
+
+- Each ticker at the start of a Live Wire line now has a 44px target on a touch screen, without moving the line. They were 16px-tall links inside their sentences.
+
 ## [0.199.0] - 2026-12-11
 
 Train 43: self-hosted logos, an empty book said once, themed learning path, a CI gate for conflict markers.
@@ -4320,7 +4328,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.199.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.199.190...HEAD
+[0.199.190]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.199.0...v0.199.190
 [0.199.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.0...v0.199.0
 [0.198.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.0...v0.198.0
 [0.197.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.0...v0.197.0

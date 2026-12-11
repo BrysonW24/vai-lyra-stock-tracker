@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.199.190',
+    date: '2026-12-11',
+    title: 'Tickers on the Live Wire are easy to tap on a phone',
+    highlights: [
+      'Each ticker at the start of a Live Wire line now has a 44px target on a touch screen, without moving the line. They were 16px-tall links inside their sentences.',
+    ],
+  },
+  {
     version: '0.199.0',
     date: '2026-12-11',
     title: 'Train 43: self-hosted logos, an empty book said once, themed learning path, a CI gate for conflict markers',
