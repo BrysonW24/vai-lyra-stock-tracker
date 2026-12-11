@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.204.1',
+    date: '2026-12-11',
+    title: 'Smart Money keeps its sources when AI is unavailable',
+    highlights: [
+      'Smart Money uses Lyra’s free model pool and shows dated Finnhub headlines when it cannot verify a backing-event summary.',
+    ],
+  },
+  {
     version: '0.204.0',
     date: '2026-12-11',
     title: 'Train 48: one book total on every surface, 44px links, honest live-trading wording',
