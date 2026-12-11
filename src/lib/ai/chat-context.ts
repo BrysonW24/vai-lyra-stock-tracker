@@ -175,6 +175,23 @@ function inListingCurrency(symbol: string, value: number): string {
   return currency ? formatCurrency(value, currency) : `${value.toLocaleString('en-US', { maximumFractionDigits: 2 })} (exchange currency)`;
 }
 
+/** "Fri 11 Dec, 12:27 am Sydney time": a stored instant in the reader's own zone, never UTC. */
+export function readTimeInZone(iso: string | null | undefined, timeZone: string): string | null {
+  const at = new Date(iso ?? '');
+  if (!iso || Number.isNaN(at.getTime())) return null;
+  const place = (timeZone.split('/').pop() ?? timeZone).replaceAll('_', ' ');
+  const when = new Intl.DateTimeFormat('en-AU', { timeZone, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).format(at);
+  return `${when} ${place} time`;
+}
+
+/** When the prices and scores the model is told about were read, or that the time is not known. */
+export function readTimeLine(finishedAt: string | null | undefined, timeZone: string): string {
+  const when = readTimeInZone(finishedAt, timeZone);
+  return when
+    ? `PRICES AND SCORES READ: the latest scan finished at ${when}. If asked when prices or scores were last updated, say this time, in these words, and nothing earlier or later.`
+    : 'PRICES AND SCORES READ: the time of the latest scan is not known. If asked when prices or scores were last updated, say plainly that the time is not known. Never guess one.';
+}
+
 /** When a price was read, from its own record. Said plainly when the record carries no time. */
 function priceReadAt(stored: string | undefined): string {
   const at = new Date(stored ?? '');
@@ -323,10 +340,10 @@ export function buildGrounding(
   now: Date,
   market?: MarketContextSnapshot,
   /** The reader's context card gives each holding's value and weight, so this block does not. */
-  { cardOwnsBook = false, screen = null }: { cardOwnsBook?: boolean; screen?: string | null } = {},
+  { cardOwnsBook = false, screen = null, timeZone = 'Australia/Sydney' }: { cardOwnsBook?: boolean; screen?: string | null; timeZone?: string } = {},
 ): string {
   const sigBy = new Map(data.signals.map((s) => [s.symbol, s]));
-  const lines: string[] = [];
+  const lines: string[] = [readTimeLine(data.latestRun?.finishedAt, timeZone)];
 
   // MACRO first: the UI's own suggested questions ask about regime/VIX/sentiment, and
   // until this block existed the model had NO grounded macro fact to answer them with -
