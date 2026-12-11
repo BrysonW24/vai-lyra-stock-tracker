@@ -187,7 +187,7 @@ export function StrategyPicker({ value, onChange, onNext, beginner = false }: St
                       onClick={() => handleProfileChange(q.key, o.value)}
                       aria-pressed={sel}
                       style={sel ? gradientSelectedStyle(t) : undefined}
-                      className={`rounded-cell border px-2.5 py-1 text-[12px] leading-tight transition max-sm:min-h-[44px] ${
+                      className={`rounded-cell border px-2.5 py-1 text-[12px] leading-tight transition max-lg:min-h-[44px] ${
                         sel
                           ? ''
                           : 'border-line-strong bg-panel text-ink-2 hover:border-line-hair hover:text-ink'
@@ -353,12 +353,6 @@ function buildRuleSummary(strategy: Strategy, overrides: StrategyOverrides): str
 }
 
 /**
- * Number entry that behaves the way people expect: you can clear it and type
- * freely, leading zeros are stripped live ("025" -> "25"), and the value is
- * clamped to range on commit. Avoids the controlled-number-input quirk where a
- * stray leading zero sticks because the parsed value did not change.
- */
-/**
  * A number box that says what it did. It used to change 999 to 100 and -5 to 1 without a word, drop
  * letters silently, and take a low RSI above the high one (audit V5-021). A refused entry leaves the
  * rule as it was and says why under the box.
@@ -396,6 +390,7 @@ export function NumberField({
    */
   const judge = (text: string): { n: number } | { why: string; onLeave: boolean } | null => {
     if (text === '' || text === '.') return null;
+    if (!decimal && text.includes('.')) return { why: 'Whole numbers only.', onLeave: false };
     const n = decimal ? parseFloat(text) : parseInt(text, 10);
     if (Number.isNaN(n)) return null;
     if (max !== undefined && n > max) return { why: `Highest allowed is ${max}.`, onLeave: false };

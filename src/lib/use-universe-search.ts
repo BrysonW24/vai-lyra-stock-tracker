@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { searchUniverse, type UniverseTicker } from '@/lib/universe';
+import { isSupabaseConfigured } from '@/lib/supabase/client';
 
-/** The names Lyra scores, read once per page load. Null until it answers, or when no live scan can say. */
+/** Keep the existing cached count path for type-ahead ranking; the badge uses an explicit active lookup. */
 let scoredPromise: Promise<Set<string> | null> | null = null;
 function scoredNames(): Promise<Set<string> | null> {
   scoredPromise ??= fetch('/api/names-scored')
@@ -25,6 +26,7 @@ export function leadWithScored<T extends { scored?: boolean }>(rows: T[]): T[] {
 export function useUniverseSearch(query: string, limit = 7): UniverseTicker[] {
   const [scored, setScored] = useState<Set<string> | null>(null);
   useEffect(() => {
+    if (!isSupabaseConfigured()) return;
     let live = true;
     scoredNames().then((names) => live && setScored(names));
     return () => {

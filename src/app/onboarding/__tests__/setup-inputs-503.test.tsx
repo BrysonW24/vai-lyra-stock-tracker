@@ -212,6 +212,17 @@ describe('strategy step (V5-019, V5-021)', () => {
     expect(screen.getByRole('alert').textContent).toContain('Lowest allowed is 0.');
   });
 
+  it('refuses a fraction in a whole-number RSI rule instead of silently truncating it', () => {
+    render(<Picker />);
+    advanced();
+    fireEvent.change(low(), { target: { value: '25.5' } });
+    expect(low().value).toBe('25.5');
+    expect(calls.some((call) => call.overrides.rsiMin === 25)).toBe(false);
+    expect(screen.getByRole('alert').textContent).toBe('Whole numbers only. Still using 30.');
+    fireEvent.blur(low());
+    expect(low().value).toBe('30');
+  });
+
   it('puts the figure in force back when a box is left empty', () => {
     render(<Picker />);
     advanced();

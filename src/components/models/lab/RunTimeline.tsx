@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Check, AlertTriangle, ChevronDown } from 'lucide-react';
 import type { ModelFamily, RunResult, RunStage, StageState } from '@/lib/models/lab';
 
@@ -297,6 +297,7 @@ function StageRow({
   open: boolean;
   onToggle: () => void;
 }) {
+  const statusId = useId();
   const revealed = state === 'complete' || state === 'warning' || state === 'running';
   // No per-stage second counts: doneAt was the REPLAY animation's timing, not a measured
   // pipeline duration - an unmeasured number rendered as one (2026-08-11 audit).
@@ -307,7 +308,7 @@ function StageRow({
         ? 'Completed with warnings'
         : state === 'running'
           ? 'Running'
-          : 'Queued';
+          : 'Queued — opens when this step is reached';
 
   return (
     <li
@@ -322,9 +323,10 @@ function StageRow({
       {!last ? <span aria-hidden className="absolute bottom-[-0.3rem] left-[1.36rem] top-[2.15rem] w-px bg-ink/8" /> : null}
       <button
         type="button"
-        onClick={onToggle}
-        disabled={!revealed}
-        className="flex w-full items-center gap-3 px-3 py-2 text-left disabled:cursor-default"
+        onClick={() => { if (revealed) onToggle(); }}
+        aria-disabled={!revealed}
+        aria-describedby={!revealed ? statusId : undefined}
+        className="flex w-full items-center gap-3 px-3 py-2 text-left aria-disabled:cursor-default"
       >
         <span className="flex h-5 w-5 shrink-0 items-center justify-center">
           <StageDot state={state} />
@@ -332,6 +334,7 @@ function StageRow({
         <span className="min-w-0 flex-1">
           <span className={`block break-words text-[13px] ${state === 'queued' ? 'text-ink-dim' : 'text-ink-title'}`}>{stage.label}</span>
           <span
+            id={statusId}
             className={`block text-[10px] ${
               state === 'running' ? 'text-blue-info' : state === 'warning' ? 'text-accent' : state === 'complete' ? 'text-positive' : 'text-ink-dim'
             }`}

@@ -33,6 +33,7 @@ describe('Dismiss buttons on a phone', () => {
 
 describe('the other Home targets', () => {
   it('the getting-started banner dismiss is 44px on a phone and its text clears it', async () => {
+    window.localStorage.setItem('lyra.tourSeen', 'true');
     const { container } = render(<GettingStartedBanner />);
     await waitFor(() => expect(container.querySelector('button[aria-label="Dismiss"]')).toBeTruthy());
     const cls = container.querySelector('button[aria-label="Dismiss"]')!.className;

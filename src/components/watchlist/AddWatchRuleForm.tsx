@@ -13,6 +13,7 @@ import { addLocalWatchItem, loadLocalWatchlist } from '@/lib/local-watchlist';
 import { TickerLogo } from '@/components/TickerLogo';
 import { requestTickerLookup } from '@/lib/request-quote';
 import { formatCurrency } from '@/lib/format';
+import { currencyForSymbol } from '@/lib/symbols';
 
 export function AddWatchRuleForm() {
   const router = useRouter();
@@ -257,7 +258,7 @@ export function AddWatchRuleForm() {
           optional: leave them and the rule fires when the score reaches 60 (worth watching; strong starts at 75). */}
       <div className="grid grid-cols-2 gap-2 [&>label]:min-w-0 [&_input]:w-full [&_input]:min-w-0">
         <label className="grid gap-1">
-          <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Alert me if the price falls to ($)</span>
+          <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Alert me if the price falls to ({currencyForSymbol(query, quote?.symbol === query ? quote.currency : null)})</span>
           <input
             className="w-full min-w-0 h-9 rounded-cell border border-line-strong bg-panel px-2.5 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30 transition-all"
             placeholder="optional"

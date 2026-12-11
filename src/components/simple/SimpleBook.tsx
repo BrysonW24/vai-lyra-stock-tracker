@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Briefcase } from 'lucide-react';
 import type { DashboardData, PortfolioHolding } from '@/types/scanner';
 import { loadLocalHoldings, PORTFOLIO_CHANGED_EVENT, type LocalHolding } from '@/lib/local-portfolio';
-import { buildLocalPortfolioHoldings } from '@/lib/local-dashboard';
+import { WATCHLIST_CHANGED_EVENT } from '@/lib/local-watchlist';
+import { buildLocalPortfolioHoldings, type LocalQuotes } from '@/lib/local-dashboard';
 import { useSoloQuotes } from '@/lib/use-solo-quotes';
 import { bookOf, isPriced, NO_COST, hasCost, splitCaveat } from '@/lib/portfolio-totals';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
@@ -12,6 +13,8 @@ import { TickerLogo } from '@/components/TickerLogo';
 import { EmptyState } from '@/components/phone/EmptyState';
 import { FigureText, SKELETON } from '@/components/phone/Figure';
 import { ListRow } from '@/components/phone/ListRow';
+import { PriceAsOf } from '@/components/tickers/PriceAsOf';
+import { formatCurrency } from '@/lib/format';
 
 /** How long a Solo price read may take before the book is shown with what it has. */
 export const PRICE_WAIT_MS = 8000;
@@ -19,6 +22,25 @@ export const PRICE_WAIT_MS = 8000;
 /** "BHP.AX's price", or "prices for BHP.AX, CBA.AX". */
 function priceOf(rows: PortfolioHolding[]): string {
   return rows.length === 1 ? `${rows[0]!.symbol}'s price` : `prices for ${rows.map((row) => row.symbol).join(', ')}`;
+}
+
+type PriorQuote = { symbol: string; price: number; currency: string; asOf?: string | null; sessionDate?: string; source?: string };
+
+function datedQuote(symbol: string, quote?: LocalQuotes[string]): PriorQuote | null {
+  if (!quote || !Number.isFinite(quote.price) || (quote.price ?? 0) <= 0 || !quote.currency) return null;
+  if (!(quote.asOf && Number.isFinite(Date.parse(quote.asOf))) && !(quote.sessionDate && /^\d{4}-\d{2}-\d{2}$/.test(quote.sessionDate))) return null;
+  return { symbol, price: quote.price!, currency: quote.currency, asOf: quote.asOf, sessionDate: quote.sessionDate, source: quote.source };
+}
+
+function PriorPrices({ rows, refreshing }: { rows: PriorQuote[]; refreshing: boolean }) {
+  if (rows.length === 0) return null;
+  return <div className="space-y-1 text-sm text-ink-2">
+    {rows.map((row) => <p key={row.symbol}>
+      {row.symbol}: last known {formatCurrency(row.price, row.currency)} per share; {refreshing ? 'refreshing' : 'latest read failed'}.{' '}
+      <PriceAsOf stamp={row.asOf} symbol={row.symbol} sessionDate={row.sessionDate} source={row.source} />
+    </p>)}
+    <p>Prior prices are not in the current book total.</p>
+  </div>;
 }
 
 /**
@@ -48,6 +70,42 @@ export function SimpleBook({ data }: { data: DashboardData }) {
   const [waitedLongEnough, setWaitedLongEnough] = useState(false);
 
   const quotes = useSoloQuotes(data.signals, soloMode);
+  const quotesRef = useRef(quotes);
+  quotesRef.current = quotes;
+  const [refreshing, setRefreshing] = useState(false);
+  const [prior, setPrior] = useState<Record<string, PriorQuote>>({});
+  const refreshStart = useRef<LocalQuotes | null>(null);
+
+  useEffect(() => {
+    if (!soloMode) return;
+    const start = () => {
+      const previous = quotesRef.current;
+      const held = loadLocalHoldings();
+      setPrior((before) => {
+        const next: Record<string, PriorQuote> = {};
+        for (const holding of held) {
+          const retained = datedQuote(holding.symbol, previous[holding.symbol]) ?? before[holding.symbol];
+          if (retained) next[holding.symbol] = retained;
+        }
+        return next;
+      });
+      refreshStart.current = previous;
+      setRefreshing(true);
+    };
+    window.addEventListener(PORTFOLIO_CHANGED_EVENT, start);
+    window.addEventListener(WATCHLIST_CHANGED_EVENT, start);
+    return () => {
+      window.removeEventListener(PORTFOLIO_CHANGED_EVENT, start);
+      window.removeEventListener(WATCHLIST_CHANGED_EVENT, start);
+    };
+  }, [soloMode]);
+
+  useEffect(() => {
+    if (refreshStart.current && quotes !== refreshStart.current) {
+      refreshStart.current = null;
+      setRefreshing(false);
+    }
+  }, [quotes]);
 
   useEffect(() => {
     const sync = () => setLocal(loadLocalHoldings());
@@ -57,12 +115,19 @@ export function SimpleBook({ data }: { data: DashboardData }) {
   }, []);
 
   const localRead = serverIsTruth || local !== null;
+  const visibleQuotes = useMemo(() => {
+    if (!refreshing || !local) return quotes;
+    const next = { ...quotes };
+    for (const holding of local) delete next[holding.symbol];
+    return next;
+  }, [quotes, refreshing, local]);
+  const priorRows = (local ?? []).map((holding) => prior[holding.symbol]).filter((row): row is PriorQuote => Boolean(row));
   const holdings = useMemo<PortfolioHolding[]>(
     () =>
       local && (soloMode || (data.generatedFrom !== 'supabase' && local.length > 0))
-        ? buildLocalPortfolioHoldings(local, data.signals, quotes, { awaitSplits: soloMode })
+        ? buildLocalPortfolioHoldings(local, data.signals, visibleQuotes, { awaitSplits: soloMode })
         : data.portfolio,
-    [local, soloMode, data.portfolio, data.signals, data.generatedFrom, quotes],
+    [local, soloMode, data.portfolio, data.signals, data.generatedFrom, visibleQuotes],
   );
 
   useEffect(() => {
@@ -72,7 +137,7 @@ export function SimpleBook({ data }: { data: DashboardData }) {
   }, [soloMode]);
 
   // The quote read writes an entry for every held name when it ends, priced or not.
-  const pricesPending = soloMode && !waitedLongEnough && (local ?? []).some((holding) => !quotes[holding.symbol]);
+  const pricesPending = soloMode && !waitedLongEnough && (local ?? []).some((holding) => !visibleQuotes[holding.symbol]);
 
   if (!localRead || pricesPending) {
     return (
@@ -82,7 +147,8 @@ export function SimpleBook({ data }: { data: DashboardData }) {
           <ListRow title="" loading />
           <ListRow title="" loading />
         </ul>
-        <span className="sr-only">{localRead ? 'Reading prices' : 'Loading your book'}</span>
+        <p role="status" className="text-sm text-ink-2">{localRead ? 'Reading prices for your book' : 'Loading your book'}</p>
+        <PriorPrices rows={priorRows} refreshing={refreshing} />
       </div>
     );
   }
@@ -100,8 +166,8 @@ export function SimpleBook({ data }: { data: DashboardData }) {
   // In Solo a name with no price is spoken for below, by why it has none, so the total's own note
   // ("1 holding not priced") is left to the other currencies.
   const unpriced = soloMode ? holdings.filter((h) => !isPriced(h)) : [];
-  const reading = unpriced.filter((h) => !h.retired && !quotes[h.symbol]);
-  const failed = unpriced.filter((h) => !h.retired && quotes[h.symbol]);
+  const reading = unpriced.filter((h) => !h.retired && !visibleQuotes[h.symbol]);
+  const failed = unpriced.filter((h) => !h.retired && visibleQuotes[h.symbol]);
   const retired = unpriced.filter((h) => h.retired);
   const book = bookOf(data, soloMode ? holdings.filter(isPriced) : holdings);
   // With no price at all there is no total: zero would be a figure nobody read.
@@ -133,6 +199,7 @@ export function SimpleBook({ data }: { data: DashboardData }) {
       </div>
 
       {book.note && <p className="text-sm text-accent">{book.note}</p>}
+      <PriorPrices rows={priorRows.filter((row) => !visibleQuotes[row.symbol]?.price)} refreshing={refreshing} />
       {reading.length > 0 && (
         <p role="status" className="text-sm text-ink-2">
           Reading {priceOf(reading)}. {reading.length === 1 ? 'It is' : 'They are'} not in the total above yet.

@@ -6,6 +6,32 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.212.0] - 2026-12-12
+
+Watchlist reads, reader days, book recovery and clearer setup.
+
+### Changed
+
+- Watchlist triggers show whether a price is above or below your level, leave score-only or unavailable gaps unmeasured, and name the alert price currency.
+- The account header names the last alert scan, explains that prices have separate read times, and keeps setup scores tied to daily bars.
+- Watchlist current-session prices show the reader’s local date and time with the market clock beside it when the zones differ. Closing prices keep their exchange session and source.
+- Portfolio distinguishes daily score bars from scheduled scan attempts and no longer promises a score within 30 minutes.
+- Simple Home names the book loading and price reading states while the book is being read.
+- A failed Simple Home book card offers Try again while the rest of Home stays available.
+- Simple Home keeps a previously read, dated Solo share price visible while refreshing the same symbol, labels it as prior, and leaves it out of the current book total.
+- If the new price read fails, the dated prior price stays separate from the total; changing holdings never lends it to another symbol.
+- Model Lab keeps queued run steps and planned outcome options in the keyboard path, names why they cannot open yet, and prevents them from changing the run.
+- Today, price age, and weekly reports use the same calendar-day rule; saved GMT time zones stay on the reader’s day.
+- Make Lyra yours starts with Learn the basics (5 min), linking to the plain-English guide without treating reading as an answered setup question.
+- Paper Account rounds tiny gains and losses to unsigned zero, and counts a breakeven close as neutral in trade analytics while keeping it in the win-rate denominator.
+- An account Watchlist uses the same setup score as the company page. When its personal alert ran on a different stored scan score, Watchlist names that score beside the setup value and keeps the saved alert rule intact.
+- Best setup shows a dash when none of the watched names has a measured score, while a real score of zero stays visible.
+- Setup and Strategy Lab now refuse fractional RSI values in whole-number rules, explain why, and keep the previous rule instead of silently truncating the entry.
+- Ticker search marks a name only when its scan is currently enabled. A recently disabled name can keep its last score without being shown as actively scheduled.
+- Tablet setup answer buttons meet the 44px touch size, and Solo explains its scan coverage once during setup.
+- The New here banner waits until the Quick tour closes and uses the full tablet width.
+- The Solo introduction describes the market and book without promising alerts it cannot send.
+
 ## [0.211.0] - 2026-12-11
 
 Saved Briefing choices and clearer Trade log answers.
@@ -4542,7 +4568,10 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.211.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.212.0...HEAD
+[0.212.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.211.0...v0.212.0
+[0.211.507]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.211.506...v0.211.507
+[0.211.506]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.211.0...v0.211.506
 [0.211.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.210.0...v0.211.0
 [0.210.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.209.0...v0.210.0
 [0.209.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.0...v0.209.0

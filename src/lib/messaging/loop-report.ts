@@ -4,6 +4,7 @@
  * the ledger (./ledger.ts). When switched on (LOOP_REPORT_ENABLED=1) it goes to the circle's owners on Friday evening, Sydney time.
  */
 import { upstashRedis, type RedisCommand } from '@/lib/circle/store';
+import { localDayIso } from '@/lib/local-day';
 import { MESSAGE_TYPES, totals, type MessageType, type Metric, type Totals } from '@/lib/messaging/ledger';
 
 /** Below this many sends a rate says nothing, so a type cannot be named worst. */
@@ -68,7 +69,7 @@ export function loopReport(counts: Totals, days: number): string {
 export const isSydneyFriday = (nowMs: number): boolean => new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', weekday: 'short' }).format(nowMs) === 'Fri';
 
 /** The Sydney calendar date, YYYY-MM-DD: the same clock the Friday test uses. */
-const sydneyDay = (nowMs: number): string => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney' }).format(nowMs);
+const sydneyDay = (nowMs: number): string => localDayIso(new Date(nowMs));
 
 export interface LoopReportIo {
   ownerIds: () => Promise<string[]>;

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** Every Solo setup screen says what Solo scores in the same words. */
+/** Solo setup states the coverage caveat once, on the market-universe step. */
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MarketUniverseSelector } from '@/components/onboarding/MarketUniverseSelector';
@@ -17,10 +17,10 @@ describe('the Solo sentence', () => {
   });
 
   it.each([
-    ['welcome', <WelcomeHero key="w" onChoosePath={() => {}} />],
-    ['universe', <MarketUniverseSelector key="u" selection={{} as never} onChange={() => {}} onNext={() => {}} />],
-    ['summary', <SetupSummaryCard key="s" state={{ watchlist: [], portfolio: [] } as never} onFinish={() => {}} />],
-  ])('is on the %s step', (_name, screen) => {
-    expect(render(screen).container.textContent).toContain(SOLO_SCORED);
+    ['welcome', <WelcomeHero key="w" onChoosePath={() => {}} />, false],
+    ['universe', <MarketUniverseSelector key="u" selection={{} as never} onChange={() => {}} onNext={() => {}} />, true],
+    ['summary', <SetupSummaryCard key="s" state={{ watchlist: [], portfolio: [] } as never} onFinish={() => {}} />, false],
+  ])('is only on the universe step, not %s', (_name, screen, expected) => {
+    expect(render(screen).container.textContent?.includes(SOLO_SCORED)).toBe(expected);
   });
 });
