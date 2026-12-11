@@ -15,6 +15,7 @@ import { demoDashboardData } from '@/lib/demo-data';
 import type { GovAward } from '@/lib/gov-awards';
 import type { LocalQuotes } from '@/lib/local-dashboard';
 import type { DashboardData } from '@/types/scanner';
+import { PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 
 const quotes: { current: LocalQuotes } = { current: {} };
 vi.mock('@/lib/use-solo-quotes', () => ({ useSoloQuotes: () => quotes.current }));
@@ -200,6 +201,44 @@ describe('nothing is stated before it is known (V4-127)', () => {
     expect(container.querySelector('[data-skeleton]')).toBeNull();
     expect(container.textContent).toContain('A$773.00');
     expect(container.textContent).toContain('BHP.AX');
+  });
+});
+
+describe('a dated prior Solo quote during refresh (V5-064)', () => {
+  const BHP = { symbol: 'BHP.AX', quantity: 10, averageBuyPrice: 40.5 };
+
+  it('shows a same-symbol prior price and date separately, then clears it on a successful read', () => {
+    store([BHP]);
+    quotes.current = { 'BHP.AX': { price: 77.3, currency: 'AUD', asOf: '2026-12-10T05:00:00Z', splitsRead: 'ok' } };
+    const { rerender } = render(<SimpleBook data={solo} />);
+    expect(screen.getAllByText('A$773.00').length).toBeGreaterThan(0);
+
+    act(() => window.dispatchEvent(new Event(PORTFOLIO_CHANGED_EVENT)));
+    expect(screen.getByText(/BHP.AX: last known A\$77.30 per share; refreshing/)).toBeTruthy();
+    expect(screen.getByTestId('price-as-of').textContent).toContain('as of');
+    expect(screen.queryByText('A$773.00')).toBeNull();
+    expect(screen.getByText('Prior prices are not in the current book total.')).toBeTruthy();
+
+    quotes.current = { 'BHP.AX': { price: 80, currency: 'AUD', asOf: '2026-12-11T05:00:00Z', splitsRead: 'ok' } };
+    rerender(<SimpleBook data={solo} />);
+    expect(screen.getAllByText('A$800.00').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/last known A\$77.30/)).toBeNull();
+  });
+
+  it('keeps the dated prior price on failure and never lends it to a different symbol', () => {
+    store([BHP]);
+    quotes.current = { 'BHP.AX': { price: 77.3, currency: 'AUD', asOf: '2026-12-10T05:00:00Z', splitsRead: 'ok' } };
+    const { rerender } = render(<SimpleBook data={solo} />);
+    act(() => window.dispatchEvent(new Event(PORTFOLIO_CHANGED_EVENT)));
+    quotes.current = { 'BHP.AX': { currency: 'AUD', splitsRead: 'failed' } };
+    rerender(<SimpleBook data={solo} />);
+    expect(screen.getByText(/BHP.AX: last known A\$77.30 per share; latest read failed/)).toBeTruthy();
+    expect(screen.getByTestId('price-as-of').textContent).toContain('as of');
+    expect(screen.queryByText('A$773.00')).toBeNull();
+
+    store([{ symbol: 'CBA.AX', quantity: 1, averageBuyPrice: 100 }]);
+    act(() => window.dispatchEvent(new Event(PORTFOLIO_CHANGED_EVENT)));
+    expect(screen.queryByText(/BHP.AX: last known/)).toBeNull();
   });
 });
 
