@@ -3,7 +3,7 @@
 import { dayLabel } from '@/lib/local-day';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { formatCurrency } from '@/lib/format';
+import { formatCurrency, formatShares } from '@/lib/format';
 import { LogTradeForm } from '@/components/trades/LogTradeForm';
 import { TradeJournal } from '@/components/trades/TradeJournal';
 import { SOLO_TRADE_SENT } from '@/lib/solo-trade-words';
@@ -184,7 +184,7 @@ export function TradeLogView() {
                     <td className="px-2.5 py-1.5 align-top max-md:order-1 max-md:p-0">
                       <span className="font-mono font-semibold text-ink">{log.side.toUpperCase()} {log.symbol}</span>
                       <span className="ml-1 text-ink-dim">
-                        {Math.round(log.quantity_delta * 100) / 100} sh
+                        {formatShares(log.quantity_delta)} sh
                       </span>
                     </td>
                     <td className="px-2.5 py-1.5 text-right align-top font-mono text-ink-2 max-md:order-4 max-md:p-0 max-md:before:text-ink-dim max-md:before:content-['Cash_out_']">{formatCurrency(Math.abs(log.cash_delta), log.currency ?? 'USD')}</td>

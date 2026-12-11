@@ -6,7 +6,7 @@ import { ChevronLeft } from 'lucide-react';
 import { accountSave } from '@/lib/account-save';
 import { ImportHoldings } from '@/components/portfolio/ImportHoldings';
 import { TickerLogo } from '@/components/TickerLogo';
-import { formatCurrency } from '@/lib/format';
+import { formatCurrency, formatShares } from '@/lib/format';
 import { addLocalHolding, loadLocalHoldings, removeLocalHolding, PORTFOLIO_CHANGED_EVENT } from '@/lib/local-portfolio';
 import { currencyForSymbol } from '@/lib/symbols';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
@@ -41,7 +41,7 @@ const field =
   'h-[56px] w-full rounded-cell border border-line-strong bg-panel px-3 font-mono text-lg text-ink-title outline-none focus:border-blue-focus/60';
 
 const toNumber = (text: string) => Number(text.replace(/,/g, '').trim() || NaN);
-const shares = (value: number) => value.toLocaleString('en-US', { maximumFractionDigits: 4 });
+const shares = formatShares;
 const money = (value: number, symbol: string) => formatCurrency(value, currencyForSymbol(symbol));
 
 export function HoldingsEditor({ data }: { data: DashboardData }) {
