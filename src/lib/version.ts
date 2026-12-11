@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.209.532',
+    date: '2026-12-11',
+    title: 'Event risk reads every signal page',
+    highlights: [
+      'The events worker reads all ordered signal pages before choosing the newest status for each ticker, including names beyond the first 1,000 rows.',
+    ],
+  },
+  {
     version: '0.209.0',
     date: '2026-12-11',
     title: 'Prices with sources, tables that fit, and clearer account pages',
