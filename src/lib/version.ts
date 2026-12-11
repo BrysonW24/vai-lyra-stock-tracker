@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.201.1',
+    date: '2026-12-11',
+    title: 'What is new shows only what changed for you',
+    highlights: [
+      'The what-is-new page no longer shows build notes, row numbers or check names. Each release reads in plain words about what changed for you, and the technical notes stay in the changelog.',
+    ],
+  },
+  {
     version: '0.201.0',
     date: '2026-12-11',
     title: 'Train 45: prices say when they were read, a plain radar first view, charts and Home fixes',

@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.201.1] - 2026-12-11
+
+What is new shows only what changed for you.
+
+### Changed
+
+- The what-is-new page no longer shows build notes, row numbers or check names. Each release reads in plain words about what changed for you, and the technical notes stay in the changelog.
+
 ## [0.201.0] - 2026-12-11
 
 Train 45: prices say when they were read, a plain radar first view, charts and Home fixes.
@@ -4347,7 +4355,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.1...HEAD
+[0.201.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.0...v0.201.1
 [0.201.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.0...v0.201.0
 [0.200.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.199.0...v0.200.0
 [0.199.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.0...v0.199.0
