@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.201.12',
+    date: '2026-12-11',
+    title: 'The trade log shows the fee and the day you typed',
+    highlights: [
+      'A buy logged in chat with a fee and a past date now shows that day and the full cash out (fee included) in the Trade log and journal, not today\'s date and the price alone.',
+    ],
+  },
+  {
     version: '0.201.0',
     date: '2026-12-11',
     title: 'Train 45: prices say when they were read, a plain radar first view, charts and Home fixes',

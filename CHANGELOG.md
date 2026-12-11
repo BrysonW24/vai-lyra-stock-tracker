@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.201.12] - 2026-12-11
+
+The trade log shows the fee and the day you typed.
+
+### Changed
+
+- A buy logged in chat with a fee and a past date now shows that day and the full cash out (fee included) in the Trade log and journal, not today's date and the price alone.
+
 ## [0.201.0] - 2026-12-11
 
 Train 45: prices say when they were read, a plain radar first view, charts and Home fixes.
@@ -4347,7 +4355,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.12...HEAD
+[0.201.12]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.0...v0.201.12
 [0.201.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.200.0...v0.201.0
 [0.200.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.199.0...v0.200.0
 [0.199.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.0...v0.199.0
