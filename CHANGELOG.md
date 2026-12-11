@@ -21,6 +21,9 @@ Today totals agree, workers read every page, and explanations are clearer.
 - When no federal award records are available, the page names the last attempted check without claiming that every source answered and nothing matched.
 - Ticker explanations describe data timestamps without promising fresh prices. Radar names its price source without treating the scan finish as a source read.
 - Welcome and Home browser tabs now follow the Page · Lyra title pattern used across the app.
+- Chat removes likely payment-card numbers from the copy sent to its model and blocks a card number in an answer.
+- Smart Money keeps only backing events whose company, named backer and claimed figures match one source headline.
+- Findings fences source-derived prose before model composition and drops injected, private or unsupported model prose.
 
 ## [0.209.0] - 2026-12-11
 
