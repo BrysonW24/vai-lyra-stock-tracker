@@ -235,18 +235,20 @@ function Card({ result, rank, demo }: { result: EmergingWinnerResult; rank: numb
   const riskWord = RISK_WORD[d.risk.verdict] ?? d.risk.verdict;
 
   return (
-    <article className={`terminal-panel rounded-panel ${d.surfaced ? '' : 'opacity-70'}`}>
+    // A card held back by the risk gates sits under its own heading and keeps a dashed edge (important: .terminal-panel is unlayered CSS that sets its own border); it is not
+    // faded, because 70% opacity took its dim text to 2.9 to 1 (row 572).
+    <article className={`terminal-panel rounded-panel ${d.surfaced ? '' : '!border-dashed'}`} data-surfaced={d.surfaced ? 'yes' : 'no'}>
       {/* Collapsed row: scannable, list-first. Tap anywhere to expand. */}
       <button type="button" onClick={() => setOpen((o) => !o)} className="w-full px-4 py-3 text-left">
         <div className="mb-1.5 flex items-center gap-2">
           <span
-            className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-medium ${
+            className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] max-md:text-xs font-medium ${
               demo ? 'bg-accent-tint text-accent' : 'bg-blue-tint text-blue-info'
             }`}
           >
             {demo ? 'Illustrative example' : 'Beta'}
           </span>
-          <span className="text-[10px] text-ink-dim">{demo ? 'example names, not a live pick' : 'survivor-biased corpus'}</span>
+          <span className="text-[10px] max-md:text-xs text-ink-dim">{demo ? 'example names, not a live pick' : 'survivor-biased corpus'}</span>
         </div>
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -254,12 +256,12 @@ function Card({ result, rank, demo }: { result: EmergingWinnerResult; rank: numb
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-lg font-semibold text-ink">{d.symbol}</span>
-                <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${STAGE_STYLE[d.ordinal_stage] ?? ''}`}>
+                <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] max-md:text-xs font-medium ${STAGE_STYLE[d.ordinal_stage] ?? ''}`}>
                   {d.stage_label}
                 </span>
               </div>
               <div className="mt-0.5 text-xs text-ink-3">{resemblanceWord(d.winner_similarity)}</div>
-              <div className="mt-0.5 text-[11px] text-ink-dim">
+              <div className="mt-0.5 text-[11px] max-md:text-xs text-ink-dim">
                 risk {riskWord} · {Math.round(d.completeness * 100)}% data · {ACTION_LABEL[d.action] ?? d.action}
               </div>
             </div>
@@ -267,7 +269,7 @@ function Card({ result, rank, demo }: { result: EmergingWinnerResult; rank: numb
           <div className="flex items-center gap-2">
             <div className="text-right">
               <div className="text-2xl font-semibold text-ink">{Math.round(d.winner_similarity)}</div>
-              <div className="text-[10px] uppercase tracking-wide text-ink-dim">resemblance</div>
+              <div className="text-[10px] max-md:text-xs uppercase tracking-wide text-ink-dim">resemblance</div>
             </div>
             <ChevronDown size={18} className={`text-ink-dim transition-transform ${open ? 'rotate-180' : ''}`} />
           </div>

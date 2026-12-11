@@ -1,4 +1,4 @@
-import { PILOT_OPENING } from '@/lib/pilot';
+import { TickerQuickSearch } from '@/components/TickerQuickSearch';
 import Link from 'next/link';
 import { Radar, SearchX } from 'lucide-react';
 import { TickerLogo } from '@/components/TickerLogo';
@@ -34,7 +34,7 @@ export function TickerNotScanned({
           <SearchX size={22} className="text-accent" />
         </div>
         <h1 className="font-mono text-lg font-semibold text-ink">
-          {retired ? `Lyra no longer covers ${clean}` : `${clean} is not in the current scan`}
+          {retired ? `Lyra no longer covers ${clean}` : `We don't cover ${clean} yet`}
         </h1>
         <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ink-2">
           {retired ? (
@@ -44,15 +44,18 @@ export function TickerNotScanned({
             </>
           ) : (
             <>
-              {PILOT_OPENING} It scans a focused universe of {scannedCount} name{scannedCount === 1 ? '' : 's'} for
-              oversold-recovery setups. {clean} is not one of them in the latest run, so there is no
-              score, RSI, or history to show yet - and Lyra will not fabricate one for a name it did
-              not measure.
+              We don&apos;t cover {clean} yet. Lyra only shows a score for the {scannedCount} name{scannedCount === 1 ? '' : 's'} it
+              follows, and it will not make one up for a name it has not measured. Search for another name below.
             </>
           )}
         </p>
 
         {!retired && <OwnedNotScored symbol={clean} accountLots={accountLots} />}
+        {!retired && (
+          <div className="mx-auto mt-5 max-w-sm">
+            <TickerQuickSearch />
+          </div>
+        )}
 
         {examples.length > 0 && (
           <div className="mt-6 text-left">

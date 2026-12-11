@@ -3,11 +3,12 @@ import { TAP } from '@/lib/tap';
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { BellRing, BrainCircuit, LogIn, LogOut, Settings, Wand2 } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import { BellRing, BrainCircuit, Compass, LogIn, LogOut, Settings, Wand2 } from 'lucide-react';
 import { loadProfile } from '@/lib/account';
 import { ALERT_MODES, readAccountSnooze, snoozeEndLabel, useAlertPrefs } from '@/lib/alert-prefs';
 import { OPEN_ACCOUNT_MENU_EVENT } from '@/components/AlertStatusBadge';
+import { OPEN_TOUR_EVENT, TOUR_REPLAY_KEY } from '@/components/ProductTour';
 import { CHANGE_SETUP_HREF } from '@/lib/onboarding-beat';
 import { createSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import { APP_VERSION, APP_VERSION_DATE, formatVersionDate } from '@/lib/version';
@@ -23,6 +24,7 @@ import { APP_VERSION, APP_VERSION_DATE, formatVersionDate } from '@/lib/version'
  */
 export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean } = {}) {
   const router = useRouter();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [avatar, setAvatar] = useState('🦎');
@@ -234,6 +236,27 @@ export function AccountMenu({ unseenRelease = false }: { unseenRelease?: boolean
           >
             <BrainCircuit size={15} className="text-ink-3" /> AI Settings
           </Link>
+          <button
+            type="button"
+            role="menuitem"
+            data-testid="take-the-tour"
+            onClick={() => {
+              setOpen(false);
+              if (pathname === '/') {
+                window.dispatchEvent(new Event(OPEN_TOUR_EVENT));
+                return;
+              }
+              try {
+                window.localStorage.setItem(TOUR_REPLAY_KEY, 'true');
+              } catch {
+                /* the tour then simply does not replay */
+              }
+              router.push('/');
+            }}
+            className="flex min-h-11 w-full items-center gap-2 border-t border-line px-3 py-2.5 text-left text-sm text-ink-2 transition hover:bg-panel hover:text-ink"
+          >
+            <Compass size={15} className="text-ink-3" /> Take the tour
+          </button>
           <Link
             href={CHANGE_SETUP_HREF}
             role="menuitem"

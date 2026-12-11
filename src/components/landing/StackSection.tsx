@@ -54,7 +54,7 @@ export function StackSection({ soloMode = false }: { soloMode?: boolean }) {
     : TILES;
   return (
     <div>
-      <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#1E63FF]">{soloMode ? 'The Solo stack' : 'The stack'}</p>
+      <p className="font-mono text-xs uppercase tracking-[0.18em] text-[#1E63FF]">{soloMode ? 'The Solo stack' : 'The stack'}</p>
       <h2 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#0E1E3A] md:text-3xl">
         Every technology in the build - <span className="text-[#1E63FF]">and what it costs you</span>.
       </h2>
@@ -74,10 +74,10 @@ export function StackSection({ soloMode = false }: { soloMode?: boolean }) {
               )}
               <h3 className="text-[13px] font-semibold text-[#0E1E3A]">{t.name}</h3>
             </div>
-            <p className="flex-1 text-[11.5px] leading-snug text-[#5A6B82]">{t.role}</p>
+            <p className="flex-1 text-xs leading-snug text-[#5A6B82]">{t.role}</p>
             {/* whitespace-nowrap + tighter mobile sizing: pills must never wrap into two
                 broken lines inside the 2-column grid at 375px */}
-            <span className={`self-start whitespace-nowrap rounded-full border px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.03em] sm:text-[9.5px] sm:tracking-[0.06em] ${BADGE_CLASS[t.badge]}`}>
+            <span className={`self-start whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-bold uppercase tracking-[0.03em] sm:text-xs sm:tracking-[0.06em] ${BADGE_CLASS[t.badge]}`}>
               {t.cost}
             </span>
           </div>
