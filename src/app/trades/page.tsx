@@ -2,7 +2,7 @@ import { AppShell } from '@/components/AppShell';
 import { TradeLogView } from '@/components/trades/TradeLogView';
 import { getDashboardData } from '@/lib/data';
 
-export const metadata = { title: 'Trade Log' };
+export const metadata = { title: 'Trade log' };
 
 export default async function TradesPage() {
   const data = await getDashboardData();
