@@ -11,6 +11,8 @@ interface OperatorProfileFormProps {
   onNext: () => void;
   /** What the button says once everything is answered. */
   nextLabel?: string;
+  /** This question was opened from an already completed setup. */
+  revisiting?: boolean;
 }
 
 type QKey =
@@ -169,7 +171,7 @@ export function riskLine(risk: string | undefined): string {
   return `${name}: Lyra flags a holding for review at ${a(fall)} ${fall}% fall or ${a(takeProfitPct)} ${takeProfitPct}% gain${same}.`;
 }
 
-export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Continue' }: OperatorProfileFormProps) {
+export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Continue', revisiting = false }: OperatorProfileFormProps) {
   // Only reveal the branch once the gate question is answered.
   const branchQuestions =
     profile.tradedBefore === 'yes' ? EXPERIENCED_QUESTIONS : profile.tradedBefore === 'no' ? BEGINNER_QUESTIONS : [];
@@ -185,6 +187,7 @@ export function OperatorProfileForm({ profile, onChange, onNext, nextLabel = 'Co
 
   // An older setup kept only three answers (row 300): say why style, goal and timeframe are asked again.
   const olderSetup =
+    revisiting &&
     profile.tradedBefore === 'yes' &&
     Boolean(profile.experienceLevel) &&
     (!profile.investingStyle || !profile.primaryGoal || !profile.preferredTimeframe);
