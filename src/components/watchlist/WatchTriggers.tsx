@@ -45,6 +45,15 @@ function useTriggerRows({ rows, signals, soloMode }: Props): WatchlistRow[] {
 
 const triggerWord = (item: WatchlistRow) => (item.levelUnchecked ? 'not checked' : item.triggerState.replaceAll('_', ' '));
 
+function mobileTriggerText(item: WatchlistRow): string {
+  if (item.levelUnchecked) return 'Level not checked';
+  const status = item.triggerState === 'triggered' ? 'Alert rule met' : triggerWord(item);
+  if (item.targetBuyZone === null || !Number.isFinite(item.distanceToTarget)) return status;
+  if (item.distanceToTarget === 0) return `Price is at your level · ${status}`;
+  if (item.distanceToTarget < 0) return `Price is below your level · ${status}`;
+  return status;
+}
+
 function levelGapText(item: WatchlistRow): string {
   if (item.targetBuyZone === null) return 'Score-only rule';
   if (item.levelUnchecked) return 'Level not checked';
@@ -197,9 +206,9 @@ export function WatchTriggers(props: Props) {
               <div className="text-right font-mono">
                 <p className="text-[8px] uppercase tracking-[0.12em] text-ink-dim">Setup</p>
                 <p>
-                  {item.scanned === false ? '-' : <>{item.signalScore} <span className={toneClass(item.scoreDelta)}>{formatSignedNumber(item.scoreDelta, 0)}</span>{(item.alertScanScore != null || item.scanScoreOnly) && <span className="block text-[11px] text-ink-3">{item.scanScoreOnly ? 'Personal alert scan' : `Alert scan ${item.alertScanScore}`}</span>}</>}
+                  {item.scanned === false ? '-' : <>{item.signalScore}<span className={`block text-xs ${toneClass(item.scoreDelta)}`}>Score change {formatSignedNumber(item.scoreDelta, 0)}</span>{(item.alertScanScore != null || item.scanScoreOnly) && <span className="block text-[11px] text-ink-3">{item.scanScoreOnly ? 'Personal alert scan' : `Alert scan ${item.alertScanScore}`}</span>}</>}
                 </p>
-                <p className="text-xs text-accent">{triggerWord(item)}</p>
+                <p className="text-xs text-accent">{mobileTriggerText(item)}</p>
               </div>
             </div>
             <p className="mt-2 font-mono text-xs text-ink-2">
