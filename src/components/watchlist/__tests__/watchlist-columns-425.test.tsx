@@ -23,10 +23,15 @@ describe('the column names (V4-023)', () => {
     const { watchlist, signals } = demoDashboardData;
     render(<WatchTriggers rows={watchlist} signals={signals} soloMode={false} />);
     const names = headers().map(([name]) => name);
-    expect(names).toEqual(expect.arrayContaining(['Your level', 'Alert', 'RSI (0-100)', 'MACD trend', 'Volume vs normal, x']));
+    expect(names).toEqual(expect.arrayContaining(['Your level', 'Alert']));
     for (const gone of ['Target Zone', 'Trigger', 'Hist', 'Vol']) expect(names).not.toContain(gone);
-    for (const name of ['Your level', 'Alert', 'RSI (0-100)', 'MACD trend', 'Volume vs normal, x']) {
+    for (const name of ['Your level', 'Alert']) {
       expect(headers().find(([n]) => n === name)?.[1]).toBeTruthy();
+    }
+    fireEvent.click(screen.getAllByRole('button', { name: /^Show RSI/ })[0]!);
+    const details = document.querySelector('[data-watch-detail]:not([hidden])') as HTMLElement;
+    for (const name of ['RSI (0-100)', 'MACD trend', 'Volume vs normal, x']) {
+      expect(within(details).getByText(name).getAttribute('title')).toBeTruthy();
     }
   });
 });
