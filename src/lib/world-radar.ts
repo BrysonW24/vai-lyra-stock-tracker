@@ -18,7 +18,7 @@ import investorsData from '@/lib/generated/investors.json';
 
 /* ------------------------------------------------------------------ types */
 
-export type ThemeMaturity = 'early' | 'accelerating' | 'crowded' | 'bubble-risk' | 'cooling';
+export type ThemeMaturity = 'early' | 'emerging' | 'accelerating' | 'crowded' | 'bubble-risk' | 'cooling';
 
 export interface Theme {
   slug: string;
@@ -409,6 +409,7 @@ export function bucketSmallCaps(scored: ScoredCompany[]): SmallCapBucket[] {
 
 export const MATURITY_TONE: Record<ThemeMaturity, string> = {
   early: 'border-[#2a4a7a] bg-[#0f1a2c] text-[#7fb0ff]',
+  emerging: 'border-[#2a4a7a] bg-[#0f1a2c] text-[#7fb0ff]',
   accelerating: 'border-[#1f5132] bg-[#0f2417] text-[#5fd08a]',
   crowded: 'border-[#9a6a1f] bg-[#2a1f0f] text-[#f3a33a]',
   'bubble-risk': 'border-[#7a2630] bg-[#260f12] text-[#f0758a]',

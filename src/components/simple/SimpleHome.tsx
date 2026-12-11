@@ -3,10 +3,10 @@ import type { ReactNode } from 'react';
 import { ArrowRight, ChevronDown } from 'lucide-react';
 import type { DashboardData } from '@/types/scanner';
 import type { IntelligenceItem } from '@/lib/intelligence';
-import type { GovAward } from '@/lib/gov-awards';
+import { GOV_AWARDS, type GovAward } from '@/lib/gov-awards';
 import type { GovAwardsProvenance } from '@/lib/ingestion/usaspending';
 import type { LifecycleCandidate } from '@/lib/small-cap-lifecycle';
-import type { Theme } from '@/lib/world-radar';
+import type { Theme, ThemeMaturity } from '@/lib/world-radar';
 import type { SetupStatus } from '@/lib/setup-status';
 import { formatNumber, relativeTime, statusLabel } from '@/lib/format';
 import { SimpleSection, SimpleEmpty } from '@/components/simple/SimpleSection';
@@ -20,6 +20,7 @@ import { SimpleWatching } from '@/components/simple/SimpleWatching';
 import { SimpleSetup } from '@/components/simple/SimpleSetup';
 import { AlertsMutedNotice } from '@/components/simple/AlertsMutedNotice';
 import { SourceFavicon } from '@/components/SourceFavicon';
+import { HelpDrawer, type HelpTerm } from '@/components/education/HelpDrawer';
 
 /**
  * SIMPLE VIEW - the calm front door.
@@ -46,6 +47,17 @@ function topSetups(data: DashboardData) {
     .slice(0, 3);
 }
 
+const SAMPLE_AWARD_IDS = new Set(GOV_AWARDS.map(({ id }) => id));
+
+const THEME_STAGES: Record<ThemeMaturity, HelpTerm> = {
+  early: { term: 'Early', what: 'The theme is taking shape and evidence is still limited.' },
+  emerging: { term: 'Emerging', what: 'The first signs of adoption or investment are visible.' },
+  accelerating: { term: 'Accelerating', what: 'Evidence of adoption and investment is building.' },
+  crowded: { term: 'Crowded', what: 'Many investors already favour the theme, leaving it more exposed if sentiment turns.' },
+  'bubble-risk': { term: 'Bubble risk', what: 'Expectations may have run ahead of the evidence.' },
+  cooling: { term: 'Cooling', what: 'Interest and investment are slowing.' },
+};
+
 const LINK = 'inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-accent underline-offset-2 hover:underline';
 
 /**
@@ -71,6 +83,7 @@ export interface SimpleHomeProps {
   newsSource: 'live' | 'sample' | 'unavailable';
   awards: GovAward[];
   awardsSource: GovAwardsProvenance;
+  awardsFetchedAt?: string;
   /** Small caps whose backing profile names a government body. */
   govBackedCaps: LifecycleCandidate[];
   /** Top themes by authored research score, highest first. */
@@ -91,6 +104,7 @@ export function SimpleHome({
   newsSource,
   awards,
   awardsSource,
+  awardsFetchedAt,
   govBackedCaps,
   themes,
   themeCount,
@@ -103,6 +117,12 @@ export function SimpleHome({
   const shownNews = showNews ? news.slice(0, 3) : [];
 
   const setups = topSetups(data);
+  const awardCheckDate = awardsFetchedAt && (awardsSource === 'live' || awardsSource === 'none')
+    ? awardDate(awardsFetchedAt)
+    : null;
+  const latestAwards = [...awards]
+    .sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0))
+    .slice(0, 3);
 
   return (
     <div className="mx-auto max-w-2xl space-y-3 pb-28 min-[1100px]:max-w-6xl xl:pb-6">
@@ -208,7 +228,7 @@ export function SimpleHome({
       <AroundTheMarket id="government-and-themes" title="Government money and themes">
       <SimpleSection
         title="Where government money went"
-        hint="Awarded contracts and grants - public record, straight from the source."
+        hint="Recent records for the companies Lyra tracks. K means thousand, M million and B billion."
         href="/awards"
         linkLabel="All awards"
         label={
@@ -217,47 +237,59 @@ export function SimpleHome({
           )
         }
       >
-        {awards.length === 0 ? (
-          <SimpleEmpty>No awards on file yet. Nothing is shown rather than an invented one.</SimpleEmpty>
+        {awardCheckDate && (
+          <p className="mb-1 text-xs text-ink-2">USAspending check <time dateTime={awardsFetchedAt}>{awardCheckDate}</time></p>
+        )}
+        {latestAwards.length === 0 ? (
+          <SimpleEmpty>No award records available.</SimpleEmpty>
         ) : (
           <ul className="divide-y divide-line/70">
-            {awards.slice(0, 3).map((award) => (
-              <li key={award.id} className="py-2.5">
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 text-base font-medium leading-snug text-ink-title">
-                    {nameCase(award.recipient)}
-                  </span>
-                  <span className="shrink-0 whitespace-nowrap font-mono text-base font-semibold tabular-nums text-accent">
-                    {awardAmount(award)}
-                  </span>
-                </div>
-                {/* The award's OWN description - what the money is actually for. The `why`
-                    field is a templated sentence that reads identically on every row, so
-                    five of them stacked up is noise, not information. */}
-                <p className="mt-0.5 break-words text-sm leading-snug text-ink-2">{sentenceCase(award.summary)}</p>
-                <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-2">
-                  <span>{award.agency}</span>
-                  {awardDate(award.date) && <span>{awardDate(award.date)}</span>}
-                  {award.tickers.length > 0 && (
-                    <span className="font-mono font-semibold text-ink">{award.tickers.join(' ')}</span>
-                  )}
-                </p>
-              </li>
-            ))}
+            {latestAwards.map((award) => {
+              const dateLabel = awardDate(award.date);
+              const sample = awardsSource === 'sample' || (awardsSource === 'mixed' && SAMPLE_AWARD_IDS.has(award.id));
+              return (
+                <li key={award.id} className="py-2.5">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 text-base font-medium leading-snug text-ink-title">
+                      {nameCase(award.recipient)}
+                    </span>
+                    <span className="shrink-0 whitespace-nowrap font-mono text-base font-semibold tabular-nums text-accent">
+                      {awardAmount(award)}
+                    </span>
+                  </div>
+                  {/* The award's OWN description - what the money is actually for. The `why`
+                      field is a templated sentence that reads identically on every row, so
+                      five of them stacked up is noise, not information. */}
+                  <p className="mt-0.5 break-words text-sm leading-snug text-ink-2">{sentenceCase(award.summary)}</p>
+                  <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-2">
+                    <span>{award.agency}</span>
+                    {sample ? <span>Example award</span> : <span>{award.source.name}</span>}
+                    {dateLabel ? (
+                      <>
+                        <time dateTime={award.date}>{dateLabel}</time>
+                        <span suppressHydrationWarning>{relativeTime(award.date)}</span>
+                      </>
+                    ) : <span>Award date unavailable</span>}
+                    {award.tickers.length > 0 && (
+                      <span className="font-mono font-semibold text-ink">{award.tickers.join(' ')}</span>
+                    )}
+                  </p>
+                </li>
+              );
+            })}
           </ul>
         )}
       </SimpleSection>
 
       <SimpleSection
-        title="Small caps riding that money"
-        hint="Smaller names with a government body already backing them."
+        title="Small caps with government backing"
+        hint="Research notes on recorded awards and programmes, including older examples."
         href="/small-caps"
         linkLabel="All small caps"
       >
         {govBackedCaps.length === 0 ? (
           <SimpleEmpty>
-            No small cap currently shows government backing on record. Nothing is listed rather than
-            stretching the definition to fill the block.
+            No small-cap government backing in the research notes.
           </SimpleEmpty>
         ) : (
           <ul className="divide-y divide-line/70">
@@ -297,7 +329,14 @@ export function SimpleHome({
 
       <SimpleSection
         title="What is running right now"
-        hint="Research themes, strongest first. Analyst-scored - updated with content releases, not with the market tick."
+        hint={themes.length > 0 ? 'The ranking averages two analyst scores out of 100, one for momentum and one for money flowing in. Scores change when the research is revised.' : undefined}
+        chip={themes.length > 0 ? (
+          <HelpDrawer
+            title="What theme stages mean"
+            terms={Object.values(THEME_STAGES)}
+            footnote="Stages describe the research view of adoption and investor interest."
+          />
+        ) : undefined}
         href="/themes"
         linkLabel={`All ${themeCount} themes`}
       >
@@ -317,9 +356,12 @@ export function SimpleHome({
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-baseline gap-x-2">
                       <span className="text-base font-medium text-ink-title">{theme.name}</span>
-                      <span className="whitespace-nowrap text-xs uppercase tracking-[0.1em] text-ink-2">{theme.maturity}</span>
+                      <span className="text-xs text-ink-2">{THEME_STAGES[theme.maturity].term}</span>
+                      <span className="ml-auto font-mono text-xs tabular-nums text-ink-2">
+                        {(theme.momentum + theme.capitalFlow) / 2}/100
+                      </span>
                     </span>
-                    <span className="mt-0.5 block text-sm leading-snug text-ink-2">{theme.thesis}</span>
+                    <span className="mt-0.5 block truncate text-sm leading-snug text-ink-2">{theme.thesis}</span>
                   </span>
                 </Link>
               </li>
