@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.212.1] - 2026-12-12
+
+Clearer watch alerts on phones.
+
+### Changed
+
+- Watchlist cards explain when a price is at or below your level, say whether the alert rule was met, and label the change in setup score.
+
 ## [0.212.0] - 2026-12-12
 
 Watchlist reads, reader days, book recovery and clearer setup.
@@ -4568,7 +4576,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.212.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.212.1...HEAD
+[0.212.1]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.212.0...v0.212.1
 [0.212.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.211.0...v0.212.0
 [0.211.507]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.211.506...v0.211.507
 [0.211.506]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.211.0...v0.211.506

@@ -406,6 +406,7 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.212.1  2026-12-12  Clearer watch alerts on phones
 0.212.0  2026-12-12  Watchlist reads, reader days, book recovery and clearer setup
 0.211.0  2026-12-11  Saved Briefing choices and clearer Trade log answers
 0.210.0  2026-12-11  Today totals agree, workers read every page, and explanations are clearer
@@ -825,7 +826,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(418 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(419 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

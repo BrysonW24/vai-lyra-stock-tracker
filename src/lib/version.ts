@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.212.1',
+    date: '2026-12-12',
+    title: 'Clearer watch alerts on phones',
+    highlights: [
+      'Watchlist cards explain when a price is at or below your level, say whether the alert rule was met, and label the change in setup score.',
+    ],
+  },
+  {
     version: '0.212.0',
     date: '2026-12-12',
     title: 'Watchlist reads, reader days, book recovery and clearer setup',
