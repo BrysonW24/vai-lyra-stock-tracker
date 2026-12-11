@@ -2,7 +2,7 @@
 
 By the end of this walkthrough your phone buzzes when the scanner finds a strong setup, when a
 signal it previously flagged falls apart, or when a holding or watchlist stock moves through a
-threshold you care about. Everything arrives at most once per hourly scan, gated by your quiet
+threshold you care about. Everything arrives at most once per scan, gated by your quiet
 hours and per-type toggles.
 
 This builds on [walkthrough 3 - Go live with Supabase](./03-go-live-supabase.md). You need live
@@ -28,9 +28,9 @@ Back to the index: [README.md](./README.md).
 
 ## Step 1 - understand what Lyra can send, and when
 
-The Python scanner (`workers/stock_scanner/`) runs hourly via GitHub Actions
-(`.github/workflows/hourly-stock-scanner.yml`, cron `5 * * * *` UTC, with a US market-hours
-guard). After each scan it decides whether anything is alert-worthy. The decision logic lives in
+The Python scanner (`workers/stock_scanner/`) is scheduled at 17 and 47 minutes past the hour via GitHub Actions
+(`.github/workflows/hourly-stock-scanner.yml`). GitHub can start runs late, and an enabled
+market-hours guard can skip a scan. After each scan it decides whether anything is alert-worthy. The decision logic lives in
 `workers/stock_scanner/alert_engine.py`:
 
 | Alert type | Fires when | Cooldown* |
@@ -67,11 +67,9 @@ hours - inside your quiet window a non-critical alert is deferred instead of pin
 
 **Honesty note on "hourly digest".** `ENABLE_HOURLY_DIGEST` exists in `.env.example` and is
 loaded into the worker's `Settings`, but as of this writing nothing in the worker reads it
-beyond loading it - there is no digest builder in `workers/stock_scanner/`. The web layer has
-`daily_digest` / `weekly_report` notification types, routing rules, UI toggles, and even a
-WhatsApp template, but no scheduler generates digest events yet. What IS real: the scanner runs
-hourly, so instant alerts arrive at an hourly cadence at most. Treat "digest" toggles as
-declared preferences waiting for a sender.
+beyond loading it. It does not schedule hourly summaries. Daily digests and weekly reports use
+the separate Nightly Maintenance digest job. Instant alerts are evaluated after each completed
+scan and still follow the routing and cooldown rules above.
 
 You know it worked when: you can answer "which alerts would fire by default?" - strong setups,
 invalidations, score jumps, and portfolio risk/moves; watchlist-tier alerts and digests are off.
@@ -201,7 +199,7 @@ connection, and the page shows "Telegram connected" by itself. Friends without a
 same one-tap path at `/subscribe` for the evening AI briefing. A typed chat id is not accepted for
 an account. Until migration 071 is applied the settings screen says connecting is unavailable.
 
-**The worker's own chat (alerts from the hourly scan to the operator).** A Telegram bot cannot
+**The worker's own chat (alerts from scanner runs to the operator).** A Telegram bot cannot
 message you until you message it first - so open your bot in Telegram and send it anything. Then,
 before registering the webhook, read your chat id:
 

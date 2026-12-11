@@ -23,6 +23,12 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.214.362',
+    date: '2026-12-12',
+    title: 'Scanner schedule in the walkthroughs',
+    highlights: ['Walkthroughs show the two scheduled scans per hour and distinguish scan attempts from hourly bars and digest delivery.'],
+  },
+  {
     version: '0.214.0',
     date: '2026-12-12',
     title: 'Clearer watch alerts and ticker bar units',
