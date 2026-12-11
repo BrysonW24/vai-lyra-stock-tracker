@@ -37,7 +37,7 @@ class FinnhubError(RuntimeError):
 
 
 class FinnhubKeyRefused(FinnhubError):
-    """HTTP 401: Finnhub does not accept the key at all (wrong, old or missing), on any endpoint."""
+    """HTTP 401: Finnhub rejected authentication for this request."""
 
 
 def redact(text: str, api_key: str) -> str:
@@ -95,7 +95,7 @@ def finnhub_get(
             sleep(RATE_LIMIT_WAIT_SECONDS)
             continue
         if status == 401:
-            raise FinnhubKeyRefused(f"{path}: HTTP 401 - the Finnhub key was refused (check the FINNHUB_API_KEY secret)")
+            raise FinnhubKeyRefused(f"{path}: HTTP 401 - Finnhub rejected this request")
         if status >= 400:
             raise FinnhubError(f"{path}: HTTP {status}")
         return response.json()
