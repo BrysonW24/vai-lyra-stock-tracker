@@ -6,6 +6,18 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.204.185] - 2026-12-11
+
+One heading a screen on Gov Awards, Strategy Rules, Today in the market and Signal Radar; Home is Home; one Last updated date.
+
+### Changed
+
+- Gov Awards and Today in the market had no main heading, and Strategy Rules had one that said Ticker universe while its tab said Strategy Rules. Each screen now has one main heading that matches its tab.
+- Calendar had no main heading, and Intelligence had one that read Intelligence (12) while its tab said Intelligence. Each now has one main heading matching its tab.
+- Signal Radar no longer says its own name twice: the table under the heading is labelled Every name.
+- The first page is called Home everywhere: its tab, its heading on a phone and on a desktop, the menu and the visit log. The phone heading and the tab used to say Command.
+- The privacy page, the terms and the support page now show the same Last updated date, taken from one constant, instead of two of them showing the day the page was built.
+
 ## [0.204.0] - 2026-12-11
 
 Train 48: one book total on every surface, 44px links, honest live-trading wording.
@@ -4387,7 +4399,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.204.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.204.185...HEAD
+[0.204.185]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.204.0...v0.204.185
 [0.204.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.203.0...v0.204.0
 [0.203.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.202.0...v0.203.0
 [0.202.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.201.0...v0.202.0

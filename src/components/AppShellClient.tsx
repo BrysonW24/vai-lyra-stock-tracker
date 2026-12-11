@@ -91,7 +91,7 @@ type NavBucketId = 'desk' | 'discover' | 'research' | 'practice' | 'learn';
 
 const navItems: NavItem[] = [
   // YOUR DESK - what you own and act on
-  { href: '/', label: 'Command', short: 'Home', icon: Gauge, bucket: 'desk', primary: true, gloss: 'Setups turning up, and how your book is doing' },
+  { href: '/', label: 'Home', short: 'Home', icon: Gauge, bucket: 'desk', primary: true, gloss: 'Setups turning up, and how your book is doing' },
   { href: '/portfolio', label: 'Portfolio', short: 'Portfolio', icon: BriefcaseBusiness, bucket: 'desk', primary: true, gloss: 'What you own and how it is doing' },
   { href: '/watchlist', label: 'Watchlist', short: 'Watchlist', icon: Star, bucket: 'desk', primary: true, gloss: 'Names you follow, and the levels you set' },
   { href: '/plan', label: 'Trade Plan', short: 'Plan', icon: Target, bucket: 'desk', gloss: 'Size and cost for one name, from your own numbers' },
