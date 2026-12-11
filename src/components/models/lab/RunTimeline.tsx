@@ -236,7 +236,7 @@ export function RunTimeline({
       </ol>
 
       {/* Stats strip */}
-      <div className="glass-well mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl sm:grid-cols-4">
+      <div className="glass-well mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl">
         <StatCell label="Companies considered" value={reviewed} />
         <StatCell label={family === 'ew' ? 'Domain scores computed' : 'Driver scores computed'} value={work} />
         <StatCell label={family === 'ew' ? 'Passing risk gates' : 'Cleared for ranking'} value={passed} tone={family === 'ew' ? 'emerald' : undefined} />
@@ -245,7 +245,7 @@ export function RunTimeline({
 
       {/* Footer */}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-ink/5 pt-2.5">
-        <p className="min-w-0 sm:truncate text-[11px] text-ink-3">
+        <p className="min-w-0 break-words text-[11px] text-ink-3">
           {idle || !runId || !startedAt ? (
             'No run yet.'
           ) : (
@@ -279,7 +279,7 @@ function StatCell({ label, value, tone }: { label: string; value: number | null;
       <div className={`text-lg font-bold tabular-nums ${value == null ? 'text-ink-dim' : tone === 'emerald' ? 'text-positive' : 'text-ink-title'}`}>
         {value == null ? '-' : nf(value)}
       </div>
-      <div className="text-[9px] uppercase tracking-wide text-ink-3">{label}</div>
+      <div className="break-words text-[9px] uppercase tracking-wide text-ink-3">{label}</div>
     </div>
   );
 }
@@ -330,7 +330,7 @@ function StageRow({
           <StageDot state={state} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className={`block sm:truncate text-[13px] ${state === 'queued' ? 'text-ink-dim' : 'text-ink-title'}`}>{stage.label}</span>
+          <span className={`block break-words text-[13px] ${state === 'queued' ? 'text-ink-dim' : 'text-ink-title'}`}>{stage.label}</span>
           <span
             className={`block text-[10px] ${
               state === 'running' ? 'text-blue-info' : state === 'warning' ? 'text-accent' : state === 'complete' ? 'text-positive' : 'text-ink-dim'
@@ -339,7 +339,7 @@ function StageRow({
             {statusLine}
           </span>
         </span>
-        <span className="hidden max-w-[45%] shrink-0 truncate text-right text-[11px] tabular-nums text-ink-3 sm:block">
+        <span className="hidden max-w-[45%] shrink-0 break-words text-right text-[11px] tabular-nums text-ink-3 sm:block">
           {revealed ? stage.output : '-'}
         </span>
         {revealed ? (

@@ -104,6 +104,8 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
               <a
                 key={`${item.key}-${i}`}
                 href={item.href}
+                aria-hidden={i >= items.length || undefined}
+                tabIndex={i >= items.length ? -1 : undefined}
                 target="_blank"
                 rel="noopener noreferrer"
                 title={item.source ? `Open ${item.source} source` : 'Open source'}
@@ -119,6 +121,7 @@ export function MacroContextStrip({ data }: { data: MacroSnapshot }) {
             ) : (
               <span
                 key={`${item.key}-${i}`}
+                aria-hidden={i >= items.length || undefined}
                 className="inline-flex shrink-0 items-baseline gap-1.5 border-r border-line px-4 font-mono"
               >
                 <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">{item.label}</span>

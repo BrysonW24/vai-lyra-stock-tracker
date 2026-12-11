@@ -112,6 +112,13 @@ const COLUMNS = {
 } as const satisfies Record<string, readonly [string, ShowFrom]>;
 type ColumnName = keyof typeof COLUMNS;
 
+/**
+ * The first view of the radar (row 417): ticker, price, the day's move, score and status, with the
+ * Explain button. Every other column waits behind "More columns", so a new reader meets five plain
+ * figures, not a twenty-column grid. The company name still shows where the box has room for it.
+ */
+export const FIRST_VIEW_COLUMNS: readonly ColumnName[] = ['ticker', 'company', 'price', 'day', 'score', 'status', 'explain'];
+
 type FilterMode =
   | 'all'
   | 'strong'
@@ -136,6 +143,8 @@ interface SignalTableProps {
   soloPersonalize?: boolean;
   /** Off where the page already says Lyra is in pilot beside its counts (the home tiles). */
   pilotLine?: boolean;
+  /** Open on the short first view, the full grid behind More columns (the radar page, row 417). */
+  firstView?: boolean;
 }
 
 const filterLabels: Array<{ value: FilterMode; label: string }> = [
@@ -177,6 +186,7 @@ export function SignalTable({
   title = 'Signal Radar',
   soloPersonalize = false,
   pilotLine = true,
+  firstView: startShort = false,
 }: SignalTableProps) {
   const direct = useDirectCalls();
   // Solo sends no alerts, and the seeded sample alerts are not ones Lyra sent: no column there.
@@ -197,12 +207,16 @@ export function SignalTable({
   const tiersKnown = tiers.size > 0;
   const [dense, setDense] = useState(true);
   const [allColumns, setAllColumns] = useAllColumns('radar');
+  // The full grid is one choice away and remembered on this device; the radar page opens on the first view.
+  const [moreColumns, setMoreColumns] = useAllColumns('radarMore');
+  const firstView = startShort && !compact && !moreColumns;
   const [tableBox, tableBoxRem] = useBoxRem<HTMLDivElement>();
   // Solo has no Last Alert column, so it is not counted among the ones left out.
   const columnFroms = (Object.keys(COLUMNS) as ColumnName[]).filter((name) => showLastAlert || name !== 'lastAlert').map((name) => COLUMNS[name][1]);
   /** Header cell: width plus when it shows. Body cell: when it shows. */
-  const head = (name: ColumnName) => `${COLUMNS[name][0]} ${showFrom(COLUMNS[name][1], allColumns)}`;
-  const cell = (name: ColumnName) => showFrom(COLUMNS[name][1], allColumns);
+  const shown = (name: ColumnName) => (firstView && !FIRST_VIEW_COLUMNS.includes(name) ? 'hidden' : showFrom(COLUMNS[name][1], allColumns && !firstView));
+  const head = (name: ColumnName) => `${COLUMNS[name][0]} ${shown(name)}`;
+  const cell = (name: ColumnName) => shown(name);
   const [selected, setSelected] = useState<SignalRow | null>(null);
   // Mobile card list is capped so 80 signals never become one endless thumb-scroll;
   // "Show more" extends in pages. Desktop table is unaffected.
@@ -351,7 +365,15 @@ export function SignalTable({
                 {tiersKnown && chosenSizes.length > 0 && <option value="mine">My company sizes first</option>}
               </select>
             </label>
-            <AllColumnsButton all={allColumns} onChange={setAllColumns} hidden={hiddenColumns(columnFroms, tableBoxRem)} />
+            {startShort && <button
+              type="button"
+              aria-pressed={moreColumns}
+              onClick={() => setMoreColumns(!moreColumns)}
+              className={`hidden h-8 shrink-0 items-center gap-2 rounded-cell border px-2 text-[11px] transition md:flex ${moreColumns ? 'border-accent bg-accent-tint/80 text-accent' : 'border-line-strong bg-panel text-ink-2 hover:text-ink'}`}
+            >
+              {moreColumns ? 'Fewer columns' : 'More columns'}
+            </button>}
+            {!firstView && <AllColumnsButton all={allColumns} onChange={setAllColumns} hidden={hiddenColumns(columnFroms, tableBoxRem)} />}
             <button
               type="button"
               className="hidden h-8 items-center gap-2 rounded-cell border border-line-strong bg-panel px-2 text-[11px] max-md:text-xs text-ink-2 transition hover:text-ink md:flex"
@@ -390,9 +412,17 @@ export function SignalTable({
         </p>
       )}
 
+      {firstView && (
+        <p data-first-view className={`hidden border-b border-line px-3 py-2 text-xs text-ink-2 md:block`}>
+          <span className="font-semibold text-ink">Score</span> runs from 0 to 100: higher means a beaten-down name showing an early turn.{' '}
+          <span className="font-semibold text-ink">Status</span> is the engine&apos;s tag for the setup. Explain gives the reasons;
+          More columns shows RSI, MACD, averages and the rest.
+        </p>
+      )}
+
       <div ref={tableBox} className={FIT_BOX}>
       <div data-view="table" className={`${TABLE_FROM} overflow-x-auto`}>
-        <table className={`w-full table-fixed text-left text-xs ${allColumns ? (showLastAlert ? 'min-w-[136rem]' : 'min-w-[128rem]') : ''}`}>
+        <table className={`w-full table-fixed text-left text-xs ${allColumns && !firstView ? (showLastAlert ? 'min-w-[136rem]' : 'min-w-[128rem]') : ''}`}>
           <thead className="sticky top-0 z-10 bg-chrome font-mono uppercase text-ink-3">
             <tr>
               <th className={`${rowPadding} ${head('ticker')} sticky left-0 z-20 bg-chrome font-semibold`}>
@@ -455,7 +485,7 @@ export function SignalTable({
                 <td className={rowPadding}>{formatCurrency(signal.close)}</td>
                 <td className={`${rowPadding} ${toneClass(signal.priceChange1d)}`}>{formatSignedPercent(signal.priceChange1d)}</td>
                 <td className={`${rowPadding} text-lg font-semibold text-ink`}>{signal.score}</td>
-                <td className={`${rowPadding} ${toneClass(signal.scoreDelta)}`}>{formatSignedNumber(signal.scoreDelta, 0)}</td>
+                <td className={`${rowPadding} ${cell('delta')} ${toneClass(signal.scoreDelta)}`}>{formatSignedNumber(signal.scoreDelta, 0)}</td>
                 <td className={rowPadding}><StatusBadge status={signal.status} signal={signal} /></td>
                 <td className={rowPadding}>
                   <button
@@ -496,7 +526,7 @@ export function SignalTable({
         {rows.length > 0 && (
           <p className="px-3 py-2 text-xs text-ink-3">Score out of 100, with its change in points since the last scan. Tap a name for the rest.</p>
         )}
-        {/* A phone row carries three things: the status, the score and its change. The rest is one tap away. */}
+        {/* A phone row carries the status, the price, the score and its change. The rest is one tap away. */}
         {rows.slice(0, mobileVisible).map((signal) => (
           <button
             type="button"
@@ -513,7 +543,14 @@ export function SignalTable({
                 <StatusBadge status={signal.status} signal={signal} />
                 {isStoredRead(signal, soloPersonalize || !isSupabaseConfigured()) && <HourlyBarsMark />}
               </span>
-              <span className="block truncate text-xs text-ink-3">{signal.companyName}</span>
+              {/* The price sits beside the name and is never cut; only the name gives way. */}
+              <span className="flex min-w-0 items-baseline gap-2 text-xs">
+                <span className="min-w-0 truncate text-ink-3">{signal.companyName}</span>
+                <span data-price className="shrink-0 font-mono tabular-nums text-ink-2">
+                  <span className="sr-only">Price </span>
+                  {formatCurrency(signal.close)}
+                </span>
+              </span>
             </span>
             <span className="shrink-0 text-right font-mono tabular-nums">
               <span className="block text-base font-semibold text-ink">
