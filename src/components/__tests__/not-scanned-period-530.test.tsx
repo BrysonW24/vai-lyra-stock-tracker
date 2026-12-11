@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { NotScannedPrice } from '@/components/NotScannedPrice';
+import { TickerNotScanned } from '@/components/TickerNotScanned';
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 afterEach(cleanup);
 
@@ -24,4 +27,14 @@ it('reports a missing price without a figure or period', () => {
   expect(text).toContain('price could not be read just now');
   expect(text).not.toContain('Exchange close');
   expect(text).not.toContain('Source:');
+});
+
+it('names the priced company without a contradictory unsupported heading', () => {
+  render(<TickerNotScanned symbol="BHP.AX" scannedCount={9} examples={[]} priceRead={{
+    valid: true, name: 'BHP Group', price: 45.2, currency: 'AUD',
+    sessionDate: '2026-12-10', source: 'Yahoo Finance',
+  }} />);
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('BHP Group (BHP.AX)');
+  expect(screen.getByText(/Price only for BHP.AX/)).toBeTruthy();
+  expect(screen.queryByText(/We don't cover BHP.AX yet/)).toBeNull();
 });

@@ -35,6 +35,7 @@ export function TickerNotScanned({
   accountLots?: OwnedLine[];
 }) {
   const clean = symbol.trim().toUpperCase();
+  const priced = priceRead?.valid && typeof priceRead.price === 'number' && priceRead.price > 0;
   return (
     <div className="mx-auto max-w-2xl px-3 py-10">
       <div className="terminal-panel rounded-panel p-6 text-center">
@@ -42,7 +43,7 @@ export function TickerNotScanned({
           <SearchX size={22} className="text-accent" />
         </div>
         <h1 className="font-mono text-lg font-semibold text-ink">
-          {retired ? `Lyra no longer covers ${clean}` : `We don't cover ${clean} yet`}
+          {retired ? `Lyra no longer covers ${clean}` : priced ? (priceRead.name ? `${priceRead.name} (${clean})` : clean) : `We don't cover ${clean} yet`}
         </h1>
         <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ink-2">
           {retired ? (
@@ -50,6 +51,8 @@ export function TickerNotScanned({
               The company this symbol stood for is no longer tracked under it, so no price, score or
               history is shown. A holding or watch you have under {clean} is kept.
             </>
+          ) : priced ? (
+            <>Price only for {clean}. Lyra has no score, RSI or chart for this listing.</>
           ) : (
             <>
               We don&apos;t cover {clean} yet. {listedCount && listedCount >= scannedCount ? scoredOfListed(scannedCount, listedCount) : `Lyra only shows a score for the ${scannedCount} name${scannedCount === 1 ? '' : 's'} it follows.`} It will not make a score up for a name it has not measured. Search for another name below.
