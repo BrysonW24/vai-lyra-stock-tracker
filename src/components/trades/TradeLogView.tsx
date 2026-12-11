@@ -3,7 +3,7 @@
 import { dayLabel } from '@/lib/local-day';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { formatCurrency, formatShares } from '@/lib/format';
+import { formatCurrency, formatNumber, formatShares } from '@/lib/format';
 import { LogTradeForm } from '@/components/trades/LogTradeForm';
 import { TradeJournal } from '@/components/trades/TradeJournal';
 import { SOLO_TRADE_SENT } from '@/lib/solo-trade-words';
@@ -32,6 +32,13 @@ interface TradeLog {
   fee?: number;
   /** What the trade was priced in. Null on rows from before migration 027, which were USD. */
   currency?: string | null;
+}
+
+function tradeAmount(amount: number, currency: TradeLog['currency']): string {
+  const code = currency ?? 'USD';
+  return /^[A-Za-z]{3}$/.test(code)
+    ? formatCurrency(amount, code)
+    : `${formatNumber(amount, 2)} (currency unknown)`;
 }
 
 /**
@@ -216,8 +223,8 @@ export function TradeLogView({ solo = false }: { solo?: boolean }) {
                         {formatShares(log.quantity_delta)} sh
                       </span>
                     </td>
-                    <td className="px-2.5 py-1.5 text-right align-top font-mono text-ink-2 max-md:order-4 max-md:p-0 max-md:before:text-ink-dim max-md:before:content-['Cash_out_']">{formatCurrency(Math.abs(log.cash_delta), log.currency ?? 'USD')}</td>
-                    <td className="px-2.5 py-1.5 text-right align-top font-mono text-ink-3 max-md:order-4 max-md:p-0 max-md:before:text-ink-dim max-md:before:content-['Fill_']">{formatCurrency(log.fill_price, log.currency ?? 'USD')}</td>
+                    <td className="px-2.5 py-1.5 text-right align-top font-mono text-ink-2 max-md:order-4 max-md:p-0 max-md:before:text-ink-dim max-md:before:content-['Cash_out_']">{tradeAmount(Math.abs(log.cash_delta), log.currency)}</td>
+                    <td className="px-2.5 py-1.5 text-right align-top font-mono text-ink-3 max-md:order-4 max-md:p-0 max-md:before:text-ink-dim max-md:before:content-['Fill_']">{tradeAmount(log.fill_price, log.currency)}</td>
                     <td className="px-2.5 py-1.5 text-right align-top max-md:order-2 max-md:ml-auto max-md:p-0">
                       <span className={applied ? 'text-positive' : 'text-ink-dim line-through'}>{applied ? 'applied' : 'undone'}</span>
                     </td>

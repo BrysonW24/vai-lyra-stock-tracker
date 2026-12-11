@@ -36,3 +36,22 @@ describe('watchlist level gap (row 425)', () => {
       .toContain('Percent above (+) or below (-)');
   });
 });
+
+it('explains phone price and alert state separately and labels the setup change', () => {
+  const { container } = render(<WatchTriggers rows={[
+    row('MET', { targetBuyZone: 100, distanceToTarget: -4, levelUnchecked: false, triggerState: 'triggered', scanned: true, signalScore: 73, scoreDelta: 5, alertScanScore: 88 }),
+    row('WAIT', { targetBuyZone: 100, distanceToTarget: -4, levelUnchecked: false, triggerState: 'not_ready' }),
+    row('SCORE', { targetBuyZone: null, levelUnchecked: false, triggerState: 'triggered' }),
+    row('UNCHECKED', { targetBuyZone: 100, distanceToTarget: -4, levelUnchecked: true, triggerState: 'triggered' }),
+  ]} signals={[]} soloMode={false} />);
+  const phone = (symbol: string) => container.querySelector(`div.md\\:hidden a[href="/tickers/${symbol}"]`)?.textContent;
+  expect(phone('MET')).toContain('Price is below your level · Alert rule met');
+  expect(phone('MET')).toContain('Score change +5');
+  expect(phone('MET')).toContain('Alert scan 88');
+  expect(phone('MET')).toContain('Level gap: -4.0% below');
+  expect(phone('WAIT')).toContain('Price is below your level · not ready');
+  expect(phone('SCORE')).toContain('Alert rule met');
+  expect(phone('SCORE')).not.toContain('Price is');
+  expect(phone('UNCHECKED')).toContain('Level not checked');
+  expect(phone('UNCHECKED')).not.toContain('Alert rule met');
+});

@@ -357,7 +357,7 @@ export function TradePlanCard({ symbols, defaultAccountSize, baseCurrency, defau
                   <label className={labelCls} htmlFor="plan-entry">
                     Entry{soloMode || activeCurrency.toUpperCase() !== 'USD' ? ` (${activeCurrency})` : ''}
                   </label>
-                  <input id="plan-entry" type="number" inputMode="decimal" min="0" className={fieldCls(problems.entry)} value={entryPrice} onChange={(e) => setEntryPrice(Number(e.target.value))} {...fieldErrorProps('plan-entry-error', problems.entry)} />
+                  <input id="plan-entry" type="number" inputMode="decimal" min="0" className={fieldCls(problems.entry)} value={entryEmpty && activeCurrency.toUpperCase() !== 'USD' ? '' : entryPrice} onChange={(e) => setEntryPrice(Number(e.target.value))} {...fieldErrorProps('plan-entry-error', problems.entry)} />
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="plan-stop">Stop</label>
