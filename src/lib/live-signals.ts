@@ -22,9 +22,11 @@ import type {
 } from '@/types/scanner';
 import { computeLyraScore } from '@/lib/score-model';
 import { isRetired } from '@/lib/retired-symbols';
+import { STRONG_SCORE, WATCH_SCORE } from '@/lib/score-bands';
 
-const ALERT_THRESHOLD = 75;
-const WATCHLIST_THRESHOLD = 60;
+// One source for the two lines: the wording on every screen is built from the same constants (board row 516, C5).
+const ALERT_THRESHOLD = STRONG_SCORE;
+const WATCHLIST_THRESHOLD = WATCH_SCORE;
 const CHANGE_THRESHOLD = 8;
 
 interface Ohlcv {

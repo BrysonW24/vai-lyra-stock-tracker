@@ -53,7 +53,7 @@ import { resolveGovAwards } from '@/lib/ingestion/usaspending';
 import { buildEmergenceShortlist } from '@/lib/small-cap-lifecycle';
 import { getThemes } from '@/lib/world-radar';
 
-export const metadata = { title: 'Command' };
+export const metadata = { title: 'Home' };
 
 /**
  * SIMPLE VIEW - the calm front door (founder brief 2026-09-09: the dense desk is a wall,
@@ -84,12 +84,13 @@ async function SimpleCommandPage() {
 
   return (
     <AppShell data={data} viewMode="simple">
+      <ProductTour />
       <SimpleHome
         data={data}
         news={intel?.feed ?? []}
         newsSource={intel?.source ?? 'sample'}
         awards={awards?.awards ?? []}
-        awardsSource={awards?.source ?? 'sample'}
+        awardsSource={awards?.source ?? 'none'}
         govBackedCaps={govBackedCaps}
         themes={themes}
         themeCount={allThemes.length}

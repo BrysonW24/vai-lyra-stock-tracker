@@ -254,7 +254,7 @@ export function PortfolioView({ data }: { data: DashboardData }) {
         {noCost && !pricesPending && <p className="px-1 font-mono text-[11px] max-md:text-xs text-accent">{noCost}</p>}
         {holdings.some((h) => h.splitNote) && !pricesPending && (
           <p className="px-1 text-[11px] max-md:text-xs text-ink-3" data-testid="split-footnote">
-            Cost basis, Avg Price and gain use each holding's shares and price as the note on its row says: counted in today's shares, used as saved, or left out when Lyra cannot tell.
+            {"Cost basis, Avg Price and gain use each holding's shares and price as the note on its row says: counted in today's shares, used as saved, or left out when Lyra cannot tell."}
           </p>
         )}
         {/* A phone gets one stat to a row (label left, figure right, never cut); from a tablet up, tiles. */}
