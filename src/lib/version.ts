@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.215.1',
+    date: '2026-12-12',
+    title: 'Simulation Lab keeps numeric drafts visible',
+    highlights: [
+      'Simulation Lab explains valid ranges and keeps showing results from the last accepted values while you edit.',
+    ],
+  },
+  {
     version: '0.215.0',
     date: '2026-12-12',
     title: 'Ticker price history and card recovery',
