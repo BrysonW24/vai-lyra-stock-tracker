@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { buildAiSystemCard, renderSystemCardMarkdown } from '@/lib/ai/system-card';
 
 export const metadata: Metadata = {
-  title: 'AI System Card - Transparency',
+  title: 'Lyra AI - System Card',
   description:
     "Lyra's AI System Card: what the AI may and may never do, its guardrails, agent tool grants, and live evaluation results - assembled from code so it cannot drift from reality.",
 };

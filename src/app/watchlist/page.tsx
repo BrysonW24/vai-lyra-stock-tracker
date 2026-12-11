@@ -12,7 +12,7 @@ import { getDashboardData } from '@/lib/data';
 import { scoreCadence } from '@/lib/format';
 import { WatchlistEmpty, WatchlistIntro } from '@/components/watchlist/WatchlistIntro';
 
-export const metadata = { title: 'Watchlist' };
+export const metadata = { title: 'Watchlist triggers' };
 
 export default async function WatchlistPage() {
   const data = await getDashboardData();
