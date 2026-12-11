@@ -23,6 +23,15 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.196.80',
+    date: '2026-12-11',
+    title: 'Replaying the Markets question opens on your saved company sizes',
+    highlights: [
+      'Changing your setup now reopens Markets with the company sizes you saved already ticked, and shows how many are chosen.',
+      'Leaving a replayed question with a change you have not saved asks once before the change is lost.',
+    ],
+  },
+  {
     version: '0.195.0',
     date: '2026-12-11',
     title: 'Train 39: all seven Change my setup rows, watchlist and nav fixes, honest wording, three-item Home lists',
