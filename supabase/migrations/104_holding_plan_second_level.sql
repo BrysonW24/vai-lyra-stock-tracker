@@ -3,7 +3,7 @@
 -- price sits inside a range the person set. This adds an OPTIONAL second level: `level` stays the first
 -- (the lower end when both are set) and `level_to` is the other end of the range. Null means no range.
 -- Additive and idempotent: add column if not exists. Existing rows and the app before this change are
--- unaffected; the plans route retries without the column while this is not yet applied.
+-- unaffected; the plans route was able to retry without the column before this migration was applied.
 
 alter table public.holding_plans add column if not exists level_to numeric;
 
