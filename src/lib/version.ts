@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.200.241',
+    date: '2026-12-11',
+    title: 'Welcome drawings keep their whole caption on a phone',
+    highlights: [
+      'Welcome drawings fit on a phone: On a 375px screen three captions under the "From signal to self-driving research" drawings were cut off (the scoring one lost "TREND 15 · VOL 15"). Each caption now sits on two centred lines inside its drawing, still at 12px, and the RISK and SIZE labels no longer run over the edges of their boxes.',
+    ],
+  },
+  {
     version: '0.201.0',
     date: '2026-12-11',
     title: 'Train 45: prices say when they were read, a plain radar first view, charts and Home fixes',
