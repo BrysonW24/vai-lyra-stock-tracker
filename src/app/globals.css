@@ -240,7 +240,6 @@ textarea {
 :root[data-theme='light'] .text-\[\#a8b5c2\] { color: rgb(var(--lyra-ink-2-rgb) / 1); }
 :root[data-theme='light'] .text-\[\#6f7d8a\],
 :root[data-theme='light'] .text-\[\#8190a0\] { color: rgb(var(--lyra-ink-3-rgb) / 1); }
-:root[data-theme='light'] .text-\[\#5fd08a\] { color: rgb(var(--lyra-positive-rgb) / 1); }
 :root[data-theme='light'] .text-\[\#f0758a\] { color: rgb(var(--lyra-negative-soft-rgb) / 1); }
 :root[data-theme='light'] .text-\[\#7fb0ff\],
 :root[data-theme='light'] .text-\[\#8aa2ff\] { color: rgb(var(--lyra-blue-info-rgb) / 1); }
@@ -289,8 +288,11 @@ textarea {
   color: rgb(var(--lyra-accent-rgb) / 1);
   color: color-mix(in srgb, rgb(var(--lyra-accent-rgb)) 75%, rgb(var(--lyra-ink-rgb)));
 }
+/* The literal green #5fd08a (the themes "accelerating" pill, the Research tag) joins the mix: plain
+ * positive read 4.26 to 1 on its own 10% tint over a grey well (row 613). */
 :root[data-theme='light'] .text-positive,
-:root[data-theme='light'] .text-\[\#43d18b\] {
+:root[data-theme='light'] .text-\[\#43d18b\],
+:root[data-theme='light'] .text-\[\#5fd08a\] {
   color: rgb(var(--lyra-positive-rgb) / 1);
   color: color-mix(in srgb, rgb(var(--lyra-positive-rgb)) 75%, rgb(var(--lyra-ink-rgb)));
 }
@@ -640,3 +642,4 @@ textarea {
     min-height: 28px;
   }
 }
+

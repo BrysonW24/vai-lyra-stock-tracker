@@ -30,8 +30,12 @@ import type { SignalRow } from '@/types/scanner';
  * overlay state, and pretending otherwise would put made-up numbers next to real ones.
  * In live (Supabase) mode this renders nothing - the DB-backed table is the truth.
  */
+const NO_SIGNALS: SignalRow[] = [];
+
 export function LocalWatchRules({ showEmpty = false }: { showEmpty?: boolean }) {
   const [items, setItems] = useState<LocalWatchItem[]>([]);
+  // What each name costs now, from the same price read the rest of the page uses (V4-106).
+  const prices = useSoloQuotes(NO_SIGNALS, !isSupabaseConfigured());
 
   useEffect(() => {
     if (isSupabaseConfigured()) return;
@@ -64,6 +68,9 @@ export function LocalWatchRules({ showEmpty = false }: { showEmpty?: boolean }) 
             <Link prefetch={false} href={`/tickers/${item.symbol}`} className="flex min-w-0 flex-1 items-center gap-2">
               <TickerLogo symbol={item.symbol} size={18} />
               <span className="font-mono text-xs font-semibold text-ink">{item.symbol}</span>
+              {prices[item.symbol]?.price != null && (
+                <span data-row-price className="font-mono text-[11px] text-ink-2">{formatCurrency(prices[item.symbol]!.price!, prices[item.symbol]!.currency ?? currencyForSymbol(item.symbol))} now</span>
+              )}
               {item.targetBuyPrice !== undefined && (
                 <span className="font-mono text-[10px] text-accent">target {formatCurrency(item.targetBuyPrice, currencyForSymbol(item.symbol))}</span>
               )}

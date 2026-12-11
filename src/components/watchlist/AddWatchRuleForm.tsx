@@ -1,7 +1,7 @@
 'use client';
 
 import { SCORE_BANDS_SENTENCE, WATCH_SCORE } from '@/lib/score-bands';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { accountSave } from '@/lib/account-save';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
@@ -11,6 +11,8 @@ import { SuggestionNote } from '@/components/SuggestionNote';
 import { useUniverseSearch } from '@/lib/use-universe-search';
 import { addLocalWatchItem, loadLocalWatchlist } from '@/lib/local-watchlist';
 import { TickerLogo } from '@/components/TickerLogo';
+import { requestTickerLookup } from '@/lib/request-quote';
+import { formatCurrency } from '@/lib/format';
 
 export function AddWatchRuleForm() {
   const router = useRouter();
@@ -33,10 +35,43 @@ export function AddWatchRuleForm() {
   const [more, setMore] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
   // A level that would be thrown away is refused in words beside its box, never saved as no level.
-  const [errors, setErrors] = useState<{ targetPrice?: string; targetSignalScore?: string }>({});
+  const [errors, setErrors] = useState<{ symbol?: string; targetPrice?: string; targetSignalScore?: string }>({});
 
   const query = formData.symbol.trim().toUpperCase();
   const suggestions = useUniverseSearch(query);
+  // The price the app already reads for this name, shown beside the level field (V4-108).
+  const [quote, setQuote] = useState<{ symbol: string; price: number | null; currency: string | null; readAt: Date } | null>(null);
+  const shapeOk = /^[A-Z0-9][A-Z0-9.\-]{0,9}$/.test(query);
+  useEffect(() => {
+    if (!shapeOk) return;
+    let live = true;
+    const timer = window.setTimeout(async () => {
+      let price: number | null = null;
+      let currency: string | null = null;
+      try {
+        const body = (await (await requestTickerLookup(query)).json()) as { valid?: boolean; price?: number | null; currency?: string | null };
+        if (body.valid && typeof body.price === 'number') {
+          price = body.price;
+          currency = body.currency ?? null;
+        }
+      } catch {
+        /* no price: said in words below */
+      }
+      if (live) setQuote({ symbol: query, price, currency, readAt: new Date() });
+    }, 450);
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [query, shapeOk]);
+  const priceNote = (() => {
+    if (!shapeOk || !quote || quote.symbol !== query) return null;
+    const when = quote.readAt.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Sydney' });
+    if (quote.price === null) return `No price available for ${query} right now.`;
+    const level = Number(formData.targetPrice);
+    const now = `${query} is ${formatCurrency(quote.price, quote.currency ?? 'USD')} now (read ${when} Sydney time)`;
+    return Number.isFinite(level) && level > 0 && quote.price <= level ? `${now}, already under ${level}.` : `${now}.`;
+  })();
   const showSuggestions = focused && query.length > 0 && suggestions.length > 0;
 
   function pickSuggestion(sym: string) {
@@ -57,8 +92,10 @@ export function AddWatchRuleForm() {
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const next: typeof errors = {};
+    // A ticker is letters, digits, dots and dashes, up to 10 (BRK.B, BHP.AX): anything else is a typo, not a name to watch.
+    if (!/^[A-Z0-9][A-Z0-9.\-]{0,9}$/.test(formData.symbol.trim().toUpperCase())) next.symbol = 'Type a ticker such as AMD or BHP.AX: letters and numbers only, up to 10 characters.';
     const price = formData.targetPrice.trim();
-    if (price !== '' && !(Number.isFinite(Number(price)) && Number(price) > 0)) next.targetPrice = 'Buy under must be a price above 0. Leave it empty for no price level.';
+    if (price !== '' && !(Number.isFinite(Number(price)) && Number(price) > 0)) next.targetPrice = 'The alert price must be above 0. Leave it empty for no price level.';
     const score = formData.targetSignalScore.trim();
     if (score !== '' && !(Number.isFinite(Number(score)) && Number(score) >= 1 && Number(score) <= 100)) next.targetSignalScore = 'Score must be from 1 to 100. Leave it empty to use ' + WATCH_SCORE + '.';
     setErrors(next);
@@ -165,6 +202,7 @@ export function AddWatchRuleForm() {
               else if (e.key === 'Enter' && showSuggestions && activeIdx >= 0) { e.preventDefault(); pickSuggestion(suggestions[activeIdx].symbol); }
               else if (e.key === 'Escape') setFocused(false);
             }}
+            aria-invalid={Boolean(errors.symbol)}
             required
           />
           <div className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2">
@@ -196,12 +234,13 @@ export function AddWatchRuleForm() {
           </div>
         )}
       </label>
+      {errors.symbol && <p role="alert" className="text-[11px] leading-snug text-negative">{errors.symbol}</p>}
       
       {/* Trigger thresholds - what turns this rule from 'watching' into 'triggered'. Both
           optional: leave them and the rule fires when the score reaches 60 (worth watching; strong starts at 75). */}
       <div className="grid grid-cols-2 gap-2 [&>label]:min-w-0 [&_input]:w-full [&_input]:min-w-0">
         <label className="grid gap-1">
-          <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Buy under ($)</span>
+          <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Alert me if the price falls to ($)</span>
           <input
             className="w-full min-w-0 h-9 rounded-cell border border-line-strong bg-panel px-2.5 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30 transition-all"
             placeholder="optional"
@@ -211,10 +250,11 @@ export function AddWatchRuleForm() {
             value={formData.targetPrice}
             onChange={handleChange}
           />
+          {priceNote && <span data-price-note className="text-[11px] leading-snug text-ink-2">{priceNote}</span>}
           {errors.targetPrice && <span role="alert" className="text-[11px] leading-snug text-negative">{errors.targetPrice}</span>}
         </label>
         <label className="grid gap-1">
-          <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Signal score ≥</span>
+          <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Alert me when the setup score reaches</span>
           <input
             className="w-full min-w-0 h-9 rounded-cell border border-line-strong bg-panel px-2.5 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30 transition-all"
             placeholder="60"

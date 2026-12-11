@@ -10,7 +10,8 @@ const EMPTY_NOTES: Record<Beat, string> = {
   next: 'Nothing dated in the next two weeks for your names.',
 };
 
-const sourceKey = (s: FactSource): string => `${s.name}|${s.url ?? ''}`;
+/** Counted by name: the same outlet read for several headlines is one source, not several (row 622). */
+const sourceKey = (s: FactSource): string => s.name.trim().toLowerCase();
 
 /** The sentence for a gap in the news, with its day in the reader's zone. */
 export function noteText(note: NewsNote, timeZone: string): string {
@@ -21,8 +22,12 @@ export function noteText(note: NewsNote, timeZone: string): string {
 }
 
 /** Assemble the story. Pure: same inputs, same story. */
+/** Where Solo's price figures really come from: the same price service its quote reads use. */
+export const SOLO_PRICE_SOURCE_NAME = 'Yahoo Finance prices';
+
 export function composeStory(input: StoryInputs): Story {
-  const facts = buildFacts(input);
+  const rename = (src: FactSource): FactSource => (input.solo && src.name === 'Lyra scan' ? { ...src, name: SOLO_PRICE_SOURCE_NAME } : src);
+  const facts = buildFacts(input).map((f) => ({ ...f, source: rename(f.source), ...(f.moreSources ? { moreSources: f.moreSources.map(rename) } : {}) }));
   const beats = BEATS.map((beat) => ({ beat, facts: facts.filter((f) => f.beat === beat), emptyNote: EMPTY_NOTES[beat] }));
   const seen = new Map<string, FactSource>();
   for (const f of facts) for (const src of [f.source, ...(f.moreSources ?? [])]) if (!seen.has(sourceKey(src))) seen.set(sourceKey(src), src);
@@ -33,7 +38,7 @@ export function composeStory(input: StoryInputs): Story {
     beats,
     sources,
     sourceCount: sources.length,
-    notes: (input.newsNotes ?? []).map((n) => noteText(n, input.timeZone)),
+    notes: [...new Set((input.newsNotes ?? []).map((n) => noteText(n, input.timeZone)))],
     enough: beats.filter((b) => b.facts.length > 0).length >= 2,
   };
 }

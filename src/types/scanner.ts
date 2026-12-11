@@ -163,6 +163,8 @@ export interface PortfolioHolding {
    *  must render them as "not scanned" - never as a measured 0 (RSI 0.0 reads as an
    *  extreme oversold reading; 2026-08-11 audit). Absent = scanned. */
   scanned?: boolean;
+  /** Stamp of the newest bar or quote behind currentPrice (row 517); absent when there is none. */
+  priceAsOf?: string | null;
   /** Lyra no longer covers the name, so the row has no price and no value. */
   retired?: boolean;
   riskState: 'low_risk' | 'neutral' | 'watch' | 'elevated_risk' | 'invalidated' | 'overextended' | 'opportunity';

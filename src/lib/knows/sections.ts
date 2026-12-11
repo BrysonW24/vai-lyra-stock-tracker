@@ -80,7 +80,7 @@ export function setupSection(answers: SetupAnswers | null, home: Home): KnowsSec
     empty: 'You have not answered any setup questions.',
     links: [
       // The one question, which opens on the saved answers; plain /onboarding sends a finished account home.
-      { href: '/onboarding?beat=profile', label: 'Answer again' },
+      { href: '/onboarding?beat=profile&only=1', label: 'Answer again' },
       { href: '/account', label: 'Name and currency' },
     ],
   };

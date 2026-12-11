@@ -60,7 +60,7 @@ export function BrandHeroGlass() {
               <span className="grid h-6 w-6 place-items-center rounded-md text-white" style={{ background: m.tone }}>
                 <m.icon size={13} />
               </span>
-              <span className="text-[11px] font-semibold text-[#0E1E3A]">{m.label}</span>
+              <span className="text-xs font-semibold text-[#0E1E3A]">{m.label}</span>
             </div>
           ))}
         </div>
@@ -75,19 +75,19 @@ export function BrandHeroGlass() {
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-[#1E63FF] to-[#5BC8FF] text-white shadow-[0_8px_18px_-6px_rgba(30,99,255,0.7)]">
               <Sparkles size={15} />
             </span>
-            <span className="rounded-full border border-[#1E63FF]/20 bg-[#1E63FF]/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#1E63FF]">
+            <span className="rounded-full border border-[#1E63FF]/20 bg-[#1E63FF]/10 px-2 py-0.5 font-mono text-xs font-semibold text-[#1E63FF]">
               84 · strong
             </span>
           </div>
           <p className="mt-3 text-[13px] font-semibold text-[#0E1E3A]">Momentum Engine</p>
-          <p className="mt-0.5 text-[10px] leading-snug text-[#5A6B82]">Deterministic signal, scored live</p>
+          <p className="mt-0.5 text-xs leading-snug text-[#5A6B82]">Deterministic signal, scored live</p>
           <div className="mt-3 space-y-1.5">
             {CHECKS.map((c) => (
               <div key={c} className="flex items-start gap-1.5">
                 <span className="mt-px grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full bg-[#1FA971] text-white">
                   <Check size={9} strokeWidth={3} />
                 </span>
-                <span className="text-[10px] leading-snug text-[#3a4a63]">{c}</span>
+                <span className="text-xs leading-snug text-[#3a4a63]">{c}</span>
               </div>
             ))}
           </div>
@@ -101,7 +101,7 @@ export function BrandHeroGlass() {
           <span className="grid h-5 w-5 place-items-center rounded-full bg-[#1FA971] text-white">
             <Check size={11} strokeWidth={3} />
           </span>
-          <span className="text-[11px] font-semibold text-[#0E1E3A]">Strong setup</span>
+          <span className="text-xs font-semibold text-[#0E1E3A]">Strong setup</span>
         </div>
 
         {/* Floating mini-stat chip (lower right) */}
@@ -109,7 +109,7 @@ export function BrandHeroGlass() {
           className="absolute bottom-12 right-6 rounded-xl border border-white/80 bg-white/75 px-3 py-2 shadow-[0_18px_40px_-18px_rgba(14,30,58,0.5)] backdrop-blur-md"
           style={{ transform: 'translateZ(55px)' }}
         >
-          <p className="font-mono text-[10px] text-[#5A6B82]">Near trigger</p>
+          <p className="font-mono text-xs text-[#5A6B82]">Near trigger</p>
           <p className="font-mono text-sm font-semibold text-[#1E63FF]">+6 today</p>
         </div>
       </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import { bestTrade, worstTrade, formatSnapshot } from '@/lib/trade-snapshots';
+import { known } from '@/lib/not-available';
 import { formatCurrency, formatSignedPercent, formatNumber, toneClass } from '@/lib/format';
 
 interface TradeSnapshotExplainerProps {
@@ -48,15 +49,15 @@ export function TradeSnapshotExplainer({ onNext }: TradeSnapshotExplainerProps) 
               Entry {snap.purchase_date} @ {formatCurrency(snap.entry_price)}
             </p>
             <p className="mt-1.5 font-mono text-[11px] leading-relaxed tabular-nums text-ink-title">
-              RSI {formatNumber(snap.rsi_on_entry ?? 0)} · MACD {snap.macd_state_on_entry} · Vol{' '}
-              {formatNumber(snap.volume_ratio_on_entry ?? 0, 2)}x · {formatSignedPercent(snap.price_vs_sma_50_on_entry ?? 0)} vs
-              50MA · Score {formatNumber(snap.signal_score_on_entry ?? 0, 0)}
+              RSI {formatNumber(known(snap.rsi_on_entry))} · MACD {snap.macd_state_on_entry} · Vol{' '}
+              {formatNumber(known(snap.volume_ratio_on_entry), 2)}x · {formatSignedPercent(known(snap.price_vs_sma_50_on_entry))} vs
+              50MA · Score {formatNumber(known(snap.signal_score_on_entry), 0)}
             </p>
             <div className="mt-1.5 flex items-center gap-3 border-t border-line pt-1.5 font-mono text-[11px] tabular-nums">
               {[
-                ['20D', snap.return_20d ?? 0],
-                ['60D', snap.return_60d ?? 0],
-                ['Max DD', snap.max_drawdown_after_entry ?? 0],
+                ['20D', known(snap.return_20d)],
+                ['60D', known(snap.return_60d)],
+                ['Max DD', known(snap.max_drawdown_after_entry)],
               ].map(([k, v]) => (
                 <span key={k as string} className="flex items-baseline gap-1">
                   <span className="text-[9px] uppercase tracking-[0.1em] text-ink-3">{k}</span>
