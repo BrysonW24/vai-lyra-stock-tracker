@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.198.120] - 2026-12-11
+
+The Strategy Lab refuses an RSI figure outside 0 to 100, and says why.
+
+### Changed
+
+- In the Strategy Lab, an RSI low or high outside 0 to 100, or a low above the high, is refused with a sentence and the rule stays as it was.
+
 ## [0.198.0] - 2026-12-11
 
 Train 42: awards show live rows only, readable buttons and contrast, company-size radar order, a quick search on unscored names.
@@ -4301,7 +4309,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.120...HEAD
+[0.198.120]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.198.0...v0.198.120
 [0.198.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.197.0...v0.198.0
 [0.197.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.196.0...v0.197.0
 [0.196.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.195.0...v0.196.0

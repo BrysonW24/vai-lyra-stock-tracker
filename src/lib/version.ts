@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.198.120',
+    date: '2026-12-11',
+    title: 'The Strategy Lab refuses an RSI figure outside 0 to 100, and says why',
+    highlights: [
+      'In the Strategy Lab, an RSI low or high outside 0 to 100, or a low above the high, is refused with a sentence and the rule stays as it was.',
+    ],
+  },
+  {
     version: '0.198.0',
     date: '2026-12-11',
     title: 'Train 42: awards show live rows only, readable buttons and contrast, company-size radar order, a quick search on unscored names',
