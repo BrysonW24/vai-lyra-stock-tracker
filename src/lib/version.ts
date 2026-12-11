@@ -23,6 +23,12 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.208.523',
+    date: '2026-12-11',
+    title: 'One shared score read on a name',
+    highlights: ['The name page uses the shared score bar with the real five factor readings, 60 and 75 marks, and neutral status words.'],
+  },
+  {
     version: '0.208.522',
     date: '2026-12-11',
     title: 'Shared visual library',
