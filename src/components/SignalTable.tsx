@@ -9,6 +9,8 @@ import { formatCurrency, formatNumber, formatPercent, formatSignedNumber, format
 import { StatusBadge } from '@/components/StatusBadge';
 import { TickerLogo } from '@/components/TickerLogo';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
+import { isStoredRead } from '@/lib/bar-basis';
+import { HourlyBarsMark } from '@/components/HourlyBarsMark';
 import { PILOT_OPENING } from '@/lib/pilot';
 import { SignalDrawer } from '@/components/SignalDrawer';
 import { TrackRecordLink } from '@/components/track-record/TrackRecordLink';
@@ -491,6 +493,7 @@ export function SignalTable({
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="font-mono text-base font-semibold text-ink">{signal.symbol}</span>
                 <StatusBadge status={signal.status} signal={signal} />
+                {isStoredRead(signal, soloPersonalize || !isSupabaseConfigured()) && <HourlyBarsMark />}
               </span>
               {/* The price sits beside the name and is never cut; only the name gives way. */}
               <span className="flex min-w-0 items-baseline gap-2 text-xs">
