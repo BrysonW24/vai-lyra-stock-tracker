@@ -12,6 +12,12 @@
  */
 import logoManifest from '@/lib/generated/ticker-logo-manifest.json';
 
+/**
+ * The favicon service answers HTTP 404 (with a plain globe) for a domain it has no icon for, and the
+ * browser logs "Failed to load resource: 404" for every one on the page (row 625: /radar). Checked live
+ * 11 Dec: these four need the exact host the service has an icon for. Re-check a new name with
+ * `curl -s -o /dev/null -w "%{http_code}" "https://www.google.com/s2/favicons?domain=<host>&sz=32"` - it must be 200.
+ */
 const TICKER_DOMAINS: Record<string, string> = {
   // Mega-cap platforms
   AAPL: 'apple.com', MSFT: 'microsoft.com', GOOGL: 'abc.xyz', GOOG: 'abc.xyz',
@@ -29,17 +35,17 @@ const TICKER_DOMAINS: Record<string, string> = {
   // Software
   CRM: 'salesforce.com', ADBE: 'adobe.com', NOW: 'servicenow.com', INTU: 'intuit.com',
   TEAM: 'atlassian.com', WDAY: 'workday.com', MDB: 'mongodb.com', SHOP: 'shopify.com',
-  CDNS: 'cadence.com', SNPS: 'synopsys.com', APP: 'applovin.com', IBM: 'ibm.com',
+  CDNS: 'cadence.com', SNPS: 'www.synopsys.com', APP: 'applovin.com', IBM: 'ibm.com',
   ADSK: 'autodesk.com', PTC: 'ptc.com', HUBS: 'hubspot.com',
   DOCU: 'docusign.com', GTLB: 'gitlab.com', PATH: 'uipath.com', AI: 'c3.ai',
-  TWLO: 'twilio.com', ZM: 'zoom.us', DBX: 'dropbox.com', CTSH: 'cognizant.com', ROP: 'ropertech.com',
+  TWLO: 'twilio.com', ZM: 'zoom.us', DBX: 'dropbox.com', CTSH: 'cognizant.com', ROP: 'www.ropertech.com',
   // Cloud & data
   SNOW: 'snowflake.com', DDOG: 'datadoghq.com', NET: 'cloudflare.com', ESTC: 'elastic.co',
   P: 'purestorage.com', NTAP: 'netapp.com', DOCN: 'digitalocean.com',
   ORCL: 'oracle.com', CSCO: 'cisco.com', WDC: 'westerndigital.com',
   // Cybersecurity
-  PANW: 'paloaltonetworks.com', CRWD: 'crowdstrike.com', FTNT: 'fortinet.com', ZS: 'zscaler.com',
-  S: 'sentinelone.com', OKTA: 'okta.com', QLYS: 'qualys.com',
+  PANW: 'www.paloaltonetworks.com', CRWD: 'crowdstrike.com', FTNT: 'fortinet.com', ZS: 'zscaler.com',
+  S: 'sentinelone.com', OKTA: 'okta.com', QLYS: 'blog.qualys.com',
   TENB: 'tenable.com', RPD: 'rapid7.com', VRNS: 'varonis.com', AKAM: 'akamai.com',
   // Consumer internet
   NFLX: 'netflix.com', UBER: 'uber.com', TSLA: 'tesla.com', DASH: 'doordash.com',
