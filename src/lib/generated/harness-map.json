@@ -799,7 +799,8 @@
         "src/lib/today.ts",
         "src/lib/nav-labels.ts",
         "src/lib/latest-run.ts",
-        "src/lib/not-available.ts"
+        "src/lib/not-available.ts",
+        "src/lib/figures/"
       ],
       "chains": [
         "ux-surface"

@@ -186,3 +186,7 @@ top systemic failure of the 2026-07-16 audit. Do not add one without wiring it.
 
 New here? [AGENT-ONBOARDING.md](AGENT-ONBOARDING.md) is the front door;
 [CLAUDE.md](CLAUDE.md) holds the full conventions; `/setup` runs the guided setup.
+
+## Merge-conflict markers (row 611)
+
+`npm run check:conflicts` (CI frontend job) fails on any tracked text file with a committed conflict marker: a line starting with seven `<` or `>`, or a line of exactly seven `=` between them. #565 once passed every check with them left in SKILL-CHAIN.md. A Markdown heading underline of `=` outside a conflict is left alone. Logic and tests: `scripts/lib/conflict-markers.mjs`.
