@@ -3,7 +3,7 @@
 import { Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { OnboardingState, SOLO_SCORED, calculateSetupCompleteness } from '@/lib/onboarding';
+import { OnboardingState, calculateSetupCompleteness } from '@/lib/onboarding';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 
 interface SetupSummaryCardProps {
@@ -29,7 +29,7 @@ export function SetupSummaryCard({ state, onFinish, isSaving }: SetupSummaryCard
   }, [soloMode]);
   // Solo has no hourly scan: it scores a few names from daily prices when they can be read.
   const coverage = soloMode
-    ? `${SOLO_SCORED} · others price only`
+    ? 'a few US tech names from daily prices · others price only'
     : `${scored ? `${scored} ` : ''}US names, about twice an hour,${scored === null ? ' (count: data unavailable)' : ''} · yours priced on demand`;
   const completeness = calculateSetupCompleteness(state);
   const profile = state.profile;

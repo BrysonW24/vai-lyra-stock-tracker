@@ -23,6 +23,16 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.211.1',
+    date: '2026-12-11',
+    title: 'Tablet setup answers and a calmer first welcome',
+    highlights: [
+      'Tablet setup answer buttons meet the 44px touch size, and Solo explains its scan coverage once during setup.',
+      'The New here banner waits until the Quick tour closes and uses the full tablet width.',
+      'The Solo introduction describes the market and book without promising alerts it cannot send.',
+    ],
+  },
+  {
     version: '0.211.0',
     date: '2026-12-11',
     title: 'Saved Briefing choices and clearer Trade log answers',

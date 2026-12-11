@@ -7,6 +7,8 @@ import { loadOnboardingSummary } from '@/lib/onboarding-summary';
 import { loadLocalHoldings } from '@/lib/local-portfolio';
 import { loadProfile, loadAi, loadNotifications } from '@/lib/account';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
+import { CLOSE_TOUR_EVENT, OPEN_TOUR_EVENT } from '@/components/ProductTour';
+import { TOUR_SEEN_KEY } from '@/lib/product-tour';
 
 interface Step {
   label: string;
@@ -21,13 +23,31 @@ interface Step {
  * just nags "New here?" at someone who already set everything up. Demo-mode surface;
  * signed-in users get the server-backed SetupChecklist instead.
  */
-export function GettingStartedBanner() {
+export function GettingStartedBanner({ waitForTour = false }: { waitForTour?: boolean }) {
   const soloMode = !isSupabaseConfigured();
   const [ready, setReady] = useState(false);
   const [show, setShow] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
   const [onboarded, setOnboarded] = useState(false);
   const [neverTraded, setNeverTraded] = useState(false);
   const [steps, setSteps] = useState<Step[]>([]);
+
+  useEffect(() => {
+    if (!waitForTour) return;
+    const onTourOpen = () => setTourOpen(true);
+    const onTourClose = () => setTourOpen(false);
+    window.addEventListener(OPEN_TOUR_EVENT + ':shown', onTourOpen);
+    window.addEventListener(CLOSE_TOUR_EVENT, onTourClose);
+    try {
+      setTourOpen(window.localStorage.getItem(TOUR_SEEN_KEY) !== 'true');
+    } catch {
+      setTourOpen(false);
+    }
+    return () => {
+      window.removeEventListener(OPEN_TOUR_EVENT + ':shown', onTourOpen);
+      window.removeEventListener(CLOSE_TOUR_EVENT, onTourClose);
+    };
+  }, [waitForTour]);
 
   useEffect(() => {
     let dismissed = false;
@@ -64,7 +84,7 @@ export function GettingStartedBanner() {
     }
   }
 
-  if (!ready || !show) return null;
+  if (!ready || !show || tourOpen) return null;
 
   // Completing Solo onboarding is the whole required setup. Optional AI, paper
   // trading, and Community-only notification delivery must not become a permanent
@@ -87,7 +107,7 @@ export function GettingStartedBanner() {
     return (
       <section className="terminal-panel glass-hero relative overflow-hidden rounded-panel p-3">
         {dismissButton}
-        <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0 pr-11 sm:pr-7">
             <p className="text-sm font-semibold text-ink">New here? Let&apos;s get you oriented.</p>
             <p className="mt-0.5 max-w-2xl text-[11px] leading-4 text-ink-2">
@@ -95,7 +115,7 @@ export function GettingStartedBanner() {
               market, start with a short plain-English walkthrough first. No jargon, no pressure.
             </p>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row md:shrink-0">
+          <div className="flex flex-col gap-2 sm:flex-row lg:shrink-0">
             <Link
               href="/onboarding?resume=1"
               className="inline-flex items-center justify-center gap-2 rounded-cell border border-accent bg-accent-tint/80 px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:bg-accent-tint"
