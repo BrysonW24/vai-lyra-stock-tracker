@@ -23,6 +23,14 @@ export interface Release {
 /** Newest first. The first entry is the current build; APP_VERSION + APP_VERSION_DATE derive from it. */
 export const RELEASES: Release[] = [
   {
+    version: '0.212.506',
+    date: '2026-12-12',
+    title: 'Ticker news and earnings can recover independently',
+    highlights: [
+      'A failed news or earnings read leaves the rest of the ticker page visible and offers a retry in the affected card.',
+    ],
+  },
+  {
     version: '0.212.0',
     date: '2026-12-12',
     title: 'Watchlist reads, reader days, book recovery and clearer setup',

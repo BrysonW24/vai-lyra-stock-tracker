@@ -34,8 +34,8 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
   const { view } = await searchParams;
   const [data, intel, calendar] = await Promise.all([
     getDashboardData(),
-    getIntelligenceLive(),
-    getCalendarEventsLive(),
+    getIntelligenceLive().catch(() => null),
+    getCalendarEventsLive().catch(() => null),
   ]);
   const signal = data.signals.find((candidate) => candidate.symbol.toLowerCase() === symbol.toLowerCase());
 
@@ -94,11 +94,11 @@ export default async function TickerPage({ params, searchParams }: TickerPagePro
         />
           }
           intel={{
-            news: intel.feed,
-            newsSource: intel.source,
-            events: calendar.events,
+            news: intel?.feed ?? [],
+            newsSource: intel?.source ?? 'unavailable',
+            events: calendar?.events ?? [],
             // Hidden, not drawn as "no events", when the calendar could not be read.
-            eventsSource: calendar.unavailable ? 'sample' : calendar.source,
+            eventsSource: !calendar || calendar.unavailable ? 'unavailable' : calendar.source,
             pageMode: data.mode,
           }}
         />
