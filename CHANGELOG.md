@@ -6,6 +6,14 @@ All notable changes to Lyra are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.208.503] - 2026-12-11
+
+Money boxes keep invalid edits visible.
+
+### Changed
+
+- Setup keeps invalid money text and its reason visible, blocks Continue until corrected, and accepts a properly grouped pasted amount.
+
 ## [0.208.0] - 2026-12-11
 
 Train 52: 44px touch targets, plainer onboarding and welcome, company figures with sources, RSI boxes that refuse bad numbers, and more.
@@ -4459,7 +4467,8 @@ technology stocks. Runs on built-in demo data with zero setup.
 
 - Research software, not financial advice. See [`DISCLAIMER.md`](DISCLAIMER.md).
 
-[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.0...HEAD
+[Unreleased]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.503...HEAD
+[0.208.503]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.208.0...v0.208.503
 [0.208.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.207.0...v0.208.0
 [0.207.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.206.0...v0.207.0
 [0.206.0]: https://github.com/BrysonW24/vai-lyra-stock-tracker/compare/v0.205.0...v0.206.0
