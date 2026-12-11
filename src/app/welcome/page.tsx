@@ -1,3 +1,4 @@
+import { TAP_INLINE } from '@/lib/tap';
 import Link from 'next/link';
 import Image from 'next/image';
 import type { Metadata } from 'next';
@@ -165,7 +166,7 @@ export default async function WelcomePage() {
                     channels.{' '}
                     <a
                       href="https://lyra.vivacityai.com.au"
-                      className="font-semibold text-[#1E63FF] hover:underline"
+                      className={`font-semibold text-[#1E63FF] hover:underline ${TAP_INLINE}`}
                     >
                       Open Community
                     </a>

@@ -42,6 +42,11 @@ interface Ohlcv {
   zone: string | null;
   /** When Yahoo answered, as ISO. A cached answer keeps its original time. */
   readAt: string;
+  /**
+   * Stamp of a newest bar Yahoo sent with no readable close (and no closing print to stand in for it),
+   * so the series ends at the day before. Null or absent when the newest bar was read (row 629).
+   */
+  unreadStamp?: number | null;
 }
 
 interface Snap {
@@ -78,6 +83,36 @@ export function exchangeZoneFor(symbol: string): string {
   return symbol.toUpperCase().endsWith('.AX') ? 'Australia/Sydney' : 'America/New_York';
 }
 
+/**
+ * The newest bar's close. For some hours after a session ends Yahoo sends that day's bar with its high,
+ * low and volume but `close: null`, and carries the closing print only in `meta.regularMarketPrice`.
+ * Dropping the bar sent the screen back a whole session and called it the latest close (row 629: NVDA
+ * read $125.57 / 23 one hour and $132.82 / 60 the next). The print stands in for the close only when it
+ * was made inside that bar's own session (at or after the bar's stamp, its open) and lies within the
+ * bar's own high-low range; otherwise the bar stays unread, as before.
+ */
+export function settledClose(
+  result: { timestamp?: Array<number | null>; meta?: { regularMarketPrice?: number; regularMarketTime?: number } } | undefined,
+  q: Record<string, (number | null)[]>,
+  index: number,
+): number | null {
+  if (index < 0) return null;
+  const close = q.close?.[index];
+  if (close != null) return close;
+  const price = result?.meta?.regularMarketPrice;
+  const printed = result?.meta?.regularMarketTime;
+  const stamp = result?.timestamp?.[index];
+  const high = q.high?.[index];
+  const low = q.low?.[index];
+  if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) return null;
+  // Same session: printed at or after the bar's open, and less than a day after it.
+  if (typeof printed !== 'number' || typeof stamp !== 'number' || printed < stamp || printed >= stamp + 86_400) return null;
+  // Yahoo's high and low carry float noise (125.08000183 for a 125.08 low): allow a hair either side.
+  const slack = price * 0.001;
+  if (high == null || low == null || price > high + slack || price < low - slack) return null;
+  return price;
+}
+
 async function fetchOhlcv(symbol: string): Promise<Ohlcv | null> {
   try {
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1y&interval=1d`;
@@ -95,7 +130,12 @@ async function fetchOhlcv(symbol: string): Promise<Ohlcv | null> {
       chart?: {
         result?: Array<{
           timestamp?: Array<number | null>;
-          meta?: { exchangeTimezoneName?: string; currentTradingPeriod?: { regular?: { start?: number; end?: number } } };
+          meta?: {
+            exchangeTimezoneName?: string;
+            currentTradingPeriod?: { regular?: { start?: number; end?: number } };
+            regularMarketPrice?: number;
+            regularMarketTime?: number;
+          };
           indicators?: { quote?: Array<Record<string, (number | null)[]>> };
         }>;
       };
@@ -110,8 +150,9 @@ async function fetchOhlcv(symbol: string): Promise<Ohlcv | null> {
     const volume: number[] = [];
     const time: number[] = [];
     const n = q.close?.length ?? 0;
+    const lastClose = settledClose(result, q, n - 1);
     for (let i = 0; i < n; i++) {
-      const c = q.close[i];
+      const c = i === n - 1 ? lastClose : q.close[i];
       const h = q.high?.[i];
       const l = q.low?.[i];
       const v = q.volume?.[i];
@@ -133,7 +174,9 @@ async function fetchOhlcv(symbol: string): Promise<Ohlcv | null> {
     const zone = typeof zoneName === 'string' && validZone(zoneName) ? zoneName : exchangeZoneFor(symbol);
     const answered = Date.parse(res.headers?.get('date') ?? '');
     const readAt = new Date(Number.isFinite(answered) ? answered : Date.now()).toISOString();
-    return close.length >= 35 ? { close, high, low, volume, time, period, zone, readAt } : null;
+    const newestStamp = result?.timestamp?.[n - 1];
+    const unreadStamp = n > 0 && lastClose == null && typeof newestStamp === 'number' && Number.isFinite(newestStamp) ? newestStamp : null;
+    return close.length >= 35 ? { close, high, low, volume, time, period, zone, readAt, unreadStamp } : null;
   } catch {
     return null;
   }
@@ -350,6 +393,8 @@ export async function buildLiveSignal(symbol: string): Promise<Partial<SignalRow
   const last = close.length - 1;
   const sessionFinal = lastBarIsFinal(ohlcv, Date.now());
   const i = sessionFinal ? last : last - 1;
+  // A finished session Yahoo sent without its close: what is read is the day before, and the screen says so.
+  const behind = sessionBehind(ohlcv, Date.now());
   const snap = buildSnap(ohlcv, rsi, macdLine, signal, hist, i);
   const prevSnap = buildSnap(ohlcv, rsi, macdLine, signal, hist, i - 1);
   // Third snapshot (i-2) so the previous candle's score and STATUS are computed like-for-like
@@ -414,6 +459,9 @@ export async function buildLiveSignal(symbol: string): Promise<Partial<SignalRow
     priceFinal: sessionFinal,
     // While the session is open: the exchange's own day of the bar the engine read, so the screen can say so.
     ...(sessionFinal ? {} : { scoredThrough: sessionDayOf(ohlcv, i) }),
+    ...(behind ? { priceBehind: true, scoredThrough: sessionDayOf(ohlcv, i) } : {}),
+    // The exchange's own day of the bar every engine field was read from, for every path to name (row 639).
+    scoredDay: sessionDayOf(ohlcv, i),
     explanation: explanationFor(snap, action),
     summary: summaryFor(snap),
   };
@@ -459,6 +507,16 @@ export function lastBarIsFinal(ohlcv: Pick<Ohlcv, 'time' | 'period'>, nowMs: num
   if (period && newYorkDay(last) === newYorkDay(period.start)) return now >= period.end + SETTLE_SECONDS;
   // An older bar. A full session after its stamp is a safe upper bound for when its day ended.
   return now >= last + SESSION_SECONDS + SETTLE_SECONDS;
+}
+
+/**
+ * Whether the series stops a session short: Yahoo sent the newest bar with no close and no print to
+ * stand in for it, and that bar's session has finished. Then the day read is the one before (row 629).
+ */
+export function sessionBehind(ohlcv: Pick<Ohlcv, 'period' | 'unreadStamp'>, nowMs: number): boolean {
+  const stamp = ohlcv.unreadStamp;
+  if (stamp == null || !Number.isFinite(stamp)) return false;
+  return lastBarIsFinal({ time: [stamp], period: ohlcv.period }, nowMs);
 }
 
 function validZone(zone: string): boolean {

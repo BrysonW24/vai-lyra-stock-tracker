@@ -136,14 +136,16 @@ export function ImportHoldings({ heldSymbols }: { heldSymbols: string[] }) {
           setDragging(false);
           void read(event.dataTransfer?.files?.[0]);
         }}
-        className="flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-cell border border-line-strong bg-panel px-3 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:bg-line/30 focus-within:ring-1 focus-within:ring-blue-focus/50 border-dashed data-[dragging=true]:border-accent data-[dragging=true]:bg-accent-tint"
+        className="relative flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-cell border border-line-strong bg-panel px-3 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:bg-line/30 focus-within:ring-1 focus-within:ring-blue-focus/50 border-dashed data-[dragging=true]:border-accent data-[dragging=true]:bg-accent-tint"
       >
         <Upload size={14} />
         Choose CSV file or drop it here
         <input
           type="file"
           accept=".csv,text/csv"
-          className="sr-only"
+          // Not a 1px sr-only box (row 597): the invisible input covers the whole 44px label, so a touch
+          // lands on a control the label's full size. A drop still reaches the label's handler.
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
           onChange={(event) => {
             void read(event.target.files?.[0]);
             event.target.value = '';
@@ -229,12 +231,22 @@ export function ImportHoldings({ heldSymbols }: { heldSymbols: string[] }) {
             </label>
           )}
 
+          {/* Save waits for at least one holding; it says what to do, tied to the button (row 583). */}
+          {chosen.length === 0 && (
+            <p id="import-save-why" className={`${small} text-ink-3`}>
+              {parsed.rows.length === 0 ? 'Nothing in this file reads as a holding yet - fix the lines above or pick another file.' : 'Tick at least one holding above to save it.'}
+            </p>
+          )}
           <div className="flex gap-2">
             <button
               type="button"
-              onClick={save}
-              disabled={saving || chosen.length === 0}
-              className="min-h-[44px] flex-1 rounded-cell border border-accent-border bg-accent-tint px-3 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:brightness-110 disabled:opacity-50"
+              onClick={() => {
+                if (chosen.length > 0) void save();
+              }}
+              disabled={saving}
+              aria-disabled={chosen.length === 0}
+              aria-describedby={chosen.length === 0 ? 'import-save-why' : undefined}
+              className="min-h-[44px] flex-1 rounded-cell border border-accent-border bg-accent-tint px-3 text-xs font-semibold uppercase tracking-[0.12em] text-accent transition hover:brightness-110 disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
             >
               {saving ? 'Saving...' : `Save ${names(chosenNames.length)}`}
             </button>

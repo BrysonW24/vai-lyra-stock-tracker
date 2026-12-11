@@ -67,8 +67,9 @@ describe('the "?" is a 44px target and closes (V4-117)', () => {
   it('the button around the small glyph is padded out to 44px, with the margin given back', () => {
     render(<MetricHelp moduleId="rsi" text="RSI is a speed gauge." />);
     const button = screen.getByRole('button');
-    expect(button.className).toContain('p-3.5'); // 16px glyph + 2 x 14px = 44px
-    expect(button.className).toContain('-m-3.5');
+    // The root is 15px, so p-3.5 came to 41px (row 597): the box is h-11/w-11, pinned to 44px, and the
+    // margin gives back (44 - 15) / 2 = 14.5px so the label beside it does not move.
+    expect(button.className.split(' ')).toEqual(expect.arrayContaining(['h-11', 'w-11', '-m-[14.5px]']));
   });
 
   it('opening a second tip closes the first: a tap outside it is the backdrop', () => {

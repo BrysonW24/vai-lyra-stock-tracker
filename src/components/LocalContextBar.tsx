@@ -84,10 +84,15 @@ export function LocalContextBar() {
     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10px] text-ink-3">
       <span className="shrink-0 text-ink-2">{dateStr}</span>
       {ctx.tempCurrent != null && (
-        <span className="inline-flex shrink-0 items-center gap-1">
+        <span className="inline-flex shrink-0 items-center gap-1" data-weather>
           <span className="text-line-hair">·</span>
           <WeatherIcon size={12} className="text-blue-info" />
           {ctx.tempCurrent}°{ctx.unit}
+          {/* Row 518, D4: the weather names where it comes from. */}
+          <span>from</span>
+          <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" className="text-ink-2 underline underline-offset-2 hover:text-ink">
+            Open-Meteo
+          </a>
         </span>
       )}
       {ctx.city && (

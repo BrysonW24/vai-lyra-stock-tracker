@@ -140,12 +140,12 @@ set -a; source .env.local; set +a
 FORCE_SCAN=true npm run worker:scan
 ```
 
-With no `TICKER_SYMBOLS` set, it scans the built-in universe of 49 tech names (`workers/stock_scanner/universe.py`) - expect a few minutes on the first run while yfinance downloads 180 days of hourly candles per symbol.
+With no `TICKER_SYMBOLS` set, it scans the built-in universe of tech names listed in `workers/stock_scanner/universe.py` (the log line below says how many; the count changes as the list does) - expect a few minutes on the first run while yfinance downloads 180 days of hourly candles per symbol.
 
 You know it worked when: the log shows lines like these (from `workers/stock_scanner/main.py`):
 
 ```
-Scanning 49 tickers with yfinance
+Scanning N tickers with yfinance
 Fetching AAPL (AAPL)
 ...
 Scanner finished: tickers=49 candles=... indicators=49 signals=49 portfolio_overlays=0 watchlist_overlays=0 alerts=0

@@ -48,9 +48,9 @@ describe('V4-073: the schedule names its time zone beside the times', () => {
 });
 
 describe('V4-074: the AI screen leads with one plain line', () => {
-  it('keeps the vendor list, the key box and the "coming soon" tick box inside an Advanced fold', () => {
+  it('keeps the vendor list, the key box and the "coming soon" tick box inside an Advanced fold', async () => {
     render(<AccountSettings section="ai" />);
-    expect(screen.getByTestId('ai-plain-line').textContent).toMatch(/Lyra explains in plain English/);
+    expect((await screen.findByTestId('ai-plain-line')).textContent).toMatch(/Lyra explains in plain English/);
     const fold = document.querySelector('details') as HTMLDetailsElement;
     expect(fold.querySelector('summary')?.textContent).toMatch(/^Advanced/);
     expect(within(fold).getByLabelText('Model')).toBeTruthy();

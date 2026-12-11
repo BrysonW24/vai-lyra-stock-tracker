@@ -8,7 +8,7 @@ Three scheduled jobs spend Anthropic credit. Founder ruling, 10 Dec 2026: they a
 | Daily Read (8pm Sydney, Tue-Sat) | `daily-read.yml` | `ENABLE_DAILY_READ` | US$10 | `SUMMARY_MONTHLY_BUDGET_USD` |
 | Content Review (after the close, Tue-Sat) | `content-review.yml` | `ENABLE_CONTENT_JUDGE` | US$5 | `JUDGE_MONTHLY_BUDGET_USD` |
 
-Together the caps are US$55 a month at most. A job whose month is used up makes no paid call and says so in its log: the briefing and the content review skip that night, and the daily read still sends its figures without the AI wording. Each job stops starting new paid calls once the month's spend reaches its cap; a single run can finish a little over.
+Together the caps total US$55 a month. A job whose month is used up makes no paid call and says so in its log: the briefing and the content review skip that night, and the daily read still sends its figures without the AI wording. Each job stops starting new paid calls once the month's spend reaches its cap; a single run can finish a little over.
 
 ## What is true today (checked 10 Dec 2026)
 

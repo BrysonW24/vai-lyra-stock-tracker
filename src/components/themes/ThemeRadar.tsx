@@ -103,7 +103,7 @@ export function ThemeRadar({ themes, topBySlug, latestEventBySlug }: ThemeRadarP
                   <span className="text-sm leading-none" aria-hidden>
                     {t.emoji}
                   </span>
-                  <h2 className="md:truncate text-[13px] font-semibold text-ink">{t.name}</h2>
+                  <h2 className="text-[13px] font-semibold text-ink">{t.name}</h2>
                 </div>
                 <span
                   className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs uppercase tracking-[0.1em] ${MATURITY_TONE[t.maturity]}`}
@@ -112,13 +112,13 @@ export function ThemeRadar({ themes, topBySlug, latestEventBySlug }: ThemeRadarP
                 </span>
               </div>
 
-              <p className="mt-1 text-[11px] max-md:text-xs leading-snug text-ink-2 md:line-clamp-2">{t.thesis}</p>
+              <p className="mt-1 text-[11px] max-md:text-xs leading-snug text-ink-2 ">{t.thesis}</p>
 
               {/* Three across needs a box wider than one word of the label; on a phone each figure is a row instead. */}
               <div className="mt-2 grid grid-cols-3 gap-1 max-md:grid-cols-1">
                 {themeStats(t).map((stat) => (
                   <div key={stat.label} className="rounded border border-line bg-panel px-1.5 py-1 max-md:flex max-md:items-baseline max-md:justify-between max-md:gap-3">
-                    <p className="md:truncate text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">{stat.label}</p>
+                    <p className="text-[9px] max-md:text-xs uppercase tracking-[0.12em] text-ink-3">{stat.label}</p>
                     <p className={`mt-0.5 font-mono text-[11px] max-md:text-xs font-semibold leading-none max-md:mt-0 ${statTone(stat)}`}>
                       {stat.value}
                     </p>
@@ -133,7 +133,7 @@ export function ThemeRadar({ themes, topBySlug, latestEventBySlug }: ThemeRadarP
                     {t.bottlenecks.slice(0, 3).map((b) => (
                       <span
                         key={b}
-                        className="max-w-full md:truncate rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs text-ink-2"
+                        className="max-w-full rounded border border-line-strong bg-panel px-1.5 py-0.5 font-mono text-[9px] max-md:text-xs text-ink-2"
                       >
                         {b}
                       </span>
@@ -161,7 +161,7 @@ export function ThemeRadar({ themes, topBySlug, latestEventBySlug }: ThemeRadarP
               )}
 
               {latest && (
-                <p className="mt-2 md:truncate text-[10px] max-md:text-xs text-ink-3">
+                <p className="mt-2 text-[10px] max-md:text-xs text-ink-3">
                   <span className="font-mono text-[9px] max-md:text-xs">{latest.date}</span> {latest.summary}
                 </p>
               )}

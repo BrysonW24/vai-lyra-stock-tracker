@@ -3,7 +3,7 @@
 import { NO_SHARE_COUNT } from '@/lib/onboarding-save';
 import { PortfolioHolding } from '@/lib/onboarding';
 import { TickerLogo } from '@/components/TickerLogo';
-import { TickerLookupInput, type TickerLookup } from '@/components/onboarding/TickerLookupInput';
+import { TickerLookupInput, priceAsOfLabel, type TickerLookup } from '@/components/onboarding/TickerLookupInput';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { displaySymbol } from '@/lib/format';
 import { X } from 'lucide-react';
@@ -32,7 +32,7 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
   const add = (r: TickerLookup) => {
     onChange([
       ...portfolio,
-      { symbol: r.symbol, name: r.name ?? undefined, lastPrice: r.price ?? undefined, currency: r.currency ?? undefined },
+      { symbol: r.symbol, name: r.name ?? undefined, lastPrice: r.price ?? undefined, currency: r.currency ?? undefined, priceAsOf: r.asOf ?? undefined },
     ]);
   };
   const update = (idx: number, patch: Partial<PortfolioHolding>) =>
@@ -75,7 +75,10 @@ export function PortfolioBuilderTable({ portfolio, onChange, onNext, hideContinu
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     {h.lastPrice != null && (
-                      <span className="font-mono text-[12px] tabular-nums text-ink-2">{formatPrice(h.lastPrice, h.currency)}</span>
+                      <span data-price className="font-mono text-[12px] tabular-nums text-ink-2">
+                        {formatPrice(h.lastPrice, h.currency)}
+                        {h.priceAsOf && <span className="ml-1 font-sans text-xs text-ink-3">{priceAsOfLabel(h.priceAsOf)}</span>}
+                      </span>
                     )}
                     <button
                       type="button"

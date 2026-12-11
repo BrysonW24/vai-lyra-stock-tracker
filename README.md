@@ -301,7 +301,7 @@ Step-by-step instructions for every stage - from first clone to your own deploye
 - **Data:** Supabase (Postgres) with row-level security; read-only on the frontend
 - **Cache:** Upstash Redis over REST (optional) - a shared read-through cache across serverless instances; falls back to an in-process map when unset, so it is never required
 - **AI:** provider/model-agnostic gateway in [`src/lib/ai/gateway.ts`](./src/lib/ai/gateway.ts)
-- **Scheduler:** GitHub Actions (hourly)
+- **Scheduler:** GitHub Actions (twice an hour, about every 30 minutes)
 - **Alerts:** Telegram Bot API, Slack incoming webhooks, WhatsApp Cloud API, Web Push
 
 ## 🏗️ Architecture - what runs where
@@ -442,6 +442,9 @@ Every shipped build and its headline feature, newest first. This table is **gene
 ```text
 BUILD    DATE        FEATURE THEME
 -------  ----------  ----------------------------------------------------------------------
+0.208.0  2026-12-11  Train 52: 44px touch targets, plainer onboarding and welcome, company figures with sources, RSI boxes that refuse bad numbers, and more
+0.207.0  2026-12-11  Train 51: the price tile says which session, replay for Strategy and Markets, dividends read stored rows first, and more
+0.206.0  2026-12-11  Train 50: one data-source wording, honest scan cadence, a calmer Home, and small fixes
 0.205.0  2026-12-11  Train 49: source lines on the radar pages, 12px chart labels, dark-mode subscribe page
 0.204.0  2026-12-11  Train 48: one book total on every surface, 44px links, honest live-trading wording
 0.203.0  2026-12-11  Train 47: undo for a removed holding, quiet logo 404s, 44px links, small honesty fixes
@@ -854,7 +857,7 @@ BUILD    DATE        FEATURE THEME
 0.2.0    2026-06-12  Thematic intelligence + research platform
 0.1.0    2026-06-08  Initial release
 
-(411 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
+(414 builds - full per-build highlights in CHANGELOG.md and in-app /whats-new)
 ```
 <!-- BUILD-HISTORY:END -->
 

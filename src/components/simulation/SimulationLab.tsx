@@ -194,6 +194,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
                 <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Available cash</span>
                 <input
                   type="number"
+                  inputMode="decimal"
                   value={availableCash}
                   onChange={(e) => setAvailableCash(Math.max(0, parseFloat(e.target.value) || 0))}
                   className="h-9 rounded-cell border border-line-strong bg-panel px-2 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30"
@@ -212,6 +213,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
                 <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Trade amount ({activeCurrency})</span>
                 <input
                   type="number"
+                  inputMode="decimal"
                   value={tradeAmount}
                   onChange={(e) => setTradeAmount(Math.max(0, parseFloat(e.target.value) || 0))}
                   className="h-9 rounded-cell border border-line-strong bg-panel px-2 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30"
@@ -221,6 +223,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
                 <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Entry price ({activeCurrency})</span>
                 <input
                   type="number"
+                  inputMode="decimal"
                   value={entryPrice}
                   onChange={(e) => setEntryPrice(Math.max(0, parseFloat(e.target.value) || 0))}
                   step={0.01}
@@ -231,6 +234,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
                 <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Stop loss (%)</span>
                 <input
                   type="number"
+                  inputMode="decimal"
                   value={stopPercent}
                   onChange={(e) => setStopPercent(Math.max(0, parseFloat(e.target.value) || 0))}
                   step={0.5}
@@ -241,6 +245,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
                 <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Target profit (%)</span>
                 <input
                   type="number"
+                  inputMode="decimal"
                   value={targetPercent}
                   onChange={(e) => setTargetPercent(Math.max(0, parseFloat(e.target.value) || 0))}
                   step={0.5}
@@ -251,6 +256,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
                 <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Holding period (days)</span>
                 <input
                   type="number"
+                  inputMode="decimal"
                   value={holdingPeriodDays}
                   onChange={(e) => setHoldingPeriodDays(Math.max(1, parseInt(e.target.value, 10) || 1))}
                   className="h-9 rounded-cell border border-line-strong bg-panel px-2 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30"
@@ -267,6 +273,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
                 <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Bull move (%)</span>
                 <input
                   type="number"
+                  inputMode="decimal"
                   value={bullMovePercent}
                   onChange={(e) => setBullMovePercent(parseFloat(e.target.value) || 0)}
                   step={1}
@@ -277,6 +284,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
                 <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Bear move (%)</span>
                 <input
                   type="number"
+                  inputMode="decimal"
                   value={bearMovePercent}
                   onChange={(e) => setBearMovePercent(parseFloat(e.target.value) || 0)}
                   step={1}
@@ -294,6 +302,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
                 <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Monthly target (%)</span>
                 <input
                   type="number"
+                  inputMode="decimal"
                   value={monthlyTargetPercent}
                   onChange={(e) => setMonthlyTargetPercent(Math.max(0, parseFloat(e.target.value) || 0))}
                   step={0.1}
@@ -304,6 +313,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
                 <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Number of months</span>
                 <input
                   type="number"
+                  inputMode="decimal"
                   value={numberOfTrades}
                   onChange={(e) => setNumberOfTrades(Math.max(1, parseInt(e.target.value, 10) || 1))}
                   className="h-9 rounded-cell border border-line-strong bg-panel px-2 font-mono text-sm text-ink-title outline-none focus:border-blue-focus/50 focus:ring-1 focus:ring-blue-focus/30"
@@ -313,6 +323,7 @@ export function SimulationLab({ portfolio, signals, soloMode = false }: Simulati
                 <span className="text-[10px] uppercase tracking-[0.14em] text-ink-3">Assumed win rate (%)</span>
                 <input
                   type="number"
+                  inputMode="decimal"
                   value={winRateAssumption}
                   onChange={(e) => setWinRateAssumption(Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)))}
                   step={1}
