@@ -100,12 +100,13 @@ export function TodayView({ data, profile, events, calendarSource, calendarUnava
     calendarUnavailable,
     baseCurrency: own.baseCurrency,
     cash: own.cash,
+    fx: data.fx ?? null,
     riskComfort: own.riskComfort,
     maxPositionPct: own.maxPositionPct,
     now: new Date(nowIso),
   });
 
-  const book = bookTotals(holdings, own.baseCurrency, own.cash);
+  const book = bookTotals(holdings, own.baseCurrency, own.cash, data.fx ?? null);
   const inBase = book.currency === own.baseCurrency;
   const equity = book.value + own.cash;
   const goal = computeGoalProgress({

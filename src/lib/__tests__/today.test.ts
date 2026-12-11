@@ -3,6 +3,7 @@ import { buildTodayLines, reportNextActions, reportPortfolioActions, type TodayI
 import { computeNextBestActions } from '@/lib/next-best-actions';
 import { computePortfolioActions } from '@/lib/portfolio-actions';
 import { buildLocalPortfolioHoldings, buildLocalWatchlistRows } from '@/lib/local-dashboard';
+import { bookTotals, fxFromAudUsd } from '@/lib/portfolio-totals';
 import type { SignalRow } from '@/types/scanner';
 
 const now = new Date('2026-12-07T06:00:00Z');
@@ -32,6 +33,18 @@ const line = (i: TodayInput, id: string) => buildTodayLines(i).find((l) => l.id 
 const ADVICE = /consider|trim|tighten|buy|sell|bank some|exit|put some|review/i;
 
 describe('Today', () => {
+  it('uses the same dated conversion and included holding count as the book total', () => {
+    const mixed = input();
+    mixed.holdings[1] = { ...mixed.holdings[1], currency: 'AUD' };
+    mixed.baseCurrency = 'USD';
+    mixed.fx = fxFromAudUsd(0.5, '10 Dec');
+    const book = bookTotals(mixed.holdings, 'USD', 0, mixed.fx);
+    expect(book.value).toBe(150);
+    const changed = line(mixed, 'changed');
+    expect(changed.text).toContain('$150.00 in 2 holdings');
+    expect(changed.note).toContain('10 Dec');
+  });
+
   it('says nothing needs you when that is true', () => {
     expect(line(input(), 'needs').text).toBe('Nothing needs you today.');
     expect(line(input(), 'changed').text).toContain('1 up, 1 down. Largest move: NVDA -2.3%.');
