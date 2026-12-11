@@ -3,6 +3,7 @@ import { UNIVERSE_TICKERS } from '@/lib/universe';
 import { guardProse } from '@/lib/ai/guardrails/prose';
 import { maskPaymentCards } from '@/lib/ai/guardrails/privacy';
 import { guardWatchlistClaims, plainChips } from '@/lib/ai/watchlist-claims';
+import { guardStrongSetupClaims } from '@/lib/ai/strong-setup-claims';
 import type { PromptSpec } from '@/lib/ai/model';
 import { LYRA_IDENTITY, LYRA_GUARDRAILS, LYRA_CHAT_FORMAT, composeSystem } from '@/lib/ai/system-prompt';
 
@@ -205,6 +206,7 @@ export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
     // injection echo still block. Suggestion chips are user-voice questions, not factual claims.
     const guarded = guardProse(answer, [rendered.system, rendered.prompt]);
     const listed = guarded.ok ? guardWatchlistClaims(guarded.text, rendered.system) : null;
+    const strong = listed ? guardStrongSetupClaims(listed.text, rendered.system, input.conversation.at(-1)?.content ?? '') : null;
     if (!guarded.ok) {
       return {
         status: 'refused',
@@ -216,11 +218,12 @@ export const CHAT_ANSWER: PromptSpec<ChatInput, ChatAnswer> = {
     }
     return {
       status: 'ok',
-      value: { text: listed?.text ?? guarded.text, suggestions: plainChips(suggestions), action },
-      audited: listed?.text ?? guarded.text,
+      value: { text: strong?.text ?? listed?.text ?? guarded.text, suggestions: plainChips(suggestions), action },
+      audited: strong?.text ?? listed?.text ?? guarded.text,
       flags: [
         ...guarded.verdict.warnings,
         ...(listed?.wrong ?? []).map((s) => `watchlist_claim:${s}`),
+        ...(strong?.corrected ? ['strong_setup_count'] : []),
         ...guarded.strippedFigures.map(() => 'stripped:figure'),
         ...guarded.removedPredictions.map((why) => `prediction:${why}`),
       ],
