@@ -25,19 +25,20 @@ const EX_DATE_ZONE = 'America/New_York';
 
 export function DividendsPanel({ data }: { data: Pick<DashboardData, 'mode' | 'portfolio'> }) {
   const held = data.portfolio;
+  const account = data.mode === 'supabase';
   const [actions, setActions] = useState<ActionsBySymbol | null | 'loading'>('loading');
   const key = holdingsKey(held);
   useEffect(() => {
     if (!key) return;
     let live = true;
     setActions('loading');
-    void requestHoldingActions(key).then((result) => {
+    void requestHoldingActions(key, account).then((result) => {
       if (live) setActions(result);
     });
     return () => {
       live = false;
     };
-  }, [key]);
+  }, [account, key]);
 
   if (!held.length) return null;
 
@@ -48,6 +49,9 @@ export function DividendsPanel({ data }: { data: Pick<DashboardData, 'mode' | 'p
   const loaded = actions !== null && actions !== 'loading' ? actions : null;
   const readAt = loaded ? Object.values(loaded).flatMap((entry) => (entry ? [entry.readAt] : [])).sort()[0] : undefined;
   const stored = loaded ? Object.values(loaded).some((entry) => entry?.source === 'stored') : false;
+  const sourceLabels = [...new Set(Object.values(loaded ?? {}).flatMap((entry) => entry
+    ? [entry.provider ?? (entry.source === 'stored' ? 'Dividends stored from Yahoo Finance price history' : 'Yahoo Finance price history')]
+    : []))];
   const symbols = [...new Set(held.map((h) => h.symbol))].sort();
   const notes = held.flatMap((holding) => holding.splitNote ? [holding.splitNote] : []);
 
@@ -68,7 +72,7 @@ export function DividendsPanel({ data }: { data: Pick<DashboardData, 'mode' | 'p
       ) : (
         <>
           <p className="text-[11px] max-md:text-xs leading-relaxed text-ink-3">
-            {stored ? 'Dividends stored from Yahoo Finance price history' : 'Yahoo Finance price history'}
+            {sourceLabels.join(' and ') || 'Dividend and split history'}
             {readAt ? `, read ${stored ? readDay(readAt) : clockTime(readAt)}` : ''}. Amounts are per share, in today&apos;s shares.
           </p>
           {Object.values(loaded).some((entry) => entry?.splitsKnown === false) && (
@@ -82,8 +86,9 @@ export function DividendsPanel({ data }: { data: Pick<DashboardData, 'mode' | 'p
           <ul className="divide-y divide-line">
             {symbols.map((symbol) => {
               const known = loaded[symbol];
-              const upcoming = known?.dividends.filter((d) => d.exDate > today) ?? [];
-              const recent = known?.dividends.filter((d) => d.exDate <= today && d.exDate >= yearAgo).reverse() ?? [];
+              const exchangeToday = symbol.endsWith('.AX') ? localDayIso(now, 'Australia/Sydney') : today;
+              const upcoming = known?.dividends.filter((d) => d.exDate > exchangeToday) ?? [];
+              const recent = known?.dividends.filter((d) => d.exDate <= exchangeToday && d.exDate >= yearAgo).reverse() ?? [];
               const splits = known?.splits.filter((split) => split.date >= yearAgo) ?? [];
               return (
                 <li key={symbol} className="py-1.5 text-xs leading-relaxed text-ink-muted">

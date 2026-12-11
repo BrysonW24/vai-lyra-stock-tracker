@@ -495,7 +495,7 @@ export function PortfolioView({ data, firstView: startShort = false, showDividen
                         <td className={cell('avg')}>{hasCost(holding) ? formatCurrency(holding.averagePrice, holding.currency) : '-'}</td>
                         <td className={cell('current')}>
                           {formatCurrency(holding.currentPrice, holding.currency)}
-                          {Number.isFinite(holding.currentPrice) && <PriceAsOf stamp={holding.priceAsOf} symbol={holding.symbol} className="block" />}
+                          {Number.isFinite(holding.currentPrice) && <PriceAsOf stamp={holding.priceAsOf} symbol={holding.symbol} sessionDate={holding.priceSessionDate} source={holding.priceSource} className="block" />}
                         </td>
                         <td className="px-3 py-2">{splitUnresolved(holding) ? 'Share count unclear' : formatCurrency(holding.marketValue, holding.currency)}</td>
                         <td className={`px-3 py-2 ${gainTone(holding)}`}>

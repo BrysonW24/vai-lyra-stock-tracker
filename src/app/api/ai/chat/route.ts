@@ -243,6 +243,9 @@ export async function POST(request: NextRequest) {
       if (quote?.retired) {
         return NextResponse.json({ ok: true, text: `${explicitTrade.symbol}: ${quote.error} Nothing was logged.`, suggestions: ['Show my portfolio'] });
       }
+      if (quote?.sessionDate && !(explicitTrade.shares && explicitTrade.price)) {
+        return NextResponse.json({ ok: true, text: 'Only an ASX closing price is available. Enter the actual share count and fill price to log this trade.', suggestions: [] });
+      }
       const userConstraints = await getUserConstraints().catch(() => null);
       const cash = userConstraints?.cashAvailable ?? soloContext?.capital?.cashAvailable ?? null;
       const baseCurrency = (

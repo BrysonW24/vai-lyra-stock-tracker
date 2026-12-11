@@ -56,7 +56,9 @@ export function TickerQuickSearch() {
       .trim()
       .toUpperCase()
       .replace(/^\$/, '')
-      .replace(/\.(AX|US|NYSE|NASDAQ)$/i, '');
+      .replace(/^ASX:(.+)$/i, (_, code: string) => `${code.replace(/\.(AX|ASX)$/i, '')}.AX`)
+      .replace(/\.ASX$/i, '.AX')
+      .replace(/\.(US|NYSE|NASDAQ)$/i, '');
     if (!clean) return;
     setValue('');
     setFocused(false);

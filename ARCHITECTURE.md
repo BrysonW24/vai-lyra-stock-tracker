@@ -114,6 +114,19 @@ through Supabase, with user-scoped access enforced by authentication and Row Lev
 Security. The scanner computes shared signals once, then applies portfolio, watchlist
 and notification context for users.
 
+### Australian market data
+
+Finnhub serves the existing US reference and news jobs. Its current key passed US listing and profile checks but returned HTTP 401 for ASX listings. Lyra's optional EODHD adapter covers ASX data for signed-in accounts.
+
+| Item | Capture and storage | Reader and oversight checks |
+| --- | --- | --- |
+| Listings | Read the AU exchange directory server-side on demand and cache it for a day. Translate provider symbols such as BHP.AU to BHP.AX. | Search merges the directory with the existing reference list and keeps ASX and AUD visible. Verify BHP.AX and a name outside the starter list. |
+| Prices | Read unadjusted daily closes and share the latest result through the server cache. Read again in the evening Sydney time. | Show the exchange session date and EODHD source. A closing price is usable for valuation. Trade logging requires the actual fill price and share count. |
+| Fundamentals | With an entitled plan, fetch company sector, industry and trailing P/E and cache them for a day. | Keep missing fields empty. Verify source, read time and the separate 10-call weight before enabling. |
+| Dividends and splits | With a plan that covers the holding's history window, read both feeds and cache the normalized events and split-adjusted price history. | Use exchange dates, split factors and dividend amounts per current share. Report unavailable data when either feed fails; Free-plan users retain the existing history source. |
+
+The feed starts off. Configure the server-only `EODHD_API_KEY` and `ENABLE_EODHD_ASX` for the signed-in deployment once the plan covers storing and displaying the data to its audience. Deployments require shared Upstash for an atomic call budget keyed by GMT day. The default allowance is 20 weighted calls. Paid fundamentals and extended corporate actions each have separate flags. The licensed responses use private cache headers and the provider receives ticker symbols, with no account or book fields. Cached provider data is separate from the scan and never creates a score, RSI or chart. Solo uses its existing sources. The existing Yahoo quote path retains priority in portfolio and watchlist lookups. EODHD supplies an independently labelled close on ASX ticker pages and can fill a missing Yahoo quote.
+
 ## Key Dependencies
 
 | Dependency | Role |
