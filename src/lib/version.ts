@@ -236,7 +236,7 @@ export const RELEASES: Release[] = [
       'A typed trade\'s yesterday is your yesterday: the chat sends your time zone, so bought 5 AMD at 120 yesterday works out the day in your zone, and the trade card carries its fee, its day and your zone to the account log.',
       'The watch rule form no longer throws a level away in silence: a negative buy-under price or a score above 100 is refused with a message, a second rule for a watched name says it replaced the first, and the Solo watchlist tiles show real counts.',
       'Closing in means one thing on every Home tile: the Strong tile, the Near tile and the Prime Setups card come from the same rule, so they can no longer disagree.',
-      'The Signal Radar\'s Delta, RSI Delta and Hist Delta tips say since the previous trading day when the scores were read from daily prices, and since the last scan only for rows that kept the stored hourly scan.',
+      'The Signal Radar\'s Delta, RSI Delta and Hist Delta tips say since the previous trading day when the scores were read from daily prices, and since the last scan only for rows that kept the stored scan.',
       'The Dividends and splits panel gives the time of its read, such as read at 3:42 pm, which stays true while the page is open.',
     ],
   },
