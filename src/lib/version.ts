@@ -25,10 +25,15 @@ export const RELEASES: Release[] = [
   {
     version: '0.210.0',
     date: '2026-12-11',
-    title: 'Today totals agree and worker reads reach every page',
+    title: 'Today totals agree, workers read every page, and explanations are clearer',
     highlights: [
       'Today uses the dated exchange rate already carried by the book, so a mixed-currency holding total and its holding count agree with the other book surfaces.',
       'Events, scout, chat-gap, content-review, daily-read and institutional workers page ordered reads beyond 1,000 rows, so older names and prior records do not silently disappear.',
+      'The Transparency page now introduces how Lyra uses AI and checks its answers in words a visitor can follow.',
+      'The Welcome hero marks its illustrative score and daily change as an Example beside the drawing.',
+      'The Form 4 insider panel now follows the company heading, price, setup read and company figures instead of appearing before the stock is named.',
+      'Solo shows that message preferences stay on this device and no messages are sent.',
+      'When no federal award records are available, the page names the last attempted check without claiming that every source answered and nothing matched.',
     ],
   },
   {
