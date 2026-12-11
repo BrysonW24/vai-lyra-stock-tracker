@@ -200,8 +200,8 @@ def _save_in_chunks(rows: list[dict[str, Any]], save: Any, label: str, failures:
     for start in range(0, len(rows), size):
         chunk = rows[start : start + size]
         try:
-            save(chunk)
-            saved += len(chunk)
+            result = save(chunk)
+            saved += len(result.data) if getattr(result, "data", None) is not None else len(chunk)
         except Exception as error:  # noqa: BLE001 - one bad chunk must not lose the rest, and must not be hidden
             failures.append(f"{label}: {len(chunk)} rows from {start} not saved ({error})")
             logger.error(failures[-1])
@@ -285,6 +285,7 @@ def _persist_news_to_supabase(
             return saved
         return 0
     except Exception as e:
+        failures.append(f"news_items: persistence stopped before all batches completed ({e})")
         logger.error(f"Failed to persist news to Supabase: {e}")
         return 0
 
@@ -339,7 +340,7 @@ def _compute_and_persist_hype(
                 client.table("hype_scores").upsert(records, on_conflict="ticker").execute()
                 logger.info(f"Persisted {len(records)} hype_scores to Supabase")
 
-            return saved
+            return len(records)
         return 0
 
     except Exception as e:

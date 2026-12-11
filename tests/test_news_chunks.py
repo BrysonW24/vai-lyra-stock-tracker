@@ -30,6 +30,12 @@ def test_an_empty_batch_sends_nothing() -> None:
     assert intelligence_main._save_in_chunks([], lambda chunk: 1 / 0, "x", []) == 0
 
 
+def test_duplicate_ignored_rows_are_not_counted_as_saved() -> None:
+    rows = [{"ticker": "NVDA"}, {"ticker": "AMD"}]
+    result = SimpleNamespace(data=[rows[0]])
+    assert intelligence_main._save_in_chunks(rows, lambda _chunk: result, "news", []) == 1
+
+
 class _Table:
     def __init__(self, client, name):
         self.client, self.name = client, name
