@@ -10,9 +10,7 @@ import { asReturningVisitor, expect, test } from './support';
 const TEXT_GUARD_PX = 11;
 
 /** Pages that still fail, with why. Remove a line when the page is fixed; never add one to go green. */
-const KNOWN: Record<string, string> = {
-  '/welcome': 'labels under 11px inside the landing art; the page belongs to the design lane',
-};
+const KNOWN: Record<string, string> = {};
 
 const DYNAMIC: Record<string, string> = {
   '/tickers/[symbol]': '/tickers/NVDA',
